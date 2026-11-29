@@ -1,0 +1,244 @@
+spring:
+  application:
+    name: youtube-automation
+
+  # Loads ./.env if present (key=value lines, parsed as Java properties).
+  # Optional so the app still boots in environments where secrets come from
+  # the real environment (CI, k8s).
+  config:
+    import: "optional:file:./.env[.properties]"
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+  datasource:
+    # allowPublicKeyRetrieval=true lets the driver fetch the server's RSA key
+    # over a non-SSL connection (required for MySQL 8's caching_sha2_password).
+    # Acceptable for local dev; in production use SSL + a CA-pinned cert instead.
+    url: ${DB_URL:jdbc:mysql://localhost:3306/youtube_automation?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: youtube-automation-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 30000
+      connection-timeout: 30000
+
+  jpa:
+    hibernate:
+      # Schema is owned by src/main/resources/db/schema.sql, so default to validate.
+      ddl-auto: ${JPA_DDL_AUTO:validate}
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          batch_size: 25
+        order_inserts: true
+        order_updates: true
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+      indent-output: false
+    default-property-inclusion: non_null
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 200MB
+      max-request-size: 200MB
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /youtube-automation
+  compression:
+    enabled: true
+  error:
+    include-message: always
+    include-binding-errors: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers,scheduledtasks
+  endpoint:
+    health:
+      show-details: when_authorized
+
+logging:
+  level:
+    root: INFO
+    com.youtube.automation: DEBUG
+    org.hibernate.SQL: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: ${app.storage.logs-dir:./storage/logs}/youtube-automation.log
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+
+# -----------------------------------------------------------------------------
+# Application-specific configuration. All values are surfaced as typed
+# @ConfigurationProperties beans under com.youtube.automation.config.properties.
+# Sensitive values must be supplied via environment variables in real envs.
+# -----------------------------------------------------------------------------
+app:
+  storage:
+    base-dir: ${STORAGE_BASE_DIR:./storage}
+    jobs-dir: ${STORAGE_BASE_DIR:./storage}/jobs
+    temp-dir: ${STORAGE_BASE_DIR:./storage}/temp
+    logs-dir: ${STORAGE_BASE_DIR:./storage}/logs
+    cleanup-temp-on-startup: true
+
+  pipeline:
+    max-concurrent-jobs: 2
+    step-timeout-seconds: 1800
+    retry:
+      max-attempts: 3
+      backoff-seconds: 30
+    async-executor:
+      core-pool-size: 4
+      max-pool-size: 8
+      queue-capacity: 50
+      thread-name-prefix: pipeline-
+
+  tts:
+    binary-path: ${TTS_BINARY:edge-tts}
+    # Multilingual neural voices use a newer, more expressive model than the
+    # plain *Neural voices — noticeably less robotic/monotone for narration.
+    default-voice: ${TTS_DEFAULT_VOICE:en-US-AvaMultilingualNeural}
+    timeout-seconds: ${TTS_TIMEOUT_SECONDS:120}
+    # Signed percentage; negative slows speech for a more natural pace.
+    # Blank/empty disables the flag (neural default speed).
+    rate: ${TTS_RATE:-3%}
+    # Signed Hz offset for pitch (e.g. +3Hz lifts the tone slightly so it reads
+    # warmer/less monotone). Blank/empty disables the flag (neural default).
+    pitch: ${TTS_PITCH:+2Hz}
+    # Silence between sentences within a scene so narration breathes.
+    # 0 disables it (one TTS call per scene); >0 synthesises per sentence.
+    sentence-pause-seconds: ${TTS_SENTENCE_PAUSE_SECONDS:0.4}
+
+  pexels:
+    api-key: ${PEXELS_API_KEY:}
+    base-url: ${PEXELS_BASE_URL:https://api.pexels.com/v1}
+    video-base-url: ${PEXELS_VIDEO_BASE_URL:https://api.pexels.com/videos}
+    timeout-seconds: ${PEXELS_TIMEOUT_SECONDS:30}
+    orientation: ${PEXELS_ORIENTATION:landscape}
+
+  # Pexels search tuning: candidate pool depth, rendition floor, and
+  # narration-length matching (estimated from word count) so clips fill each
+  # scene without visibly looping.
+  media-search:
+    candidates-per-query: ${MEDIA_CANDIDATES_PER_QUERY:15}
+    min-video-height: ${MEDIA_MIN_VIDEO_HEIGHT:1080}
+    words-per-second: ${MEDIA_WORDS_PER_SECOND:2.5}
+    duration-buffer: ${MEDIA_DURATION_BUFFER:1.15}
+
+  # Jamendo: royalty-free background-music source. Free client id (register at
+  # https://devportal.jamendo.com/). Leave client-id blank to disable music.
+  jamendo:
+    client-id: ${JAMENDO_CLIENT_ID:}
+    base-url: ${JAMENDO_BASE_URL:https://api.jamendo.com/v3.0}
+    timeout-seconds: ${JAMENDO_TIMEOUT_SECONDS:30}
+
+  # Background music + sidechain ducking under the narration. The compressor
+  # settings produce the dip under speech; volume is the resting bed level.
+  music:
+    enabled: ${MUSIC_ENABLED:true}
+    tags: ${MUSIC_TAGS:cinematic ambient instrumental}
+    # Derive the music mood from the job topic (space → ambient/electronic, etc.);
+    # falls back to `tags` above when the topic matches no known mood.
+    match-topic: ${MUSIC_MATCH_TOPIC:true}
+    fetch-limit: ${MUSIC_FETCH_LIMIT:20}
+    volume: ${MUSIC_VOLUME:0.25}
+    duck-threshold: ${MUSIC_DUCK_THRESHOLD:0.02}
+    duck-ratio: ${MUSIC_DUCK_RATIO:8}
+    duck-attack: ${MUSIC_DUCK_ATTACK:5}
+    duck-release: ${MUSIC_DUCK_RELEASE:250}
+
+  ffmpeg:
+    binary-path: ${FFMPEG_BINARY:ffmpeg}
+    ffprobe-path: ${FFPROBE_BINARY:ffprobe}
+    default-resolution: 1920x1080
+    default-fps: 30
+    default-video-codec: libx264
+    default-audio-codec: aac
+    # Capped-CRF rate control: constant quality (crf), held under default-bitrate
+    # via -maxrate (+ 2x -bufsize). Lower crf = higher quality/bitrate.
+    default-bitrate: ${FFMPEG_BITRATE:5M}
+    crf: ${FFMPEG_CRF:20}
+    preset: ${FFMPEG_PRESET:medium}
+    transition-seconds: ${FFMPEG_TRANSITION_SECONDS:0.5}
+    ken-burns-zoom: ${FFMPEG_KEN_BURNS_ZOOM:1.15}
+
+  # On-screen narration captions, burned into each scene clip from Scene.scriptText.
+  # Requires an FFmpeg built with libass/libfreetype; set enabled=false otherwise.
+  subtitles:
+    enabled: ${SUBTITLES_ENABLED:true}
+    font-name: ${SUBTITLES_FONT:Verdana}
+    # Sizes are in libass script space (~288 tall) and scale up to the frame,
+    # so the on-screen pixel size is roughly value x (frameHeight / 288).
+    font-size: ${SUBTITLES_FONT_SIZE:14}
+    font-color-hex: ${SUBTITLES_FONT_COLOR:FFFFFF}
+    outline-color-hex: ${SUBTITLES_OUTLINE_COLOR:000000}
+    outline: ${SUBTITLES_OUTLINE:0}
+    shadow: ${SUBTITLES_SHADOW:0}
+    margin-vertical: ${SUBTITLES_MARGIN_VERTICAL:18}
+    max-chars-per-line: ${SUBTITLES_MAX_CHARS_PER_LINE:42}
+    max-lines-per-cue: ${SUBTITLES_MAX_LINES_PER_CUE:2}
+
+  # Bold headline burned onto the 1280x720 thumbnail (job.thumbnailHeadline, or
+  # topic when blank). Needs an FFmpeg with libfreetype + fontconfig (drawtext);
+  # set text-enabled=false on a build without them.
+  thumbnail:
+    text-enabled: ${THUMBNAIL_TEXT_ENABLED:true}
+    uppercase: ${THUMBNAIL_UPPERCASE:true}
+    font-name: ${THUMBNAIL_FONT:Arial Black}
+    font-size: ${THUMBNAIL_FONT_SIZE:96}
+    font-color-hex: ${THUMBNAIL_FONT_COLOR:FFFFFF}
+    box-color-hex: ${THUMBNAIL_BOX_COLOR:000000}
+    box-opacity: ${THUMBNAIL_BOX_OPACITY:0.5}
+    box-padding: ${THUMBNAIL_BOX_PADDING:18}
+    border-width: ${THUMBNAIL_BORDER_WIDTH:3}
+    position: ${THUMBNAIL_POSITION:bottom}
+    max-chars-per-line: ${THUMBNAIL_MAX_CHARS_PER_LINE:18}
+
+  # Auto-generated attention-grabbing opener: a title card with the opening
+  # line spoken over it, prepended as scene 1. The line is derived from the
+  # job (headline/title/topic/first sentence); these only control its look.
+  hook:
+    enabled: ${HOOK_ENABLED:true}
+    max-words: ${HOOK_MAX_WORDS:14}
+    background-color-hex: ${HOOK_BG_COLOR:111111}
+    uppercase: ${HOOK_UPPERCASE:true}
+    font-name: ${HOOK_FONT:Arial Black}
+    font-size: ${HOOK_FONT_SIZE:84}
+    font-color-hex: ${HOOK_FONT_COLOR:FFFFFF}
+    border-width: ${HOOK_BORDER_WIDTH:4}
+    border-color-hex: ${HOOK_BORDER_COLOR:000000}
+    max-chars-per-line: ${HOOK_MAX_CHARS_PER_LINE:22}
+    fade-seconds: ${HOOK_FADE_SECONDS:0.4}
+
+  youtube:
+    api-key: ${YOUTUBE_API_KEY:}
+    client-secrets-file: ${YOUTUBE_CLIENT_SECRETS:./config/youtube-client-secret.json}
+    credentials-store-dir: ${YOUTUBE_CREDENTIALS_DIR:./config/youtube-credentials}
+    application-name: youtube-automation
+    default-category-id: "22"
+    default-privacy-status: private
+
+  scheduler:
+    pipeline-poll-cron: "0 */1 * * * *"
+    upload-poll-cron: "0 */2 * * * *"
+    enabled: true
