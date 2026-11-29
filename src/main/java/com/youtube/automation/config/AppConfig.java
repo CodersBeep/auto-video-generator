@@ -21,6 +21,7 @@ public class AppConfig {
      * code that needs JSON outside the Spring MVC message converters.
      */
     @Bean
+
     public ObjectMapper objectMapper() {
         return new ObjectMapper()
                 .registerModule(new JavaTimeModule())
