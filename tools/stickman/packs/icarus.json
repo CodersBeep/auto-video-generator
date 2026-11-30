@@ -1,0 +1,17 @@
+{
+  "id": "icarus",
+  "kind": "myth",
+  "description": "Full-frame illustrated shots for the Icarus myth. Hand-written scenes select one with icarus_shot.",
+  "shots": {
+    "island": {"description": "Crete coastline with circling gulls"},
+    "craft": {"description": "Daedalus building the wings"},
+    "down": {"description": "feathers drifting down in the workshop"},
+    "warning": {"description": "Daedalus warns Icarus"},
+    "launch": {"description": "both leap from the cliff"},
+    "flight": {"description": "father and son in flight over the sea"},
+    "climb": {"description": "Icarus climbs toward the sun"},
+    "melt": {"description": "the wax softens and feathers loosen"},
+    "fall": {"description": "Icarus falls toward the sea"},
+    "search": {"description": "Daedalus searches the evening water"}
+  }
+}

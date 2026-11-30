@@ -1,0 +1,14 @@
+{
+  "id": "diagram",
+  "kind": "diagram",
+  "description": "Legacy dark diagram shots. Each shot carries an on-screen label (explain-hook~Label) in hand-written shot plans.",
+  "shots": {
+    "explain-hook": {"description": "a striking opening headline with a circular reveal"},
+    "explain-compare": {"description": "two side-by-side cards showing contrasting ideas"},
+    "explain-process": {"description": "three dots connected by arrows, revealed in sequence"},
+    "explain-network": {"description": "several linked nodes with travelling pulses"},
+    "explain-focus": {"description": "a close-up magnifier highlighting a single concept"},
+    "explain-change": {"description": "a qualitative before-to-after transition"},
+    "explain-takeaway": {"description": "a single closing idea revealed over a luminous accent"}
+  }
+}

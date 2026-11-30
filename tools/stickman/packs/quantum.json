@@ -1,0 +1,19 @@
+{
+  "id": "quantum",
+  "extends": "general",
+  "description": "Quantum computing explainers. Adds concept diagrams that must appear whenever the narration names their concept.",
+  "priority": 10,
+  "topic": ["quantum|qubits?|hadamard|superposition|decoherence"],
+  "rules": {"strict_scenes": true},
+  "default_backgrounds": ["lab", "abstract"],
+  "props": {
+    "error-chart": {"concept": "error rates?|wrong results?|noise|noisy"},
+    "hybrid-loop": {"concept": "hybrid|classical computer"},
+    "amplitudes": {"concept": "cancel|reinforce|interference|amplitudes?"},
+    "double-gate": {"concept": "second gate|two gates|both gates|twice", "satisfies": ["circuit"]},
+    "circuit": {"concept": "circuits?|gates?|hadamard|interference"},
+    "chip": {"concept": "chips?|processors?"},
+    "bit-pair": {"concept": "classical bits?|ordinary bits?|binary switch"},
+    "qubit": {"concept": "qubits?|superposition|quantum"}
+  }
+}

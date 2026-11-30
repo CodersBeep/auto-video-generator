@@ -3,24 +3,74 @@ import java.awt.geom.*;
 
 // Coordinates use the same 1280 x 720 design space as the cast rig.
 record StoryboardScene(String background, String light, String framing, String move, String cast,
-                       String pose, String mood, String prop, String overlay, String label, PlacedProp[] extras, String[] cards, String myth) {
+                       String pose, String mood, String prop, String overlay, String label, PlacedProp[] extras, String[] cards, String myth,
+                       InfographicScene.Graphic graphic) {
     static final Color INK = new Color(43,55,59), PAPER = new Color(251,235,201),
             TEAL = new Color(54,121,122), RED = new Color(183,88,65), GOLD = new Color(227,173,87);
 
-    record PlacedProp(String id, double x, double y, double scale) {
-        static PlacedProp parse(String token) {
-            String[] fields=token.split(",");
-            return new PlacedProp(fields[0], Double.parseDouble(fields[1]),
-                    Double.parseDouble(fields[2]), Double.parseDouble(fields[3]));
+    /** Props object() can draw, including the presenter props it delegates to CharacterScene. */
+    static final java.util.Set<String> PROPS = java.util.Set.of("none", "clock", "coin", "calendar", "socks", "carton",
+            "route-choice", "map", "sign", "ticket", "amplitudes", "bit-pair", "qubit", "circuit", "double-gate",
+            "error-chart", "hybrid-loop", "chip", "computer", "phone", "truck", "cash", "gear", "flask", "basket", "box");
+    /** Settings backdrop() draws; anything else would silently fall back to the hall. */
+    static final java.util.Set<String> BACKGROUNDS = java.util.Set.of("abstract", "lab", "platform", "park", "avenue",
+            "hall", "workshop");
+
+    record PlacedProp(String id, double x, double y, double scale) { }
+
+    /** Reads a scene record written by scene_plan.render_record. */
+    static StoryboardScene load(java.nio.file.Path path) throws java.io.IOException {
+        Object parsed = SceneJson.parse(java.nio.file.Files.readString(path));
+        if (!(parsed instanceof java.util.Map<?, ?> scene)) throw new IllegalArgumentException(path + ": expected an object");
+        if (scene.get("icons") instanceof java.util.Map<?, ?> icons) {
+            icons.forEach((name, svg) -> IconArt.register((String) name, (String) svg));
         }
+        String prop = text(scene, "prop"), background = text(scene, "background");
+        if (!drawable(prop)) throw new IllegalArgumentException(path + ": cannot draw prop " + prop);
+        if (!BACKGROUNDS.contains(background)) throw new IllegalArgumentException(path + ": cannot draw background " + background);
+        var extras = new java.util.ArrayList<PlacedProp>();
+        for (Object item : list(scene, "extra_props")) {
+            var extra = (java.util.Map<?, ?>) item;
+            String id = text(extra, "id");
+            if (!drawable(id)) throw new IllegalArgumentException(path + ": cannot draw extra prop " + id);
+            extras.add(new PlacedProp(id, number(extra, "x"), number(extra, "y"), number(extra, "scale")));
+        }
+        var cards = new java.util.ArrayList<String>();
+        for (Object item : list(scene, "reveal_cards")) {
+            var card = (java.util.Map<?, ?>) item;
+            cards.add(text(card, "heading"));
+            cards.add(text(card, "working"));
+            cards.add(text(card, "unit"));
+            cards.add(Integer.toString((int) number(card, "value")));
+        }
+        String myth = scene.get("icarus_shot") instanceof String shot ? shot : "";
+        if (!myth.isEmpty() && !IcarusScene.SHOTS.contains(myth)) throw new IllegalArgumentException(path + ": unknown Icarus shot " + myth);
+        return new StoryboardScene(background, text(scene, "light"), text(scene, "framing"), text(scene, "move"),
+                text(scene, "cast"), text(scene, "pose"), text(scene, "expression"), prop, text(scene, "overlay"),
+                text(scene, "label"), extras.toArray(PlacedProp[]::new), cards.toArray(String[]::new), myth,
+                scene.get("graphic") instanceof java.util.Map<?, ?> graphic ? InfographicScene.Graphic.fromJson(graphic) : null);
     }
 
-    static StoryboardScene parse(String row) {
-        String[] f = row.split("\t", -1);
-        return new StoryboardScene(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10],
-                f.length<12 || f[11].isEmpty() ? new PlacedProp[0] : java.util.Arrays.stream(f[11].split(";"))
-                        .map(PlacedProp::parse).toArray(PlacedProp[]::new),
-                f.length > 14 && !f[14].isEmpty() ? f[14].split("\\|") : new String[0], f.length > 15 ? f[15] : "");
+    /** A named prop, or "icon:<name>" for an icon whose SVG came with the scene. */
+    private static boolean drawable(String prop) {
+        return PROPS.contains(prop) || prop.startsWith("icon:") && IconArt.has(prop.substring(5));
+    }
+
+    private static String text(java.util.Map<?, ?> map, String key) {
+        if (map.get(key) instanceof String value) return value;
+        throw new IllegalArgumentException("Scene field " + key + " must be a string");
+    }
+
+    private static double number(java.util.Map<?, ?> map, String key) {
+        if (map.get(key) instanceof Double value) return value;
+        throw new IllegalArgumentException("Scene field " + key + " must be a number");
+    }
+
+    private static java.util.List<?> list(java.util.Map<?, ?> map, String key) {
+        Object value = map.get(key);
+        if (value == null) return java.util.List.of();
+        if (value instanceof java.util.List<?> items) return items;
+        throw new IllegalArgumentException("Scene field " + key + " must be a list");
     }
 
     static void box(Graphics2D g, Color c, int x, int y, int w, int h, int radius) {
@@ -121,6 +171,7 @@ record StoryboardScene(String background, String light, String framing, String m
                 stroke(g,RED,3,0,0,(int)(49*Math.sin(time)),(int)(-49*Math.cos(time)));
             }
             case "none" -> { }
+            case String icon when icon.startsWith("icon:") -> IconArt.get(icon.substring(5)).drawAnimated(g, 230, time);
             case "amplitudes", "bit-pair", "qubit", "circuit", "double-gate", "error-chart", "hybrid-loop", "chip" -> {
                 box(g,INK,-132,-84,264,168,16);
                 g.setColor(PAPER);
@@ -254,6 +305,10 @@ record StoryboardScene(String background, String light, String framing, String m
     }
 
     void draw(Graphics2D screen, double t, double p) {
+        if (graphic != null) {
+            InfographicScene.draw(screen, graphic, label, light, t);
+            return;
+        }
         if (!myth.isEmpty()) {
             IcarusScene.draw(screen,myth,t,p);
             return;
