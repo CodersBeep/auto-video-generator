@@ -8,6 +8,33 @@ def mentions(text, pattern):
     return re.search(r"\b(?:" + pattern + r")\b", text, re.I) is not None
 
 
+AMOUNT = r"\d[\d,]*(?:\.\d+)?"
+# Phrasing that presents a figure as a fact about the world. The planner has no sources, so such figures are
+# invented; the editorial review rejects them, and catching them here gives the retry a precise reason.
+STATISTICS = (
+    AMOUNT + r"\s*(?:%|percent\b|per cent\b)",
+    AMOUNT + r"\s*(?:thousand|million|billion|trillion|lakh|crore)\b",
+    r"[$₹€£]\s?" + AMOUNT,
+    AMOUNT + r"\s*(?:dollars|rupees|euros|pounds)\b",
+    r"\b\d+\s+(?:in|out of)\s+(?:every\s+)?\d+\b",
+    AMOUNT + r"\s*(?:x|times)\s+(?:more|less|fewer|higher|lower|faster|slower|likelier|as likely|more likely)\b",
+    AMOUNT + r"\b[^.?!]{0,40}\b(?:every|each|per|a)\s+(?:year|day|week|month|hour|minute|second)\b",
+)
+HYPOTHETICAL = r"imagine|suppose|say|for example|for instance|picture|pretend|let's say|if"
+
+
+def check_figures(lines, first=1):
+    """Reject beats that state statistics as facts, unless the beat frames them as a hypothetical example."""
+    for i, line in enumerate(lines, first):
+        if mentions(line, HYPOTHETICAL):
+            continue
+        for pattern in STATISTICS:
+            found = re.search(pattern, line, re.I)
+            if found:
+                raise ValueError(f"Beat {i}: {found.group().strip()!r} reads as a statistic with no source. "
+                                 "Say it qualitatively, or introduce a hypothetical example with 'imagine' or 'suppose'")
+
+
 def check_copy(lines, *, hook=False, ending=False, pack=None):
     pack = pack or packs.get(packs.DEFAULT_PACK)
     banned = "|".join(re.escape(name) for name in pack.banned_names)

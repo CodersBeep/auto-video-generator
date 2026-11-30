@@ -64,6 +64,18 @@ three-part plans (`shot~prop~label`) still load.
   shows a figure the script does not say. Hand-written scenes use
   `"graphic": {"type": "bars", "data": "Rice = 40%; Wheat = 25%"}`.
 
+## Figures and editorial review
+
+The planner has no sources, so packs tell it to state no statistics. It explains with mechanisms, comparisons and
+qualitative language, or with hypothetical examples introduced with "imagine" or "suppose". Charts may only show
+those hypothetical numbers. `editorial.check_figures` rejects statistic-like phrasing (percentages, "1 in 3",
+"X million … every year", money amounts) before the editorial review runs, and names the beat for the retry.
+
+When the review rejects a script, it lists the beats to change. `ai_episode.reviewed` rewrites only those beats,
+including beats saved from earlier batches, and reviews again, up to two repairs per attempt. A chart whose
+rewritten line no longer speaks its numbers becomes a presenter shot. A rejection that names no beats still
+retries the whole batch. A script that keeps failing still fails, so unsupported claims are never published.
+
 ## Drawing something new
 
 Packs can only name things the Java renderer draws. To add a prop or setting, draw it in

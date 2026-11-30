@@ -1,0 +1,143 @@
+"""Invented statistics are caught early, and editorial rejections are repaired instead of failing the episode."""
+import json
+import re
+import unittest
+from unittest.mock import patch
+
+import ai_episode
+import packs
+from editorial import check_figures
+
+SETTINGS = ("https://example.test/v1/chat/completions", "key", "model")
+GENERAL = packs.get("general")
+
+
+def line(n, question=False):
+    words = " ".join(f"w{n}x{k}" for k in range(8))
+    return words + ("?" if question else ".")
+
+
+class FakeModel:
+    """Plays planner, editor and repairer. Reviews and repairs follow scripted verdicts in order."""
+
+    def __init__(self, verdicts=(), planner_lines=None, repair=None):
+        self.verdicts = list(verdicts)
+        self.planner_lines = list(planner_lines or [])
+        self.repair = repair or (lambda flagged: {n: f"Rewritten beat {n} explains the mechanism plainly." for n in flagged})
+        self.reviews, self.repairs, self.prompts = [], [], []
+        self.written = 0
+
+    def __call__(self, settings, messages, max_tokens=4096, response_format=None):
+        system, user = messages[0]["content"], messages[1]["content"]
+        if system.startswith("Review the entire"):
+            self.reviews.append(json.loads(user)["narration"])
+            return self.verdicts.pop(0) if self.verdicts else {"passed": True}
+        if system.startswith("You fix"):
+            request = json.loads(user)
+            self.repairs.append(request)
+            return {"beats": [{"beat": n, "narration": text} for n, text in self.repair(request["rewrite"]).items()]}
+        self.prompts.append(user)
+        count = int(re.search(r"Return exactly (\d+) beats", user).group(1))
+        opening = "Open on movement" in user
+        beats = []
+        for i in range(count):
+            text = self.planner_lines.pop(0) if self.planner_lines else line(self.written, opening and i == 0)
+            beats.append({"shot": "cast-debate" if self.written % 2 else "cast-demo", "narration": text,
+                          "prop": "box", "label": f"Idea {self.written}", "icon": "", "data": ""})
+            self.written += 1
+        return {"outline": "An outline.", "beats": beats}
+
+
+def plan(model, shots, saved=None):
+    saves = []
+    with patch("ai_episode.complete", model), patch("ai_episode.provider_settings", return_value=SETTINGS), \
+            patch("time.sleep"):
+        beats = ai_episode.generate_episode("Why do crashes happen near home", shots, GENERAL,
+                                            saved=saved, checkpoint=saves.append)
+    return beats, saves
+
+
+class StatisticCheckTests(unittest.TestCase):
+    def test_flags_statistics_stated_as_fact(self):
+        for text in ("About 1.35 million people die in road accidents every year.",
+                     "Speeding causes 30% of crashes on highways.", "1 in 3 accidents happen near home.",
+                     "Drunk drivers are 4 times more likely to crash.", "Repairs cost ₹50,000 on average.",
+                     "Roughly 1200 crashes happen every day."):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "Beat 4: .* reads as a statistic"):
+                check_figures([text], first=4)
+
+    def test_allows_dates_counts_and_hypothetical_examples(self):
+        check_figures(["Imagine 100 drivers: 30 of them speed.", "In 1969 people landed on the Moon.",
+                       "Two people share one road.", "Suppose a trip takes 20 minutes every day.",
+                       "The train leaves in 8 minutes."])
+
+
+class ReviewRepairTests(unittest.TestCase):
+    def test_invented_statistic_is_rejected_before_review_with_a_precise_reason(self):
+        model = FakeModel(planner_lines=[line(0, True), "Speeding causes 30% of crashes on city roads."])
+        beats, _ = plan(model, 8)
+
+        self.assertEqual(8, len(beats))
+        self.assertTrue(all("30%" not in narration for review in model.reviews for narration in review))
+        self.assertIn("'30%' reads as a statistic", model.prompts[-1])
+
+    def test_rejection_rewrites_only_the_flagged_beat(self):
+        model = FakeModel(verdicts=[{"passed": False, "reason": "Beat 3 claims an unsupported figure", "beats": [3]}])
+        beats, saves = plan(model, 8)
+
+        self.assertEqual(1, len(model.repairs))
+        self.assertEqual([3], model.repairs[0]["rewrite"])
+        self.assertEqual("Rewritten beat 3 explains the mechanism plainly.", beats[2][1])
+        self.assertEqual([line(n, n == 0) for n in (0, 1, 3, 4, 5, 6, 7)],
+                         [narration for i, (_, narration) in enumerate(beats) if i != 2])
+        self.assertEqual(beats, saves[-1]["beats"])
+
+    def test_rejection_of_an_earlier_saved_beat_is_repaired_in_place(self):
+        # 16 shots plan in four batches. The second batch's review objects to beat 2, saved with the first batch;
+        # regenerating only the new batch could never satisfy it.
+        model = FakeModel(verdicts=[{"passed": True},
+                                    {"passed": False, "reason": "Beat 2 states an invented figure", "beats": [2]}])
+        beats, saves = plan(model, 16)
+
+        self.assertEqual(16, len(beats))
+        self.assertEqual("Rewritten beat 2 explains the mechanism plainly.", beats[1][1])
+        self.assertEqual("Rewritten beat 2 explains the mechanism plainly.", saves[-1]["beats"][1][1])
+        self.assertEqual(16, model.written, "no batch should have been regenerated")
+
+    def test_saved_script_rejected_on_retry_is_repaired_not_failed_forever(self):
+        saved = [(packs.format_beat("cast-demo", "box", "", f"Idea {n}", ""), line(n, n == 0)) for n in range(8)]
+        model = FakeModel(verdicts=[{"passed": False, "reason": "Beat 5 is unsupported", "beats": [5]}])
+        beats, saves = plan(model, 8, saved={"outline": "An outline.", "beats": saved})
+
+        self.assertEqual("Rewritten beat 5 explains the mechanism plainly.", beats[4][1])
+        self.assertEqual(beats, saves[-1]["beats"])
+        self.assertEqual(0, model.written)
+
+    def test_repair_that_drops_a_charts_numbers_shows_presenters_instead(self):
+        stat = packs.format_beat("info-stat", "box", "", "Example", "100 = drivers in the example")
+        beats = [(packs.format_beat("cast-demo", "box", "", "Hook", ""), line(0, True)),
+                 (stat, "Imagine 100 drivers on one busy road."),
+                 (packs.format_beat("cast-debate", "box", "", "End", ""), line(2))]
+        rejection = ai_episode.ReviewRejected("Beat 2 needs rewording", [2])
+        with patch("ai_episode.complete", FakeModel()):
+            repaired = ai_episode.repair_beats(SETTINGS, "Topic", beats, rejection, GENERAL, True)
+
+        shot = packs.parse_beat(repaired[1][0])
+        self.assertNotIn(shot["shot"], ("info-stat", "cast-demo", "cast-debate"))
+        self.assertEqual("", shot["data"])
+
+    def test_rejection_naming_no_beats_still_fails_after_retries(self):
+        model = FakeModel(verdicts=[{"passed": False, "reason": "The whole script is off topic"}] * 3)
+        with self.assertRaisesRegex(ValueError, "off topic"):
+            plan(model, 8)
+        self.assertEqual([], model.repairs)
+
+    def test_repeated_rejections_stop_after_two_repairs(self):
+        model = FakeModel(verdicts=[{"passed": False, "reason": "Beat 3 is unsupported", "beats": [3]}] * 9)
+        with self.assertRaisesRegex(ValueError, "Beat 3 is unsupported"):
+            plan(model, 8)
+        self.assertEqual(6, len(model.repairs), "two repairs on each of three attempts")
+
+
+if __name__ == "__main__":
+    unittest.main()
