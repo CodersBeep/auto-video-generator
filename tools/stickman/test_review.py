@@ -20,7 +20,9 @@ def line(n, question=False):
 class FakeModel:
     """Plays planner, editor and repairer. Reviews and repairs follow scripted verdicts in order."""
 
-    def __init__(self, verdicts=(), planner_lines=None, repair=None):
+    def __init__(self, verdicts=(), planner_lines=None, repair=None, video_format="explainer"):
+        self.video_format = video_format
+        self.choices = []
         self.verdicts = list(verdicts)
         self.planner_lines = list(planner_lines or [])
         self.repair = repair or (lambda flagged: {n: f"Rewritten beat {n} explains the mechanism plainly." for n in flagged})
@@ -29,6 +31,9 @@ class FakeModel:
 
     def __call__(self, settings, messages, max_tokens=4096, response_format=None):
         system, user = messages[0]["content"], messages[1]["content"]
+        if system.startswith("Pick the video format"):
+            self.choices.append(json.loads(user))
+            return {"format": self.video_format}
         if system.startswith("Review the entire"):
             self.reviews.append(json.loads(user)["narration"])
             return self.verdicts.pop(0) if self.verdicts else {"passed": True}
@@ -37,6 +42,7 @@ class FakeModel:
             self.repairs.append(request)
             return {"beats": [{"beat": n, "narration": text} for n, text in self.repair(request["rewrite"]).items()]}
         self.prompts.append(user)
+        self.systems = getattr(self, "systems", []) + [system]
         count = int(re.search(r"Return exactly (\d+) beats", user).group(1))
         opening = "Open on movement" in user
         beats = []

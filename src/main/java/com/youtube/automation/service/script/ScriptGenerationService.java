@@ -73,7 +73,10 @@ public class ScriptGenerationService {
                 Pick a related question, experiment, practical explanation, or story that a still-image
                 documentary can illustrate and sustain. Give viewers a concrete reason to keep watching.
                 Do not reproduce the source title or its claims. Avoid unverified claims, rumors,
-                manufactured urgency, and exaggerated promises. Use the headline's language.
+                manufactured urgency, and exaggerated promises. Shape the idea as whichever fits best:
+                a question to answer, a numbered list (name the count in the title, at most five),
+                common myths to check, a short story, or a practical how-to.
+                Write the topic and title in English, even when the headline uses another language.
                 Return only JSON with "topic" and "title". The title must be at most 100 characters.
                 """, "Source headline: " + headline + "\nSource description: " + context,
                 "an original trend topic and title",
@@ -89,13 +92,19 @@ public class ScriptGenerationService {
             String topic = idea.topic().strip();
             String title = idea.title().strip();
             if (topic.length() > 512 || title.length() > 100 || title.contains("<") || title.contains(">")
-                    || title.equalsIgnoreCase(headline.strip())) {
+                    || title.equalsIgnoreCase(headline.strip()) || !latinScript(topic) || !latinScript(title)) {
                 return null;
             }
             return new TrendIdea(topic, title);
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /** Videos are narrated in English, so the topic and title must not use another script (Devanagari, for example). */
+    private static boolean latinScript(String text) {
+        return text.codePoints().filter(Character::isLetter)
+                .allMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN);
     }
 
     public record TrendIdea(String topic, String title) { }

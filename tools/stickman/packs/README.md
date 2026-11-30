@@ -50,6 +50,19 @@ pack to be selected.
   hand-written scenes for concept props and matching settings.
 - `cast`: presenter `names` and `banned_names`. `light_arc` is the lighting progression across an episode.
 
+## Video formats
+
+A plannable pack can list `planner.formats`, in preference order. `general` (and so `quantum`) offers
+`explainer` (the default), `top-list`, `myth-fact`, `story` and `how-to`. Before planning, one small model call
+picks the format that fits the topic and title. The Java trend step writes English titles in varied shapes
+("5 reasons...", "How to...") and passes the title, so the format and script deliver what the title promises.
+Pass `--format <id>` to choose one yourself.
+
+Each format has a `description` for the chooser and may set `instruction` and `review` (appended to the pack's
+planner and review prompts), `chapters`, `single_batch_purpose`, and `keyword_labels: "every"` to label every
+beat (used for numbered list points). The chosen format is saved in the planner checkpoint, so a retry resumes in
+the same format. Plans saved before formats existed resume as explainers.
+
 ## Icons and infographics
 
 Cast-pack beats carry two extra fields, written to shot plans as `shot~prop~icon~label~data`. Older

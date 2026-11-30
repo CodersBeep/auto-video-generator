@@ -116,7 +116,11 @@ def read_scenes(path):
 def from_script(beats, pack=None):
     """Turn planner beats (shot~prop~cue, narration) into storyboard scenes using the pack's setups."""
     lines = [text for _, text in beats]
+    chosen = pack.format if pack else ""
     pack = packs.detect(lines, kinds=("cast",), fallback=pack)
+    if chosen and chosen in pack.formats and pack.format != chosen:
+        pack = pack.with_format(chosen)
+    every_label = pack.planner.get("keyword_labels") == "every"
     check_copy(lines, hook=pack.hook_question, ending=pack.answer_ending, pack=pack)
     concept_props = {prop for prop, spec in pack.props.items() if spec.concept}
     scenes = []
@@ -157,7 +161,7 @@ def from_script(beats, pack=None):
         panels = re.split(f" {split['separator']} ", cue, flags=re.IGNORECASE) if split else []
         if len(panels) == 2 and all(0 < len(panel.strip()) <= 26 for panel in panels):
             scene.update(overlay=split["overlay"], label="|".join(panel.strip() for panel in panels))
-        elif i == 0 or 4*i//len(beats) != 4*(i-1)//len(beats):
+        elif every_label or i == 0 or 4*i//len(beats) != 4*(i-1)//len(beats):
             scene.update(overlay="keyword", label=textwrap.shorten(cue, width=26, placeholder="…"))
         if i == 0:
             scene.update(overlay="none", label="")

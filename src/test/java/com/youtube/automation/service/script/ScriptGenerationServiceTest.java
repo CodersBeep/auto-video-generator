@@ -71,6 +71,17 @@ class ScriptGenerationServiceTest {
                 service.planTrendIdea("New planet discovery", "The source describes an exoplanet telescope."));
     }
 
+    @Test
+    void retriesATrendIdeaWrittenInAnotherScript() throws Exception {
+        doReturn(completion("stop", "{\"topic\":\"ट्रेनें देर से क्यों चलती हैं\",\"title\":\"ट्रेनें देर से क्यों चलती हैं\"}"),
+                completion("stop", "{\"topic\":\"Why trains run late\",\"title\":\"5 Reasons Your Train Runs Late\"}"))
+                .when(http).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+
+        assertEquals(new ScriptGenerationService.TrendIdea("Why trains run late", "5 Reasons Your Train Runs Late"),
+                service.planTrendIdea("ट्रेन लेट क्यों होती है", "A Hindi news clip about train delays."));
+        verify(http, times(2)).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+    }
+
     private HttpResponse<String> completion(String reason, String content) throws Exception {
         return response(200, json.writeValueAsString(Map.of("choices", List.of(Map.of(
                 "finish_reason", reason, "message", Map.of("content", content))))));

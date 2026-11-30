@@ -280,6 +280,9 @@ def main():
     parser.add_argument("--api-url", help="running main app API base for --auto-topic")
     parser.add_argument("--shots", type=int, default=48, help="number of AI-planned shots, 8–120")
     parser.add_argument("--plan-only", action="store_true", help="save the AI shot plan without rendering")
+    parser.add_argument("--title", help="video title for --topic; the planner picks a format that delivers on it")
+    parser.add_argument("--format", dest="video_format",
+                        help="video format for --topic or --auto-topic, such as top-list or how-to (chosen by default)")
     parser.add_argument("--pack", choices=sorted(pack.id for pack in packs.of_kind(*packs.PLANNABLE)),
                         help="visual pack for --topic or --auto-topic (detected from the topic by default)")
     args = parser.parse_args()
@@ -287,8 +290,8 @@ def main():
         parser.error("--script requires --woodland")
     if args.plan_only and not (args.topic or args.auto_topic):
         parser.error("--plan-only requires --topic or --auto-topic")
-    if args.pack and not (args.topic or args.auto_topic):
-        parser.error("--pack requires --topic or --auto-topic")
+    if (args.pack or args.video_format or args.title) and not (args.topic or args.auto_topic):
+        parser.error("--pack, --format and --title require --topic or --auto-topic")
     if not 8 <= args.shots <= 120:
         parser.error("--shots must be between 8 and 120")
 
@@ -304,6 +307,8 @@ def main():
             options = {"general": args.auto_topic, "topic": args.topic, "shots": args.shots}
             if args.pack:
                 options["pack"] = args.pack
+            if args.video_format:
+                options["format"] = args.video_format
             state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
             if state and state.get("options") != options:
                 raise ValueError(f"An unfinished episode already uses this output. Choose a different output "
@@ -325,14 +330,24 @@ def main():
             if saved.get("beats"):
                 print(f"Resuming with {len(saved['beats'])} of {args.shots} saved shots", flush=True)
 
+            latest = dict(saved)
+
             def persist(planner):
+                latest.clear()
+                latest.update(planner)
                 save_checkpoint(checkpoint_path, {"options": options, "trend": trend, "planner": planner})
 
             persist(saved)
             pack = packs.get(args.pack or ("woodland" if args.woodland else packs.detect([topic]).id))
             character_format = pack.kind == "cast"
             print(f"Using the {pack.id} visual pack", flush=True)
-            beats = generate_episode(topic, args.shots, pack=pack, saved=saved, checkpoint=persist)
+            if args.video_format and args.video_format not in pack.formats:
+                raise ValueError(f"The {pack.id} pack has no {args.video_format!r} format. "
+                                 f"Available: {', '.join(pack.formats) or 'none'}")
+            beats = generate_episode(topic, args.shots, pack=pack, saved=saved, checkpoint=persist,
+                                     title=args.title, video_format=args.video_format)
+            if latest.get("format"):
+                pack = pack.with_format(latest["format"])
             plan = output if args.plan_only else output.with_suffix(".shots")
             plan.write_text("".join(f"{shot} | {line}\n" for shot, line in beats), encoding="utf-8")
             print(f"Saved {len(beats)} shots to {plan}", flush=True)

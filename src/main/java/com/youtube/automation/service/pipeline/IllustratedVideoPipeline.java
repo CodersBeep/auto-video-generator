@@ -61,8 +61,12 @@ public class IllustratedVideoPipeline {
             if (!StringUtils.hasText(job.getTopic())) {
                 throw new IllegalStateException("Trend job has no topic to illustrate");
             }
-            List<String> command = List.of(python, renderer, output.toString(), "--topic", job.getTopic(),
-                    "--shots", Integer.toString(shots));
+            List<String> command = new java.util.ArrayList<>(List.of(python, renderer, output.toString(),
+                    "--topic", job.getTopic(), "--shots", Integer.toString(shots)));
+            if (StringUtils.hasText(job.getTitle())) {
+                // The planner picks the video format from the title and delivers what it promises.
+                command.addAll(List.of("--title", job.getTitle()));
+            }
             log.info("Starting code-drawn episode for job {} with {} shots", jobId, shots);
             Process process = new ProcessBuilder(command)
                     .directory(Path.of(".").toAbsolutePath().normalize().toFile())

@@ -13,7 +13,7 @@ Kinds:
 """
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -67,6 +67,7 @@ class Pack:
     planner: dict = field(default_factory=dict)
     cues: tuple = ()
     default_shot: str = ""
+    format: str = ""
 
     def matches(self, texts):
         text = "\n".join(texts)
@@ -88,6 +89,28 @@ class Pack:
 
     def places(self, line):
         return [name for name, pattern in self.backgrounds.items() if pattern and pattern.search(line)]
+
+    @property
+    def formats(self):
+        """Video formats the planner can choose from, in preference order (the first is the default)."""
+        return self.planner.get("formats", {})
+
+    def with_format(self, name):
+        """This pack with one format's chapters, instructions and review rules applied to the planner."""
+        formats = self.formats
+        if not formats:
+            return self
+        if name not in formats:
+            raise ValueError(f"The {self.id} pack has no {name!r} format. Available: {', '.join(formats)}")
+        spec = formats[name]
+        planner = {key: value for key, value in self.planner.items() if key != "formats"}
+        for key in ("chapters", "single_batch_purpose", "keyword_labels"):
+            if key in spec:
+                planner[key] = spec[key]
+        for key, extra in (("instructions", "instruction"), ("review", "review")):
+            if spec.get(extra):
+                planner[key] = planner.get(key, "") + " " + spec[extra]
+        return replace(self, planner=planner, format=name)
 
     def text(self, key):
         """A planner prompt with the pack's presenter names filled in."""
@@ -151,6 +174,13 @@ def _build(raw, source):
         planner = raw.get("planner", {})
         if not planner.get("instructions") or not planner.get("chapters"):
             fail("a plannable pack needs planner instructions and chapters")
+        for name, spec in planner.get("formats", {}).items():
+            if not isinstance(spec, dict) or not spec.get("description"):
+                fail(f"format {name} needs a description")
+            if "chapters" in spec and (not isinstance(spec["chapters"], list) or not spec["chapters"]):
+                fail(f"format {name} needs a nonempty chapters list")
+            if spec.get("keyword_labels", "chapters") not in ("chapters", "every"):
+                fail(f"format {name} keyword_labels must be chapters or every")
     for _, shot in cues:
         if shot not in shots:
             fail(f"cue targets unknown shot {shot}")
