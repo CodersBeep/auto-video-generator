@@ -302,7 +302,8 @@ def main():
         topic = args.topic
         previous = []
         trend = None
-        history = Path(__file__).resolve().parents[2] / "storage" / "temp" / "illustrated-topic-history.json"
+        storage = Path(__file__).resolve().parents[2] / "storage"
+        history = storage / "cache" / "illustrated-topic-history.json"
         if args.auto_topic or topic:
             options = {"general": args.auto_topic, "topic": args.topic, "shots": args.shots}
             if args.pack:
@@ -318,6 +319,10 @@ def main():
             if args.auto_topic and any(shot.startswith("explain-") for shot, _ in saved.get("beats", [])):
                 raise ValueError("This checkpoint uses diagram shots. Choose a new output path for the character format.")
             if args.auto_topic:
+                legacy_history = storage / "temp" / history.name
+                if not history.exists() and legacy_history.is_file():
+                    history.parent.mkdir(parents=True, exist_ok=True)
+                    save_checkpoint(history, json.loads(legacy_history.read_text(encoding="utf-8")))
                 previous = json.loads(history.read_text(encoding="utf-8")) if history.exists() else []
                 if trend is None:
                     trend = discover_topic(args.api_url, previous, turn=len(previous))
