@@ -1,0 +1,96 @@
+# Auto Video Generator
+
+This Java 21 Spring Boot backend turns a supplied script and scene media into a narrated MP4. SQLite or MySQL stores job and scene records, and the local filesystem holds scripts, media, narration, and rendered files.
+
+## Implemented
+
+- Create a video job, upload a script, and upload local scene media. `POST /api/v1/video-jobs/compose` creates a job with supplied or generated narration.
+- Generate a narration script from a topic. Use the script-only route to review the result, or omit the script from compose to generate it before uploading scene media.
+- Start rendering with `POST /api/v1/pipeline/{jobId}/process` and check progress with `GET /api/v1/video-jobs/{jobId}`.
+- Split the script into scenes, generate narration with `edge-tts`, and render `final.mp4` with FFmpeg. The renderer supports subtitles, background music, and an opening hook.
+- Track pipeline stages and record failures. A successful render marks the job `READY_FOR_UPLOAD`.
+- Upload an existing render privately to a verified YouTube channel and persist the returned video ID. Verified with a live render from a supplied script and local scene images.
+
+- Automatic rendering and private uploading can be enabled for jobs with a script and scene media.
+
+## Still pending
+- Publishing at a future date, public releases, and upload cancellation are pending.
+- In-progress render recovery and reconciliation of uncertain uploads are pending.
+
+## Architecture
+
+The Spring Boot app stores jobs and uploads in SQLite or MySQL and writes media to local storage. Trend intake or API calls prepare a job with a script. Java jobs become renderable after scene media are uploaded. When automatic publishing is enabled, the scheduler finds prepared jobs and the render worker claims them before running narration and FFmpeg. A finished render is eligible for private upload to the configured channel.
+
+The publishing worker claims an upload, uses the channel’s OAuth credentials, and saves the YouTube video ID. An uncertain upload requires reconciliation before retrying. The cleanup worker clears generated media after the configured retention period.
+
+## Generate scripts from a topic
+
+Set `SCRIPT_GENERATION_API_KEY` and `SCRIPT_GENERATION_MODEL` in your local `.env` for your Chat Completions provider. Set `SCRIPT_GENERATION_TOKEN` to a separate secret for calling the generation routes. The default endpoint is OpenAI Chat Completions. Set `SCRIPT_GENERATION_ENDPOINT` to use another compatible endpoint. [Chat Completions API reference](https://developers.openai.com/api/reference/resources/chat)
+
+```sh
+curl -X POST http://localhost:8080/youtube-automation/api/v1/video-jobs/generate-script \
+  -H "X-Script-Token: $SCRIPT_GENERATION_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"topic":"How to build a consistent morning routine"}'
+```
+
+This creates a job and returns the saved script. To compose a job with your own narration, send `{"job":{"topic":"A daily walk"},"script":"Step outside."}` to `POST /api/v1/video-jobs/compose`. Upload images or clips as multipart `files` to `POST /api/v1/video-jobs/{jobId}/images` before processing. The illustrated CLI draws its own frames.
+
+## Prepare jobs from YouTube trends
+
+Set `YOUTUBE_API_KEY`, and the script provider key and model in your local `.env`. Set `TREND_INTAKE_ENABLED=true` on one app instance. By default it runs daily at 03:00 UTC, searches technology, science and history, internet and pop culture, and business topics available in India, and prepares up to one scripted job per run. Change the query, region, or schedule using the `TREND_INTAKE_*` settings in [.env.example](.env.example).
+
+The scheduler compares videos published in the last 72 hours using average views per hour since publication. It uses a 12-hour minimum denominator for very new uploads. The script provider uses the selected headline and description to pitch a new angle and title. This is a snapshot-based signal of audience interest. Set `TREND_INTAKE_QUERY` to one to four comma-separated search groups, using `|` for alternatives within a group. The source video ID becomes part of the job ID, so repeated polls reuse the same job. If an incomplete job reappears in search results, the scheduler can resume its preparation. After scene media are uploaded, jobs can be rendered manually or picked up by automatic publishing. [YouTube search API](https://developers.google.com/youtube/data/reference/rest/v3/search/list)
+
+## Try a private upload
+
+1. Enable the YouTube Data API in your Google Cloud project and provision an OAuth client and an offline refresh token for the target channel. Request both `https://www.googleapis.com/auth/youtube.upload` and `https://www.googleapis.com/auth/youtube.readonly` so the app can upload and verify the channel. [YouTube OAuth guide](https://developers.google.com/youtube/v3/guides/authentication)
+2. Set `YOUTUBE_CLIENT_SECRETS` to the downloaded OAuth client JSON and place the raw refresh token in `$YOUTUBE_CREDENTIALS_DIR/<channelId>.refresh-token`. Set `YOUTUBE_UPLOAD_TOKEN` to a separate secret for accessing the app's upload endpoint.
+3. With the app running and an existing job at `READY_FOR_UPLOAD`, use the job ID and target YouTube channel ID below.
+
+```sh
+curl -X POST http://localhost:8080/youtube-automation/api/v1/uploads \
+  -H "X-Upload-Token: $YOUTUBE_UPLOAD_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"jobId":"YOUR_JOB_ID","channelId":"YOUR_CHANNEL_ID","title":"Private upload test"}'
+```
+
+The request waits for YouTube to respond. A successful response includes `UPLOADED` and the YouTube video ID. Check an attempt with `GET /api/v1/uploads/by-job/{jobId}` using the same header. If a transfer ends with an uncertain outcome, the upload stays `UPLOADING` and blocks another attempt for that job and channel. Check YouTube Studio to determine whether the video arrived. Automated reconciliation is planned for the next milestone.
+
+## Local render cleanup
+
+The background worker clears generated audio and video 24 hours after a confirmed YouTube upload and marks the job `COMPLETED`. It keeps the uploaded video, the database record, the script, and source scene media. If another upload is pending, scheduled, or in progress for the same job, cleanup waits. Set `RENDER_CLEANUP_RETENTION` to change the delay or `RENDER_CLEANUP_ENABLED=false` to disable cleanup.
+
+## Automatic private uploads
+
+Set `AUTO_PUBLISH_ENABLED=true` and `AUTO_PUBLISH_CHANNEL_ID` to the channel ID in your local `.env`. The worker checks every 30 seconds by default. It starts jobs that have a script and scene media, then sends completed renders to YouTube privately. The video ID is recorded against the job, and saved upload records are skipped on future polls.
+
+A failed or uncertain upload needs review before another transfer. Unclaimed jobs survive a restart. Recovery for renders interrupted in progress and scheduled public releases are still pending.
+
+## SQLite for a single worker
+
+Set `SPRING_PROFILES_ACTIVE=sqlite` to run without a database service. The app creates and validates its schema at startup. It defaults to `youtube-automation.sqlite` inside `STORAGE_BASE_DIR`. Set `SQLITE_DB_PATH` to override the filename, with an existing parent directory.
+
+For Render, attach a persistent disk to a single background worker. With a mount at `/var/data`, use these settings. The database and its WAL files then share the same persistent disk as the media. [Render persistent disks](https://render.com/docs/disks)
+
+```dotenv
+SPRING_PROFILES_ACTIVE=sqlite
+STORAGE_BASE_DIR=/var/data
+SQLITE_DB_PATH=/var/data/youtube-automation.sqlite
+```
+
+The worker uses WAL mode, foreign key checks, and a single pooled connection. Rendering and narration run outside database transactions. Cleanup removes generated files after a confirmed upload and retains upload history for duplicate prevention. MySQL remains available through the existing `local` profile and `DB_*` settings. Selecting SQLite opens a separate database file. Import any MySQL history you want to keep before switching an existing deployment.
+
+
+## Ten-shot character animation test
+
+From the repository root, run the station shortcut story with Java 21, Python 3.9+, Edge TTS, FFmpeg and ffprobe on PATH.
+
+```sh
+python3 -B tools/stickman/preview.py storage/temp/station-shortcut/final.mp4 \
+  --scene-plan tools/stickman/station-shortcut.scenes.json
+```
+
+The JSON file holds one narrated beat per shot. Edit the background, light, camera, focal prop, cast, acting or overlay to try another cut. An optional `extra_props` array places objects using normalized `x` and `y` coordinates and a `scale` multiplier. Edge TTS supplies the audio and caption timings. Java draws the frames, and FFmpeg ducks the synthesized music under speech and normalizes the final mix.
+
+For a new topic from the running app, use `--auto-topic --shots 10` in place of `--scene-plan …`. General character episodes save their editable scene records beside the shot list. Woodland episodes use their existing renderer.

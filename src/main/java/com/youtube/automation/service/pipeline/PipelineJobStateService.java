@@ -2,8 +2,12 @@ package com.youtube.automation.service.pipeline;
 
 import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.exception.ResourceNotFoundException;
+import com.youtube.automation.exception.BusinessException;
+import com.youtube.automation.exception.ErrorCode;
 import com.youtube.automation.model.VideoStatus;
+import com.youtube.automation.model.UploadStatus;
 import com.youtube.automation.repository.VideoJobRepository;
+import com.youtube.automation.repository.YoutubeUploadRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,22 +32,31 @@ import java.time.Instant;
 public class PipelineJobStateService {
 
     private final VideoJobRepository videoJobRepository;
-
-    /**
-     * Returns the job with {@code settings} eagerly joined so the caller can
-     * read lazy fields after the transaction closes.
-     */
-    @Transactional(readOnly = true)
-    public VideoJob loadWithSettings(String jobId) {
-        return videoJobRepository.findByJobIdWithSettings(jobId)
-                .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
-    }
+    private final YoutubeUploadRepository youtubeUploadRepository;
 
     @Transactional
-    public void markStarted(String jobId) {
-        VideoJob job = findOrThrow(jobId);
-        if (job.getStartedAt() == null) {
-            job.setStartedAt(Instant.now());
+    public boolean claimRender(String jobId, boolean preparedOnly) {
+        VideoJob job = videoJobRepository.lockByJobId(jobId)
+                .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
+        VideoStatus status = job.getStatus();
+        if (preparedOnly && status != VideoStatus.IMAGES_COMPLETED) {
+            return false;
+        }
+        if (youtubeUploadRepository.existsByVideoJobIdAndStatus(job.getId(), UploadStatus.UPLOADING)) {
+            return false;
+        }
+        switch (status) {
+            case SCENES_GENERATING, SCENES_COMPLETED, NARRATION_GENERATING, NARRATION_COMPLETED,
+                 VIDEO_BUILDING, VIDEO_COMPLETED, THUMBNAIL_GENERATING, THUMBNAIL_COMPLETED, CANCELLED -> {
+                return false;
+            }
+            default -> {
+                job.setStartedAt(Instant.now());
+                job.setErrorMessage(null);
+                job.setCompletedAt(null);
+                job.setStatus(VideoStatus.SCENES_GENERATING);
+                return true;
+            }
         }
     }
 
@@ -52,6 +65,15 @@ public class PipelineJobStateService {
         VideoJob job = findOrThrow(jobId);
         log.debug("Job {} status: {} -> {}", jobId, job.getStatus(), status);
         job.setStatus(status);
+    }
+
+    @Transactional
+    public void markSceneMediaPrepared(String jobId) {
+        VideoJob job = videoJobRepository.lockByJobId(jobId)
+                .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
+        if (job.getStatus() == VideoStatus.SCRIPT_COMPLETED) {
+            job.setStatus(VideoStatus.IMAGES_COMPLETED);
+        }
     }
 
     @Transactional

@@ -2,15 +2,12 @@ package com.youtube.automation;
 
 import com.youtube.automation.config.properties.FfmpegProperties;
 import com.youtube.automation.config.properties.HookProperties;
-import com.youtube.automation.config.properties.JamendoProperties;
-import com.youtube.automation.config.properties.MediaSearchProperties;
 import com.youtube.automation.config.properties.MusicProperties;
-import com.youtube.automation.config.properties.PexelsProperties;
 import com.youtube.automation.config.properties.PipelineProperties;
 import com.youtube.automation.config.properties.SchedulerProperties;
+import com.youtube.automation.config.properties.ScriptGenerationProperties;
 import com.youtube.automation.config.properties.StorageProperties;
 import com.youtube.automation.config.properties.SubtitleProperties;
-import com.youtube.automation.config.properties.ThumbnailProperties;
 import com.youtube.automation.config.properties.TtsProperties;
 import com.youtube.automation.config.properties.YoutubeProperties;
 import org.springframework.boot.SpringApplication;
@@ -38,14 +35,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         PipelineProperties.class,
         FfmpegProperties.class,
         SubtitleProperties.class,
-        ThumbnailProperties.class,
         HookProperties.class,
         TtsProperties.class,
-        PexelsProperties.class,
-        MediaSearchProperties.class,
-        JamendoProperties.class,
         MusicProperties.class,
         YoutubeProperties.class,
+        ScriptGenerationProperties.class,
         SchedulerProperties.class
 })
 public class YoutubeAutomationApplication {

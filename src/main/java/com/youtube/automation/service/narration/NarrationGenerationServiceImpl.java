@@ -19,7 +19,6 @@ import com.youtube.automation.util.ScriptSplitter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
@@ -68,7 +67,6 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
     static final String BODY_NARRATION_FILE = "narration" + AppConstants.AUDIO_FILE_EXTENSION;
 
     @Override
-    @Transactional
     public void generateNarrationForJob(String jobId) {
         VideoJob job = videoJobRepository.findByJobIdWithSettings(jobId)
                 .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
@@ -90,7 +88,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
                 Path output = audioDir.resolve("scene_" + scene.getSceneNumber() + AppConstants.AUDIO_FILE_EXTENSION);
                 synthesizeScene(scene.getScriptText(), voice, output, scene.getSceneNumber());
                 scene.setAudioPath(output.toString());
-                scene.setDurationSeconds(ffprobeService.durationSeconds(output));
+                scene.setDurationSeconds(ffprobeService.decodedAudioDurationSeconds(output));
             } else {
                 bodyScenes.add(scene);
             }
@@ -99,7 +97,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
         log.info("Narrating {} body scenes (+{} hook) for job {} with voice {} as one continuous track",
                 bodyScenes.size(), scenes.size() - bodyScenes.size(), jobId, voice);
         synthesizeContinuousBody(bodyScenes, voice, audioDir);
-        // Hibernate dirty-tracking flushes audioPath + durationSeconds on commit.
+        sceneRepository.saveAll(scenes);
     }
 
     /**
@@ -145,7 +143,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
                 Path part = Files.createTempFile("tts-body-s" + i + "-", AppConstants.AUDIO_FILE_EXTENSION);
                 parts.add(part);
                 runEdgeTts(allSentences.get(i), voice, part, i);
-                double audioDur = ffprobeService.durationSeconds(part);
+                double audioDur = ffprobeService.decodedAudioDurationSeconds(part);
                 boolean isGlobalLast = i == allSentences.size() - 1;
                 slots[i] = audioDur + (isGlobalLast ? 0 : pause);
             }

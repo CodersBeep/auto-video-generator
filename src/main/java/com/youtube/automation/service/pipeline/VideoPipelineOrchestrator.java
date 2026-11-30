@@ -7,7 +7,6 @@ import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.service.narration.NarrationGenerationService;
 import com.youtube.automation.service.scene.SceneGenerationService;
 import com.youtube.automation.service.storage.StorageService;
-import com.youtube.automation.service.thumbnail.ThumbnailGenerationService;
 import com.youtube.automation.service.video.VideoBuilderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +25,6 @@ import java.util.concurrent.CompletableFuture;
  *     <li>Split uploaded script into N scenes (N = uploaded image count)</li>
  *     <li>Generate narration audio per scene (TTS)</li>
  *     <li>Assemble images + audio into the final video (FFmpeg)</li>
- *     <li>Derive thumbnail from the first uploaded image</li>
  *     <li>Mark {@code READY_FOR_UPLOAD}</li>
  * </ol>
  *
@@ -44,14 +42,24 @@ public class VideoPipelineOrchestrator {
     private final SceneGenerationService sceneGenerationService;
     private final NarrationGenerationService narrationGenerationService;
     private final VideoBuilderService videoBuilderService;
-    private final ThumbnailGenerationService thumbnailGenerationService;
 
     @Async("pipelineTaskExecutor")
     public CompletableFuture<Void> run(String jobId) {
+        return runClaimed(jobId, false);
+    }
+
+    @Async("pipelineTaskExecutor")
+    public CompletableFuture<Void> runPrepared(String jobId) {
+        return runClaimed(jobId, true);
+    }
+
+    private CompletableFuture<Void> runClaimed(String jobId, boolean preparedOnly) {
+        if (!jobStateService.claimRender(jobId, preparedOnly)) {
+            return CompletableFuture.completedFuture(null);
+        }
         log.info("Pipeline starting for job {}", jobId);
         try {
             assertUploadedAssets(jobId);
-            jobStateService.markStarted(jobId);
 
             runSceneStep(jobId);
             runNarrationStep(jobId);
@@ -67,8 +75,6 @@ public class VideoPipelineOrchestrator {
     }
 
     void runSceneStep(String jobId) {
-        jobStateService.updateStatus(jobId, VideoStatus.SCENES_GENERATING);
-
         String script = new String(storageService.readFile(scriptFilePath(jobId)), StandardCharsets.UTF_8);
         int mediaCount = storageService.listSceneMedia(jobId).size();
         sceneGenerationService.generateScenes(jobId, script, mediaCount);
@@ -88,12 +94,6 @@ public class VideoPipelineOrchestrator {
         jobStateService.updateStatus(jobId, VideoStatus.VIDEO_COMPLETED);
     }
 
-    void runThumbnailStep(String jobId) {
-        jobStateService.updateStatus(jobId, VideoStatus.THUMBNAIL_GENERATING);
-        thumbnailGenerationService.generateThumbnail(jobId);
-        jobStateService.updateStatus(jobId, VideoStatus.THUMBNAIL_COMPLETED);
-    }
-
     private Path scriptFilePath(String jobId) {
         return storageService.getScriptPath(jobId).resolve(AppConstants.SCRIPT_FILE_NAME);
     }
@@ -109,7 +109,7 @@ public class VideoPipelineOrchestrator {
         if (media.isEmpty()) {
             throw new PipelineException(ErrorCode.PIPELINE_ERROR,
                     "No scene media for job " + jobId
-                            + " — POST /api/v1/video-jobs/" + jobId + "/images or /images/search first");
+                            + " — POST /api/v1/video-jobs/" + jobId + "/images first");
         }
     }
 

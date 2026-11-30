@@ -13,5 +13,4 @@ public final class ApiPaths {
     public static final String VIDEO_JOBS = V1 + "/video-jobs";
     public static final String PIPELINE = V1 + "/pipeline";
     public static final String UPLOADS = V1 + "/uploads";
-    public static final String SETTINGS = V1 + "/generation-settings";
 }

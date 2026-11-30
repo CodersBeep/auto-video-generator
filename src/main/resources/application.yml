@@ -129,38 +129,10 @@ app:
     # 0 disables it (one TTS call per scene); >0 synthesises per sentence.
     sentence-pause-seconds: ${TTS_SENTENCE_PAUSE_SECONDS:0.4}
 
-  pexels:
-    api-key: ${PEXELS_API_KEY:}
-    base-url: ${PEXELS_BASE_URL:https://api.pexels.com/v1}
-    video-base-url: ${PEXELS_VIDEO_BASE_URL:https://api.pexels.com/videos}
-    timeout-seconds: ${PEXELS_TIMEOUT_SECONDS:30}
-    orientation: ${PEXELS_ORIENTATION:landscape}
-
-  # Pexels search tuning: candidate pool depth, rendition floor, and
-  # narration-length matching (estimated from word count) so clips fill each
-  # scene without visibly looping.
-  media-search:
-    candidates-per-query: ${MEDIA_CANDIDATES_PER_QUERY:15}
-    min-video-height: ${MEDIA_MIN_VIDEO_HEIGHT:1080}
-    words-per-second: ${MEDIA_WORDS_PER_SECOND:2.5}
-    duration-buffer: ${MEDIA_DURATION_BUFFER:1.15}
-
-  # Jamendo: royalty-free background-music source. Free client id (register at
-  # https://devportal.jamendo.com/). Leave client-id blank to disable music.
-  jamendo:
-    client-id: ${JAMENDO_CLIENT_ID:}
-    base-url: ${JAMENDO_BASE_URL:https://api.jamendo.com/v3.0}
-    timeout-seconds: ${JAMENDO_TIMEOUT_SECONDS:30}
-
   # Background music + sidechain ducking under the narration. The compressor
   # settings produce the dip under speech; volume is the resting bed level.
   music:
     enabled: ${MUSIC_ENABLED:true}
-    tags: ${MUSIC_TAGS:cinematic ambient instrumental}
-    # Derive the music mood from the job topic (space → ambient/electronic, etc.);
-    # falls back to `tags` above when the topic matches no known mood.
-    match-topic: ${MUSIC_MATCH_TOPIC:true}
-    fetch-limit: ${MUSIC_FETCH_LIMIT:20}
     volume: ${MUSIC_VOLUME:0.25}
     duck-threshold: ${MUSIC_DUCK_THRESHOLD:0.02}
     duck-ratio: ${MUSIC_DUCK_RATIO:8}
@@ -198,22 +170,6 @@ app:
     max-chars-per-line: ${SUBTITLES_MAX_CHARS_PER_LINE:42}
     max-lines-per-cue: ${SUBTITLES_MAX_LINES_PER_CUE:2}
 
-  # Bold headline burned onto the 1280x720 thumbnail (job.thumbnailHeadline, or
-  # topic when blank). Needs an FFmpeg with libfreetype + fontconfig (drawtext);
-  # set text-enabled=false on a build without them.
-  thumbnail:
-    text-enabled: ${THUMBNAIL_TEXT_ENABLED:true}
-    uppercase: ${THUMBNAIL_UPPERCASE:true}
-    font-name: ${THUMBNAIL_FONT:Arial Black}
-    font-size: ${THUMBNAIL_FONT_SIZE:96}
-    font-color-hex: ${THUMBNAIL_FONT_COLOR:FFFFFF}
-    box-color-hex: ${THUMBNAIL_BOX_COLOR:000000}
-    box-opacity: ${THUMBNAIL_BOX_OPACITY:0.5}
-    box-padding: ${THUMBNAIL_BOX_PADDING:18}
-    border-width: ${THUMBNAIL_BORDER_WIDTH:3}
-    position: ${THUMBNAIL_POSITION:bottom}
-    max-chars-per-line: ${THUMBNAIL_MAX_CHARS_PER_LINE:18}
-
   # Auto-generated attention-grabbing opener: a title card with the opening
   # line spoken over it, prepended as scene 1. The line is derived from the
   # job (headline/title/topic/first sentence); these only control its look.
@@ -230,7 +186,21 @@ app:
     max-chars-per-line: ${HOOK_MAX_CHARS_PER_LINE:22}
     fade-seconds: ${HOOK_FADE_SECONDS:0.4}
 
+  trend-intake:
+    enabled: ${TREND_INTAKE_ENABLED:false}
+    cron: "${TREND_INTAKE_CRON:0 0 3 * * *}"
+    query: "${TREND_INTAKE_QUERY:AI tools|tech explained,science explained|history explained,internet culture|pop culture,business stories|money explained}"
+    region: ${TREND_INTAKE_REGION:IN}
+
+  script-generation:
+    target-minutes: ${SCRIPT_TARGET_MINUTES:1}
+    endpoint: ${SCRIPT_GENERATION_ENDPOINT:https://api.openai.com/v1/chat/completions}
+    api-key: ${SCRIPT_GENERATION_API_KEY:}
+    model: ${SCRIPT_GENERATION_MODEL:}
+    request-token: ${SCRIPT_GENERATION_TOKEN:}
+
   youtube:
+    upload-token: ${YOUTUBE_UPLOAD_TOKEN:}
     api-key: ${YOUTUBE_API_KEY:}
     client-secrets-file: ${YOUTUBE_CLIENT_SECRETS:./config/youtube-client-secret.json}
     credentials-store-dir: ${YOUTUBE_CREDENTIALS_DIR:./config/youtube-credentials}
@@ -238,7 +208,12 @@ app:
     default-category-id: "22"
     default-privacy-status: private
 
-  scheduler:
-    pipeline-poll-cron: "0 */1 * * * *"
-    upload-poll-cron: "0 */2 * * * *"
-    enabled: true
+  auto-publish:
+    enabled: ${AUTO_PUBLISH_ENABLED:false}
+    channel-id: ${AUTO_PUBLISH_CHANNEL_ID:}
+    poll-delay: ${AUTO_PUBLISH_POLL_DELAY:30s}
+
+  render-cleanup:
+    enabled: ${RENDER_CLEANUP_ENABLED:true}
+    retention: ${RENDER_CLEANUP_RETENTION:24h}
+    poll-delay: ${RENDER_CLEANUP_POLL_DELAY:15m}

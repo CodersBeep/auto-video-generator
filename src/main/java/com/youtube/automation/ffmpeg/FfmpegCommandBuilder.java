@@ -4,7 +4,6 @@ import com.youtube.automation.config.properties.FfmpegProperties;
 import com.youtube.automation.config.properties.HookProperties;
 import com.youtube.automation.config.properties.MusicProperties;
 import com.youtube.automation.config.properties.SubtitleProperties;
-import com.youtube.automation.config.properties.ThumbnailProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -35,7 +34,6 @@ public class FfmpegCommandBuilder {
 
     private final FfmpegProperties ffmpegProperties;
     private final SubtitleProperties subtitleProperties;
-    private final ThumbnailProperties thumbnailProperties;
     private final MusicProperties musicProperties;
     private final HookProperties hookProperties;
 
@@ -452,6 +450,13 @@ public class FfmpegCommandBuilder {
         return cmd;
     }
 
+    /** Joins identically encoded scene clips without opening all inputs at once. */
+    public List<String> buildVideoConcatCommand(Path concatList, Path outputPath) {
+        return List.of(ffmpegProperties.binaryPath(), "-y", "-f", "concat", "-safe", "1",
+                "-i", concatList.toString(), "-map", "0:v", "-c:v", "copy", "-an",
+                "-movflags", "+faststart", outputPath.toString());
+    }
+
     /**
      * Lays the single continuous narration track over a video-only body montage,
      * optionally burning a continuous subtitle file. The narration is the master:
@@ -568,74 +573,6 @@ public class FfmpegCommandBuilder {
         );
         log.debug("ffmpeg music mix cmd: {}", String.join(" ", cmd));
         return cmd;
-    }
-
-    /**
-     * Builds a 1280x720 thumbnail (YouTube standard), cropped-to-fill so it
-     * matches the bar-free look of the video frames, with an optional bold
-     * {@code headline} burned on via {@code drawtext} for click-through.
-     */
-    public List<String> buildThumbnailCommand(Path sourceImage, Path outputPath, String headline) {
-        String vf = cropFill(1280, 720) + thumbnailTextFilter(headline);
-        List<String> cmd = List.of(
-                ffmpegProperties.binaryPath(),
-                "-y",
-                "-i", sourceImage.toString(),
-                "-vf", vf,
-                "-frames:v", "1",   // single frame — works whether the source is an image or a video
-                "-update", "1",
-                outputPath.toString()
-        );
-        log.debug("ffmpeg thumbnail cmd: {}", String.join(" ", cmd));
-        return cmd;
-    }
-
-    /**
-     * Builds the {@code drawtext} chain (one filter per wrapped line) for the
-     * thumbnail headline, centred horizontally and stacked at the configured
-     * vertical position. Empty string when text is disabled or no headline.
-     */
-    private String thumbnailTextFilter(String headline) {
-        if (!thumbnailProperties.textEnabled() || !StringUtils.hasText(headline)) {
-            return "";
-        }
-        String text = thumbnailProperties.uppercase() ? headline.toUpperCase(Locale.ROOT) : headline;
-        List<String> lines = wrapWords(text, Math.max(1, thumbnailProperties.maxCharsPerLine()));
-
-        int canvasH = 720;
-        int fontSize = thumbnailProperties.fontSize();
-        int lineHeight = (int) Math.round(fontSize * 1.3);
-        int totalH = lines.size() * lineHeight;
-        int margin = 50;
-        int baseY = switch (thumbnailProperties.position() == null ? "bottom" : thumbnailProperties.position().toLowerCase(Locale.ROOT)) {
-            case "top" -> margin;
-            case "center" -> Math.max(margin, (canvasH - totalH) / 2);
-            default -> Math.max(margin, canvasH - totalH - margin);
-        };
-
-        String fontColor = "0x" + sanitizeHex(thumbnailProperties.fontColorHex(), "FFFFFF");
-        String boxColor = "0x" + sanitizeHex(thumbnailProperties.boxColorHex(), "000000");
-        double boxOpacity = Math.max(0.0, Math.min(1.0, thumbnailProperties.boxOpacity()));
-
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < lines.size(); i++) {
-            int y = baseY + i * lineHeight;
-            out.append(",drawtext=")
-                    .append("font='").append(escapeDrawText(thumbnailProperties.fontName())).append("'")
-                    .append(":text='").append(escapeDrawText(lines.get(i))).append("'")
-                    .append(":fontsize=").append(fontSize)
-                    .append(":fontcolor=").append(fontColor)
-                    .append(":borderw=").append(thumbnailProperties.borderWidth())
-                    .append(":bordercolor=").append(boxColor)
-                    .append(":x=(w-text_w)/2")
-                    .append(":y=").append(y);
-            if (boxOpacity > 0) {
-                out.append(":box=1")
-                        .append(":boxcolor=").append(boxColor).append("@").append(fmt(boxOpacity))
-                        .append(":boxborderw=").append(thumbnailProperties.boxPadding());
-            }
-        }
-        return out.toString();
     }
 
     /** Greedy word-wrap into lines of at most {@code maxChars} characters. */

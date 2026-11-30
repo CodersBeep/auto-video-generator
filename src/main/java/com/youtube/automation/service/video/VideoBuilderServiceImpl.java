@@ -16,17 +16,17 @@ import com.youtube.automation.ffmpeg.FfprobeService;
 import com.youtube.automation.config.properties.SubtitleProperties;
 import com.youtube.automation.repository.SceneRepository;
 import com.youtube.automation.repository.VideoJobRepository;
-import com.youtube.automation.service.music.MusicService;
+import com.youtube.automation.config.properties.MusicProperties;
 import com.youtube.automation.service.storage.StorageService;
 import com.youtube.automation.service.subtitle.SubtitleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -50,6 +50,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class VideoBuilderServiceImpl implements VideoBuilderService {
 
+    private static final int MAX_CROSSFADE_SCENES = 12;
+
     private final VideoJobRepository videoJobRepository;
     private final SceneRepository sceneRepository;
     private final StorageService storageService;
@@ -58,7 +60,7 @@ public class VideoBuilderServiceImpl implements VideoBuilderService {
     private final FfprobeService ffprobeService;
     private final SubtitleService subtitleService;
     private final SubtitleProperties subtitleProperties;
-    private final MusicService musicService;
+    private final MusicProperties musicProperties;
     private final FfmpegCapabilities ffmpegCapabilities;
     private final PipelineProperties pipelineProperties;
     private final FfmpegProperties ffmpegProperties;
@@ -72,7 +74,6 @@ public class VideoBuilderServiceImpl implements VideoBuilderService {
             new java.util.concurrent.atomic.AtomicBoolean(false);
 
     @Override
-    @Transactional(readOnly = true)
     public Path buildVideo(String jobId) {
         VideoJob job = videoJobRepository.findByJobId(jobId)
                 .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
@@ -113,7 +114,13 @@ public class VideoBuilderServiceImpl implements VideoBuilderService {
         // the padding, so each scene's visual occupies its full narration slice,
         // the transitions land exactly on the narration boundaries (no cumulative
         // drift), and the montage length comes out equal to the narration.
-        double overlap = ffmpegProperties.transitionSeconds();
+        boolean storyboard = Files.isRegularFile(
+                storageService.getScenesPath(jobId).resolve(AppConstants.STORYBOARD_MANIFEST_FILE));
+        boolean crossfade = !storyboard && bodyScenes.size() <= MAX_CROSSFADE_SCENES;
+        double overlap = crossfade ? ffmpegProperties.transitionSeconds() : 0;
+        int fps = ffmpegProperties.defaultFps();
+        double elapsedSeconds = 0;
+        long elapsedFrames = 0;
         log.info("Building {} body scene visuals for job {}", bodyScenes.size(), jobId);
         List<Path> bodyClips = new ArrayList<>(bodyScenes.size());
         double[] clipDurations = new double[bodyScenes.size()];     // padded: drive the xfade offsets
@@ -124,6 +131,12 @@ public class VideoBuilderServiceImpl implements VideoBuilderService {
             narrationDurations[i] = slice;
             boolean notLast = i < bodyScenes.size() - 1;
             double clipLen = slice + (notLast ? overlap : 0.0);
+            if (!crossfade) {
+                elapsedSeconds += slice;
+                long endFrame = Math.max(elapsedFrames + 1, Math.round(elapsedSeconds * fps));
+                clipLen = (double) (endFrame - elapsedFrames) / fps;
+                elapsedFrames = endFrame;
+            }
             clipDurations[i] = clipLen;
             Path source = media.get(i);
             Path clip = videosDir.resolve("scene_" + scene.getSceneNumber() + AppConstants.VIDEO_FILE_EXTENSION);
@@ -135,8 +148,16 @@ public class VideoBuilderServiceImpl implements VideoBuilderService {
         }
 
         Path bodyMontage = videosDir.resolve("body_montage" + AppConstants.VIDEO_FILE_EXTENSION);
-        commandExecutor.execute(
-                commandBuilder.buildVideoXfadeConcatCommand(bodyClips, clipDurations, bodyMontage), timeout);
+        if (crossfade) {
+            commandExecutor.execute(
+                    commandBuilder.buildVideoXfadeConcatCommand(bodyClips, clipDurations, bodyMontage), timeout);
+        } else {
+            Path list = videosDir.resolve("body_clips.txt");
+            String entries = String.join("\n", bodyClips.stream()
+                    .map(clip -> "file '" + clip.getFileName() + "'").toList()) + "\n";
+            storageService.saveFile(list, entries.getBytes(StandardCharsets.UTF_8));
+            commandExecutor.execute(commandBuilder.buildVideoConcatCommand(list, bodyMontage), timeout);
+        }
 
         Path narration = resolveAudioPath(bodyScenes.get(0)); // body scenes share the continuous track
         Path subtitle = buildContinuousSubtitle(bodyScenes, narrationDurations, videosDir);
@@ -198,8 +219,8 @@ public class VideoBuilderServiceImpl implements VideoBuilderService {
      * output path/contract is unchanged for downstream steps.
      */
     private void mixBackgroundMusic(String jobId, Path finalVideo, Path videosDir, Duration timeout) {
-        Path music = musicService.fetchMusicTrack(jobId);
-        if (music == null) {
+        Path music = storageService.getJobPath(jobId).resolve("music.mp3");
+        if (!musicProperties.enabled() || !Files.isRegularFile(music)) {
             return;
         }
         Path mixed = videosDir.resolve("final_music" + AppConstants.VIDEO_FILE_EXTENSION);

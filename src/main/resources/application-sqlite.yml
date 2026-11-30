@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: "jdbc:sqlite:${SQLITE_DB_PATH:${STORAGE_BASE_DIR:./storage}/youtube-automation.sqlite}?foreign_keys=on&journal_mode=WAL&busy_timeout=5000"
+    driver-class-name: org.sqlite.JDBC
+    username: ""
+    password: ""
+    hikari:
+      maximum-pool-size: 1
+      minimum-idle: 1
+  jpa:
+    database-platform: com.youtube.automation.config.SqliteDialect
+    hibernate:
+      ddl-auto: validate
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema-sqlite.sql

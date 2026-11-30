@@ -8,10 +8,6 @@ import java.util.List;
 /**
  * Sentence-boundary script splitter.
  *
- * <p>Pure function: same input always yields the same output. Used by both
- * the scene-generation step (persisted) and the image-search step
- * (in-memory query derivation) so the resulting chunks always agree.</p>
- *
  * <p>Algorithm:</p>
  * <ol>
  *     <li>Split on sentence terminators ({@code .}, {@code !}, {@code ?})

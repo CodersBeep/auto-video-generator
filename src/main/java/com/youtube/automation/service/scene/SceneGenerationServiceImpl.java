@@ -22,9 +22,7 @@ import java.util.List;
 /**
  * Mechanical {@link SceneGenerationService}.
  *
- * <p>Delegates the actual split to {@link ScriptSplitter} (the same
- * algorithm is used by image-search query derivation, so the in-memory
- * chunks at search time match the persisted chunks at process time).</p>
+ * <p>Splits narration with {@link ScriptSplitter}.</p>
  */
 @Slf4j
 @Service

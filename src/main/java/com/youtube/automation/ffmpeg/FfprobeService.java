@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * Thin ffprobe wrapper for reading media metadata.
  *
- * <p>Currently exposes only {@link #durationSeconds(Path)} — the per-scene
+ * <p>Reads container duration and decoded audio duration. The per-scene
  * audio length, which the video builder turns into a Ken Burns frame count
  * ({@code duration * fps}) so the zoom/pan spans the whole clip rather than
  * freezing partway through.</p>
@@ -50,4 +50,32 @@ public class FfprobeService {
                     "ffprobe returned an unparseable duration for " + mediaFile + ": '" + out + "'", e);
         }
     }
+    /** Measures decoded audio samples so encoder padding is not counted in scene timing. */
+    public double decodedAudioDurationSeconds(Path audioFile) {
+        List<String> cmd = List.of(ffmpegProperties.ffprobePath(), "-v", "error", "-select_streams", "a:0",
+                "-show_entries", "frame=nb_samples:stream=sample_rate", "-of", "compact=p=1:nk=0",
+                audioFile.toString());
+        String output = executor.runAndCapture(cmd, PROBE_TIMEOUT);
+        long samples = 0;
+        int sampleRate = 0;
+        String samplesPrefix = "frame|nb_samples=";
+        String ratePrefix = "stream|sample_rate=";
+        try {
+            for (String line : output.split("\\R")) {
+                if (line.startsWith(samplesPrefix)) {
+                    samples += Long.parseLong(line.substring(samplesPrefix.length()));
+                } else if (line.startsWith(ratePrefix)) {
+                    sampleRate = Integer.parseInt(line.substring(ratePrefix.length()));
+                }
+            }
+            if (samples <= 0 || sampleRate <= 0) {
+                throw new NumberFormatException("missing audio sample count or sample rate");
+            }
+            return (double) samples / sampleRate;
+        } catch (NumberFormatException e) {
+            throw new PipelineException(ErrorCode.FFMPEG_ERROR,
+                    "Could not measure decoded audio duration for " + audioFile, e);
+        }
+    }
+
 }

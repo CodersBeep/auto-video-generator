@@ -1,12 +1,10 @@
 package com.youtube.automation.service.pipeline;
 
 import com.youtube.automation.dto.request.CreateVideoJobRequest;
-import com.youtube.automation.entity.GenerationSettings;
 import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.exception.ResourceNotFoundException;
 import com.youtube.automation.model.JobType;
 import com.youtube.automation.model.VideoStatus;
-import com.youtube.automation.repository.GenerationSettingsRepository;
 import com.youtube.automation.repository.VideoJobRepository;
 import com.youtube.automation.service.storage.StorageService;
 import com.youtube.automation.util.IdGenerator;
@@ -30,14 +28,18 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class PipelineServiceImpl implements PipelineService {
 
     private final VideoJobRepository videoJobRepository;
-    private final GenerationSettingsRepository generationSettingsRepository;
     private final StorageService storageService;
     private final VideoPipelineOrchestrator orchestrator;
 
     @Override
     @Transactional
     public VideoJob createJob(CreateVideoJobRequest request) {
-        String jobId = IdGenerator.newJobId();
+        return createDiscoveredJob(IdGenerator.newJobId(), request);
+    }
+
+    @Override
+    @Transactional
+    public VideoJob createDiscoveredJob(String jobId, CreateVideoJobRequest request) {
 
         VideoJob job = VideoJob.builder()
                 .jobId(jobId)
@@ -101,14 +103,6 @@ public class PipelineServiceImpl implements PipelineService {
         } else {
             orchestrator.run(jobId);
         }
-    }
-
-    private GenerationSettings resolveSettings(Long settingsId) {
-        if (settingsId == null) {
-            return null;
-        }
-        return generationSettingsRepository.findById(settingsId)
-                .orElseThrow(() -> ResourceNotFoundException.of("GenerationSettings", settingsId));
     }
 
     private boolean isTerminal(VideoStatus status) {

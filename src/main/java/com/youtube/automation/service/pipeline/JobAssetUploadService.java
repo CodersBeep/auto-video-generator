@@ -53,7 +53,8 @@ public class JobAssetUploadService {
         byte[] bytes = script.getBytes(StandardCharsets.UTF_8);
         storageService.saveFile(scriptFile, bytes);
 
-        job.setStatus(VideoStatus.SCRIPT_COMPLETED);
+        job.setStatus(storageService.listSceneMedia(jobId).isEmpty()
+                ? VideoStatus.SCRIPT_COMPLETED : VideoStatus.IMAGES_COMPLETED);
 
         log.info("Script uploaded for job {} ({} bytes)", jobId, bytes.length);
         return new UploadResultResponse(jobId, 1, bytes.length, List.of(scriptFile.toString()));
@@ -69,7 +70,7 @@ public class JobAssetUploadService {
         if (files == null || files.isEmpty()) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "No image files provided");
         }
-        findOrThrow(jobId); // existence check, even though we don't mutate the entity
+        VideoJob job = findOrThrow(jobId);
 
         Path imagesDir = storageService.getImagesPath(jobId);
         storageService.clearDirectory(imagesDir);
@@ -96,12 +97,15 @@ public class JobAssetUploadService {
             totalBytes += bytes.length;
             n++;
         }
+        if (job.getStatus() == VideoStatus.SCRIPT_COMPLETED) {
+            job.setStatus(VideoStatus.IMAGES_COMPLETED);
+        }
         log.info("Uploaded {} images for job {} ({} bytes total)", files.size(), jobId, totalBytes);
         return new UploadResultResponse(jobId, files.size(), totalBytes, storedAs);
     }
 
     private VideoJob findOrThrow(String jobId) {
-        return videoJobRepository.findByJobId(jobId)
+        return videoJobRepository.lockByJobId(jobId)
                 .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
     }
 

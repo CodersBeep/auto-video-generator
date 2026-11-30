@@ -19,6 +19,9 @@ public interface PipelineService {
      */
     VideoJob createJob(CreateVideoJobRequest request);
 
+    /** Creates a discovered job with a stable ID so repeated polls can find it. */
+    VideoJob createDiscoveredJob(String jobId, CreateVideoJobRequest request);
+
     /**
      * Kicks off the pipeline against the uploaded assets: script split,
      * narration, video build, thumbnail. Runs asynchronously.

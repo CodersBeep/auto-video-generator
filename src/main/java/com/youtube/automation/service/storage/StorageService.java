@@ -25,8 +25,6 @@ public interface StorageService {
 
     Path getAudioPath(String jobId);
 
-    Path getThumbnailsPath(String jobId);
-
     Path getVideosPath(String jobId);
 
     /** Atomically writes {@code content} to {@code target}, creating parents. */

@@ -1,13 +1,9 @@
 package com.youtube.automation.mapper;
 
-import com.youtube.automation.dto.request.CreateVideoJobRequest;
 import com.youtube.automation.dto.response.VideoJobResponse;
 import com.youtube.automation.entity.VideoJob;
 import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
-
-import java.util.List;
 
 /**
  * MapStruct mapper between {@link VideoJob} and its DTOs.
@@ -26,17 +22,4 @@ import java.util.List;
 public interface VideoJobMapper {
 
     VideoJobResponse toResponse(VideoJob entity);
-
-    List<VideoJobResponse> toResponses(List<VideoJob> entities);
-
-    @Mapping(target = "jobId", ignore = true)
-    @Mapping(target = "status", ignore = true)
-    @Mapping(target = "storagePath", ignore = true)
-    @Mapping(target = "errorMessage", ignore = true)
-    @Mapping(target = "startedAt", ignore = true)
-    @Mapping(target = "completedAt", ignore = true)
-    @Mapping(target = "scenes", ignore = true)
-    @Mapping(target = "uploads", ignore = true)
-    @Mapping(target = "settings", ignore = true)
-    VideoJob fromCreateRequest(CreateVideoJobRequest request);
 }

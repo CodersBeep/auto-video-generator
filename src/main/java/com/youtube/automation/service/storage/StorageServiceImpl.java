@@ -66,7 +66,6 @@ public class StorageServiceImpl implements StorageService {
             Files.createDirectories(jobPath.resolve(StoragePaths.SCENES));
             Files.createDirectories(jobPath.resolve(StoragePaths.IMAGES));
             Files.createDirectories(jobPath.resolve(StoragePaths.AUDIO));
-            Files.createDirectories(jobPath.resolve(StoragePaths.THUMBNAILS));
             Files.createDirectories(jobPath.resolve(StoragePaths.VIDEOS));
             log.debug("Created storage tree for job {} at {}", jobId, jobPath);
             return jobPath;
@@ -100,11 +99,6 @@ public class StorageServiceImpl implements StorageService {
     @Override
     public Path getAudioPath(String jobId) {
         return getJobPath(jobId).resolve(StoragePaths.AUDIO);
-    }
-
-    @Override
-    public Path getThumbnailsPath(String jobId) {
-        return getJobPath(jobId).resolve(StoragePaths.THUMBNAILS);
     }
 
     @Override

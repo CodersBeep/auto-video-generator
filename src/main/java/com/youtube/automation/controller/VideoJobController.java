@@ -1,17 +1,18 @@
 package com.youtube.automation.controller;
 
 import com.youtube.automation.constants.ApiPaths;
+import com.youtube.automation.config.properties.ScriptGenerationProperties;
+import com.youtube.automation.dto.response.GeneratedScriptResponse;
+import com.youtube.automation.exception.BusinessException;
+import com.youtube.automation.exception.ErrorCode;
 import com.youtube.automation.dto.request.ComposeVideoJobRequest;
 import com.youtube.automation.dto.request.CreateVideoJobRequest;
-import com.youtube.automation.dto.request.ImageSearchRequest;
 import com.youtube.automation.dto.request.UploadScriptRequest;
 import com.youtube.automation.dto.response.ApiResponse;
 import com.youtube.automation.dto.response.ComposeVideoJobResponse;
-import com.youtube.automation.dto.response.ImageSearchResponse;
 import com.youtube.automation.dto.response.UploadResultResponse;
 import com.youtube.automation.dto.response.VideoJobResponse;
 import com.youtube.automation.mapper.VideoJobMapper;
-import com.youtube.automation.service.imagesearch.JobImageSearchService;
 import com.youtube.automation.service.pipeline.JobAssetUploadService;
 import com.youtube.automation.service.pipeline.JobCompositionService;
 import com.youtube.automation.service.pipeline.PipelineService;
@@ -25,11 +26,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 
 /**
@@ -47,9 +51,17 @@ public class VideoJobController {
 
     private final PipelineService pipelineService;
     private final JobAssetUploadService uploadService;
-    private final JobImageSearchService imageSearchService;
     private final JobCompositionService compositionService;
     private final VideoJobMapper videoJobMapper;
+    private final ScriptGenerationProperties scriptGenerationProperties;
+
+    @PostMapping("/generate-script")
+    public ResponseEntity<ApiResponse<GeneratedScriptResponse>> createWithGeneratedScript(
+            @RequestHeader(value = "X-Script-Token", required = false) String token,
+            @Valid @RequestBody CreateVideoJobRequest request) {
+        requireScriptToken(token);
+        return ResponseEntity.status(201).body(ApiResponse.ok(compositionService.createWithGeneratedScript(request)));
+    }
 
     @GetMapping("/{jobId}")
     public ResponseEntity<ApiResponse<VideoJobResponse>> get(@PathVariable String jobId) {
@@ -68,21 +80,14 @@ public class VideoJobController {
         return ResponseEntity.status(201).body(ApiResponse.ok(response));
     }
 
-    /**
-     * One-shot convenience: creates the job (topic), uploads the script, and
-     * runs the per-scene image search in a single request — the programmatic
-     * equivalent of {@code POST /video-jobs} + {@code PUT /{id}/script} +
-     * {@code POST /{id}/images/search}. After this returns, trigger
-     * {@code POST /api/v1/pipeline/{jobId}/process} to build the video.
-     *
-     * <p>Steps run in their own transactions (script + remote image search are
-     * not bundled with job creation), so a search failure leaves a job with its
-     * script already persisted — retry the search step against the returned
-     * {@code jobId}.</p>
-     */
+    /** Creates a job with supplied or generated narration. */
     @PostMapping("/compose")
     public ResponseEntity<ApiResponse<ComposeVideoJobResponse>> compose(
+            @RequestHeader(value = "X-Script-Token", required = false) String token,
             @Valid @RequestBody ComposeVideoJobRequest request) {
+        if (request.script() == null) {
+            requireScriptToken(token);
+        }
         ComposeVideoJobResponse response = compositionService.compose(request);
         return ResponseEntity.status(201).body(ApiResponse.ok(response));
     }
@@ -110,18 +115,11 @@ public class VideoJobController {
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 
-    /**
-     * Auto-fetches one image per scene from Pexels. The query for each
-     * scene is taken from {@code queries[i]} when supplied (non-blank);
-     * otherwise it's derived from the script chunk. Wipes any prior
-     * images under the job. Preconditions: script must already be uploaded.
-     */
-    @PostMapping("/{jobId}/images/search")
-    public ResponseEntity<ApiResponse<ImageSearchResponse>> searchImages(
-            @PathVariable String jobId,
-            @Valid @RequestBody ImageSearchRequest request) {
-        ImageSearchResponse response = imageSearchService.search(
-                jobId, request.sceneCount(), request.queries());
-        return ResponseEntity.ok(ApiResponse.ok(response));
+    private void requireScriptToken(String token) {
+        String configured = scriptGenerationProperties.requestToken();
+        if (configured == null || configured.isBlank() || token == null || !MessageDigest.isEqual(
+                configured.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "A valid script generation token is required");
+        }
     }
 }

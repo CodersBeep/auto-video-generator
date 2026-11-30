@@ -36,6 +36,9 @@ build/
 storage/jobs/*
 storage/temp/*
 storage/logs/*
+storage/cache/
+storage/*.sqlite
+storage/*.sqlite-*
 !storage/jobs/.gitkeep
 !storage/temp/.gitkeep
 !storage/logs/.gitkeep
@@ -48,3 +51,5 @@ config/youtube-credentials/
 .env.*
 !.env.example
 
+.DS_Store
+__pycache__/

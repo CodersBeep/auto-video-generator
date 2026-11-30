@@ -4,6 +4,7 @@ import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.model.VideoStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -22,6 +23,17 @@ import java.util.Optional;
 public interface VideoJobRepository extends JpaRepository<VideoJob, Long> {
 
     Optional<VideoJob> findByJobId(String jobId);
+
+    /** Starts a write transaction before reading on SQLite and takes the row lock on MySQL. */
+    @Modifying
+    @Query("UPDATE VideoJob j SET j.version = j.version WHERE j.jobId = :jobId")
+    void acquireWriteLock(@Param("jobId") String jobId);
+
+    /** Call within a write transaction, before loading this job. */
+    default Optional<VideoJob> lockByJobId(String jobId) {
+        acquireWriteLock(jobId);
+        return findByJobId(jobId);
+    }
 
     /**
      * Loads a job with its {@code settings} relationship initialised in the
@@ -44,7 +56,13 @@ public interface VideoJobRepository extends JpaRepository<VideoJob, Long> {
 
     Page<VideoJob> findByStatus(VideoStatus status, Pageable pageable);
 
-    List<VideoJob> findByStatusIn(List<VideoStatus> statuses);
+    @Query("""
+            SELECT j FROM VideoJob j WHERE j.status = :status AND NOT EXISTS (
+                SELECT u.id FROM YoutubeUpload u WHERE u.videoJob = j AND u.channelId = :channelId
+            ) ORDER BY j.createdAt, j.id
+            """)
+    List<VideoJob> findReadyWithoutUpload(@Param("status") VideoStatus status,
+                                          @Param("channelId") String channelId, Pageable pageable);
 
     boolean existsByJobId(String jobId);
 }

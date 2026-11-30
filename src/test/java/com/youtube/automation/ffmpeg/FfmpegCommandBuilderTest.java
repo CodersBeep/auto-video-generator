@@ -79,7 +79,7 @@ class FfmpegCommandBuilderTest {
         HookProperties hook = new HookProperties(
                 true, 14, "111111", true, "Arial Black", 84, "FFFFFF", 4, "000000", 22, 0.4);
         // Subtitle/Thumbnail/Music props are unused by the hook command.
-        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpeg, null, null, null, hook);
+        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpeg, null, null, hook);
 
         List<String> cmd = builder.buildHookClipCommand(
                 "Still tired every morning?", Path.of("/tmp/hook.mp3"), Path.of("/tmp/scene_1.mp4"), 3.0, true);
@@ -103,7 +103,7 @@ class FfmpegCommandBuilderTest {
 
     @Test
     void buildImageClipVideoOnlyCommandHasNoAudioAndPinsDuration() {
-        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null, null);
+        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null);
 
         List<String> cmd = builder.buildImageClipVideoOnlyCommand(
                 Path.of("/tmp/img.jpg"), Path.of("/tmp/scene_2.mp4"), 4.0);
@@ -119,7 +119,7 @@ class FfmpegCommandBuilderTest {
 
     @Test
     void buildVideoClipVideoOnlyCommandLoopsTrimsAndDropsAudio() {
-        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null, null);
+        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null);
 
         List<String> cmd = builder.buildVideoClipVideoOnlyCommand(
                 Path.of("/tmp/clip.mp4"), Path.of("/tmp/scene_3.mp4"), 6.5);
@@ -131,7 +131,7 @@ class FfmpegCommandBuilderTest {
 
     @Test
     void buildVideoXfadeConcatCommandCrossfadesVideoWithNoAudioChain() {
-        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null, null);
+        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null);
 
         List<String> cmd = builder.buildVideoXfadeConcatCommand(
                 List.of(Path.of("/tmp/a.mp4"), Path.of("/tmp/b.mp4"), Path.of("/tmp/c.mp4")),
@@ -146,7 +146,7 @@ class FfmpegCommandBuilderTest {
 
     @Test
     void buildVideoXfadeConcatCommandSingleClipFadesWithoutXfade() {
-        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null, null);
+        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null);
 
         List<String> cmd = builder.buildVideoXfadeConcatCommand(
                 List.of(Path.of("/tmp/only.mp4")), new double[]{5.0}, Path.of("/tmp/montage.mp4"));
@@ -158,7 +158,7 @@ class FfmpegCommandBuilderTest {
 
     @Test
     void buildNarrationOverlayCommandPadsVideoAndMapsContinuousNarration() {
-        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null, null);
+        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpegProps(), null, null, null);
 
         List<String> cmd = builder.buildNarrationOverlayCommand(
                 Path.of("/tmp/montage.mp4"), Path.of("/tmp/narration.mp3"), null, Path.of("/tmp/body_final.mp4"));
@@ -180,7 +180,7 @@ class FfmpegCommandBuilderTest {
                 "5M", 20, "medium", 0.5, 1.15);
         HookProperties hook = new HookProperties(
                 true, 14, "111111", true, "Arial Black", 84, "FFFFFF", 4, "000000", 22, 0.4);
-        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpeg, null, null, null, hook);
+        FfmpegCommandBuilder builder = new FfmpegCommandBuilder(ffmpeg, null, null, hook);
 
         List<String> cmd = builder.buildHookClipCommand(
                 "Still tired every morning?", Path.of("/tmp/hook.mp3"), Path.of("/tmp/scene_1.mp4"), 3.0, false);

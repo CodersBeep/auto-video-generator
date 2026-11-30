@@ -14,6 +14,5 @@ public final class StoragePaths {
     public static final String SCENES = "scenes";
     public static final String IMAGES = "images";
     public static final String AUDIO = "audio";
-    public static final String THUMBNAILS = "thumbnails";
     public static final String VIDEOS = "videos";
 }
