@@ -1,0 +1,16 @@
+services:
+  - type: pserv
+    name: auto-video-generator
+    runtime: docker
+    plan: starter
+    numInstances: 1
+    dockerfilePath: ./Dockerfile
+    disk:
+      name: video-storage
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: sqlite
+      - key: STORAGE_BASE_DIR
+        value: /var/data

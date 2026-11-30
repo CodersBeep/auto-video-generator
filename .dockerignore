@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!.mvn/
+!.mvn/**
+!mvnw
+!pom.xml
+!lombok.config
+!src/
+!src/**
+!tools/
+!tools/stickman/
+!tools/stickman/**
+**/.DS_Store
+**/__pycache__/
