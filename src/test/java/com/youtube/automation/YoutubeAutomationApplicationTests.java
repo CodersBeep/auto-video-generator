@@ -10,10 +10,12 @@ import com.youtube.automation.model.UploadStatus;
 import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
 import com.youtube.automation.repository.YoutubeUploadRepository;
+import com.youtube.automation.scheduler.JobRecovery;
 import com.youtube.automation.scheduler.PublishedRenderCleanup;
 import com.youtube.automation.service.pipeline.PipelineJobStateService;
 import com.youtube.automation.service.pipeline.JobCompositionService;
 import com.youtube.automation.service.pipeline.PipelineService;
+import com.youtube.automation.service.pipeline.RenderGate;
 import com.youtube.automation.service.storage.StorageService;
 import com.youtube.automation.service.scene.SceneGenerationService;
 import com.youtube.automation.service.script.ScriptGenerationService;
@@ -32,7 +34,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -52,6 +57,7 @@ import static org.mockito.Mockito.when;
         "app.auto-publish.enabled=false",
         "app.trend-intake.enabled=false",
         "app.render-cleanup.enabled=false",
+        "app.recovery.enabled=false",
         "spring.datasource.hikari.maximum-pool-size=2"
 })
 @ActiveProfiles("sqlite")
@@ -78,6 +84,7 @@ class YoutubeAutomationApplicationTests {
     @Autowired private StorageService storage;
     @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private RenderGate gate;
 
     @MockitoBean private YoutubeApiClient youtube;
     @MockitoBean private ScriptGenerationService scripts;
@@ -146,6 +153,52 @@ class YoutubeAutomationApplicationTests {
         assertThat(saved).filteredOn(scene -> scene.getRole() == com.youtube.automation.model.SceneRole.BODY)
                 .extracting(com.youtube.automation.entity.Scene::getScriptText)
                 .containsExactly("Start with one small step.");
+    }
+
+    @Test
+    void recoveryFailsAStuckRenderButNotOneThisProcessIsRunning() {
+        String stuck = makeJob();
+        String running = makeJob();
+        for (String jobId : List.of(stuck, running)) {
+            jobState.updateStatus(jobId, VideoStatus.IMAGES_COMPLETED);
+            assertThat(jobState.claimRender(jobId, true)).isTrue();
+        }
+
+        recoveryAt(Duration.ofMinutes(30)).recover();
+        assertThat(jobs.findByJobId(stuck).orElseThrow().getStatus()).isEqualTo(VideoStatus.SCENES_GENERATING);
+
+        gate.render(running, () -> true, () -> recoveryAt(Duration.ofHours(3)).recover());
+
+        var failed = jobs.findByJobId(stuck).orElseThrow();
+        assertThat(failed.getStatus()).isEqualTo(VideoStatus.FAILED);
+        assertThat(failed.getErrorMessage()).startsWith("Interrupted during SCENES_GENERATING");
+        assertThat(jobs.findByJobId(running).orElseThrow().getStatus()).isEqualTo(VideoStatus.SCENES_GENERATING);
+    }
+
+    @Test
+    void failedTrendJobIsRetriedAfterABackoffWhileTheTrendIsFresh() {
+        String trend = pipeline.createDiscoveredJob("trend-retry-test",
+                new CreateVideoJobRequest("A fresh trend", "A title", null, null, null, null, null)).getJobId();
+        String manual = makeJob();
+        jobState.markFailed(trend, "Renderer exited with code 1");
+        jobState.markFailed(manual, "Renderer exited with code 1");
+
+        recoveryAt(Duration.ofHours(1)).recover();
+        assertThat(jobs.findByJobId(trend).orElseThrow().getStatus()).isEqualTo(VideoStatus.FAILED);
+
+        recoveryAt(Duration.ofHours(4)).recover();
+        assertThat(jobs.findByJobId(trend).orElseThrow().getStatus()).isEqualTo(VideoStatus.PENDING);
+        assertThat(jobs.findByJobId(manual).orElseThrow().getStatus()).isEqualTo(VideoStatus.FAILED);
+
+        jobState.markFailed(trend, "Renderer exited with code 1");
+        recoveryAt(Duration.ofHours(13)).recover();
+        assertThat(jobs.findByJobId(trend).orElseThrow().getStatus()).isEqualTo(VideoStatus.FAILED);
+    }
+
+    /** Recovery with default settings, as if run {@code ahead} from now. */
+    private JobRecovery recoveryAt(Duration ahead) {
+        return new JobRecovery(jobs, jobState, gate, Duration.ofHours(2), Duration.ofHours(3), Duration.ofHours(12),
+                Duration.ofMinutes(45), Clock.fixed(Instant.now().plus(ahead), ZoneOffset.UTC));
     }
 
     private String makeJob() {

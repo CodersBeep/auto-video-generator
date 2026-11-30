@@ -15,6 +15,7 @@ import com.youtube.automation.model.SceneRole;
 import com.youtube.automation.repository.SceneRepository;
 import com.youtube.automation.repository.VideoJobRepository;
 import com.youtube.automation.service.storage.StorageService;
+import com.youtube.automation.util.ProcessRunner;
 import com.youtube.automation.util.ScriptSplitter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +29,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
  * {@link NarrationGenerationService} backed by {@code edge-tts}.
@@ -253,43 +253,27 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
                 command.add("--pitch=" + ttsProperties.pitch().trim());
             }
 
-            ProcessBuilder pb = new ProcessBuilder(command);
-            pb.redirectErrorStream(true);
-
-            Process process;
+            ProcessRunner.Result result;
             try {
-                process = pb.start();
+                result = ProcessRunner.run(command, Duration.ofSeconds(ttsProperties.timeoutSeconds()), true);
             } catch (IOException e) {
                 throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
                         "Failed to start TTS binary '" + ttsProperties.binaryPath()
                                 + "' — is it installed and on PATH? (`pip install edge-tts`)", e);
-            }
-
-            String combinedOutput;
-            try {
-                combinedOutput = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                combinedOutput = "(failed to read process output: " + e.getMessage() + ")";
-            }
-
-            boolean finished;
-            try {
-                finished = process.waitFor(ttsProperties.timeoutSeconds(), TimeUnit.SECONDS);
             } catch (InterruptedException e) {
-                process.destroyForcibly();
                 Thread.currentThread().interrupt();
                 throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
                         "TTS interrupted for scene " + sceneNumber, e);
             }
+            String combinedOutput = ProcessRunner.tail(result.stdout(), 2000);
 
-            if (!finished) {
-                process.destroyForcibly();
+            if (result.timedOut()) {
                 throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
                         "TTS timed out after " + ttsProperties.timeoutSeconds() + "s for scene " + sceneNumber);
             }
-            if (process.exitValue() != 0) {
+            if (result.exitCode() != 0) {
                 throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
-                        "TTS exited " + process.exitValue() + " for scene " + sceneNumber + ": " + combinedOutput);
+                        "TTS exited " + result.exitCode() + " for scene " + sceneNumber + ": " + combinedOutput);
             }
             if (!Files.exists(output) || sizeOrZero(output) == 0) {
                 throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,

@@ -42,6 +42,7 @@ public class VideoPipelineOrchestrator {
     private final SceneGenerationService sceneGenerationService;
     private final NarrationGenerationService narrationGenerationService;
     private final VideoBuilderService videoBuilderService;
+    private final RenderGate gate;
 
     @Async("pipelineTaskExecutor")
     public CompletableFuture<Void> run(String jobId) {
@@ -54,9 +55,11 @@ public class VideoPipelineOrchestrator {
     }
 
     private CompletableFuture<Void> runClaimed(String jobId, boolean preparedOnly) {
-        if (!jobStateService.claimRender(jobId, preparedOnly)) {
-            return CompletableFuture.completedFuture(null);
-        }
+        gate.render(jobId, () -> jobStateService.claimRender(jobId, preparedOnly), () -> runSteps(jobId));
+        return CompletableFuture.completedFuture(null);
+    }
+
+    private void runSteps(String jobId) {
         log.info("Pipeline starting for job {}", jobId);
         try {
             assertUploadedAssets(jobId);
@@ -71,7 +74,6 @@ public class VideoPipelineOrchestrator {
             log.error("Pipeline failed for job {}: {}", jobId, e.getMessage(), e);
             safeMarkFailed(jobId, e);
         }
-        return CompletableFuture.completedFuture(null);
     }
 
     void runSceneStep(String jobId) {

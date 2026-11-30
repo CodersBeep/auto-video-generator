@@ -7,6 +7,7 @@ import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
 import com.youtube.automation.service.pipeline.VideoPipelineOrchestrator;
 import com.youtube.automation.service.pipeline.IllustratedVideoPipeline;
+import com.youtube.automation.service.pipeline.RenderGate;
 import com.youtube.automation.service.youtube.YoutubeUploadService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -29,8 +30,9 @@ class AutomaticPublishingSchedulerTest {
     private final VideoPipelineOrchestrator renderer = mock(VideoPipelineOrchestrator.class);
     private final IllustratedVideoPipeline illustratedRenderer = mock(IllustratedVideoPipeline.class);
     private final YoutubeUploadService uploader = mock(YoutubeUploadService.class);
+    private final RenderGate gate = new RenderGate();
     private final AutomaticPublishingScheduler scheduler =
-            new AutomaticPublishingScheduler(jobs, renderer, illustratedRenderer, uploader, CHANNEL);
+            new AutomaticPublishingScheduler(jobs, renderer, illustratedRenderer, uploader, gate, CHANNEL);
 
     @Test
     void dispatchesPreparedJobAndUploadsReadyJobPrivately() {
@@ -53,6 +55,36 @@ class AutomaticPublishingSchedulerTest {
         assertEquals(CHANNEL, request.getValue().channelId());
         assertEquals("private", request.getValue().privacyStatus());
         assertEquals("Example topic", request.getValue().title());
+    }
+
+    @Test
+    void dispatchesOnlyTheTrendJobWhenBothKindsAreWaiting() {
+        when(jobs.findByJobIdStartingWithAndStatus(eq("trend-"), eq(VideoStatus.PENDING), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(jobs.findByJobIdStartingWithAndStatus(eq("trend-"), eq(VideoStatus.SCRIPT_COMPLETED), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(VideoJob.builder().jobId("trend-1").build())));
+        when(jobs.findByStatus(eq(VideoStatus.IMAGES_COMPLETED), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(VideoJob.builder().jobId("prepared").build())));
+        when(jobs.findReadyWithoutUpload(eq(VideoStatus.READY_FOR_UPLOAD), eq(CHANNEL), any(Pageable.class)))
+                .thenReturn(List.of());
+
+        scheduler.processPreparedJobs();
+
+        verify(illustratedRenderer).render("trend-1");
+        verifyNoInteractions(renderer);
+    }
+
+    @Test
+    void startsNoRenderWhileOneIsRunningButStillUploads() {
+        when(jobs.findReadyWithoutUpload(eq(VideoStatus.READY_FOR_UPLOAD), eq(CHANNEL), any(Pageable.class)))
+                .thenReturn(List.of(VideoJob.builder().jobId("ready").topic("Example topic").build()));
+        when(uploader.upload(any())).thenReturn(YoutubeUpload.builder().youtubeVideoId("video-id").build());
+
+        gate.render("running", () -> true, scheduler::processPreparedJobs);
+
+        verifyNoInteractions(renderer, illustratedRenderer);
+        verify(jobs, org.mockito.Mockito.never()).findByStatus(any(), any(Pageable.class));
+        verify(uploader).upload(any());
     }
 
     @Test

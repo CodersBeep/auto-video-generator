@@ -6,6 +6,7 @@ import com.youtube.automation.exception.ResourceNotFoundException;
 import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
 import com.youtube.automation.service.storage.StorageService;
+import com.youtube.automation.util.ProcessRunner;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +32,7 @@ public class IllustratedVideoPipeline {
     private final VideoJobRepository jobs;
     private final PipelineJobStateService states;
     private final StorageService storage;
+    private final RenderGate gate;
 
     @Value("${app.illustrated.python:python3}")
     private String python;
@@ -43,9 +45,11 @@ public class IllustratedVideoPipeline {
 
     @Async("pipelineTaskExecutor")
     public CompletableFuture<Void> render(String jobId) {
-        if (!states.claimIllustratedRender(jobId)) {
-            return CompletableFuture.completedFuture(null);
-        }
+        gate.render(jobId, () -> states.claimIllustratedRender(jobId), () -> renderClaimed(jobId));
+        return CompletableFuture.completedFuture(null);
+    }
+
+    private void renderClaimed(String jobId) {
         Path output = storage.getVideosPath(jobId).resolve("final.mp4");
         Path logFile = storage.getVideosPath(jobId).resolve("illustrated-render.log");
         try {
@@ -65,11 +69,21 @@ public class IllustratedVideoPipeline {
                     .redirectErrorStream(true)
                     .redirectOutput(logFile.toFile())
                     .start();
-            if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                process.destroyForcibly();
-                throw new IllegalStateException("Illustrated render exceeded timeout " + timeout);
+            boolean finished;
+            try {
+                finished = process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                ProcessRunner.kill(process);
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Illustrated render was interrupted");
+            }
+            if (!finished) {
+                ProcessRunner.kill(process);
             }
             logChildOutput(jobId, logFile);
+            if (!finished) {
+                throw new IllegalStateException("Illustrated render exceeded timeout " + timeout);
+            }
             if (process.exitValue() != 0) {
                 throw new IllegalStateException("Illustrated renderer exited with code " + process.exitValue());
             }
@@ -91,7 +105,6 @@ public class IllustratedVideoPipeline {
             log.error("Illustrated video generation failed for job {}: {}", jobId, e.getMessage(), e);
             states.markFailed(jobId, e.getMessage());
         }
-        return CompletableFuture.completedFuture(null);
     }
 
     private String readNarration(Path shotList) throws IOException {

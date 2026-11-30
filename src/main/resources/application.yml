@@ -219,6 +219,15 @@ app:
     shots: ${ILLUSTRATED_SHOTS:10}
     timeout: ${ILLUSTRATED_TIMEOUT:45m}
 
+  recovery:
+    enabled: ${RECOVERY_ENABLED:true}
+    interval: ${RECOVERY_INTERVAL:10m}
+    # Must exceed the longest render (ILLUSTRATED_TIMEOUT) so a slow render is never cut off.
+    stale-after: ${RECOVERY_STALE_AFTER:2h}
+    trend-retry-after: ${RECOVERY_TREND_RETRY_AFTER:3h}
+    # 0 disables trend retries.
+    trend-retry-window: ${RECOVERY_TREND_RETRY_WINDOW:12h}
+
   render-cleanup:
     enabled: ${RENDER_CLEANUP_ENABLED:true}
     retention: ${RENDER_CLEANUP_RETENTION:24h}

@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,4 +69,11 @@ public interface VideoJobRepository extends JpaRepository<VideoJob, Long> {
                                           @Param("channelId") String channelId, Pageable pageable);
 
     boolean existsByJobId(String jobId);
+
+    /** Jobs in any of {@code statuses} whose row has not changed since {@code cutoff}. */
+    List<VideoJob> findByStatusInAndUpdatedAtBefore(Collection<VideoStatus> statuses, Instant cutoff);
+
+    /** Jobs with this ID prefix that failed before {@code failedBefore} and were created after {@code createdAfter}. */
+    List<VideoJob> findByJobIdStartingWithAndStatusAndCompletedAtBeforeAndCreatedAtAfter(
+            String prefix, VideoStatus status, Instant failedBefore, Instant createdAfter);
 }

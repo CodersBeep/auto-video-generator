@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.Set;
 
 /**
  * Owns per-step state mutations on {@link VideoJob}.
@@ -74,6 +76,49 @@ public class PipelineJobStateService {
         job.setErrorMessage(null);
         job.setCompletedAt(null);
         job.setStatus(VideoStatus.SCENES_GENERATING);
+        return true;
+    }
+
+    /** Statuses a job holds only while a render is actively working on it. */
+    public static final Set<VideoStatus> IN_PROGRESS = EnumSet.of(
+            VideoStatus.SCRIPT_GENERATING, VideoStatus.SCENES_GENERATING, VideoStatus.SCENES_COMPLETED,
+            VideoStatus.IMAGES_GENERATING, VideoStatus.NARRATION_GENERATING, VideoStatus.NARRATION_COMPLETED,
+            VideoStatus.VIDEO_BUILDING, VideoStatus.VIDEO_COMPLETED, VideoStatus.THUMBNAIL_GENERATING,
+            VideoStatus.THUMBNAIL_COMPLETED);
+
+    /**
+     * Marks an in-progress job failed if it has not changed since {@code cutoff}, which means the render
+     * that owned it is gone (usually a restart or crash). Rechecked under the row lock.
+     */
+    @Transactional
+    public boolean failIfStale(String jobId, Instant cutoff) {
+        VideoJob job = videoJobRepository.lockByJobId(jobId)
+                .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
+        Instant updated = job.getUpdatedAt();
+        if (!IN_PROGRESS.contains(job.getStatus()) || updated == null || !updated.isBefore(cutoff)) {
+            return false;
+        }
+        job.setErrorMessage("Interrupted during " + job.getStatus() + ": no progress since " + updated
+                + ". The app probably restarted mid-render.");
+        job.setStatus(VideoStatus.FAILED);
+        job.setCompletedAt(Instant.now());
+        return true;
+    }
+
+    /**
+     * Returns a failed job to {@code PENDING} so the scheduler renders it again, if it failed before
+     * {@code failedBefore} and no upload is in flight. Rechecked under the row lock.
+     */
+    @Transactional
+    public boolean retryFailed(String jobId, Instant failedBefore) {
+        VideoJob job = videoJobRepository.lockByJobId(jobId)
+                .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
+        if (job.getStatus() != VideoStatus.FAILED || job.getCompletedAt() == null
+                || !job.getCompletedAt().isBefore(failedBefore)
+                || youtubeUploadRepository.existsByVideoJobIdAndStatus(job.getId(), UploadStatus.UPLOADING)) {
+            return false;
+        }
+        job.setStatus(VideoStatus.PENDING);
         return true;
     }
 

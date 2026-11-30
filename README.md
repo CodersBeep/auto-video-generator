@@ -15,7 +15,7 @@ This Java 21 Spring Boot backend turns a supplied script and scene media into a 
 
 ## Still pending
 - Publishing at a future date, public releases, and upload cancellation are pending.
-- In-progress render recovery and reconciliation of uncertain uploads are pending.
+- Reconciliation of uncertain uploads is pending.
 
 ## Architecture
 
@@ -65,7 +65,13 @@ The background worker clears generated audio and video 24 hours after a confirme
 
 Set `AUTO_PUBLISH_ENABLED=true` and `AUTO_PUBLISH_CHANNEL_ID` to the channel ID in your local `.env`. The worker checks every 30 seconds by default. It generates code-drawn episodes for discovered trend topics, saves their narration and MP4, then uploads them to YouTube privately. Manually prepared jobs with a script and scene media still use the Java renderer. The video ID is recorded against the job, and saved upload records are skipped on future polls.
 
-A failed or uncertain upload needs review before another transfer. Unclaimed jobs survive a restart. Recovery for renders interrupted in progress and scheduled public releases are still pending.
+A failed or uncertain upload needs review before another transfer. Unclaimed jobs survive a restart. Scheduled public releases are still pending.
+
+## Render reliability
+
+One render runs at a time; others wait their turn. FFmpeg, ffprobe, Edge TTS and the Python renderer each run with a timeout that stops the whole process tree.
+
+A recovery worker runs every 10 minutes. A job left in progress with no update for `RECOVERY_STALE_AFTER` (default 2h, which must exceed `ILLUSTRATED_TIMEOUT`) is marked `FAILED`. This usually happens after a restart mid-render. A failed trend job returns to `PENDING` after `RECOVERY_TREND_RETRY_AFTER` (default 3h) while it is younger than `RECOVERY_TREND_RETRY_WINDOW` (default 12h). With the defaults, a trend gets at most four attempts, and each retry resumes from its saved shot plan. Set the window to `0` to stop retries, or `RECOVERY_ENABLED=false` to turn recovery off. Manually prepared jobs stay `FAILED` until you process them again.
 
 ## SQLite for a single worker
 
