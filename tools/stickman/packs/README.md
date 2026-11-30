@@ -39,11 +39,12 @@ pack to be selected.
   narration pattern that selects it (default: its ID, optionally plural). A `concept` pattern means the prop
   must appear whenever the narration names that concept. `satisfies` lists other concepts it also shows.
 - `backgrounds`: setting IDs with the narration pattern that selects them (`null` means never chosen
-  automatically). `default_backgrounds` lists the settings allowed when strict narration names no place.
+  automatically), or `{"words": <pattern>, "description": <text>}` to also offer the setting to the planner.
+  Described settings are listed in the planner prompt and each beat picks one. `default_backgrounds` lists the settings allowed when strict narration names no place.
 - `shots`: shot IDs with a `description` for the planner. Cast shots also give the camera and acting setup
   (`framing`, `cast`, `pose`, `expression`, `move`) and an optional `split` that turns a label such as
-  "A versus B" into a two-panel overlay. A shot with `"graphic": "<type>"` is a full-frame infographic instead
-  (see below).
+  "A versus B" into a two-panel overlay. A shot with `"graphic": "<type>"` is a full-frame infographic instead,
+  and one with `"tableau": "<type>"` is a full-frame scene of the topic itself (see below).
 - `planner`: `instructions`, `chapters`, `beat_instruction`, optional `single_batch_purpose`, `batch_note`,
   `review` and `context_beats`. `{cast_and}` and `{cast_or}` become the presenter names.
 - `rules`: `hook_question` and `answer_ending` for generated scripts. `strict_scenes` also checks
@@ -65,8 +66,8 @@ the same format. Plans saved before formats existed resume as explainers.
 
 ## Icons and infographics
 
-Cast-pack beats carry two extra fields, written to shot plans as `shot~prop~icon~label~data`. Older
-three-part plans (`shot~prop~label`) still load.
+Cast-pack beats carry extra fields, written to shot plans as `shot~prop~icon~label~data~setting`. Older
+three-part (`shot~prop~label`) and five-part (`shot~prop~icon~label~data`) plans still load.
 
 - `icon` names any concrete thing in plain words. `icons.py` matches it against the 1,570-icon library
   in `assets/icons` by name and emoji keywords, with `assets/icons/aliases.json` overriding common words.
@@ -76,6 +77,31 @@ three-part plans (`shot~prop~label`) still load.
   documents each format. Numbers in bars and stat must be spoken in the beat's narration, so a chart never
   shows a figure the script does not say. Hand-written scenes use
   `"graphic": {"type": "bars", "data": "Rice = 40%; Wheat = 25%"}`.
+
+## Scene shots and settings
+
+So a video shows its topic rather than only the presenters, `general` has four `scene-*` shots drawn by
+`TableauScene.java` without the presenters: `wide` (up to three subjects side by side), `focus` (one subject
+large, others small), `reveal` (things burst out of the first subject) and `journey` (the first subject travels
+across the setting). The planner prompt asks for scenes in about half the beats and presenters in at most a
+quarter.
+
+A scene's `data` lists 1-3 subjects as `description` or `Name = description`, for example
+`Pandora = young woman in a white robe; box; evils = storm cloud`. `graphics.build_tableau` turns each one into:
+
+- a costumed character when the description names a person role (woman, king, farmer, astronaut...).
+  `characters.py` reads `assets/characters.json`: the role sets the costume, and outfit, headwear, hair,
+  colour, skin, "old", "little", "beard" and "glasses" words override it. `PersonArt.java` draws the result.
+  People without a costume dress for the setting (robes in `ancient`, spacesuits in `space`).
+- otherwise an icon, matched by `icons.resolve` (the whole phrase, then its head noun).
+
+Subjects that cannot be drawn are left out. A scene with nothing drawable is sent back to the planner, and on
+the last attempt becomes a presenter shot.
+
+Every beat also names a `setting`: `ancient`, `sky`, `sea`, `forest`, `desert`, `city`, `space`, `mountains`
+or `village`, drawn by `SettingArt.java`, or one of the older pack backgrounds. Presenter shots stand in the
+same setting, so a whole episode stays in its world. A beat without a setting falls back to the place named in
+its narration.
 
 ## Figures and editorial review
 
@@ -93,7 +119,8 @@ retries the whole batch. A script that keeps failing still fails, so unsupported
 
 Packs can only name things the Java renderer draws. To add a prop or setting, draw it in
 `StoryboardScene.object()` or `backdrop()`, add its ID to `StoryboardScene.PROPS` or `BACKGROUNDS`, then list
-it in a pack. A new graphic type goes in `InfographicScene` and `graphics.build`.
+it in a pack. A new graphic type goes in `InfographicScene` and `graphics.build`; a new topic setting goes in
+`SettingArt`, and a new costume part in `PersonArt` and `assets/characters.json`.
 `java StickmanFrames --capabilities` prints everything the renderer supports. `test_packs.py`
 fails if a pack names anything missing from that list. The renderer refuses unknown IDs rather than drawing a
 fallback.

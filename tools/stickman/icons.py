@@ -25,7 +25,7 @@ def stem(word):
 
 
 def tokens(text):
-    return [stem(word) for word in re.findall(r"[a-z0-9]+", text.lower()) if word not in STOP]
+    return [stem(word) for word in re.findall(r"[a-z0-9]+", text.lower()) if word not in STOP and len(word) > 1]
 
 
 @lru_cache(maxsize=None)
@@ -62,14 +62,17 @@ def resolve(query):
     """The best icon for a short phrase, or None when nothing in the library fits."""
     if not isinstance(query, str):
         return None
-    words = re.findall(r"[a-z0-9]+", query.lower())
-    # Aliases are deliberate overrides, so they win even over an exact icon name ("cricket" is the sport).
-    alias = aliases().get(" ".join(words)) or aliases().get(" ".join(stem(word) for word in words))
-    if alias:
-        return alias
-    slug = "-".join(words)
-    if slug in library():
-        return slug
+    words = [word for word in re.findall(r"[a-z0-9]+", query.lower()) if len(word) > 1 or word.isdigit()]
+    # Exact matches first: the whole phrase, then its head noun ("Pandora's box" -> box). Aliases are deliberate
+    # overrides, so they win even over an exact icon name ("cricket" is the sport).
+    for tail in (words, words[-2:], words[-1:]):
+        if not tail or (tail is not words and len(tail) >= len(words)):
+            continue
+        hit = aliases().get(" ".join(tail)) or aliases().get(" ".join(stem(word) for word in tail))
+        if hit:
+            return hit
+        if "-".join(tail) in library():
+            return "-".join(tail)
     wanted = tokens(query)
     if not wanted:
         return None
@@ -89,7 +92,10 @@ def resolve(query):
             score += 3
         if score > best_score or (score == best_score and best and len(name) < len(best)):
             best, best_score = name, score
-    return best if best_score >= 2 else None
+    if best_score >= 2:
+        return best
+    # Nothing fits the whole phrase; the head noun usually comes last ("a glowing magic lamp").
+    return resolve(words[-1]) if len(words) > 1 else None
 
 
 def wanted_people(words):

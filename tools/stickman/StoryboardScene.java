@@ -4,7 +4,7 @@ import java.awt.geom.*;
 // Coordinates use the same 1280 x 720 design space as the cast rig.
 record StoryboardScene(String background, String light, String framing, String move, String cast,
                        String pose, String mood, String prop, String overlay, String label, PlacedProp[] extras, String[] cards, String myth,
-                       InfographicScene.Graphic graphic) {
+                       InfographicScene.Graphic graphic, TableauScene.Tableau tableau) {
     static final Color INK = new Color(43,55,59), PAPER = new Color(251,235,201),
             TEAL = new Color(54,121,122), RED = new Color(183,88,65), GOLD = new Color(227,173,87);
 
@@ -13,8 +13,14 @@ record StoryboardScene(String background, String light, String framing, String m
             "route-choice", "map", "sign", "ticket", "amplitudes", "bit-pair", "qubit", "circuit", "double-gate",
             "error-chart", "hybrid-loop", "chip", "computer", "phone", "truck", "cash", "gear", "flask", "basket", "box");
     /** Settings backdrop() draws; anything else would silently fall back to the hall. */
-    static final java.util.Set<String> BACKGROUNDS = java.util.Set.of("abstract", "lab", "platform", "park", "avenue",
-            "hall", "workshop");
+    static final java.util.Set<String> BACKGROUNDS = union(java.util.Set.of("abstract", "lab", "platform", "park", "avenue",
+            "hall", "workshop"), SettingArt.SETTINGS);
+
+    private static java.util.Set<String> union(java.util.Set<String> a, java.util.Set<String> b) {
+        var all = new java.util.HashSet<>(a);
+        all.addAll(b);
+        return java.util.Set.copyOf(all);
+    }
 
     record PlacedProp(String id, double x, double y, double scale) { }
 
@@ -48,7 +54,8 @@ record StoryboardScene(String background, String light, String framing, String m
         return new StoryboardScene(background, text(scene, "light"), text(scene, "framing"), text(scene, "move"),
                 text(scene, "cast"), text(scene, "pose"), text(scene, "expression"), prop, text(scene, "overlay"),
                 text(scene, "label"), extras.toArray(PlacedProp[]::new), cards.toArray(String[]::new), myth,
-                scene.get("graphic") instanceof java.util.Map<?, ?> graphic ? InfographicScene.Graphic.fromJson(graphic) : null);
+                scene.get("graphic") instanceof java.util.Map<?, ?> graphic ? InfographicScene.Graphic.fromJson(graphic) : null,
+                scene.get("tableau") instanceof java.util.Map<?, ?> tableau ? TableauScene.Tableau.fromJson(tableau) : null);
     }
 
     /** A named prop, or "icon:<name>" for an icon whose SVG came with the scene. */
@@ -93,6 +100,7 @@ record StoryboardScene(String background, String light, String framing, String m
             case "amber" -> new Color(238,187,136);
             default -> new Color(175,209,198);
         };
+        if (SettingArt.draw(g, background, sky, t)) return;
         g.setPaint(new GradientPaint(0,0,sky,0,580,PAPER));
         g.fillRect(-100,-50,1480,820);
         if (background.equals("abstract") || background.equals("lab")) {
@@ -307,6 +315,10 @@ record StoryboardScene(String background, String light, String framing, String m
     void draw(Graphics2D screen, double t, double p) {
         if (graphic != null) {
             InfographicScene.draw(screen, graphic, label, light, t);
+            return;
+        }
+        if (tableau != null) {
+            TableauScene.draw(screen, this, tableau, t, p);
             return;
         }
         if (!myth.isEmpty()) {

@@ -83,6 +83,7 @@ def groq_shot_schema(pack, count, previous_shot=None):
         fields["prop"] = {"type": "string", "enum": list(pack.planner_props)}
         fields["icon"] = {"type": "string"}
         fields["data"] = {"type": "string"}
+        fields["setting"] = {"type": "string", "enum": [*pack.backgrounds, ""]}
     beat = {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
     keys = [f"beat_{index}" for index in range(1, count + 1)]
     rows = dict.fromkeys(keys, beat)
@@ -134,8 +135,9 @@ def complete(settings, messages, max_tokens=4096, response_format=None):
 
 
 def presenter_fallback(catalog, previous_shot, next_shot):
+    """A presenter shot (no graphic or scene data needed) that differs from both neighbours."""
     return next(shot for shot, spec in catalog.items()
-                if "graphic" not in spec and shot not in (previous_shot, next_shot))
+                if "graphic" not in spec and "tableau" not in spec and shot not in (previous_shot, next_shot))
 
 
 def validate_chapter(result, count, previous_shot, pack, downgrade=False):
@@ -176,12 +178,21 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
                 raise ValueError(f"Beat {number}: icon must name one concrete thing in one to three plain words")
             if not isinstance(data, str):
                 raise ValueError(f"Beat {number}: data must be a string")
-            kind = catalog[shot].get("graphic")
+            setting = beat.get("setting", "")
+            if not isinstance(setting, str) or setting.strip() not in (*pack.backgrounds, ""):
+                if not downgrade:
+                    raise ValueError(f"Beat {number}: setting must be one of {', '.join(pack.backgrounds)}")
+                setting = ""
+            setting = setting.strip()
+            kind = catalog[shot].get("graphic") or catalog[shot].get("tableau")
             if kind:
                 try:
-                    if catalog.get(previous_shot, {}).get("graphic"):
-                        raise ValueError("follow an info shot with a presenter shot")
-                    graphics.build(kind, data, narration)
+                    if catalog[shot].get("graphic"):
+                        if catalog.get(previous_shot, {}).get("graphic"):
+                            raise ValueError("follow an info shot with a presenter shot")
+                        graphics.build(kind, data, narration)
+                    else:
+                        graphics.build_tableau(kind, data, setting)
                 except ValueError as error:
                     if not downgrade:
                         raise ValueError(f"Beat {number} ({shot}): {error}") from None
@@ -192,7 +203,7 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
                     shot, kind = fallback, None
             if not kind:
                 data = ""
-            beats.append((packs.format_beat(shot, prop, icon.strip(), label.strip()[:54], data.strip()),
+            beats.append((packs.format_beat(shot, prop, icon.strip(), label.strip()[:54], data.strip(), setting),
                           narration.strip()))
         else:
             beats.append((shot, narration.strip()))
@@ -263,7 +274,7 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
                     neighbours = [packs.parse_beat(repaired[i][0])["shot"] if 0 <= i < len(repaired) else None
                                   for i in (number - 2, number)]
                     action = packs.format_beat(presenter_fallback(pack.shots, *neighbours), beat["prop"], beat["icon"],
-                                               beat["label"], "")
+                                               beat["label"], "", beat["setting"])
         repaired[number - 1] = (action, narration)
     lines = [line for _, line in repaired]
     check_figures(lines)
@@ -358,7 +369,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
     visual_catalog = "\n".join(f"{shot}: {description}" for shot, description in catalog.items())
     instructions = pack.text("instructions")
     if general:
-        instructions += "Available props: " + ", ".join(pack.planner_props) + ". Available shots:\n"
+        instructions += ("Available props: " + ", ".join(pack.planner_props) + ". Available settings: "
+                         + ", ".join(f"{name} ({about})" for name, about in pack.settings.items()) + ". Available shots:\n")
     instructions += visual_catalog
     context_beats = pack.planner.get("context_beats")
 

@@ -88,8 +88,9 @@ class RendererCapabilityTests(unittest.TestCase):
     def test_every_pack_id_is_drawable(self):
         cast = packs.shots("cast")
         named = {"props": packs.scene_props(), "backgrounds": packs.scene_backgrounds(),
-                 "cast": [shot for shot, spec in cast.items() if "graphic" not in spec],
+                 "cast": [shot for shot, spec in cast.items() if "graphic" not in spec and "tableau" not in spec],
                  "graphics": {spec["graphic"] for spec in cast.values() if "graphic" in spec},
+                 "tableaux": {spec["tableau"] for spec in cast.values() if "tableau" in spec},
                  **{kind: packs.shots(kind) for kind in ("woodland", "diagram", "myth")}}
         for group, ids in named.items():
             with self.subTest(group=group):

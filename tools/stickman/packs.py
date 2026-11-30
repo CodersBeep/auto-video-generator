@@ -61,6 +61,7 @@ class Pack:
     strict_scenes: bool = False
     light_arc: tuple = LIGHTS
     backgrounds: dict = field(default_factory=dict)
+    settings: dict = field(default_factory=dict)
     default_backgrounds: tuple = ()
     props: dict = field(default_factory=dict)
     shots: dict = field(default_factory=dict)
@@ -146,8 +147,13 @@ def _build(raw, source):
         fail("every shot needs a description")
     try:
         topic = tuple(words(pattern) for pattern in raw.get("topic", []))
-        backgrounds = {name: words(pattern) if pattern else None
-                       for name, pattern in raw.get("backgrounds", {}).items()}
+        backgrounds, settings = {}, {}
+        for name, spec in raw.get("backgrounds", {}).items():
+            # A background is a narration pattern (or null), or {"words": pattern, "description": text}.
+            pattern = spec.get("words") if isinstance(spec, dict) else spec
+            backgrounds[name] = words(pattern) if pattern else None
+            if isinstance(spec, dict) and spec.get("description"):
+                settings[name] = spec["description"]
         props = {}
         for prop, spec in raw.get("props", {}).items():
             props[prop] = Prop(prop, spec.get("planner", True), words(spec.get("words") or re.escape(prop) + "s?"),
@@ -163,6 +169,10 @@ def _build(raw, source):
             if "graphic" in spec:
                 if spec["graphic"] not in graphics.TYPES:
                     fail(f"shot {shot} needs graphic from {graphics.TYPES}")
+                continue
+            if "tableau" in spec:
+                if spec["tableau"] not in graphics.TABLEAU_TYPES:
+                    fail(f"shot {shot} needs tableau from {graphics.TABLEAU_TYPES}")
                 continue
             for option, choices in RIG.items():
                 if spec.get(option) not in choices:
@@ -198,6 +208,7 @@ def _build(raw, source):
                 topic=topic, cast_names=tuple(cast.get("names", ())), banned_names=tuple(cast.get("banned_names", ())),
                 hook_question=bool(rules.get("hook_question")), answer_ending=bool(rules.get("answer_ending")),
                 strict_scenes=bool(rules.get("strict_scenes")), light_arc=light_arc, backgrounds=backgrounds,
+                settings=settings,
                 default_backgrounds=default_backgrounds, props=props, shots=shots,
                 planner=raw.get("planner", {}), cues=cues, default_shot=default_shot)
 
@@ -269,18 +280,24 @@ def shots(kind):
     return {shot: spec for pack in of_kind(kind) for shot, spec in pack.shots.items()}
 
 
+BEAT_FIELDS = ("shot", "prop", "icon", "label", "data", "setting")
+
+
 def parse_beat(action):
-    """Split a planner beat "shot~prop~icon~label~data" (older plans: "shot~prop~label")."""
+    """Split a planner beat "shot~prop~icon~label~data~setting".
+
+    Older plans have "shot~prop~label" or "shot~prop~icon~label~data"; missing fields are empty.
+    """
     parts = action.split("~")
     if len(parts) == 3:
-        parts = [parts[0], parts[1], "", parts[2], ""]
-    if len(parts) != 5:
-        raise ValueError(f"Expected shot~prop~icon~label~data, got {action!r}")
-    return dict(zip(("shot", "prop", "icon", "label", "data"), parts))
+        parts = [parts[0], parts[1], "", parts[2]]
+    elif len(parts) not in (5, 6):
+        raise ValueError(f"Expected shot~prop~icon~label~data~setting, got {action!r}")
+    return dict(zip(BEAT_FIELDS, parts + [""] * (6 - len(parts))))
 
 
-def format_beat(shot, prop, icon, label, data):
-    return "~".join((shot, prop, icon, label, data))
+def format_beat(shot, prop, icon, label, data, setting=""):
+    return "~".join((shot, prop, icon, label, data, setting))
 
 
 def planner_props():

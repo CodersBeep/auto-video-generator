@@ -56,6 +56,11 @@ public class StickmanFrames {
         groups.put("diagram", ExplainerScene.SHOTS);
         groups.put("myth", IcarusScene.SHOTS);
         groups.put("graphics", InfographicScene.TYPES);
+        groups.put("tableaux", TableauScene.TYPES);
+        groups.put("outfits", PersonArt.OUTFITS);
+        groups.put("hair", PersonArt.HAIR);
+        groups.put("headwear", PersonArt.HEADWEAR);
+        groups.put("skin", PersonArt.SKIN.keySet());
         StringBuilder json = new StringBuilder("{");
         groups.forEach((name, ids) -> {
             if (json.length() > 1) json.append(',');

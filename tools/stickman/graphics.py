@@ -15,6 +15,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+import characters
 import icons
 
 WORLD = Path(__file__).with_name("assets") / "world-110m.json"
@@ -149,3 +150,32 @@ def build(kind, data, narration=""):
 
 
 TYPES = ("timeline", "bars", "steps", "compare", "map", "stat")
+TABLEAU_TYPES = ("wide", "focus", "reveal", "journey")
+
+
+def build_tableau(kind, data, setting=""):
+    """A scene shot: 1-3 subjects, each a person drawn from its description or a thing drawn as an icon.
+
+    Data items are "description" or "Name = description", as in "Pandora = young woman in a white robe; box;
+    evils = storm cloud". A subject the library cannot draw is left out; at least one must remain.
+    """
+    if kind not in TABLEAU_TYPES:
+        raise ValueError(f"unknown scene shot {kind!r}")
+    parsed = items(data)
+    count(parsed, 1, 3, f"scene-{kind}")
+    subjects, missing = [], []
+    for first, second in parsed:
+        name, what = (first, second) if second else ("", first)
+        if name:
+            fits(name, 18, "subject name")
+        fits(what, 60, "subject description")
+        look = characters.look_for(what, setting, name)
+        icon = "" if look else icons.resolve(what) or (icons.resolve(name) if name else None)
+        if look or icon:
+            subjects.append({"name": name, "icon": icon or "", "look": look})
+        else:
+            missing.append(what)
+    if not subjects:
+        raise ValueError(f"nothing to draw for {', '.join(missing)}; describe people plainly (young woman in a "
+                         "robe, old farmer) and name things with common nouns (box, ship, storm cloud)")
+    return {"type": kind, "subjects": subjects}

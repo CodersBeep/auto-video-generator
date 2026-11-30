@@ -77,13 +77,23 @@ def render_record(scene):
             graphic = graphics.build(graphic.get("type"), graphic.get("data"), scene.get("narration", ""))
         except ValueError as error:
             raise ValueError(f"Invalid {graphic.get('type')} graphic: {error}") from None
+    tableau = scene.get("tableau")
+    if tableau is not None:
+        if not isinstance(tableau, dict):
+            raise ValueError('A scene shot needs {"type": ..., "data": ...}')
+        try:
+            tableau = graphics.build_tableau(tableau.get("type"), tableau.get("data"), scene["background"])
+        except ValueError as error:
+            raise ValueError(f"Invalid {tableau.get('type')} scene: {error}") from None
     used = [item["id"] for item in [{"id": scene["prop"]}, *extras] if item["id"].startswith(icons.PREFIX)]
     used = [name[len(icons.PREFIX):] for name in used]
     used += [row["icon"] for row in (graphic or {}).get("items", []) if row["icon"]]
+    used += [subject["icon"] for subject in (tableau or {}).get("subjects", []) if subject["icon"]]
     return {**{name: scene[name] for name in RENDER_FIELDS}, "label": label, "extra_props": extras,
             "countdown_seconds": clock, "pick_pause_seconds": pause,
             "reveal_cards": [{k: card[k] for k in ("heading", "working", "unit", "value")} for card in cards],
-            "icarus_shot": myth, "graphic": graphic, "icons": {name: icons.svg(name) for name in sorted(set(used))}}
+            "icarus_shot": myth, "graphic": graphic, "tableau": tableau,
+            "icons": {name: icons.svg(name) for name in sorted(set(used))}}
 
 
 def read_scenes(path):
@@ -131,6 +141,14 @@ def from_script(beats, pack=None):
         if setup is None:
             raise ValueError(f"Beat {i + 1}: the {pack.id} pack has no shot {shot}")
         arc = pack.light_arc
+        places = pack.places(narration)
+        background = beat["setting"] or (places[0] if len(places) == 1 else "abstract")
+        if "tableau" in setup:
+            scenes.append({"framing": "wide", "cast": "none", "pose": "rest", "expression": "neutral",
+                           "move": "hold", "background": background if background != "abstract" else "sky",
+                           "light": arc[len(arc)*i//len(beats)], "prop": "none", "overlay": "none", "label": "",
+                           "narration": narration, "tableau": {"type": setup["tableau"], "data": beat["data"]}})
+            continue
         if "graphic" in setup:
             scenes.append({"framing": "insert", "cast": "none", "pose": "rest", "expression": "neutral",
                            "move": "hold", "background": "abstract", "light": arc[len(arc)*i//len(beats)],
@@ -139,8 +157,6 @@ def from_script(beats, pack=None):
                            "graphic": {"type": setup["graphic"], "data": beat["data"]}})
             continue
         scene = {option: setup[option] for option in packs.RIG}
-        places = pack.places(narration)
-        background = places[0] if len(places)==1 else "abstract"
         assets = pack.concepts(narration)
         if assets and prop not in assets:
             prop = assets[0]

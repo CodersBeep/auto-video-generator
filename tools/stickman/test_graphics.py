@@ -80,8 +80,8 @@ class PlannerTests(unittest.TestCase):
             self.beat("cast-demo", "Why did launches get cheaper after reuse began?"),
             self.beat("info-stat", "Boosters have landed more than 400 times so far.", "400 = booster landings")]},
             2, None, self.pack)
-        self.assertEqual("cast-demo~box~rocket~Label~", beats[0][0])
-        self.assertEqual("info-stat~box~rocket~Label~400 = booster landings", beats[1][0])
+        self.assertEqual("cast-demo~box~rocket~Label~~", beats[0][0])
+        self.assertEqual("info-stat~box~rocket~Label~400 = booster landings~", beats[1][0])
 
     def test_info_shots_cannot_be_adjacent(self):
         with self.assertRaisesRegex(ValueError, r"Beat 2 \(info-stat\): follow an info shot with a presenter shot"):
