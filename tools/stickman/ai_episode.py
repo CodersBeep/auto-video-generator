@@ -474,9 +474,13 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
             except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as error:
                 reason = str(error) if isinstance(error, ValueError) else type(error).__name__
                 if attempt == 2:
-                    if strict_groq and count > 1 and ("repeats the preceding shot" in reason or "words" in reason):
+                    recoverable_shot_error = any(message in reason for message in (
+                        "repeats the preceding shot", "must use an allowed shot ID",
+                        "Expected a supported prop",
+                    ))
+                    if count > 1 and (recoverable_shot_error or (strict_groq and "words" in reason)):
                         first = count // 2
-                        print(f"Splitting chapter {index + 1} so adjacent shots can be validated separately", flush=True)
+                        print(f"Splitting chapter {index + 1} after validation failed: {reason}", flush=True)
                         generate_batch(index, purpose, first, chapter_count, written)
                         generate_batch(index, purpose, count - first, chapter_count, written + first)
                         return
