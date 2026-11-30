@@ -7,7 +7,6 @@ import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.exception.BusinessException;
 import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
-import com.youtube.automation.service.pipeline.JobAssetUploadService;
 import com.youtube.automation.service.pipeline.PipelineService;
 import com.youtube.automation.service.script.ScriptGenerationService;
 import com.youtube.automation.youtube.YoutubeApiClient;
@@ -38,7 +37,6 @@ public class TrendingContentIntake {
     private final VideoJobRepository jobs;
     private final PipelineService pipeline;
     private final ScriptGenerationService scripts;
-    private final JobAssetUploadService assets;
 
     @Value("${app.trend-intake.query}")
     private String query;
@@ -92,11 +90,9 @@ public class TrendingContentIntake {
         var idea = job == null ? scripts.planTrendIdea(headline, context)
                 : new ScriptGenerationService.TrendIdea(job.getTopic(), job.getTitle());
         var request = new CreateVideoJobRequest(idea.topic(), idea.title(), null, null, null, null, null);
-        String script = scripts.generate(request);
         if (job == null) {
             pipeline.createDiscoveredJob(jobId, request);
         }
-        assets.uploadScript(jobId, script);
-        log.info("Prepared narration for trend job {}", jobId);
+        log.info("Prepared trend job {} for automatic illustrated generation", jobId);
     }
 }

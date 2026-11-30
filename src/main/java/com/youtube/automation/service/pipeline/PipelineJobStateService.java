@@ -61,6 +61,23 @@ public class PipelineJobStateService {
     }
 
     @Transactional
+    public boolean claimIllustratedRender(String jobId) {
+        VideoJob job = videoJobRepository.lockByJobId(jobId)
+                .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
+        if (job.getStatus() != VideoStatus.PENDING && job.getStatus() != VideoStatus.SCRIPT_COMPLETED) {
+            return false;
+        }
+        if (youtubeUploadRepository.existsByVideoJobIdAndStatus(job.getId(), UploadStatus.UPLOADING)) {
+            return false;
+        }
+        job.setStartedAt(Instant.now());
+        job.setErrorMessage(null);
+        job.setCompletedAt(null);
+        job.setStatus(VideoStatus.SCENES_GENERATING);
+        return true;
+    }
+
+    @Transactional
     public void updateStatus(String jobId, VideoStatus status) {
         VideoJob job = findOrThrow(jobId);
         log.debug("Job {} status: {} -> {}", jobId, job.getStatus(), status);

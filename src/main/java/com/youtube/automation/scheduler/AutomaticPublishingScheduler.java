@@ -5,6 +5,7 @@ import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
 import com.youtube.automation.service.pipeline.VideoPipelineOrchestrator;
+import com.youtube.automation.service.pipeline.IllustratedVideoPipeline;
 import com.youtube.automation.service.youtube.YoutubeUploadService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -25,10 +26,12 @@ public class AutomaticPublishingScheduler {
 
     private final VideoJobRepository jobs;
     private final VideoPipelineOrchestrator renderer;
+    private final IllustratedVideoPipeline illustratedRenderer;
     private final YoutubeUploadService uploader;
     private final String channelId;
 
     public AutomaticPublishingScheduler(VideoJobRepository jobs, VideoPipelineOrchestrator renderer,
+                                        IllustratedVideoPipeline illustratedRenderer,
                                         YoutubeUploadService uploader,
                                         @Value("${app.auto-publish.channel-id}") String channelId) {
         if (!channelId.matches("UC[A-Za-z0-9_-]{22}")) {
@@ -36,12 +39,21 @@ public class AutomaticPublishingScheduler {
         }
         this.jobs = jobs;
         this.renderer = renderer;
+        this.illustratedRenderer = illustratedRenderer;
         this.uploader = uploader;
         this.channelId = channelId;
     }
 
     @Scheduled(fixedDelayString = "${app.auto-publish.poll-delay}")
     public void processPreparedJobs() {
+        var pendingTrend = jobs.findByJobIdStartingWithAndStatus("trend-", VideoStatus.PENDING, OLDEST)
+                .getContent().stream().findFirst();
+        if (pendingTrend.isPresent()) {
+            illustratedRenderer.render(pendingTrend.get().getJobId());
+        } else {
+            jobs.findByJobIdStartingWithAndStatus("trend-", VideoStatus.SCRIPT_COMPLETED, OLDEST).getContent().stream().findFirst()
+                    .ifPresent(job -> illustratedRenderer.render(job.getJobId()));
+        }
         jobs.findByStatus(VideoStatus.IMAGES_COMPLETED, OLDEST).getContent().stream().findFirst()
                 .ifPresent(job -> renderer.runPrepared(job.getJobId()));
         jobs.findReadyWithoutUpload(VideoStatus.READY_FOR_UPLOAD, channelId, FIRST).stream().findFirst()

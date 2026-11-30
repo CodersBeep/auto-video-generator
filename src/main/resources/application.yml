@@ -213,6 +213,12 @@ app:
     channel-id: ${AUTO_PUBLISH_CHANNEL_ID:}
     poll-delay: ${AUTO_PUBLISH_POLL_DELAY:30s}
 
+  illustrated:
+    python: ${ILLUSTRATED_PYTHON:python3}
+    renderer: ${ILLUSTRATED_RENDERER:./tools/stickman/preview.py}
+    shots: ${ILLUSTRATED_SHOTS:10}
+    timeout: ${ILLUSTRATED_TIMEOUT:45m}
+
   render-cleanup:
     enabled: ${RENDER_CLEANUP_ENABLED:true}
     retention: ${RENDER_CLEANUP_RETENTION:24h}

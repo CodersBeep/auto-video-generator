@@ -19,7 +19,7 @@ This Java 21 Spring Boot backend turns a supplied script and scene media into a 
 
 ## Architecture
 
-The Spring Boot app stores jobs and uploads in SQLite or MySQL and writes media to local storage. Trend intake or API calls prepare a job with a script. Java jobs become renderable after scene media are uploaded. When automatic publishing is enabled, the scheduler finds prepared jobs and the render worker claims them before running narration and FFmpeg. A finished render is eligible for private upload to the configured channel.
+The Spring Boot app stores jobs and uploads in SQLite or MySQL and writes media to local storage. Trend intake creates a topic job. With automatic publishing enabled, the scheduler runs the bundled Python code-drawn animation renderer for trend jobs, saves the generated narration and MP4 on the persistent disk, then uploads the result privately to the configured channel. Manually prepared jobs continue through the Java pipeline after scene media are uploaded.
 
 The publishing worker claims an upload, uses the channel’s OAuth credentials, and saves the YouTube video ID. An uncertain upload requires reconciliation before retrying. The cleanup worker clears generated media after the configured retention period.
 
@@ -40,7 +40,7 @@ This creates a job and returns the saved script. To compose a job with your own 
 
 Set `YOUTUBE_API_KEY`, and the script provider key and model in your local `.env`. Set `TREND_INTAKE_ENABLED=true` on one app instance. By default it runs daily at 03:00 UTC, searches technology, science and history, internet and pop culture, and business topics available in India, and prepares up to one scripted job per run. Change the query, region, or schedule using the `TREND_INTAKE_*` settings in [.env.example](.env.example).
 
-The scheduler compares videos published in the last 72 hours using average views per hour since publication. It uses a 12-hour minimum denominator for very new uploads. The script provider uses the selected headline and description to pitch a new angle and title. This is a snapshot-based signal of audience interest. Set `TREND_INTAKE_QUERY` to one to four comma-separated search groups, using `|` for alternatives within a group. The source video ID becomes part of the job ID, so repeated polls reuse the same job. If an incomplete job reappears in search results, the scheduler can resume its preparation. After scene media are uploaded, jobs can be rendered manually or picked up by automatic publishing. [YouTube search API](https://developers.google.com/youtube/data/reference/rest/v3/search/list)
+The scheduler compares videos published in the last 72 hours using average views per hour since publication. It uses a 12-hour minimum denominator for very new uploads. The script provider uses the selected headline and description to pitch a new angle and title. This is a snapshot-based signal of audience interest. Set `TREND_INTAKE_QUERY` to one to four comma-separated search groups, using `|` for alternatives within a group. The source video ID becomes part of the job ID, so repeated polls reuse the same job. If an incomplete job reappears in search results, the scheduler can resume its preparation. Trend jobs are rendered automatically by the bundled Python animation tool and uploaded privately when automatic publishing is enabled. `ILLUSTRATED_SHOTS` controls the number of generated shots (default 10). [YouTube search API](https://developers.google.com/youtube/data/reference/rest/v3/search/list)
 
 ## Try a private upload
 
@@ -63,7 +63,7 @@ The background worker clears generated audio and video 24 hours after a confirme
 
 ## Automatic private uploads
 
-Set `AUTO_PUBLISH_ENABLED=true` and `AUTO_PUBLISH_CHANNEL_ID` to the channel ID in your local `.env`. The worker checks every 30 seconds by default. It starts jobs that have a script and scene media, then sends completed renders to YouTube privately. The video ID is recorded against the job, and saved upload records are skipped on future polls.
+Set `AUTO_PUBLISH_ENABLED=true` and `AUTO_PUBLISH_CHANNEL_ID` to the channel ID in your local `.env`. The worker checks every 30 seconds by default. It generates code-drawn episodes for discovered trend topics, saves their narration and MP4, then uploads them to YouTube privately. Manually prepared jobs with a script and scene media still use the Java renderer. The video ID is recorded against the job, and saved upload records are skipped on future polls.
 
 A failed or uncertain upload needs review before another transfer. Unclaimed jobs survive a restart. Recovery for renders interrupted in progress and scheduled public releases are still pending.
 

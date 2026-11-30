@@ -6,6 +6,7 @@ import com.youtube.automation.entity.YoutubeUpload;
 import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
 import com.youtube.automation.service.pipeline.VideoPipelineOrchestrator;
+import com.youtube.automation.service.pipeline.IllustratedVideoPipeline;
 import com.youtube.automation.service.youtube.YoutubeUploadService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -26,14 +27,19 @@ class AutomaticPublishingSchedulerTest {
     private static final String CHANNEL = "UC3auLDjsuI_Hwn6YSAqhtng";
     private final VideoJobRepository jobs = mock(VideoJobRepository.class);
     private final VideoPipelineOrchestrator renderer = mock(VideoPipelineOrchestrator.class);
+    private final IllustratedVideoPipeline illustratedRenderer = mock(IllustratedVideoPipeline.class);
     private final YoutubeUploadService uploader = mock(YoutubeUploadService.class);
     private final AutomaticPublishingScheduler scheduler =
-            new AutomaticPublishingScheduler(jobs, renderer, uploader, CHANNEL);
+            new AutomaticPublishingScheduler(jobs, renderer, illustratedRenderer, uploader, CHANNEL);
 
     @Test
     void dispatchesPreparedJobAndUploadsReadyJobPrivately() {
         when(jobs.findByStatus(eq(VideoStatus.IMAGES_COMPLETED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(VideoJob.builder().jobId("prepared").build())));
+        when(jobs.findByJobIdStartingWithAndStatus(eq("trend-"), eq(VideoStatus.PENDING), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(jobs.findByJobIdStartingWithAndStatus(eq("trend-"), eq(VideoStatus.SCRIPT_COMPLETED), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
         when(jobs.findReadyWithoutUpload(eq(VideoStatus.READY_FOR_UPLOAD), eq(CHANNEL), any(Pageable.class)))
                 .thenReturn(List.of(VideoJob.builder().jobId("ready").topic("Example topic").build()));
         when(uploader.upload(any())).thenReturn(YoutubeUpload.builder().youtubeVideoId("video-id").build());
@@ -53,11 +59,15 @@ class AutomaticPublishingSchedulerTest {
     void leavesUploadAloneWhenNoUnclaimedRenderIsReady() {
         when(jobs.findByStatus(eq(VideoStatus.IMAGES_COMPLETED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
+        when(jobs.findByJobIdStartingWithAndStatus(eq("trend-"), eq(VideoStatus.PENDING), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(jobs.findByJobIdStartingWithAndStatus(eq("trend-"), eq(VideoStatus.SCRIPT_COMPLETED), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
         when(jobs.findReadyWithoutUpload(eq(VideoStatus.READY_FOR_UPLOAD), eq(CHANNEL), any(Pageable.class)))
                 .thenReturn(List.of());
 
         scheduler.processPreparedJobs();
 
-        verifyNoInteractions(renderer, uploader);
+        verifyNoInteractions(renderer, illustratedRenderer, uploader);
     }
 }

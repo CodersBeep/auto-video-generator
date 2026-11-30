@@ -56,6 +56,8 @@ public interface VideoJobRepository extends JpaRepository<VideoJob, Long> {
 
     Page<VideoJob> findByStatus(VideoStatus status, Pageable pageable);
 
+    Page<VideoJob> findByJobIdStartingWithAndStatus(String prefix, VideoStatus status, Pageable pageable);
+
     @Query("""
             SELECT j FROM VideoJob j WHERE j.status = :status AND NOT EXISTS (
                 SELECT u.id FROM YoutubeUpload u WHERE u.videoJob = j AND u.channelId = :channelId
