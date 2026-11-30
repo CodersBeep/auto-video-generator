@@ -2,6 +2,9 @@ import java.awt.*;
 import java.awt.geom.*;
 
 final class CharacterScene {
+    /** Shot IDs this drawer handles; reported by StickmanFrames --capabilities. */
+    static final java.util.Set<String> SHOTS = java.util.Set.of("cast-arrive", "cast-debate", "cast-demo",
+            "cast-reaction", "cast-choice", "cast-investigate", "cast-resolution");
     private static final Color INK = new Color(39, 48, 47);
     private static final Color TEAL = new Color(54, 121, 122);
     private static final Color RUST = new Color(183, 88, 65);

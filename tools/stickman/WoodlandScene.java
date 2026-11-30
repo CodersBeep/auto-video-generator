@@ -4,6 +4,12 @@ import java.awt.image.BufferedImage;
 import java.util.Random;
 
 final class WoodlandScene {
+    /** Shot IDs this drawer handles; reported by StickmanFrames --capabilities. */
+    static final java.util.Set<String> SHOTS = java.util.Set.of("woods-wide", "woods-food", "woods-basket",
+            "woods-wood", "woods-branch", "woods-dusk", "woods-shelter", "woods-fire", "woods-embers", "woods-night",
+            "woods-flood-river", "woods-flood-cache", "woods-flood-mira", "woods-flood-ren", "woods-flood-path",
+            "woods-flood-rain", "woods-flood-camp", "woods-flood-memory", "woods-flood-strap", "woods-flood-ridge",
+            "woods-flood-slope", "woods-flood-loss", "woods-flood-lookback", "woods-flood-layers", "woods-flood-morning");
     private static final Color INK = new Color(39, 43, 39);
     private static final Color PINE = new Color(44, 76, 66);
     private static final Color MOSS = new Color(120, 141, 101);

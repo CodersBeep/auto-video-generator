@@ -46,15 +46,43 @@ public class StickmanFrames {
         }
     }
 
+    /** Prints what the renderer can draw so tests can check every visual pack against it. */
+    private static void printCapabilities() {
+        var groups = new java.util.LinkedHashMap<String, java.util.Set<String>>();
+        groups.put("props", StoryboardScene.PROPS);
+        groups.put("backgrounds", StoryboardScene.BACKGROUNDS);
+        groups.put("cast", CharacterScene.SHOTS);
+        groups.put("woodland", WoodlandScene.SHOTS);
+        groups.put("diagram", ExplainerScene.SHOTS);
+        groups.put("myth", IcarusScene.SHOTS);
+        groups.put("graphics", InfographicScene.TYPES);
+        StringBuilder json = new StringBuilder("{");
+        groups.forEach((name, ids) -> {
+            if (json.length() > 1) json.append(',');
+            json.append('"').append(name).append("\":[");
+            json.append(String.join(",", ids.stream().sorted().map(id -> '"' + id + '"').toList()));
+            json.append(']');
+        });
+        System.out.println(json.append('}'));
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length == 1 && args[0].equals("--capabilities")) {
+            printCapabilities();
+            return;
+        }
+        if (args.length == 2 && args[0].equals("--check-icons")) {
+            System.out.println(IconArt.checkLibrary(Path.of(args[1])) + " icons drawable");
+            return;
+        }
         String action = args[0];
         int frames = Integer.parseInt(args[1]);
         BufferedImage foliage = action.startsWith("woods-") && args.length > 2
                 ? ImageIO.read(new File(args[2])) : null;
         List<Caption> captions = args.length > 3 && !args[3].isEmpty() ? Files.readAllLines(Path.of(args[3])).stream()
                 .map(Caption::parse).toList() : List.of();
-        StoryboardScene scene = action.startsWith("scene\t") ? StoryboardScene.parse(action) : null;
-        StoryboardScene previous = args.length > 4 ? StoryboardScene.parse(args[4]) : null;
+        StoryboardScene scene = action.endsWith(".json") ? StoryboardScene.load(Path.of(action)) : null;
+        StoryboardScene previous = args.length > 4 ? StoryboardScene.load(Path.of(args[4])) : null;
         double previousDuration = previous == null ? 0 : Double.parseDouble(args[5]);
         double clock = Double.parseDouble(System.getProperty("episode.clock", "-1"));
         var canvas = new BufferedImage(1920, 1080, BufferedImage.TYPE_3BYTE_BGR);
@@ -103,6 +131,7 @@ public class StickmanFrames {
     private static void draw(Graphics2D g, String action, double time, double progress, BufferedImage foliage) {
         if (action.startsWith("cast-")) {
             String[] shot = action.split("~", 3);
+            if (!CharacterScene.SHOTS.contains(shot[0])) throw new IllegalArgumentException("Unknown cast shot " + shot[0]);
             CharacterScene.draw(g, shot[0], shot[1], time, progress);
             return;
         }

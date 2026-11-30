@@ -2,6 +2,9 @@ import java.awt.*;
 import java.awt.geom.*;
 
 final class ExplainerScene {
+    /** Shot IDs this drawer handles; reported by StickmanFrames --capabilities. */
+    static final java.util.Set<String> SHOTS = java.util.Set.of("explain-hook", "explain-compare", "explain-process",
+            "explain-network", "explain-focus", "explain-change", "explain-takeaway");
     private static final Color PAPER = new Color(239, 244, 242);
     private static final Color TEAL = new Color(91, 222, 191);
     private static final Color GOLD = new Color(252, 191, 113);

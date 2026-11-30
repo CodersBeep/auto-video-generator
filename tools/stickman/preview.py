@@ -11,8 +11,9 @@ from pathlib import Path
 import subprocess
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
-from scene_plan import encoded, from_script, read_scenes
-from ai_episode import CAST_PROPS, GENERAL_SHOTS, LEGACY_DIAGRAM_SHOTS, SHOT_DESCRIPTIONS, discover_topic, generate_episode
+import packs
+from scene_plan import from_script, read_scenes, render_record
+from ai_episode import discover_topic, generate_episode
 
 
 BEATS = [
@@ -35,22 +36,14 @@ WOODLAND_SCRIPT = (
     "The basket will help feed them tonight. The wood will help keep the fire going."
 )
 
-# Each cue selects an action or detail already supported by the woodland assets.
-WOODLAND_CUES = [
-    (re.compile(r"\b(?:picks?|reach(?:es|ing)?|crouch(?:es|ing)?)\b.*\b(?:berries|bush)\b", re.I), "woods-food"),
-    (re.compile(r"\b(?:drops?|places?|puts?)\b.*\bbasket\b", re.I), "woods-basket"),
-    (re.compile(r"\b(?:carry|carries|hauls?|bundle)\b.*\b(?:branches|wood|firewood)\b", re.I), "woods-wood"),
-    (re.compile(r"\b(?:fire|firewood)\b", re.I), "woods-wood"),
-]
-
-
 def plan_woodland(script):
-    action = "woods-wide"
+    pack = packs.get("woodland")
+    action = pack.default_shot
     beats = []
     for sentence in re.split(r"(?<=[.!?])\s+", script.strip()):
         if not sentence:
             continue
-        shot = next((shot for cue, shot in WOODLAND_CUES if cue.search(sentence)), action)
+        shot = next((shot for cue, shot in pack.cues if cue.search(sentence)), action)
         if beats and shot == action:
             beats[-1] = (action, f"{beats[-1][1]} {sentence}")
         else:
@@ -61,6 +54,14 @@ def plan_woodland(script):
     return beats
 
 
+def cast_beat(action):
+    try:
+        beat = packs.parse_beat(action)
+    except ValueError:
+        return False
+    return beat["prop"] in packs.planner_props() and bool(beat["label"])
+
+
 def read_shot_plan(path):
     beats = []
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -68,10 +69,9 @@ def read_shot_plan(path):
             continue
         shot, separator, narration = line.partition("|")
         action, _, label = shot.strip().partition("~")
-        prop, _, cue = label.partition("~")
-        supported = (action in SHOT_DESCRIPTIONS and not label
-                     or action in LEGACY_DIAGRAM_SHOTS and bool(label)
-                     or action in GENERAL_SHOTS and prop in CAST_PROPS and bool(cue))
+        supported = (action in packs.shots("woodland") and not label
+                     or action in packs.shots("diagram") and bool(label)
+                     or action in packs.shots("cast") and cast_beat(shot.strip()))
         if not separator or not supported or not narration.strip():
             raise ValueError(f"{path}:{number}: expected a supported shot and narration")
         beats.append((shot.strip(), narration.strip()))
@@ -147,9 +147,17 @@ def caption_timeline(subtitles, timeline, narration=None):
     timeline.write_text("\n".join(rows), encoding="utf-8")
 
 
+def describe(action):
+    if isinstance(action, dict):
+        if action.get("graphic"):
+            return f"{action['graphic']['type']} graphic"
+        return "scene " + "/".join(action[key] for key in ("background", "framing", "cast", "prop"))
+    return action
+
+
 def render(work, output, args, beats):
     for action, text in beats:
-        print(f"Planned {action}: {text}", flush=True)
+        print(f"Planned {describe(action)}: {text}", flush=True)
 
     def narrate(index, text):
         voice = work / f"voice-{index}.mp3"
@@ -166,8 +174,7 @@ def render(work, output, args, beats):
         voices = list(pool.map(narrate, range(len(beats)), (text for _, text in beats)))
 
     source = Path(__file__).with_name("StickmanFrames.java")
-    subprocess.run(["javac", "-d", str(work), str(source), str(source.with_name("WoodlandScene.java")), str(source.with_name("ExplainerScene.java")),
-                    str(source.with_name("CharacterScene.java")), str(source.with_name("StoryboardScene.java")), str(source.with_name("IcarusScene.java"))], check=True)
+    subprocess.run(["javac", "-d", str(work), *map(str, sorted(source.parent.glob("*.java")))], check=True)
     foliage = str(source.with_name("assets") / "forest-parallax.png")
     clips = []
     elapsed = 0.0
@@ -176,24 +183,26 @@ def render(work, output, args, beats):
         duration = float(subprocess.check_output(
             [args.ffprobe, "-v", "error", "-show_entries", "format=duration",
              "-of", "default=nw=1:nk=1", str(voice)], text=True))
-        fields = action.split("\t")
-        hold = float(fields[13]) if len(fields) > 13 else 0
+        scene = action if isinstance(action, dict) else None
+        hold = scene["pick_pause_seconds"] if scene else 0
         frames = math.ceil((duration + 0.22 + hold) * FPS)
         clip = work / f"beat-{index}.mov"
         transition = []
         audio_args = ["-af", "apad"]
-        if action.startswith("scene\t"):
-
-            prior = beats[index - 1][0] if index else ""
-            if prior.startswith("scene\t") and prior.split("\t")[2] != fields[2] and not fields[14]:
-                transition = [prior, str(previous_duration)]
+        frame_source = action
+        if scene:
+            frame_source = str(work / f"scene-{index}.json")
+            Path(frame_source).write_text(json.dumps(scene), encoding="utf-8")
+            prior = beats[index - 1][0] if index else None
+            if isinstance(prior, dict) and prior["light"] != scene["light"] and not scene["reveal_cards"]:
+                transition = [str(work / f"scene-{index - 1}.json"), str(previous_duration)]
             # A plucked arpeggio retains musical time across cuts. The harmony changes by segment.
             root = (146.83, 174.61, 130.81)[min(2, 3 * index // len(beats))]
             clock = f"(t+{elapsed:.6f})"
             notes = "+".join(f"sin(2*PI*{root * ratio:.4f}*{clock})"
                              f"*exp(-3*mod({clock}+{phase},1.6))"
                              for ratio, phase in ((1,0),(1.5,.8),(2.5,.4)))
-            chime = "+0.012*sin(2*PI*660*t)*exp(-14*t)" if fields[9] != "none" else ""
+            chime = "+0.012*sin(2*PI*660*t)*exp(-14*t)" if scene["overlay"] != "none" or scene["graphic"] else ""
             music = f"aevalsrc='0.014*({notes}){chime}':s=24000"
             end = frames / FPS
             fade_in = 1 if index == 0 else .12
@@ -206,11 +215,11 @@ def render(work, output, args, beats):
                           "-map", "0:v", "-map", "[out]"]
         previous_duration = (frames - 1) / FPS
         timer_args = []
-        if len(fields) > 12 and fields[12]:
-            timer_args = [f"-Depisode.clock={max(0, int(fields[12])-elapsed)}"]
+        if scene and scene["countdown_seconds"] is not None:
+            timer_args = [f"-Depisode.clock={max(0, scene['countdown_seconds']-elapsed)}"]
         elapsed += frames / FPS
         with subprocess.Popen(["java", "-Djava.awt.headless=true", *timer_args, "-cp", str(work),
-                               "StickmanFrames", action, str(frames), foliage,
+                               "StickmanFrames", frame_source, str(frames), foliage,
                                str(voice.with_suffix(".tsv")) if args.subtitles else "", *transition], stdout=subprocess.PIPE) as drawing:
             subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "rawvideo",
                             "-pixel_format", "bgr24", "-video_size", "1920x1080",
@@ -223,7 +232,7 @@ def render(work, output, args, beats):
             if drawing.wait():
                 raise RuntimeError(f"Drawing failed for beat {index + 1}")
         clips.append(clip)
-        print(f"Rendered {action}: {frames / FPS:.2f}s", flush=True)
+        print(f"Rendered {describe(action)}: {frames / FPS:.2f}s", flush=True)
 
     manifest = work / "clips.txt"
     manifest.write_text("".join(f"file '{clip.name}'\n" for clip in clips))
@@ -253,12 +262,6 @@ def save_checkpoint(path, data):
             temporary.unlink(missing_ok=True)
 
 
-def fits_woodland(title):
-    period = r"\b(?:ancient (?:humans|people)|early humans|prehistoric|stone age|ice age|neanderthals?)\b"
-    subject = r"\b(?:camp|fire|flood|river|winter|rain|food|foraging|shelter)\b"
-    return bool(re.search(period, title, re.I) and re.search(subject, title, re.I))
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -277,11 +280,15 @@ def main():
     parser.add_argument("--api-url", help="running main app API base for --auto-topic")
     parser.add_argument("--shots", type=int, default=48, help="number of AI-planned shots, 8–120")
     parser.add_argument("--plan-only", action="store_true", help="save the AI shot plan without rendering")
+    parser.add_argument("--pack", choices=sorted(pack.id for pack in packs.of_kind(*packs.PLANNABLE)),
+                        help="visual pack for --topic or --auto-topic (detected from the topic by default)")
     args = parser.parse_args()
     if args.script and not args.woodland:
         parser.error("--script requires --woodland")
     if args.plan_only and not (args.topic or args.auto_topic):
         parser.error("--plan-only requires --topic or --auto-topic")
+    if args.pack and not (args.topic or args.auto_topic):
+        parser.error("--pack requires --topic or --auto-topic")
     if not 8 <= args.shots <= 120:
         parser.error("--shots must be between 8 and 120")
 
@@ -295,6 +302,8 @@ def main():
         history = Path(__file__).resolve().parents[2] / "storage" / "temp" / "illustrated-topic-history.json"
         if args.auto_topic or topic:
             options = {"general": args.auto_topic, "topic": args.topic, "shots": args.shots}
+            if args.pack:
+                options["pack"] = args.pack
             state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
             if state and state.get("options") != options:
                 raise ValueError(f"An unfinished episode already uses this output. Choose a different output "
@@ -320,16 +329,18 @@ def main():
                 save_checkpoint(checkpoint_path, {"options": options, "trend": trend, "planner": planner})
 
             persist(saved)
-            character_format = not args.woodland and not fits_woodland(topic)
-            beats = generate_episode(topic, args.shots, general=character_format, saved=saved, checkpoint=persist)
+            pack = packs.get(args.pack or ("woodland" if args.woodland else packs.detect([topic]).id))
+            character_format = pack.kind == "cast"
+            print(f"Using the {pack.id} visual pack", flush=True)
+            beats = generate_episode(topic, args.shots, pack=pack, saved=saved, checkpoint=persist)
             plan = output if args.plan_only else output.with_suffix(".shots")
             plan.write_text("".join(f"{shot} | {line}\n" for shot, line in beats), encoding="utf-8")
             print(f"Saved {len(beats)} shots to {plan}", flush=True)
             if character_format:
-                scenes = from_script(beats)
+                scenes = from_script(beats, pack)
                 scene_path = plan.with_suffix(".scenes.json")
                 scene_path.write_text(json.dumps(scenes, indent=2, ensure_ascii=False) + "\n")
-                beats = [(encoded(scene), scene["narration"]) for scene in scenes]
+                beats = [(render_record(scene), scene["narration"]) for scene in scenes]
             if args.plan_only:
                 checkpoint_path.unlink(missing_ok=True)
                 return
@@ -338,7 +349,7 @@ def main():
         elif args.shot_plan:
             beats = read_shot_plan(args.shot_plan)
             if all(action.startswith("cast-") for action, _ in beats):
-                beats = [(encoded(scene), scene["narration"]) for scene in from_script(beats)]
+                beats = [(render_record(scene), scene["narration"]) for scene in from_script(beats)]
         else:
             script = args.script.read_text(encoding="utf-8") if args.script else WOODLAND_SCRIPT
             beats = plan_woodland(script) if args.woodland else BEATS

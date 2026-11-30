@@ -3,6 +3,9 @@ import java.awt.geom.*;
 
 // Painted Aegean landscapes and articulated feather wings. Positions are in film coordinates.
 final class IcarusScene {
+    /** Shot IDs this drawer handles; reported by StickmanFrames --capabilities. */
+    static final java.util.Set<String> SHOTS = java.util.Set.of("island", "craft", "down", "warning", "launch",
+            "flight", "climb", "melt", "fall", "search");
     static final Color NIGHT=new Color(35,51,68), DEEP=new Color(33,83,94),
             JADE=new Color(83,147,146), MIST=new Color(155,188,176),
             HONEY=new Color(234,170,82), BONE=new Color(250,230,185),
