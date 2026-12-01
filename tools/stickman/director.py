@@ -1,0 +1,760 @@
+"""Stage a written script as animated scenes for the Remotion animator (tools/animator).
+
+The script planner (ai_episode.py) writes the narration. The director turns it into an episode.json:
+
+1. Cast: one model call picks the period and designs every recurring character, so looks stay consistent.
+2. Staging: a few lines per call, the model writes what happens on screen in each scene, choosing only from
+   the animator's manifest (settings, props, actions, camera).
+3. Clean-up in code: unknown props become library icons, malformed or dangling actions are dropped, times
+   are kept inside the scene, and staging rules are applied (something on screen, movement in every scene,
+   varied shot sizes, held props and opened lids carried into the next scene).
+4. Repair: the animator's checker lists problems in plain words; those scenes are staged again with the
+   problems attached, then anything still wrong is removed so the episode always renders.
+"""
+
+import json
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+
+import packs
+from ai_episode import OutputLimitError, complete, provider_settings
+import remotion_render
+
+MANIFEST = remotion_render.ANIMATOR / "manifest.json"
+ERAS = ("ancient", "medieval", "modern", "future")
+SLOTS = ("far-left", "left", "center-left", "center", "center-right", "right", "far-right")
+SLOT_X = dict(zip(SLOTS, (120 / 1280, 300 / 1280, 470 / 1280, 0.5, 810 / 1280, 980 / 1280, 1160 / 1280)))
+SHOTS = ("establishing", "wide", "medium", "close", "insert")
+SCENES_PER_REQUEST = 4
+PARALLEL_REQUESTS = 3  # staging batches in flight at once; kept low for free-tier rate limits
+WORDS_PER_SECOND = 2.5
+
+# Settings from the script planner's packs, mapped to the animator's places.
+PACK_SETTINGS = {
+    "abstract": "plain", "lab": "lab", "park": "village", "avenue": "market", "platform": "city", "hall": "palace",
+    "workshop": "workshop", "ancient": "ancient-courtyard", "sky": "sky", "sea": "sea", "forest": "forest",
+    "desert": "desert", "city": "city", "space": "space", "mountains": "mountains", "village": "village",
+}
+
+# Required fields and what each must point at: an actor, a prop, a prop or prop part, anything, or a place.
+ACTIONS = {
+    **{name: {"who": "actor", "target": "thing"} for name in ("walk-to", "run-to", "reach", "point-at", "look-at",
+                                                              "talk-to")},
+    "climb": {"who": "actor", "target": "prop"},
+    "emote": {"who": "actor", "emotion": "emotion"},
+    **{name: {"who": "actor"} for name in ("shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray",
+                                          "recoil", "kneel", "stand-up", "cower", "fall-down", "sleep", "wake",
+                                          "lower-arm", "drop", "shed")},
+    "sit": {"who": "actor"},
+    "put-down": {"who": "actor"},
+    "pick-up": {"who": "actor", "target": "prop"},
+    "carry": {"who": "actor", "target": "prop"},
+    "give": {"who": "actor", "to": "actor"},
+    "throw": {"who": "actor", "to": "place"},
+    "push": {"who": "actor", "target": "prop", "to": "place"},
+    "open": {"who": "part"},
+    "close": {"who": "part"},
+    "pose": {"who": "actor", "pose": "pose"},
+    "hide": {"who": "thing"},
+    "show": {"who": "thing"},
+    "move": {"who": "thing", "to": "place"},
+    "tilt": {"who": "thing", "angle": "number"},
+    "scale": {"who": "thing", "scale": "number"},
+    "shake": {"who": "thing"},
+    "effect": {"kind": "effect", "from": "place"},
+}
+
+GUIDE = """Actions, each {"t": seconds from the scene start, "do": name, ...}; add "duration" to slow one down:
+  walk-to / run-to {who, target}   climb {who, target: prop}   move {who, to: place or id, path: line|arc|fall|drift|bounce}
+  reach / point-at / look-at / talk-to {who, target}   lower-arm {who}   emote {who, emotion}
+  gestures {who}: shrug wave nod bow celebrate jump think pray recoil
+  kneel / stand-up / cower / fall-down / sleep / wake {who}   sit {who, on: prop (optional)}
+  pick-up / carry {who, target: prop}   give {who, to: actor}   put-down {who, on: prop (optional)}   drop {who}
+  throw {who, to: place}   push {who, target: prop, to: place}   open / close {who: "prop.part"}
+  pose {who, pose}   hide / show {who}   shake {who}   effect {kind, from: id or place, amount}
+Places: the ground slots far-left, left, center-left, center, center-right, right, far-right, or {"x": 0-1, "y": 0-1}
+for things in the air. Camera keys: {"t", "shot": establishing|wide|medium|close|insert, "on": id}."""
+
+EXAMPLE = {
+    "id": "s3", "setting": {"id": "ancient-courtyard", "time": "day"},
+    "actors": [{"id": "hermes", "at": "far-left", "holding": "gift"},
+               {"id": "pandora", "at": "center-right", "facing": "left"}],
+    "props": [{"id": "gift", "kind": "jar", "at": "far-left", "scale": 0.42}],
+    "timeline": [{"t": 0.2, "do": "walk-to", "who": "hermes", "target": "pandora"},
+                 {"t": 2.0, "do": "emote", "who": "pandora", "emotion": "curious"},
+                 {"t": 2.4, "do": "talk-to", "who": "hermes", "target": "pandora", "duration": 1.6},
+                 {"t": 4.1, "do": "give", "who": "hermes", "to": "pandora"},
+                 {"t": 5.0, "do": "emote", "who": "pandora", "emotion": "happy"}],
+    "camera": [{"t": 0, "shot": "wide"}, {"t": 5.5, "shot": "medium", "on": "pandora"}],
+    "transition_in": "dissolve",
+}
+
+
+def manifest():
+    return json.loads(MANIFEST.read_text(encoding="utf-8"))
+
+
+def estimate_duration(narration):
+    """Seconds the narrator needs; preview.py stretches the scene if the real voice runs longer."""
+    return round(max(3.0, len(narration.split()) / WORDS_PER_SECOND + 0.8), 2)
+
+
+def ask(settings, system, user, max_tokens):
+    """One JSON request to the script model, retrying rate limits and server errors."""
+    for attempt in range(4):
+        try:
+            return complete(settings, [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                            max_tokens, response_format={"type": "json_object"})
+        except HTTPError as error:
+            retry = error.headers.get("Retry-After", "")
+            delay = int(retry) if retry.isdigit() else 10 * 2 ** attempt
+            if error.code not in (408, 429, 500, 502, 503, 504) or attempt == 3 or delay > 90:
+                raise ValueError(f"Director model returned HTTP {error.code}") from None
+            print(f"Director model busy (HTTP {error.code}); retrying in {delay}s", flush=True)
+            time.sleep(delay)
+        except OutputLimitError:
+            max_tokens = int(max_tokens * 1.6)
+        except (URLError, TimeoutError, json.JSONDecodeError) as error:
+            if attempt == 3:
+                raise ValueError(f"Director model failed: {type(error).__name__}") from None
+            time.sleep(2 ** attempt)
+    raise ValueError("Director model kept running out of output space")
+
+
+# --- Cast -----------------------------------------------------------------------------------------------------
+
+def cast_for(settings, topic, title, lines, presenters, catalog):
+    """The episode's period and characters, designed once so every scene draws them the same way."""
+    rig = catalog["rig_options"]
+    system = (
+        "You cast an animated explainer video. Read the topic and narration and return JSON with \"era\" (one of "
+        f"{', '.join(ERAS)}: when the story or subject happens) and \"cast\": an object of 1-5 characters keyed by a "
+        "short lowercase id (a name such as pandora, or a role such as farmer). Each character has: "
+        f"rig ({', '.join(rig['rigs'])}), outfit ({', '.join(rig['outfits'])}), colour and accent (palette colours "
+        "such as clay, jade, deep, honey, white, red, blue, green, purple, gold, saffron, olive, teal, grey), hair "
+        f"({', '.join(rig['hair'])}), hair_colour (black, brown, blonde, ginger, grey or night), headwear "
+        f"({', '.join(rig['headwear'])}), beard (true or false), glasses (true or false), skin "
+        f"({', '.join(rig['skins'])}) and attachments ([] or [\"wings\"]). Dress characters for their period and "
+        "role. Give characters different colours so they are easy to tell apart. Cast the people the narration "
+        "is about. When the narration explains an idea rather than telling a story, cast one or two presenters "
+        f"named {' and '.join(presenters) or 'sam and jo'} who demonstrate it, plus any people it mentions.")
+    user = json.dumps({"topic": topic, "title": title or "", "narration": lines})
+    result = ask(settings, system, user, 2500)
+    era = result.get("era") if isinstance(result, dict) and result.get("era") in ERAS else "modern"
+    cast = {}
+    for key, look in (result.get("cast") or {}).items() if isinstance(result, dict) else []:
+        name = re.sub(r"[^a-z0-9-]", "", str(key).lower().replace(" ", "-"))
+        if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 6:
+            cast[name] = clean_look(look, rig)
+    if not cast:
+        cast = {"sam": clean_look({"rig": "man", "outfit": "casual", "colour": "jade"}, rig),
+                "jo": clean_look({"rig": "woman", "outfit": "jacket", "colour": "clay", "hair": "ponytail"}, rig)}
+    return era, cast
+
+
+def clean_look(look, rig):
+    allowed = {"rig": rig["rigs"], "outfit": rig["outfits"], "hair": rig["hair"], "headwear": rig["headwear"],
+               "skin": rig["skins"]}
+    out = {"rig": look.get("rig") if look.get("rig") in allowed["rig"] else "man"}
+    for field, options in allowed.items():
+        if field != "rig" and look.get(field) in options:
+            out[field] = look[field]
+    for field in ("colour", "accent", "hair_colour"):
+        value = str(look.get(field, "")).lower()
+        if re.fullmatch(r"[a-z]+|#[0-9a-f]{6}", value):
+            out[field] = value
+    for field in ("beard", "glasses"):
+        if isinstance(look.get(field), bool):
+            out[field] = look[field]
+    if look.get("attachments") == ["wings"]:
+        out["attachments"] = ["wings"]
+    return out
+
+
+# --- Staging --------------------------------------------------------------------------------------------------
+
+def stage_prompt(catalog, era, cast):
+    places = {name: spec["description"] for name, spec in catalog["settings"].items()
+              if era in spec["eras"] and name != "plain"}
+    props = {name: spec["description"] + (f" (parts: {', '.join(spec['parts'])})" if spec["parts"] else "")
+             for name, spec in catalog["props"].items() if era in spec["eras"] and name != "icon"}
+    return (
+        "You direct a 2D animated video. For each narration line, write the scene a viewer sees while the line is "
+        "spoken. Return JSON {\"scenes\": [...]} with one scene per line, in order, using the given ids.\n"
+        "Rules:\n"
+        "- Show what the line says happening. The characters act it out with actions; the person or thing the "
+        "line names must be on screen.\n"
+        "- Give every scene 2-5 timeline actions spread across its duration, the first by 0.5 s.\n"
+        "- Stay in one place while the story does, and change setting when it moves. Pick time of day to suit "
+        "the mood; use weather rain or wind only when it helps.\n"
+        "- Vary the camera: alternate wide, medium and close across scenes, and add a second camera key to push "
+        "in on the key moment.\n"
+        "- Props: use the kinds below. For anything else, use {\"kind\": \"icon\", \"icon\": \"plain noun\"}. Put small "
+        "props on a table, pedestal or chest with \"on\"; never put two characters, or a character and a prop, in the "
+        "same spot.\n"
+        "- Show abstract things (troubles, ideas, magic, hope) with effects such as smoke, sparks, glow or sparkle, or a "
+        "large icon (scale 1.5 or more), never with tiny props.\n"
+        "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
+        "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
+        "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
+        "cut otherwise.\n"
+        "- Set \"speaker\" to a character's id only when the line is that character's own words.\n"
+        f"Cast (use only these ids for actors): {json.dumps(cast)}\n"
+        f"Settings: {json.dumps(places)}\n"
+        f"Props: {json.dumps(props)}\n"
+        f"Poses: {', '.join(catalog['poses'])}. Emotions: {', '.join(catalog['emotions'])}. "
+        f"Effects: {', '.join(catalog['effects'])}.\n"
+        f"{GUIDE}\n"
+        f"Example scene: {json.dumps(EXAMPLE)}")
+
+
+def describe(scene):
+    """A one-line summary of a scene for continuity in the next request."""
+    if scene.get("graphic"):
+        return f"{scene['id']}: {scene['graphic']['type']} graphic"
+    actors = ", ".join(a["id"] for a in scene.get("actors", []))
+    props = ", ".join(f"{p['id']} ({p['kind']})" for p in scene.get("props", []))
+    return f"{scene['id']}: {scene['setting']['id']} at {scene['setting'].get('time', 'day')}; actors {actors or 'none'}; props {props or 'none'}"
+
+
+def stage(settings, system, topic, lines, previous, problems=None, script=None):
+    """Ask the model for the scenes of these lines: [(id, narration, duration, hint), ...].
+
+    `script` is every line of the episode, so batches staged at the same time still know the whole story.
+    """
+    request = {"topic": topic, **({"whole_script": script} if script else {}), "previous_scenes": previous[-3:],
+               "lines": [{"id": sid, "narration": text, "duration": duration, **({"hint": hint} if hint else {})}
+                         for sid, text, duration, hint in lines]}
+    if problems:
+        request["fix_these_problems"] = problems
+    result = ask(settings, system, json.dumps(request), 1800 * len(lines) + 1200)
+    scenes = result.get("scenes") if isinstance(result, dict) else None
+    if not isinstance(scenes, list):
+        raise ValueError("Director returned no scenes")
+    by_id = {s.get("id"): s for s in scenes if isinstance(s, dict)}
+    # Match by id, falling back to order when the model renamed them.
+    return [by_id.get(sid) or (scenes[i] if i < len(scenes) and isinstance(scenes[i], dict) else {})
+            for i, (sid, *_rest) in enumerate(lines)]
+
+
+# --- Clean-up -------------------------------------------------------------------------------------------------
+
+def place(value):
+    if value in SLOTS:
+        return value
+    if isinstance(value, dict) and all(isinstance(value.get(k), (int, float)) for k in ("x", "y")):
+        return {"x": min(1.4, max(-0.4, float(value["x"]))), "y": min(1.4, max(-0.4, float(value["y"])))}
+    return None
+
+
+def ident(value):
+    name = re.sub(r"[^a-z0-9-]", "", str(value or "").lower().replace(" ", "-").replace("_", "-"))
+    return name if name and name[0].isalpha() else None
+
+
+def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
+    """A scene the animator can draw, built from whatever the model returned."""
+    raw = raw if isinstance(raw, dict) else {}
+    settings = catalog["settings"]
+    setting = raw.get("setting") if isinstance(raw.get("setting"), dict) else {"id": raw.get("setting")}
+    place_id = setting.get("id") if setting.get("id") in settings else None
+    if not place_id or era not in settings[place_id]["eras"]:
+        place_id = hint.get("setting") if hint.get("setting") in settings else next(
+            name for name, spec in settings.items() if era in spec["eras"] and name not in ("plain", "sea", "sky",
+                                                                                         "sea-from-above"))
+    scene = {"id": sid, "narration": narration, "duration": duration,
+             "setting": {"id": place_id,
+                         "time": setting.get("time") if setting.get("time") in ("dawn", "day", "dusk", "night") else "day",
+                         "weather": setting.get("weather") if setting.get("weather") in ("calm", "wind", "rain") else "calm"}}
+
+    props, kinds = [], catalog["props"]
+    for item in raw.get("props") or []:
+        if not isinstance(item, dict) or not ident(item.get("id")) or len(props) >= 12:
+            continue
+        prop = {"id": ident(item["id"]), "at": place(item.get("at")) or "center"}
+        kind = str(item.get("kind", "")).lower()
+        if kind == "icon" or kind not in kinds:
+            # Anything the library has no drawing for becomes the closest icon.
+            prop.update(kind="icon", icon=str(item.get("icon") or kind or prop["id"]).replace("-", " ")[:40])
+        else:
+            prop["kind"] = kind
+        if isinstance(item.get("scale"), (int, float)):
+            prop["scale"] = min(4, max(0.2, float(item["scale"])))
+        if item.get("era") in ERAS:
+            prop["era"] = item["era"]
+        if isinstance(item.get("state"), dict):
+            prop["state"] = {str(k): "open" if v == "open" else "closed" for k, v in item["state"].items()}
+        if ident(item.get("on")):
+            prop["on"] = ident(item["on"])
+        props.append(prop)
+    prop_ids = {p["id"] for p in props}
+    for prop in props:
+        if prop.get("on") not in prop_ids or prop.get("on") == prop["id"]:
+            prop.pop("on", None)
+
+    actors = []
+    for item in raw.get("actors") or []:
+        if not isinstance(item, dict) or ident(item.get("id")) not in cast or len(actors) >= 6:
+            continue
+        actor = {"id": ident(item["id"]), "at": place(item.get("at")) or "center"}
+        if any(a["id"] == actor["id"] for a in actors):
+            continue
+        if item.get("pose") in catalog["poses"]:
+            actor["pose"] = item["pose"]
+        if item.get("emotion") in catalog["emotions"]:
+            actor["emotion"] = item["emotion"]
+        if item.get("facing") in ("left", "right"):
+            actor["facing"] = item["facing"]
+        elif ident(item.get("facing")) in prop_ids | {a["id"] for a in raw.get("actors") or [] if isinstance(a, dict)}:
+            actor["facing"] = ident(item["facing"])
+        for field in ("on", "holding"):
+            if ident(item.get(field)) in prop_ids:
+                actor[field] = ident(item[field])
+        if isinstance(item.get("scale"), (int, float)):
+            actor["scale"] = min(3, max(0.3, float(item["scale"])))
+        actors.append(actor)
+    actor_ids = {a["id"] for a in actors}
+    for actor in actors:
+        if isinstance(actor.get("facing"), str) and actor["facing"] not in {"left", "right"} | actor_ids | prop_ids:
+            actor.pop("facing")
+        if actor.get("pose") == "fly" and "wings" not in cast[actor["id"]].get("attachments", []):
+            actor.pop("pose")
+
+    # The line's subject must be on screen: fall back to the script planner's icon for it.
+    if not actors and not props:
+        props.append({"id": "subject", "kind": "icon", "icon": hint.get("icon") or narration.split()[-1], "at": "center",
+                      "scale": 2.2})
+        prop_ids.add("subject")
+
+    things = actor_ids | prop_ids
+    parts = {p["id"]: set(kinds.get(p["kind"], {}).get("parts", [])) for p in props}
+
+    def points_at(kind, value):
+        if kind == "actor":
+            return ident(value) in actor_ids
+        if kind == "prop":
+            return ident(value) in prop_ids
+        if kind == "thing":
+            if not isinstance(value, str):
+                return False
+            name, _, part = value.partition(".")
+            return ident(name) in things and (not part or part in parts.get(name, ()))
+        if kind == "part":
+            name, _, part = str(value).partition(".")
+            return name in prop_ids and (part in parts[name] if part else "lid" in parts[name])
+        if kind == "place":
+            return place(value) is not None or ident(value) in things or points_at("thing", value)
+        if kind == "emotion":
+            return value in catalog["emotions"]
+        if kind == "pose":
+            return value in catalog["poses"]
+        if kind == "effect":
+            return value in catalog["effects"]
+        return isinstance(value, (int, float))
+
+    timeline = []
+    for item in raw.get("timeline") or []:
+        if not isinstance(item, dict) or item.get("do") not in ACTIONS or not isinstance(item.get("t"), (int, float)):
+            continue
+        need = ACTIONS[item["do"]]
+        if not all(points_at(kind, item.get(field)) for field, kind in need.items()):
+            continue
+        action = {"t": round(min(max(0.0, float(item["t"])), duration - 0.3), 2), "do": item["do"]}
+        for field, kind in need.items():
+            value = item[field]
+            action[field] = value if kind in ("emotion", "pose", "effect", "number") or not isinstance(value, str) \
+                else (value if "." in value else ident(value))
+        if isinstance(item.get("duration"), (int, float)) and 0.1 <= item["duration"] <= 20:
+            action["duration"] = float(item["duration"])
+        if item["do"] == "move" and item.get("path") in catalog["paths"]:
+            action["path"] = item["path"]
+        if item["do"] in ("sit", "put-down") and ident(item.get("on")) in prop_ids:
+            action["on"] = ident(item["on"])
+        if item["do"] == "effect" and isinstance(item.get("amount"), int):
+            action["amount"] = min(200, max(1, item["amount"]))
+        timeline.append(action)
+    timeline.sort(key=lambda a: a["t"])
+
+    camera = []
+    for item in raw.get("camera") or []:
+        if isinstance(item, dict) and item.get("shot") in SHOTS and isinstance(item.get("t"), (int, float)):
+            key = {"t": round(min(max(0.0, float(item["t"])), duration), 2), "shot": item["shot"]}
+            if points_at("thing", item.get("on")) or ident(item.get("on")) in things:
+                key["on"] = item["on"] if "." in str(item["on"]) else ident(item["on"])
+            camera.append(key)
+    camera.sort(key=lambda k: k["t"])
+    if not camera or camera[0]["t"] > 0:
+        camera.insert(0, {"t": 0, "shot": "wide"})
+
+    scene.update(actors=actors, props=props, timeline=timeline, camera=camera[:4])
+    if raw.get("transition_in") in catalog["transitions"]:
+        scene["transition_in"] = raw["transition_in"]
+    if ident(raw.get("speaker")) in actor_ids:
+        scene["speaker"] = ident(raw["speaker"])
+    return tidy(scene, cast, catalog)
+
+
+SURFACES = {"pedestal", "table", "chest", "crate", "barrel", "rock", "cart", "well", "bed"}
+PEOPLE_FIRST = ("walk-to", "run-to", "talk-to", "give", "reach", "point-at", "pick-up", "carry")
+
+
+def prop_height(prop, catalog):
+    spec = catalog["props"].get(prop["kind"], {})
+    return spec.get("height", 80) * prop.get("scale", 1)
+
+
+def tidy(scene, cast, catalog):
+    """Staging rules inside one scene, applied to whatever the model wrote.
+
+    Things that appear with "show" start hidden; small props sharing a spot with a table, pedestal or chest
+    stand on it; whoever gives, puts down, drops or throws something starts out holding it; people and props
+    do not stand in the same spot; framing without a subject frames the main character; winged characters
+    fly when they move into the air; and moving to a person stops beside them.
+    """
+    actors = {a["id"]: a for a in scene["actors"]}
+    props = {p["id"]: p for p in scene["props"]}
+    timeline = scene["timeline"]
+
+    # Anything that "shows" up must be hidden until then.
+    for action in timeline:
+        if action["do"] == "show":
+            thing = actors.get(action["who"]) or props.get(action["who"])
+            earlier = [a for a in timeline if a["who"] == action["who"] and a["t"] < action["t"] and a["do"] == "hide"]
+            if thing and not earlier and action["t"] > 0.05:
+                thing["hidden"] = True
+
+    # Whoever hands over, sets down, drops or throws something must be holding it first.
+    held = {a.get("holding") for a in actors.values()}
+    for action in timeline:
+        if action["do"] in ("pick-up", "carry"):
+            held.add(action["target"])
+        if action["do"] not in ("give", "put-down", "drop", "throw"):
+            continue
+        actor = actors[action["who"]]
+        gets_it = any(a["do"] in ("pick-up", "carry") and a["who"] == actor["id"] and a["t"] <= action["t"] for a in timeline) or \
+            any(a["do"] == "give" and a.get("to") == actor["id"] and a["t"] < action["t"] for a in timeline)
+        if actor.get("holding") or gets_it:
+            continue
+        candidates = [p for p in scene["props"] if p["id"] not in held and p["kind"] not in SURFACES
+                      and p["kind"] != "icon" and prop_height(p, catalog) <= 110]
+        if candidates:
+            choice = candidates[0]
+            actor["holding"] = choice["id"]
+            choice.pop("on", None)
+            held.add(choice["id"])
+
+    # Small props sharing a ground spot with a surface sit on it.
+    for prop in scene["props"]:
+        if prop.get("on") or prop["kind"] in SURFACES or not isinstance(prop["at"], str) or prop["id"] in held:
+            continue
+        surface = next((q for q in scene["props"] if q is not prop and q["kind"] in SURFACES and q["at"] == prop["at"]
+                        and not q.get("on") and prop_height(prop, catalog) < prop_height(q, catalog) * 2.5), None)
+        if surface:
+            prop["on"] = surface["id"]
+
+    # Nobody shares a ground spot: move people (then props) to the nearest free spot.
+    taken = {}
+    for prop in scene["props"]:
+        if isinstance(prop["at"], str) and not prop.get("on") and prop["id"] not in held:
+            if prop["at"] in taken:
+                prop["at"] = nearest_free(prop["at"], taken)
+            taken[prop["at"]] = prop["id"]
+    for actor in scene["actors"]:
+        if isinstance(actor["at"], str) and not actor.get("on"):
+            if actor["at"] in taken:
+                actor["at"] = nearest_free(actor["at"], taken)
+            taken[actor["at"]] = actor["id"]
+
+    # Medium and close shots need a subject: the character who does the most.
+    busy = sorted(actors, key=lambda name: -sum(a.get("who") == name for a in timeline))
+    for key in scene["camera"]:
+        if key["shot"] in ("medium", "close", "insert") and "on" not in key and busy:
+            key["on"] = busy[0]
+
+    # Winged characters fly into the air; moving to a person stops beside them.
+    extra = []
+    for action in timeline:
+        if action["do"] != "move" or action["who"] not in actors:
+            continue
+        mover = actors[action["who"]]
+        winged = "wings" in cast.get(mover["id"], {}).get("attachments", [])
+        target = action["to"]
+        if isinstance(target, str) and target in actors:
+            other = actors[target]
+            if winged:
+                x = SLOT_X.get(other["at"], 0.5) if isinstance(other["at"], str) else other["at"]["x"]
+                side = -0.1 if (SLOT_X.get(mover["at"], 0.5) if isinstance(mover["at"], str) else mover["at"]["x"]) < x else 0.1
+                action["to"] = {"x": round(min(0.95, max(0.05, x + side)), 3), "y": 0.42}
+            else:
+                action.update(do="walk-to", target=target)
+                action.pop("to", None)
+                action.pop("path", None)
+                continue
+        if winged and isinstance(action.get("to"), dict) and action["to"]["y"] < 0.8 and mover.get("pose") != "fly":
+            if not any(a["do"] == "pose" and a["who"] == mover["id"] and a.get("pose") == "fly" for a in timeline):
+                extra.append({"t": action["t"], "do": "pose", "who": mover["id"], "pose": "fly"})
+    timeline.extend(extra)
+    timeline.sort(key=lambda a: a["t"])
+    return scene
+
+
+def nearest_free(slot, taken):
+    index = SLOTS.index(slot)
+    for step in range(1, len(SLOTS)):
+        for candidate in (index + step, index - step):
+            if 0 <= candidate < len(SLOTS) and SLOTS[candidate] not in taken:
+                return SLOTS[candidate]
+    return slot
+
+
+# --- Episode-wide rules ---------------------------------------------------------------------------------------
+
+def shot_of(scene):
+    return scene["camera"][0]["shot"] if scene.get("camera") else None
+
+
+def apply_rules(scenes):
+    """Staging rules that span scenes: continuity of held props and open lids, motion, varied framing."""
+    holder, opened = {}, set()
+    previous = last_staged = None
+    hours = ("dawn", "day", "dusk", "night")
+    for scene in scenes:
+        if scene.get("graphic"):
+            previous = None
+            continue
+        actors = {a["id"]: a for a in scene["actors"]}
+        props = {p["id"]: p for p in scene["props"]}
+        same_place = previous is not None and previous["setting"]["id"] == scene["setting"]["id"]
+        # In one place the clock only runs forward, even across a graphic: day, dusk, then day again reads as a
+        # lighting glitch. A new place may start a new day.
+        if last_staged and last_staged["setting"]["id"] == scene["setting"]["id"]:
+            before, now = (s["setting"].get("time", "day") for s in (last_staged, scene))
+            if before in hours and now in hours and hours.index(now) < hours.index(before):
+                scene["setting"]["time"] = before
+        last_staged = scene
+        # Whoever held a prop at the end of the last scene still holds it, if both are here.
+        for prop_id, actor_id in holder.items():
+            if same_place and prop_id in props and actor_id in actors and not any(
+                    a.get("holding") == prop_id for a in actors.values()):
+                if "holding" not in actors[actor_id] and "on" not in props[prop_id]:
+                    actors[actor_id]["holding"] = prop_id
+        # A lid opened earlier stays open.
+        for key in opened:
+            prop_id, part = key.split(".")
+            if same_place and prop_id in props and part not in props[prop_id].get("state", {}):
+                props[prop_id].setdefault("state", {})[part] = "open"
+        holder = {p: a["id"] for a in actors.values() for p in [a.get("holding")] if p}
+        for action in scene["timeline"]:
+            if action["do"] in ("pick-up", "carry"):
+                holder[action["target"]] = action["who"]
+            elif action["do"] == "give":
+                for prop_id, actor_id in list(holder.items()):
+                    if actor_id == action["who"]:
+                        holder[prop_id] = action["to"]
+            elif action["do"] in ("drop", "put-down", "throw"):
+                holder = {p: a for p, a in holder.items() if a != action["who"]}
+            elif action["do"] == "open":
+                name, _, part = action["who"].partition(".")
+                opened.add(f"{name}.{part or 'lid'}")
+            elif action["do"] == "close":
+                name, _, part = action["who"].partition(".")
+                opened.discard(f"{name}.{part or 'lid'}")
+        if not same_place:
+            opened = {k for k in opened if k.split(".")[0] in props}
+        # Every scene moves: a scene with no action or camera move gets a slow push-in on its subject.
+        if not scene["timeline"] and len(scene["camera"]) < 2:
+            subject = next(iter(actors), None) or next(iter(props), None)
+            scene["camera"].append({"t": round(scene["duration"] * 0.6, 2), "shot": "medium",
+                                    **({"on": subject} if subject else {})})
+        previous = scene
+    # No three scenes in a row open on the same shot size.
+    for i in range(2, len(scenes)):
+        a, b, c = (shot_of(s) for s in scenes[i - 2:i + 1])
+        if a and a == b == c:
+            ladder = ["wide", "medium", "close"]
+            scenes[i]["camera"][0]["shot"] = ladder[(ladder.index(c) + 1) % 3] if c in ladder else "medium"
+    return scenes
+
+
+# --- Repair ---------------------------------------------------------------------------------------------------
+
+def check(episode):
+    """Problems for the episode as (scene id, text), after building graphics and icons."""
+    prepared = json.loads(json.dumps(episode))
+    found = [(None, problem) for problem in remotion_render.prepare(prepared)]
+    path = Path(remotion_render.ANIMATOR) / "out" / ".director-check.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(prepared), encoding="utf-8")
+    found += [(None, problem) for problem in remotion_render.problems(path)]
+    ids = [s["id"] for s in episode["scenes"]]
+    out = []
+    for _, problem in found:
+        match = re.match(r"scene ([a-z0-9-]+):", problem) or re.match(r"scenes\.(\d+)", problem)
+        sid = None
+        if match:
+            sid = match.group(1) if not match.group(1).isdigit() else ids[int(match.group(1))]
+        out.append((sid, problem))
+    return out
+
+
+def fix_by_removal(scene, problems, catalog):
+    """Last resort: change or remove whatever the checker objects to, so the scene renders."""
+    for problem in problems:
+        text = problem.split(": ", 1)[-1]
+        if m := re.match(r"(\S+) would stand on water", text):
+            # Give them a boat to stand on.
+            actor = next((a for a in scene["actors"] if a["id"] == m.group(1)), None)
+            if actor:
+                scene["props"].append({"id": f"boat-{actor['id']}", "kind": "boat", "at": actor["at"] if actor["at"] in SLOTS else "center"})
+                actor["on"] = f"boat-{actor['id']}"
+                actor.pop("holding", None)
+        elif m := re.match(r"(\S+) would sink", text):
+            scene["props"] = [p for p in scene["props"] if p["id"] != m.group(1)]
+        elif m := re.match(r"(?:a \w+ )?(\S+) (?:does not exist in the time|has no \w+ version|does not belong)", text):
+            scene["props"] = [p for p in scene["props"] if p.get("kind") != m.group(1)]
+        elif "no icon looks like" in text or text.startswith("icon prop"):
+            scene["props"] = [p for p in scene["props"] if p.get("kind") != "icon" or p.get("icon", "") not in text
+                              and p["id"] not in text]
+        elif m := re.match(r"no setting (\S+)", text):
+            scene["setting"]["id"] = "plain"
+    # Drop anything that now points at something no longer in the scene.
+    things = {a["id"] for a in scene["actors"]} | {p["id"] for p in scene["props"]}
+    for prop in scene["props"]:
+        if prop.get("on") and prop["on"] not in things:
+            prop.pop("on")
+    for actor in scene["actors"]:
+        for field in ("on", "holding"):
+            if actor.get(field) and actor[field] not in things:
+                actor.pop(field)
+        if isinstance(actor.get("facing"), str) and actor["facing"] not in ("left", "right") and actor["facing"] not in things:
+            actor.pop("facing")
+
+    def alive(value):
+        return not isinstance(value, str) or value in SLOTS or value.split(".")[0] in things
+
+    scene["timeline"] = [a for a in scene["timeline"] if all(alive(a.get(f)) for f in ("who", "target", "to", "from", "on"))]
+    scene["camera"] = [k for k in scene["camera"] if alive(k.get("on"))] or [{"t": 0, "shot": "wide"}]
+    return scene
+
+
+# --- Episode --------------------------------------------------------------------------------------------------
+
+def plan_lines(beats, pack):
+    """Each beat as (scene id, narration, duration, hint), plus graphic scenes the script already specified."""
+    rows = []
+    for index, (shot, narration) in enumerate(beats):
+        sid = f"s{index + 1}"
+        beat = packs.parse_beat(shot) if "~" in shot else {"shot": shot}
+        setup = pack.shots.get(beat["shot"], {}) if pack else {}
+        hint = {}
+        if beat.get("setting") in PACK_SETTINGS:
+            hint["setting"] = PACK_SETTINGS[beat["setting"]]
+        if beat.get("icon"):
+            hint["icon"] = beat["icon"]
+        graphic = None
+        if setup.get("graphic") and beat.get("data"):
+            graphic = {"type": setup["graphic"], "data": beat["data"], "heading": (beat.get("label") or "")[:40]}
+        rows.append((sid, narration, estimate_duration(narration), hint, graphic))
+    return rows
+
+
+def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, settings=None):
+    """The staged episode for a script, ready for remotion_render.render_episode."""
+    settings = settings or provider_settings()
+    catalog = manifest()
+    saved = saved or {}
+    lines = [text for _, text in beats]
+    rows = plan_lines(beats, pack)
+    if saved.get("cast"):
+        era, cast = saved["era"], saved["cast"]
+    else:
+        presenters = [name.lower() for name in (pack.cast_names if pack else ())]
+        era, cast = cast_for(settings, topic, title, lines, presenters, catalog)
+        print(f"Cast the {era} episode: {', '.join(cast)}", flush=True)
+    system = stage_prompt(catalog, era, cast)
+    scenes = list(saved.get("scenes", []))
+
+    def persist():
+        if checkpoint:
+            checkpoint({"era": era, "cast": cast, "scenes": scenes})
+
+    persist()
+    script = [f"{row[0]}: {row[1]}" for row in rows]
+    pending = rows[len(scenes):]
+    batches = [pending[i:i + SCENES_PER_REQUEST] for i in range(0, len(pending), SCENES_PER_REQUEST)]
+    earlier = [describe(s) for s in scenes]
+
+    def stage_batch(batch):
+        to_stage = [(sid, text, duration, hint) for sid, text, duration, hint, graphic in batch if not graphic]
+        staged = {}
+        if to_stage:
+            try:
+                raw = stage(settings, system, topic, to_stage, earlier, script=script)
+            except ValueError as error:
+                print(f"Staging failed for {to_stage[0][0]}-{to_stage[-1][0]} ({error}); retrying once", flush=True)
+                raw = stage(settings, system, topic, to_stage, earlier, script=script)
+            staged = {row[0]: normalise(r, *row, cast, era, catalog) for row, r in zip(to_stage, raw)}
+        print(f"Staged scenes {batch[0][0]}-{batch[-1][0]}", flush=True)
+        return [staged.get(sid) or {"id": sid, "narration": text, "duration": duration, "graphic": graphic,
+                                    "transition_in": "dissolve"} for sid, text, duration, hint, graphic in batch]
+
+    # Batches are staged at the same time; each sees the whole script, and code keeps continuity between them.
+    with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
+        for staged in pool.map(stage_batch, batches):
+            scenes.extend(staged)
+    print(f"Staged {len(scenes)}/{len(rows)} scenes", flush=True)
+    persist()
+
+    episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": cast, "scenes": apply_rules(scenes)}
+    # Repair: stage failing scenes again with the checker's words, then remove what is still wrong.
+    for round_ in range(3):
+        problems = check(episode)
+        if not problems:
+            break
+        print(f"Checker found {len(problems)} problems" + (" ; repairing" if round_ < 2 else "; removing them"), flush=True)
+        by_scene = {}
+        for sid, problem in problems:
+            by_scene.setdefault(sid, []).append(problem)
+        if None in by_scene:
+            # Problems not tied to one scene (bad graphic data and the like) turn that scene into a plain one.
+            for problem in by_scene.pop(None):
+                print(f"  {problem}", flush=True)
+                for scene in episode["scenes"]:
+                    if scene.get("graphic") and scene["id"] in problem:
+                        scene.pop("graphic")
+                        scene.update(setting={"id": "plain"}, actors=[], props=[{"id": "subject", "kind": "icon",
+                                     "icon": scene["narration"].split()[-1], "at": "center", "scale": 2.2}],
+                                     timeline=[], camera=[{"t": 0, "shot": "wide"}, {"t": 2, "shot": "medium", "on": "subject"}])
+        index = {s["id"]: i for i, s in enumerate(episode["scenes"])}
+        if round_ < 2:
+            failing = [sid for sid in by_scene if sid in index and not episode["scenes"][index[sid]].get("graphic")]
+            rows_by_id = {row[0]: row for row in rows}
+            groups = [failing[i:i + SCENES_PER_REQUEST] for i in range(0, len(failing), SCENES_PER_REQUEST)]
+
+            def restage(group):
+                to_stage = [rows_by_id[sid][:4] for sid in group]
+                try:
+                    raw = stage(settings, system, topic, to_stage,
+                                [describe(s) for s in episode["scenes"][:index[group[0]]]],
+                                problems=[p for sid in group for p in by_scene[sid]], script=script)
+                except ValueError as error:
+                    print(f"Repair request failed ({error})", flush=True)
+                    return []
+                return [(row[0], normalise(r, *row, cast, era, catalog)) for row, r in zip(to_stage, raw)]
+
+            with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
+                for repaired in pool.map(restage, groups):
+                    for sid, scene in repaired:
+                        episode["scenes"][index[sid]] = scene
+            apply_rules(episode["scenes"])
+        else:
+            for sid, found in by_scene.items():
+                if sid in index:
+                    fix_by_removal(episode["scenes"][index[sid]], found, catalog)
+    remaining = check(episode)
+    if remaining:
+        raise ValueError("The director could not stage a drawable episode:\n  " + "\n  ".join(p for _, p in remaining))
+    return episode

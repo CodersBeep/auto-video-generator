@@ -20,6 +20,20 @@ cd ../stickman
 python3 preview.py out.mp4 --episode ../animator/examples/pandora-jar.json
 ```
 
+Automatic episodes: with `ILLUSTRATED_ENGINE=remotion`, `preview.py --topic` and `--auto-topic` write the
+script as before, then `tools/stickman/director.py` stages it and the animator renders it. The staged episode is
+saved next to the video as `<name>.episode.json`; `--plan-only` stops there.
+
+```sh
+ILLUSTRATED_ENGINE=remotion python3 preview.py out.mp4 --topic "Pandora's box" --format story --shots 10
+```
+
+The director makes one model call to cast the episode (its period and every character's look), then one call
+per four lines to stage them from `manifest.json`. Code then cleans up the answer (unknown props become icons,
+broken actions are dropped, times stay inside the scene), applies staging rules (something on screen, motion in
+every scene, varied shot sizes, held props and opened lids carried into the next scene), and runs the checker.
+Scenes with problems are staged again with the problems attached, twice; anything still wrong is removed.
+
 Direct commands:
 
 ```sh

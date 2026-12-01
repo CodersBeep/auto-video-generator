@@ -300,9 +300,38 @@ def main():
     engine = os.environ.get("ILLUSTRATED_ENGINE", "java")
     if engine not in ("java", "remotion"):
         parser.error("ILLUSTRATED_ENGINE must be java or remotion")
-    if engine == "remotion" and not args.episode:
-        parser.error("The Remotion engine renders staged episodes only (--episode). The director that stages "
-                     "--topic and --auto-topic episodes for it is phase 4; until then use ILLUSTRATED_ENGINE=java.")
+    if engine == "remotion" and not (args.episode or args.topic or args.auto_topic or args.shot_plan):
+        parser.error("The Remotion engine renders --episode files, or stages --topic, --auto-topic and --shot-plan "
+                     "scripts with the director. Use ILLUSTRATED_ENGINE=java for the other inputs.")
+    output = args.output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if engine == "remotion":
+        import ai_episode
+        ai_episode.ANY_PROP = True
+    if engine == "remotion" and args.shot_plan:
+        # A ready-made script ("shot | narration" lines): the director stages it, no script model involved.
+        from director import direct
+        from remotion_render import render_episode
+        try:
+            # Shot names only hint at graphics here; the director stages every line itself.
+            beats = []
+            for line in args.shot_plan.read_text(encoding="utf-8").splitlines():
+                shot, separator, narration = line.partition("|")
+                if line.strip():
+                    beats.append((shot.strip() if separator else "scene-wide", (narration if separator else shot).strip()))
+            if not beats:
+                raise ValueError("The shot plan is empty")
+            pack = packs.get("general")
+            episode = direct(args.shot_plan.stem, beats, pack)
+            staged = output.with_suffix(".episode.json")
+            staged.write_text(json.dumps(episode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(f"Saved the staged episode to {staged}", flush=True)
+            if not args.plan_only:
+                with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
+                    render_episode(staged, Path(directory), output, args)
+        except ValueError as error:
+            parser.exit(1, f"{error}\n")
+        return
 
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -374,6 +403,22 @@ def main():
             plan = output if args.plan_only else output.with_suffix(".shots")
             plan.write_text("".join(f"{shot} | {line}\n" for shot, line in beats), encoding="utf-8")
             print(f"Saved {len(beats)} shots to {plan}", flush=True)
+            if engine == "remotion":
+                from director import direct
+                planned = dict(latest)
+                episode = direct(topic, beats, pack, title=args.title, saved=planned.get("director"),
+                                 checkpoint=lambda state: persist({**planned, "director": state}))
+                staged = plan.with_suffix(".episode.json")
+                staged.write_text(json.dumps(episode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                print(f"Saved the staged episode to {staged}", flush=True)
+                if args.plan_only:
+                    checkpoint_path.unlink(missing_ok=True)
+                    return
+                from remotion_render import render_episode
+                with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
+                    render_episode(staged, Path(directory), output, args)
+                checkpoint_path.unlink(missing_ok=True)
+                return
             if character_format:
                 scenes = from_script(beats, pack)
                 scene_path = plan.with_suffix(".scenes.json")

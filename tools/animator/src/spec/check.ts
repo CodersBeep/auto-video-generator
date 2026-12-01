@@ -78,9 +78,11 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
 /** Everything the library can draw, for the planner's prompt. */
 export function manifest() {
   return {
-    settings: Object.fromEntries(Object.entries(SETTINGS).map(([id, s]) => [id, s.description])),
+    settings: Object.fromEntries(Object.entries(SETTINGS).map(([id, s]) => [id,
+      {description: s.description, eras: s.eras, water: Boolean(s.water)}])),
     props: Object.fromEntries(Object.entries(PROPS).map(([id, p]) => [id,
-      {description: p.description, parts: Object.keys(p.parts)}])),
+      {description: p.description, parts: Object.keys(p.parts), height: p.height, eras: p.eras ?? ["ancient", "medieval", "modern", "future"],
+        floats: FLOATS.has(id)}])),
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,
     rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS},

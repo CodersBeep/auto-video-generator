@@ -1,30 +1,48 @@
 import type {SceneSpec} from "../spec/schema";
 import {ease, lerp} from "./ease";
 import {STAGE, propPoint} from "./layout";
-import {type SceneState, actorCentre, faceOf} from "./timeline";
+import {type ActorState, type SceneState, actorCentre, faceOf} from "./timeline";
 
 /** How much of the stage's width each shot size shows. */
 const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medium: 820, close: 540, insert: 400};
 
 export type Camera = {cx: number; cy: number; zoom: number};
 
+/** Top of a standing actor's head (with room for a crown or helmet). */
+function headTop(actor: ActorState): number {
+  return faceOf(actor).y - 48 * actor.scale;
+}
+
 function frameOn(state: SceneState, on: string | undefined, shot: string): Camera {
-  const zoom = STAGE.width / VIEW_WIDTH[shot];
+  let zoom = STAGE.width / VIEW_WIDTH[shot];
   let cx = STAGE.width / 2;
   let cy = STAGE.height / 2;
   if (on && shot !== "establishing") {
     const [name, part] = on.split(".");
     const actor = state.actors.find((a) => a.id === name);
     const prop = state.props.get(name);
+    const viewH = () => STAGE.height / zoom;
     if (actor) {
-      // Close shots frame the face; wider ones the body.
+      // Close shots frame the face; wider ones the body. Either way the whole head stays in the frame.
       const centre = shot === "close" || shot === "insert" ? faceOf(actor) : actorCentre(actor);
       cx = centre.x;
       cy = centre.y;
+      if (actor.mode === "stand") cy = Math.min(cy, headTop(actor) + viewH() * 0.42);
     } else if (prop) {
       const point = propPoint(prop, part);
       cx = point.x;
       cy = point.y;
+      // A close shot of an object never cuts off the head of someone standing at it: widen to include them.
+      const halfW = STAGE.width / zoom / 2;
+      const near = state.actors.filter((a) => a.mode === "stand" && a.opacity > 0 && Math.abs(a.x - cx) < halfW * 1.1);
+      if (near.length) {
+        const top = Math.min(...near.map(headTop)) - 20;
+        const bottom = Math.max(prop.base, ...near.map((a) => a.y)) + 20;
+        const needed = bottom - top;
+        if (needed > viewH()) zoom = Math.max(STAGE.width / VIEW_WIDTH.wide, STAGE.height / needed);
+        cx = (Math.min(cx, ...near.map((a) => a.x)) + Math.max(cx, ...near.map((a) => a.x))) / 2;
+        cy = Math.min((top + bottom) / 2, top + viewH() / 2);
+      }
     }
   }
   // Keep the view inside the painted area of the setting.

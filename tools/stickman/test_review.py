@@ -138,11 +138,11 @@ class ReviewRepairTests(unittest.TestCase):
             plan(model, 8)
         self.assertEqual([], model.repairs)
 
-    def test_repeated_rejections_stop_after_two_repairs(self):
+    def test_repeated_rejections_stop_after_one_repair(self):
         model = FakeModel(verdicts=[{"passed": False, "reason": "Beat 3 is unsupported", "beats": [3]}] * 9)
         with self.assertRaisesRegex(ValueError, "Beat 3 is unsupported"):
             plan(model, 8)
-        self.assertEqual(6, len(model.repairs), "two repairs on each of three attempts")
+        self.assertEqual(3, len(model.repairs), "one repair on each of three attempts")
 
 
 if __name__ == "__main__":

@@ -111,7 +111,11 @@ class Pack:
         for key, extra in (("instructions", "instruction"), ("review", "review")):
             if spec.get(extra):
                 planner[key] = planner.get(key, "") + " " + spec[extra]
-        return replace(self, planner=planner, format=name)
+        # A format may relax the pack's copy rules, e.g. a story can open on a moment instead of a question.
+        rules = spec.get("rules", {})
+        return replace(self, planner=planner, format=name,
+                       hook_question=bool(rules.get("hook_question", self.hook_question)),
+                       answer_ending=bool(rules.get("answer_ending", self.answer_ending)))
 
     def text(self, key):
         """A planner prompt with the pack's presenter names filled in."""
@@ -191,6 +195,8 @@ def _build(raw, source):
                 fail(f"format {name} needs a nonempty chapters list")
             if spec.get("keyword_labels", "chapters") not in ("chapters", "every"):
                 fail(f"format {name} keyword_labels must be chapters or every")
+            if set(spec.get("rules", {})) - {"hook_question", "answer_ending"}:
+                fail(f"format {name} rules may only set hook_question and answer_ending")
     for _, shot in cues:
         if shot not in shots:
             fail(f"cue targets unknown shot {shot}")

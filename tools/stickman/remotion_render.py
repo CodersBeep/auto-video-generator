@@ -89,8 +89,23 @@ def captions(timeline):
     rows = []
     for row in timeline.read_text(encoding="utf-8").splitlines():
         start, end, *lines = row.split("\t")
-        rows.append({"start": float(start), "end": float(end), "lines": lines[:2]})
+        rows.append({"start": float(start), "end": float(end), "lines": two_lines(lines)})
     return rows
+
+
+def two_lines(lines):
+    """Caption boxes hold two lines; a longer page is rewrapped into two balanced lines, never cut short."""
+    lines = [line for line in lines if line.strip()]
+    if len(lines) <= 2:
+        return lines
+    words = " ".join(lines).split()
+    total = sum(len(word) + 1 for word in words)
+    used = 0
+    for index, word in enumerate(words):
+        used += len(word) + 1
+        if used >= total / 2:
+            return [" ".join(words[:index + 1]), " ".join(words[index + 1:])]
+    return [" ".join(words)]
 
 
 def render_episode(source, work, output, args):

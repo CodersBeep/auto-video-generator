@@ -43,6 +43,12 @@ class FormatPackTests(unittest.TestCase):
         self.assertNotEqual(GENERAL.planner["chapters"], listing.planner["chapters"])
         self.assertNotIn("formats", listing.planner)
 
+    def test_story_may_open_on_a_moment_instead_of_a_question(self):
+        self.assertTrue(GENERAL.with_format("explainer").hook_question)
+        story = GENERAL.with_format("story")
+        self.assertFalse(story.hook_question)
+        self.assertEqual(GENERAL.answer_ending, story.answer_ending)
+
     def test_unknown_format_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "no 'quiz' format"):
             GENERAL.with_format("quiz")

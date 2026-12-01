@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -15,6 +16,8 @@ from editorial import check_copy, check_figures
 
 
 MAX_SHOTS_PER_REQUEST = 12
+# Set by preview.py for the Remotion engine, whose director picks props itself: an unknown prop is not an error.
+ANY_PROP = False
 
 
 def local_settings():
@@ -107,16 +110,35 @@ def complete(settings, messages, max_tokens=4096, response_format=None):
         payload["max_completion_tokens"] = payload.pop("max_tokens")
         if model in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):
             payload["reasoning_effort"] = "low"
+    elif host == "integrate.api.nvidia.com":
+        # NIM ignores reasoning_effort but honours a hard thinking budget. Capping it, and adding the budget
+        # on top of the answer's space, stops long thinking from truncating the JSON answer.
+        budget = int(local_settings().get("SCRIPT_GENERATION_REASONING_BUDGET", "") or 2048)
+        payload["chat_template_kwargs"] = {"reasoning_budget": budget}
+        payload["max_tokens"] = max_tokens + budget
     if response_format:
         payload["response_format"] = response_format
     request = Request(endpoint, method="POST",
                       headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
                                "Accept": "application/json", "User-Agent": "auto-video-generator/1.0"},
                       data=json.dumps(payload).encode())
-    with urlopen(request, timeout=70) as response:
-        result = json.load(response)
+    # Large hosted models can think for minutes; SCRIPT_GENERATION_TIMEOUT raises the default.
+    wait = float(local_settings().get("SCRIPT_GENERATION_TIMEOUT", "") or 70)
+    started = time.monotonic()
+    try:
+        with urlopen(request, timeout=wait) as response:
+            result = json.load(response)
+    except socket.timeout:
+        print(f"Model call timed out after {time.monotonic() - started:.0f}s", flush=True)
+        # On Python 3.9 a read timeout is not a TimeoutError, so the callers' retries would miss it.
+        raise TimeoutError(f"Script provider did not answer within {wait:.0f}s") from None
     choice = result["choices"][0]
     finish = choice.get("finish_reason")
+    # One line per call, so the log shows where the minutes go and which retries cost the most.
+    usage = result.get("usage") or {}
+    thinking = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+    print(f"Model call: {time.monotonic() - started:.0f}s, {usage.get('completion_tokens', '?')} tokens out"
+          + (f" ({thinking} thinking)" if thinking else "") + f", finish {finish}", flush=True)
     if finish not in ("stop", "length"):
         raise ValueError("Script provider did not finish the chapter")
     content = choice["message"].get("content")
@@ -152,7 +174,8 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
         shot, narration = beat.get("shot"), beat.get("narration")
         if not isinstance(shot, str) or shot not in catalog:
             raise ValueError(f"Shot {len(beats) + 1} must use an allowed shot ID")
-        if shot == previous_shot:
+        # The animator's director restages every line, so a repeated shot ID only matters to the Java engine.
+        if shot == previous_shot and not ANY_PROP:
             raise ValueError(f"Shot {len(beats) + 1} repeats the preceding shot ID {shot}")
         if isinstance(narration, str):
             for symbol, spoken in (("0", "zero"), ("1", "one"), ("+", "plus"), ("-", "minus")):
@@ -170,7 +193,10 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
                 raise ValueError("Expected a short on-screen label for the explainer shot")
             prop = beat.get("prop")
             if not isinstance(prop, str) or prop not in pack.planner_props:
-                raise ValueError("Expected a supported prop for the character shot")
+                if not ANY_PROP:
+                    raise ValueError("Expected a supported prop for the character shot")
+                # The animator's director chooses its own props, so the Java prop list does not apply.
+                prop = next(iter(pack.planner_props))
             number = len(beats) + 1
             icon, data = beat.get("icon", ""), beat.get("data", "")
             if (not isinstance(icon, str) or len(icon) > 40 or not icon.isprintable()
@@ -283,7 +309,7 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
     return repaired
 
 
-def reviewed(settings, topic, beats, finished, pack, repairs=2):
+def reviewed(settings, topic, beats, finished, pack, repairs=1):
     """Review the script; on a rejection that names beats, rewrite those beats and review again."""
     for attempt in range(repairs + 1):
         try:
@@ -383,7 +409,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
             f"Topic: {topic}\n" + (f"Video title, which the script must deliver on: {title}\n" if title else "")
             + f"Chapter {index + 1} of {len(purposes)}: {purpose}\n"
             f"Write only beats {written + 1}–{written + count} of this {chapter_count}-beat chapter. "
-            f"Return exactly {count} beats, aim for 10–15 spoken words each, 3–19 per beat. "
+            f"Return exactly {count} beats, aim for 10–15 spoken words each, 3–19 per beat; "
+            f"a shorter complete sentence beats one padded with a filler word at the end. "
             f"{pack.text('beat_instruction')}\n"
             f"{opening}Established outline: {outline or 'Create one before writing the opening.'}\n"
             f"Recent beats, for continuity:\n{previous or '(none)'}"
@@ -393,8 +420,11 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
             prompt += "\n" + pack.text("batch_note")
         max_tokens = 2048 if strict_groq else 4096
         structured = groq_shot_schema(pack, count, prior_shot) if strict_groq else None
+        if structured is None and urlsplit(settings[0]).hostname == "integrate.api.nvidia.com":
+            # NIM's JSON mode guarantees parseable output, so malformed replies stop costing retries.
+            structured = {"type": "json_object"}
         system = instructions
-        if structured:
+        if structured and structured["type"] == "json_schema":
             system = system.replace("a beats array", "a beats object").replace(
                 "a 'beats' array of objects", "a 'beats' object")
             system += (" Use the response schema keys beat_1, beat_2, and so on, in numeric order. "

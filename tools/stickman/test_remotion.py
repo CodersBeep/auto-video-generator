@@ -19,14 +19,19 @@ def preview(*args, engine="remotion"):
 
 
 class RemotionEngineTests(unittest.TestCase):
-    def test_remotion_engine_refuses_unstaged_topics(self):
-        result = preview("out.mp4", "--topic", "Pandora's box")
+    def test_remotion_engine_refuses_inputs_it_cannot_stage(self):
+        result = preview("out.mp4", "--woodland")
         self.assertNotEqual(0, result.returncode)
-        self.assertIn("phase 4", result.stderr)
+        self.assertIn("--episode files, or stages --topic", result.stderr)
 
     def test_unknown_engine(self):
         result = preview("out.mp4", "--topic", "Pandora's box", engine="flash")
         self.assertIn("must be java or remotion", result.stderr)
+
+    def test_three_line_caption_pages_keep_every_word(self):
+        lines = remotion_render.two_lines(["The lid gives way,", "releasing the jar's contents into the", "world."])
+        self.assertEqual(2, len(lines))
+        self.assertEqual("The lid gives way, releasing the jar's contents into the world.", " ".join(lines))
 
     def test_caption_rows_become_scene_captions(self):
         with tempfile.TemporaryDirectory() as directory:

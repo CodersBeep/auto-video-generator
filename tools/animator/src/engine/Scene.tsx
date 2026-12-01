@@ -14,7 +14,7 @@ import {evaluate} from "./timeline";
 
 /** Time-of-day light over the whole picture; the sky gradients already carry most of the change. */
 const SHADE: Record<string, {colour: string}> = {
-  night: {colour: "#5d6f9c"},
+  night: {colour: "#8494c2"},
   dusk: {colour: "#fbe3d0"},
   dawn: {colour: "#f1e2ee"},
 };

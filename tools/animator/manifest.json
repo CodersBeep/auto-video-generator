@@ -1,258 +1,772 @@
 {
   "settings": {
-    "ancient-courtyard": "Greek temple courtyard with columns, for myths and early history",
-    "sea": "open sea to the horizon under a big sun; add a cliff or boat prop",
-    "sea-from-above": "high in the sky above the sea, horizon low in the frame",
-    "plain": "plain paper backdrop for ideas and graphics",
-    "sky": "high in open sky among clouds, for flight",
-    "forest": "forest clearing with layered trees",
-    "desert": "desert with dunes, palms and a distant pyramid",
-    "mountains": "mountain valley with snowy peaks",
-    "village": "village with huts, fields and a fence",
-    "city": "modern city street with towers and street lamps",
-    "space": "standing on the Moon, stars and a ringed planet",
-    "battlefield": "open field with tents and banners before a battle",
-    "market": "busy street market with stalls of fruit",
-    "lab": "science laboratory with flasks and shelves",
-    "workshop": "craftsman's workshop with tools and a workbench",
-    "home": "living room at home with a sofa and window",
-    "palace": "palace throne hall with columns, banners and a carpet",
-    "classroom": "classroom with a blackboard and a clock"
+    "ancient-courtyard": {
+      "description": "Greek temple courtyard with columns, for myths and early history",
+      "eras": [
+        "ancient"
+      ],
+      "water": false
+    },
+    "sea": {
+      "description": "open sea to the horizon under a big sun; add a cliff or boat prop",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": true
+    },
+    "sea-from-above": {
+      "description": "high in the sky above the sea, horizon low in the frame",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": true
+    },
+    "plain": {
+      "description": "plain paper backdrop for ideas and graphics",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "sky": {
+      "description": "high in open sky among clouds, for flight",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": true
+    },
+    "forest": {
+      "description": "forest clearing with layered trees",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "desert": {
+      "description": "desert with dunes, palms and a distant pyramid",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "mountains": {
+      "description": "mountain valley with snowy peaks",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "village": {
+      "description": "village with huts, fields and a fence",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false
+    },
+    "city": {
+      "description": "modern city street with towers and street lamps",
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "space": {
+      "description": "standing on the Moon, stars and a ringed planet",
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "battlefield": {
+      "description": "open field with tents and banners before a battle",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "market": {
+      "description": "busy street market with stalls of fruit",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false
+    },
+    "lab": {
+      "description": "science laboratory with flasks and shelves",
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "workshop": {
+      "description": "craftsman's workshop with tools and a workbench",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "home": {
+      "description": "living room at home with a sofa and window",
+      "eras": [
+        "modern"
+      ],
+      "water": false
+    },
+    "palace": {
+      "description": "palace throne hall with columns, banners and a carpet",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "classroom": {
+      "description": "classroom with a blackboard and a clock",
+      "eras": [
+        "modern"
+      ],
+      "water": false
+    }
   },
   "props": {
     "jar": {
       "description": "large clay jar (amphora) with a lid that can open",
       "parts": [
         "lid"
-      ]
+      ],
+      "height": 150,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
     },
     "pedestal": {
       "description": "short stone pedestal to stand a prop on",
-      "parts": []
+      "parts": [],
+      "height": 92,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "cliff": {
       "description": "tall sea cliff with a small temple on top; people can stand on its top edge",
       "parts": [
         "top",
         "edge"
-      ]
+      ],
+      "height": 430,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
     },
     "feather": {
       "description": "one loose feather, for drifting on the air",
-      "parts": []
+      "parts": [],
+      "height": 10,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
     },
     "chest": {
       "description": "wooden treasure chest with a lid that opens",
       "parts": [
         "lid"
-      ]
+      ],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "box": {
       "description": "box with flaps (cardboard when modern, wooden otherwise)",
       "parts": [
         "lid"
-      ]
+      ],
+      "height": 60,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "basket": {
       "description": "woven basket",
-      "parts": []
+      "parts": [],
+      "height": 50,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "sack": {
       "description": "cloth sack of grain",
-      "parts": []
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "barrel": {
       "description": "wooden barrel",
-      "parts": []
+      "parts": [],
+      "height": 90,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "crate": {
       "description": "wooden crate",
-      "parts": []
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "coins": {
       "description": "pile of gold coins",
-      "parts": []
+      "parts": [],
+      "height": 30,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "gem": {
       "description": "sparkling gemstone",
-      "parts": []
+      "parts": [],
+      "height": 22,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "crown": {
       "description": "golden crown",
-      "parts": []
+      "parts": [],
+      "height": 30,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "key": {
       "description": "large old key",
-      "parts": []
+      "parts": [],
+      "height": 14,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "lamp": {
       "description": "oil lamp (desk lamp when modern) with a flame part",
       "parts": [
         "flame"
-      ]
+      ],
+      "height": 40,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "torch": {
       "description": "burning torch",
       "parts": [
         "flame"
-      ]
+      ],
+      "height": 90,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
     },
     "candle": {
       "description": "lit candle",
       "parts": [
         "flame"
-      ]
+      ],
+      "height": 40,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "campfire": {
       "description": "campfire with logs and flames",
       "parts": [
         "flame"
-      ]
+      ],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "table": {
       "description": "table; things can stand on it",
-      "parts": []
+      "parts": [],
+      "height": 90,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "chair": {
       "description": "chair to sit on",
-      "parts": []
+      "parts": [],
+      "height": 56,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "throne": {
       "description": "royal throne",
-      "parts": []
+      "parts": [],
+      "height": 80,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
     },
     "bed": {
       "description": "bed with a blanket",
-      "parts": []
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "door": {
       "description": "door in a frame that opens",
       "parts": [
         "door"
-      ]
+      ],
+      "height": 220,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "well": {
       "description": "stone well with a roof",
       "parts": [
         "top"
-      ]
+      ],
+      "height": 80,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "signpost": {
       "description": "wooden signpost",
-      "parts": []
+      "parts": [],
+      "height": 170,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "book": {
       "description": "book with a cover that opens",
       "parts": [
         "cover"
-      ]
+      ],
+      "height": 26,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "scroll": {
       "description": "rolled scroll that unrolls",
       "parts": [
         "scroll"
-      ]
+      ],
+      "height": 24,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
     },
     "letter": {
       "description": "sealed letter",
-      "parts": []
+      "parts": [],
+      "height": 20,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "map": {
       "description": "folded map",
-      "parts": []
+      "parts": [],
+      "height": 30,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "sword": {
       "description": "sword, point down",
-      "parts": []
+      "parts": [],
+      "height": 110,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
     },
     "shield": {
       "description": "round shield",
-      "parts": []
+      "parts": [],
+      "height": 90,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
     },
     "spear": {
       "description": "long spear",
-      "parts": []
+      "parts": [],
+      "height": 260,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
     },
     "tree": {
       "description": "broadleaf tree",
-      "parts": []
+      "parts": [],
+      "height": 380,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "rock": {
       "description": "boulder; people can stand on it",
-      "parts": []
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
     },
     "bush": {
       "description": "leafy bush",
-      "parts": []
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "flower": {
       "description": "flower",
-      "parts": []
+      "parts": [],
+      "height": 40,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "boat": {
       "description": "boat: galley with a sail when ancient, sailing ship when medieval, motorboat when modern; people stand on its deck",
       "parts": [
         "top",
         "deck"
-      ]
+      ],
+      "height": 60,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
     },
     "cart": {
       "description": "wooden cart on two wheels",
       "parts": [
         "top"
-      ]
+      ],
+      "height": 110,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "floats": false
     },
     "rocket": {
       "description": "space rocket with exhaust part",
       "parts": [
         "exhaust"
-      ]
+      ],
+      "height": 360,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "bread": {
       "description": "loaf of bread",
-      "parts": []
+      "parts": [],
+      "height": 20,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "apple": {
       "description": "apple",
-      "parts": []
+      "parts": [],
+      "height": 20,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "goblet": {
       "description": "goblet",
-      "parts": []
+      "parts": [],
+      "height": 32,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "potion": {
       "description": "glowing potion bottle",
-      "parts": []
+      "parts": [],
+      "height": 36,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "phone": {
       "description": "smartphone with a glowing screen",
-      "parts": []
+      "parts": [],
+      "height": 26,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "laptop": {
       "description": "open laptop",
-      "parts": []
+      "parts": [],
+      "height": 40,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "clock": {
       "description": "clock with moving hands (hourglass when ancient or medieval)",
-      "parts": []
+      "parts": [],
+      "height": 60,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "globe": {
       "description": "spinning globe",
-      "parts": []
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "medieval",
+        "modern"
+      ],
+      "floats": false
     },
     "telescope": {
       "description": "telescope on a tripod",
       "parts": [
         "eyepiece"
-      ]
+      ],
+      "height": 150,
+      "eras": [
+        "medieval",
+        "modern"
+      ],
+      "floats": false
     },
     "flask": {
       "description": "glass lab flask with liquid",
-      "parts": []
+      "parts": [],
+      "height": 40,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
     },
     "icon": {
       "description": "an icon from the library, for any thing no prop covers (name it in icon)",
-      "parts": []
+      "parts": [],
+      "height": 80,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
     }
   },
   "palettes": [
