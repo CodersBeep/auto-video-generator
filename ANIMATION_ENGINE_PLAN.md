@@ -323,6 +323,68 @@ Unit tests: every pattern, with varied slots and durations, expands to a scene t
 the vision average rises by at least 1.5 points over today's 3.1-4.5, and a ten-line episode still takes under
 six minutes on Haiku.
 
+**Status (2026-12-01):** steps 1-2 built, not yet measured on the full set. Library batch 1 (step 4's first
+items) is in and measured: on the six myth topics the vision average went 3.7 → 4.0 first round and 4.5 → 4.7
+final, and by eye Ganesha, Hanuman, Rama, Medusa and Thor now look like themselves in Indian or Greek places.
+Built for v2: the world plan (`plan_world`: a place, time and picture per line), ten patterns in
+`tools/stickman/patterns.py`, the planned place binding on every scene, one vision round that re-judges only
+restaged scenes against the planned picture, no "imagine/suppose" in stories, broad editor objections rewrite
+the batch, and winged sandals or horses no longer grow wings. `DIRECTOR_PATTERNS=0` switches back to v1. Two
+single-topic runs on Ganesha found that Haiku copied the full-scene example (fixed: patterns are now the
+default answer, 3 of 8 lines used them) and that the script's coarse "ancient" tag overrode the plan's Indian
+places (fixed, with a test). Next: one Ganesha rerun, then the six-topic run against the `library` baseline.
+
+### Phase 9: YouTube-worthy myths (Indian, Greek, Norse)
+
+**Why.** By eye, after library batch 1 the stories are right and the figures recognisable, but a viewer would not
+stay. The gaps, from the 18 contact sheets of 2026-12-01, roughly by how much they hurt:
+1. Scenes are people standing in a room: no touching, fighting, embracing, chasing or carrying, so the climax
+   looks like every other shot.
+2. No scale or spectacle: the giant Thrym is a man-sized bald man, Hanuman "swells to a huge size" without
+   growing, the sea serpent is a small icon, turning to stone is a few sparkles.
+3. Too few places: Thor spends seven scenes in a European palace; Lanka is Ganesha's palace; no cave,
+   underworld, Olympus, Asgard or ashram.
+4. Gods look alike: Kubera, Shiva and Rama are one body in different colours; no signature items unless the
+   script names them.
+5. Explainer cards in stories: about a third of each video is "X versus Y" and step cards, often with letter
+   placeholders. Myth channels tell the story instead.
+6. A lazy camera: mostly a fixed wide or medium shot with a slow push; no low angles, reaction cut-ins or
+   fast cuts in action.
+7. Flat script and sound: summary narration, no dialogue, one voice, no music bed or sound effects.
+8. Small staging bugs: people cut off at the frame edge, a stray black frame, tiny or floating props, a
+   freestanding door, Sita standing on water.
+9. No deliberate hook, title card or thumbnail.
+
+**Steps** (each measured on the six myth topics against the previous run: contact sheets by eye, vision
+average, time and cost; about $0.30 and 30 minutes a run):
+1. **Stories without cards.** In the story format, scene shots only (at most one graphic, and never a
+   letter-placeholder icon). Smallest change, biggest visible gain.
+2. **Action and scale.** Patterns `strike` / `fight`, `embrace`, `chase`, `carry-person`, `fall`, `eat`,
+   `grow` / `shrink`, `tower-over` (a giant at 2-3x scale), plus stronger key poses (wind-up, impact,
+   follow-through) in the rig. Each choreographed by hand once and tested like the first ten.
+3. **Sound** (Phase 6, pulled forward): a CC0 music bed per mood, sound effects tied to patterns and effects
+   (thunder, whoosh, impact, crowd, splash), ducked under the voice.
+4. **Gods' iconography.** A table of about 30 major figures (Shiva: snake, crescent moon, trident, ash-blue;
+   Kubera: pot belly, money bag; Loki; Freyja: feather cloak; Odin: eye patch, ravens, spear; Zeus, Poseidon,
+   Hades, Athena, Hermes, Vishnu, Lakshmi, Durga, Saraswati, Brahma, Indra...) that gives each its look and items
+   automatically when the script names them, with the same name-match safety rule as the elephant head; new
+   rig parts where needed (pot belly, many arms, eye patch, third eye, crescent moon).
+5. **Library batch 2.** Norse first: longhouse hall, Asgard, Jotunheim, longship; then Lanka, Olympus, cave,
+   underworld, forest ashram, battlefield by the sea; creatures: sea serpent, giant, Pegasus, monkey army, ravens.
+6. **Camera grammar.** Low angle for gods and giants, reaction cut-ins, quicker cuts during action, varied
+   transitions; each pattern names its camera beats.
+7. **Storytelling script.** A myth prompt with short quoted dialogue, rising tension and a cliffhanger before
+   the turn; quoted lines voiced in the speaker's own voice.
+8. **Hook and packaging.** A cold-open on the most dramatic picture, a title card, and a thumbnail from the
+   best-scoring frame with the headline.
+9. **Staging fixes** as the runs show them: keep people inside the frame in close shots, no stray black
+   frames, props at believable size.
+
+**Done when:** on the six myth topics, plus three new ones the system has never seen (one per mythology), each
+video has a clear climax shot, no explainer cards, music and sound effects, and gods that read as themselves
+without the narration; by eye it could sit next to a mid-sized mythology channel; a ten-line episode still takes
+under six minutes and under $0.10 on Haiku.
+
 ## Risks
 
 - **Render speed and memory:** Chrome is heavier than Java2D. Mitigation: parallel scene rendering,
