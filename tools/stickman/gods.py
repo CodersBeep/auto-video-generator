@@ -1,0 +1,158 @@
+"""How the gods and heroes of Indian, Greek and Norse myth look, so every video draws them the same, recognisable way.
+
+The cast model designs characters freely; when a character's id names a figure in this table, the figure's
+defining features (head, skin, headwear, body extras, colours) replace the model's guesses, and its signature item
+goes in the cast entry as "item". The patterns put that item in the figure's hand (Thor strikes with his hammer
+even when the line does not mention it). Matching is on the character id only, as with the elephant head, so a
+look never spreads to the wrong person.
+"""
+
+import re
+
+# (id pattern, look, signature item: a prop kind in the animator's library)
+FIGURES = [
+    # Indian (Hindu)
+    (r"ganesh|ganapati|vinayak|gajanan", {"rig": "large", "head": "elephant", "headwear": "mukut", "outfit": "robe",
+                                          "colour": "saffron", "accent": "red", "skin": "tan"}, "modak"),
+    (r"shiva|mahadev|shankar|rudra|nataraj", {"rig": "man", "skin": "blue", "headwear": "jata", "outfit": "tunic",
+                                              "colour": "brown", "accent": "grey", "hair": "long",
+                                              "attachments": ["serpent", "third-eye"]}, "trident"),
+    (r"parvati|uma\b|gauri", {"rig": "woman", "outfit": "sari", "colour": "red", "accent": "gold", "hair": "bun",
+                              "headwear": "mukut", "skin": "medium"}, "lotus"),
+    (r"durga", {"rig": "woman", "outfit": "sari", "colour": "red", "accent": "gold", "hair": "long", "headwear": "mukut",
+                "attachments": ["extra-arms"]}, "trident"),
+    (r"\bkali\b|^kali", {"rig": "woman", "outfit": "dress", "colour": "red", "accent": "night", "hair": "long", "skin": "dark",
+               "attachments": ["extra-arms"]}, "sword"),
+    (r"vishnu|narayan", {"rig": "man", "skin": "blue", "headwear": "mukut", "outfit": "robe", "colour": "yellow",
+                         "accent": "gold", "hair": "long", "attachments": ["extra-arms"]}, "chakra"),
+    (r"lakshmi|laxmi", {"rig": "woman", "outfit": "sari", "colour": "red", "accent": "gold", "hair": "long",
+                        "headwear": "mukut", "attachments": ["extra-arms"]}, "lotus"),
+    (r"saraswati", {"rig": "woman", "outfit": "sari", "colour": "white", "accent": "gold", "hair": "long",
+                    "headwear": "mukut"}, "book"),
+    (r"brahma\b|^brahma", {"rig": "elder", "beard": True, "hair_colour": "grey", "headwear": "mukut", "outfit": "robe",
+                  "colour": "red", "accent": "gold", "attachments": ["extra-arms"]}, "book"),
+    (r"krishna|govind|gopal", {"rig": "man", "skin": "blue", "headwear": "peacock-crown", "outfit": "robe",
+                               "colour": "yellow", "accent": "teal", "hair": "long"}, "flute"),
+    (r"balaram", {"rig": "large", "skin": "light", "headwear": "mukut", "outfit": "tunic", "colour": "blue",
+                  "accent": "gold"}, "mace"),
+    (r"^rama?$|^ram-|^rama-|ramachandra|^lord-rama", {"rig": "man", "skin": "blue", "headwear": "mukut", "outfit": "tunic",
+                                                  "colour": "saffron", "accent": "gold", "hair": "long"}, "bow"),
+    (r"lakshman", {"rig": "man", "skin": "light", "headwear": "mukut", "outfit": "tunic", "colour": "yellow",
+                   "accent": "gold", "hair": "long"}, "bow"),
+    (r"^sita|janaki", {"rig": "woman", "outfit": "sari", "colour": "yellow", "accent": "red", "hair": "long",
+                       "skin": "medium"}, None),
+    (r"hanuman|maruti|anjaneya", {"rig": "man", "head": "monkey", "headwear": "mukut", "outfit": "tunic",
+                                  "colour": "red", "accent": "gold", "attachments": ["tail"]}, "mace"),
+    (r"ravana|ravan", {"rig": "large", "outfit": "armour", "colour": "night", "accent": "gold", "headwear": "crown",
+                       "beard": True, "skin": "brown"}, "sword"),
+    (r"indra", {"rig": "man", "headwear": "mukut", "outfit": "armour", "colour": "gold", "accent": "white",
+                "skin": "light"}, "lightning"),
+    (r"kubera|kuber", {"rig": "large", "headwear": "mukut", "outfit": "robe", "colour": "green", "accent": "gold",
+                       "beard": True}, "money-bag"),
+    (r"arjun", {"rig": "man", "headwear": "mukut", "outfit": "armour", "colour": "white", "accent": "gold",
+                "hair": "long"}, "bow"),
+    (r"yama\b|^yama|yamaraj", {"rig": "large", "skin": "dark", "headwear": "crown", "outfit": "robe", "colour": "night",
+                   "accent": "red", "beard": True}, "mace"),
+    # Greek
+    (r"zeus", {"rig": "elder", "beard": True, "hair_colour": "grey", "headwear": "laurel", "outfit": "robe",
+               "colour": "white", "accent": "gold"}, "lightning"),
+    (r"^hera$", {"rig": "woman", "headwear": "crown", "outfit": "robe", "colour": "purple", "accent": "gold",
+             "hair": "bun"}, None),
+    (r"poseidon", {"rig": "large", "beard": True, "hair_colour": "night", "headwear": "crown", "outfit": "robe",
+                   "colour": "teal", "accent": "gold", "hair": "long"}, "trident"),
+    (r"hades", {"rig": "man", "beard": True, "headwear": "crown", "outfit": "robe", "colour": "night", "accent": "purple",
+                "skin": "light"}, "spear"),
+    (r"athena|athene", {"rig": "woman", "headwear": "helmet", "outfit": "armour", "colour": "white", "accent": "bronze",
+                        "hair": "long"}, "spear"),
+    (r"apollo", {"rig": "slim", "headwear": "laurel", "outfit": "tunic", "colour": "gold", "accent": "white",
+                 "hair": "curly", "hair_colour": "blonde"}, "bow"),
+    (r"artemis", {"rig": "woman", "outfit": "tunic", "colour": "green", "accent": "white", "hair": "ponytail",
+                  "hair_colour": "brown"}, "bow"),
+    (r"hermes", {"rig": "slim", "headwear": "winged-helmet", "outfit": "tunic", "colour": "honey", "accent": "white",
+                 "hair": "curly"}, None),
+    (r"aphrodite|venus", {"rig": "woman", "outfit": "dress", "colour": "pink", "accent": "gold", "hair": "long",
+                          "hair_colour": "blonde"}, "flower"),
+    (r"ares\b|^ares", {"rig": "large", "headwear": "helmet", "outfit": "armour", "colour": "red", "accent": "bronze",
+                       "beard": True}, "sword"),
+    (r"demeter", {"rig": "woman", "outfit": "robe", "colour": "green", "accent": "gold", "hair": "bun",
+                  "headwear": "laurel"}, "sack"),
+    (r"dionysus|bacchus", {"rig": "man", "headwear": "laurel", "outfit": "robe", "colour": "purple", "accent": "green",
+                           "hair": "curly", "beard": True}, "goblet"),
+    (r"medusa|gorgon", {"rig": "woman", "headwear": "snakes", "outfit": "dress", "colour": "green", "accent": "gold"},
+     None),
+    (r"perseus", {"rig": "man", "outfit": "tunic", "colour": "blue", "accent": "gold", "hair": "curly"},
+     "mirror-shield"),
+    (r"heracles|hercules", {"rig": "large", "outfit": "tunic", "colour": "honey", "accent": "brown", "beard": True,
+                            "hair": "curly"}, "mace"),
+    (r"pandora", {"rig": "woman", "outfit": "robe", "colour": "white", "accent": "honey", "hair": "long"}, None),
+    (r"midas", {"rig": "large", "headwear": "crown", "outfit": "robe", "colour": "purple", "accent": "gold",
+                "beard": True}, None),
+    # Norse
+    (r"thor\b|^thor", {"rig": "large", "headwear": "winged-helmet", "outfit": "armour", "colour": "red",
+                       "accent": "steel", "hair": "long", "hair_colour": "ginger", "beard": True}, "hammer"),
+    (r"odin|woden|allfather", {"rig": "elder", "headwear": "hat", "outfit": "coat", "colour": "grey", "accent": "night",
+                               "beard": True, "hair_colour": "grey", "attachments": ["eye-patch"]}, "spear"),
+    (r"loki", {"rig": "slim", "outfit": "tunic", "colour": "green", "accent": "gold", "hair": "long",
+               "hair_colour": "night"}, None),
+    (r"freyja|freya", {"rig": "woman", "outfit": "dress", "colour": "gold", "accent": "white", "hair": "long",
+                       "hair_colour": "blonde"}, "gem"),
+    (r"frigg", {"rig": "woman", "outfit": "robe", "colour": "blue", "accent": "white", "hair": "bun",
+                "hair_colour": "blonde", "headwear": "crown"}, None),
+    (r"baldr|balder", {"rig": "slim", "outfit": "robe", "colour": "white", "accent": "gold", "hair": "long",
+                       "hair_colour": "blonde"}, None),
+    (r"heimdall", {"rig": "man", "headwear": "helmet", "outfit": "armour", "colour": "white", "accent": "gold",
+                   "beard": True}, "horn"),
+    (r"tyr\b|^tyr", {"rig": "man", "headwear": "winged-helmet", "outfit": "armour", "colour": "night", "accent": "steel",
+                     "beard": True}, "sword"),
+    (r"freyr|frey\b", {"rig": "man", "outfit": "tunic", "colour": "green", "accent": "gold", "hair": "long",
+                       "hair_colour": "blonde"}, "sword"),
+    (r"thrym|ymir|surtr|jotun|frost-giant|giant", {"rig": "large", "outfit": "tunic", "colour": "night", "accent": "grey",
+                                                    "hair": "bald", "beard": True, "skin": "light", "giant": True}, None),
+]
+
+
+def figure(name):
+    """(look, item) for a cast id naming a known figure, or None."""
+    for pattern, look, item in FIGURES:
+        if re.search(pattern, name, re.I):
+            return look, item
+    return None
+
+
+def apply(name, look, rig_options=None):
+    """The cast entry with the figure's defining look and signature item; others are returned unchanged."""
+    found = figure(name)
+    if not found:
+        return look
+    canonical, item = found
+    out = {**look, **canonical}
+    if rig_options:
+        out = {k: v for k, v in out.items()
+               if k not in ("headwear", "skin", "outfit", "rig", "hair", "head")
+               or v in rig_options.get({"headwear": "headwear", "skin": "skins", "outfit": "outfits", "rig": "rigs",
+                                        "hair": "hair", "head": "heads"}[k], [v])}
+    if item:
+        out["item"] = item
+    return out
+
+
+GIANT_SCALE = 1.7
+
+# Words a script uses for an item, so a plot item (Thor's stolen hammer) is never handed out as costume.
+ITEM_WORDS = {"hammer": ["hammer", "mjolnir", "mjollnir"], "lightning": ["lightning", "thunderbolt", "bolt", "vajra"],
+              "trident": ["trident", "trishula"], "chakra": ["chakra", "discus"], "money-bag": ["money", "treasure"],
+              "mirror-shield": ["shield", "mirror"], "flute": ["flute"], "bow": ["bow", "arrow"], "mace": ["mace", "gada"],
+              "spear": ["spear", "gungnir"], "sword": ["sword", "blade"], "horn": ["horn", "gjallarhorn"],
+              "gem": ["necklace", "brisingamen", "jewel", "gem"], "lotus": ["lotus"], "modak": ["modak", "sweet"],
+              "book": ["book", "veda", "scripture"], "goblet": ["goblet", "cup", "wine"], "sack": ["sack", "grain"],
+              "flower": ["flower", "rose"]}
+
+
+def plot_items(cast, lines):
+    """Drop signature items the script itself talks about: those are plot, staged only where the plan puts them."""
+    text = " ".join(lines).lower()
+    for look in cast.values():
+        item = look.get("item")
+        if item and any(re.search(rf"\b{w}", text) for w in ITEM_WORDS.get(item, [item.replace("-", " ")])):
+            look.pop("item")
+    return cast

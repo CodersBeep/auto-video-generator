@@ -60,9 +60,21 @@ class ImproveTests(unittest.TestCase):
         def restage(problems):
             episode["scenes"][1] = {"id": "s2", "narration": "b", "version": episode["scenes"][1]["version"] + 1}
 
-        out, log = vision.improve(episode, restage, judge_scenes=lambda ep, n: next(rounds))
+        out, log = vision.improve(episode, restage, rounds=2, judge_scenes=lambda ep, n: next(rounds))
         self.assertEqual(1, out["scenes"][1]["version"])
         self.assertEqual(3, len(log))
+
+    def test_only_restaged_scenes_are_judged_again(self):
+        episode, asked = self.episode(), []
+
+        def judge(ep, n, only=None):
+            asked.append(sorted(only) if only is not None else None)
+            return {"s1": verdict(8), "s2": verdict(3)} if n == 0 else {"s2": verdict(6)}
+
+        out, log = vision.improve(episode, restage=lambda problems: None, judge_scenes=judge)
+        self.assertEqual([None, ["s2"]], asked)
+        self.assertEqual({"s1": 8, "s2": 6}, log[-1]["scores"], "s1 keeps its first verdict")
+        self.assertEqual(2, len(log), "one restage round by default")
 
     def test_a_failing_check_never_costs_the_video(self):
         episode = self.episode()

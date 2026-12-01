@@ -10,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
 
+import sound
+
 ANIMATOR = Path(os.environ.get("ANIMATOR_DIR", Path(__file__).resolve().parents[1] / "animator"))
 TAIL = 0.45  # seconds of picture after the last word of each scene
 
@@ -156,6 +158,7 @@ def render_episode(source, work, output, args):
     animator("video", staged, picture)
 
     fps = episode.get("fps", 24)
+    library = sound.render(args.ffmpeg, work) if sound.enabled() else None
     segments, elapsed = [], 0.0
     for index, (scene, voice) in enumerate(zip(scenes, voices)):
         start = round(elapsed * fps)
@@ -169,37 +172,46 @@ def render_episode(source, work, output, args):
                          for ratio, phase in ((1, 0), (1.5, .8), (2.5, .4)))
         fade_in = 1 if index == 0 else .12
         fade_out = 1 if index == len(scenes) - 1 else .12
+        if library and sound.tense(scene):
+            # Fights, chases and fear: a low pulsing drone an octave under the bed.
+            notes += f"+0.8*sin(2*PI*{root / 2:.4f}*{clock})*(0.6+0.4*sin(2*PI*0.7*{clock}))"
         bed = (f"aevalsrc='0.014*({notes})':s=48000:d={length},"
                f"afade=t=in:d={fade_in},afade=t=out:st={max(0, length - fade_out)}:d={fade_out}")
+        cues = sound.cues(scene) if library else []
         if voice:
             inputs = ["-i", str(voice), "-f", "lavfi", "-i", bed]
+            extra, graph, sfx = sound.mix_inputs(cues, library, 2)
             mixing = ("[0:a]aresample=48000,apad[voice];[voice]asplit[v][key];"
                       "[1:a][key]sidechaincompress=threshold=0.018:ratio=5:attack=20:release=280[ducked];"
-                      "[v][ducked]amix=inputs=2:normalize=0[out]")
+                      + (f"{graph};[v][ducked]{sfx}amix=inputs=3:normalize=0[out]" if sfx else
+                         "[v][ducked]amix=inputs=2:normalize=0[out]"))
         else:
             inputs = ["-f", "lavfi", "-i", bed]
-            mixing = "[0:a]anull[out]"
+            extra, graph, sfx = sound.mix_inputs(cues, library, 1)
+            mixing = f"{graph};[0:a]{sfx}amix=inputs=2:normalize=0[out]" if sfx else "[0:a]anull[out]"
+        inputs += extra
         subprocess.run([args.ffmpeg, "-v", "error", "-y", *inputs, "-filter_complex", mixing, "-map", "[out]",
                         "-t", f"{length:.6f}", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(segment)],
                        check=True)
         segments.append(segment)
-        print(f"Mixed audio for scene {scene['id']}: {length:.2f}s", flush=True)
+        print(f"Mixed audio for scene {scene['id']}: {length:.2f}s"
+              + (f", sounds {', '.join(name for _, name in cues)}" if cues else ""), flush=True)
 
     manifest = work / "audio.txt"
     manifest.write_text("".join(f"file '{segment.name}'\n" for segment in segments))
-    sound = work / "sound.wav"
-    subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "concat", "-i", str(manifest), "-c", "copy", str(sound)],
+    mixed = work / "sound.wav"
+    subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "concat", "-i", str(manifest), "-c", "copy", str(mixed)],
                    check=True)
 
     target = "loudnorm=I=-14:TP=-1.7:LRA=7"
-    analysis = subprocess.run([args.ffmpeg, "-nostats", "-i", str(sound), "-af", target + ":print_format=json",
+    analysis = subprocess.run([args.ffmpeg, "-nostats", "-i", str(mixed), "-af", target + ":print_format=json",
                                "-f", "null", "-"], capture_output=True, text=True, check=True)
     levels, _ = json.JSONDecoder().raw_decode(analysis.stderr[analysis.stderr.rindex("{"):])
     normalization = (f"{target}:measured_I={levels['input_i']}:measured_TP={levels['input_tp']}"
                      f":measured_LRA={levels['input_lra']}:measured_thresh={levels['input_thresh']}"
                      f":offset={levels['target_offset']}:linear=true")
     rendered = work / "preview.mp4"
-    subprocess.run([args.ffmpeg, "-v", "error", "-y", "-i", str(picture), "-i", str(sound),
+    subprocess.run([args.ffmpeg, "-v", "error", "-y", "-i", str(picture), "-i", str(mixed),
                     "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", normalization,
                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest",
                     "-movflags", "+faststart", str(rendered)], check=True)

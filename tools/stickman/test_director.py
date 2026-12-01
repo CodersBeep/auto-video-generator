@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 import director
+import packs
 import remotion_render
 
 INSTALLED = (remotion_render.ANIMATOR / "node_modules" / ".bin" / "tsx").exists()
@@ -163,6 +164,51 @@ class RuleTests(unittest.TestCase):
                 _, cast = director.cast_for(("https://x", "k", "m"), "Myth", "", lines, [], CATALOG)
             self.assertEqual(kept, "attachments" in cast["zeus"], lines)
 
+    def test_myth_looks_stay_on_the_figure_they_belong_to(self):
+        cast = {"era": "ancient", "cast": {
+            "ganesha": {"rig": "child", "head": "elephant", "headwear": "mukut"},
+            "parvati": {"rig": "woman", "head": "elephant", "skin": "blue", "outfit": "sari"},
+            "hanuman": {"rig": "man", "head": "monkey"},
+            "krishna": {"rig": "man", "skin": "blue", "headwear": "peacock-crown"},
+            "medusa": {"rig": "woman", "headwear": "snakes"},
+            "athena": {"rig": "woman", "headwear": "snakes", "attachments": ["tail"]}}}
+        norse = {"era": "ancient", "cast": {"thor": {"rig": "large", "headwear": "winged-helmet", "head": "dragon"}}}
+        out = {}
+        for reply in (cast, norse):
+            with patch.object(director, "ask", return_value=json.loads(json.dumps(reply))):
+                out.update(director.cast_for(("https://x", "k", "m"), "Myth", "", ["Ganesha eats."], [], CATALOG)[1])
+        self.assertEqual(("elephant", "mukut"), (out["ganesha"]["head"], out["ganesha"]["headwear"]))
+        self.assertNotIn("head", out["parvati"])
+        self.assertNotEqual("blue", out["parvati"].get("skin"))
+        self.assertEqual(("monkey", ["tail"]), (out["hanuman"]["head"], out["hanuman"]["attachments"]))
+        self.assertEqual(("blue", "peacock-crown"), (out["krishna"]["skin"], out["krishna"]["headwear"]))
+        self.assertEqual("snakes", out["medusa"]["headwear"])
+        self.assertEqual("helmet", out["athena"]["headwear"], "Athena's own helmet, not Medusa's snakes")
+        self.assertNotIn("attachments", out["athena"])
+        self.assertEqual("winged-helmet", out["thor"]["headwear"])
+        self.assertNotIn("head", out["thor"])
+
+    def test_stories_stage_cards_as_scenes(self):
+        pack = packs.get(packs.DEFAULT_PACK)
+        beats = [("info-compare~coin~gold coin~Gold versus food~Gold = shines; Food = feeds~ancient", "Gold cannot feed him.")]
+        self.assertIsNotNone(director.plan_lines(beats, pack.with_format("explainer"))[0][4])
+        self.assertIsNone(director.plan_lines(beats, pack.with_format("story"))[0][4])
+
+    def test_known_gods_get_their_look_and_item(self):
+        cast = {"era": "ancient", "cast": {"thor": {"rig": "man", "colour": "blue", "headwear": "crown"},
+                                           "odin": {"rig": "man"}, "shiva": {"rig": "man"},
+                                           "thrym": {"rig": "man"}, "farmer": {"rig": "man", "colour": "olive"}}}
+        with patch.object(director, "ask", return_value=json.loads(json.dumps(cast))):
+            _, out = director.cast_for(("https://x", "k", "m"), "Myth", "", ["Thor wakes in his hall."], [], CATALOG)
+        self.assertEqual(("winged-helmet", "red", "hammer"), tuple(out["thor"][k] for k in ("headwear", "colour", "item")))
+        with patch.object(director, "ask", return_value=json.loads(json.dumps(cast))):
+            _, out = director.cast_for(("https://x", "k", "m"), "Myth", "", ["Thor's hammer is stolen."], [], CATALOG)
+        self.assertNotIn("item", out["thor"], "a plot item is not costume")
+        self.assertIn("eye-patch", out["odin"]["attachments"])
+        self.assertEqual(("blue", "jata", "trident"), tuple(out["shiva"][k] for k in ("skin", "headwear", "item")))
+        self.assertTrue(out["thrym"]["giant"])
+        self.assertEqual({"rig": "man", "colour": "olive"}, out["farmer"], "ordinary people are left alone")
+
     def test_removal_puts_people_at_sea_on_a_boat(self):
         wet = scene({"setting": {"id": "sea"}, "actors": [{"id": "hermes", "at": "center"}]}, era="ancient")
         director.fix_by_removal(wet, ["scene s1: hermes would stand on water in sea; ..."], CATALOG)
@@ -181,7 +227,9 @@ class DirectTests(unittest.TestCase):
              "actors": [{"id": "pandora", "at": "left"}], "props": [{"id": "jar", "kind": "jar", "at": "center"}],
              "timeline": [{"t": 0.5, "do": "walk-to", "who": "pandora", "target": "jar"}]},
         ]}
-        answers = iter([cast, staged, staged, staged])
+        world = {"lines": [{"id": "s1", "place": "sea", "time": "day", "picture": "pandora sails home"},
+                           {"id": "s2", "place": "atlantis", "time": "night", "picture": "pandora walks to a jar"}]}
+        answers = iter([cast, world, staged, staged, staged])
         beats = [("scene-wide", "Pandora sailed home across the sea."),
                  ("scene-focus", "That night she walked to the jar.")]
         with patch.object(director, "ask", side_effect=lambda *a, **k: json.loads(json.dumps(next(answers)))), \
@@ -191,6 +239,51 @@ class DirectTests(unittest.TestCase):
         boat = next(p for p in episode["scenes"][0]["props"] if p["kind"] == "boat")
         self.assertEqual(boat["id"], episode["scenes"][0]["actors"][0]["on"])
         self.assertEqual([], director.check(episode))
+
+    def test_patterns_are_choreographed_in_code(self):
+        cast = {"era": "ancient", "cast": {"zeus": {"rig": "elder"}, "pandora": {"rig": "woman"}}}
+        world = {"lines": [{"id": "s1", "place": "palace", "time": "dusk", "picture": "zeus gives pandora a jar"}]}
+        staged = {"scenes": [{"id": "s1", "pattern": "handover", "who": ["zeus", "pandora"], "object": "jar"}]}
+        answers = iter([cast, world, staged, staged])
+        with patch.object(director, "ask", side_effect=lambda *a, **k: json.loads(json.dumps(next(answers)))), \
+                patch.dict("os.environ", {"VISION_CHECK": "0"}):
+            # The script's coarse "ancient" tag must not override the planned place.
+            episode = director.direct("Pandora", [("scene-wide~jar~jar~~~ancient", "Zeus hands Pandora a sealed jar.")],
+                                      settings=("https://x", "k", "m"))
+        scene = episode["scenes"][0]
+        self.assertEqual(("palace", "dusk"), (scene["setting"]["id"], scene["setting"]["time"]))
+        self.assertIn("give", [a["do"] for a in scene["timeline"]])
+        self.assertEqual([], director.check(episode))
+
+    def test_a_planned_pattern_needs_no_staging_call(self):
+        cast = {"era": "ancient", "cast": {"thor": {"rig": "large"}, "thrym": {"rig": "large"}}}
+        world = {"lines": [{"id": "s1", "place": "mountains", "time": "dusk", "picture": "thor strikes thrym",
+                            "pattern": "strike", "who": ["thor", "thrym"], "object": "hammer", "mood": "fear"}]}
+        answers = iter([cast, world])  # a staging call would run out of answers and fail
+        with patch.object(director, "ask", side_effect=lambda *a, **k: json.loads(json.dumps(next(answers)))), \
+                patch.dict("os.environ", {"VISION_CHECK": "0"}):
+            episode = director.direct("Thor", [("scene-wide", "Thor swings his hammer at the giant.")],
+                                      settings=("https://x", "k", "m"))
+        scene = episode["scenes"][0]
+        self.assertEqual("mountains", scene["setting"]["id"])
+        self.assertIn("strike", [a["do"] for a in scene["timeline"]])
+        self.assertEqual("hammer", scene["props"][0]["kind"])
+
+    def test_the_world_plan_keeps_only_known_places(self):
+        reply = {"lines": [{"id": "s1", "place": "hindu-temple", "time": "noon", "picture": "  ganesha eats  "},
+                           {"id": "s2", "place": "atlantis"}, "junk"]}
+        rows = [("s1", "a", 4, {}, None), ("s2", "b", 4, {}, None)]
+        with patch.object(director, "ask", return_value=reply):
+            plan = director.plan_world(("https://x", "k", "m"), "Ganesha", rows, {"ganesha": {}}, "ancient", CATALOG)
+        self.assertEqual({"s1": {"setting": "hindu-temple", "picture": "ganesha eats"}}, plan)
+
+    def test_winged_sandals_do_not_grow_wings(self):
+        winged = {"era": "ancient", "cast": {"perseus": {"rig": "man", "attachments": ["wings"]}}}
+        for lines, kept in ((["He flies away on winged sandals."], False), (["Icarus flies toward the sun."], True),
+                            (["Perseus flies on winged sandals, and Icarus's wings melt."], True)):
+            with patch.object(director, "ask", return_value=json.loads(json.dumps(winged))):
+                _, cast = director.cast_for(("https://x", "k", "m"), "Myth", "", lines, [], CATALOG)
+            self.assertEqual(kept, "attachments" in cast["perseus"], lines)
 
 
 if __name__ == "__main__":

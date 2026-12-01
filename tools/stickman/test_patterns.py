@@ -1,0 +1,98 @@
+import unittest
+
+import director
+import patterns
+import remotion_render
+
+INSTALLED = (remotion_render.ANIMATOR / "node_modules" / ".bin" / "tsx").exists()
+CATALOG = director.manifest()
+CAST = {"perseus": {"rig": "man", "outfit": "tunic"}, "athena": {"rig": "woman", "outfit": "robe"},
+        "icarus": {"rig": "child", "attachments": ["wings"]}}
+BEATS = [
+    {"pattern": "establish", "who": ["perseus"], "place": "ancient-courtyard", "time": "dawn"},
+    {"pattern": "establish", "who": ["perseus", "athena"], "place": "palace"},
+    {"pattern": "journey", "who": ["perseus"], "object": "mountain", "place": "desert", "mood": "determined"},
+    {"pattern": "journey", "who": ["icarus"], "place": "sky"},
+    {"pattern": "discover", "who": ["perseus"], "object": "chest", "place": "forest"},
+    {"pattern": "discover", "who": "perseus", "object": "golden fleece"},
+    {"pattern": "handover", "who": ["athena", "perseus"], "object": "mirror-shield", "mood": "happy"},
+    {"pattern": "handover", "who": ["athena"], "object": "sword"},
+    {"pattern": "use", "who": ["perseus"], "object": "sword", "mood": "determined"},
+    {"pattern": "use", "who": ["perseus"], "object": "cart"},
+    {"pattern": "confront", "who": ["athena", "perseus"], "mood": "fear"},
+    {"pattern": "plead", "who": ["perseus", "athena"]},
+    {"pattern": "transform", "who": ["perseus"], "object": "rock", "mood": "shock"},
+    {"pattern": "transform", "who": ["perseus", "athena"]},
+    {"pattern": "react", "who": ["athena"], "mood": "angry"},
+    {"pattern": "lesson", "who": ["perseus"], "object": "courage", "place": "mountains", "time": "dusk"},
+    {"pattern": "react", "who": ["zeus"]},  # not cast: falls back to the first cast member
+    {"pattern": "strike", "who": ["perseus", "athena"], "object": "sword", "place": "mountains"},
+    {"pattern": "strike", "who": ["perseus", "athena"], "object": "rock"},
+    {"pattern": "fight", "who": ["perseus", "athena"], "object": "hammer"},
+    {"pattern": "embrace", "who": ["athena", "perseus"], "mood": "happy"},
+    {"pattern": "chase", "who": ["athena", "perseus"], "place": "forest"},
+    {"pattern": "chase", "who": ["perseus"]},
+    {"pattern": "fall", "who": ["perseus", "athena"], "mood": "sad"},
+    {"pattern": "eat", "who": ["perseus"], "object": "modak"},
+    {"pattern": "grow", "who": ["perseus", "athena"]},
+    {"pattern": "grow", "who": ["perseus"], "size": "small"},
+    {"pattern": "tower-over", "who": ["perseus", "athena"], "place": "mountains"},
+]
+
+
+def expanded(beat, sid="s1", duration=5.0):
+    raw = patterns.expand({**beat, "id": sid}, duration, CAST, CATALOG, {"setting": "ancient-courtyard"})
+    return director.normalise(raw, sid, "A line.", duration, {}, CAST, "ancient", CATALOG)
+
+
+class PatternTests(unittest.TestCase):
+    def test_freeform_and_unknown_patterns_are_left_to_the_model(self):
+        self.assertIsNone(patterns.expand({"pattern": "freeform"}, 5, CAST, CATALOG))
+        self.assertIsNone(patterns.expand({"pattern": "dance"}, 5, CAST, CATALOG))
+        self.assertIsNone(patterns.expand({"setting": {"id": "sea"}}, 5, CAST, CATALOG))
+
+    def test_every_action_happens_inside_the_line(self):
+        for beat in BEATS:
+            for duration in (2.5, 5.0, 11.0):
+                scene = expanded(beat, duration=duration)
+                self.assertTrue(scene["actors"], beat)
+                self.assertTrue(all(0 <= a["t"] < duration for a in scene["timeline"]), (beat, duration))
+                self.assertGreaterEqual(len(scene["timeline"]), 2, beat)
+
+    def test_slots_are_checked_against_the_cast_and_library(self):
+        scene = expanded({"pattern": "handover", "who": ["athena", "perseus"], "object": "golden apple"})
+        self.assertEqual({"kind": "icon", "icon": "golden apple"}, {k: scene["props"][0][k] for k in ("kind", "icon")})
+        scene = expanded({"pattern": "react", "who": ["zeus"], "place": "atlantis"})
+        self.assertEqual(["perseus"], [a["id"] for a in scene["actors"]])
+        self.assertEqual("ancient-courtyard", scene["setting"]["id"], "an unknown place falls back to the hint")
+
+    def test_impacts_keep_their_camera_shake(self):
+        scene = expanded({"pattern": "strike", "who": ["perseus", "athena"], "object": "sword"})
+        self.assertTrue(any(key.get("shake", 0) >= 0.5 for key in scene["camera"]))
+
+    def test_gods_carry_their_items_and_giants_are_big(self):
+        cast = {"thor": {"rig": "large", "item": "hammer"}, "thrym": {"rig": "large", "giant": True}}
+        raw = patterns.expand({"pattern": "strike", "who": ["thor", "thrym"], "id": "s1"}, 5, cast, CATALOG)
+        self.assertEqual("hammer", raw["props"][0]["kind"], "strikes with his own weapon")
+        self.assertEqual(raw["props"][0]["id"], raw["actors"][0]["holding"])
+        self.assertEqual(1.7, raw["actors"][1]["scale"])
+        raw = patterns.expand({"pattern": "establish", "who": ["thor"], "id": "s2"}, 5, cast, CATALOG)
+        self.assertEqual("thor-hammer", raw["actors"][0]["holding"])
+        raw = patterns.expand({"pattern": "embrace", "who": ["thor", "thrym"], "id": "s3"}, 5, cast, CATALOG)
+        self.assertNotIn("holding", raw["actors"][0], "hands are free for a hug")
+
+    def test_winged_characters_fly_their_journeys(self):
+        scene = expanded({"pattern": "journey", "who": ["icarus"], "place": "sky"})
+        self.assertEqual("fly", scene["actors"][0]["pose"])
+
+
+@unittest.skipUnless(INSTALLED, "run npm ci in tools/animator")
+class PatternCheckTests(unittest.TestCase):
+    def test_every_pattern_passes_the_animator_checker(self):
+        scenes = [expanded(beat, sid=f"s{i + 1}", duration=(3.0, 6.0, 9.0)[i % 3]) for i, beat in enumerate(BEATS)]
+        episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": CAST, "scenes": director.apply_rules(scenes)}
+        self.assertEqual([], director.check(episode))
+
+
+if __name__ == "__main__":
+    unittest.main()

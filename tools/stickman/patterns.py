@@ -1,0 +1,478 @@
+"""Director v2 patterns: the model picks a pattern and fills its slots, code choreographs the scene.
+
+A beat is a small dict such as {"pattern": "handover", "who": ["zeus", "pandora"], "object": "jar",
+"place": "ancient-courtyard", "time": "dusk", "mood": "curious"}. `expand` turns it into the raw scene shape the
+model used to write in full (setting, actors, props, timeline, camera), which then goes through the director's
+usual clean-up and checker, so the animator does not change. Each pattern is choreographed once, Icarus-style:
+an entrance, the action, a reaction, and a camera push on the key moment, with timings scaled to the line.
+"""
+
+import re
+
+import gods
+import icons
+
+PATTERNS = {
+    "establish": "a place and who is there; someone looks around or greets (who: 1-2, object optional)",
+    "journey": "someone travels or flies across the place toward somewhere (who: 1, object: where they head, optional)",
+    "discover": "someone finds, opens or uncovers a thing (who: 1, object: the thing)",
+    "handover": "one person gives a thing to another (who: [giver, receiver], object: the thing)",
+    "use": "someone eats, drinks, holds up, wields or works with a thing (who: 1, object: the thing)",
+    "confront": "two people face each other; one warns, orders, argues or accuses (who: [speaker, listener])",
+    "plead": "one person kneels or begs before another (who: [pleader, listened-to])",
+    "transform": "a thing or person changes, by magic or force (who: 1-2, object: what changes, optional)",
+    "strike": "one person hits another, with a weapon or bare hands; the other is knocked back (who: [attacker, target], object: weapon, optional)",
+    "fight": "two people trade blows (who: [first, second], object: the first one's weapon, optional)",
+    "embrace": "two people hug: reunion, love, comfort or forgiveness (who: [one, other])",
+    "chase": "one person runs after another who flees (who: [pursuer, fleeing])",
+    "fall": "someone is struck down, faints, dies or collapses (who: 1)",
+    "eat": "someone eats or drinks (who: 1, object: the food or drink)",
+    "grow": "someone grows huge, or shrinks tiny, by power or magic (who: 1-2, the second watches; mood; size: big or small)",
+    "tower-over": "a giant or huge god looms over a small person (who: [small person, giant])",
+    "react": "close on one person's feeling: fear, joy, grief, shock, doubt (who: 1)",
+    "lesson": "a quiet ending or moral; one person alone with a symbol (who: 1, object: the symbol)",
+    "freeform": "anything else: write the full scene instead (setting, actors, props, timeline, camera)",
+}
+
+EMOTIONS = ("neutral", "happy", "sad", "angry", "shock", "fear", "curious", "determined")
+TIMES = ("dawn", "day", "dusk", "night")
+# Things a person can hold in one hand look right held up; bigger things stand on the ground beside them.
+SMALL = 60
+
+
+def _id(value, fallback):
+    text = re.sub(r"[^a-z0-9-]", "", str(value or "").lower().replace(" ", "-")).strip("-")
+    return text if text and text[0].isalpha() else fallback
+
+
+def _who(beat, cast, count):
+    """The beat's people, in order, limited to the cast; the first cast member when the model named none."""
+    named = beat.get("who")
+    named = [named] if isinstance(named, str) else named if isinstance(named, list) else []
+    people = [n for n in (_id(n, "") for n in named) if n in cast]
+    people = list(dict.fromkeys(people))
+    if not people and cast:
+        people = [next(iter(cast))]
+    return people[:count]
+
+
+def _thing(beat, catalog, key="object", pid="thing"):
+    """A prop for the beat's object: a library kind when it has one, otherwise an icon of the noun."""
+    value = beat.get(key)
+    if isinstance(value, dict):
+        value = value.get("kind") or value.get("icon")
+    if not isinstance(value, str) or not value.strip():
+        return None
+    noun = value.strip().lower()
+    kind = noun.replace(" ", "-")
+    props = catalog["props"]
+    if kind in props and kind != "icon":
+        return {"id": pid, "kind": kind}, props[kind]
+    # Icons must exist in the library: the noun, then its last word, then a neutral symbol.
+    for query in (noun, noun.split()[-1]):
+        if icons.resolve(query):
+            return {"id": pid, "kind": "icon", "icon": query}, None
+    return {"id": pid, "kind": "icon", "icon": "sparkles"}, None
+
+
+def _small(spec):
+    return spec is None or spec.get("height", 100) <= SMALL
+
+
+def _mood(beat, default):
+    mood = beat.get("mood") or beat.get("emotion")
+    return mood if mood in EMOTIONS else default
+
+
+def _setting(beat, catalog, hint):
+    place = beat.get("place") or beat.get("setting")
+    if isinstance(place, dict):
+        place = place.get("id")
+    if place not in catalog["settings"]:
+        place = (hint or {}).get("setting")
+    time = beat.get("time") if beat.get("time") in TIMES else (hint or {}).get("time", "day")
+    return {"id": place, "time": time} if place else {"time": time}
+
+
+def _at(d, share):
+    return round(max(0.2, min(d - 0.2, d * share)), 2)
+
+
+def establish(beat, d, people, thing, mood):
+    a = people[0]
+    actors = [{"id": a, "at": "center-left", "facing": "right"}]
+    timeline = [{"t": 0.3, "do": "emote", "who": a, "emotion": "curious"},
+                {"t": _at(d, 0.45), "do": "think", "who": a}]
+    camera = [{"t": 0, "shot": "establishing"}, {"t": _at(d, 0.65), "shot": "medium", "on": a}]
+    props = []
+    if len(people) > 1:
+        b = people[1]
+        actors.append({"id": b, "at": "right", "facing": a})
+        timeline = [{"t": 0.3, "do": "look-at", "who": a, "target": b},
+                    {"t": _at(d, 0.35), "do": "wave", "who": b},
+                    {"t": _at(d, 0.55), "do": "walk-to", "who": a, "target": b}]
+    elif thing:
+        props.append({**thing[0], "at": "right"})
+        timeline = [{"t": 0.3, "do": "look-at", "who": a, "target": thing[0]["id"]},
+                    {"t": _at(d, 0.4), "do": "walk-to", "who": a, "target": thing[0]["id"]}]
+    timeline.append({"t": _at(d, 0.75), "do": "emote", "who": a, "emotion": mood})
+    return actors, props, timeline, camera
+
+
+def journey(beat, d, people, thing, mood, flying=False):
+    a = people[0]
+    if flying:
+        actors = [{"id": a, "at": {"x": 0.12, "y": 0.4}, "pose": "fly", "facing": "right"}]
+        timeline = [{"t": 0.2, "do": "move", "who": a, "to": {"x": 0.85, "y": 0.35}, "path": "arc",
+                     "duration": round(d * 0.8, 2)}]
+        camera = [{"t": 0, "shot": "wide"}, {"t": _at(d, 0.5), "shot": "medium", "on": a}]
+        props = []
+    else:
+        actors = [{"id": a, "at": "far-left", "facing": "right"}]
+        goal = {**thing[0], "at": "far-right"} if thing else {"id": "way", "kind": "signpost", "at": "far-right"}
+        props = [goal]
+        timeline = [{"t": 0.2, "do": "walk-to", "who": a, "target": goal["id"], "duration": round(d * 0.7, 2)}]
+        camera = [{"t": 0, "shot": "wide", "on": a}, {"t": _at(d, 0.8), "shot": "medium", "on": a}]
+    timeline.append({"t": _at(d, 0.85), "do": "emote", "who": a, "emotion": mood})
+    return actors, props, timeline, camera
+
+
+def discover(beat, d, people, thing, mood):
+    a = people[0]
+    prop, spec = thing or ({"id": "thing", "kind": "chest"}, {"parts": ["lid"], "height": 70})
+    props = [{**prop, "at": "center-right"}]
+    if _small(spec) and prop["kind"] != "icon":
+        props = [{"id": "stand", "kind": "table", "at": "center-right"}, {**prop, "at": "center-right", "on": "stand"}]
+    actors = [{"id": a, "at": "left", "facing": prop["id"]}]
+    timeline = [{"t": 0.3, "do": "walk-to", "who": a, "target": prop["id"]},
+                {"t": _at(d, 0.45), "do": "reach", "who": a, "target": prop["id"]}]
+    if spec and spec.get("parts"):
+        timeline.append({"t": _at(d, 0.55), "do": "open", "who": f"{prop['id']}.{spec['parts'][0]}"})
+    timeline += [{"t": _at(d, 0.58), "do": "effect", "kind": "glow", "from": prop["id"], "amount": 20},
+                 {"t": _at(d, 0.65), "do": "emote", "who": a, "emotion": mood},
+                 {"t": _at(d, 0.7), "do": "lower-arm", "who": a}]
+    camera = [{"t": 0, "shot": "wide"}, {"t": _at(d, 0.5), "shot": "close", "on": prop["id"]},
+              {"t": _at(d, 0.75), "shot": "medium", "on": a}]
+    return actors, props, timeline, camera
+
+
+def handover(beat, d, people, thing, mood):
+    giver = people[0]
+    receiver = people[1] if len(people) > 1 else None
+    prop = (thing or ({"id": "gift", "kind": "icon", "icon": "gift"}, None))[0]
+    props = [{**prop, "at": "left"}]
+    if not receiver:
+        return use(beat, d, people, thing, mood)
+    actors = [{"id": giver, "at": "left", "facing": receiver, "holding": prop["id"]},
+              {"id": receiver, "at": "right", "facing": giver}]
+    timeline = [{"t": 0.3, "do": "walk-to", "who": giver, "target": receiver},
+                {"t": _at(d, 0.5), "do": "give", "who": giver, "to": receiver},
+                {"t": _at(d, 0.65), "do": "look-at", "who": receiver, "target": prop["id"]},
+                {"t": _at(d, 0.72), "do": "emote", "who": receiver, "emotion": mood}]
+    camera = [{"t": 0, "shot": "medium", "on": giver}, {"t": _at(d, 0.55), "shot": "close", "on": receiver}]
+    return actors, props, timeline, camera
+
+
+def use(beat, d, people, thing, mood):
+    a = people[0]
+    prop, spec = thing or ({"id": "thing", "kind": "icon", "icon": "star"}, None)
+    if _small(spec):
+        actors = [{"id": a, "at": "center", "facing": "right", "holding": prop["id"]}]
+        props = [{**prop, "at": "center"}]
+        timeline = [{"t": 0.3, "do": "look-at", "who": a, "target": prop["id"]},
+                    {"t": _at(d, 0.4), "do": "pose", "who": a, "pose": "hold"},
+                    {"t": _at(d, 0.55), "do": "effect", "kind": "sparkle", "from": prop["id"], "amount": 15}]
+    else:
+        actors = [{"id": a, "at": "center-left", "facing": prop["id"]}]
+        props = [{**prop, "at": "center-right"}]
+        timeline = [{"t": 0.3, "do": "walk-to", "who": a, "target": prop["id"]},
+                    {"t": _at(d, 0.45), "do": "push" if prop["kind"] != "icon" else "reach", "who": a,
+                     "target": prop["id"], **({"to": "right"} if prop["kind"] != "icon" else {})}]
+    timeline.append({"t": _at(d, 0.7), "do": "emote", "who": a, "emotion": mood})
+    camera = [{"t": 0, "shot": "medium", "on": a}, {"t": _at(d, 0.5), "shot": "close", "on": a}]
+    return actors, props, timeline, camera
+
+
+def confront(beat, d, people, thing, mood):
+    a = people[0]
+    if len(people) < 2:
+        return react(beat, d, people, thing, mood)
+    b = people[1]
+    actors = [{"id": a, "at": "center-left", "facing": b, "emotion": "determined"},
+              {"id": b, "at": "center-right", "facing": a}]
+    timeline = [{"t": 0.3, "do": "point-at", "who": a, "target": b},
+                {"t": _at(d, 0.3), "do": "talk-to", "who": a, "target": b, "duration": round(d * 0.35, 2)},
+                {"t": _at(d, 0.7), "do": "emote", "who": b, "emotion": mood},
+                {"t": _at(d, 0.78), "do": "recoil" if mood in ("fear", "shock") else "shrug", "who": b}]
+    camera = [{"t": 0, "shot": "medium"}, {"t": _at(d, 0.6), "shot": "close", "on": b}]
+    return actors, [], timeline, camera
+
+
+def plead(beat, d, people, thing, mood):
+    a = people[0]
+    if len(people) < 2:
+        return react(beat, d, people, thing, "sad")
+    b = people[1]
+    actors = [{"id": a, "at": "left", "facing": b}, {"id": b, "at": "center-right", "facing": a}]
+    timeline = [{"t": 0.3, "do": "walk-to", "who": a, "target": b},
+                {"t": _at(d, 0.4), "do": "kneel", "who": a},
+                {"t": _at(d, 0.5), "do": "emote", "who": a, "emotion": "sad"},
+                {"t": _at(d, 0.55), "do": "pray", "who": a},
+                {"t": _at(d, 0.75), "do": "emote", "who": b, "emotion": mood}]
+    camera = [{"t": 0, "shot": "wide"}, {"t": _at(d, 0.45), "shot": "medium", "on": a},
+              {"t": _at(d, 0.75), "shot": "close", "on": b}]
+    return actors, [], timeline, camera
+
+
+def transform(beat, d, people, thing, mood):
+    a = people[0]
+    actors = [{"id": a, "at": "left", "facing": "right"}]
+    if thing:
+        prop = {**thing[0], "at": "center-right"}
+        subject = prop["id"]
+        props = [prop]
+    else:
+        subject, props = a, []
+        actors[0]["at"] = "center"
+    watcher = people[1] if len(people) > 1 and thing is None else None
+    if watcher:
+        actors.append({"id": watcher, "at": "right", "facing": a})
+    timeline = [{"t": 0.3, "do": "look-at", "who": a, "target": subject} if subject != a
+                else {"t": 0.3, "do": "emote", "who": a, "emotion": "fear"},
+                {"t": _at(d, 0.35), "do": "effect", "kind": "sparkle", "from": subject, "amount": 40},
+                {"t": _at(d, 0.4), "do": "shake", "who": subject, "strength": 0.4, "duration": round(d * 0.2, 2)},
+                {"t": _at(d, 0.55), "do": "effect", "kind": "glow", "from": subject, "amount": 25},
+                {"t": _at(d, 0.65), "do": "emote", "who": watcher or a, "emotion": mood}]
+    camera = [{"t": 0, "shot": "medium"}, {"t": _at(d, 0.35), "shot": "close", "on": subject}]
+    return actors, props, timeline, camera
+
+
+def react(beat, d, people, thing, mood):
+    a = people[0]
+    gesture = {"fear": "cower", "shock": "recoil", "sad": "think", "happy": "celebrate", "angry": "shake",
+               "curious": "think", "determined": "nod"}.get(mood, "think")
+    actors = [{"id": a, "at": "center", "facing": "right"}]
+    timeline = [{"t": 0.2, "do": "emote", "who": a, "emotion": mood}]
+    timeline.append({"t": _at(d, 0.4), "do": gesture, "who": a, **({"strength": 0.4} if gesture == "shake" else {})})
+    camera = [{"t": 0, "shot": "medium", "on": a}, {"t": _at(d, 0.35), "shot": "close", "on": a}]
+    return actors, [], timeline, camera
+
+
+def lesson(beat, d, people, thing, mood):
+    a = people[0]
+    symbol = thing[0] if thing else {"id": "thing", "kind": "icon", "icon": "light bulb"}
+    if symbol["kind"] == "icon":
+        symbol = {**symbol, "scale": 1.6, "float": True, "at": {"x": 0.68, "y": 0.35}}
+    else:
+        symbol = {**symbol, "at": "center-right"}
+    actors = [{"id": a, "at": "center-left", "facing": symbol["id"]}]
+    timeline = [{"t": 0.3, "do": "look-at", "who": a, "target": symbol["id"]},
+                {"t": _at(d, 0.4), "do": "effect", "kind": "glow", "from": symbol["id"], "amount": 20},
+                {"t": _at(d, 0.55), "do": "nod", "who": a},
+                {"t": _at(d, 0.7), "do": "emote", "who": a, "emotion": mood}]
+    camera = [{"t": 0, "shot": "wide"}, {"t": _at(d, 0.5), "shot": "medium", "on": a}]
+    return actors, [symbol], timeline, camera
+
+
+def _impact(d, share):
+    """When a strike that starts at `share` of the line lands (its swing comes down about half way through)."""
+    return _at(d, share) + 0.45
+
+
+def strike(beat, d, people, thing, mood):
+    if len(people) < 2:
+        return react(beat, d, people, thing, "angry")
+    a, b = people[:2]
+    props = []
+    actors = [{"id": a, "at": "left", "facing": b, "emotion": "angry"},
+              {"id": b, "at": "center-right", "facing": a}]
+    if thing and _small(thing[1]) or thing and thing[0]["kind"] in ("sword", "spear", "trident", "mace", "hammer"):
+        props.append({**thing[0], "at": "left"})
+        actors[0]["holding"] = thing[0]["id"]
+    hit = _impact(d, 0.35)
+    timeline = [{"t": 0.2, "do": "run-to", "who": a, "target": b, "duration": round(max(0.6, d * 0.25), 2)},
+                {"t": _at(d, 0.35), "do": "strike", "who": a},
+                {"t": round(hit, 2), "do": "stagger", "who": b},
+                {"t": round(hit, 2), "do": "effect", "kind": "sparks", "from": b, "amount": 30},
+                {"t": round(hit + 0.1, 2), "do": "emote", "who": b, "emotion": mood},
+                {"t": _at(d, 0.8), "do": "emote", "who": a, "emotion": "determined"}]
+    camera = [{"t": 0, "shot": "medium", "on": a}, {"t": round(hit - 0.15, 2), "shot": "close", "on": b},
+              {"t": round(hit + 0.05, 2), "shot": "close", "on": b, "shake": 0.7},
+              {"t": round(hit + 0.5, 2), "shot": "medium", "on": b}]
+    return actors, props, [x for x in timeline if x["t"] < d - 0.1], [c for c in camera if c["t"] < d]
+
+
+def fight(beat, d, people, thing, mood):
+    if len(people) < 2:
+        return react(beat, d, people, thing, "angry")
+    a, b = people[:2]
+    props = []
+    actors = [{"id": a, "at": "center-left", "facing": b, "emotion": "angry"},
+              {"id": b, "at": "center-right", "facing": a, "emotion": "angry"}]
+    if thing:
+        props.append({**thing[0], "at": "center-left"})
+        actors[0]["holding"] = thing[0]["id"]
+    first, second = _impact(d, 0.15), _impact(d, 0.5)
+    timeline = [{"t": _at(d, 0.15), "do": "strike", "who": a},
+                {"t": round(first, 2), "do": "stagger", "who": b},
+                {"t": round(first, 2), "do": "effect", "kind": "sparks", "from": b, "amount": 25},
+                {"t": _at(d, 0.5), "do": "strike", "who": b},
+                {"t": round(second, 2), "do": "stagger", "who": a},
+                {"t": round(second, 2), "do": "effect", "kind": "dust", "from": a, "amount": 20},
+                {"t": _at(d, 0.85), "do": "emote", "who": a, "emotion": mood}]
+    camera = [{"t": 0, "shot": "medium"}, {"t": round(first, 2), "shot": "medium", "shake": 0.6},
+              {"t": round(first + 0.4, 2), "shot": "close", "on": a},
+              {"t": round(second, 2), "shot": "close", "on": a, "shake": 0.6}]
+    return actors, props, [x for x in timeline if x["t"] < d - 0.1], [c for c in camera if c["t"] < d]
+
+
+def embrace(beat, d, people, thing, mood):
+    if len(people) < 2:
+        return react(beat, d, people, thing, "happy")
+    a, b = people[:2]
+    actors = [{"id": a, "at": "left", "facing": b}, {"id": b, "at": "center-right", "facing": a}]
+    timeline = [{"t": 0.2, "do": "emote", "who": b, "emotion": mood},
+                {"t": 0.3, "do": "walk-to", "who": a, "target": b},
+                {"t": _at(d, 0.45), "do": "embrace", "who": a, "duration": round(max(1.2, d * 0.45), 2)},
+                {"t": _at(d, 0.47), "do": "embrace", "who": b, "duration": round(max(1.2, d * 0.43), 2)},
+                {"t": _at(d, 0.5), "do": "emote", "who": a, "emotion": mood},
+                {"t": _at(d, 0.6), "do": "effect", "kind": "sparkle", "from": a, "amount": 12}]
+    camera = [{"t": 0, "shot": "medium"}, {"t": _at(d, 0.5), "shot": "close", "on": a}]
+    return actors, [], timeline, camera
+
+
+def chase(beat, d, people, thing, mood):
+    if len(people) < 2:
+        return journey(beat, d, people, thing, "fear")
+    a, b = people[:2]
+    goal = {"id": "goal", "kind": "rock", "at": "far-right"}
+    actors = [{"id": a, "at": "far-left", "facing": "right", "emotion": "angry"},
+              {"id": b, "at": "center-left", "facing": "right", "emotion": "fear"}]
+    timeline = [{"t": 0.1, "do": "run-to", "who": b, "target": "goal", "duration": round(d * 0.75, 2)},
+                {"t": 0.4, "do": "run-to", "who": a, "target": b, "duration": round(d * 0.7, 2)},
+                {"t": _at(d, 0.5), "do": "effect", "kind": "dust", "from": a, "amount": 15},
+                {"t": _at(d, 0.6), "do": "look-at", "who": b, "target": a}]
+    camera = [{"t": 0, "shot": "wide", "on": b}, {"t": _at(d, 0.6), "shot": "medium", "on": b}]
+    return actors, [goal], timeline, camera
+
+
+def fall(beat, d, people, thing, mood):
+    a = people[0]
+    actors = [{"id": a, "at": "center", "facing": "right"}]
+    timeline = [{"t": 0.2, "do": "emote", "who": a, "emotion": "shock"},
+                {"t": _at(d, 0.25), "do": "shake", "who": a, "strength": 0.6},
+                {"t": _at(d, 0.4), "do": "recoil", "who": a},
+                {"t": _at(d, 0.55), "do": "fall-down", "who": a},
+                {"t": _at(d, 0.62), "do": "effect", "kind": "dust", "from": a, "amount": 25}]
+    if len(people) > 1:
+        actors.append({"id": people[1], "at": "right", "facing": a})
+        timeline.append({"t": _at(d, 0.75), "do": "emote", "who": people[1], "emotion": mood})
+    camera = [{"t": 0, "shot": "medium", "on": a}, {"t": _at(d, 0.55), "shot": "wide", "on": a, "shake": 0.3}]
+    return actors, [], timeline, camera
+
+
+def eat(beat, d, people, thing, mood):
+    a = people[0]
+    prop = (thing or ({"id": "food", "kind": "bread"}, None))[0]
+    actors = [{"id": a, "at": "center", "facing": "right", "holding": prop["id"]}]
+    timeline = [{"t": 0.3, "do": "look-at", "who": a, "target": prop["id"]},
+                {"t": _at(d, 0.25), "do": "eat", "who": a, "duration": round(max(1.5, d * 0.5), 2)},
+                {"t": _at(d, 0.8), "do": "emote", "who": a, "emotion": mood}]
+    camera = [{"t": 0, "shot": "medium", "on": a}, {"t": _at(d, 0.4), "shot": "close", "on": a}]
+    return actors, [{**prop, "at": "center"}], timeline, camera
+
+
+def grow(beat, d, people, thing, mood):
+    a = people[0]
+    small = str(beat.get("size", "")).lower() in ("small", "tiny", "shrink")
+    target = 0.4 if small else 2.0
+    actors = [{"id": a, "at": "center-left" if not small else "center", "facing": "right"}]
+    timeline = [{"t": 0.3, "do": "emote", "who": a, "emotion": "determined"},
+                {"t": _at(d, 0.25), "do": "effect", "kind": "glow", "from": a, "amount": 30},
+                {"t": _at(d, 0.3), "do": "scale", "who": a, "scale": target, "duration": round(d * 0.4, 2)},
+                {"t": _at(d, 0.35), "do": "effect", "kind": "sparkle", "from": a, "amount": 40}]
+    if len(people) > 1:
+        actors.append({"id": people[1], "at": "far-right", "facing": a})
+        timeline.append({"t": _at(d, 0.6), "do": "recoil" if not small else "think", "who": people[1]})
+        timeline.append({"t": _at(d, 0.62), "do": "emote", "who": people[1], "emotion": mood})
+    camera = [{"t": 0, "shot": "medium", "on": a},
+              {"t": _at(d, 0.3), "shot": "establishing" if not small else "close", "shake": 0.25 if not small else 0}]
+    return actors, [], timeline, camera
+
+
+def tower_over(beat, d, people, thing, mood):
+    if len(people) < 2:
+        return grow(beat, d, people, thing, mood)
+    small, giant = people[:2]
+    actors = [{"id": small, "at": "left", "facing": giant},
+              {"id": giant, "at": "center-right", "facing": small, "scale": 2.0, "emotion": "angry"}]
+    timeline = [{"t": 0.3, "do": "look-at", "who": small, "target": giant},
+                {"t": _at(d, 0.3), "do": "emote", "who": small, "emotion": mood},
+                {"t": _at(d, 0.45), "do": "point-at", "who": giant, "target": small},
+                {"t": _at(d, 0.5), "do": "shake", "who": giant, "strength": 0.3},
+                {"t": _at(d, 0.7), "do": "recoil", "who": small}]
+    camera = [{"t": 0, "shot": "establishing"}, {"t": _at(d, 0.5), "shot": "establishing", "shake": 0.3}]
+    return actors, [], timeline, camera
+
+
+CHOREOGRAPHY = {"establish": establish, "journey": journey, "discover": discover, "handover": handover,
+                "use": use, "confront": confront, "plead": plead, "transform": transform, "react": react,
+                "lesson": lesson, "strike": strike, "fight": fight, "embrace": embrace, "chase": chase,
+                "fall": fall, "eat": eat, "grow": grow, "tower-over": tower_over}
+DEFAULT_MOOD = {"establish": "neutral", "journey": "determined", "discover": "shock", "handover": "curious",
+                "use": "happy", "confront": "fear", "plead": "neutral", "transform": "shock", "react": "shock",
+                "lesson": "neutral", "strike": "fear", "fight": "determined", "embrace": "happy", "chase": "fear",
+                "fall": "shock", "eat": "happy", "grow": "shock", "tower-over": "fear"}
+TRANSITION = {"journey": "whip", "lesson": "fade-black", "react": "cut", "establish": "dissolve", "strike": "cut",
+              "fight": "whip", "chase": "whip", "embrace": "dissolve"}
+
+
+# Patterns where a figure can stand with their signature item in hand (not while giving, eating, hugging or running).
+HOLDING = {"establish", "journey", "confront", "react", "lesson", "tower-over", "grow", "transform", "plead"}
+
+
+def _signatures(name, actors, props, cast, catalog):
+    """Giants are drawn big, and gods and heroes carry their signature item when their hands are free."""
+    kinds = {p["kind"] for p in props}
+    for actor in actors:
+        look = cast.get(actor["id"], {})
+        if look.get("giant") and "scale" not in actor:
+            actor["scale"] = gods.GIANT_SCALE
+        item = look.get("item")
+        if (name in HOLDING and item in catalog["props"] and item not in kinds and not actor.get("holding")
+                and actor.get("pose") != "fly"):
+            pid = f"{actor['id']}-{item}"
+            props.append({"id": pid, "kind": item, "at": actor["at"]})
+            actor["holding"] = pid
+            kinds.add(item)
+
+
+def is_pattern(raw):
+    return isinstance(raw, dict) and raw.get("pattern") in CHOREOGRAPHY
+
+
+def expand(raw, duration, cast, catalog, hint=None):
+    """The raw scene for a pattern beat, ready for director.normalise; None for freeform or unknown patterns."""
+    if not is_pattern(raw):
+        return None
+    name = raw["pattern"]
+    people = _who(raw, cast, 2)
+    if not people:
+        return None
+    thing = _thing(raw, catalog)
+    if thing is None and name in ("strike", "fight") and cast.get(people[0], {}).get("item"):
+        thing = _thing({"object": cast[people[0]]["item"]}, catalog)  # Thor strikes with his hammer
+    mood = _mood(raw, DEFAULT_MOOD[name])
+    d = float(duration)
+    if name == "journey":
+        flying = "wings" in cast.get(people[0], {}).get("attachments", []) or raw.get("flying") is True
+        actors, props, timeline, camera = journey(raw, d, people, thing, mood, flying=flying)
+    else:
+        actors, props, timeline, camera = CHOREOGRAPHY[name](raw, d, people, thing, mood)
+    _signatures(name, actors, props, cast, catalog)
+    scene = {"id": raw.get("id"), "setting": _setting(raw, catalog, hint), "actors": actors, "props": props,
+             "timeline": sorted(timeline, key=lambda a: a["t"]), "camera": camera,
+             "transition_in": raw.get("transition_in") or TRANSITION.get(name, "cut")}
+    if raw.get("speaker") in cast and any(a["id"] == raw["speaker"] for a in actors):
+        scene["speaker"] = raw["speaker"]
+    return scene

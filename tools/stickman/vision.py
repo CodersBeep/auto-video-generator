@@ -32,7 +32,8 @@ import remotion_render
 
 DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 PASS_SCORE = 6
-ROUNDS = 2
+# One restage round: a second rarely helped and the judge varies by about two points on unchanged scenes.
+ROUNDS = 1
 STILLS_AT = (0.2, 0.55, 0.9)  # fractions of each scene: setup, key moment, end state
 PARALLEL_REQUESTS = 3
 CHECKS = ("shows_line", "place_fits", "nothing_odd", "people_clear")
@@ -170,7 +171,7 @@ def critique(verdict):
             + (f" because {'; '.join(reasons)}" if reasons else "") + f". {verdict.get('fix', '')}").strip()
 
 
-def stills(episode, folder):
+def stills(episode, folder, only=None):
     """Three small stills per staged scene: {scene id: [jpeg paths]}. Graphic scenes are left out."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -184,6 +185,8 @@ def stills(episode, folder):
     wanted = {}
     for scene in prepared["scenes"]:
         if scene.get("graphic") or not scene.get("actors") and not scene.get("props"):
+            continue
+        if only is not None and scene["id"] not in only:
             continue
         wanted[scene["id"]] = [f"{scene['id']}@{round(scene['duration'] * at, 2)}" for at in STILLS_AT]
     if not wanted:
@@ -205,16 +208,29 @@ def stills(episode, folder):
     return shots
 
 
-def review(episode, vision, folder):
-    """Verdicts for every staged scene: {scene id: verdict}. Scenes the model could not judge are left out."""
-    shots = stills(episode, folder)
-    narration = {scene["id"]: scene.get("narration", "") for scene in episode["scenes"]}
+def review(episode, vision, folder, only=None, expect=None):
+    """Verdicts for staged scenes (all, or those in `only`): {scene id: verdict}. Unjudged scenes are left out.
+
+    `expect` maps scene ids to the picture the director planned, so the judge checks against a concrete target.
+    """
+    shots = stills(episode, folder, only)
+    expect = expect or {}
+    narration = {scene["id"]: scene.get("narration", "") + (f'" It should show: "{expect[scene["id"]]}'
+                                                            if expect.get(scene["id"]) else "")
+                 for scene in episode["scenes"]}
     with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
         verdicts = dict(zip(shots, pool.map(lambda sid: judge(vision, shots[sid], narration[sid]), shots)))
     return {sid: verdict for sid, verdict in verdicts.items() if verdict}
 
 
-def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None):
+def _judge_only(judge_scenes, episode, round_, only):
+    try:
+        return judge_scenes(episode, round_, only)
+    except TypeError:  # a judge that takes no `only` (tests) judges everything
+        return judge_scenes(episode, round_)
+
+
+def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None, expect=None):
     """Restage scenes the reviewer scores under PASS_SCORE, keeping each scene's best version.
 
     `restage(problems)` takes {scene id: [problem]} and restages those scenes in the episode in place (the
@@ -223,12 +239,17 @@ def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None):
     vision = vision or settings()
     if not vision and not judge_scenes:
         return episode, []
-    log, best = [], {}
+    log, best, verdicts, restaged = [], {}, {}, None
     with tempfile.TemporaryDirectory(prefix="vision-") as folder:
-        judge_scenes = judge_scenes or (lambda ep, n: review(ep, vision, Path(folder) / f"round-{n}"))
+        judge_scenes = judge_scenes or (lambda ep, n, only=None: review(ep, vision, Path(folder) / f"round-{n}",
+                                                                        only, expect))
         for round_ in range(rounds + 1):
             try:
-                verdicts = judge_scenes(episode, round_)
+                # After the first round only restaged scenes are judged again; the rest keep their verdict, so
+                # judge noise on unchanged scenes neither triggers restages nor moves the scores.
+                fresh = judge_scenes(episode, round_) if restaged is None else \
+                    _judge_only(judge_scenes, episode, round_, restaged)
+                verdicts = {**verdicts, **fresh}
             except Exception as error:  # noqa: BLE001 - the check is optional; it must never cost the video
                 print(f"Vision check stopped ({type(error).__name__}: {error}); keeping the best scenes so far",
                       flush=True)
@@ -248,6 +269,7 @@ def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None):
             if not weak or round_ == rounds:
                 break
             restage(weak)
+            restaged = set(weak)
     # A restage that came out worse is undone: every scene ends as its best-scoring version.
     index = {scene["id"]: i for i, scene in enumerate(episode["scenes"])}
     for sid, (_, scene) in best.items():

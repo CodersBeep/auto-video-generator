@@ -345,8 +345,10 @@ def review_explainer(settings, topic, beats, finished=True, pack=None):
 def repair_beats(settings, topic, beats, rejection, pack, finished):
     """Rewrite only the beats the editor flagged, keeping their shots. Raises ValueError if the rewrite is unusable."""
     flagged = list(rejection.beats)
+    hypothetical = ("narrating what happens instead; never use 'imagine' or 'suppose'" if pack.format == "story"
+                    else "or a hypothetical example introduced with 'imagine' or 'suppose'")
     rules = ["Remove or soften any statistic, figure or factual claim the topic does not support. Prefer a qualitative "
-             "statement, a mechanism, or a hypothetical example introduced with 'imagine' or 'suppose'.",
+             f"statement, a mechanism, {hypothetical}.",
              "Keep each rewritten beat to 3-19 spoken words and its place in the explanation. Do not repeat other beats."]
     if 1 in flagged and pack.hook_question:
         rules.append("Beat 1 must remain a question that the last beat answers.")
@@ -391,13 +393,21 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
     return repaired
 
 
-def reviewed(settings, topic, beats, finished, pack, repairs=1):
-    """Review the script; on a rejection that names beats, rewrite those beats and review again."""
+def reviewed(settings, topic, beats, finished, pack, repairs=1, rewrite_ok=False):
+    """Review the script; on a rejection that names beats, rewrite those beats and review again.
+
+    With `rewrite_ok` (the caller can still write the batch again), an objection to half the lines or more is
+    raised instead of patched: patching that many lines keeps a script the editor found broadly wrong.
+    """
     for attempt in range(repairs + 1):
         try:
             review_explainer(settings, topic, beats, finished, pack)
             return beats
         except ReviewRejected as rejection:
+            if ANIMATOR_ENGINE and rewrite_ok and attempt == 0 and len(rejection.beats) * 2 >= len(beats):
+                print(f"Rewriting the batch: the editor objects to {len(rejection.beats)} of {len(beats)} lines "
+                      f"({rejection.reason})", flush=True)
+                raise
             if ANIMATOR_ENGINE and (attempt == repairs or not rejection.beats):
                 print(f"Keeping the script after {repairs} repair round(s); the editor still objects: "
                       f"{rejection.reason}", flush=True)
@@ -532,9 +542,9 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                     check_copy([line for _, line in candidate], hook=pack.hook_question,
                                ending=pack.answer_ending and finished, pack=pack)
                     try:
-                        candidate = reviewed(settings, topic, candidate, finished, pack)
-                    except ValueError:
-                        prompt += "\nRevise this rejected batch: " + json.dumps(chapter)
+                        candidate = reviewed(settings, topic, candidate, finished, pack, rewrite_ok=attempt < 2)
+                    except ValueError as error:
+                        prompt += f"\nRevise this rejected batch ({error}): " + json.dumps(chapter)
                         raise
                 if not outline:
                     proposed = result.get("outline")

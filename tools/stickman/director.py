@@ -8,6 +8,10 @@ The script planner (ai_episode.py) writes the narration. The director turns it i
 3. Clean-up in code: unknown props become library icons, malformed or dangling actions are dropped, times
    are kept inside the scene, and staging rules are applied (something on screen, movement in every scene,
    varied shot sizes, held props and opened lids carried into the next scene).
+Director v2 (DIRECTOR_PATTERNS, on by default) adds a world plan before staging, one call that gives every line
+a place and a concrete picture, and lets staging answer with a pattern and its slots (patterns.py) instead of a
+full scene; code then choreographs the scene. Lines no pattern fits are still written in full ("freeform").
+
 4. Repair: the animator's checker lists problems in plain words; those scenes are staged again with the
    problems attached, then anything still wrong is removed so the episode always renders.
 """
@@ -19,7 +23,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
+import os
+
+import gods
 import packs
+import patterns
 from ai_episode import OutputLimitError, complete, director_settings
 import remotion_render
 
@@ -29,6 +37,8 @@ SLOTS = ("far-left", "left", "center-left", "center", "center-right", "right", "
 SLOT_X = dict(zip(SLOTS, (120 / 1280, 300 / 1280, 470 / 1280, 0.5, 810 / 1280, 980 / 1280, 1160 / 1280)))
 SHOTS = ("establishing", "wide", "medium", "close", "insert")
 SCENES_PER_REQUEST = 4
+# Director v2: world plan plus patterns. DIRECTOR_PATTERNS=0 stages every scene in full, as v1 did.
+USE_PATTERNS = os.environ.get("DIRECTOR_PATTERNS", "1") != "0"
 PARALLEL_REQUESTS = 3  # staging batches in flight at once; kept low for free-tier rate limits
 WORDS_PER_SECOND = 2.5
 
@@ -46,7 +56,7 @@ ACTIONS = {
     "climb": {"who": "actor", "target": "prop"},
     "emote": {"who": "actor", "emotion": "emotion"},
     **{name: {"who": "actor"} for name in ("shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray",
-                                          "recoil", "kneel", "stand-up", "cower", "fall-down", "sleep", "wake",
+                                          "recoil", "strike", "stagger", "embrace", "eat", "kneel", "stand-up", "cower", "fall-down", "sleep", "wake",
                                           "lower-arm", "drop", "shed")},
     "sit": {"who": "actor"},
     "put-down": {"who": "actor"},
@@ -70,7 +80,7 @@ ACTIONS = {
 GUIDE = """Actions, each {"t": seconds from the scene start, "do": name, ...}; add "duration" to slow one down:
   walk-to / run-to {who, target}   climb {who, target: prop}   move {who, to: place or id, path: line|arc|fall|drift|bounce}
   reach / point-at / look-at / talk-to {who, target}   lower-arm {who}   emote {who, emotion}
-  gestures {who}: shrug wave nod bow celebrate jump think pray recoil
+  gestures {who}: shrug wave nod bow celebrate jump think pray recoil strike stagger embrace eat
   kneel / stand-up / cower / fall-down / sleep / wake {who}   sit {who, on: prop (optional)}
   pick-up / carry {who, target: prop}   give {who, to: actor}   put-down {who, on: prop (optional)}   drop {who}
   throw {who, to: place}   push {who, target: prop, to: place}   open / close {who: "prop.part"}
@@ -137,8 +147,11 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         "such as clay, jade, deep, honey, white, red, blue, green, purple, gold, saffron, olive, teal, grey), hair "
         f"({', '.join(rig['hair'])}), hair_colour (black, brown, blonde, ginger, grey or night), headwear "
         f"({', '.join(rig['headwear'])}), beard (true or false), glasses (true or false), skin "
-        f"({', '.join(rig['skins'])}) and attachments ([] or [\"wings\"], only for a character the narration says has "
-        "wings or flies). Dress characters for their period and "
+        f"({', '.join(rig['skins'])}), head ({', '.join(rig.get('heads', ['human']))}) and attachments ([], [\"wings\"] only "
+        "for a character the narration says has wings or flies, or [\"tail\"]). Draw gods as their myths do: Ganesha "
+        "has head elephant; Hanuman has head monkey and a tail; Krishna, Vishnu, Rama and Shiva have skin blue; Hindu "
+        "gods and kings wear the mukut, Krishna the peacock-crown; Medusa has headwear snakes; Norse gods such as Thor "
+        "and Odin wear the winged-helmet. Everyone else has head human. Dress characters for their period and "
         "role. Give characters different colours so they are easy to tell apart. Cast the people the narration "
         "is about. When the narration explains an idea rather than telling a story, cast one or two presenters "
         f"named {' and '.join(presenters) or 'sam and jo'} who demonstrate it, plus any people it mentions.")
@@ -151,11 +164,18 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 6:
             cast[name] = clean_look(look, rig)
     # Wings change how a character moves (winged characters fly), so they need a reason in the script itself.
-    flying = re.search(r"\bwing|\bfl(y|ies|ying|ew|ight)\b|feather|\bangel|\bbird",
-                       " ".join([topic or "", title or "", *lines]), re.I)
-    for look in cast.values():
-        if not flying:
+    # When a winged thing carries them (Perseus's sandals, Pegasus), flight alone is no reason to grow wings.
+    full = " ".join([topic or "", title or "", *lines])
+    item = r"winged (sandals?|shoes?|boots?|horse|helmet|cap|chariot)|\bpegasus"
+    text = re.sub(item, "", full, flags=re.I)
+    flying = re.search(r"\bwing|feather|\bangel|\bbird", text, re.I) or (
+        not re.search(item, full, re.I) and re.search(r"\bfl(y|ies|ying|ew|ight)\b", text, re.I))
+    for name, look in cast.items():
+        if not flying and look.get("attachments") == ["wings"]:
             look.pop("attachments", None)
+        myth_safety(name, look)
+        cast[name] = gods.apply(name, look, rig)
+    gods.plot_items(cast, [topic or "", title or "", *lines])
     if not cast:
         cast = {"sam": clean_look({"rig": "man", "outfit": "casual", "colour": "jade"}, rig),
                 "jo": clean_look({"rig": "woman", "outfit": "jacket", "colour": "clay", "hair": "ponytail"}, rig)}
@@ -176,9 +196,93 @@ def clean_look(look, rig):
     for field in ("beard", "glasses"):
         if isinstance(look.get(field), bool):
             out[field] = look[field]
-    if look.get("attachments") == ["wings"]:
-        out["attachments"] = ["wings"]
+    if look.get("head") in rig.get("heads", []):
+        out["head"] = look["head"]
+    if look.get("attachments") in (["wings"], ["tail"]):
+        out["attachments"] = list(look["attachments"])
     return out
+
+
+# Looks from myth that change who a character is, kept only on the figure the character id names. The model sometimes
+# spreads them (Parvati with an elephant head, every god blue), and those read as mistakes on screen.
+MYTH_LOOKS = {
+    ("head", "elephant"): r"ganesh|ganapati|vinayak|gajanan",
+    ("head", "monkey"): r"hanuman|sugriva|vali|bali|angada|vanara|monkey",
+    ("skin", "blue"): r"krishna|vishnu|rama\b|^ram$|shiva|narayan|balaram",
+    ("headwear", "snakes"): r"medusa|gorgon",
+}
+
+
+def myth_safety(name, look):
+    for (field, value), names in MYTH_LOOKS.items():
+        if look.get(field) == value and not re.search(names, name, re.I):
+            look.pop(field)
+    # A tail belongs to a monkey-headed figure only.
+    if look.get("attachments") == ["tail"] and look.get("head") != "monkey":
+        look.pop("attachments")
+    if look.get("head") == "monkey" and not look.get("attachments"):
+        look["attachments"] = ["tail"]
+    return look
+
+
+# --- World plan (director v2) ------------------------------------------------------------------------------
+
+TIMES = ("dawn", "day", "dusk", "night")
+
+
+def plan_world(settings, topic, rows, cast, era, catalog):
+    """Where each line happens and what the viewer sees: {scene id: {"setting", "time", "picture"}}.
+
+    One call for the whole script, so places follow the story (stay while it stays, change when it moves) and each
+    line gets a concrete picture that staging acts out and the vision check judges against.
+    """
+    places = {name: spec["description"] for name, spec in catalog["settings"].items()
+              if era in spec["eras"] and name != "plain"}
+    system = (
+        "You plan the pictures of an animated story video. For each narration line, choose where it happens and "
+        "describe the one picture a viewer should see while it is spoken, then pick the pattern that stages it. "
+        "Return JSON {\"lines\": [{\"id\", \"place\", \"time\", \"picture\", \"pattern\", \"who\", \"object\", "
+        "\"mood\"}]} with every line, in order.\n"
+        "- place: one of the settings below, the best fit for where the story is. Keep the same place while the "
+        "story stays there and change it when the story moves. Match the culture: Indian stories in Indian places, "
+        "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
+        "audiences happen indoors (a hall or palace), journeys and battles outdoors.\n"
+        "- time: dawn, day, dusk or night, to suit the moment and stay continuous.\n"
+        "- picture: one plain sentence, under 25 words, naming who is on screen (by cast id) doing what, with "
+        "what. Show the action itself, not people standing near it. A line about an idea gets a person acting it "
+        "out or a symbol.\n"
+        + ("- pattern: the one below that best stages the picture; \"freeform\" only when none fits (a crowd, "
+           "something unusual). who: cast ids, main person first, as the pattern asks. object: a prop kind from the "
+           "list or a plain noun (optional). mood: " + ", ".join(patterns.EMOTIONS) + ". For grow, add \"size\": "
+           "big or small.\nPatterns:\n" + "\n".join(f"  {k}: {v}" for k, v in patterns.PATTERNS.items()) + "\n"
+           f"Props: {json.dumps(sorted(k for k, v in catalog['props'].items() if era in v['eras'] and k != 'icon'))}\n"
+           if USE_PATTERNS else "")
+        + f"Cast: {json.dumps(list(cast))}\nSettings: {json.dumps(places)}")
+    lines = [{"id": row[0], "narration": row[1]} for row in rows if not row[4]]
+    if not lines:
+        return {}
+    try:
+        result = ask(settings, system, json.dumps({"topic": topic, "lines": lines}), 220 * len(lines) + 800)
+    except (ValueError, KeyError, TypeError, URLError, TimeoutError, OSError) as error:
+        print(f"World plan failed ({type(error).__name__}: {error}); staging without it", flush=True)
+        return {}
+    plan = {}
+    for item in result.get("lines", []) if isinstance(result, dict) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            continue
+        entry = {}
+        if item.get("place") in places:
+            entry["setting"] = item["place"]
+        if item.get("time") in TIMES:
+            entry["time"] = item["time"]
+        if isinstance(item.get("picture"), str) and item["picture"].strip():
+            entry["picture"] = item["picture"].strip()[:240]
+        if patterns.is_pattern(item):
+            # The line's staging, chosen with the whole story in view; code choreographs it without a staging call.
+            entry["beat"] = {k: item[k] for k in ("pattern", "who", "object", "mood", "size", "speaker") if k in item}
+        if entry:
+            plan[item["id"]] = entry
+    return plan
 
 
 # --- Staging --------------------------------------------------------------------------------------------------
@@ -210,13 +314,36 @@ def stage_prompt(catalog, era, cast):
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
         "cut otherwise.\n"
         "- Set \"speaker\" to a character's id only when the line is that character's own words.\n"
+        "- A line's hint may give its setting, time and \"picture\": stage exactly that picture there.\n"
+        + (pattern_rules() if USE_PATTERNS else "") +
         f"Cast (use only these ids for actors): {json.dumps(cast)}\n"
         f"Settings: {json.dumps(places)}\n"
         f"Props: {json.dumps(props)}\n"
         f"Poses: {', '.join(catalog['poses'])}. Emotions: {', '.join(catalog['emotions'])}. "
         f"Effects: {', '.join(catalog['effects'])}.\n"
         f"{GUIDE}\n"
-        f"Example scene: {json.dumps(EXAMPLE)}")
+        + (f"Example freeform scene (only when no pattern fits): {json.dumps(EXAMPLE)}\n"
+           f"Example pattern scenes (the usual answer): {json.dumps(PATTERN_EXAMPLES)}\n"
+           "Answer most lines with pattern scenes like these; they are short, so keep them short."
+           if USE_PATTERNS else f"Example scene: {json.dumps(EXAMPLE)}"))
+
+
+PATTERN_EXAMPLES = [
+    {"id": "s2", "pattern": "handover", "who": ["hermes", "pandora"], "object": "jar", "place": "ancient-courtyard",
+     "time": "dusk", "mood": "curious"},
+    {"id": "s3", "pattern": "discover", "who": ["pandora"], "object": "jar", "place": "ancient-courtyard",
+     "time": "night", "mood": "shock"},
+]
+
+
+def pattern_rules():
+    listed = "\n".join(f"  {name}: {text}" for name, text in patterns.PATTERNS.items())
+    return (
+        "- IMPORTANT: answer each line with a short pattern scene when one fits; code then choreographs it. A pattern scene is "
+        "{\"id\", \"pattern\", \"who\": [cast ids, main person first], \"object\": a prop kind from the list or a "
+        "plain noun, \"place\": setting id, \"time\", \"mood\": emotion, \"speaker\" (optional)}. Write a full "
+        "scene, with \"pattern\": \"freeform\", only when no pattern fits. When fixing problems, switch pattern or "
+        "go freeform if the old choice caused them.\nPatterns:\n" + listed + "\n")
 
 
 def describe(scene):
@@ -235,6 +362,13 @@ def safe_normalise(raw, row, cast, era, catalog):
     whole video.
     """
     try:
+        sid, _, duration, hint = row
+        if USE_PATTERNS and patterns.is_pattern(raw):
+            raw = patterns.expand({**raw, "id": sid}, duration, cast, catalog, hint) or raw
+        if USE_PATTERNS and hint.get("planned") and hint.get("setting") and isinstance(raw, dict):
+            # The world plan (or the script) chose this line's place; a freeform scene may not move it elsewhere.
+            setting = raw.get("setting") if isinstance(raw.get("setting"), dict) else {}
+            raw["setting"] = {**setting, "id": hint["setting"]}
         return normalise(raw, *row, cast, era, catalog)
     except Exception as error:  # noqa: BLE001 - model output is untrusted; any shape may arrive
         print(f"Could not clean up scene {row[0]} ({type(error).__name__}: {error}); keeping the earlier version",
@@ -289,7 +423,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                                                                                          "sea-from-above"))
     scene = {"id": sid, "narration": narration, "duration": duration,
              "setting": {"id": place_id,
-                         "time": setting.get("time") if setting.get("time") in ("dawn", "day", "dusk", "night") else "day",
+                         "time": setting.get("time") if setting.get("time") in TIMES else hint.get("time", "day"),
                          "weather": setting.get("weather") if setting.get("weather") in ("calm", "wind", "rain") else "calm"}}
 
     props, kinds = [], catalog["props"]
@@ -408,6 +542,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             key = {"t": round(min(max(0.0, float(item["t"])), duration), 2), "shot": item["shot"]}
             if points_at("thing", item.get("on")) or ident(item.get("on")) in things:
                 key["on"] = item["on"] if "." in str(item["on"]) else ident(item["on"])
+            if isinstance(item.get("shake"), (int, float)) and item["shake"] > 0:
+                key["shake"] = round(min(1.0, float(item["shake"])), 2)  # impacts and quakes jolt the frame
             camera.append(key)
     camera.sort(key=lambda k: k["t"])
     if not camera or camera[0]["t"] > 0:
@@ -694,7 +830,9 @@ def plan_lines(beats, pack):
         if beat.get("icon"):
             hint["icon"] = beat["icon"]
         graphic = None
-        if setup.get("graphic") and beat.get("data"):
+        # Stories are told in pictures of their people: a card the planner still wrote is staged as a scene.
+        story = pack is not None and getattr(pack, "format", None) == "story"
+        if setup.get("graphic") and beat.get("data") and not story:
             graphic = {"type": setup["graphic"], "data": beat["data"], "heading": (beat.get("label") or "")[:40]}
         rows.append((sid, narration, estimate_duration(narration), hint, graphic))
     return rows
@@ -717,12 +855,23 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         presenters = [name.lower() for name in (pack.cast_names if pack else ())]
         era, cast = cast_for(settings, topic, title, lines, presenters, catalog)
         print(f"Cast the {era} episode: {', '.join(cast)}", flush=True)
+    if USE_PATTERNS:
+        world = saved.get("world") or plan_world(settings, topic, rows, cast, era, catalog)
+        if world:
+            print(f"Planned {len(world)} pictures across {len({w.get('setting') for w in world.values()})} places",
+                  flush=True)
+        # The plan wins: it picks from the whole library with the story in view, while the script's setting is a
+        # coarse tag ("ancient" for every myth, which maps to the Greek courtyard). The tag stays as a fallback.
+        rows = [(sid, text, duration, {**hint, **world.get(sid, {}), "planned": sid in world}, graphic)
+                for sid, text, duration, hint, graphic in rows]
+    else:
+        world = {}
     system = stage_prompt(catalog, era, cast)
     scenes = list(saved.get("scenes", []))
 
     def persist():
         if checkpoint:
-            checkpoint({"era": era, "cast": cast, "scenes": scenes})
+            checkpoint({"era": era, "cast": cast, "world": world, "scenes": scenes})
 
     persist()
     script = [f"{row[0]}: {row[1]}" for row in rows]
@@ -731,8 +880,18 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     earlier = [describe(s) for s in scenes]
 
     def stage_batch(batch):
-        to_stage = [(sid, text, duration, hint) for sid, text, duration, hint, graphic in batch if not graphic]
         staged = {}
+        for sid, text, duration, hint, graphic in batch:
+            if not graphic and hint.get("beat"):
+                beat = {**hint["beat"], "place": hint.get("setting"), "time": hint.get("time")}
+                scene = safe_normalise(beat, (sid, text, duration, hint), cast, era, catalog)
+                if scene:
+                    staged[sid] = scene
+        to_stage = [(sid, text, duration, hint) for sid, text, duration, hint, graphic in batch
+                    if not graphic and sid not in staged]
+        if staged:
+            done = [f"{row[0]} ({row[3]['beat']['pattern']})" for row in batch if row[0] in staged]
+            print(f"Choreographed {', '.join(done)}", flush=True)
         if to_stage:
             try:
                 raw = stage(settings, system, topic, to_stage, earlier, script=script)
@@ -741,6 +900,10 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                 raw = stage(settings, system, topic, to_stage, earlier, script=script)
             staged = {row[0]: scene for row, r in zip(to_stage, raw)
                       for scene in [safe_normalise(r, row, cast, era, catalog)] if scene}
+            used = [r.get("pattern") for r in raw if isinstance(r, dict) and patterns.is_pattern(r)]
+            if USE_PATTERNS:
+                print(f"Patterns for {to_stage[0][0]}-{to_stage[-1][0]}: {', '.join(used) or 'none'}"
+                      f" ({len(to_stage) - len(used)} freeform)", flush=True)
         print(f"Staged scenes {batch[0][0]}-{batch[-1][0]}", flush=True)
         def fallback(sid, text, duration, hint, graphic):
             # A graphic line keeps its chart; any other line the model left out (or wrote in an unusable shape)
@@ -799,7 +962,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             # after it removes whatever is left.
             print(f"Restaged scenes still have problems: {error}", flush=True)
 
-    episode, log = vision.improve(episode, restage_for_vision)
+    pictures = {sid: entry["picture"] for sid, entry in world.items() if entry.get("picture")}
+    episode, log = vision.improve(episode, restage_for_vision, expect=pictures)
     if vision_log is not None:
         vision_log.extend(log)
     if log:
