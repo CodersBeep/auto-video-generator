@@ -137,7 +137,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         "such as clay, jade, deep, honey, white, red, blue, green, purple, gold, saffron, olive, teal, grey), hair "
         f"({', '.join(rig['hair'])}), hair_colour (black, brown, blonde, ginger, grey or night), headwear "
         f"({', '.join(rig['headwear'])}), beard (true or false), glasses (true or false), skin "
-        f"({', '.join(rig['skins'])}) and attachments ([] or [\"wings\"]). Dress characters for their period and "
+        f"({', '.join(rig['skins'])}) and attachments ([] or [\"wings\"], only for a character the narration says has "
+        "wings or flies). Dress characters for their period and "
         "role. Give characters different colours so they are easy to tell apart. Cast the people the narration "
         "is about. When the narration explains an idea rather than telling a story, cast one or two presenters "
         f"named {' and '.join(presenters) or 'sam and jo'} who demonstrate it, plus any people it mentions.")
@@ -149,6 +150,12 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         name = re.sub(r"[^a-z0-9-]", "", str(key).lower().replace(" ", "-"))
         if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 6:
             cast[name] = clean_look(look, rig)
+    # Wings change how a character moves (winged characters fly), so they need a reason in the script itself.
+    flying = re.search(r"\bwing|\bfl(y|ies|ying|ew|ight)\b|feather|\bangel|\bbird",
+                       " ".join([topic or "", title or "", *lines]), re.I)
+    for look in cast.values():
+        if not flying:
+            look.pop("attachments", None)
     if not cast:
         cast = {"sam": clean_look({"rig": "man", "outfit": "casual", "colour": "jade"}, rig),
                 "jo": clean_look({"rig": "woman", "outfit": "jacket", "colour": "clay", "hair": "ponytail"}, rig)}
@@ -196,7 +203,8 @@ def stage_prompt(catalog, era, cast):
         "props on a table, pedestal or chest with \"on\"; never put two characters, or a character and a prop, in the "
         "same spot.\n"
         "- Show abstract things (troubles, ideas, magic, hope) with effects such as smoke, sparks, glow or sparkle, or a "
-        "large icon (scale 1.5 or more), never with tiny props.\n"
+        "large icon (scale 1.5 or more) with \"float\": true so it hangs in the air as a symbol, never with tiny "
+        "props. An icon for a real thing (a camel, a car) stands on the ground: leave float out.\n"
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
@@ -279,6 +287,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if kind == "icon" or kind not in kinds:
             # Anything the library has no drawing for becomes the closest icon.
             prop.update(kind="icon", icon=str(item.get("icon") or kind or prop["id"]).replace("-", " ")[:40])
+            if item.get("float") is True:
+                prop["float"] = True
         else:
             prop["kind"] = kind
         if isinstance(item.get("scale"), (int, float)):
@@ -422,7 +432,7 @@ def tidy(scene, cast, catalog):
     for action in timeline:
         if action["do"] == "show":
             thing = actors.get(action["who"]) or props.get(action["who"])
-            earlier = [a for a in timeline if a["who"] == action["who"] and a["t"] < action["t"] and a["do"] == "hide"]
+            earlier = [a for a in timeline if a.get("who") == action["who"] and a["t"] < action["t"] and a["do"] == "hide"]
             if thing and not earlier and action["t"] > 0.05:
                 thing["hidden"] = True
 
@@ -434,7 +444,7 @@ def tidy(scene, cast, catalog):
         if action["do"] not in ("give", "put-down", "drop", "throw"):
             continue
         actor = actors[action["who"]]
-        gets_it = any(a["do"] in ("pick-up", "carry") and a["who"] == actor["id"] and a["t"] <= action["t"] for a in timeline) or \
+        gets_it = any(a["do"] in ("pick-up", "carry") and a.get("who") == actor["id"] and a["t"] <= action["t"] for a in timeline) or \
             any(a["do"] == "give" and a.get("to") == actor["id"] and a["t"] < action["t"] for a in timeline)
         if actor.get("holding") or gets_it:
             continue
@@ -474,6 +484,20 @@ def tidy(scene, cast, catalog):
         if key["shot"] in ("medium", "close", "insert") and "on" not in key and busy:
             key["on"] = busy[0]
 
+    # The camera cannot centre a medium or close shot on someone at the very edge of the set without running
+    # past the painted backdrop, so a framed character who is still standing there steps one slot inward.
+    inward = {"far-left": "left", "far-right": "right"}
+    used = {thing["at"] for thing in [*actors.values(), *(p for p in props.values() if not p.get("on"))]
+            if isinstance(thing.get("at"), str)}
+    for key in scene["camera"]:
+        actor = actors.get(key.get("on"))
+        if key["shot"] in ("medium", "close", "insert") and actor and actor.get("at") in inward:
+            walked = any(a.get("who") == actor["id"] and a["do"] in ("walk-to", "run-to", "climb", "move")
+                         and a["t"] < key["t"] for a in timeline)
+            if not walked and inward[actor["at"]] not in used:
+                used.add(inward[actor["at"]])
+                actor["at"] = inward[actor["at"]]
+
     # Winged characters fly into the air; moving to a person stops beside them.
     extra = []
     for action in timeline:
@@ -494,7 +518,7 @@ def tidy(scene, cast, catalog):
                 action.pop("path", None)
                 continue
         if winged and isinstance(action.get("to"), dict) and action["to"]["y"] < 0.8 and mover.get("pose") != "fly":
-            if not any(a["do"] == "pose" and a["who"] == mover["id"] and a.get("pose") == "fly" for a in timeline):
+            if not any(a["do"] == "pose" and a.get("who") == mover["id"] and a.get("pose") == "fly" for a in timeline):
                 extra.append({"t": action["t"], "do": "pose", "who": mover["id"], "pose": "fly"})
     timeline.extend(extra)
     timeline.sort(key=lambda a: a["t"])

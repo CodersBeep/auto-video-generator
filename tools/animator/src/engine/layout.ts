@@ -29,17 +29,29 @@ export function placeProps(scene: SceneSpec, ground: number): Map<string, Placed
     if (done) return done;
     if (depth > scene.props.length) throw new Error(`props in scene ${scene.id} stand on each other in a loop`);
     let {x, y: base} = placePoint(prop.at, ground);
+    if (floats(prop)) base -= ICON_LIFT;
     if (prop.on) {
       const under = visit(scene.props.find((p) => p.id === prop.on)!, depth + 1);
       base = topOf(under);
       if (typeof prop.at === "string" && prop.at === under.spec.at) x = under.x;
     }
-    const result = {spec: prop, x, base, scale: prop.scale, tilt: 0, opacity: prop.hidden ? 0 : 1};
+    const scale = prop.kind === "icon" ? Math.min(prop.scale, ICON_MAX_SCALE) : prop.scale;
+    const result = {spec: prop, x, base, scale, tilt: 0, opacity: prop.hidden ? 0 : 1};
     placed.set(prop.id, result);
     return result;
   };
   scene.props.forEach((p) => visit(p, 0));
   return placed;
+}
+
+/** How far a symbol icon (float: true) hangs above the floor: about chest-to-head height. */
+export const ICON_LIFT = 170;
+/** Largest icon scale: a symbol should not outgrow the people beside it. */
+const ICON_MAX_SCALE = 1.5;
+
+/** A symbol icon placed at a stage slot floats; one set on a surface or given an exact point stays put. */
+export function floats(prop: PropSpec): boolean {
+  return prop.kind === "icon" && prop.float && !prop.on && typeof prop.at === "string";
 }
 
 export function topOf(prop: PlacedProp): number {

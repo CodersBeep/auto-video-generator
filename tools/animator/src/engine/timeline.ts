@@ -2,7 +2,7 @@ import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/sch
 import {SLOTS} from "../spec/schema";
 import {type Body, BODIES, type Pose, POSES, blend, gait, handWorld, joints, reachAngles} from "../rigs/body";
 import {propShape} from "../world/props";
-import {type PlacedProp, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
+import {ICON_LIFT, type PlacedProp, floats, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
 import {ease} from "./ease";
 import {pathPoint} from "./paths";
 
@@ -132,7 +132,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const look = cast[a.id];
     const body = BODIES[look?.rig ?? "man"];
     const mode = a.pose === "fly" ? "fly" : "stand";
-    const pose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? "hold" : "idle") : a.pose];
+    const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, a.scale);
+    const pose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
     let {x, y} = placePoint(a.at, ground);
     if (a.on) {
       const prop = props.get(a.on)!;
@@ -148,7 +149,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     return {
       id: a.id, x, y, mode, body, pose, scale: a.scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
-      eyesClosed: 0, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: false, seat: a.on ?? null,
+      eyesClosed: 0, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: twoHands, seat: a.on ?? null,
       wingLoss: a.wing_loss, shake: 0, opacity: a.hidden ? 0 : 1,
     };
   });
@@ -242,6 +243,10 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       if (action.do === "move") {
         const from = {x: prop.x, y: prop.base};
         const to = destination(action.to);
+        // A floating symbol moved to a stage slot keeps floating rather than dropping to the floor.
+        if (floats(prop.spec) && typeof action.to === "string" && (SLOTS as readonly string[]).includes(action.to)) {
+          to.y -= ICON_LIFT;
+        }
         const duration = action.duration ?? Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / 260);
         const r = rawProgress(action.t, duration, t);
         const at = pathPoint(action.path, from, to, r, ease(action.ease, r), action.height, pointsOf(action.via));
@@ -464,8 +469,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           actor.lookAt = grab;
         } else {
           actor.holding = target.spec.id;
-          actor.bothHands = action.do === "carry";
-          toPose(POSES[action.do === "carry" ? "carry" : "hold"], ease("inOut", (raw - 0.55) / 0.45));
+          actor.bothHands = action.do === "carry" || bulky(target, actor.body, actor.scale);
+          toPose(POSES[actor.bothHands ? "carry" : "hold"], ease("inOut", (raw - 0.55) / 0.45));
           actor.lookAt = null;
         }
         break;
@@ -619,6 +624,15 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     prop.base = a.y + (b.y - a.y) * handover.p + height * 0.5;
   }
   return {actors, props, parts, effects, ground};
+}
+
+/** Round or boxy things a person hugs to the chest; long things (spears, swords, torches) stay in one hand. */
+const HUGGED = new Set(["jar", "chest", "box", "basket", "sack", "barrel", "crate", "globe"]);
+
+/** A big hug-shaped prop is carried in both arms at the chest, not dangled from one hand over the legs. */
+function bulky(prop: PlacedProp, body: Body, scale: number): boolean {
+  const stature = (-joints(body, POSES.idle).head.y + body.headRy * 2) * scale;
+  return HUGGED.has(prop.spec.kind) && propShape(prop.spec.kind).height * prop.scale > stature * 0.15;
 }
 
 const midpoint = (a: Point, b: Point): Point => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});

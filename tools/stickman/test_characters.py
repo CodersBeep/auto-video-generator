@@ -91,6 +91,15 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(("scene-reveal", "ancient", "Pandora = young woman; box"),
                          (parsed["shot"], parsed["setting"], parsed["data"]))
 
+    def test_trailing_filler_words_are_dropped(self):
+        lines = ["Pandora stares at the jar, curiosity tugging her mind now.",
+                 "Hope stays with every person who suffers, now and always."]
+        beats = validate_chapter({"beats": [self.beat(shot, line, "Pandora = young woman")
+                                            for shot, line in zip(("scene-reveal", "scene-wide"), lines)]},
+                                 2, None, self.pack)
+        self.assertEqual(["Pandora stares at the jar, curiosity tugging her mind.", lines[1]],
+                         [narration for _, narration in beats])
+
     def test_unknown_setting_is_rejected_then_dropped(self):
         bad = {"beats": [self.beat("cast-demo", "Why did the jar matter so much?", setting="volcano")]}
         with self.assertRaisesRegex(ValueError, "setting must be one of"):

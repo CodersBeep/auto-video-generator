@@ -81,6 +81,16 @@ class TidyTests(unittest.TestCase):
                      "camera": [{"t": 0, "shot": "medium"}]})
         self.assertEqual("pandora", out["camera"][0]["on"])
 
+    def test_a_framed_character_steps_in_from_the_edge_unless_walking_in(self):
+        still = scene({"setting": {"id": "village"}, "actors": [{"id": "pandora", "at": "far-left"}],
+                       "camera": [{"t": 0, "shot": "wide"}, {"t": 3, "shot": "close", "on": "pandora"}]})
+        self.assertEqual("left", still["actors"][0]["at"])
+        entering = scene({"setting": {"id": "village"}, "actors": [{"id": "pandora", "at": "far-left"}],
+                          "props": [{"id": "jar", "kind": "jar", "at": "center"}],
+                          "timeline": [{"t": 1, "do": "walk-to", "who": "pandora", "target": "jar"}],
+                          "camera": [{"t": 0, "shot": "wide"}, {"t": 3, "shot": "medium", "on": "pandora"}]})
+        self.assertEqual("far-left", entering["actors"][0]["at"])
+
     def test_winged_characters_fly_beside_people_and_walkers_walk(self):
         cast = {**CAST, "hope": {"rig": "child", "attachments": ["wings"]}}
         out = director.normalise({"setting": {"id": "ancient-courtyard"},
@@ -122,6 +132,27 @@ class RuleTests(unittest.TestCase):
         director.apply_rules(scenes)
         self.assertTrue(all(len(s["camera"]) >= 2 for s in scenes))
         self.assertNotEqual("wide", scenes[2]["camera"][0]["shot"])
+
+    def test_effects_without_a_who_sit_beside_show_and_give(self):
+        out = scene({"setting": {"id": "ancient-courtyard"}, "actors": [{"id": "pandora", "at": "left"}],
+                     "props": [{"id": "jar", "kind": "jar", "at": "center"}],
+                     "timeline": [{"t": 0.5, "do": "effect", "kind": "glow", "from": "jar"},
+                                  {"t": 1, "do": "show", "who": "jar"},
+                                  {"t": 2, "do": "pick-up", "who": "pandora", "target": "jar"}]})
+        self.assertEqual(["effect", "show", "pick-up"], [a["do"] for a in out["timeline"]])
+
+    def test_symbol_icons_keep_float_and_things_stand(self):
+        out = scene({"setting": {"id": "ancient-courtyard"},
+                     "props": [{"id": "hope", "kind": "icon", "icon": "heart", "float": True, "at": "center"},
+                               {"id": "beast", "kind": "camel", "at": "left"}]})
+        self.assertEqual([True, None], [p.get("float") for p in out["props"]])
+
+    def test_wings_need_a_reason_in_the_script(self):
+        winged = {"era": "ancient", "cast": {"zeus": {"rig": "elder", "attachments": ["wings"]}}}
+        for lines, kept in ((["Zeus hands Pandora a sealed jar."], False), (["Icarus flies toward the sun."], True)):
+            with patch.object(director, "ask", return_value=json.loads(json.dumps(winged))):
+                _, cast = director.cast_for(("https://x", "k", "m"), "Myth", "", lines, [], CATALOG)
+            self.assertEqual(kept, "attachments" in cast["zeus"], lines)
 
     def test_removal_puts_people_at_sea_on_a_boat(self):
         wet = scene({"setting": {"id": "sea"}, "actors": [{"id": "hermes", "at": "center"}]}, era="ancient")

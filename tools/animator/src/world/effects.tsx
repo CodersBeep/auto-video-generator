@@ -22,10 +22,13 @@ const KINDS: Record<string, Kind> = {
       r={12 + 46 * life * (0.6 + r("r"))} fill={colour ?? "#2e2536"} opacity={0.55 * fade(life, 0.16)} />;
   }},
   sparkle: {life: 1.4, draw: ({i, life, x, y, r}, p, colour) => {
-    const px = x + (r("x") - 0.5) * 160 * life, py = y - 160 * life * r("v");
-    const s = 7 * (1 - life);
-    return <path key={i} fill={colour ?? p.bone} opacity={1 - life}
-      d={`M${px} ${py - s * 2} L${px + s / 2} ${py} L${px} ${py + s * 2} L${px - s / 2} ${py} Z`} />;
+    // Four-point stars that twinkle in place around the source: born apart, swelling then fading, so a cluster
+    // reads as glitter rather than as flames streaming up from one point.
+    const px = x + (r("x") - 0.5) * (90 + 70 * life), py = y - 30 - 110 * r("v") - 20 * life;
+    const s = 9 * Math.sin(Math.PI * life);
+    return <path key={i} fill={colour ?? p.bone} opacity={Math.sin(Math.PI * life)}
+      d={`M${px} ${py - s * 1.6} L${px + s * 0.3} ${py - s * 0.3} L${px + s * 1.6} ${py} L${px + s * 0.3} ${py + s * 0.3} `
+        + `L${px} ${py + s * 1.6} L${px - s * 0.3} ${py + s * 0.3} L${px - s * 1.6} ${py} L${px - s * 0.3} ${py - s * 0.3} Z`} />;
   }},
   dust: {life: 1.6, draw: ({i, life, x, y, r}, p, colour) => (
     <circle key={i} cx={x + (r("x") - 0.5) * 200 * Math.sqrt(life)} cy={y - 50 * life * r("v")} r={6 + 22 * life}
@@ -82,13 +85,16 @@ function Continuous({effect, t, p}: {effect: EffectState; t: number; p: Palette}
   const envelope = Math.min(1, age / 0.4, (effect.duration - age) / 0.5);
   const colour = effect.colour ?? "#ffd58c";
   if (effect.kind === "glow") {
-    const radius = 40 + effect.amount * 2;
+    // Big enough to spill past the thing it shines from, with a near-white core, so "a light remains" reads at
+    // a glance even at dusk; it breathes slowly rather than flickering.
+    const radius = 60 + effect.amount * 2.5;
     const id = `glow-${effect.start}-${Math.round(x)}`;
     return (
-      <g opacity={envelope * (0.85 + 0.15 * Math.sin(age * 6))}>
+      <g opacity={envelope * (0.8 + 0.2 * Math.sin(age * 2.4))}>
         <defs>
           <radialGradient id={id}>
-            <stop offset="0" stopColor={colour} stopOpacity={0.8} />
+            <stop offset="0" stopColor="#fff6d8" stopOpacity={0.85} />
+            <stop offset="0.15" stopColor={colour} stopOpacity={0.75} />
             <stop offset="1" stopColor={colour} stopOpacity={0} />
           </radialGradient>
         </defs>

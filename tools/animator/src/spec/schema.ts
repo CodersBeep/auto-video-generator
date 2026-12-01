@@ -83,6 +83,9 @@ export const Prop = z.object({
   era: z.enum(["ancient", "medieval", "modern", "future"]).optional(),
   /** For kind "icon": the icon's name in the episode's `icons`, drawn in the episode palette. */
   icon: z.string().optional(),
+  /** For kind "icon": a symbol (a heart for love, a warning sign) that floats at head height instead of standing
+   *  on the floor like a thing (a camel, a car). */
+  float: z.boolean().default(false),
   state: z.record(z.string(), z.string()).default({}),
   scale: z.number().min(0.2).max(4).default(1),
   facing: z.enum(["left", "right"]).default("right"),

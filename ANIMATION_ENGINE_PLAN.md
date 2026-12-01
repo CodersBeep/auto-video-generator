@@ -203,6 +203,18 @@ instead of 40, and a palm is part of the desert rather than a prop.
 **Done when:** `preview.py --topic "Pandora's box"` and five other varied topics produce episodes with no
 hand edits that a viewer would call animated stories, not slideshows.
 
+**Status (2026-12-01):** in progress. `tools/stickman/director.py` casts once (era and every look), stages 4
+lines per batch with batches in parallel, cleans each scene (`normalise`, `tidy`), keeps continuity across
+scenes (`apply_rules`: held props, open lids, time of day only moving forward in one place, motion, varied
+framing), then restages scenes the checker rejects and removes whatever is still wrong. `preview.py` with
+`ILLUSTRATED_ENGINE=remotion` runs topic → script → director → render, and `--shot-plan` stages a ready-made
+script. "Pandora's box" now goes from topic to a 44-second video in about 7 minutes with no hand edits
+(NVIDIA NIM, Nemotron Ultra). Speed and reliability fixes: a hard thinking budget on NIM (it ignores
+`reasoning_effort`), JSON mode, per-call timing in the log, and Java-only script rules (prop list, repeated
+shot IDs, question openers and the movement ban for stories) relaxed for the new engine. Not done: the five
+other topics, the `custom` component escape hatch (icons cover that gap for now), and moving the presenter
+formats over (the director already casts presenters as normal rigs when a line explains rather than tells).
+
 ### Phase 5: Vision check
 - After rendering, take 3 stills per scene and ask a vision model to score them: does it show the line, is
   anything floating, overlapping or cut off, does the style match, is it readable on a phone.

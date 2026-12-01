@@ -181,6 +181,10 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
             for symbol, spoken in (("0", "zero"), ("1", "one"), ("+", "plus"), ("-", "minus")):
                 for closing in ("⟩", ">"):
                     narration = narration.replace("|" + symbol + closing, "state " + spoken)
+        if (isinstance(narration, str) and len(narration.split()) > 6
+                and not re.search(r"\b(?:and|or|forever|from)\s+\w+[.!?]?\s*$", narration, re.I)):
+            # Models pad lines toward the word target with a dangling "now" or "always"; drop it rather than retry.
+            narration = re.sub(r",?\s+(?:now|always)([.!?]?)\s*$", r"\1", narration, flags=re.I)
         if not isinstance(narration, str) or "|" in narration or not narration.isprintable():
             raise ValueError("Use plain spoken words on one line; spell out math and ket notation")
         length = len(narration.split())
