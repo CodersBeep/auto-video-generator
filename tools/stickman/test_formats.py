@@ -47,7 +47,8 @@ class FormatPackTests(unittest.TestCase):
         self.assertTrue(GENERAL.with_format("explainer").hook_question)
         story = GENERAL.with_format("story")
         self.assertFalse(story.hook_question)
-        self.assertEqual(GENERAL.answer_ending, story.answer_ending)
+        self.assertFalse(story.answer_ending, "a story ends on its lesson, not a restated answer")
+        self.assertTrue(GENERAL.with_format("explainer").answer_ending)
 
     def test_unknown_format_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "no 'quiz' format"):

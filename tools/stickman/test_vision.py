@@ -1,0 +1,89 @@
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+
+import vision
+
+
+def verdict(score, **checks):
+    return {"score": score, "fix": "Move the cliff outside.", "seen": [],
+            **{check: checks.get(check, True) for check in vision.CHECKS}}
+
+
+class ParseTests(unittest.TestCase):
+    def test_failed_checks_cap_a_generous_score(self):
+        out = vision.parse('{"seen": [], "shows_line": false, "place_fits": true, "nothing_odd": false, '
+                           '"people_clear": true, "score": 9, "fix": "Stage the raid."}')
+        self.assertEqual(6, out["score"])
+        self.assertFalse(out["shows_line"])
+
+    def test_an_unquoted_fix_is_still_read(self):
+        out = vision.parse('{"seen": [], "shows_line": false, "place_fits": false, "nothing_odd": true, '
+                           '"people_clear": true, "score": 3,\n "fix": Replace the temple with a border fort.\n}')
+        self.assertEqual("Replace the temple with a border fort.", out["fix"])
+
+    def test_replies_without_a_score_are_not_verdicts(self):
+        self.assertIsNone(vision.parse("I cannot see the image."))
+        self.assertIsNone(vision.parse('{"fix": "none"}'))
+
+    def test_critique_names_the_failed_checks_and_the_fix(self):
+        text = vision.critique(verdict(3, nothing_odd=False))
+        self.assertIn("3/10", text)
+        self.assertIn("oversized", text)
+        self.assertIn("Move the cliff outside.", text)
+
+
+class ImproveTests(unittest.TestCase):
+    def episode(self):
+        return {"scenes": [{"id": "s1", "narration": "a", "version": 1}, {"id": "s2", "narration": "b", "version": 1}]}
+
+    def test_weak_scenes_are_restaged_until_they_pass(self):
+        episode, asked = self.episode(), []
+        rounds = iter([{"s1": verdict(8), "s2": verdict(3)}, {"s1": verdict(8), "s2": verdict(7)}])
+
+        def restage(problems):
+            asked.append(problems)
+            for scene in episode["scenes"]:
+                if scene["id"] in problems:
+                    scene["version"] += 1
+
+        out, log = vision.improve(episode, restage, judge_scenes=lambda ep, n: next(rounds))
+        self.assertEqual([["s2"]], [list(p) for p in asked])
+        self.assertEqual([1, 2], [s["version"] for s in out["scenes"]])
+        self.assertEqual([{"s1": 8, "s2": 3}, {"s1": 8, "s2": 7}], [entry["scores"] for entry in log])
+
+    def test_a_restage_that_scores_worse_is_undone(self):
+        episode = self.episode()
+        rounds = iter([{"s2": verdict(5)}, {"s2": verdict(3)}, {"s2": verdict(4)}])
+
+        def restage(problems):
+            episode["scenes"][1] = {"id": "s2", "narration": "b", "version": episode["scenes"][1]["version"] + 1}
+
+        out, log = vision.improve(episode, restage, judge_scenes=lambda ep, n: next(rounds))
+        self.assertEqual(1, out["scenes"][1]["version"])
+        self.assertEqual(3, len(log))
+
+    def test_a_failing_check_never_costs_the_video(self):
+        episode = self.episode()
+
+        def broken(ep, n):
+            raise FileNotFoundError("no stills")
+
+        out, log = vision.improve(episode, restage=lambda problems: None, judge_scenes=broken)
+        self.assertEqual((episode, []), (out, log))
+
+    def test_stills_folders_are_created(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(vision.remotion_render, "prepare", return_value=["stop here"]):
+            vision.stills({"scenes": []}, Path(folder) / "round-0")
+            self.assertTrue((Path(folder) / "round-0").is_dir())
+
+    def test_no_vision_model_means_no_check(self):
+        episode = self.episode()
+        with unittest.mock.patch.object(vision, "settings", return_value=None):
+            self.assertEqual((episode, []), vision.improve(episode, restage=lambda problems: None))
+
+
+if __name__ == "__main__":
+    unittest.main()

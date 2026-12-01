@@ -228,6 +228,20 @@ def describe(scene):
     return f"{scene['id']}: {scene['setting']['id']} at {scene['setting'].get('time', 'day')}; actors {actors or 'none'}; props {props or 'none'}"
 
 
+def safe_normalise(raw, row, cast, era, catalog):
+    """normalise(), but a scene the model wrote in a shape the clean-up cannot handle is dropped, not fatal.
+
+    The caller then keeps the scene's previous version, or a plain fallback, so one odd scene never costs the
+    whole video.
+    """
+    try:
+        return normalise(raw, *row, cast, era, catalog)
+    except Exception as error:  # noqa: BLE001 - model output is untrusted; any shape may arrive
+        print(f"Could not clean up scene {row[0]} ({type(error).__name__}: {error}); keeping the earlier version",
+              flush=True)
+        return None
+
+
 def stage(settings, system, topic, lines, previous, problems=None, script=None):
     """Ask the model for the scenes of these lines: [(id, narration, duration, hint), ...].
 
@@ -491,7 +505,8 @@ def tidy(scene, cast, catalog):
             if isinstance(thing.get("at"), str)}
     for key in scene["camera"]:
         actor = actors.get(key.get("on"))
-        if key["shot"] in ("medium", "close", "insert") and actor and actor.get("at") in inward:
+        if key["shot"] in ("medium", "close", "insert") and actor and isinstance(actor.get("at"), str) \
+                and actor["at"] in inward:
             walked = any(a.get("who") == actor["id"] and a["do"] in ("walk-to", "run-to", "climb", "move")
                          and a["t"] < key["t"] for a in timeline)
             if not walked and inward[actor["at"]] not in used:
@@ -685,8 +700,12 @@ def plan_lines(beats, pack):
     return rows
 
 
-def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, settings=None):
-    """The staged episode for a script, ready for remotion_render.render_episode."""
+def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, settings=None, vision_log=None):
+    """The staged episode for a script, ready for remotion_render.render_episode.
+
+    When a vision model is configured (see vision.py), staged scenes are also reviewed from rendered stills and
+    weak ones restaged; each round's scores are appended to `vision_log`.
+    """
     settings = settings or provider_settings()
     catalog = manifest()
     saved = saved or {}
@@ -720,10 +739,18 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             except ValueError as error:
                 print(f"Staging failed for {to_stage[0][0]}-{to_stage[-1][0]} ({error}); retrying once", flush=True)
                 raw = stage(settings, system, topic, to_stage, earlier, script=script)
-            staged = {row[0]: normalise(r, *row, cast, era, catalog) for row, r in zip(to_stage, raw)}
+            staged = {row[0]: scene for row, r in zip(to_stage, raw)
+                      for scene in [safe_normalise(r, row, cast, era, catalog)] if scene}
         print(f"Staged scenes {batch[0][0]}-{batch[-1][0]}", flush=True)
-        return [staged.get(sid) or {"id": sid, "narration": text, "duration": duration, "graphic": graphic,
-                                    "transition_in": "dissolve"} for sid, text, duration, hint, graphic in batch]
+        def fallback(sid, text, duration, hint, graphic):
+            # A graphic line keeps its chart; any other line the model left out (or wrote in an unusable shape)
+            # becomes the plain scene an empty staging gives: the line's subject as an icon.
+            if graphic:
+                return {"id": sid, "narration": text, "duration": duration, "graphic": graphic,
+                        "transition_in": "dissolve"}
+            return normalise({}, sid, text, duration, hint, cast, era, catalog)
+
+        return [staged.get(row[0]) or fallback(*row) for row in batch]
 
     # Batches are staged at the same time; each sees the whole script, and code keeps continuity between them.
     with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
@@ -733,7 +760,56 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     persist()
 
     episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": cast, "scenes": apply_rules(scenes)}
-    # Repair: stage failing scenes again with the checker's words, then remove what is still wrong.
+    rows_by_id = {row[0]: row for row in rows}
+
+    def restage_scenes(by_scene):
+        """Stage these scenes again with the problems found in them, in place: {scene id: [problem]}."""
+        index = {s["id"]: i for i, s in enumerate(episode["scenes"])}
+        failing = [sid for sid in by_scene if sid in index and not episode["scenes"][index[sid]].get("graphic")]
+        groups = [failing[i:i + SCENES_PER_REQUEST] for i in range(0, len(failing), SCENES_PER_REQUEST)]
+
+        def restage(group):
+            to_stage = [rows_by_id[sid][:4] for sid in group]
+            try:
+                raw = stage(settings, system, topic, to_stage,
+                            [describe(s) for s in episode["scenes"][:index[group[0]]]],
+                            problems=[p for sid in group for p in by_scene[sid]], script=script)
+            except ValueError as error:
+                print(f"Repair request failed ({error})", flush=True)
+                return []
+            return [(row[0], scene) for row, r in zip(to_stage, raw)
+                    for scene in [safe_normalise(r, row, cast, era, catalog)] if scene]
+
+        with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
+            for repaired in pool.map(restage, groups):
+                for sid, scene in repaired:
+                    episode["scenes"][index[sid]] = scene
+        apply_rules(episode["scenes"])
+
+    repair(episode, restage_scenes, catalog)
+    # Vision check: rendered stills of each scene are judged against its line; weak scenes are restaged.
+    import vision
+    def restage_for_vision(weak):
+        # Restaged scenes pass the checker (missing icons, impossible staging) before they are judged again.
+        restage_scenes(weak)
+        try:
+            repair(episode, restage_scenes, catalog)
+        except ValueError as error:
+            # Still undrawable: the vision loop keeps each scene's best judged version, and the final repair
+            # after it removes whatever is left.
+            print(f"Restaged scenes still have problems: {error}", flush=True)
+
+    episode, log = vision.improve(episode, restage_for_vision)
+    if vision_log is not None:
+        vision_log.extend(log)
+    if log:
+        apply_rules(episode["scenes"])
+        repair(episode, restage_scenes, catalog)
+    return episode
+
+
+def repair(episode, restage_scenes, catalog):
+    """Stage failing scenes again with the checker's words, then remove what is still wrong."""
     for round_ in range(3):
         problems = check(episode)
         if not problems:
@@ -754,26 +830,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                                      timeline=[], camera=[{"t": 0, "shot": "wide"}, {"t": 2, "shot": "medium", "on": "subject"}])
         index = {s["id"]: i for i, s in enumerate(episode["scenes"])}
         if round_ < 2:
-            failing = [sid for sid in by_scene if sid in index and not episode["scenes"][index[sid]].get("graphic")]
-            rows_by_id = {row[0]: row for row in rows}
-            groups = [failing[i:i + SCENES_PER_REQUEST] for i in range(0, len(failing), SCENES_PER_REQUEST)]
-
-            def restage(group):
-                to_stage = [rows_by_id[sid][:4] for sid in group]
-                try:
-                    raw = stage(settings, system, topic, to_stage,
-                                [describe(s) for s in episode["scenes"][:index[group[0]]]],
-                                problems=[p for sid in group for p in by_scene[sid]], script=script)
-                except ValueError as error:
-                    print(f"Repair request failed ({error})", flush=True)
-                    return []
-                return [(row[0], normalise(r, *row, cast, era, catalog)) for row, r in zip(to_stage, raw)]
-
-            with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
-                for repaired in pool.map(restage, groups):
-                    for sid, scene in repaired:
-                        episode["scenes"][index[sid]] = scene
-            apply_rules(episode["scenes"])
+            restage_scenes(by_scene)
         else:
             for sid, found in by_scene.items():
                 if sid in index:
@@ -781,4 +838,3 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     remaining = check(episode)
     if remaining:
         raise ValueError("The director could not stage a drawable episode:\n  " + "\n  ".join(p for _, p in remaining))
-    return episode

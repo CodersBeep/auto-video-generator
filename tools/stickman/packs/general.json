@@ -261,7 +261,7 @@
       "story": {
         "description": "the topic's own people live through what happened, ending with the lesson; fits myths, history and human decisions",
         "instruction": "Format: story. Tell the topic's own story through its people, shown in scene shots that name and describe them in data. When the topic has no people of its own, invent ordinary characters with plain names other than Alex or Jordan. Narrate what they face, decide, do and discover in the narrator's voice and the present tense. Name each key action plainly, as in 'She lifts the lid', so the animation can show it, but never describe the camera or choreograph small gestures. Every beat moves the situation forward and teaches part of the idea. Present imagined events as a story, never as reported fact. Open with a hook: a question the story answers, or a striking moment from it in one plain sentence. End with the lesson the story teaches.",
-        "rules": {"hook_question": false},
+        "rules": {"hook_question": false, "answer_ending": false},
         "single_batch_purpose": "Open with a hook, set up the characters' situation, raise a complication, show their decision and its consequence, then state the lesson.",
         "chapters": [
           "Open with a hook (a question or a striking moment) and set up the characters' situation.",
@@ -269,7 +269,7 @@
           "Show the decision and its visible consequence.",
           "State the lesson the story teaches."
         ],
-        "review": "In this format the narrator names the story's characters and narrates their key actions, such as 'She lifts the lid'; these are not stage directions. Reject only camera directions and step-by-step choreography of small gestures. In a story, a beat that moves the plot forward with a new event, decision, consequence or reaction counts as new: do not ask a story beat for facts, examples or calculations. Still reject beats that retell an earlier event."
+        "review": "In this format the narrator names the story's characters and narrates their key actions, such as 'She lifts the lid'; these are not stage directions. Reject only camera directions and step-by-step choreography of small gestures. In a story, a beat that moves the plot forward with a new event, decision, consequence or reaction counts as new: do not ask a story beat for facts, examples or calculations. Still reject beats that retell an earlier event. A story ends on the lesson it teaches; do not reject the ending for not restating an answer to the opening question."
       },
       "how-to": {
         "description": "a practical step-by-step guide with a clear result; fits titles starting 'How to...' about everyday tasks",

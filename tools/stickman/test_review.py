@@ -144,6 +144,18 @@ class ReviewRepairTests(unittest.TestCase):
             plan(model, 8)
         self.assertEqual(3, len(model.repairs), "one repair on each of three attempts")
 
+    def test_the_animator_engine_keeps_the_script_once_repairs_are_spent(self):
+        model = FakeModel(verdicts=[{"passed": False, "reason": "Beat 3 is unsupported", "beats": [3]}] * 9)
+        with patch.object(ai_episode, "KEEP_AFTER_REVIEW", True):
+            beats, _ = plan(model, 8)
+        self.assertEqual(8, len(beats))
+        self.assertEqual(1, len(model.repairs), "one repair, then the script is kept")
+
+    def test_story_endings_need_not_restate_the_opening_question(self):
+        story = GENERAL.with_format("story")
+        self.assertFalse(story.answer_ending)
+        self.assertIn("ends on the lesson", story.text("review"))
+
 
 if __name__ == "__main__":
     unittest.main()

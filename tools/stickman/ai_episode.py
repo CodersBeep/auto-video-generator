@@ -18,6 +18,9 @@ from editorial import check_copy, check_figures
 MAX_SHOTS_PER_REQUEST = 12
 # Set by preview.py for the Remotion engine, whose director picks props itself: an unknown prop is not an error.
 ANY_PROP = False
+# Set by preview.py for the Remotion engine: once the editor's repair rounds are spent, keep the repaired script
+# rather than abandon the video. Later checks (the director's checker and the vision review) still apply.
+KEEP_AFTER_REVIEW = False
 
 
 def local_settings():
@@ -320,6 +323,10 @@ def reviewed(settings, topic, beats, finished, pack, repairs=1):
             review_explainer(settings, topic, beats, finished, pack)
             return beats
         except ReviewRejected as rejection:
+            if KEEP_AFTER_REVIEW and (attempt == repairs or not rejection.beats):
+                print(f"Keeping the script after {repairs} repair round(s); the editor still objects: "
+                      f"{rejection.reason}", flush=True)
+                return beats
             if attempt == repairs or not rejection.beats:
                 raise
             print(f"Repairing beats {list(rejection.beats)} after review: {rejection.reason}", flush=True)

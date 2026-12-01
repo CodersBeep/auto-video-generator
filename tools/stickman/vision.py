@@ -1,0 +1,220 @@
+"""Phase 5: look at the staged scenes before rendering, and send the weak ones back to the director.
+
+The director's code rules only catch mistakes someone has already seen. This check renders three stills per
+scene (one animator bundle, no voice, seconds per episode), shows them with the narration to a vision model,
+and asks fixed yes/no questions before a score: does the picture act out the line, does the place fit, is
+anything odd (oversized, floating, cut in half, covering the frame), are the people whole and visible. A plain
+"score this" makes vision models generous; describing first and answering checks makes them honest.
+
+Scenes under PASS_SCORE go back to the director with the reviewer's critique; each scene keeps its best
+version across rounds, so a restage that comes out worse is thrown away. Every verdict is returned for the
+episode's log, so quality can be tracked over time.
+
+Settings (repo .env or the environment): VISION_ENDPOINT, VISION_MODEL and VISION_API_KEY, each falling back
+to the script model's endpoint and key; the model defaults to NVIDIA's vision Nemotron. VISION_CHECK=0 turns
+the check off.
+"""
+import base64
+import copy
+import json
+import os
+import re
+import subprocess
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+import ai_episode
+import remotion_render
+
+DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+PASS_SCORE = 6
+ROUNDS = 2
+STILLS_AT = (0.2, 0.55, 0.9)  # fractions of each scene: setup, key moment, end state
+PARALLEL_REQUESTS = 3
+CHECKS = ("shows_line", "place_fits", "nothing_odd", "people_clear")
+
+PROMPT = """You are a strict reviewer for an animated explainer channel. The {count} pictures are frames from
+the start, middle and end of one scene. Its narration:
+"{line}"
+
+First, in "seen", list every person and object in the frames, where each is, and what each person does.
+Then answer each check with true or false:
+- "shows_line": the people, things and place act out the narration (not just stand near it)
+- "place_fits": the setting is a believable place for this line
+- "nothing_odd": nothing is oversized, misplaced, floating without reason, cut in half, or covering much of the
+  frame
+- "people_clear": every person is whole, inside the frame, and not hidden behind something
+Then give "score" from 1 to 10: 10 = could air on a top YouTube channel, 7 = good, 5 = confusing, 3 or less =
+broken. Most automatically staged scenes score 5 to 7. Every false check costs at least 2 points.
+Finally "fix": one or two sentences telling the scene director exactly what to change (place, people, props,
+actions), or "" when nothing needs changing.
+Return only JSON with keys seen, shows_line, place_fits, nothing_odd, people_clear, score, fix."""
+
+
+def settings():
+    """(endpoint, key, model) for the vision model, or None when the check is off."""
+    local = ai_episode.local_settings()
+    value = lambda name: os.environ.get(name) or local.get(name, "")
+    if value("VISION_CHECK") in ("0", "false", "off"):
+        return None
+    try:
+        endpoint, key, _ = ai_episode.provider_settings()
+    except ValueError:
+        endpoint = key = ""
+    endpoint, key = value("VISION_ENDPOINT") or endpoint, value("VISION_API_KEY") or key
+    if not endpoint or not key:
+        return None
+    return endpoint, key, value("VISION_MODEL") or DEFAULT_MODEL
+
+
+def judge(vision, images, narration):
+    """The reviewer's verdict for one scene's stills, or None when the model gave no usable answer."""
+    endpoint, key, model = vision
+    content = [{"type": "text", "text": PROMPT.format(count=len(images), line=narration)}]
+    for image in images:
+        data = base64.b64encode(Path(image).read_bytes()).decode()
+        content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}})
+    payload = {"model": model, "max_tokens": 6000, "response_format": {"type": "json_object"},
+               "messages": [{"role": "user", "content": content}]}
+    request = Request(endpoint, method="POST", data=json.dumps(payload).encode(),
+                      headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    for attempt in range(3):
+        started = time.monotonic()
+        try:
+            with urlopen(request, timeout=240) as response:
+                reply = json.load(response)["choices"][0]["message"].get("content") or ""
+            verdict = parse(reply)
+            if verdict:
+                print(f"Vision call: {time.monotonic() - started:.0f}s, score {verdict['score']}", flush=True)
+                return verdict
+        except HTTPError as error:
+            if error.code not in (408, 429, 500, 502, 503, 504):
+                print(f"Vision model returned HTTP {error.code}; skipping the check for this scene", flush=True)
+                return None
+        except (URLError, TimeoutError, OSError, KeyError, IndexError, ValueError):
+            pass
+        time.sleep(2 ** attempt)
+    return None
+
+
+def parse(reply):
+    """A verdict dict from the model's reply, tolerating code fences and a missing quote or two."""
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", reply.strip())
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError:
+        # Small vision models sometimes leave the last string unquoted: "fix": Move the cliff outside.
+        text = re.sub(r'("fix"\s*:\s*)([^"\s][^\n]*?)\s*(\}\s*)$', lambda m: m[1] + json.dumps(m[2]) + m[3], text)
+        try:
+            raw = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+    if not isinstance(raw, dict) or not isinstance(raw.get("score"), (int, float)):
+        return None
+    verdict = {check: raw.get(check) is not False for check in CHECKS}
+    # The checks bind the score: a model that marks a check false but still scores high is not believed.
+    failed = sum(not verdict[check] for check in CHECKS)
+    verdict["score"] = max(1, min(10, round(raw["score"]), 10 - 2 * failed))
+    verdict["fix"] = str(raw.get("fix") or "").strip()[:400]
+    verdict["seen"] = [str(item)[:200] for item in raw.get("seen", [])][:12] if isinstance(raw.get("seen"), list) else []
+    return verdict
+
+
+def critique(verdict):
+    """The verdict as a problem line for the director's fix_these_problems list."""
+    failed = {"shows_line": "the picture does not act out the narration",
+              "place_fits": "the setting does not fit the line",
+              "nothing_odd": "something is oversized, misplaced, floating or covering the frame",
+              "people_clear": "a person is cut off, outside the frame or hidden"}
+    reasons = [text for check, text in failed.items() if not verdict.get(check, True)]
+    return (f"A reviewer who watched this scene scored it {verdict['score']}/10"
+            + (f" because {'; '.join(reasons)}" if reasons else "") + f". {verdict.get('fix', '')}").strip()
+
+
+def stills(episode, folder):
+    """Three small stills per staged scene: {scene id: [jpeg paths]}. Graphic scenes are left out."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    prepared = copy.deepcopy(episode)
+    found = remotion_render.prepare(prepared)
+    if found:
+        print("Vision check skipped: " + "; ".join(found), flush=True)
+        return {}
+    source = folder / "vision-episode.json"
+    source.write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
+    wanted = {}
+    for scene in prepared["scenes"]:
+        if scene.get("graphic") or not scene.get("actors") and not scene.get("props"):
+            continue
+        wanted[scene["id"]] = [f"{scene['id']}@{round(scene['duration'] * at, 2)}" for at in STILLS_AT]
+    if not wanted:
+        return {}
+    frames = folder / "frames"
+    result = remotion_render.animator("stills", source, frames, *[name for names in wanted.values() for name in names],
+                                      capture=True)
+    if result.returncode:
+        print("Vision check skipped: the stills did not render\n" + result.stderr[-600:], flush=True)
+        return {}
+    shots = {}
+    for sid, names in wanted.items():
+        for name in names:
+            png, jpeg = frames / f"{name}.png", frames / f"{name}.jpg"
+            # Small JPEGs keep the request light; the reviewer needs composition, not detail.
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(png), "-vf", "scale=768:-1", "-q:v", "4",
+                            str(jpeg)], check=True)
+            shots.setdefault(sid, []).append(jpeg)
+    return shots
+
+
+def review(episode, vision, folder):
+    """Verdicts for every staged scene: {scene id: verdict}. Scenes the model could not judge are left out."""
+    shots = stills(episode, folder)
+    narration = {scene["id"]: scene.get("narration", "") for scene in episode["scenes"]}
+    with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
+        verdicts = dict(zip(shots, pool.map(lambda sid: judge(vision, shots[sid], narration[sid]), shots)))
+    return {sid: verdict for sid, verdict in verdicts.items() if verdict}
+
+
+def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None):
+    """Restage scenes the reviewer scores under PASS_SCORE, keeping each scene's best version.
+
+    `restage(problems)` takes {scene id: [problem]} and restages those scenes in the episode in place (the
+    director's repair path). Returns the episode and a log of every round's scores.
+    """
+    vision = vision or settings()
+    if not vision and not judge_scenes:
+        return episode, []
+    log, best = [], {}
+    with tempfile.TemporaryDirectory(prefix="vision-") as folder:
+        judge_scenes = judge_scenes or (lambda ep, n: review(ep, vision, Path(folder) / f"round-{n}"))
+        for round_ in range(rounds + 1):
+            try:
+                verdicts = judge_scenes(episode, round_)
+            except Exception as error:  # noqa: BLE001 - the check is optional; it must never cost the video
+                print(f"Vision check stopped ({type(error).__name__}: {error}); keeping the best scenes so far",
+                      flush=True)
+                break
+            log.append({"round": round_, "scores": {sid: v["score"] for sid, v in verdicts.items()},
+                        "verdicts": verdicts})
+            index = {scene["id"]: i for i, scene in enumerate(episode["scenes"])}
+            for sid, verdict in verdicts.items():
+                if sid not in best or verdict["score"] > best[sid][0]:
+                    best[sid] = (verdict["score"], copy.deepcopy(episode["scenes"][index[sid]]))
+            weak = {sid: [critique(v)] for sid, v in verdicts.items() if v["score"] < PASS_SCORE}
+            scores = sorted(verdicts.values(), key=lambda v: v["score"])
+            if scores:
+                average = sum(v["score"] for v in scores) / len(scores)
+                print(f"Vision round {round_}: average {average:.1f}/10, "
+                      f"{len(weak)} below {PASS_SCORE}" + (f" ({', '.join(weak)})" if weak else ""), flush=True)
+            if not weak or round_ == rounds:
+                break
+            restage(weak)
+    # A restage that came out worse is undone: every scene ends as its best-scoring version.
+    index = {scene["id"]: i for i, scene in enumerate(episode["scenes"])}
+    for sid, (_, scene) in best.items():
+        episode["scenes"][index[sid]] = scene
+    return episode, log

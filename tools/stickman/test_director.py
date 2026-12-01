@@ -141,6 +141,15 @@ class RuleTests(unittest.TestCase):
                                   {"t": 2, "do": "pick-up", "who": "pandora", "target": "jar"}]})
         self.assertEqual(["effect", "show", "pick-up"], [a["do"] for a in out["timeline"]])
 
+    def test_an_exact_point_position_survives_the_edge_framing_rule(self):
+        out = scene({"setting": {"id": "village"}, "actors": [{"id": "pandora", "at": {"x": 0.1, "y": 0.8}}],
+                     "camera": [{"t": 0, "shot": "close", "on": "pandora"}]})
+        self.assertEqual({"x": 0.1, "y": 0.8}, out["actors"][0]["at"])
+
+    def test_a_scene_the_clean_up_cannot_handle_is_dropped_not_fatal(self):
+        with patch.object(director, "normalise", side_effect=TypeError("odd shape")):
+            self.assertIsNone(director.safe_normalise({}, ("s1", "Line.", 5.0, {}), CAST, "ancient", CATALOG))
+
     def test_symbol_icons_keep_float_and_things_stand(self):
         out = scene({"setting": {"id": "ancient-courtyard"},
                      "props": [{"id": "hope", "kind": "icon", "icon": "heart", "float": True, "at": "center"},
@@ -175,7 +184,8 @@ class DirectTests(unittest.TestCase):
         answers = iter([cast, staged, staged, staged])
         beats = [("scene-wide", "Pandora sailed home across the sea."),
                  ("scene-focus", "That night she walked to the jar.")]
-        with patch.object(director, "ask", side_effect=lambda *a, **k: json.loads(json.dumps(next(answers)))):
+        with patch.object(director, "ask", side_effect=lambda *a, **k: json.loads(json.dumps(next(answers)))), \
+                patch.dict("os.environ", {"VISION_CHECK": "0"}):
             episode = director.direct("Pandora", beats, settings=("https://x", "k", "m"))
         self.assertEqual(["s1", "s2"], [s["id"] for s in episode["scenes"]])
         boat = next(p for p in episode["scenes"][0]["props"] if p["kind"] == "boat")

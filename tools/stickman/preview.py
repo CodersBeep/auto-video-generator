@@ -263,6 +263,13 @@ def save_checkpoint(path, data):
             temporary.unlink(missing_ok=True)
 
 
+def save_vision_log(log, path):
+    """Keep the vision check's scores beside the episode, so quality can be compared across runs."""
+    if log:
+        path.write_text(json.dumps(log, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"Saved the vision scores to {path}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -308,6 +315,7 @@ def main():
     if engine == "remotion":
         import ai_episode
         ai_episode.ANY_PROP = True
+        ai_episode.KEEP_AFTER_REVIEW = True
     if engine == "remotion" and args.shot_plan:
         # A ready-made script ("shot | narration" lines): the director stages it, no script model involved.
         from director import direct
@@ -322,10 +330,12 @@ def main():
             if not beats:
                 raise ValueError("The shot plan is empty")
             pack = packs.get("general")
-            episode = direct(args.shot_plan.stem, beats, pack)
+            vision_log = []
+            episode = direct(args.shot_plan.stem, beats, pack, vision_log=vision_log)
             staged = output.with_suffix(".episode.json")
             staged.write_text(json.dumps(episode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             print(f"Saved the staged episode to {staged}", flush=True)
+            save_vision_log(vision_log, output.with_suffix(".vision.json"))
             if not args.plan_only:
                 with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
                     render_episode(staged, Path(directory), output, args)
@@ -406,11 +416,14 @@ def main():
             if engine == "remotion":
                 from director import direct
                 planned = dict(latest)
+                vision_log = []
                 episode = direct(topic, beats, pack, title=args.title, saved=planned.get("director"),
-                                 checkpoint=lambda state: persist({**planned, "director": state}))
+                                 checkpoint=lambda state: persist({**planned, "director": state}),
+                                 vision_log=vision_log)
                 staged = plan.with_suffix(".episode.json")
                 staged.write_text(json.dumps(episode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
                 print(f"Saved the staged episode to {staged}", flush=True)
+                save_vision_log(vision_log, plan.with_suffix(".vision.json"))
                 if args.plan_only:
                     checkpoint_path.unlink(missing_ok=True)
                     return
