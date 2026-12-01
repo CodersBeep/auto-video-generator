@@ -1,7 +1,7 @@
 {
   "settings": {
     "ancient-courtyard": {
-      "description": "Greek temple courtyard with columns, for myths and early history",
+      "description": "Greek temple courtyard with columns, for Greek and Roman myths and history (not Indian or Norse stories)",
       "eras": [
         "ancient"
       ],
@@ -46,6 +46,15 @@
         "future"
       ],
       "water": true
+    },
+    "hindu-temple": {
+      "description": "Hindu temple courtyard with a tall shikhara tower, a pillared porch, a bell and a saffron flag; for Hindu gods and myths",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false
     },
     "forest": {
       "description": "forest clearing with layered trees",
@@ -145,7 +154,15 @@
       "water": false
     },
     "palace": {
-      "description": "palace throne hall with columns, banners and a carpet",
+      "description": "European or Greek palace throne hall with columns, banners and a carpet",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "indian-palace": {
+      "description": "Indian palace hall with cusped arches, latticed jali windows, a marigold garland, brass lamps and a rug; for Hindu myths and Indian kings",
       "eras": [
         "ancient",
         "medieval"
@@ -156,6 +173,71 @@
       "description": "classroom with a blackboard and a clock",
       "eras": [
         "modern"
+      ],
+      "water": false
+    },
+    "norse-hall": {
+      "description": "Norse longhouse hall: dark timber, dragon-head posts, shields on the walls and a long hearth fire; for Norse gods, Vikings and feasts",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "asgard": {
+      "description": "Asgard, home of the Norse gods: golden halls on a high crag, the rainbow bridge Bifrost, clouds below",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "jotunheim": {
+      "description": "Jotunheim, land of the frost giants: jagged ice peaks, snow falling and a giant's stone hall",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "lanka": {
+      "description": "a palm-lined shore facing golden Lanka, Ravana's island city across the sea; for the Ramayana",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "olympus": {
+      "description": "Mount Olympus, home of the Greek gods: a marble colonnade above a sea of clouds",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "cave": {
+      "description": "inside a cave: rough rock, stalactites and the bright mouth behind; a lair, a hiding place or a hermit's home",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false
+    },
+    "underworld": {
+      "description": "the underworld (Hades, Patala or Hel): a dark cavern, a glowing river of the dead, pale flowers and a great gate",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "ashram": {
+      "description": "a sage's forest ashram: a thatched hut under a banyan tree, a sacred fire and a tulsi plant; for Indian sages, exiles and lessons",
+      "eras": [
+        "ancient",
+        "medieval"
       ],
       "water": false
     }
@@ -556,6 +638,187 @@
       ],
       "floats": false
     },
+    "trident": {
+      "description": "trident with three prongs (Shiva's trishula, Poseidon's trident)",
+      "parts": [],
+      "height": 240,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "mace": {
+      "description": "heavy war mace with a round head (Hanuman's gada)",
+      "parts": [],
+      "height": 120,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "hammer": {
+      "description": "short-handled war hammer with a heavy block head (Thor's Mjolnir)",
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "lightning": {
+      "description": "glowing lightning bolt (Zeus's thunderbolt, Indra's vajra)",
+      "parts": [],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "flute": {
+      "description": "bamboo flute (Krishna's bansuri)",
+      "parts": [],
+      "height": 12,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "bow": {
+      "description": "archer's longbow with its string (Rama's and Arjuna's bow)",
+      "parts": [],
+      "height": 170,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "longship": {
+      "description": "Viking longship with a dragon prow and a striped sail; people stand on its deck",
+      "parts": [
+        "top",
+        "deck"
+      ],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": true
+    },
+    "sea-serpent": {
+      "description": "huge sea serpent rising from the water in coils (Jormungandr, the serpent Hanuman meets)",
+      "parts": [],
+      "height": 260,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "pegasus": {
+      "description": "Pegasus, a white winged horse",
+      "parts": [],
+      "height": 170,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "raven": {
+      "description": "black raven (Odin's ravens Huginn and Muninn)",
+      "parts": [],
+      "height": 30,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "conch": {
+      "description": "white conch shell (Vishnu's shankha)",
+      "parts": [],
+      "height": 26,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "lotus": {
+      "description": "pink lotus flower (Lakshmi, Brahma, Saraswati)",
+      "parts": [],
+      "height": 30,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "chakra": {
+      "description": "spinning golden discus with a glowing rim (Vishnu's Sudarshana chakra)",
+      "parts": [],
+      "height": 36,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "money-bag": {
+      "description": "bulging bag of gold coins (Kubera)",
+      "parts": [],
+      "height": 34,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "horn": {
+      "description": "curved drinking or blowing horn (Heimdall's Gjallarhorn, Norse feasts)",
+      "parts": [],
+      "height": 30,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "mirror-shield": {
+      "description": "polished bronze shield that shines like a mirror (Perseus)",
+      "parts": [],
+      "height": 90,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
     "tree": {
       "description": "broadleaf tree",
       "parts": [],
@@ -639,6 +902,54 @@
       ],
       "height": 360,
       "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "bowl": {
+      "description": "bowl (of food or dough)",
+      "parts": [],
+      "height": 26,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "plate": {
+      "description": "plate",
+      "parts": [],
+      "height": 10,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "feast": {
+      "description": "platter heaped with food for a feast",
+      "parts": [],
+      "height": 40,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "modak": {
+      "description": "modak: a sweet dumpling (Ganesha's favourite), or a plate of them",
+      "parts": [],
+      "height": 24,
+      "eras": [
+        "ancient",
+        "medieval",
         "modern",
         "future"
       ],
@@ -790,6 +1101,10 @@
     "think",
     "pray",
     "recoil",
+    "strike",
+    "stagger",
+    "embrace",
+    "eat",
     "kneel",
     "stand-up",
     "cower",
@@ -848,14 +1163,20 @@
       "headscarf",
       "turban",
       "hood",
-      "cap"
+      "cap",
+      "mukut",
+      "peacock-crown",
+      "snakes",
+      "winged-helmet",
+      "jata"
     ],
     "skins": [
       "light",
       "medium",
       "tan",
       "brown",
-      "dark"
+      "dark",
+      "blue"
     ],
     "rigs": [
       "man",
@@ -864,6 +1185,11 @@
       "elder",
       "large",
       "slim"
+    ],
+    "heads": [
+      "human",
+      "elephant",
+      "monkey"
     ]
   },
   "effects": [

@@ -226,6 +226,127 @@ export const LIBRARY: Record<string, PropShape> = {
     <path fill={metal(p)} d="M0 -264 L10 -236 L0 -228 L-10 -236 Z" />
   </g>, {eras: OLD}),
 
+  // Attributes of gods and heroes from myth.
+  trident: prop(240, "trident with three prongs (Shiva's trishula, Poseidon's trident)", ({p}) => <g>
+    <rect x={-3} y={-200} width={6} height={200} fill={wood(p)} />
+    <path fill={metal(p)} d="M-26 -196 L26 -196 L26 -204 Q26 -222 18 -236 L22 -236 L14 -262 L6 -236 L10 -236 Q16 -222 16 -206
+      L5 -206 L5 -246 L9 -246 L0 -276 L-9 -246 L-5 -246 L-5 -206 L-16 -206 Q-16 -222 -10 -236 L-6 -236 L-14 -262 L-22 -236
+      L-18 -236 Q-26 -222 -26 -204 Z" />
+    <rect x={-8} y={-196} width={16} height={8} fill={gold(p)} />
+  </g>, {eras: OLD}),
+  mace: prop(120, "heavy war mace with a round head (Hanuman's gada)", ({p}) => <g>
+    <rect x={-4} y={-70} width={8} height={70} fill={gold(p)} />
+    <circle cx={0} cy={2} r={6} fill={gold(p)} />
+    <ellipse cx={0} cy={-96} rx={26} ry={30} fill={gold(p)} />
+    <ellipse cx={-8} cy={-100} rx={10} ry={18} fill={mix(gold(p), "#ffffff", 0.3)} opacity={0.6} />
+    {[-82, -96, -110].map((y) => <path key={y} d={`M-24 ${y} Q0 ${y + 6} 24 ${y}`} stroke={shade(p, gold(p))} strokeWidth={3} fill="none" />)}
+    <path fill={gold(p)} d="M-5 -124 L0 -136 L5 -124 Z" />
+  </g>, {eras: OLD}),
+  hammer: prop(70, "short-handled war hammer with a heavy block head (Thor's Mjolnir)", ({p}) => <g>
+    <rect x={-4} y={-46} width={8} height={46} fill={wood(p)} />
+    {[-10, -22, -34].map((y) => <rect key={y} x={-5} y={y} width={10} height={3} fill={p.ink} opacity={0.5} />)}
+    <path fill={metal(p)} d="M-30 -48 L30 -48 L34 -58 L34 -74 L30 -82 L-30 -82 L-34 -74 L-34 -58 Z" />
+    <path fill={shade(p, metal(p))} d="M-30 -48 L30 -48 L34 -58 L-34 -58 Z" />
+    <path d="M-14 -66 L-6 -66 M6 -66 L14 -66 M0 -74 L0 -58" stroke={shade(p, metal(p), 0.5)} strokeWidth={2.5} />
+  </g>, {eras: OLD}),
+  lightning: prop(130, "glowing lightning bolt (Zeus's thunderbolt, Indra's vajra)", ({p, t}) => <g>
+    <path fill={p.honey} opacity={0.3 + 0.15 * Math.sin(t * 12)} transform="scale(1.25) translate(0 13)"
+      d="M10 -130 L-22 -62 L-2 -62 L-16 0 L28 -78 L6 -78 L22 -130 Z" />
+    <path fill={p.cloth.yellow} d="M10 -130 L-22 -62 L-2 -62 L-16 0 L28 -78 L6 -78 L22 -130 Z" />
+    <path fill={p.bone} d="M13 -122 L-12 -68 L2 -68 L-8 -22 L20 -74 L4 -74 L17 -122 Z" />
+  </g>),
+  flute: prop(12, "bamboo flute (Krishna's bansuri)", ({p}) => <g>
+    <rect x={-60} y={-12} width={120} height={10} rx={5} fill={mix(p.honey, p.clay, 0.25)} />
+    {[-40, 0, 40].map((x) => <rect key={x} x={x - 2} y={-12} width={4} height={10} fill={p.cloth.red} />)}
+    {[-26, -16, -6, 10, 20].map((x) => <circle key={x} cx={x} cy={-7} r={2} fill={p.shadow} />)}
+  </g>),
+  bow: prop(170, "archer's longbow with its string (Rama's and Arjuna's bow)", ({p}) => <g>
+    <path d="M10 -170 Q-40 -85 10 0" stroke={wood(p)} strokeWidth={7} fill="none" strokeLinecap="round" />
+    <path d="M10 -170 L10 0" stroke={p.bone} strokeWidth={1.5} />
+    <rect x={-17} y={-95} width={8} height={20} rx={3} fill={p.cloth.red} />
+  </g>, {eras: OLD}),
+  longship: prop(70, "Viking longship with a dragon prow and a striped sail; people stand on its deck", ({p, t}) => {
+    const wood = mix(p.clay, p.shadow, 0.45), bob = Math.sin(t * 1.6) * 3;
+    const stripes = [p.cloth.red, p.bone, p.cloth.red, p.bone, p.cloth.red];
+    return <g transform={`translate(0 ${bob})`}>
+      <path fill={wood} d="M-230 -70 L230 -70 Q210 -10 140 0 L-140 0 Q-210 -10 -230 -70 Z" />
+      <path d="M-220 -56 L220 -56" stroke={mix(wood, p.honey, 0.3)} strokeWidth={4} />
+      {Array.from({length: 7}, (_, i) => <circle key={i} cx={-150 + i * 50} cy={-62} r={12} fill={[p.cloth.red, p.cloth.gold, p.cloth.blue][i % 3]} />)}
+      <path fill={wood} d="M230 -70 Q262 -110 250 -150 Q244 -170 262 -176 L276 -164 L262 -160 Q270 -120 244 -70 Z" />
+      <circle cx={262} cy={-166} r={2.5} fill={p.cloth.red} />
+      <path fill={wood} d="M-230 -70 Q-260 -100 -250 -130 L-240 -126 Q-246 -100 -220 -70 Z" />
+      <rect x={-4} y={-300} width={8} height={230} fill={wood} />
+      {stripes.map((c, i) => <rect key={i} x={-90 + i * 36} y={-286} width={36} height={170} fill={c} opacity={0.95} />)}
+    </g>;
+  }, {eras: OLD, parts: {top: {x: -60, y: -70}, deck: {x: 60, y: -70}}}),
+  "sea-serpent": prop(260, "huge sea serpent rising from the water in coils (Jormungandr, the serpent Hanuman meets)", ({p, t}) => {
+    const green = mix(p.jade, p.deep, 0.35), belly = mix(p.jade, p.bone, 0.4), s = Math.sin(t * 1.3) * 6;
+    return <g>
+      {[-160, -40].map((x, i) => <path key={x} fill={green} d={`M${x - 50} 0 Q${x} ${-90 + s * (i ? 1 : -1)} ${x + 50} 0 Z`} />)}
+      <path d={`M60 0 C70 -120 40 -200 90 -${240 + s}`} stroke={green} strokeWidth={46} fill="none" strokeLinecap="round" />
+      <path d={`M70 -10 C78 -120 52 -196 96 -${232 + s}`} stroke={belly} strokeWidth={14} fill="none" opacity={0.6} />
+      <path fill={green} d={`M70 -${236 + s} C80 -${284 + s} 150 -${290 + s} 170 -${262 + s} C150 -${244 + s} 120 -${238 + s} 100 -${226 + s} Z`} />
+      <path fill={p.cloth.red} d={`M150 -${254 + s} L190 -${248 + s} L184 -${244 + s} L192 -${238 + s} L150 -${246 + s} Z`} />
+      <circle cx={120} cy={-(268 + s)} r={6} fill={p.cloth.yellow} />
+      <circle cx={122} cy={-(268 + s)} r={2.5} fill={p.night} />
+      {[0, 1, 2, 3].map((i) => <path key={i} fill={mix(green, p.shadow, 0.3)} d={`M${60 + i * 6} -${150 + i * 26} l-26 -10 l20 -16 Z`} />)}
+    </g>;
+  }),
+  pegasus: prop(170, "Pegasus, a white winged horse", ({p, t}) => {
+    const white = mix(p.bone, "#ffffff", 0.5), shade = mix(white, p.stone, 0.35), flap = Math.sin(t * 3) * 12;
+    return <g>
+      <path fill={shade} transform={`rotate(${-flap} -10 -110)`} d="M-10 -110 C-60 -200 -130 -210 -160 -190 C-120 -170 -90 -140 -40 -110 Z" />
+      {[[-48, 0], [-28, 0], [34, 0], [54, 0]].map(([x], i) => <rect key={i} x={x - 5} y={-70} width={10} height={70} fill={i % 2 ? white : shade} />)}
+      <ellipse cx={0} cy={-90} rx={70} ry={32} fill={white} />
+      <path fill={white} d="M50 -100 C70 -140 80 -160 104 -168 L124 -150 C110 -140 96 -120 76 -86 Z" />
+      <path fill={white} d="M100 -170 L136 -150 L132 -138 L108 -146 Z" />
+      <circle cx={112} cy={-160} r={2.5} fill={p.night} />
+      <path fill={mix(p.honey, p.bone, 0.5)} d="M90 -170 C70 -150 64 -126 56 -110 L50 -118 C56 -140 70 -160 86 -176 Z" />
+      <path fill={mix(p.honey, p.bone, 0.5)} d="M-70 -100 C-96 -90 -100 -60 -92 -40 C-84 -70 -76 -86 -62 -96 Z" />
+      <path fill={white} transform={`rotate(${flap} 10 -110)`} d="M10 -110 C-30 -210 -110 -230 -150 -214 C-104 -186 -70 -150 -20 -104 Z" />
+    </g>;
+  }),
+  raven: prop(30, "black raven (Odin's ravens Huginn and Muninn)", ({p, t}) => <g>
+    <path fill={p.night} d="M-22 -14 C-14 -28 10 -30 22 -22 L34 -20 L24 -14 C18 -4 0 0 -12 -4 L-30 0 L-24 -10 Z" />
+    <path fill={mix(p.night, p.cloth.purple, 0.3)} transform={`rotate(${Math.sin(t * 4) * 6} -2 -18)`} d="M-6 -20 C-14 -34 -2 -40 10 -32 Z" />
+    <circle cx={18} cy={-22} r={1.8} fill={p.bone} />
+    <path d="M-4 -2 l-2 8 M4 -2 l2 8" stroke={p.night} strokeWidth={2} />
+  </g>),
+  conch: prop(26, "white conch shell (Vishnu's shankha)", ({p}) => <g>
+    <path fill={p.bone} d="M-22 -10 C-24 -26 -6 -32 10 -26 C22 -22 26 -12 20 -4 C14 4 -2 2 -10 -2 C-16 -4 -20 -6 -22 -10 Z" />
+    <path d="M-12 -18 C-4 -22 8 -20 14 -14 M-8 -10 C0 -14 8 -12 12 -8" stroke={shade(p, p.bone, 0.35)} strokeWidth={2} fill="none" />
+    <path fill={p.cloth.pink} d="M10 -22 C18 -20 22 -12 18 -6 C16 -12 14 -16 10 -22 Z" />
+  </g>),
+  lotus: prop(30, "pink lotus flower (Lakshmi, Brahma, Saraswati)", ({p, t}) => <g>
+    <path d="M0 0 L0 -12" stroke={p.cloth.green} strokeWidth={3} />
+    {[-50, -25, 0, 25, 50].map((a, i) => <ellipse key={a} cx={0} cy={-22} rx={6} ry={15}
+      transform={`rotate(${a + Math.sin(t * 1.2 + i) * 2} 0 -10)`} fill={i % 2 ? p.cloth.pink : mix(p.cloth.pink, p.bone, 0.4)} />)}
+    <circle cx={0} cy={-14} r={4} fill={p.cloth.yellow} />
+  </g>),
+  chakra: prop(36, "spinning golden discus with a glowing rim (Vishnu's Sudarshana chakra)", ({p, t}) => <g
+    transform={`rotate(${(t * 240) % 360} 0 -18)`}>
+    <circle cx={0} cy={-18} r={17} fill="none" stroke={gold(p)} strokeWidth={5} />
+    {Array.from({length: 12}, (_, i) => <path key={i} transform={`rotate(${i * 30} 0 -18)`} d="M0 -38 L3 -34 L-3 -34 Z" fill={gold(p)} />)}
+    {[0, 45, 90, 135].map((a) => <path key={a} transform={`rotate(${a} 0 -18)`} d="M0 -32 L0 -4" stroke={shade(p, gold(p))} strokeWidth={2} />)}
+    <circle cx={0} cy={-18} r={4} fill={p.cloth.red} />
+  </g>),
+  "money-bag": prop(34, "bulging bag of gold coins (Kubera)", ({p}) => <g>
+    <path fill={mix(p.clay, p.honey, 0.3)} d="M-18 0 C-26 -10 -20 -26 -8 -28 L-10 -34 L10 -34 L8 -28 C20 -26 26 -10 18 0 Z" />
+    <path d="M-10 -30 L10 -30" stroke={gold(p)} strokeWidth={3} />
+    {[[-14, -36], [-6, -40], [4, -39]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={4} fill={gold(p)} />)}
+  </g>),
+  horn: prop(30, "curved drinking or blowing horn (Heimdall's Gjallarhorn, Norse feasts)", ({p}) => <g>
+    <path fill={p.bone} d="M-24 -6 C-20 -26 4 -36 22 -30 L24 -22 C8 -26 -10 -18 -14 0 Z" />
+    {[-14, -2, 10].map((x) => <path key={x} d={`M${x} ${-20 - x * 0.25} l4 9`} stroke={gold(p)} strokeWidth={2.5} />)}
+    <ellipse cx={23} cy={-26} rx={3} ry={5} fill={gold(p)} />
+  </g>, {eras: OLD}),
+  "mirror-shield": prop(90, "polished bronze shield that shines like a mirror (Perseus)", ({p, t}) => <g>
+    <circle cx={0} cy={-45} r={44} fill={p.cloth.bronze} />
+    <circle cx={0} cy={-45} r={38} fill={mix(p.cloth.bronze, p.bone, 0.55)} />
+    <path fill="#ffffff" opacity={0.55 + 0.2 * Math.sin(t * 2)} d="M-26 -62 Q-14 -80 6 -78 L-18 -40 Q-30 -48 -26 -62 Z" />
+    <path fill="#ffffff" opacity={0.35} d="M12 -36 L24 -52 Q28 -36 18 -26 Z" />
+  </g>, {eras: OLD}),
+
   // Nature.
   tree: prop(330, "broadleaf tree", ({p, t}) => <g>
     <path d="M-12 0 L-9 -150 L9 -150 L12 0 Z" fill={wood(p)} />
@@ -284,6 +405,29 @@ export const LIBRARY: Record<string, PropShape> = {
   </g>, {eras: NEW, parts: {exhaust: {x: 0, y: -10}}}),
 
   // Food and drink.
+  bowl: prop(26, "bowl (of food or dough)", ({p}) => <g>
+    <ellipse cx={0} cy={-22} rx={30} ry={7} fill={mix(p.bone, p.honey, 0.4)} />
+    <path fill={p.clay} d="M-32 -22 Q-28 4 0 4 Q28 4 32 -22 Z" />
+    <path fill={shade(p, p.clay, 0.3)} d="M8 2 Q28 0 32 -22 L24 -22 Q20 -4 8 2 Z" opacity={0.6} />
+  </g>),
+  plate: prop(10, "plate", ({p}) => <g>
+    <ellipse cx={0} cy={-4} rx={30} ry={7} fill={p.bone} />
+    <ellipse cx={0} cy={-5} rx={20} ry={4} fill={mix(p.bone, p.stone, 0.3)} />
+  </g>),
+  feast: prop(40, "platter heaped with food for a feast", ({p}) => <g>
+    <ellipse cx={0} cy={-4} rx={70} ry={12} fill={gold(p)} />
+    {[[-36, 0, p.cloth.orange], [-12, -6, p.honey], [14, -4, p.cloth.red], [38, 0, p.jade], [0, -18, p.cloth.yellow]]
+      .map(([x, y, c], i) => <circle key={i} cx={x as number} cy={(y as number) - 16} r={16} fill={c as string} />)}
+    <path fill={mix(p.honey, p.clay, 0.4)} d="M-60 -10 Q-62 -30 -42 -30 Q-24 -30 -26 -10 Z" />
+  </g>),
+  modak: prop(24, "modak: a sweet dumpling (Ganesha's favourite), or a plate of them", ({p}) => <g>
+    {[-22, 0, 22].map((x, i) => (
+      <path key={x} transform={`translate(${x} ${i === 1 ? -6 : 0})`} fill={mix(p.bone, p.honey, 0.35)}
+        d="M-11 0 Q-14 -10 -6 -16 Q0 -26 0 -26 Q0 -26 6 -16 Q14 -10 11 0 Z" />
+    ))}
+    {[-22, 0, 22].map((x, i) => <path key={x} d={`M${x} ${i === 1 ? -30 : -24} L${x} ${i === 1 ? -10 : -4}`}
+      stroke={shade(p, p.bone, 0.25)} strokeWidth={1.5} />)}
+  </g>),
   bread: prop(20, "loaf of bread", ({p}) => <g>
     <path fill={mix(p.honey, p.clay, 0.4)} d="M-30 0 Q-34 -26 0 -26 Q34 -26 30 0 Z" />
     {[-12, 0, 12].map((x) => <path key={x} d={`M${x - 4} -20 L${x + 4} -12`} stroke={p.bone} strokeWidth={2.5} />)}

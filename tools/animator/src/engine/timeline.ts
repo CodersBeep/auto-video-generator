@@ -70,6 +70,7 @@ const DEFAULT_DURATION: Record<string, number> = {
   reach: 0.6, "point-at": 0.4, "lower-arm": 0.5, "look-at": 0.3, emote: 0.25, open: 0.7, close: 0.6, pose: 0.45,
   tilt: 0.6, scale: 0.8, shake: 0.5, shed: 2, hide: 0.3, show: 0.3, "talk-to": 2.5,
   shrug: 1.1, wave: 1.6, nod: 0.9, bow: 1.5, celebrate: 1.5, jump: 0.9, think: 2, pray: 2, recoil: 0.8,
+  strike: 0.9, stagger: 0.8, embrace: 2, eat: 2,
   kneel: 0.6, "stand-up": 0.6, cower: 0.4, "fall-down": 0.55, sleep: 1.2, wake: 0.5, sit: 0.7,
   "pick-up": 0.9, carry: 0.9, give: 1.1, drop: 0.7, throw: 0.7, "put-down": 0.9,
 };
@@ -422,6 +423,26 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       case "recoil":
         upper({...POSES.surprised, lean: -14}, envelope(raw) * 0.9, true);
         break;
+      case "strike": {
+        // Wind-up (slow), impact (fast), a held follow-through, then back: the swing reads as a blow.
+        const base = actor.pose;
+        if (raw < 0.4) toPose(POSES["strike-back"], ease("inOut", raw / 0.4));
+        else if (raw < 0.55) toPose(blend(POSES["strike-back"], POSES["strike-hit"], ease("in", (raw - 0.4) / 0.15)), 1);
+        else if (raw < 1) toPose(blend(POSES["strike-hit"], base, ease("inOut", Math.max(0, (raw - 0.7) / 0.3))), 1);
+        break;
+      }
+      case "stagger":
+        upper(POSES.stagger, envelope(raw), true);
+        actor.x -= actor.facing * 26 * Math.sin(Math.min(1, raw) * Math.PI / 2); // knocked back, and stays back
+        break;
+      case "embrace": upper(POSES.embrace, envelope(raw), true); break;
+      case "eat": {
+        // Hand to mouth three times.
+        const bite = raw < 1 ? Math.abs(Math.sin(raw * 3 * Math.PI)) : 0;
+        upper(POSES.eat, envelope(raw) * (0.55 + 0.45 * bite));
+        actor.mouth = Math.max(actor.mouth, bite * envelope(raw) * 0.5);
+        break;
+      }
       case "kneel": toPose(POSES.kneel, p); break;
       case "cower": toPose(POSES.cower, p); break;
       case "fall-down": toPose(POSES.lie, ease("in", raw)); break;

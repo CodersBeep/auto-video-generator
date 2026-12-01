@@ -13,10 +13,22 @@ function headTop(actor: ActorState): number {
   return faceOf(actor).y - 48 * actor.scale;
 }
 
+/** Feet of a standing actor (with a margin for the shadow). */
+const feet = (actor: ActorState) => actor.y + 14 * actor.scale;
+
 function frameOn(state: SceneState, on: string | undefined, shot: string): Camera {
   let zoom = STAGE.width / VIEW_WIDTH[shot];
   let cx = STAGE.width / 2;
   let cy = STAGE.height / 2;
+  const standing = state.actors.filter((a) => a.mode === "stand" && a.opacity > 0);
+  if (!on && shot !== "establishing" && standing.length) {
+    // No subject named: frame everyone standing, head to feet, as tight as the shot size allows.
+    const left = Math.min(...standing.map((a) => a.x - 90 * a.scale)), right = Math.max(...standing.map((a) => a.x + 90 * a.scale));
+    const top = Math.min(...standing.map(headTop)) - 24, bottom = Math.max(...standing.map(feet)) + 24;
+    zoom = Math.max(1, Math.min(zoom, STAGE.width / (right - left), STAGE.height / (bottom - top)));
+    cx = (left + right) / 2;
+    cy = (top + bottom) / 2;
+  }
   if (on && shot !== "establishing") {
     const [name, part] = on.split(".");
     const actor = state.actors.find((a) => a.id === name);
@@ -27,7 +39,12 @@ function frameOn(state: SceneState, on: string | undefined, shot: string): Camer
       const centre = shot === "close" || shot === "insert" ? faceOf(actor) : actorCentre(actor);
       cx = centre.x;
       cy = centre.y;
-      if (actor.mode === "stand") cy = Math.min(cy, headTop(actor) + viewH() * 0.42);
+      if (actor.mode === "stand" && (shot === "medium" || shot === "wide")) {
+        // Medium and wide shots show the whole person: widen until head and feet both fit (giants need it).
+        const top = headTop(actor) - 24, bottom = feet(actor) + 24;
+        if (bottom - top > viewH()) zoom = Math.max(1, STAGE.height / (bottom - top));
+        cy = (top + bottom) / 2;
+      } else if (actor.mode === "stand") cy = Math.min(cy, headTop(actor) + viewH() * 0.42);
     } else if (prop) {
       const point = propPoint(prop, part);
       cx = point.x;

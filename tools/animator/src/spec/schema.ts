@@ -17,10 +17,16 @@ export const RIGS = ["man", "woman", "child", "elder", "large", "slim"] as const
 export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jacket", "coat", "uniform", "spacesuit",
   "casual"] as const;
 export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as const;
-export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf", "turban", "hood", "cap"] as const;
-export const SKINS = ["light", "medium", "tan", "brown", "dark"] as const;
+export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf", "turban", "hood", "cap", "mukut",
+  "peacock-crown", "snakes", "winged-helmet", "jata"] as const;
+export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue"] as const;
+/** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
+export const HEADS = ["human", "elephant", "monkey"] as const;
+/** Body extras: wings, a tail, a second pair of arms (Vishnu, Durga), Odin's eye patch, Shiva's third eye and serpent. */
+export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
-export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil"] as const;
+export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
+  "stagger", "embrace", "eat"] as const;
 export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
   "sparks", "bubbles"] as const;
@@ -51,7 +57,8 @@ export const Look = z.object({
   beard: z.boolean().default(false),
   glasses: z.boolean().default(false),
   skin: z.enum(SKINS).default("tan"),
-  attachments: z.array(z.enum(["wings"])).default([]),
+  head: z.enum(HEADS).default("human"),
+  attachments: z.array(z.enum(ATTACHMENTS)).default([]),
 });
 
 export const Actor = z.object({

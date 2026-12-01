@@ -161,10 +161,81 @@ function Classroom(props: SettingProps) {
 
 const IN_ALL = ["ancient", "medieval", "modern", "future"];
 
+/** A cusped (multifoil) arch, the shape of Rajput and Mughal doorways: centred on x, springing at y. */
+function cuspedArch(x: number, top: number, bottom: number, w: number) {
+  const h = w / 2, lobe = w * 0.16;
+  return `M${x - h} ${bottom} L${x - h} ${top + w * 0.45}
+    Q${x - h} ${top + w * 0.2} ${x - h + lobe} ${top + w * 0.22} Q${x - h + lobe * 1.2} ${top + w * 0.02} ${x - lobe * 0.9} ${top + w * 0.06}
+    Q${x - lobe * 0.4} ${top - w * 0.08} ${x} ${top - w * 0.16} Q${x + lobe * 0.4} ${top - w * 0.08} ${x + lobe * 0.9} ${top + w * 0.06}
+    Q${x + h - lobe * 1.2} ${top + w * 0.02} ${x + h - lobe} ${top + w * 0.22} Q${x + h} ${top + w * 0.2} ${x + h} ${top + w * 0.45}
+    L${x + h} ${bottom} Z`;
+}
+
+function IndianPalace(props: SettingProps) {
+  const {p, t} = props;
+  const wall = mix(p.cloth.saffron, p.bone, 0.62);
+  const trim = mix(p.cloth.saffron, p.clay, 0.45);
+  const deepTeal = mix(p.deep, p.jade, 0.3);
+  const marigold = [p.cloth.saffron, p.cloth.yellow, p.cloth.orange];
+  return (
+    <Room {...props} wall={wall} floor={mix(p.bone, p.clay, 0.25)} floorLines={mix(p.clay, p.shadow, 0.3)}
+      back={<>
+        {/* Arcade: three cusped arches, the middle one a doorway onto the sky, the outer two latticed screens. */}
+        {[[260, 200], [640, 260], [1020, 200]].map(([x, w], i) => (
+          <g key={x}>
+            <path d={cuspedArch(x, 150, 560, w + 40)} fill={trim} />
+            {i === 1
+              ? <path d={cuspedArch(x, 168, 560, w)} fill="url(#window-sky)" />
+              : <>
+                  <path d={cuspedArch(x, 168, 520, w)} fill={deepTeal} />
+                  {/* Jali: a lattice of small lozenges over the window. */}
+                  {Array.from({length: 9}, (_, r) => Array.from({length: 7}, (_, c) => (
+                    <path key={`${r}-${c}`} transform={`translate(${x - w / 2 + 16 + c * ((w - 32) / 6)} ${206 + r * 34})`}
+                      d="M0 -9 L7 0 L0 9 L-7 0 Z" fill={mix(wall, p.bone, 0.4)} opacity={0.85} />
+                  )))}
+                </>}
+          </g>
+        ))}
+        {/* Pillars between the arches, with lotus capitals. */}
+        {[450, 830].map((x) => (
+          <g key={x}>
+            <rect x={x - 18} y={140} width={36} height={420} fill={mix(wall, p.bone, 0.35)} />
+            <rect x={x + 4} y={140} width={14} height={420} fill={mix(wall, p.shadow, 0.18)} />
+            <path d={`M${x - 34} 150 Q${x} 110 ${x + 34} 150 Z`} fill={trim} />
+          </g>
+        ))}
+        {/* Toran: a marigold garland swagged across the doorway, swaying a little. */}
+        <path d={`M500 150 Q640 ${205 + 3 * Math.sin(t * 1.5)} 780 150`} stroke={p.cloth.green} strokeWidth={3} fill="none" />
+        {Array.from({length: 15}, (_, i) => {
+          const u = i / 14, x = 500 + u * 280, y = 150 + 4 * (55 + 3 * Math.sin(t * 1.5)) * u * (1 - u);
+          return <circle key={i} cx={x} cy={y + 6} r={7} fill={marigold[i % 3]} />;
+        })}
+        {/* Brass lamps hanging on chains, flames flickering. */}
+        {[150, 1130].map((x, i) => (
+          <g key={x}>
+            <path d={`M${x} 60 L${x} 250`} stroke={mix(p.cloth.gold, p.shadow, 0.3)} strokeWidth={2} />
+            <path d={`M${x - 22} 250 Q${x} 280 ${x + 22} 250 Z`} fill={p.cloth.gold} />
+            <ellipse cx={x} cy={244 - 2 * Math.sin(t * 11 + i)} rx={5} ry={9 + 2 * Math.sin(t * 13 + i)} fill={p.cloth.yellow} />
+          </g>
+        ))}
+      </>}
+      onFloor={<>
+        {/* A patterned rug: a border and a central medallion. */}
+        <path fill={p.cloth.red} d="M500 576 L780 576 L980 760 L300 760 Z" opacity={0.92} />
+        <path fill="none" stroke={p.cloth.gold} strokeWidth={6} d="M520 590 L760 590 L940 750 L340 750 Z" opacity={0.8} />
+        <ellipse cx={640} cy={665} rx={90} ry={26} fill="none" stroke={p.cloth.gold} strokeWidth={4} opacity={0.6} />
+        <ellipse cx={640} cy={665} rx={44} ry={13} fill={p.cloth.gold} opacity={0.45} />
+      </>} />
+  );
+}
+
+
 export const INDOOR: Record<string, Setting> = {
   lab: {ground: 620, eras: ["modern", "future"], description: "science laboratory with flasks and shelves", Draw: Lab},
   workshop: {ground: 620, eras: IN_ALL, description: "craftsman's workshop with tools and a workbench", Draw: Workshop},
   home: {ground: 620, eras: ["modern"], description: "living room at home with a sofa and window", Draw: Home},
-  palace: {ground: 620, eras: ["ancient", "medieval"], description: "palace throne hall with columns, banners and a carpet", Draw: Palace},
+  palace: {ground: 620, eras: ["ancient", "medieval"], description: "European or Greek palace throne hall with columns, banners and a carpet", Draw: Palace},
+  "indian-palace": {ground: 620, eras: ["ancient", "medieval"], description: "Indian palace hall with cusped arches, "
+    + "latticed jali windows, a marigold garland, brass lamps and a rug; for Hindu myths and Indian kings", Draw: IndianPalace},
   classroom: {ground: 620, eras: ["modern"], description: "classroom with a blackboard and a clock", Draw: Classroom},
 };

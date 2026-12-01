@@ -64,6 +64,12 @@ export const POSES: Record<string, Pose> = {
   carry: P({armF: [62, 46], armB: [56, 52], lean: -4}),
   hold: P({armF: [34, 76]}),
   push: P({lean: 20, armF: [84, 8], armB: [78, 12], legF: [26, 6], legB: [-26, 12]}),
+  // Strike: arm raised far back over the head, then swung through the target with the body behind it.
+  "strike-back": P({armF: [-165, -20], armB: [-60, 30], lean: -12, head: -6, legF: [26, 4], legB: [-26, 10]}),
+  "strike-hit": P({armF: [105, 6], armB: [40, 40], lean: 20, head: 4, legF: [30, 6], legB: [-30, 14]}),
+  stagger: P({lean: -18, head: -10, armF: [60, 70], armB: [40, 80], legF: [18, 4], legB: [-30, 16]}),
+  embrace: P({armF: [78, 78], armB: [70, 86], lean: 8, head: 6}),
+  eat: P({armF: [40, 150], head: 4}),
   "throw-back": P({armF: [-150, -30], lean: -10, legF: [22, 4], legB: [-22, 8]}),
   "throw-release": P({armF: [118, 0], lean: 14, legF: [22, 4], legB: [-22, 8]}),
   listen: P({head: 7, armF: [6, 20], armB: [-6, 16]}),

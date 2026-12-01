@@ -307,8 +307,73 @@ function Market({p, time, t, cam, children}: SettingProps) {
   );
 }
 
+function HinduTemple({p, time, t, cam, children}: SettingProps) {
+  const ground = 600;
+  const warm = time === "dusk" || time === "dawn";
+  const stone = warm ? mix(p.clay, p.honey, 0.35) : mix(p.clay, p.bone, 0.35);
+  const shade = mix(stone, p.shadow, 0.4);
+  return (
+    <>
+      <Layer cam={cam} depth={0}><Sky p={p} time={time} t={t} id="temple" /><Clouds p={p} t={t} /></Layer>
+      <Layer cam={cam} depth={0.2}>
+        <Ridge seed="temple-hills" base={470} height={70} colour={p.mist} />
+      </Layer>
+      <Layer cam={cam} depth={0.45}>
+        {/* Shikhara: the curved tower over the sanctum, stacked in bands, with a ribbed amalaka and a pot finial. */}
+        <g transform="translate(700 0)">
+          {Array.from({length: 7}, (_, i) => {
+            const w = 230 - i * 26, y = 470 - i * 44;
+            return <g key={i}>
+              <path d={`M${-w / 2} ${y} Q${-w / 2 + 8} ${y - 46} ${-w / 2 + 14} ${y - 44} L${w / 2 - 14} ${y - 44}
+                Q${w / 2 - 8} ${y - 46} ${w / 2} ${y} Z`} fill={i % 2 ? shade : stone} />
+              <rect x={-6} y={y - 44} width={12} height={44} fill={mix(stone, p.shadow, 0.55)} opacity={0.6} />
+            </g>;
+          })}
+          <ellipse cx={0} cy={150} rx={44} ry={16} fill={shade} />
+          <path d="M-14 136 Q0 100 14 136 Z" fill={p.cloth.gold} />
+          {/* Saffron flag on the finial, fluttering. */}
+          <path d="M0 100 L0 52" stroke={p.night} strokeWidth={3} />
+          <path fill={p.cloth.saffron} d={`M0 54 L${46 + 4 * Math.sin(t * 5)} ${62 + 3 * Math.sin(t * 6)} L0 76 Z`} />
+        </g>
+        {/* Mandapa: the pillared porch in front of the sanctum, under a stepped roof. */}
+        <path d="M430 330 L970 330 L940 300 L460 300 Z" fill={shade} />
+        <rect x={440} y={330} width={520} height={26} fill={stone} />
+        {[470, 560, 650, 750, 840, 930].map((x) => (
+          <g key={x}>
+            <rect x={x - 14} y={356} width={28} height={216} fill={stone} />
+            <rect x={x + 3} y={356} width={11} height={216} fill={shade} opacity={0.7} />
+            <rect x={x - 20} y={356} width={40} height={10} fill={shade} />
+          </g>
+        ))}
+        {/* Sanctum doorway: a carved frame round a dim opening, a lamp glowing inside. */}
+        <rect x={622} y={404} width={156} height={168} fill={shade} />
+        <path d="M640 572 L640 448 Q700 410 760 448 L760 572 Z" fill={mix(p.night, stone, 0.35)} />
+        <ellipse cx={700} cy={548} rx={34} ry={22} fill={p.honey} opacity={0.18 + 0.05 * Math.sin(t * 9)} />
+        <path d="M690 556 Q700 566 710 556 Z" fill={p.cloth.gold} />
+        <ellipse cx={700} cy={549 - Math.sin(t * 11)} rx={3} ry={6 + Math.sin(t * 13)} fill={p.cloth.yellow} />
+        {/* Temple bell hanging in the doorway, swinging slowly. */}
+        <g transform={`rotate(${6 * Math.sin(t * 1.6)} 700 368)`}>
+          <path d="M700 368 L700 398" stroke={p.night} strokeWidth={2} />
+          <path d="M686 420 Q686 396 700 396 Q714 396 714 420 Z" fill={p.cloth.gold} />
+        </g>
+        {/* Steps up to the porch. */}
+        {[0, 1, 2].map((i) => <rect key={i} x={420 - i * 20} y={572 + i * 10} width={560 + i * 40} height={10} fill={i % 2 ? shade : stone} />)}
+      </Layer>
+      <Layer cam={cam} depth={0.7}>
+        <Tree x={180} base={600} size={1.1} p={p} kind="broad" t={t} seed="temple-banyan" />
+        <Tree x={1180} base={600} size={0.9} p={p} kind="palm" t={t} seed="temple-palm" />
+      </Layer>
+      <Layer cam={cam} depth={1}><Ground y={ground} colour={mix(p.bone, p.clay, 0.3)} p={p} /></Layer>
+      {children}
+    </>
+  );
+}
+
+
 export const OUTDOOR: Record<string, Setting> = {
   sky: {ground: 760, eras: ALL, water: true, description: "high in open sky among clouds, for flight", Draw: OpenSky},
+  "hindu-temple": {ground: 600, eras: ["ancient", "medieval", "modern"], description: "Hindu temple courtyard with a "
+    + "tall shikhara tower, a pillared porch, a bell and a saffron flag; for Hindu gods and myths", Draw: HinduTemple},
   forest: {ground: 610, eras: ALL, description: "forest clearing with layered trees", Draw: Forest},
   desert: {ground: 610, eras: ALL, description: "desert with dunes, palms and a distant pyramid", Draw: Desert},
   mountains: {ground: 620, eras: ALL, description: "mountain valley with snowy peaks", Draw: Mountains},

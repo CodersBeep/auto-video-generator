@@ -1,4 +1,4 @@
-import {Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, HAIR, HEADWEAR, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
+import {Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, HAIR, HEADS, HEADWEAR, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
   TRANSITIONS} from "./schema";
 
 /** Every action name, read from the schema so the list never drifts. */
@@ -85,7 +85,7 @@ export function manifest() {
         floats: FLOATS.has(id)}])),
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,
-    rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS},
+    rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, heads: HEADS},
     effects: EFFECTS,
     paths: PATHS,
     poses: POSES,

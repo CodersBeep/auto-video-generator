@@ -3,6 +3,7 @@ import {type Palette, mix} from "./palette";
 import {Clouds, Dust, Layer, type SettingProps, Sky} from "./kit";
 import {OUTDOOR} from "./outdoor";
 import {INDOOR} from "./indoor";
+import {MYTH_PLACES} from "./myth-places";
 import {Paper} from "../graphics/Infographic";
 
 export type Setting = {
@@ -132,7 +133,7 @@ function Sea({p, time, t, cam, children, high}: SettingProps & {high: boolean}) 
 
 export const SETTINGS: Record<string, Setting> = {
   "ancient-courtyard": {ground: 600, eras: ["ancient"],
-    description: "Greek temple courtyard with columns, for myths and early history", Draw: AncientCourtyard},
+    description: "Greek temple courtyard with columns, for Greek and Roman myths and history (not Indian or Norse stories)", Draw: AncientCourtyard},
   sea: {ground: 760, eras: ["ancient", "medieval", "modern", "future"], water: true,
     description: "open sea to the horizon under a big sun; add a cliff or boat prop", Draw: (props) => <Sea {...props} high={false} />},
   "sea-from-above": {ground: 760, eras: ["ancient", "medieval", "modern", "future"], water: true,
@@ -141,6 +142,7 @@ export const SETTINGS: Record<string, Setting> = {
     Draw: ({p, cam, children}) => <><Layer cam={cam} depth={0}><Paper p={p} id="plain" /></Layer><Layer cam={cam} depth={1}>{children}</Layer></>},
   ...OUTDOOR,
   ...INDOOR,
+  ...MYTH_PLACES,
 };
 
 export function setting(id: string): Setting {

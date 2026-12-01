@@ -4,6 +4,7 @@ import type {ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
 import {type Body, type Joints, type Point, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
+import {ElephantHead, ExtraArms, MonkeyHead, Serpent, Tail, monkeyFur, mythHeadwear} from "./Myth";
 
 /**
  * Characters in the flat Icarus style: no outlines, shading by darker shapes, one palette.
@@ -92,7 +93,7 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
   const body = state.body;
   const j: Joints = joints(body, state.pose);
   const garment = GARMENTS[look.outfit];
-  const skin = p.skin[look.skin];
+  const skin = look.head === "monkey" ? monkeyFur(p) : p.skin[look.skin];
   const skinShade = mix(skin, p.shadow, 0.28);
   const top = cloth(p, look.colour);
   const topShade = mix(top, p.shadow, 0.3);
@@ -197,6 +198,13 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
       {look.attachments.includes("wings") && (
         <g transform={`translate(${j.shoulder.x + 4} ${j.shoulder.y + 182})`}><FoldedWing p={p} loss={state.wingLoss} /></g>
       )}
+      {look.attachments.includes("tail") && (
+        <Tail from={{x: j.hip.x - body.hips * 0.8, y: j.hip.y - 10}} size={body.thigh + body.shin}
+          colour={look.head === "monkey" ? monkeyFur(p) : hairColour} t={t} />
+      )}
+      {look.attachments.includes("extra-arms") && (
+        <ExtraArms shoulder={j.shoulder} width={body.arm} skin={skin} shade={skinShade} t={t} />
+      )}
       {arm(false)}
       {leg(false)}
       {leg(true)}
@@ -204,6 +212,7 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
       {torso}
       <Limb path={seg({x: j.shoulder.x + 2, y: j.shoulder.y + 6}, j.neck)} colour={skin} width={body.headRx * 0.55} />
       <Head look={look} state={state} p={p} t={t} at={j.head} tilt={j.headTilt} skin={skin} hair={hairColour} />
+      {look.attachments.includes("serpent") && <Serpent shoulder={j.shoulder} p={p} t={t} />}
       {arm(true)}
     </g>
   );
@@ -278,7 +287,24 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
       <path fill={mix(accent, p.shadow, 0.3)} d={`M${rx * 0.5} ${-ry * 0.5} L${rx * 1.45} ${-ry * 0.38} L${rx * 0.75} ${-ry * 0.3} Z`} />
     </g>,
   };
-  const covered = look.headwear === "headscarf" || look.headwear === "hood" || look.headwear === "turban";
+  const covered = look.headwear === "headscarf" || look.headwear === "hood" || look.headwear === "turban"
+    || look.headwear === "snakes";
+  const myth = mythHeadwear(look.headwear, rx, ry, p, t);
+  const hat = myth ?? headwear[look.headwear] ?? null;
+
+  if (look.head !== "human") {
+    // Animal heads draw their own face; headwear sits higher on the elephant's domed cranium.
+    const faceState = {open: eyeOpen, raise: face.raise, brow: face.brow, curve: face.curve, talk: open};
+    const lift = look.head === "elephant" ? -ry * 0.25 : -ry * 0.05;
+    return (
+      <g transform={`translate(${at.x} ${at.y}) rotate(${tilt})`}>
+        {look.head === "elephant"
+          ? <ElephantHead rx={rx} ry={ry} skin={skin} p={p} t={t} face={faceState} />
+          : <MonkeyHead rx={rx} ry={ry} p={p} face={faceState} />}
+        {look.headwear !== "hood" && look.headwear !== "snakes" && <g transform={`translate(0 ${lift})`}>{hat}</g>}
+      </g>
+    );
+  }
 
   return (
     <g transform={`translate(${at.x} ${at.y}) rotate(${tilt})`}>
@@ -293,7 +319,11 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
       {eyeOpen < 0.15
         ? <path d={`M${eye.x - 4} ${eye.y} Q${eye.x} ${eye.y + 2} ${eye.x + 4} ${eye.y}`} stroke={ink} strokeWidth={2} fill="none" strokeLinecap="round" />
         : <ellipse cx={eye.x} cy={eye.y} rx={2.8} ry={3.3 * eyeOpen} fill={ink} />}
-      {face.eye > 1.1 && eyeOpen > 0.15 && <circle cx={eye.x} cy={eye.y} r={6} fill="none" stroke={ink} strokeOpacity={0.25} strokeWidth={1.5} />}
+      {look.attachments.includes("eye-patch") && <g>
+        <path d={`M${rx * 0.95} ${-ry * 0.5} L${-rx * 0.9} ${-ry * 0.2}`} stroke={ink} strokeWidth={2.2} />
+        <ellipse cx={eye.x} cy={eye.y} rx={7} ry={6} fill={ink} />
+      </g>}
+      {face.eye > 1.1 && eyeOpen > 0.15 && !look.attachments.includes("eye-patch") && <circle cx={eye.x} cy={eye.y} r={6} fill="none" stroke={ink} strokeOpacity={0.25} strokeWidth={1.5} />}
       <path d={`M${rx * 0.22} ${-ry * 0.42 - face.raise} L${rx * 0.74} ${-ry * 0.42 - face.raise + face.brow * 0.3}`}
         stroke={look.beard || look.rig === "elder" ? hair : ink} strokeWidth={2.6} strokeLinecap="round" />
       {open > 0.08
@@ -305,7 +335,11 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
         <path d={`M${eye.x - 6} ${eye.y - 1} L${-rx * 0.15} ${eye.y - 3}`} />
       </g>}
       {!covered && front[look.hair]}
-      {look.headwear !== "hood" && headwear[look.headwear]}
+      {look.headwear !== "hood" && hat}
+      {look.attachments.includes("third-eye") && <g>
+        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - face.raise} rx={2.4} ry={5.5} fill={cloth(p, "red")} />
+        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - face.raise} rx={1.1} ry={2.8 * Math.max(0.2, eyeOpen)} fill={ink} />
+      </g>}
     </g>
   );
 }

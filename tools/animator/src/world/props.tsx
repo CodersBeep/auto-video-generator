@@ -113,7 +113,7 @@ export function propShape(kind: string): PropShape {
 const PERIODS = ["ancient", "medieval", "modern", "future"];
 
 /** Things that may rest on water. */
-export const FLOATS = new Set(["boat", "rock", "cliff", "feather"]);
+export const FLOATS = new Set(["boat", "longship", "rock", "cliff", "feather", "sea-serpent"]);
 
 /**
  * The period a prop is drawn in: its own era if given, otherwise the first period the setting and the prop
