@@ -1,8 +1,4 @@
 """Scene shots that show the topic itself: settings, costumed characters and tableau records."""
-import json
-import shutil
-import subprocess
-import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -12,7 +8,6 @@ import characters
 import graphics
 import packs
 from ai_episode import validate_chapter
-from scene_plan import from_script, render_record
 
 HERE = Path(__file__).parent
 BASE = {"background": "ancient", "light": "day", "framing": "wide", "move": "hold", "cast": "none",
@@ -124,93 +119,6 @@ class PlannerTests(unittest.TestCase):
             validate_chapter(bad, 1, None, self.pack)
         beats = validate_chapter(bad, 1, None, self.pack, downgrade=True)
         self.assertNotIn("tableau", self.pack.shots[packs.parse_beat(beats[0][0])["shot"]])
-
-    def test_scene_shots_fill_the_frame_with_the_setting(self):
-        scenes = from_script([
-            ("scene-wide~box~package~Pandora~Pandora = young woman; box~ancient", "Why did Pandora open the sealed box?"),
-            ("cast-demo~box~package~Why open it~~ancient", "Curiosity was stronger than any warning the gods gave."),
-            ("scene-focus~box~package~The box~box~", "She opened it because curiosity is what makes us human.")])
-        self.assertEqual(("ancient", "none", "wide"),
-                         (scenes[0]["background"], scenes[0]["cast"], scenes[0]["framing"]))
-        self.assertEqual({"type": "wide", "data": "Pandora = young woman; box"}, scenes[0]["tableau"])
-        self.assertEqual("ancient", scenes[1]["background"], "presenters stand in the setting too")
-        self.assertNotEqual("abstract", scenes[2]["background"], "a scene shot always gets a backdrop")
-        record = render_record(scenes[0])
-        self.assertIn("package", record["icons"])
-        self.assertEqual("Pandora", record["tableau"]["subjects"][0]["name"])
-
-
-@unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "needs a JDK")
-class RenderingTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.classes = Path(tempfile.mkdtemp())
-        subprocess.run(["javac", "-d", str(cls.classes), *map(str, sorted(HERE.glob("*.java")))], check=True)
-        output = subprocess.run(["java", "-cp", str(cls.classes), "StickmanFrames", "--capabilities"],
-                                capture_output=True, text=True, check=True).stdout
-        cls.capabilities = {name: set(ids) for name, ids in json.loads(output).items()}
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.classes)
-
-    def render(self, record, frames=1):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "scene.json"
-            path.write_text(json.dumps(record))
-            return subprocess.run(["java", "-Djava.awt.headless=true", "-cp", str(self.classes), "StickmanFrames",
-                                   str(path), str(frames), "", ""], capture_output=True)
-
-    def test_character_vocabulary_is_drawable(self):
-        vocab = characters.vocabulary()
-        looks = [vocab["defaults"], *vocab["roles"].values()]
-        named = {"outfits": {*vocab["outfits"].values(), *vocab["setting_outfits"].values(),
-                             *(look["outfit"] for look in looks if "outfit" in look)},
-                 "headwear": {*vocab["headwear"].values(), *(look["headwear"] for look in looks if "headwear" in look)},
-                 "hair": {*vocab["hair"].values(), *(look["hair"] for look in looks if "hair" in look)},
-                 "skin": {*vocab["skin"].values(), vocab["defaults"]["skin"]}}
-        for group, ids in named.items():
-            with self.subTest(group=group):
-                self.assertEqual(set(), ids - self.capabilities[group])
-
-    def test_every_setting_and_scene_type_renders(self):
-        types = sorted(self.capabilities["tableaux"])
-        for index, setting in enumerate(sorted(packs.scene_backgrounds())):
-            kind = types[index % len(types)]
-            record = render_record({**BASE, "background": setting, "narration": "",
-                                    "tableau": {"type": kind, "data": "Pandora = young woman in a robe; box; "
-                                                                      "evils = storm cloud"}})
-            with self.subTest(setting=setting, kind=kind):
-                frames = self.render(record, 20)
-                self.assertEqual(0, frames.returncode, frames.stderr.decode())
-                size = 1920 * 1080 * 3
-                self.assertEqual(20 * size, len(frames.stdout))
-                self.assertNotEqual(frames.stdout[:size], frames.stdout[-size:], "scene should animate")
-
-    def test_every_costume_renders(self):
-        outfits, hair = sorted(self.capabilities["outfits"]), sorted(self.capabilities["hair"])
-        headwear, skin = sorted(self.capabilities["headwear"]), sorted(self.capabilities["skin"])
-        count = max(len(outfits), len(hair), len(headwear), len(skin))
-        people = [{"skin": skin[i % len(skin)], "hair": hair[i % len(hair)], "hair_color": "#3a2a22",
-                   "outfit": outfits[i % len(outfits)], "outfit_color": "#3f6fb0",
-                   "headwear": headwear[i % len(headwear)], "beard": i % 2 == 0, "glasses": i % 3 == 0,
-                   "child": i % 4 == 0} for i in range(count)]
-        record = render_record({**BASE, "tableau": {"type": "wide", "data": "box"}})
-        for start in range(0, count, 3):
-            subjects = [{"name": f"P{start + i}", "icon": "", "look": look}
-                        for i, look in enumerate(people[start:start + 3])]
-            for kind in sorted(self.capabilities["tableaux"]):
-                with self.subTest(people=start, kind=kind):
-                    frames = self.render({**record, "tableau": {"type": kind, "subjects": subjects}}, 1)
-                    self.assertEqual(0, frames.returncode, frames.stderr.decode())
-
-    def test_unknown_costume_is_refused(self):
-        look = {**characters.vocabulary()["defaults"], "outfit": "pyjamas", "outfit_color": "#3f6fb0"}
-        record = render_record({**BASE, "tableau": {"type": "wide", "data": "box"}})
-        frames = self.render({**record, "tableau": {"type": "wide", "subjects": [{"name": "", "icon": "",
-                                                                                 "look": look}]}})
-        self.assertNotEqual(0, frames.returncode)
-
 
 if __name__ == "__main__":
     unittest.main()

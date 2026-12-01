@@ -80,18 +80,18 @@ three-part (`shot~prop~label`) and five-part (`shot~prop~icon~label~data`) plans
 
 ## Scene shots and settings
 
-So a video shows its topic rather than only the presenters, `general` has four `scene-*` shots drawn by
-`TableauScene.java` without the presenters: `wide` (up to three subjects side by side), `focus` (one subject
-large, others small), `reveal` (things burst out of the first subject) and `journey` (the first subject travels
-across the setting). The planner prompt asks for scenes in about half the beats and presenters in at most a
-quarter.
+So a video shows its topic rather than only the presenters, `general` has four `scene-*` shots: `wide`,
+`focus`, `reveal` and `journey`. They are hints for the director (`director.py`), which stages every line itself
+for the animator in `tools/animator`. The planner prompt asks for scenes in about half the beats and presenters
+in at most a quarter.
 
 A scene's `data` lists 1-3 subjects as `description` or `Name = description`, for example
-`Pandora = young woman in a white robe; box; evils = storm cloud`. `graphics.build_tableau` turns each one into:
+`Pandora = young woman in a white robe; box; evils = storm cloud`. The director casts and stages from these. The
+older `graphics.build_tableau` parser, kept for the planner's strict mode, turns each one into:
 
 - a costumed character when the description names a person role (woman, king, farmer, astronaut...).
   `characters.py` reads `assets/characters.json`: the role sets the costume, and outfit, headwear, hair,
-  colour, skin, "old", "little", "beard" and "glasses" words override it. `PersonArt.java` draws the result.
+  colour, skin, "old", "little", "beard" and "glasses" words override it.
   People without a costume dress for the setting (robes in `ancient`, spacesuits in `space`).
 - otherwise an icon, matched by `icons.resolve` (the whole phrase, then its head noun).
 
@@ -99,9 +99,8 @@ Subjects that cannot be drawn are left out. A scene with nothing drawable is sen
 the last attempt becomes a presenter shot.
 
 Every beat also names a `setting`: `ancient`, `sky`, `sea`, `forest`, `desert`, `city`, `space`, `mountains`
-or `village`, drawn by `SettingArt.java`, or one of the older pack backgrounds. Presenter shots stand in the
-same setting, so a whole episode stays in its world. A beat without a setting falls back to the place named in
-its narration.
+or `village`, or one of the older pack backgrounds. The director treats it as a hint and picks the animator
+setting that fits. A beat without a setting falls back to the place named in its narration.
 
 ## Figures and editorial review
 
@@ -113,14 +112,12 @@ those hypothetical numbers. `editorial.check_figures` rejects statistic-like phr
 When the review rejects a script, it lists the beats to change. `ai_episode.reviewed` rewrites only those beats,
 including beats saved from earlier batches, and reviews again, up to two repairs per attempt. A chart whose
 rewritten line no longer speaks its numbers becomes a presenter shot. A rejection that names no beats still
-retries the whole batch. A script that keeps failing still fails, so unsupported claims are never published.
+retries the whole batch. Once the repair rounds are spent, the animator path keeps the repaired script and
+logs the remaining objection (the director's checker and the vision check still review it); in strict mode a
+script that keeps failing still fails.
 
 ## Drawing something new
 
-Packs can only name things the Java renderer draws. To add a prop or setting, draw it in
-`StoryboardScene.object()` or `backdrop()`, add its ID to `StoryboardScene.PROPS` or `BACKGROUNDS`, then list
-it in a pack. A new graphic type goes in `InfographicScene` and `graphics.build`; a new topic setting goes in
-`SettingArt`, and a new costume part in `PersonArt` and `assets/characters.json`.
-`java StickmanFrames --capabilities` prints everything the renderer supports. `test_packs.py`
-fails if a pack names anything missing from that list. The renderer refuses unknown IDs rather than drawing a
-fallback.
+Everything on screen is drawn by the animator in `tools/animator` (the Java2D renderer was removed on
+2026-12-01). Add settings and props there (`src/world`), then run `npm run manifest` so the director sees them in
+`manifest.json`. A new graphic type goes in `tools/animator/src/graphics` and `graphics.build`.

@@ -1,7 +1,7 @@
 # Animator
 
-Renders staged `episode.json` files to video with [Remotion](https://remotion.dev/). It is replacing the
-Java2D renderer in `tools/stickman`; see [ANIMATION_ENGINE_PLAN.md](../../ANIMATION_ENGINE_PLAN.md).
+Renders staged `episode.json` files to video with [Remotion](https://remotion.dev/). It replaced the Java2D
+renderer that lived in `tools/stickman` (removed 2026-12-01); see [ANIMATION_ENGINE_PLAN.md](../../ANIMATION_ENGINE_PLAN.md).
 
 ## Setup
 
@@ -79,7 +79,8 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
     (dawn, day, dusk, night) and `weather` (calm, wind blows leaves, rain falls and greys the light).
   - `graphic`: a full-frame infographic (`timeline`, `bars`, `steps`, `compare`, `map`, `stat`) instead of
     the setting. Write it as `{"type", "data", "heading"}` in the planner's compact form; `preview.py` builds
-    it with `graphics.py`, as the Java path does, so the same number and wording rules apply.
+    it with `graphics.py`, the same code the script planner checks charts with, so the same number and
+    wording rules apply.
   - Props: 49 kinds with natural sizes (`manifest.json` lists them, their parts and periods). A prop's `era`
     picks its version (a galley, a sailing ship or a motorboat); left out, the setting's period decides.
     Kind `icon` with `"icon": "camel"` draws the closest library icon in the episode palette for anything

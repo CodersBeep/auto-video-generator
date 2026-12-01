@@ -27,7 +27,8 @@ WORLD = {
            "ne_110m_admin_0_countries.geojson",
     "sha256": "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f",
 }
-# IconArt.java draws these elements and nothing else; icons using anything more are left out.
+# The icon library keeps to these simple SVG elements (the original Java2D renderer's limit); icons using
+# anything more are left out.
 SUPPORTED = {"g", "path", "circle", "ellipse", "rect"}
 SKIN_TONE = re.compile(r"-(?:dark|light|medium|medium-dark|medium-light)$")
 GROUPS = ("smileys", "people", "component", "nature", "food", "places", "activities", "objects", "symbols", "flags")

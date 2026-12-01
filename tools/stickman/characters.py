@@ -2,7 +2,6 @@
 
 The vocabulary lives in assets/characters.json. A description is a person when it names a role (woman, king,
 farmer, astronaut...). The role sets defaults; outfit, headwear, hair, colour and skin words override them.
-PersonArt.java draws the result.
 """
 import json
 import re

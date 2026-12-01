@@ -8,7 +8,6 @@ from unittest.mock import patch
 
 import ai_episode
 import packs
-from scene_plan import from_script
 from test_review import SETTINGS, FakeModel, line
 
 GENERAL = packs.get("general")
@@ -115,16 +114,6 @@ class FormatPlanningTests(unittest.TestCase):
         self.assertEqual([], model.choices)
         self.assertNotIn("Format:", model.systems[0])
         self.assertEqual("explainer", saves[-1]["format"])
-
-    def test_list_format_labels_every_point(self):
-        beats = [(packs.format_beat("cast-demo" if i % 2 else "cast-debate", "box", "", f"{i} · Point", ""),
-                  line(i, i == 0)) for i in range(8)]
-        listing = [scene["overlay"] for scene in from_script(beats, GENERAL.with_format("top-list"))]
-        explainer = [scene["overlay"] for scene in from_script(beats, GENERAL.with_format("explainer"))]
-
-        self.assertEqual(["none"] + ["keyword"] * 7, listing)
-        self.assertLess(explainer.count("keyword"), 7)
-
 
 if __name__ == "__main__":
     unittest.main()

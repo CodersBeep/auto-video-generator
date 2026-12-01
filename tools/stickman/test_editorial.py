@@ -6,7 +6,6 @@ from unittest.mock import patch
 from ai_episode import review_explainer
 from editorial import check_copy
 from preview import caption_timeline
-from scene_plan import from_script, read_scenes
 
 
 class EditorialRegressionTests(unittest.TestCase):
@@ -21,13 +20,6 @@ class EditorialRegressionTests(unittest.TestCase):
                         "Noise can change the observed result.",
                         "Measuring this qubit returns one classical bit again."])
 
-    def test_quantum_script_replaces_irrelevant_props(self):
-        scenes = from_script([("cast-demo~clock~Hook", "How does a quantum chip work?"),
-                              ("cast-resolution~sign~Control", "A classical computer controls the quantum processor.")])
-        self.assertEqual(["chip", "hybrid-loop"], [s["prop"] for s in scenes])
-        self.assertEqual(["abstract", "abstract"], [s["background"] for s in scenes])
-        self.assertEqual("none", scenes[0]["overlay"])
-
     def test_captions_keep_words_missing_from_provider_cues(self):
         text = ("An error can come from imperfect controls and noise. "
                 "The example shows the observed results in a clear chart.")
@@ -41,7 +33,3 @@ class EditorialRegressionTests(unittest.TestCase):
             self.assertEqual(text, " ".join(line for page in pages for line in page))
             self.assertTrue(all(len(page)<=2 and all(len(line)<=42 for line in page) for page in pages))
 
-    def test_handwritten_plans_remain_renderable(self):
-        for plan in (Path(__file__).parent/"episodes").rglob("*.json"):
-            with self.subTest(plan=plan):
-                self.assertTrue(read_scenes(plan))

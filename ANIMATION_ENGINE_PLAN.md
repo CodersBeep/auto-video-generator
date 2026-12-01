@@ -227,6 +227,15 @@ formats over (the director already casts presenters as normal rigs when a line e
 **Done when:** the check catches deliberately broken scenes in a test set, and average scores rise on real
 episodes.
 
+**Status (2026-12-01):** built (`tools/stickman/vision.py`). Three stills per scene are judged before voice and
+render with a describe-then-check prompt (shows the line, place fits, nothing odd, people clear) and a 1-10
+score; scenes under 6 are restaged with the critique, up to two rounds, each keeping its best version; scores go
+to `<video>.vision.json`. It caught the known-bad frames (the Rome cliff, a floating boulder, a mismatched
+setting) and passed the good one, so the first half of "done when" holds. The second half does not yet: the
+judge is noisy (unchanged scenes move by about 2 points between rounds), and restaging lifted the average only
+sometimes (Moon 3.3 to 4.7 on Nemotron; flat on Haiku; 3.8 to 4.5 with a Sonnet director). Next: re-judge only
+restaged scenes, one round by default.
+
 ### Phase 6: Sound and editing polish
 - Sound effects tied to actions and effects (footsteps, lid creak, whoosh, splash, thunder) from a CC0 library.
 - Ambience for each setting (sea, wind, forest, city).
@@ -245,6 +254,15 @@ episodes.
 - Update `tools/stickman/packs/README.md` and the planner docs.
 
 **Done when:** a week of automatic episodes renders on the server with the new engine and no failures.
+
+**Status (2026-12-01):** cut over locally. `preview.py` renders with the animator by default, and the Java app's
+own command (`--topic ... --shots 10 --title ...`) produced two episodes with no change on the Java side. The
+Java2D renderer, `scene_plan.py`, the Java-only `preview.py` modes (`--woodland`, `--script`, `--scene-plan`)
+and their tests are removed; the Icarus reference lives on as `tools/animator/examples/icarus-benchmark.json`.
+Models moved to Claude (Haiku for script and vision, Sonnet for the director: about 4.5 minutes and 25-35 cents
+per episode). Not done: the Docker image is written (Node, the animator, Chrome headless shell, edge-tts and
+the Anthropic SDK) but has never been built or run; the server memory check for Chrome; and the week of server
+runs.
 
 ## Risks
 

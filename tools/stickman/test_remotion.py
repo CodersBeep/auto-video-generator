@@ -19,14 +19,15 @@ def preview(*args, engine="remotion"):
 
 
 class RemotionEngineTests(unittest.TestCase):
-    def test_remotion_engine_refuses_inputs_it_cannot_stage(self):
-        result = preview("out.mp4", "--woodland")
+    def test_an_input_is_required(self):
+        result = preview("out.mp4")
         self.assertNotEqual(0, result.returncode)
-        self.assertIn("--episode files, or stages --topic", result.stderr)
+        self.assertIn("--topic --auto-topic --shot-plan --episode is required", result.stderr)
 
-    def test_unknown_engine(self):
-        result = preview("out.mp4", "--topic", "Pandora's box", engine="flash")
-        self.assertIn("must be java or remotion", result.stderr)
+    def test_the_removed_java_engine_is_explained(self):
+        result = preview("out.mp4", "--topic", "Pandora's box", engine="java")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("Java2D renderer was removed", result.stderr)
 
     def test_three_line_caption_pages_keep_every_word(self):
         lines = remotion_render.two_lines(["The lid gives way,", "releasing the jar's contents into the", "world."])

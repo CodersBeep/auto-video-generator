@@ -21,7 +21,7 @@ RUN apt-get update \
        libxcomposite1 libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2 \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv /opt/video-python \
-    && /opt/video-python/bin/pip install --no-cache-dir edge-tts==7.4.1
+    && /opt/video-python/bin/pip install --no-cache-dir edge-tts==7.4.1 "anthropic<1"
 ENV PATH="/opt/video-python/bin:${PATH}" \
     STORAGE_BASE_DIR=/var/data \
     SPRING_PROFILES_ACTIVE=sqlite \
