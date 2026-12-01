@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "girl": {"rig": "child", "outfit": "tunic", "colour": "honey", "accent": "clay", "hair": "ponytail", "hair_colour": "ginger", "skin": "light"},
+    "farmer": {"rig": "man", "outfit": "casual", "colour": "olive", "accent": "honey", "headwear": "hat", "skin": "brown"},
+    "soldier": {"rig": "large", "outfit": "armour", "colour": "bronze", "accent": "steel", "headwear": "helmet", "skin": "dark"},
+    "sage": {"rig": "elder", "outfit": "robe", "colour": "cream", "accent": "deep", "hair": "bald", "beard": true, "skin": "tan"}
+  },
+  "scenes": [
+    {
+      "id": "catch",
+      "duration": 6,
+      "setting": {"id": "ancient-courtyard", "time": "day"},
+      "actors": [{"id": "girl", "at": "left", "facing": "right"}, {"id": "farmer", "at": "right", "facing": "left"}],
+      "props": [{"id": "pot", "kind": "jar", "at": "center-left", "scale": 0.3}],
+      "timeline": [
+        {"t": 0.2, "do": "walk-to", "who": "girl", "target": "pot"},
+        {"t": 1.0, "do": "pick-up", "who": "girl", "target": "pot"},
+        {"t": 2.1, "do": "throw", "who": "girl", "to": {"x": 0.7, "y": 0.62}},
+        {"t": 2.6, "do": "emote", "who": "farmer", "emotion": "shock"},
+        {"t": 3.2, "do": "jump", "who": "farmer"},
+        {"t": 3.9, "do": "celebrate", "who": "girl"},
+        {"t": 4.2, "do": "shrug", "who": "farmer"},
+        {"t": 4.4, "do": "emote", "who": "girl", "emotion": "happy"}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "labour",
+      "duration": 6,
+      "transition_in": "whip",
+      "setting": {"id": "ancient-courtyard", "time": "dusk"},
+      "actors": [{"id": "soldier", "at": "far-left"}, {"id": "sage", "at": "far-right", "facing": "left"}],
+      "props": [{"id": "urn", "kind": "jar", "at": "left"}, {"id": "seat", "kind": "pedestal", "at": "right", "scale": 0.7}],
+      "timeline": [
+        {"t": 0.2, "do": "push", "who": "soldier", "target": "urn", "to": "center"},
+        {"t": 0.3, "do": "sit", "who": "sage", "on": "seat"},
+        {"t": 1.5, "do": "wave", "who": "sage"},
+        {"t": 3.4, "do": "emote", "who": "soldier", "emotion": "determined"},
+        {"t": 3.6, "do": "pray", "who": "sage"},
+        {"t": 4.0, "do": "fall-down", "who": "soldier"},
+        {"t": 4.6, "do": "sleep", "who": "soldier"}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "summit",
+      "duration": 5,
+      "transition_in": "dissolve",
+      "setting": {"id": "sea", "time": "day"},
+      "actors": [{"id": "girl", "at": {"x": 0.32, "y": 1.0}, "scale": 0.9}],
+      "props": [{"id": "cliff", "kind": "cliff", "at": {"x": 0.2, "y": 1.0}}],
+      "timeline": [
+        {"t": 0.2, "do": "climb", "who": "girl", "target": "cliff", "duration": 2.8},
+        {"t": 3.2, "do": "wave", "who": "girl"},
+        {"t": 3.2, "do": "emote", "who": "girl", "emotion": "happy"}
+      ],
+      "camera": [{"t": 0, "shot": "wide", "on": "girl"}]
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {Look, Scene} from "../src/spec/schema";
+import {evaluate} from "../src/engine/timeline";
+import {BODIES, POSES, handWorld, joints, reachAngles} from "../src/rigs/body";
+
+const cast = {
+  ann: Look.parse({rig: "woman"}),
+  ben: Look.parse({rig: "man"}),
+};
+const scene = (extra: object) => Scene.parse({id: "s", duration: 8, setting: {id: "ancient-courtyard"}, ...extra});
+const at = (s: ReturnType<typeof scene>, t: number) => evaluate(s, 600, t, {cast});
+
+test("standing feet touch the ground and kneeling or sitting lowers the hips", () => {
+  for (const [name, body] of Object.entries(BODIES)) {
+    const stand = joints(body, POSES.idle);
+    assert.ok(Math.abs(Math.max(stand.ankleF.y, stand.ankleB.y)) < 1e-9, `${name} floats`);
+    assert.ok(joints(body, POSES.kneel).hip.y > stand.hip.y, `${name} kneels`);
+    assert.ok(joints(body, POSES.sit).hip.y > stand.hip.y, `${name} sits`);
+  }
+});
+
+test("a positive lean tips the shoulders forward", () => {
+  const upright = joints(BODIES.man, POSES.idle), bowed = joints(BODIES.man, POSES.bow);
+  assert.ok(bowed.shoulder.x > upright.shoulder.x + 20);
+});
+
+test("inverse kinematics puts the hand on a reachable target", () => {
+  const body = BODIES.woman;
+  const target = {x: 60, y: -150};
+  const pose = {...POSES.idle, armF: reachAngles(body, POSES.idle, target)};
+  const hand = joints(body, pose).handF;
+  assert.ok(Math.hypot(hand.x - target.x, hand.y - target.y) < 0.5, JSON.stringify(hand));
+});
+
+test("a picked-up prop follows the hand", () => {
+  const s = scene({
+    actors: [{id: "ann", at: "center-left"}],
+    props: [{id: "pot", kind: "jar", at: "center", scale: 0.3}],
+    timeline: [{t: 0, do: "pick-up", who: "ann", target: "pot", duration: 1}],
+  });
+  const later = at(s, 2);
+  const ann = later.actors[0];
+  assert.equal(ann.holding, "pot");
+  const hand = handWorld(ann.body, ann.pose, {x: ann.x, y: ann.y, facing: ann.facing, scale: ann.scale});
+  assert.ok(Math.abs(later.props.get("pot")!.x - hand.x) < 1e-6);
+});
+
+test("give hands the prop to the other actor", () => {
+  const s = scene({
+    actors: [{id: "ann", at: "center-left", holding: "pot"}, {id: "ben", at: "center-right"}],
+    props: [{id: "pot", kind: "jar", at: "center-left", scale: 0.3}],
+    timeline: [{t: 0.5, do: "give", who: "ann", to: "ben", duration: 1}],
+  });
+  assert.equal(at(s, 0.2).actors[0].holding, "pot");
+  const after = at(s, 2);
+  assert.equal(after.actors[0].holding, null);
+  assert.equal(after.actors[1].holding, "pot");
+  assert.equal(after.actors[0].facing, 1, "giver turns to the receiver");
+  assert.equal(after.actors[1].facing, -1, "receiver turns to the giver");
+});
+
+test("a gesture while sitting leaves the legs seated", () => {
+  const s = scene({
+    actors: [{id: "ann", at: "center", pose: "sit-ground"}],
+    timeline: [{t: 0, do: "think", who: "ann", duration: 2}],
+  });
+  assert.deepEqual(at(s, 1).actors[0].pose.legF, POSES["sit-ground"].legF);
+});
+
+test("put-down leaves the prop resting on the surface", () => {
+  const s = scene({
+    actors: [{id: "ann", at: "center-left", holding: "pot"}],
+    props: [{id: "pot", kind: "jar", at: "center-left", scale: 0.3}, {id: "stand", kind: "pedestal", at: "center"}],
+    timeline: [{t: 0, do: "put-down", who: "ann", on: "stand"}],
+  });
+  const later = at(s, 3);
+  assert.equal(later.actors[0].holding, null);
+  assert.equal(later.props.get("pot")!.base, 600 - 92);
+});
+
+test("walking to a person stops further away than walking to an object", () => {
+  const toPerson = scene({actors: [{id: "ann", at: "far-left"}, {id: "ben", at: "center"}],
+    timeline: [{t: 0, do: "walk-to", who: "ann", target: "ben"}]});
+  const toThing = scene({actors: [{id: "ann", at: "far-left"}], props: [{id: "pot", kind: "jar", at: "center"}],
+    timeline: [{t: 0, do: "walk-to", who: "ann", target: "pot"}]});
+  assert.ok(at(toPerson, 7).actors[0].x < at(toThing, 7).actors[0].x);
+});
+
+test("the speaker's mouth follows the voice", () => {
+  const s = scene({actors: [{id: "ann", at: "center"}], speaker: "ann", voice_levels: [0, 0, 0, 1, 1, 1, 1, 0]});
+  assert.equal(at(s, 0).actors[0].mouth, 0);
+  assert.ok(at(s, 5 / 24).actors[0].mouth > 0.9);
+});
+
+test("pointing aims the arm from the shoulder at the target", () => {
+  const s = scene({
+    actors: [{id: "ben", at: "center-right", facing: "left"}],
+    props: [{id: "pot", kind: "jar", at: "left", scale: 0.4}],
+    timeline: [{t: 0, do: "point-at", who: "ben", target: "pot", duration: 0.2}],
+  });
+  const ben = at(s, 1).actors[0];
+  const j = joints(ben.body, ben.pose);
+  const pot = at(s, 1).props.get("pot")!;
+  // The pot is low and to the left (forward for Ben): the hand ends below the shoulder.
+  assert.ok(j.handF.y > j.shoulder.y, "points down toward the pot");
+  assert.ok(j.handF.x > j.shoulder.x, "points forward");
+  assert.ok(pot.x < ben.x);
+});

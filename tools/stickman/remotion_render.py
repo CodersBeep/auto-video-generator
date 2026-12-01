@@ -31,6 +31,21 @@ def problems(path):
         raise RuntimeError(f"The animator could not check {path}: {result.stderr.strip()}") from None
 
 
+def voice_levels(ffmpeg, voice):
+    """Voice loudness 24 times a second (0..1), which drives the speaking character's mouth."""
+    result = subprocess.run([ffmpeg, "-v", "error", "-i", str(voice), "-af",
+                             "aresample=24000,asetnsamples=n=1000:p=0,astats=metadata=1:reset=1,"
+                             "ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-",
+                             "-f", "null", "-"], capture_output=True, text=True, check=True)
+    levels = []
+    for row in result.stdout.splitlines():
+        if row.startswith("lavfi.astats.Overall.RMS_level="):
+            value = row.split("=", 1)[1]
+            decibels = -90.0 if value in ("-inf", "inf", "nan") else float(value)
+            levels.append(round(min(1.0, max(0.0, (decibels + 42) / 26)), 3))
+    return levels
+
+
 def captions(timeline):
     rows = []
     for row in timeline.read_text(encoding="utf-8").splitlines():
@@ -73,6 +88,8 @@ def render_episode(source, work, output, args):
         scene["duration"] = round(max(scene["duration"], spoken + TAIL), 3)
         if args.subtitles:
             scene["captions"] = captions(voice.with_suffix(".tsv"))
+        if scene.get("speaker"):
+            scene["voice_levels"] = voice_levels(args.ffmpeg, voice)
     staged = work / "episode.json"
     staged.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
 

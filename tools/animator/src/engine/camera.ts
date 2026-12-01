@@ -1,7 +1,7 @@
 import type {SceneSpec} from "../spec/schema";
 import {ease, lerp} from "./ease";
 import {STAGE, propPoint} from "./layout";
-import {PERSON_HEIGHT, type SceneState, actorCentre} from "./timeline";
+import {type SceneState, actorCentre, faceOf} from "./timeline";
 
 /** How much of the stage's width each shot size shows. */
 const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medium: 820, close: 540, insert: 400};
@@ -17,10 +17,10 @@ function frameOn(state: SceneState, on: string | undefined, shot: string): Camer
     const actor = state.actors.find((a) => a.id === name);
     const prop = state.props.get(name);
     if (actor) {
-      const centre = actorCentre(actor);
+      // Close shots frame the face; wider ones the body.
+      const centre = shot === "close" || shot === "insert" ? faceOf(actor) : actorCentre(actor);
       cx = centre.x;
-      cy = actor.pose === "fly" || shot === "wide" || shot === "medium" ? centre.y
-        : actor.y - PERSON_HEIGHT * 0.82 * actor.scale; // close shots frame the face
+      cy = centre.y;
     } else if (prop) {
       const point = propPoint(prop, part);
       cx = point.x;

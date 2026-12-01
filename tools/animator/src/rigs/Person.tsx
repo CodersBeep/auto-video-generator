@@ -2,154 +2,310 @@ import React from "react";
 import type {LookSpec} from "../spec/schema";
 import type {ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
+import {type Body, type Joints, type Point, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
 
 /**
- * Phase 0 rig: flat shapes in the Icarus style, feet at (0, 0), facing +x.
- * Two-bone arm IK reaches for targets; legs swing on the walk cycle. Phase 2 replaces this with SVG part rigs.
+ * Characters in the flat Icarus style: no outlines, shading by darker shapes, one palette.
+ * The skeleton (body.ts) gives joint positions; this file dresses them.
  */
-const SHOULDER = {x: 4, y: -170};
-const UPPER = 54;
-const FORE = 52;
 
-type Joint = {x: number; y: number};
+type Garment = {
+  sleeve: "none" | "short" | "long";
+  legs: "skin" | "trousers";
+  trousers?: string; // palette colour; defaults to the outfit colour
+  skirt: number; // hem as a share of leg length, 0 for none
+  flare: number;
+  belt: boolean;
+};
 
-/** Elbow and hand positions for a hand trying to reach `goal` from `shoulder`. */
-function solveArm(shoulder: Joint, goal: Joint): [Joint, Joint] {
-  const dx = goal.x - shoulder.x;
-  const dy = goal.y - shoulder.y;
-  const dist = Math.min(Math.hypot(dx, dy), UPPER + FORE - 0.5);
-  const base = Math.atan2(dy, dx);
-  const cos = (UPPER ** 2 + dist ** 2 - FORE ** 2) / (2 * UPPER * dist);
-  const bend = Math.acos(Math.max(-1, Math.min(1, cos)));
-  const upper = base + bend; // elbow bends downward
-  const elbow = {x: shoulder.x + UPPER * Math.cos(upper), y: shoulder.y + UPPER * Math.sin(upper)};
-  const hand = {x: shoulder.x + dist * Math.cos(base), y: shoulder.y + dist * Math.sin(base)};
-  return [elbow, hand];
+const GARMENTS: Record<string, Garment> = {
+  tunic: {sleeve: "short", legs: "skin", skirt: 0.42, flare: 0.8, belt: true},
+  robe: {sleeve: "long", legs: "skin", skirt: 0.97, flare: 1, belt: true},
+  dress: {sleeve: "short", legs: "skin", skirt: 0.86, flare: 1.4, belt: true},
+  sari: {sleeve: "short", legs: "skin", skirt: 0.97, flare: 1, belt: false},
+  armour: {sleeve: "none", legs: "skin", skirt: 0.36, flare: 0.9, belt: true},
+  suit: {sleeve: "long", legs: "trousers", skirt: 0, flare: 0, belt: false},
+  jacket: {sleeve: "long", legs: "trousers", trousers: "ink", skirt: 0, flare: 0, belt: false},
+  coat: {sleeve: "long", legs: "trousers", trousers: "ink", skirt: 0.62, flare: 0.8, belt: false},
+  uniform: {sleeve: "long", legs: "trousers", skirt: 0, flare: 0, belt: true},
+  spacesuit: {sleeve: "long", legs: "trousers", skirt: 0, flare: 0, belt: true},
+  casual: {sleeve: "short", legs: "trousers", trousers: "denim", skirt: 0, flare: 0, belt: false},
+};
+
+type Face = {brow: number; raise: number; curve: number; open: number; eye: number};
+const FACES: Record<string, Face> = {
+  neutral: {brow: 0, raise: 0, curve: 0, open: 0, eye: 1},
+  happy: {brow: 0, raise: 1, curve: 0.9, open: 0.15, eye: 0.8},
+  sad: {brow: -12, raise: 1, curve: -0.7, open: 0, eye: 0.75},
+  angry: {brow: 16, raise: -2, curve: -0.45, open: 0.1, eye: 0.9},
+  shock: {brow: 0, raise: 6, curve: 0, open: 0.9, eye: 1.3},
+  fear: {brow: -9, raise: 4, curve: -0.4, open: 0.45, eye: 1.25},
+  curious: {brow: -7, raise: 3, curve: 0.2, open: 0, eye: 1.08},
+  determined: {brow: 10, raise: -1, curve: -0.1, open: 0, eye: 0.85},
+};
+
+const mixFace = (a: Face, b: Face, p: number): Face => ({
+  brow: a.brow + (b.brow - a.brow) * p, raise: a.raise + (b.raise - a.raise) * p,
+  curve: a.curve + (b.curve - a.curve) * p, open: a.open + (b.open - a.open) * p, eye: a.eye + (b.eye - a.eye) * p,
+});
+
+const line = (a: Point, b: Point, c: Point) => `M${a.x} ${a.y} L${b.x} ${b.y} L${c.x} ${c.y}`;
+const seg = (a: Point, b: Point) => `M${a.x} ${a.y} L${b.x} ${b.y}`;
+const lerpP = (a: Point, b: Point, p: number): Point => ({x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p});
+
+function Limb({path, colour, width}: {path: string; colour: string; width: number}) {
+  return <path d={path} stroke={colour} strokeWidth={width} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
 }
 
-function Limb({a, b, c, colour, width}: {a: Joint; b: Joint; c: Joint; colour: string; width: number}) {
-  return <path d={`M${a.x} ${a.y} L${b.x} ${b.y} L${c.x} ${c.y}`} stroke={colour} strokeWidth={width}
-    strokeLinecap="round" strokeLinejoin="round" fill="none" />;
+/** Point a share of the way down a leg (hip → knee → ankle). */
+function alongLeg(body: Body, hip: Point, knee: Point, ankle: Point, share: number): Point {
+  const d = share * (body.thigh + body.shin);
+  if (d <= body.thigh) return lerpP(hip, knee, d / body.thigh);
+  return lerpP(knee, ankle, Math.min(1, (d - body.thigh) / body.shin));
 }
 
-function Face({emotion, blink, p}: {emotion: string; blink: boolean; p: Palette}) {
-  const ink = p.night;
-  const eyeY = -218;
-  const brow: Record<string, string> = {
-    angry: "M8 -229 L22 -224", sad: "M8 -224 L22 -229", shock: "M8 -233 L22 -233", fear: "M8 -226 L22 -232",
-    curious: "M8 -230 L22 -233", determined: "M8 -228 L22 -225",
-  };
-  const mouth: Record<string, React.ReactElement> = {
-    happy: <path d="M14 -202 Q22 -195 29 -203" stroke={ink} strokeWidth={2.4} fill="none" strokeLinecap="round" />,
-    sad: <path d="M14 -198 Q21 -204 28 -199" stroke={ink} strokeWidth={2.4} fill="none" strokeLinecap="round" />,
-    shock: <ellipse cx={22} cy={-199} rx={4.5} ry={6.5} fill={ink} />,
-    fear: <ellipse cx={22} cy={-200} rx={4} ry={3.5} fill={ink} />,
-    angry: <path d="M15 -199 L28 -200" stroke={ink} strokeWidth={2.6} strokeLinecap="round" />,
-  };
-  return (
-    <g>
-      {blink
-        ? <path d={`M11 ${eyeY} L19 ${eyeY}`} stroke={ink} strokeWidth={2} strokeLinecap="round" />
-        : <ellipse cx={15} cy={eyeY} rx={2.6} ry={emotion === "shock" || emotion === "fear" ? 4 : 3} fill={ink} />}
-      {brow[emotion] && <path d={brow[emotion]} stroke={ink} strokeWidth={2.4} strokeLinecap="round" />}
-      {mouth[emotion] ?? <path d="M15 -200 L26 -201" stroke={ink} strokeWidth={2.2} strokeLinecap="round" />}
-    </g>
-  );
-}
-
-/** Places, sizes, tilts and shakes an actor, then draws the rig for its pose. */
+/** Places, sizes, tilts and shakes an actor, then draws the rig for its mode. */
 export function Person({look, state, p, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
-  const scale = (look.rig === "child" ? 0.72 : look.rig === "man" ? 1.06 : 1) * state.scale;
   const shake = state.shake * 9;
   const dx = shake * Math.sin(t * 61), dy = shake * Math.sin(t * 47 + 1);
-  if (state.pose === "fly") {
-    const size = FLYER_SCALE * scale;
+  if (state.mode === "fly") {
+    const size = FLYER_SCALE * state.scale * (look.rig === "child" ? 0.75 : 1);
     return (
       <g transform={`translate(${state.x + dx} ${state.y + dy}) rotate(${state.tilt}) scale(${state.facing * size} ${size})`}>
         <Flyer look={look} state={state} p={p} t={t} />
       </g>
     );
   }
+  const lie = state.pose.lie;
   return (
-    <g transform={`translate(${state.x + dx} ${state.y + dy}) rotate(${state.tilt}) scale(${state.facing * scale} ${scale})`}>
-      <Standing look={look} state={state} p={p} t={t} scale={scale} />
+    <g transform={`translate(${state.x + dx} ${state.y + dy}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale})`}>
+      <ellipse cx={0} cy={2} rx={46 + 60 * lie} ry={8} fill={p.shadow} opacity={0.25} />
+      <g transform={`translate(${-40 * lie} ${-state.body.hips * lie}) rotate(${-90 * lie})`}>
+        <Standing look={look} state={state} p={p} t={t} />
+      </g>
     </g>
   );
 }
 
-function Standing({look, state, p, t, scale}: {look: LookSpec; state: ActorState; p: Palette; t: number; scale: number}) {
+function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
+  const body = state.body;
+  const j: Joints = joints(body, state.pose);
+  const garment = GARMENTS[look.outfit];
   const skin = p.skin[look.skin];
-  const robe = cloth(p, look.colour);
-  const robeShade = mix(robe, p.shadow, 0.3);
-  const hair = look.rig === "elder" ? "#e7e2d6" : p.night;
+  const skinShade = mix(skin, p.shadow, 0.28);
+  const top = cloth(p, look.colour);
+  const topShade = mix(top, p.shadow, 0.3);
+  const accent = cloth(p, look.accent);
+  const trousers = cloth(p, garment.trousers ?? look.colour);
+  const legColour = garment.legs === "trousers" ? trousers : skin;
+  const legShade = mix(legColour, p.shadow, 0.3);
+  const shoe = look.outfit === "spacesuit" ? mix(top, p.ink, 0.2) : p.ink;
+  const hairColour = cloth(p, look.rig === "elder" && look.hair_colour === "night" ? "grey" : look.hair_colour);
 
-  const swing = state.walking * Math.sin(state.walkPhase);
-  const bob = state.walking * Math.abs(Math.cos(state.walkPhase)) * 5;
-  const breathe = Math.sin(t * 2.1) * 1.4;
-  const lean = -9 * state.recoil;
+  const breathe = Math.sin(t * 2.1) * 1.2;
+  const shoulderF = {x: j.shoulder.x + 4, y: j.shoulder.y + 4 + breathe};
+  const shoulderB = {x: j.shoulder.x - 6, y: j.shoulder.y + 4 + breathe};
 
-  // Hip at y = -100. Legs swing opposite each other while walking.
-  const hip = {x: 0, y: -100};
-  const leg = (dir: number) => {
-    const a = dir * swing * 0.45;
-    const knee = {x: hip.x + 50 * Math.sin(a), y: hip.y + 50 * Math.cos(a)};
-    const foot = {x: knee.x + 50 * Math.sin(a - Math.max(0, -dir * swing) * 0.5), y: Math.min(0, knee.y + 50)};
-    return [knee, foot] as const;
+  const arm = (front: boolean) => {
+    const s = front ? shoulderF : shoulderB, e = front ? j.elbowF : j.elbowB, h = front ? j.handF : j.handB;
+    const bare = front ? skin : skinShade;
+    const sleeveColour = front ? top : topShade;
+    const w = body.arm;
+    return (
+      <g>
+        <Limb path={line(s, e, h)} colour={garment.sleeve === "long" ? sleeveColour : bare} width={w} />
+        {garment.sleeve === "short" && <Limb path={seg(s, lerpP(s, e, 0.6))} colour={sleeveColour} width={w + 3} />}
+        {look.outfit === "armour" && <Limb path={seg(lerpP(e, h, 0.35), lerpP(e, h, 0.85))}
+          colour={mix(accent, p.shadow, front ? 0 : 0.3)} width={w + 2} />}
+        <circle cx={h.x} cy={h.y} r={w * 0.62} fill={bare} />
+      </g>
+    );
   };
-  const [kneeB, footB] = leg(-1);
-  const [kneeF, footF] = leg(1);
+  const leg = (front: boolean) => {
+    const knee = front ? j.kneeF : j.kneeB, ankle = front ? j.ankleF : j.ankleB;
+    const colour = front ? legColour : legShade;
+    return (
+      <g>
+        <Limb path={line(j.hip, knee, ankle)} colour={colour} width={body.limb} />
+        {look.outfit === "armour" && <Limb path={seg(lerpP(knee, ankle, 0.15), lerpP(knee, ankle, 0.85))}
+          colour={mix(accent, p.shadow, front ? 0 : 0.3)} width={body.limb + 2} />}
+        <ellipse cx={ankle.x + 7} cy={ankle.y + 2} rx={body.limb * 0.95} ry={body.limb * 0.45}
+          fill={front ? shoe : mix(shoe, p.shadow, 0.3)} />
+      </g>
+    );
+  };
 
-  // Local target for the reaching hand, in this rig's unflipped, unscaled coordinates.
-  const toLocal = (pt: {x: number; y: number}) => ({
-    x: ((pt.x - state.x) * state.facing) / scale,
-    y: (pt.y - state.y) / scale + bob,
-  });
-  const restFront = {x: SHOULDER.x + 22 + swing * -18, y: SHOULDER.y + 92};
-  const restBack = {x: SHOULDER.x - 16 + swing * 18, y: SHOULDER.y + 92};
-  let goal = restFront;
-  if (state.reachTo && state.reach > 0) {
-    const target = toLocal(state.reachTo);
-    goal = {x: restFront.x + (target.x - restFront.x) * state.reach, y: restFront.y + (target.y - restFront.y) * state.reach};
+  // Skirt, robe or coat tails: from the waist to a hem across both legs, so it swings with the stride.
+  let skirt: React.ReactNode = null;
+  if (garment.skirt > 0) {
+    const hemF = alongLeg(body, j.hip, j.kneeF, j.ankleF, garment.skirt);
+    const hemB = alongLeg(body, j.hip, j.kneeB, j.ankleB, garment.skirt);
+    const front = hemF.x >= hemB.x ? hemF : hemB, back = hemF.x >= hemB.x ? hemB : hemF;
+    const flare = (body.hips * 0.55 + garment.skirt * 12) * garment.flare;
+    const waistF = {x: j.hip.x + body.hips + body.belly * 0.4, y: j.hip.y - 6};
+    const waistB = {x: j.hip.x - body.hips, y: j.hip.y - 6};
+    const colour = look.outfit === "armour" ? accent : top;
+    const hemFront = {x: front.x + flare, y: front.y}, hemBack = {x: back.x - flare, y: back.y};
+    skirt = (
+      <g>
+        <path fill={colour} d={`M${waistB.x} ${waistB.y} L${waistF.x} ${waistF.y}
+          Q${front.x + flare * 0.7} ${(waistF.y + front.y) / 2} ${hemFront.x} ${hemFront.y}
+          L${hemBack.x} ${hemBack.y} Q${back.x - flare * 0.6} ${(waistB.y + back.y) / 2} ${waistB.x} ${waistB.y} Z`} />
+        {look.outfit === "armour"
+          ? [0.2, 0.4, 0.6, 0.8].map((f) => {
+              const a = lerpP(waistB, waistF, f), b = lerpP(hemBack, hemFront, f);
+              return <path key={f} d={seg(a, b)} stroke={mix(accent, p.shadow, 0.35)} strokeWidth={2.5} />;
+            })
+          : <path fill={topShade} opacity={0.5} d={`M${(waistB.x + waistF.x) / 2} ${waistB.y} L${waistF.x} ${waistF.y}
+              Q${front.x + flare * 0.7} ${(waistF.y + front.y) / 2} ${hemFront.x} ${hemFront.y}
+              L${(front.x + back.x) / 2 + 4} ${(front.y + back.y) / 2} Z`} />}
+      </g>
+    );
   }
-  if (state.recoil > 0) {
-    goal = {x: goal.x + (34 - goal.x) * state.recoil * 0.8, y: goal.y + (-215 - goal.y) * state.recoil * 0.8};
-  }
-  const frontShoulder = {x: SHOULDER.x + 6, y: SHOULDER.y + breathe};
-  const backShoulder = {x: SHOULDER.x - 8, y: SHOULDER.y + breathe};
-  const [elbowF, handF] = solveArm(frontShoulder, goal);
-  const [elbowB, handB] = solveArm(backShoulder,
-    state.recoil > 0 ? {x: 26, y: -205} : restBack);
 
-  const blink = (t + state.id.length * 0.9) % 3.4 < 0.12;
-  const robeLength = look.outfit === "robe" || look.outfit === "dress" ? -18 : -70;
+  // Torso drawn in its own frame: hips at the origin, shoulders up the -y axis.
+  const T = body.torso, C = body.chest, H = body.hips, B = body.belly;
+  const torsoColour = look.outfit === "armour" ? cloth(p, look.colour === "clay" ? "bronze" : look.colour) : top;
+  const torso = (
+    <g transform={`translate(${j.hip.x} ${j.hip.y + breathe * 0.3}) rotate(${j.lean})`}>
+      <path fill={torsoColour} d={`M${-H} 0 L${H + B * 0.3} 0 C${H + B} ${-T * 0.3} ${C + B * 0.5} ${-T * 0.62} ${C * 0.85} ${-T}
+        L${-C * 0.9} ${-T} C${-C * 1.02} ${-T * 0.6} ${-H} ${-T * 0.3} ${-H} 0 Z`} />
+      <path fill={mix(torsoColour, p.shadow, 0.3)} opacity={0.45} d={`M${-H} 0 L${-H * 0.2} 0 L${-C * 0.3} ${-T}
+        L${-C * 0.9} ${-T} C${-C * 1.02} ${-T * 0.6} ${-H} ${-T * 0.3} ${-H} 0 Z`} />
+      {garment.belt && <path d={`M${-H - 1} -6 L${H + B * 0.35 + 1} -6`} stroke={look.outfit === "spacesuit" ? p.ink : accent}
+        strokeWidth={6} />}
+      {look.outfit === "sari" && <path fill={accent} opacity={0.9} d={`M${-C * 0.9} ${-T} L${-C * 0.2} ${-T}
+        L${H + B * 0.3} ${-T * 0.25} L${H * 0.6} -4 Z`} />}
+      {look.outfit === "robe" && <path d={`M${-C * 0.6} ${-T} L${H + B * 0.3} ${-T * 0.15}`} stroke={accent} strokeWidth={5} />}
+      {(look.outfit === "suit" || look.outfit === "jacket" || look.outfit === "coat") && (
+        <g>
+          <path fill={p.bone} d={`M${C * 0.3} ${-T} L${C * 0.85} ${-T} L${C * 0.7} ${-T * 0.7} Z`} />
+          {look.outfit === "suit" && <path fill={accent} d={`M${C * 0.62} ${-T * 0.95} L${C * 0.74} ${-T * 0.95}
+            L${C * 0.78} ${-T * 0.45} L${C * 0.64} ${-T * 0.5} Z`} />}
+        </g>
+      )}
+      {look.outfit === "uniform" && [0.3, 0.5, 0.7].map((f) => <circle key={f} cx={C * 0.72} cy={-T * f} r={2.6} fill={accent} />)}
+      {look.outfit === "spacesuit" && <rect x={-C * 0.2} y={-T * 0.7} width={C * 0.8} height={T * 0.3} rx={4} fill={accent} />}
+      {look.outfit === "armour" && <path d={`M${-C * 0.6} ${-T * 0.62} Q${C * 0.3} ${-T * 0.52} ${C + B * 0.3} ${-T * 0.66}`}
+        stroke={mix(torsoColour, p.shadow, 0.35)} strokeWidth={3} fill="none" />}
+    </g>
+  );
 
   return (
     <g>
-      <ellipse cx={0} cy={2} rx={44} ry={8} fill={p.shadow} opacity={0.25} />
-      <g transform={`translate(0 ${-bob}) rotate(${lean} 0 0)`}>
-        {look.attachments.includes("wings") && <FoldedWing p={p} loss={state.wingLoss} />}
-        <Limb a={backShoulder} b={elbowB} c={handB} colour={mix(skin, p.shadow, 0.25)} width={11} />
-        <Limb a={hip} b={kneeB} c={footB} colour={mix(skin, p.shadow, 0.3)} width={13} />
-        <Limb a={hip} b={kneeF} c={footF} colour={skin} width={13} />
-        {/* Robe or tunic over the legs. */}
-        <path fill={robe} d={`M-22 -186 L20 -186 L30 -120 L${34 + swing * 6} ${robeLength}
-          L${-36 + swing * 6} ${robeLength} L-28 -120 Z`} />
-        <path fill={robeShade} opacity={0.6} d={`M6 -186 L20 -186 L30 -120 L${34 + swing * 6} ${robeLength}
-          L${12 + swing * 4} ${robeLength} Z`} />
-        <path fill="none" stroke={cloth(p, look.accent)} strokeWidth={6} d="M-24 -132 L28 -136" />
-        {/* Head. */}
-        <rect x={-6} y={-196} width={14} height={14} fill={skin} />
-        <ellipse cx={6} cy={-216} rx={25} ry={28} fill={skin} />
-        <path fill={skin} d="M28 -218 L38 -208 L27 -205 Z" />
-        <path fill={hair} d={look.hair === "long"
-          ? "M-22 -226 C-20 -252 26 -256 30 -230 C14 -238 0 -232 -4 -220 C-10 -190 -18 -170 -30 -160 C-34 -190 -30 -212 -22 -226 Z"
-          : "M-20 -222 C-20 -252 28 -254 30 -230 C14 -236 -2 -232 -8 -214 Z"} />
-        {look.beard && <path fill={hair} d="M2 -206 C10 -190 30 -186 34 -200 L30 -206 C22 -198 12 -200 6 -210 Z" />}
-        <Face emotion={state.emotion} blink={blink} p={p} />
-        <Limb a={frontShoulder} b={elbowF} c={handF} colour={skin} width={11} />
-        <circle cx={handF.x} cy={handF.y} r={6.5} fill={skin} />
-      </g>
+      {look.attachments.includes("wings") && (
+        <g transform={`translate(${j.shoulder.x + 4} ${j.shoulder.y + 182})`}><FoldedWing p={p} loss={state.wingLoss} /></g>
+      )}
+      {arm(false)}
+      {leg(false)}
+      {leg(true)}
+      {skirt}
+      {torso}
+      <Limb path={seg({x: j.shoulder.x + 2, y: j.shoulder.y + 6}, j.neck)} colour={skin} width={body.headRx * 0.55} />
+      <Head look={look} state={state} p={p} t={t} at={j.head} tilt={j.headTilt} skin={skin} hair={hairColour} />
+      {arm(true)}
+    </g>
+  );
+}
+
+function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state: ActorState; p: Palette; t: number;
+  at: Point; tilt: number; skin: string; hair: string}) {
+  const rx = state.body.headRx, ry = state.body.headRy;
+  const ink = p.night;
+  const accent = cloth(p, look.accent);
+  const settle = Math.min(1, Math.max(0, (t - state.emotionAt) / 0.25));
+  const face = mixFace(FACES[state.emotionFrom] ?? FACES.neutral, FACES[state.emotion] ?? FACES.neutral, settle);
+  const blink = ((t + state.id.length * 0.9) % 3.6) < 0.12 ? 0 : 1;
+  const eyeOpen = Math.max(0, face.eye * blink * (1 - state.eyesClosed));
+  const eye = {x: rx * 0.5, y: -3};
+  const mouthY = ry * 0.46;
+  const open = Math.max(face.open, state.mouth);
+  const sway = Math.sin(t * 2.3) * 3;
+
+  const cap = `M${rx * 0.62} ${-ry * 0.52} C${rx * 0.42} ${-ry * 1.28} ${-rx * 1.2} ${-ry * 1.08} ${-rx * 1.04} ${ry * 0.28}
+    L${-rx * 0.62} ${ry * 0.46} C${-rx * 0.52} ${-ry * 0.08} ${-rx * 0.08} ${-ry * 0.44} ${rx * 0.62} ${-ry * 0.52} Z`;
+  const back: Record<string, React.ReactElement> = {
+    long: <path fill={hair} d={`M${-rx * 0.5} ${-ry * 0.7} C${-rx * 1.5} ${-ry * 0.2} ${-rx * 1.3 + sway * 0.3} ${ry * 1.4}
+      ${-rx * 1.15 + sway * 0.4} ${ry * 2.05} L${-rx * 0.15} ${ry * 1.8} C${-rx * 0.3} ${ry * 1.0} ${-rx * 0.2} ${ry * 0.5}
+      ${-rx * 0.1} ${ry * 0.2} Z`} />,
+    ponytail: <path fill={hair} d={`M${-rx * 0.85} ${-ry * 0.35} C${-rx * 1.7} ${-ry * 0.2} ${-rx * 1.9 + sway} ${ry * 0.9}
+      ${-rx * 1.5 + sway} ${ry * 1.35} C${-rx * 1.45} ${ry * 0.7} ${-rx * 1.2} ${ry * 0.1} ${-rx * 0.85} ${ry * 0.05} Z`} />,
+  };
+  const front: Record<string, React.ReactElement | null> = {
+    short: <path fill={hair} d={cap} />,
+    long: <path fill={hair} d={cap} />,
+    ponytail: <path fill={hair} d={cap} />,
+    bun: <g><path fill={hair} d={cap} /><circle cx={-rx * 0.8} cy={-ry * 0.78} r={rx * 0.4} fill={hair} /></g>,
+    curly: <g><path fill={hair} d={cap} />{[[0.4, -0.95], [-0.1, -1.05], [-0.6, -0.9], [-0.95, -0.5], [-1.05, 0], [-0.85, 0.35]]
+      .map(([cx, cy], i) => <circle key={i} cx={rx * cx} cy={ry * cy} r={rx * 0.36} fill={hair} />)}</g>,
+    bald: look.rig === "elder"
+      ? <path fill={hair} d={`M${-rx * 0.95} ${-ry * 0.25} C${-rx * 1.1} ${ry * 0.1} ${-rx * 0.8} ${ry * 0.45} ${-rx * 0.55} ${ry * 0.4}
+          L${-rx * 0.7} ${-ry * 0.1} Z`} />
+      : null,
+  };
+  const headwear: Record<string, React.ReactElement | null> = {
+    none: null,
+    crown: <path fill={cloth(p, "gold")} d={`M${-rx * 0.75} ${-ry * 0.62} L${rx * 0.6} ${-ry * 0.68} L${rx * 0.62} ${-ry * 1.25}
+      L${rx * 0.3} ${-ry * 0.95} L0 ${-ry * 1.38} L${-rx * 0.32} ${-ry * 0.98} L${-rx * 0.7} ${-ry * 1.3} Z`} />,
+    helmet: <g>
+      <path fill={accent} d={`M${rx * 0.82} ${-ry * 0.2} C${rx * 0.9} ${-ry * 1.35} ${-rx * 1.3} ${-ry * 1.35} ${-rx * 1.1} ${ry * 0.4}
+        L${-rx * 0.55} ${ry * 0.4} L${-rx * 0.5} ${-ry * 0.15} L${rx * 0.4} ${-ry * 0.25} L${rx * 0.5} ${ry * 0.25} L${rx * 0.82} ${ry * 0.2} Z`} />
+      <path fill={cloth(p, "red")} d={`M${rx * 0.3} ${-ry * 1.0} C0 ${-ry * 1.75} ${-rx * 1.3} ${-ry * 1.6} ${-rx * 1.4} ${-ry * 0.6}
+        C${-rx * 1.0} ${-ry * 1.1} ${-rx * 0.3} ${-ry * 1.25} ${rx * 0.3} ${-ry * 1.0} Z`} />
+    </g>,
+    laurel: <g>{Array.from({length: 7}, (_, i) => {
+      const x = rx * (0.55 - i * 0.24), y = -ry * (0.62 + 0.1 * Math.sin((i / 6) * Math.PI));
+      return <ellipse key={i} cx={x} cy={y} rx={6} ry={3} transform={`rotate(${-30 + i * 10} ${x} ${y})`} fill={cloth(p, "green")} />;
+    })}</g>,
+    hat: <g>
+      <ellipse cx={-rx * 0.1} cy={-ry * 0.62} rx={rx * 1.55} ry={ry * 0.16} fill={accent} />
+      <path fill={accent} d={`M${-rx * 0.8} ${-ry * 0.62} L${-rx * 0.7} ${-ry * 1.3} L${rx * 0.5} ${-ry * 1.3} L${rx * 0.6} ${-ry * 0.62} Z`} />
+      <rect x={-rx * 0.78} y={-ry * 0.82} width={rx * 1.36} height={ry * 0.14} fill={mix(accent, p.shadow, 0.4)} />
+    </g>,
+    headscarf: <path fill={accent} d={`M${rx * 0.7} ${-ry * 0.45} C${rx * 0.6} ${-ry * 1.35} ${-rx * 1.4} ${-ry * 1.3} ${-rx * 1.25} ${ry * 0.4}
+      C${-rx * 1.3} ${ry * 1.4} ${-rx * 0.9} ${ry * 1.9} ${-rx * 0.4} ${ry * 2.0} L${-rx * 0.1} ${ry * 0.9}
+      C${-rx * 0.5} ${ry * 0.4} ${-rx * 0.3} ${-ry * 0.3} ${rx * 0.7} ${-ry * 0.45} Z`} />,
+    turban: <g>
+      <ellipse cx={-rx * 0.15} cy={-ry * 0.72} rx={rx * 1.12} ry={ry * 0.62} fill={accent} />
+      {[0, 1, 2].map((i) => <path key={i} d={`M${-rx * 1.1} ${-ry * (0.5 + i * 0.2)} Q0 ${-ry * (0.95 + i * 0.25)} ${rx * 0.9} ${-ry * (0.45 + i * 0.25)}`}
+        stroke={mix(accent, p.shadow, 0.35)} strokeWidth={2.5} fill="none" />)}
+    </g>,
+    hood: <path fill={cloth(p, look.colour)} d={`M${rx * 0.75} ${-ry * 0.3} C${rx * 0.7} ${-ry * 1.5} ${-rx * 1.5} ${-ry * 1.45} ${-rx * 1.35} ${ry * 0.5}
+      L${-rx * 1.0} ${ry * 1.6} L${-rx * 0.2} ${ry * 1.4} C${-rx * 0.5} ${ry * 0.5} ${-rx * 0.2} ${-ry * 0.6} ${rx * 0.75} ${-ry * 0.3} Z`} />,
+    cap: <g>
+      <path fill={accent} d={`M${rx * 0.75} ${-ry * 0.42} C${rx * 0.6} ${-ry * 1.25} ${-rx * 1.2} ${-ry * 1.15} ${-rx * 1.0} ${-ry * 0.3} Z`} />
+      <path fill={mix(accent, p.shadow, 0.3)} d={`M${rx * 0.5} ${-ry * 0.5} L${rx * 1.45} ${-ry * 0.38} L${rx * 0.75} ${-ry * 0.3} Z`} />
+    </g>,
+  };
+  const covered = look.headwear === "headscarf" || look.headwear === "hood" || look.headwear === "turban";
+
+  return (
+    <g transform={`translate(${at.x} ${at.y}) rotate(${tilt})`}>
+      {!covered && back[look.hair]}
+      {look.headwear === "hood" && headwear.hood}
+      <ellipse cx={0} cy={0} rx={rx} ry={ry} fill={skin} />
+      <path fill={skin} d={`M${rx * 0.9} ${-ry * 0.08} L${rx + 9} ${ry * 0.3} L${rx * 0.88} ${ry * 0.42} Z`} />
+      <ellipse cx={-rx * 0.12} cy={ry * 0.04} rx={rx * 0.17} ry={ry * 0.2} fill={mix(skin, p.shadow, 0.18)} />
+      {look.beard && <path fill={hair} d={`M${rx * 0.96} ${ry * 0.3} C${rx * 0.9} ${ry * 1.35} ${-rx * 0.2} ${ry * 1.15} ${-rx * 0.3} ${ry * 0.3}
+        L${-rx * 0.05} ${ry * 0.25} C${rx * 0.2} ${ry * 0.6} ${rx * 0.6} ${ry * 0.6} ${rx * 0.96} ${ry * 0.3} Z`} />}
+      {/* Eye, brow and mouth: the emotion's shape, the voice's opening. */}
+      {eyeOpen < 0.15
+        ? <path d={`M${eye.x - 4} ${eye.y} Q${eye.x} ${eye.y + 2} ${eye.x + 4} ${eye.y}`} stroke={ink} strokeWidth={2} fill="none" strokeLinecap="round" />
+        : <ellipse cx={eye.x} cy={eye.y} rx={2.8} ry={3.3 * eyeOpen} fill={ink} />}
+      {face.eye > 1.1 && eyeOpen > 0.15 && <circle cx={eye.x} cy={eye.y} r={6} fill="none" stroke={ink} strokeOpacity={0.25} strokeWidth={1.5} />}
+      <path d={`M${rx * 0.22} ${-ry * 0.42 - face.raise} L${rx * 0.74} ${-ry * 0.42 - face.raise + face.brow * 0.3}`}
+        stroke={look.beard || look.rig === "elder" ? hair : ink} strokeWidth={2.6} strokeLinecap="round" />
+      {open > 0.08
+        ? <ellipse cx={rx * 0.72} cy={mouthY + 1} rx={4 + face.curve * 1.5} ry={1.5 + open * 7.5} fill={ink} />
+        : <path d={`M${rx * 0.5} ${mouthY - face.curve * 2} Q${rx * 0.72} ${mouthY + face.curve * 6} ${rx * 0.95} ${mouthY - face.curve * 3}`}
+            stroke={ink} strokeWidth={2.3} fill="none" strokeLinecap="round" />}
+      {look.glasses && <g fill="none" stroke={ink} strokeWidth={2}>
+        <circle cx={eye.x + 1} cy={eye.y} r={7} />
+        <path d={`M${eye.x - 6} ${eye.y - 1} L${-rx * 0.15} ${eye.y - 3}`} />
+      </g>}
+      {!covered && front[look.hair]}
+      {look.headwear !== "hood" && headwear[look.headwear]}
     </g>
   );
 }

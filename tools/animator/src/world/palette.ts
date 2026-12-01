@@ -12,9 +12,12 @@ export const PALETTES: Record<string, Palette> = {
   aegean: {
     night: "#233344", deep: "#21535e", jade: "#539392", mist: "#9bbcb0", honey: "#eaaa52", bone: "#fae6b9",
     clay: "#b75d42", stone: "#d9c4a0", shadow: "#6e5246", ink: "#233344",
-    skin: {light: "#eec3a0", tan: "#d89765", brown: "#a8693f", dark: "#6f4429"},
+    skin: {light: "#eec3a0", medium: "#e0aa80", tan: "#d89765", brown: "#a8693f", dark: "#6f4429"},
     cloth: {white: "#f4ead6", clay: "#b75d42", jade: "#539392", deep: "#21535e", honey: "#eaaa52",
-      night: "#233344", rose: "#c97b84", plum: "#6b4a6b"},
+      night: "#233344", rose: "#c97b84", plum: "#6b4a6b", red: "#b0413e", blue: "#3f6fa3", green: "#5c8a4a",
+      purple: "#6b4a6b", gold: "#d9a441", steel: "#9aa7b0", bronze: "#b07a45", ink: "#2b3135", denim: "#4f6d8f",
+      grey: "#9a9a96", brown: "#6b4a32", black: "#232629", blonde: "#e2c07a", ginger: "#b8612f", cream: "#efe0c0",
+      orange: "#d9793a", yellow: "#e8c44a", pink: "#e3a0a8", teal: "#2f7f7a", olive: "#7d7a3e", saffron: "#e39b2d"},
     sky: {
       dawn: ["#9b8fb0", "#f6c9a0"], day: ["#70a7ae", "#fae6b9"], dusk: ["#a77a80", "#fabb7e"],
       night: ["#1b2636", "#3c4a66"],

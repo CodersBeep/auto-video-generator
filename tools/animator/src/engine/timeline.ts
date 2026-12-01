@@ -1,30 +1,43 @@
-import type {ActionSpec, DestinationSpec, SceneSpec} from "../spec/schema";
+import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/schema";
 import {SLOTS} from "../spec/schema";
+import {type Body, BODIES, type Pose, POSES, blend, gait, handWorld, joints, reachAngles} from "../rigs/body";
 import {propShape} from "../world/props";
 import {type PlacedProp, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
 import {ease} from "./ease";
 import {pathPoint} from "./paths";
 
+/** Height of a standing woman, used where a rough person size is enough. */
 export const PERSON_HEIGHT = 250;
-const WALK_SPEED = 190; // stage pixels per second
-const REACH_GAP = 72; // how far from a target a walking actor stops
+const WALK_SPEED = 190; // stage pixels per second at scale 1
+const RUN_SPEED = 430;
+const CLIMB_SPEED = 90;
+const REACH_GAP = 72; // how far from an object a walking actor stops
+const PERSONAL_GAP = 120; // and from another person
 
 export type ActorState = {
   id: string;
   /** Standing: feet. Flying: middle of the body. */
   x: number;
   y: number;
-  pose: string;
+  mode: "stand" | "fly";
+  body: Body;
+  pose: Pose;
   scale: number;
   tilt: number;
   facing: 1 | -1;
-  walking: number; // 0..1, how strongly the walk cycle shows
-  walkPhase: number;
-  reach: number; // 0..1
-  reachTo: Point | null;
+  gaitKind: "walk" | "run" | "climb";
+  gaitAmount: number;
+  gaitPhase: number;
   lookAt: Point | null;
   emotion: string;
-  recoil: number; // 0..1 pulse
+  emotionFrom: string;
+  emotionAt: number;
+  eyesClosed: number;
+  /** 0..1 how open the mouth is from speech right now. */
+  mouth: number;
+  talking: number;
+  holding: string | null;
+  bothHands: boolean;
   wingLoss: number;
   shake: number;
   opacity: number;
@@ -49,14 +62,20 @@ export type SceneState = {
   ground: number;
 };
 
+export type Options = {cast?: Record<string, LookSpec>; effects?: boolean};
+
 const DEFAULT_DURATION: Record<string, number> = {
-  reach: 0.6, "lower-arm": 0.5, "look-at": 0.3, emote: 0.25, recoil: 0.7, open: 0.7, close: 0.6, pose: 0.3,
-  tilt: 0.6, scale: 0.8, shake: 0.5, shed: 2, hide: 0.3, show: 0.3,
+  reach: 0.6, "point-at": 0.4, "lower-arm": 0.5, "look-at": 0.3, emote: 0.25, open: 0.7, close: 0.6, pose: 0.45,
+  tilt: 0.6, scale: 0.8, shake: 0.5, shed: 2, hide: 0.3, show: 0.3, "talk-to": 2.5,
+  shrug: 1.1, wave: 1.6, nod: 0.9, bow: 1.5, celebrate: 1.5, jump: 0.9, think: 2, pray: 2, recoil: 0.8,
+  kneel: 0.6, "stand-up": 0.6, cower: 0.4, "fall-down": 0.55, sleep: 1.2, wake: 0.5, sit: 0.7,
+  "pick-up": 0.9, carry: 0.9, give: 1.1, drop: 0.7, throw: 0.7, "put-down": 0.9,
 };
 const EFFECT_DURATION: Record<string, number> = {
   smoke: 1.8, sparkle: 0.6, dust: 0.8, feathers: 2, drips: 1.6, splash: 0.15, glow: 1.5, rays: 4, rain: 60,
   leaves: 6, sparks: 0.25, bubbles: 3,
 };
+const FLIGHT = 0.9; // seconds a thrown prop is in the air
 
 function progress(action: ActionSpec, duration: number, t: number) {
   if (t <= action.t) return 0;
@@ -68,17 +87,50 @@ function rawProgress(start: number, duration: number, t: number) {
   return duration <= 0 ? 1 : Math.min(1, Math.max(0, (t - start) / duration));
 }
 
-/** Middle of an actor's body, which is what hands, cameras and emitters aim at. */
-export function actorCentre(actor: ActorState): Point {
-  if (actor.pose === "fly") return {x: actor.x, y: actor.y};
-  return {x: actor.x, y: actor.y - PERSON_HEIGHT * 0.55 * actor.scale};
+/** 0 → 1, holds, → 0: the shape of a brief gesture. */
+function envelope(p: number) {
+  if (p <= 0 || p >= 1) return 0;
+  return ease("inOut", Math.min(1, p / 0.25, (1 - p) / 0.25));
 }
 
+function standingHeight(actor: ActorState) {
+  const b = actor.body;
+  return (b.thigh + b.shin + b.torso + b.neck + 2 * b.headRy) * actor.scale;
+}
+
+/** Middle of an actor's body, which is what hands, cameras and emitters aim at. */
+export function actorCentre(actor: ActorState): Point {
+  if (actor.mode === "fly") return {x: actor.x, y: actor.y};
+  const j = joints(actor.body, actor.pose);
+  const lying = actor.pose.lie;
+  const upright = {x: actor.x, y: actor.y + ((j.hip.y + j.shoulder.y) / 2) * actor.scale};
+  return {x: upright.x, y: upright.y * (1 - lying) + (actor.y - 20 * actor.scale) * lying};
+}
+
+/** Middle of the face, for close shots. */
+export function faceOf(actor: ActorState): Point {
+  if (actor.mode === "fly") return {x: actor.x, y: actor.y};
+  const j = joints(actor.body, actor.pose);
+  return {x: actor.x + j.head.x * actor.facing * actor.scale * (1 - actor.pose.lie),
+    y: actor.y + j.head.y * actor.scale * (1 - actor.pose.lie) - 24 * actor.scale * actor.pose.lie};
+}
+
+const toLocal = (actor: ActorState, pt: Point): Point => ({
+  x: ((pt.x - actor.x) * actor.facing) / actor.scale,
+  y: (pt.y - actor.y) / actor.scale,
+});
+
 /** Works out where everything is at time t by replaying the scene's actions in order. */
-export function evaluate(scene: SceneSpec, ground: number, t: number, withEffects = true): SceneState {
+export function evaluate(scene: SceneSpec, ground: number, t: number, options: Options = {}): SceneState {
+  const cast = options.cast ?? {};
+  const withEffects = options.effects ?? true;
   const props = placeProps(scene, ground);
 
   const actors: ActorState[] = scene.actors.map((a) => {
+    const look = cast[a.id];
+    const body = BODIES[look?.rig ?? "man"];
+    const mode = a.pose === "fly" ? "fly" : "stand";
+    const pose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? "hold" : "idle") : a.pose];
     let {x, y} = placePoint(a.at, ground);
     if (a.on) {
       const prop = props.get(a.on)!;
@@ -87,11 +139,13 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, withEffect
       y = top ? propPoint(prop, "top").y : topOf(prop);
     }
     return {
-      id: a.id, x, y, pose: a.pose, scale: a.scale, tilt: a.tilt, facing: 1, walking: 0, walkPhase: 0,
-      reach: 0, reachTo: null, lookAt: null, emotion: a.emotion, recoil: 0, wingLoss: a.wing_loss, shake: 0,
-      opacity: a.hidden ? 0 : 1,
+      id: a.id, x, y, mode, body, pose, scale: a.scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
+      gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
+      eyesClosed: 0, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: false,
+      wingLoss: a.wing_loss, shake: 0, opacity: a.hidden ? 0 : 1,
     };
   });
+  const actorById = (id: string) => actors.find((a) => a.id === id)!;
 
   const point = (ref: string): Point => {
     const [name, part] = ref.split(".");
@@ -105,9 +159,10 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, withEffect
     if (typeof to === "string" && !(SLOTS as readonly string[]).includes(to)) return point(to);
     return placePoint(to as never, ground);
   };
+  const earlier = (time: number) => remembered(scene, ground, time, cast);
 
   for (const spec of scene.actors) {
-    const actor = actors.find((a) => a.id === spec.id)!;
+    const actor = actorById(spec.id);
     if (spec.facing === "left") actor.facing = -1;
     else if (spec.facing === "right") actor.facing = 1;
     else actor.facing = point(spec.facing).x < actor.x ? -1 : 1;
@@ -123,163 +178,449 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, withEffect
   /** `atFeet` puts the emitter where a thing meets the ground (dust) rather than at its middle. */
   const emitterAt = (ref: DestinationSpec, atFeet = false) => (time: number): Point => {
     if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref)) {
-      const then = remembered(scene, ground, time);
+      const then = earlier(time);
       const [name, part] = ref.split(".");
       const prop = then.props.get(name);
       if (prop) return atFeet && !part ? {x: prop.x, y: prop.base} : propPoint(prop, part);
       const actor = then.actors.find((a) => a.id === name)!;
-      return atFeet && actor.pose === "stand" ? {x: actor.x, y: actor.y} : actorCentre(actor);
+      return atFeet && actor.mode === "stand" ? {x: actor.x, y: actor.y} : actorCentre(actor);
     }
     return placePoint(ref as never, ground);
   };
 
+  /** Props being handed over: drawn between the two hands until the receiver has it. */
+  const handovers: {prop: string; from: string; to: string; p: number}[] = [];
+
   const byTime = [...scene.timeline].sort((a, b) => a.t - b.t);
   for (const action of byTime) {
     if (action.t > t) break;
-    if (action.do === "open" || action.do === "close") {
-      const key = action.who.includes(".") ? action.who : `${action.who}.lid`;
-      const p = progress(action, action.duration ?? DEFAULT_DURATION[action.do], t);
-      const from = parts.get(key) ?? 0;
-      parts.set(key, action.do === "open" ? from + (1 - from) * p : from * (1 - p));
-      continue;
-    }
-    if (action.do === "effect") {
-      if (withEffects) {
-        effects.push({kind: action.kind, start: action.t, duration: action.duration ?? EFFECT_DURATION[action.kind],
-          amount: action.amount, colour: action.colour, originAt: emitterAt(action.from, action.kind === "dust")});
+    const dur = action.duration ?? DEFAULT_DURATION[action.do] ?? 0.5;
+    const p = progress(action, dur, t);
+    const raw = rawProgress(action.t, dur, t);
+
+    switch (action.do) {
+      case "open":
+      case "close": {
+        const key = action.who.includes(".") ? action.who : `${action.who}.lid`;
+        const from = parts.get(key) ?? 0;
+        parts.set(key, action.do === "open" ? from + (1 - from) * p : from * (1 - p));
+        continue;
       }
-      continue;
+      case "effect":
+        if (withEffects) {
+          effects.push({kind: action.kind, start: action.t, duration: action.duration ?? EFFECT_DURATION[action.kind],
+            amount: action.amount, colour: action.colour, originAt: emitterAt(action.from, action.kind === "dust")});
+        }
+        continue;
+      case "hide":
+      case "show": {
+        const thing = props.get(action.who) ?? actorById(action.who);
+        thing.opacity = action.do === "show" ? thing.opacity + (1 - thing.opacity) * p : thing.opacity * (1 - p);
+        continue;
+      }
     }
-    if (action.do === "hide" || action.do === "show") {
-      const thing = props.get(action.who) ?? actors.find((a) => a.id === action.who)!;
-      const p = progress(action, action.duration ?? DEFAULT_DURATION[action.do], t);
-      thing.opacity = action.do === "show" ? thing.opacity + (1 - thing.opacity) * p : thing.opacity * (1 - p);
-      continue;
-    }
+
     const prop = props.get(action.who);
     if (prop) {
-      // Props can move, tilt and scale; everything else on them is for actors.
+      // Props can move, tilt and scale; everything else is for actors.
       if (action.do === "move") {
         const from = {x: prop.x, y: prop.base};
         const to = destination(action.to);
         const duration = action.duration ?? Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / 260);
-        const raw = rawProgress(action.t, duration, t);
-        const at = pathPoint(action.path, from, to, raw, ease(action.ease, raw), action.height, pointsOf(action.via));
+        const r = rawProgress(action.t, duration, t);
+        const at = pathPoint(action.path, from, to, r, ease(action.ease, r), action.height, pointsOf(action.via));
         prop.x = at.x;
         prop.base = at.y;
-        prop.tilt += action.spin * ease(action.ease, raw);
+        prop.tilt += action.spin * ease(action.ease, r);
       } else if (action.do === "tilt") {
-        prop.tilt += (action.angle - prop.tilt) * progress(action, action.duration ?? DEFAULT_DURATION.tilt, t);
+        prop.tilt += (action.angle - prop.tilt) * p;
       } else if (action.do === "scale") {
-        prop.scale += (action.scale - prop.scale) * progress(action, action.duration ?? DEFAULT_DURATION.scale, t);
+        prop.scale += (action.scale - prop.scale) * p;
+      } else if (action.do === "shake") {
+        prop.tilt += action.strength * 6 * (1 - raw) * Math.sin(t * 50) * (raw < 1 ? 1 : 0);
       }
       continue;
     }
-    const actor = actors.find((a) => a.id === action.who)!;
+
+    const actor = actorById(action.who);
+    const toPose = (target: Pose, amount: number) => { actor.pose = blend(actor.pose, target, amount); };
+    /** Gestures move the upper body only, so a seated or kneeling actor stays down. */
+    const upper = (target: Pose, amount: number, withLean = false) => {
+      const mixed = blend(actor.pose, target, amount);
+      actor.pose = {...actor.pose, armF: mixed.armF, armB: mixed.armB, head: mixed.head,
+        lean: withLean ? mixed.lean : actor.pose.lean};
+    };
     switch (action.do) {
-      case "walk-to": {
+      case "walk-to":
+      case "run-to": {
         const goal = point(action.target).x;
         const side = goal >= actor.x ? -1 : 1;
-        const stop = goal + side * REACH_GAP * actor.scale;
+        // People stop at a conversational distance; objects within arm's reach.
+        const gap = props.has(action.target.split(".")[0]) ? REACH_GAP : PERSONAL_GAP;
+        const stop = goal + side * gap * actor.scale;
         const distance = Math.abs(stop - actor.x);
-        const duration = action.duration ?? Math.max(0.4, distance / (WALK_SPEED * actor.scale));
+        const speed = (action.do === "run-to" ? RUN_SPEED : WALK_SPEED) * actor.scale;
+        const duration = action.duration ?? Math.max(0.4, distance / speed);
         const elapsed = t - action.t;
-        const p = rawProgress(action.t, duration, t);
+        const r = rawProgress(action.t, duration, t);
         const start = actor.x;
-        actor.x = start + (stop - start) * ease("inOut", p);
-        actor.facing = stop >= start ? 1 : -1;
-        // Ramp the walk cycle in and out so feet don't snap.
-        actor.walking = p >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25);
-        actor.walkPhase = (elapsed * distance / Math.max(duration, 0.01)) / (70 * actor.scale) * Math.PI;
+        actor.x = start + (stop - start) * ease("inOut", r);
+        if (stop !== start) actor.facing = stop > start ? 1 : -1;
+        // Ramp the gait in and out so feet don't snap.
+        actor.gaitKind = action.do === "run-to" ? "run" : "walk";
+        actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25);
+        const stride = (action.do === "run-to" ? 120 : 70) * actor.scale;
+        actor.gaitPhase = ((elapsed * distance) / Math.max(duration, 0.01) / stride) * Math.PI;
+        break;
+      }
+      case "climb": {
+        const target = props.get(action.target);
+        const topPart = target && propShape(target.spec.kind).parts.top;
+        const goal = target ? (topPart ? propPoint(target, "top") : {x: target.x, y: topOf(target)}) : point(action.target);
+        const height = Math.abs(goal.y - actor.y);
+        const duration = action.duration ?? Math.max(0.6, height / (CLIMB_SPEED * actor.scale));
+        const r = rawProgress(action.t, duration, t);
+        const from = {x: actor.x, y: actor.y};
+        actor.x = from.x + (goal.x - from.x) * ease("inOut", r);
+        actor.y = from.y + (goal.y - from.y) * r;
+        actor.gaitKind = "climb";
+        actor.gaitAmount = r >= 1 ? 0 : Math.min(1, (t - action.t) / 0.2, (duration - (t - action.t)) / 0.2);
+        actor.gaitPhase = (t - action.t) * 6;
         break;
       }
       case "move": {
         const from = {x: actor.x, y: actor.y};
         const to = destination(action.to);
         const duration = action.duration ?? Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / 260);
-        const raw = rawProgress(action.t, duration, t);
-        const eased = ease(action.ease, raw);
-        const at = pathPoint(action.path, from, to, raw, eased, action.height, pointsOf(action.via));
+        const r = rawProgress(action.t, duration, t);
+        const eased = ease(action.ease, r);
+        const at = pathPoint(action.path, from, to, r, eased, action.height, pointsOf(action.via));
         actor.x = at.x;
         actor.y = at.y;
-        actor.tilt += action.spin * (action.path === "fall" ? raw : eased);
-        if (to.x !== from.x && raw < 1) actor.facing = to.x > from.x ? 1 : -1;
+        actor.tilt += action.spin * (action.path === "fall" ? r : eased);
+        if (to.x !== from.x && r < 1) actor.facing = to.x > from.x ? 1 : -1;
         break;
       }
       case "pose":
-        actor.pose = action.pose;
+        if (action.pose === "fly") actor.mode = "fly";
+        else {
+          actor.mode = "stand";
+          toPose(POSES[action.pose === "stand" ? "idle" : action.pose], p);
+        }
         break;
       case "tilt":
-        actor.tilt += (action.angle - actor.tilt) * progress(action, action.duration ?? DEFAULT_DURATION.tilt, t);
+        actor.tilt += (action.angle - actor.tilt) * p;
         break;
       case "scale":
-        actor.scale += (action.scale - actor.scale) * progress(action, action.duration ?? DEFAULT_DURATION.scale, t);
+        actor.scale += (action.scale - actor.scale) * p;
         break;
-      case "shake": {
-        const duration = action.duration ?? DEFAULT_DURATION.shake;
-        const p = rawProgress(action.t, duration, t);
-        actor.shake = p < 1 ? action.strength * (1 - p) : 0;
+      case "shake":
+        actor.shake = raw < 1 ? action.strength * (1 - raw) : 0;
         break;
-      }
       case "shed": {
-        const duration = action.duration ?? DEFAULT_DURATION.shed;
-        const p = progress(action, duration, t);
         const from = actor.wingLoss;
         actor.wingLoss = Math.min(1, from + (action.amount - from) * p);
         if (withEffects) {
           // Feathers come loose from the trailing edge of the wing, behind and above the body.
-          const body = emitterAt(actor.id);
           const id = actor.id;
-          effects.push({kind: "feathers", start: action.t, duration, amount: Math.round(14 * action.amount),
+          const body = emitterAt(id);
+          effects.push({kind: "feathers", start: action.t, duration: dur, amount: Math.round(14 * action.amount),
             originAt: (time) => {
-              const then = remembered(scene, ground, time).actors.find((a) => a.id === id)!;
+              const then = earlier(time).actors.find((a) => a.id === id)!;
               const at = body(time);
-              const reach = (then.pose === "fly" ? 80 : 40) * then.scale;
+              const reach = (then.mode === "fly" ? 80 : 40) * then.scale;
               return {x: at.x - then.facing * reach, y: at.y - 0.25 * reach};
             }});
         }
         break;
       }
-      case "reach":
-        actor.reachTo = point(action.target);
-        actor.reach = progress(action, action.duration ?? DEFAULT_DURATION.reach, t);
-        actor.lookAt = actor.reachTo;
+      case "reach": {
+        const angles = reachAngles(actor.body, actor.pose, toLocal(actor, point(action.target)));
+        actor.pose = {...actor.pose, armF: blend({...actor.pose}, {...actor.pose, armF: angles}, p).armF};
+        actor.lookAt = point(action.target);
         break;
+      }
+      case "point-at": {
+        const target = point(action.target);
+        if (target.x !== actor.x) actor.facing = target.x < actor.x ? -1 : 1;
+        const local = toLocal(actor, target);
+        const shoulder = joints(actor.body, actor.pose).shoulder;
+        // Aim from the shoulder, far beyond reach, so the arm straightens along the line to the target.
+        const far = {x: shoulder.x + (local.x - shoulder.x) * 20, y: shoulder.y + (local.y - shoulder.y) * 20};
+        const angles = reachAngles(actor.body, actor.pose, far);
+        actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose, armF: angles}, p).armF};
+        actor.lookAt = target;
+        break;
+      }
       case "lower-arm":
-        actor.reach *= 1 - progress(action, action.duration ?? DEFAULT_DURATION["lower-arm"], t);
+        actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose, armF: POSES.idle.armF}, p).armF};
         break;
       case "look-at":
         actor.lookAt = point(action.target);
         break;
-      case "emote":
-        actor.emotion = action.emotion;
+      case "talk-to": {
+        const listener = point(action.target);
+        if (listener.x !== actor.x && actor.mode === "stand") actor.facing = listener.x < actor.x ? -1 : 1;
+        actor.lookAt = listener;
+        const elapsed = t - action.t;
+        actor.talking = raw < 1 ? Math.min(1, elapsed / 0.15, (dur - elapsed) / 0.15) : 0;
         break;
-      case "recoil": {
-        const p = (t - action.t) / (action.duration ?? DEFAULT_DURATION.recoil);
-        actor.recoil = p >= 1 ? 0.35 : Math.sin(Math.min(1, p) * Math.PI / 2);
-        actor.reach *= 1 - Math.min(1, p * 1.5);
+      }
+      case "emote":
+        actor.emotionFrom = actor.emotion;
+        actor.emotion = action.emotion;
+        actor.emotionAt = action.t;
+        break;
+      case "shrug": upper(POSES.shrug, envelope(raw)); break;
+      case "think": upper(POSES.think, envelope(raw)); break;
+      case "pray": upper(POSES.pray, envelope(raw)); break;
+      case "bow": upper(POSES.bow, envelope(raw), true); break;
+      case "wave": {
+        const wave: Pose = {...actor.pose, armF: [150, 25 + 28 * Math.sin(t * 11)], head: -4};
+        upper(wave, envelope(raw));
+        break;
+      }
+      case "nod":
+        actor.pose = {...actor.pose, head: actor.pose.head + 14 * Math.sin(raw * Math.PI * 4) * (raw < 1 ? 1 - raw : 0)};
+        break;
+      case "celebrate":
+        upper(POSES.cheer, envelope(raw));
+        actor.pose = {...actor.pose, lift: actor.pose.lift + (raw < 1 ? 34 * Math.abs(Math.sin(raw * 3 * Math.PI)) : 0)};
+        break;
+      case "jump": {
+        // Crouch, spring up with arms raised, land.
+        const crouch = raw < 0.25 ? Math.sin((raw / 0.25) * Math.PI) : 0;
+        const air = raw >= 0.2 && raw < 1 ? Math.sin(((raw - 0.2) / 0.8) * Math.PI) : 0;
+        toPose({...actor.pose, legF: [actor.pose.legF[0] + 40, actor.pose.legF[1] + 70],
+          legB: [actor.pose.legB[0] + 34, actor.pose.legB[1] + 70]}, crouch);
+        toPose({...POSES.cheer, legF: actor.pose.legF, legB: actor.pose.legB}, air * 0.7);
+        actor.pose = {...actor.pose, lift: actor.pose.lift + 70 * air};
+        break;
+      }
+      case "recoil":
+        upper({...POSES.surprised, lean: -14}, envelope(raw) * 0.9, true);
+        break;
+      case "kneel": toPose(POSES.kneel, p); break;
+      case "cower": toPose(POSES.cower, p); break;
+      case "fall-down": toPose(POSES.lie, ease("in", raw)); break;
+      case "sleep":
+        toPose(POSES.lie, p);
+        actor.eyesClosed = p;
+        break;
+      case "wake":
+        actor.eyesClosed *= 1 - p;
+        break;
+      case "stand-up":
+        toPose(POSES.idle, p);
+        actor.eyesClosed *= 1 - p;
+        break;
+      case "sit": {
+        if (action.on) {
+          const seat = props.get(action.on)!;
+          const sitting = joints(actor.body, POSES.sit);
+          const goal = {x: seat.x - actor.facing * 6 * actor.scale, y: topOf(seat) - sitting.hip.y * actor.scale};
+          actor.x += (goal.x - actor.x) * p;
+          actor.y += (goal.y - actor.y) * p;
+          toPose(POSES.sit, p);
+        } else {
+          toPose(POSES["sit-ground"], p);
+        }
+        break;
+      }
+      case "pick-up":
+      case "carry": {
+        const target = props.get(action.target)!;
+        const grab = propPoint(target);
+        const local = toLocal(actor, grab);
+        const reachPhase = Math.min(1, raw / 0.55);
+        const low = local.y > joints(actor.body, actor.pose).hip.y; // below the hips: bend down for it
+        if (raw < 0.55) {
+          if (low) toPose({...actor.pose, lean: 38, legF: [30, 40], legB: [10, 44]}, envelope(reachPhase / 2 + 0.25));
+          const angles = reachAngles(actor.body, actor.pose, toLocal(actor, grab));
+          actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose, armF: angles}, ease("inOut", reachPhase)).armF};
+          actor.lookAt = grab;
+        } else {
+          actor.holding = target.spec.id;
+          actor.bothHands = action.do === "carry";
+          toPose(POSES[action.do === "carry" ? "carry" : "hold"], ease("inOut", (raw - 0.55) / 0.45));
+          actor.lookAt = null;
+        }
+        break;
+      }
+      case "give": {
+        const receiver = actorById(action.to);
+        const held = actor.holding;
+        if (!held) break;
+        const meet = {x: (actor.x + receiver.x) / 2, y: (actorCentre(actor).y + actorCentre(receiver).y) / 2 - 10};
+        const arms = envelope(raw);
+        actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose,
+          armF: reachAngles(actor.body, actor.pose, toLocal(actor, meet))}, arms).armF};
+        if (receiver.x !== actor.x) {
+          receiver.facing = actor.x < receiver.x ? -1 : 1;
+          actor.facing = receiver.x < actor.x ? -1 : 1;
+        }
+        const takeArms = raw < 0.45 ? arms : raw < 1 ? 1 : 0;
+        receiver.pose = {...receiver.pose, armF: blend(receiver.pose, {...receiver.pose,
+          armF: reachAngles(receiver.body, receiver.pose, toLocal(receiver, meet))}, takeArms).armF};
+        if (raw >= 1) {
+          actor.holding = null;
+          receiver.holding = held;
+          receiver.bothHands = actor.bothHands;
+          receiver.pose = blend(receiver.pose, POSES[receiver.bothHands ? "carry" : "hold"], 1);
+        } else if (raw > 0.4) {
+          handovers.push({prop: held, from: actor.id, to: receiver.id, p: ease("inOut", (raw - 0.4) / 0.6)});
+        }
+        break;
+      }
+      case "drop": {
+        const held = actor.holding;
+        if (!held) break;
+        actor.holding = null;
+        const start = earlier(Math.max(0, action.t - 1 / 240)).props.get(held)!;
+        const fallen = props.get(held)!;
+        const at = pathPoint("bounce", {x: start.x, y: start.base}, {x: start.x + actor.facing * 20, y: ground},
+          raw, raw, 0, []);
+        fallen.x = at.x;
+        fallen.base = at.y;
+        toPose(POSES.idle, p);
+        break;
+      }
+      case "put-down": {
+        const held = actor.holding;
+        if (!held) break;
+        const item = props.get(held)!;
+        const height = propShape(item.spec.kind).height * item.scale;
+        const surface = action.on ? props.get(action.on)! : null;
+        const rest = surface
+          ? {x: surface.x, y: topOf(surface)}
+          : {x: actor.x + actor.facing * REACH_GAP * 1.1 * actor.scale, y: ground};
+        const grip = {x: rest.x, y: rest.y - height * 0.5};
+        const local = toLocal(actor, grip);
+        const low = local.y > joints(actor.body, actor.pose).hip.y;
+        const arms = envelope(Math.min(1, raw * 1.4) * 0.5 + (raw > 0.7 ? 0.5 * (raw - 0.7) / 0.3 : 0));
+        if (low) toPose({...actor.pose, lean: 38, legF: [30, 40], legB: [10, 44]}, arms);
+        actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose,
+          armF: reachAngles(actor.body, actor.pose, local)}, Math.min(1, raw / 0.6)).armF};
+        if (raw >= 0.6) {
+          // Let go: the prop rests where it was set, and the arm returns.
+          actor.holding = null;
+          item.x = rest.x;
+          item.base = rest.y;
+          toPose(POSES.idle, ease("inOut", (raw - 0.6) / 0.4));
+        }
+        break;
+      }
+      case "throw": {
+        const held = actor.holding;
+        if (!held) break;
+        if (raw < 0.45) toPose(POSES["throw-back"], ease("inOut", raw / 0.45));
+        else toPose(POSES["throw-release"], ease("out", Math.min(1, (raw - 0.45) / 0.2)));
+        if (raw >= 0.55) {
+          // Released: the prop flies on its own from where the hand let go.
+          actor.holding = null;
+          const release = action.t + dur * 0.55;
+          const start = earlier(release - 1 / 240).props.get(held)!;
+          const thrown = props.get(held)!;
+          const to = destination(action.to);
+          const r = rawProgress(release, FLIGHT, t);
+          const at = pathPoint("arc", {x: start.x, y: start.base}, to, r, r, 0.18, []);
+          thrown.x = at.x;
+          thrown.base = at.y;
+          thrown.tilt += 540 * r * actor.facing;
+        }
+        if (raw >= 1) toPose(POSES.idle, rawProgress(action.t + dur, 0.4, t));
+        break;
+      }
+      case "push": {
+        const pushed = props.get(action.target)!;
+        const to = destination(action.to);
+        const gap = (REACH_GAP + 30) * actor.scale;
+        const side = to.x >= pushed.x ? 1 : -1;
+        const distance = Math.abs(to.x - pushed.x);
+        const duration = action.duration ?? Math.max(0.6, distance / (WALK_SPEED * 0.6 * actor.scale));
+        const r = rawProgress(action.t, duration, t);
+        const startX = pushed.x;
+        pushed.x = startX + (to.x - startX) * ease("inOut", r);
+        actor.x = pushed.x - side * gap;
+        actor.facing = side as 1 | -1;
+        toPose(POSES.push, Math.min(1, (t - action.t) / 0.3));
+        if (r >= 1) toPose(POSES.idle, rawProgress(action.t + duration, 0.4, t));
+        const elapsed = t - action.t;
+        actor.gaitKind = "walk";
+        actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25) * 0.7;
+        actor.gaitPhase = (elapsed * distance / Math.max(duration, 0.01) / (60 * actor.scale)) * Math.PI;
         break;
       }
     }
   }
-  // A standing actor turns toward whatever they are looking at.
+
+  // After the replay: speech, gaits, gaze, then props follow the hands that hold them.
   for (const actor of actors) {
-    if (actor.lookAt && !actor.walking && actor.pose === "stand") actor.facing = actor.lookAt.x < actor.x ? -1 : 1;
+    if (actor.mode !== "stand") continue;
+    const speaking = scene.speaker === actor.id ? level(scene, t) : 0;
+    const chatter = actor.talking * (0.35 + 0.35 * Math.abs(Math.sin(t * 13.1) * Math.sin(t * 7.3 + 1)));
+    actor.mouth = Math.max(speaking, chatter);
+    const gesturing = Math.max(actor.talking, speaking > 0.05 ? 0.6 : 0);
+    if (gesturing > 0 && !actor.holding) {
+      actor.pose = {...actor.pose,
+        armF: [actor.pose.armF[0] + gesturing * (14 + 10 * Math.sin(t * 2.7)), actor.pose.armF[1] + gesturing * (30 + 22 * Math.sin(t * 3.9))],
+        head: actor.pose.head + gesturing * 2 * Math.sin(t * 2.2)};
+    }
+    actor.pose = gait(actor.pose, actor.gaitKind, actor.gaitPhase, actor.gaitAmount);
+    if (actor.lookAt && actor.gaitAmount === 0) {
+      if (actor.pose.lie < 0.5) actor.facing = actor.lookAt.x < actor.x ? -1 : 1;
+      const face = faceOf(actor);
+      const dx = Math.abs(actor.lookAt.x - face.x) + 1;
+      const up = (Math.atan2(actor.lookAt.y - face.y, dx) * 180) / Math.PI;
+      actor.pose = {...actor.pose, head: actor.pose.head + Math.max(-20, Math.min(20, up * 0.5))};
+    }
+  }
+  for (const actor of actors) {
+    if (!actor.holding) continue;
+    const prop = props.get(actor.holding)!;
+    const at = {x: actor.x, y: actor.y, facing: actor.facing, scale: actor.scale};
+    const hand = actor.bothHands
+      ? midpoint(handWorld(actor.body, actor.pose, at, true), handWorld(actor.body, actor.pose, at, false))
+      : handWorld(actor.body, actor.pose, at, true);
+    const height = propShape(prop.spec.kind).height * prop.scale;
+    prop.x = hand.x;
+    prop.base = hand.y + height * (actor.bothHands ? 0.25 : 0.5);
+  }
+  for (const handover of handovers) {
+    const prop = props.get(handover.prop)!;
+    const from = actorById(handover.from), to = actorById(handover.to);
+    const a = handWorld(from.body, from.pose, {x: from.x, y: from.y, facing: from.facing, scale: from.scale});
+    const b = handWorld(to.body, to.pose, {x: to.x, y: to.y, facing: to.facing, scale: to.scale});
+    const height = propShape(prop.spec.kind).height * prop.scale;
+    prop.x = a.x + (b.x - a.x) * handover.p;
+    prop.base = a.y + (b.y - a.y) * handover.p + height * 0.5;
   }
   return {actors, props, parts, effects, ground};
+}
+
+const midpoint = (a: Point, b: Point): Point => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
+
+/** Voice loudness at time t, smoothed over a couple of frames so the mouth doesn't flicker. */
+function level(scene: SceneSpec, t: number): number {
+  const levels = scene.voice_levels;
+  if (!levels.length) return 0;
+  const i = t * 24;
+  const at = (k: number) => levels[Math.max(0, Math.min(levels.length - 1, k))];
+  const k = Math.floor(i);
+  return Math.max(0, Math.min(1, (at(k - 1) + 2 * at(k) + at(k + 1)) / 4));
 }
 
 const memory = new WeakMap<SceneSpec, Map<number, SceneState>>();
 
 /** Emitters look up where they were at each particle's birth; frames share those lookups. */
-function remembered(scene: SceneSpec, ground: number, time: number): SceneState {
+function remembered(scene: SceneSpec, ground: number, time: number, cast: Record<string, LookSpec>): SceneState {
   let byTime = memory.get(scene);
   if (!byTime) memory.set(scene, byTime = new Map());
   const key = Math.round(time * 240);
   let state = byTime.get(key);
   if (!state) {
     if (byTime.size > 4000) byTime.clear();
-    state = evaluate(scene, ground, key / 240, false);
+    state = evaluate(scene, ground, key / 240, {cast, effects: false});
     byTime.set(key, state);
   }
   return state;

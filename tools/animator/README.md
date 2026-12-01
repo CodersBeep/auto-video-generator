@@ -38,15 +38,27 @@ npm run studio                                             # live preview in the
 `src/spec/schema.ts` defines it. The planner names what happens; the engine works out positions:
 
 - `palette`: one colour set for the whole episode (`aegean` comes from the Icarus episode).
-- `cast`: each character's look (rig, outfit, colour, accent, hair, beard, skin, `wings`), kept across scenes.
+- `cast`: each character's look, kept across scenes: `rig` (man, woman, child, elder, large, slim), `outfit`
+  (tunic, robe, dress, sari, armour, suit, jacket, coat, uniform, spacesuit, casual), `colour`, `accent`, `hair`
+  (short, curly, long, bun, bald, ponytail), `hair_colour`, `headwear` (crown, helmet, laurel, hat, headscarf,
+  turban, hood, cap), `beard`, `glasses`, `skin` (light, medium, tan, brown, dark) and `attachments` (`wings`).
 - `scenes[]`:
   - `setting`: `ancient-courtyard`, `sea` or `sea-from-above`, with `time` (dawn, day, dusk, night).
   - `actors` and `props`: placed at a slot (`far-left` … `far-right`, on the ground) or a frame point
     (`{"x": 0.5, "y": 0.3}`, for things in the air). They can stand `on` a prop; actors have a `pose`
-    (`stand`, `fly`), `scale`, `tilt`, `emotion`; `z` overrides draw order; `hidden` starts them invisible.
-  - `timeline`: `walk-to`, `reach`, `lower-arm`, `look-at`, `emote`, `recoil`, `open`, `close`, `pose`,
-    `hide`, `show`, `move` (paths `line`, `arc`, `fall`, `drift`, `bounce`, `curve` through `via` points,
-    with `spin`), `tilt`, `scale`, `shake`, `shed` (wings lose feathers) and `effect`.
+    (`stand`, `fly`, or a key pose such as `sit`, `kneel`, `think`, `pray`, `lie`), `scale`, `tilt`,
+    `emotion`, `holding` (a prop in hand from the start); `z` overrides draw order; `hidden` starts them
+    invisible.
+  - `speaker`: the actor voicing the narration; `preview.py` adds `voice_levels` so their mouth follows it.
+  - `timeline` (`npx tsx render.ts manifest` lists all 43 actions):
+    - Moving: `walk-to`, `run-to`, `climb`, `move` (paths `line`, `arc`, `fall`, `drift`, `bounce`, `curve`
+      through `via` points, with `spin`), `tilt`, `scale`, `shake`, `hide`, `show`.
+    - Body: `pose`, `sit` (on a prop or the ground), `kneel`, `stand-up`, `cower`, `fall-down`, `sleep`, `wake`.
+    - Gestures (upper body, then back): `shrug`, `wave`, `nod`, `bow`, `celebrate`, `jump`, `think`, `pray`,
+      `recoil`.
+    - Attention: `look-at`, `talk-to` (mouth and hands), `point-at`, `reach`, `lower-arm`, `emote`.
+    - Props in hand: `pick-up`, `carry`, `give`, `put-down`, `drop`, `throw`, `push`; `open`, `close`.
+    - `shed` (wings lose feathers) and `effect`.
   - Effects: `smoke`, `sparkle`, `dust`, `feathers`, `drips`, `splash`, `glow`, `rays`, `rain`, `leaves`,
     `sparks`, `bubbles`. An effect emits from an actor or prop (following it as it moves) or a fixed place.
   - `camera`: keys with a shot size (`establishing` … `insert`), a subject it follows, and `shake`.
@@ -54,7 +66,9 @@ npm run studio                                             # live preview in the
 - `duration` is a minimum: `preview.py` lengthens a scene to fit its narration.
 
 Examples: `pandora-jar.json` (phase 0 proof), `icarus-benchmark.json` (three Icarus shots rebuilt as data),
-`showcase.json` (night light, rain, flight, wipe and whip transitions, leaves, dust).
+`showcase.json` (night light, rain, flight, wipe and whip transitions, leaves, dust), `pandora-short.json`
+(five-scene story with three characters), `action-reel.json` (throw, push, climb, sleep and more) and
+`cast-lineup.json` (every body type with different outfits).
 
 ## Layout
 
@@ -62,7 +76,7 @@ Examples: `pandora-jar.json` (phase 0 proof), `icarus-benchmark.json` (three Ica
 |---|---|
 | `src/spec` | Episode schema and the checker that reports what cannot be drawn |
 | `src/engine` | Timeline, paths, layout, camera and depth layers, lighting, scenes, captions, transitions |
-| `src/rigs` | Characters: standing rig (phase 2 replaces it), flyer and feather wings ported from Icarus |
+| `src/rigs` | Characters: skeleton, body types, poses and kinematics (`body.ts`), costumes and faces (`Person.tsx`), the Icarus flyer and wings |
 | `src/world` | Palettes, settings, props, effects |
 | `examples` | Hand-written test episodes |
 | `tests` | Checker tests and reference frames |

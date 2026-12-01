@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "king": {"rig": "man", "outfit": "robe", "colour": "purple", "accent": "gold", "headwear": "crown", "beard": true, "hair": "curly", "hair_colour": "brown", "skin": "medium"},
+    "queen": {"rig": "woman", "outfit": "dress", "colour": "jade", "accent": "gold", "hair": "bun", "hair_colour": "black", "skin": "brown"},
+    "girl": {"rig": "child", "outfit": "tunic", "colour": "honey", "accent": "clay", "hair": "ponytail", "hair_colour": "ginger", "skin": "light"},
+    "sage": {"rig": "elder", "outfit": "robe", "colour": "cream", "accent": "deep", "hair": "bald", "beard": true, "glasses": true, "skin": "tan"},
+    "soldier": {"rig": "large", "outfit": "armour", "colour": "bronze", "accent": "steel", "headwear": "helmet", "skin": "dark"},
+    "clerk": {"rig": "slim", "outfit": "suit", "colour": "night", "accent": "red", "hair": "short", "hair_colour": "blonde", "skin": "light"},
+    "farmer": {"rig": "man", "outfit": "casual", "colour": "olive", "accent": "honey", "headwear": "hat", "skin": "brown"},
+    "dancer": {"rig": "woman", "outfit": "sari", "colour": "saffron", "accent": "red", "hair": "long", "skin": "brown"},
+    "pilot": {"rig": "woman", "outfit": "spacesuit", "colour": "white", "accent": "orange", "hair": "short", "headwear": "cap", "skin": "medium"}
+  },
+  "scenes": [
+    {
+      "id": "lineup",
+      "duration": 3,
+      "setting": {"id": "ancient-courtyard", "time": "day"},
+      "actors": [
+        {"id": "king", "at": {"x": 0.07, "y": 0.92}, "scale": 0.8},
+        {"id": "queen", "at": {"x": 0.18, "y": 0.92}, "scale": 0.8, "emotion": "happy"},
+        {"id": "girl", "at": {"x": 0.28, "y": 0.92}, "scale": 0.8, "emotion": "curious"},
+        {"id": "sage", "at": {"x": 0.37, "y": 0.92}, "scale": 0.8, "emotion": "sad"},
+        {"id": "soldier", "at": {"x": 0.48, "y": 0.92}, "scale": 0.8, "emotion": "angry"},
+        {"id": "clerk", "at": {"x": 0.59, "y": 0.92}, "scale": 0.8, "emotion": "fear"},
+        {"id": "farmer", "at": {"x": 0.7, "y": 0.92}, "scale": 0.8, "emotion": "determined"},
+        {"id": "dancer", "at": {"x": 0.81, "y": 0.92}, "scale": 0.8, "emotion": "shock"},
+        {"id": "pilot", "at": {"x": 0.92, "y": 0.92}, "scale": 0.8}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    }
+  ]
+}

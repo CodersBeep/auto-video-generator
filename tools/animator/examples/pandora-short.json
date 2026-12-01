@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "pandora": {"rig": "woman", "outfit": "robe", "colour": "white", "accent": "honey", "hair": "long", "skin": "tan"},
+    "epimetheus": {"rig": "man", "outfit": "tunic", "colour": "jade", "accent": "honey", "hair": "curly", "hair_colour": "brown", "beard": true, "skin": "medium"},
+    "hermes": {"rig": "slim", "outfit": "tunic", "colour": "honey", "accent": "clay", "headwear": "hat", "skin": "brown"}
+  },
+  "scenes": [
+    {
+      "id": "arrival",
+      "narration": "Hermes arrived with a wedding gift from Zeus: a sealed jar.",
+      "duration": 6.5,
+      "setting": {"id": "ancient-courtyard", "time": "day"},
+      "actors": [
+        {"id": "hermes", "at": "far-left", "holding": "gift"},
+        {"id": "pandora", "at": "center-right", "facing": "left"},
+        {"id": "epimetheus", "at": "right", "facing": "left"}
+      ],
+      "props": [{"id": "gift", "kind": "jar", "at": "far-left", "scale": 0.42, "era": "ancient"}],
+      "timeline": [
+        {"t": 0.2, "do": "walk-to", "who": "hermes", "target": "pandora"},
+        {"t": 2.0, "do": "emote", "who": "pandora", "emotion": "curious"},
+        {"t": 2.4, "do": "talk-to", "who": "hermes", "target": "pandora", "duration": 1.6},
+        {"t": 2.6, "do": "look-at", "who": "epimetheus", "target": "gift"},
+        {"t": 4.1, "do": "give", "who": "hermes", "to": "pandora"},
+        {"t": 5.0, "do": "emote", "who": "pandora", "emotion": "happy"},
+        {"t": 5.4, "do": "bow", "who": "hermes"}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}, {"t": 5.5, "shot": "medium", "on": "pandora"}]
+    },
+    {
+      "id": "warning",
+      "narration": "Never open it, Epimetheus warned her. A gift from Zeus can be a trap.",
+      "duration": 6,
+      "transition_in": "dissolve",
+      "speaker": "epimetheus",
+      "setting": {"id": "ancient-courtyard", "time": "day"},
+      "actors": [
+        {"id": "pandora", "at": "center-left", "holding": "gift", "emotion": "happy"},
+        {"id": "epimetheus", "at": "center-right", "facing": "pandora", "emotion": "determined"}
+      ],
+      "props": [
+        {"id": "gift", "kind": "jar", "at": "center-left", "scale": 0.42, "era": "ancient"},
+        {"id": "pedestal", "kind": "pedestal", "at": "left"}
+      ],
+      "timeline": [
+        {"t": 0.2, "do": "look-at", "who": "pandora", "target": "epimetheus"},
+        {"t": 0.8, "do": "point-at", "who": "epimetheus", "target": "gift"},
+        {"t": 2.2, "do": "lower-arm", "who": "epimetheus"},
+        {"t": 2.0, "do": "emote", "who": "pandora", "emotion": "neutral"},
+        {"t": 3.0, "do": "nod", "who": "pandora"},
+        {"t": 4.0, "do": "put-down", "who": "pandora", "on": "pedestal"}
+      ],
+      "camera": [{"t": 0, "shot": "medium", "on": "epimetheus"}, {"t": 4.0, "shot": "wide", "on": "pandora"}]
+    },
+    {
+      "id": "night",
+      "narration": "But at night, Pandora could not stop wondering what was inside.",
+      "duration": 6.5,
+      "transition_in": "fade-black",
+      "setting": {"id": "ancient-courtyard", "time": "night"},
+      "actors": [{"id": "pandora", "at": "left", "pose": "sit-ground", "facing": "jar"}],
+      "props": [
+        {"id": "pedestal", "kind": "pedestal", "at": "center-right"},
+        {"id": "jar", "kind": "jar", "at": "center-right", "on": "pedestal", "scale": 0.42, "era": "ancient"}
+      ],
+      "timeline": [
+        {"t": 0.3, "do": "look-at", "who": "pandora", "target": "jar"},
+        {"t": 0.8, "do": "emote", "who": "pandora", "emotion": "curious"},
+        {"t": 1.2, "do": "think", "who": "pandora", "duration": 2},
+        {"t": 3.4, "do": "stand-up", "who": "pandora", "duration": 0.8},
+        {"t": 4.3, "do": "walk-to", "who": "pandora", "target": "jar"}
+      ],
+      "camera": [{"t": 0, "shot": "medium", "on": "pandora"}, {"t": 6, "shot": "wide", "on": "jar"}]
+    },
+    {
+      "id": "opening",
+      "narration": "She lifted the lid, and every trouble in the world rushed out.",
+      "duration": 6,
+      "setting": {"id": "ancient-courtyard", "time": "night"},
+      "actors": [{"id": "pandora", "at": "center", "facing": "jar", "emotion": "curious"}],
+      "props": [
+        {"id": "pedestal", "kind": "pedestal", "at": "center-right"},
+        {"id": "jar", "kind": "jar", "at": "center-right", "on": "pedestal", "scale": 0.42, "era": "ancient"}
+      ],
+      "timeline": [
+        {"t": 0.5, "do": "reach", "who": "pandora", "target": "jar.lid", "duration": 0.8},
+        {"t": 1.5, "do": "open", "who": "jar.lid", "duration": 0.5},
+        {"t": 1.7, "do": "effect", "kind": "smoke", "from": "jar.lid", "amount": 80, "duration": 3},
+        {"t": 1.7, "do": "effect", "kind": "sparks", "from": "jar.lid", "amount": 30},
+        {"t": 1.7, "do": "shake", "who": "jar", "strength": 0.8, "duration": 1.5},
+        {"t": 1.8, "do": "emote", "who": "pandora", "emotion": "shock"},
+        {"t": 1.9, "do": "recoil", "who": "pandora"},
+        {"t": 2.8, "do": "cower", "who": "pandora"},
+        {"t": 2.8, "do": "emote", "who": "pandora", "emotion": "fear"}
+      ],
+      "camera": [
+        {"t": 0, "shot": "medium", "on": "jar"},
+        {"t": 1.6, "shot": "medium", "on": "jar", "shake": 0.5},
+        {"t": 3.5, "shot": "wide", "on": "pandora"}
+      ]
+    },
+    {
+      "id": "hope",
+      "narration": "When the dark cloud cleared, one small light was still inside. It was hope.",
+      "duration": 7,
+      "transition_in": "fade-white",
+      "setting": {"id": "ancient-courtyard", "time": "dawn"},
+      "actors": [
+        {"id": "pandora", "at": "center", "pose": "kneel", "facing": "jar", "emotion": "sad"},
+        {"id": "epimetheus", "at": "far-left", "facing": "right"}
+      ],
+      "props": [
+        {"id": "pedestal", "kind": "pedestal", "at": "center-right"},
+        {"id": "jar", "kind": "jar", "at": "center-right", "on": "pedestal", "scale": 0.42, "era": "ancient", "state": {"lid": "open"}}
+      ],
+      "timeline": [
+        {"t": 0.3, "do": "run-to", "who": "epimetheus", "target": "pandora"},
+        {"t": 1.8, "do": "kneel", "who": "epimetheus"},
+        {"t": 2.6, "do": "effect", "kind": "glow", "from": "jar.lid", "amount": 40, "duration": 4.4},
+        {"t": 2.8, "do": "effect", "kind": "sparkle", "from": "jar.lid", "amount": 24, "duration": 3},
+        {"t": 2.9, "do": "look-at", "who": "pandora", "target": "jar.lid"},
+        {"t": 3.0, "do": "look-at", "who": "epimetheus", "target": "jar.lid"},
+        {"t": 3.2, "do": "emote", "who": "pandora", "emotion": "curious"},
+        {"t": 4.4, "do": "stand-up", "who": "pandora"},
+        {"t": 4.6, "do": "emote", "who": "pandora", "emotion": "happy"},
+        {"t": 4.8, "do": "stand-up", "who": "epimetheus"},
+        {"t": 5.2, "do": "emote", "who": "epimetheus", "emotion": "happy"}
+      ],
+      "camera": [{"t": 0, "shot": "wide", "on": "pandora"}, {"t": 4, "shot": "medium", "on": "jar"}]
+    }
+  ]
+}

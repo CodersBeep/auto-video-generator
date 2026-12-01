@@ -24,14 +24,16 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
   const t = frame / fps;
   const p = palette(episode.palette);
   const place = setting(scene.setting.id);
-  const state = evaluate(scene, place.ground, t);
+  const state = evaluate(scene, place.ground, t, {cast: episode.cast});
   const cam = cameraAt(scene, state, t);
 
   // Draw back to front: by z, then props and standing actors before flyers, then lower on screen in front.
   const zOf = new Map(scene.actors.map((a) => [a.id, a.z]));
+  const holders = new Map(state.actors.filter((a) => a.holding).map((a) => [a.holding!, a]));
   const things = [
     ...[...state.props.values()].map((prop) => ({key: `prop-${prop.spec.id}`, z: prop.spec.z,
-      air: false, y: prop.base - 0.5, node: (() => {
+      air: holders.get(prop.spec.id)?.mode === "fly", y: holders.has(prop.spec.id) ? holders.get(prop.spec.id)!.y + 2 : prop.base - 0.5,
+      node: (() => {
       const shape = propShape(prop.spec.kind);
       const open = (part: string) => state.parts.get(`${prop.spec.id}.${part}`) ?? 0;
       return (
@@ -40,7 +42,7 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
         </g>
       );
     })()})),
-    ...state.actors.map((actor) => ({key: `actor-${actor.id}`, z: zOf.get(actor.id) ?? 0, air: actor.pose === "fly",
+    ...state.actors.map((actor) => ({key: `actor-${actor.id}`, z: zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
       y: actor.y + 1, node: (
       <Person look={episode.cast[actor.id]} state={actor} p={p} t={t} />
     )})),

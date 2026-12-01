@@ -10,7 +10,17 @@ export const SLOTS = ["far-left", "left", "center-left", "center", "center-right
 export const SHOTS = ["establishing", "wide", "medium", "close", "insert"] as const;
 export const EMOTIONS = ["neutral", "happy", "sad", "angry", "shock", "fear", "curious", "determined"] as const;
 export const EASES = ["linear", "in", "out", "inOut"] as const;
-export const POSES = ["stand", "fly"] as const;
+/** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
+export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
+  "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground"] as const;
+export const RIGS = ["man", "woman", "child", "elder", "large", "slim"] as const;
+export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jacket", "coat", "uniform", "spacesuit",
+  "casual"] as const;
+export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as const;
+export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf", "turban", "hood", "cap"] as const;
+export const SKINS = ["light", "medium", "tan", "brown", "dark"] as const;
+/** Brief gestures: the actor returns to its previous pose afterwards. */
+export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil"] as const;
 export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
   "sparks", "bubbles"] as const;
@@ -27,14 +37,20 @@ export const Place = z.union([z.enum(SLOTS), Point]);
 /** Where something goes: a place, or an actor or prop (part). */
 export const Destination = z.union([Place, target]);
 
+/** A palette colour name ("clay", "jade") or a hex colour. */
+const colour = z.string().regex(/^([a-z]+|#[0-9a-fA-F]{6})$/);
+
 export const Look = z.object({
-  rig: z.enum(["man", "woman", "child", "elder"]),
-  outfit: z.string().default("tunic"),
-  colour: z.string().default("clay"),
-  accent: z.string().default("honey"),
-  hair: z.string().default("short"),
+  rig: z.enum(RIGS),
+  outfit: z.enum(OUTFITS).default("tunic"),
+  colour: colour.default("clay"),
+  accent: colour.default("honey"),
+  hair: z.enum(HAIR).default("short"),
+  hair_colour: colour.default("night"),
+  headwear: z.enum(HEADWEAR).default("none"),
   beard: z.boolean().default(false),
-  skin: z.enum(["light", "tan", "brown", "dark"]).default("tan"),
+  glasses: z.boolean().default(false),
+  skin: z.enum(SKINS).default("tan"),
   attachments: z.array(z.enum(["wings"])).default([]),
 });
 
@@ -54,6 +70,8 @@ export const Actor = z.object({
   /** Draw order override: higher draws in front. */
   z: z.number().int().min(-5).max(5).default(0),
   hidden: z.boolean().default(false),
+  /** A prop in this actor's hand from the start of the scene. */
+  holding: id.optional(),
 });
 
 export const Prop = z.object({
@@ -73,12 +91,27 @@ export const Prop = z.object({
 const base = {t: seconds, duration: z.number().min(0.05).max(60).optional(), ease: z.enum(EASES).default("inOut")};
 
 export const Action = z.discriminatedUnion("do", [
-  z.object({...base, do: z.literal("walk-to"), who: id, target}),
-  z.object({...base, do: z.literal("reach"), who: id, target}),
-  z.object({...base, do: z.literal("lower-arm"), who: id}),
+  /** Walk, run or climb to an actor or prop; walkers stop within arm's reach, climbers end on top. */
+  z.object({...base, do: z.enum(["walk-to", "run-to", "climb"]), who: id, target}),
+  /** Arm actions toward a target; a reach keeps the hand there until lower-arm. */
+  z.object({...base, do: z.enum(["reach", "point-at"]), who: id, target}),
   z.object({...base, do: z.literal("look-at"), who: id, target}),
+  /** Faces the listener, talks (mouth and hands) for the duration (default 2.5 s). */
+  z.object({...base, do: z.literal("talk-to"), who: id, target}),
   z.object({...base, do: z.literal("emote"), who: id, emotion: z.enum(EMOTIONS)}),
-  z.object({...base, do: z.literal("recoil"), who: id}),
+  z.object({...base, do: z.enum(GESTURES), who: id}),
+  /** Body changes that last: kneel, sit (on a prop when given), stand up, cower, fall down, sleep, wake. */
+  z.object({...base, do: z.enum(["kneel", "stand-up", "cower", "fall-down", "sleep", "wake", "lower-arm"]), who: id}),
+  z.object({...base, do: z.literal("sit"), who: id, on: id.optional()}),
+  /** Props in hands: pick up or carry (both arms) a prop, give it to another actor, drop it, throw it. */
+  z.object({...base, do: z.enum(["pick-up", "carry"]), who: id, target: id}),
+  z.object({...base, do: z.literal("give"), who: id, to: id}),
+  z.object({...base, do: z.literal("drop"), who: id}),
+  /** Sets the held prop down in front of the actor, or on top of another prop. */
+  z.object({...base, do: z.literal("put-down"), who: id, on: id.optional()}),
+  z.object({...base, do: z.literal("throw"), who: id, to: Destination}),
+  /** Walks a prop along in front of the actor's hands. */
+  z.object({...base, do: z.literal("push"), who: id, target: id, to: Destination}),
   z.object({...base, do: z.literal("open"), who: target}),
   z.object({...base, do: z.literal("close"), who: target}),
   z.object({...base, do: z.literal("pose"), who: id, pose: z.enum(POSES)}),
@@ -133,10 +166,14 @@ export const Scene = z.object({
     time: z.enum(["dawn", "day", "dusk", "night"]).default("day"),
     weather: z.enum(["calm", "wind", "rain"]).default("calm"),
   }),
-  actors: z.array(Actor).max(6).default([]),
+  actors: z.array(Actor).max(10).default([]),
   props: z.array(Prop).max(12).default([]),
   timeline: z.array(Action).default([]),
   camera: z.array(CameraKey).min(1).default([{t: 0, shot: "wide", ease: "inOut", shake: 0}]),
+  /** The actor voicing this scene's narration, whose mouth follows the voice. */
+  speaker: id.optional(),
+  /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
+  voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),
   captions: z.array(Caption).default([]),
 });
@@ -155,17 +192,20 @@ export const Episode = z.object({
     for (const actor of scene.actors) {
       if (!episode.cast[actor.id]) issue(`actor ${actor.id} is not in the cast`);
       if (actor.on && !props.has(actor.on)) issue(`${actor.id} stands on unknown prop ${actor.on}`);
+      if (actor.holding && !props.has(actor.holding)) issue(`${actor.id} holds unknown prop ${actor.holding}`);
     }
     for (const prop of scene.props) {
       if (prop.on && !props.has(prop.on)) issue(`${prop.id} stands on unknown prop ${prop.on}`);
     }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : undefined,
-      "target" in a ? a.target : undefined, "from" in a ? a.from : undefined, "to" in a ? a.to : undefined]);
+      "target" in a ? a.target : undefined, "from" in a ? a.from : undefined, "to" in a ? a.to : undefined,
+      "on" in a ? a.on : undefined]);
     for (const ref of [...refs, ...scene.camera.map((c) => c.on)]) {
       if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref) && !things.has(ref.split(".")[0])) {
         issue(`${ref} is not in scene ${scene.id}`);
       }
     }
+    if (scene.speaker && !scene.actors.some((a) => a.id === scene.speaker)) issue(`speaker ${scene.speaker} is not in the scene`);
     for (const action of scene.timeline) {
       if (action.t > scene.duration) issue(`${action.do} at ${action.t}s starts after the scene ends (${scene.duration}s)`);
       if ((action.do === "shed") && !episode.cast[action.who]?.attachments.includes("wings")) {

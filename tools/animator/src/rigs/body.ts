@@ -1,0 +1,188 @@
+/**
+ * The character skeleton: body types, poses as joint angles, blending, procedural cycles and
+ * forward/inverse kinematics. Pure maths, so the timeline (where is the hand holding the jar?) and
+ * the drawing share one source of truth.
+ *
+ * Local coordinates: feet on (0, 0), facing +x, y down. Limb angles are degrees measured from straight down,
+ * positive toward the front. Knees bend backward (positive = shin swings back). Lean and head are clockwise
+ * degrees, so positive tips the body or head forward.
+ */
+
+export type Body = {
+  thigh: number; shin: number; torso: number; neck: number;
+  headRx: number; headRy: number;
+  /** Half-thickness of the chest and hips seen from the side. */
+  chest: number; hips: number; belly: number;
+  upperArm: number; foreArm: number;
+  limb: number; arm: number;
+  stoop: number;
+};
+
+export const BODIES: Record<string, Body> = {
+  man: {thigh: 58, shin: 56, torso: 80, neck: 10, headRx: 25, headRy: 28, chest: 28, hips: 22, belly: 0,
+    upperArm: 54, foreArm: 52, limb: 14, arm: 11, stoop: 0},
+  woman: {thigh: 56, shin: 54, torso: 74, neck: 11, headRx: 24, headRy: 27, chest: 23, hips: 24, belly: 0,
+    upperArm: 50, foreArm: 49, limb: 13, arm: 10, stoop: 0},
+  child: {thigh: 36, shin: 34, torso: 54, neck: 7, headRx: 25, headRy: 27, chest: 18, hips: 17, belly: 2,
+    upperArm: 34, foreArm: 33, limb: 11, arm: 9, stoop: 0},
+  elder: {thigh: 55, shin: 54, torso: 76, neck: 9, headRx: 25, headRy: 28, chest: 26, hips: 23, belly: 4,
+    upperArm: 51, foreArm: 50, limb: 13, arm: 10, stoop: 9},
+  large: {thigh: 56, shin: 54, torso: 82, neck: 9, headRx: 27, headRy: 29, chest: 36, hips: 32, belly: 14,
+    upperArm: 54, foreArm: 52, limb: 17, arm: 14, stoop: 0},
+  slim: {thigh: 64, shin: 62, torso: 84, neck: 12, headRx: 23, headRy: 27, chest: 21, hips: 18, belly: 0,
+    upperArm: 58, foreArm: 56, limb: 12, arm: 9, stoop: 0},
+};
+
+export type Pose = {
+  lean: number; head: number;
+  armB: [number, number]; armF: [number, number];
+  legB: [number, number]; legF: [number, number];
+  /** 0 standing, 1 lying on the back along the ground. */
+  lie: number;
+  /** Extra height off the ground (jumps). */
+  lift: number;
+};
+
+const P = (p: Partial<Pose>): Pose => ({
+  lean: 0, head: 0, armB: [-8, 10], armF: [8, 12], legB: [-4, 3], legF: [4, 3], lie: 0, lift: 0, ...p,
+});
+
+/** Key poses the planner can name. Arms and legs not mentioned rest naturally. */
+export const POSES: Record<string, Pose> = {
+  idle: P({}),
+  point: P({armF: [100, 0], head: -3}),
+  cheer: P({armB: [165, 10], armF: [170, 5], head: -10}),
+  think: P({armF: [32, 140], armB: [28, 96], head: 6}),
+  shrug: P({armF: [18, 84], armB: [10, 88], head: 9}),
+  surprised: P({armF: [30, 125], armB: [24, 130], lean: -6, head: -6}),
+  sit: P({legF: [86, 88], legB: [80, 86], armF: [36, 44], armB: [30, 48], lean: 4}),
+  kneel: P({legF: [82, 84], legB: [8, 98], armF: [20, 30], armB: [10, 20]}),
+  cower: P({legF: [44, 84], legB: [36, 88], lean: 26, head: 16, armF: [150, 118], armB: [140, 124]}),
+  bow: P({lean: 30, head: 14, armF: [12, 70], armB: [-6, 10]}),
+  pray: P({armF: [58, 84], armB: [52, 90], head: 12}),
+  "arms-crossed": P({armF: [22, 112], armB: [16, 118], head: -2}),
+  carry: P({armF: [62, 46], armB: [56, 52], lean: -4}),
+  hold: P({armF: [34, 76]}),
+  push: P({lean: 20, armF: [84, 8], armB: [78, 12], legF: [26, 6], legB: [-26, 12]}),
+  "throw-back": P({armF: [-150, -30], lean: -10, legF: [22, 4], legB: [-22, 8]}),
+  "throw-release": P({armF: [118, 0], lean: 14, legF: [22, 4], legB: [-22, 8]}),
+  listen: P({head: 7, armF: [6, 20], armB: [-6, 16]}),
+  determined: P({lean: 6, armF: [14, 60], armB: [6, 62], head: -2}),
+  lie: P({lie: 1, armF: [20, 20], armB: [-20, 12], legF: [6, 4], legB: [-2, 6], head: -6}),
+  "sit-ground": P({legF: [84, 12], legB: [78, 20], armF: [-30, 10], armB: [-38, 12], lean: -6}),
+};
+
+const mixN = (a: number, b: number, p: number) => a + (b - a) * p;
+const mix2 = (a: [number, number], b: [number, number], p: number): [number, number] => [mixN(a[0], b[0], p), mixN(a[1], b[1], p)];
+
+export function blend(a: Pose, b: Pose, p: number): Pose {
+  if (p <= 0) return a;
+  if (p >= 1) return b;
+  return {lean: mixN(a.lean, b.lean, p), head: mixN(a.head, b.head, p), armB: mix2(a.armB, b.armB, p),
+    armF: mix2(a.armF, b.armF, p), legB: mix2(a.legB, b.legB, p), legF: mix2(a.legF, b.legF, p),
+    lie: mixN(a.lie, b.lie, p), lift: mixN(a.lift, b.lift, p)};
+}
+
+/** Adds a gait on top of a pose. `amount` fades it in and out; `phase` comes from distance travelled. */
+export function gait(pose: Pose, kind: "walk" | "run" | "climb", phase: number, amount: number): Pose {
+  if (amount <= 0) return pose;
+  const s = Math.sin(phase), c = Math.cos(phase);
+  const add = (base: [number, number], d: [number, number]): [number, number] =>
+    [base[0] + d[0] * amount, base[1] + d[1] * amount];
+  if (kind === "walk") {
+    return {...pose,
+      legF: add(pose.legF, [24 * s, 22 * Math.max(0, -c)]),
+      legB: add(pose.legB, [-24 * s, 22 * Math.max(0, c)]),
+      armF: add(pose.armF, [-20 * s, 8]),
+      armB: add(pose.armB, [20 * s, 8]),
+      lift: pose.lift + amount * 4 * Math.abs(c)};
+  }
+  if (kind === "run") {
+    return {...pose, lean: pose.lean + 12 * amount,
+      legF: add(pose.legF, [44 * s, 30 + 40 * Math.max(0, -c)]),
+      legB: add(pose.legB, [-44 * s, 30 + 40 * Math.max(0, c)]),
+      armF: add(pose.armF, [-40 * s, 80]),
+      armB: add(pose.armB, [40 * s, 80]),
+      lift: pose.lift + amount * 10 * Math.abs(c)};
+  }
+  return {...pose,
+    armF: add(pose.armF, [150 + 25 * s, 20]),
+    armB: add(pose.armB, [150 - 25 * s, 20]),
+    legF: add(pose.legF, [40 + 30 * s, 50 + 30 * s]),
+    legB: add(pose.legB, [40 - 30 * s, 50 - 30 * s])};
+}
+
+export type Point = {x: number; y: number};
+export type Joints = {
+  hip: Point; shoulder: Point; neck: Point; head: Point; lean: number; headTilt: number;
+  elbowF: Point; handF: Point; elbowB: Point; handB: Point;
+  kneeF: Point; ankleF: Point; kneeB: Point; ankleB: Point;
+};
+
+const dir = (deg: number, length: number): Point => {
+  const r = (deg * Math.PI) / 180;
+  return {x: Math.sin(r) * length, y: Math.cos(r) * length};
+};
+const rot = (p: Point, deg: number): Point => {
+  const r = (deg * Math.PI) / 180;
+  return {x: p.x * Math.cos(r) - p.y * Math.sin(r), y: p.x * Math.sin(r) + p.y * Math.cos(r)};
+};
+const add = (a: Point, b: Point): Point => ({x: a.x + b.x, y: a.y + b.y});
+
+/**
+ * Joint positions for a pose. The hips are lifted so the lowest foot or knee touches the ground,
+ * which makes sitting and kneeling land correctly without per-pose offsets. Lying is applied by the
+ * drawing as a rotation, so the joints here are always for the upright body.
+ */
+export function joints(body: Body, pose: Pose): Joints {
+  const lean = pose.lean + body.stoop;
+  const leg = (angles: [number, number]) => {
+    const knee = dir(angles[0], body.thigh);
+    const ankle = add(knee, dir(angles[0] - angles[1], body.shin));
+    return {knee, ankle};
+  };
+  const f = leg(pose.legF), b = leg(pose.legB);
+  const lowest = Math.max(f.knee.y, f.ankle.y, b.knee.y, b.ankle.y);
+  const hip = {x: 0, y: -lowest - pose.lift};
+  const up = (v: Point) => add(hip, rot(v, lean));
+  const shoulder = up({x: 2, y: -body.torso});
+  const neck = up({x: 3, y: -body.torso - body.neck});
+  const head = add(neck, rot({x: 4, y: -body.headRy}, lean + pose.head));
+  const arm = (angles: [number, number], offset: number) => {
+    const s = add(shoulder, rot({x: offset, y: 4}, lean));
+    const elbow = add(s, rot(dir(angles[0], body.upperArm), lean));
+    const hand = add(elbow, rot(dir(angles[0] + angles[1], body.foreArm), lean));
+    return {elbow, hand};
+  };
+  const af = arm(pose.armF, 4), ab = arm(pose.armB, -6);
+  return {
+    hip, shoulder, neck, head, lean, headTilt: lean + pose.head,
+    elbowF: af.elbow, handF: af.hand, elbowB: ab.elbow, handB: ab.hand,
+    kneeF: add(hip, f.knee), ankleF: add(hip, f.ankle), kneeB: add(hip, b.knee), ankleB: add(hip, b.ankle),
+  };
+}
+
+/**
+ * Arm angles that put the hand on `target` (local coordinates), keeping the elbow below the line from
+ * shoulder to hand as a real arm would. Unreachable targets get a straight arm pointing at them.
+ */
+export function reachAngles(body: Body, pose: Pose, target: Point, front = true): [number, number] {
+  const lean = pose.lean + body.stoop;
+  const base = joints(body, pose);
+  const s = add(base.shoulder, rot({x: front ? 4 : -6, y: 4}, lean));
+  const d = rot({x: target.x - s.x, y: target.y - s.y}, -lean); // into the torso's frame
+  const U = body.upperArm, L = body.foreArm;
+  const dist = Math.max(Math.abs(U - L) + 1, Math.min(Math.hypot(d.x, d.y), U + L - 0.5));
+  const aim = (Math.atan2(d.x, d.y) * 180) / Math.PI;
+  const alpha = (Math.acos((U * U + dist * dist - L * L) / (2 * U * dist)) * 180) / Math.PI;
+  const beta = (Math.acos((L * L + dist * dist - U * U) / (2 * L * dist)) * 180) / Math.PI;
+  return [aim - alpha, alpha + beta];
+}
+
+/** Where a hand ends up in world coordinates, for props held in it. */
+export function handWorld(body: Body, pose: Pose, at: {x: number; y: number; facing: 1 | -1; scale: number},
+                          front = true): Point {
+  const j = joints(body, pose);
+  const hand = front ? j.handF : j.handB;
+  return {x: at.x + hand.x * at.facing * at.scale, y: at.y + hand.y * at.scale};
+}

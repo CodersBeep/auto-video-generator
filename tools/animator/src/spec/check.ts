@@ -1,4 +1,11 @@
-import {EFFECTS, EMOTIONS, Episode, type EpisodeSpec, PATHS, POSES, SHOTS, TRANSITIONS} from "./schema";
+import {Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, HAIR, HEADWEAR, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
+  TRANSITIONS} from "./schema";
+
+/** Every action name, read from the schema so the list never drifts. */
+const ACTIONS = Action.options.flatMap((o) => {
+  const field = o.shape.do;
+  return "options" in field ? [...field.options] : [field.value];
+});
 import {PALETTES} from "../world/palette";
 import {PROPS} from "../world/props";
 import {SETTINGS} from "../world/settings";
@@ -43,9 +50,8 @@ export function manifest() {
     props: Object.fromEntries(Object.entries(PROPS).map(([id, p]) => [id,
       {description: p.description, parts: Object.keys(p.parts)}])),
     palettes: Object.keys(PALETTES),
-    rigs: ["man", "woman", "child", "elder"],
-    actions: ["walk-to", "reach", "lower-arm", "look-at", "emote", "recoil", "open", "close", "pose", "hide", "show", "move",
-      "tilt", "scale", "shake", "shed", "effect"],
+    actions: ACTIONS,
+    rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS},
     effects: EFFECTS,
     paths: PATHS,
     poses: POSES,

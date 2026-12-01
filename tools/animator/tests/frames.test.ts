@@ -33,6 +33,13 @@ const CASES = [
   {episode: "showcase", scene: "night-glow", at: 1.4, name: "showcase-night-light"},
   {episode: "showcase", scene: "storm-sea", at: 2, name: "showcase-rain-flight"},
   {episode: "showcase", scene: "windy-walk", at: 3.4, name: "showcase-dust-sparkle"},
+  {episode: "cast-lineup", scene: "lineup", at: 1, name: "cast-lineup"},
+  {episode: "pandora-short", scene: "arrival", at: 4.6, name: "short-give"},
+  {episode: "pandora-short", scene: "night", at: 2, name: "short-sit-think"},
+  {episode: "pandora-short", scene: "opening", at: 4.5, name: "short-cower"},
+  {episode: "action-reel", scene: "catch", at: 1.3, name: "reel-pick-up"},
+  {episode: "action-reel", scene: "labour", at: 2, name: "reel-push-sit-wave"},
+  {episode: "action-reel", scene: "summit", at: 1.5, name: "reel-climb"},
 ];
 
 test("example episodes pass the checker", () => {

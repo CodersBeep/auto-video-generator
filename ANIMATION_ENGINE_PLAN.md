@@ -150,6 +150,16 @@ matching shots, phase 4).
 **Done when:** a hand-written Pandora scene (walk to jar, reach, open the lid, recoil) looks like an animated
 short, not a puppet.
 
+**Status (2026-12-01):** built. `examples/pandora-short.json` is a five-scene story with three characters
+(arrival with a handover, a spoken warning with lip-sync and pointing, a night of wondering, the opening, and
+hope at dawn). The rig is a joint-angle skeleton with 6 body types and 21 key poses that blend, walk, run and
+climb gaits, two-bone arm IK, gestures that move only the upper body, held props that follow the hand,
+11 outfits, 6 hairstyles, 8 headwear, beards and glasses, 5 skin tones, and faces that blend between 8
+emotions, blink, look up and down, and open the mouth with the voice. 43 actions in all (about 30 for
+characters). Changed from the plan: the body parts are drawn in code rather than taken from Open Peeps or
+Kenney, whose styles (sketchy line art, game sprites) do not match the flat Icarus look. Not done yet: eye
+direction left and right (the profile view shows one eye), and hands are simple circles.
+
 ### Phase 3: World library
 - Settings: about 15 at the Icarus standard, each with 4–5 depth layers, time of day (dawn, day, dusk, night),
   weather, and ambient motion (clouds, water, birds, dust, crowds). Start with the ones topics use most:
