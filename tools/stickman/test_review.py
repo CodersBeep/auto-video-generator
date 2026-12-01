@@ -146,7 +146,7 @@ class ReviewRepairTests(unittest.TestCase):
 
     def test_the_animator_engine_keeps_the_script_once_repairs_are_spent(self):
         model = FakeModel(verdicts=[{"passed": False, "reason": "Beat 3 is unsupported", "beats": [3]}] * 9)
-        with patch.object(ai_episode, "KEEP_AFTER_REVIEW", True):
+        with patch.object(ai_episode, "ANIMATOR_ENGINE", True):
             beats, _ = plan(model, 8)
         self.assertEqual(8, len(beats))
         self.assertEqual(1, len(model.repairs), "one repair, then the script is kept")

@@ -263,6 +263,12 @@ def save_checkpoint(path, data):
             temporary.unlink(missing_ok=True)
 
 
+def tts_binary():
+    """The edge-tts command: TTS_BINARY from the environment or the repo .env, else edge-tts on PATH."""
+    from ai_episode import local_settings
+    return os.environ.get("TTS_BINARY") or local_settings().get("TTS_BINARY") or "edge-tts"
+
+
 def save_vision_log(log, path):
     """Keep the vision check's scores beside the episode, so quality can be compared across runs."""
     if log:
@@ -273,7 +279,8 @@ def save_vision_log(log, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--edge-tts", default="edge-tts")
+    # Same setting as the Java app's narration (TTS_BINARY in the environment or the repo .env).
+    parser.add_argument("--edge-tts", default=tts_binary())
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--subtitles", action=argparse.BooleanOptionalAction, default=True,
@@ -304,7 +311,9 @@ def main():
         parser.error("--pack, --format and --title require --topic or --auto-topic")
     if not 8 <= args.shots <= 120:
         parser.error("--shots must be between 8 and 120")
-    engine = os.environ.get("ILLUSTRATED_ENGINE", "java")
+    # The Remotion animator (tools/animator) is the default; ILLUSTRATED_ENGINE=java keeps the old Java2D renderer
+    # available until it is removed.
+    engine = os.environ.get("ILLUSTRATED_ENGINE", "remotion")
     if engine not in ("java", "remotion"):
         parser.error("ILLUSTRATED_ENGINE must be java or remotion")
     if engine == "remotion" and not (args.episode or args.topic or args.auto_topic or args.shot_plan):
@@ -314,8 +323,7 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     if engine == "remotion":
         import ai_episode
-        ai_episode.ANY_PROP = True
-        ai_episode.KEEP_AFTER_REVIEW = True
+        ai_episode.ANIMATOR_ENGINE = True
     if engine == "remotion" and args.shot_plan:
         # A ready-made script ("shot | narration" lines): the director stages it, no script model involved.
         from director import direct

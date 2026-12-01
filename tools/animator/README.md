@@ -20,13 +20,27 @@ cd ../stickman
 python3 preview.py out.mp4 --episode ../animator/examples/pandora-jar.json
 ```
 
-Automatic episodes: with `ILLUSTRATED_ENGINE=remotion`, `preview.py --topic` and `--auto-topic` write the
-script as before, then `tools/stickman/director.py` stages it and the animator renders it. The staged episode is
-saved next to the video as `<name>.episode.json`; `--plan-only` stops there.
+Automatic episodes: the animator is `preview.py`'s default engine, so `--topic` and `--auto-topic` write the
+script, then `tools/stickman/director.py` stages it and the animator renders it. This is the command the Java app
+runs for each trend job. The staged episode is saved next to the video as `<name>.episode.json` and the vision
+check's scores as `<name>.vision.json`; `--plan-only` stops after staging. Narration uses `TTS_BINARY` from the
+repo `.env` (the same setting as the Java app), else `edge-tts` on PATH.
 
 ```sh
-ILLUSTRATED_ENGINE=remotion python3 preview.py out.mp4 --topic "Pandora's box" --format story --shots 10
+python3 preview.py out.mp4 --topic "Pandora's box" --format story --shots 10
 ```
+
+Models are chosen in the repo `.env`: `SCRIPT_GENERATION_MODEL` writes and reviews the script,
+`DIRECTOR_MODEL` (optional, defaults to the script model) stages the scenes, and `VISION_MODEL` judges the stills.
+A `claude-*` name goes through the Anthropic SDK with `ANTHROPIC_API_KEY` (`pip3 install --user "anthropic<1"`
+on Python 3.9); any other name uses the OpenAI-style `SCRIPT_GENERATION_ENDPOINT` and key, such as NVIDIA NIM.
+The current setup is Haiku for the script and vision and Sonnet for the director: about 4-6 minutes and 25-35
+cents per ten-line episode in the first tests.
+
+The vision check (phase 5) renders three stills per scene before voice and render, has a vision model judge
+them against the narration, and restages scenes scoring under 6 with its critique. Configure it with
+`VISION_MODEL`, `VISION_ENDPOINT` and `VISION_API_KEY` (defaults: the script model's endpoint and key, NVIDIA's
+vision Nemotron), or turn it off with `VISION_CHECK=0`.
 
 The director makes one model call to cast the episode (its period and every character's look), then one call
 per four lines to stage them from `manifest.json`. Code then cleans up the answer (unknown props become icons,

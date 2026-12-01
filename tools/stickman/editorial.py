@@ -43,8 +43,11 @@ def check_copy(lines, *, hook=False, ending=False, pack=None):
     stop.update(name.lower() for name in pack.cast_names)
     cast = " and ".join(pack.cast_names) or "the presenters"
     for i, line in enumerate(lines, 1):
-        if (banned and mentions(line, banned)) or re.search(
-                r"\b[A-Z][a-z]+ (?:enters|steps into|rushes in|strides in|demonstrates|gazes|leans over)\b", line):
+        # Presenters must not be stage-directed ("Sam enters"); a story's own characters may act ("Midas steps
+        # into the hall"), since the story format narrates key actions for the animation to show.
+        directed = pack.format != "story" and re.search(
+            r"\b[A-Z][a-z]+ (?:enters|steps into|rushes in|strides in|demonstrates|gazes|leans over)\b", line)
+        if (banned and mentions(line, banned)) or directed:
             raise ValueError(f"Beat {i}: replace the cast introduction or stage direction with an explanation; cast is {cast}")
         if re.search(r"\b(and|or|the|a|with|in|because|showing)\s*[.!]?\s*$",line,re.I):
             raise ValueError(f"Beat {i}: unfinished narration")

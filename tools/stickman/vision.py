@@ -61,19 +61,31 @@ def settings():
     value = lambda name: os.environ.get(name) or local.get(name, "")
     if value("VISION_CHECK") in ("0", "false", "off"):
         return None
+    model = value("VISION_MODEL") or DEFAULT_MODEL
+    if model.startswith("claude-"):
+        try:
+            return ai_episode.claude_settings(model)
+        except ValueError as error:
+            print(f"Vision check off: {error}", flush=True)
+            return None
     try:
         endpoint, key, _ = ai_episode.provider_settings()
     except ValueError:
         endpoint = key = ""
+    if endpoint == ai_episode.CLAUDE:
+        # The script runs on Claude but the vision model is an OpenAI-style one: it needs its own endpoint.
+        endpoint = key = ""
     endpoint, key = value("VISION_ENDPOINT") or endpoint, value("VISION_API_KEY") or key
     if not endpoint or not key:
         return None
-    return endpoint, key, value("VISION_MODEL") or DEFAULT_MODEL
+    return endpoint, key, model
 
 
 def judge(vision, images, narration):
     """The reviewer's verdict for one scene's stills, or None when the model gave no usable answer."""
     endpoint, key, model = vision
+    if endpoint == ai_episode.CLAUDE:
+        return judge_with_claude(key, model, images, narration)
     content = [{"type": "text", "text": PROMPT.format(count=len(images), line=narration)}]
     for image in images:
         data = base64.b64encode(Path(image).read_bytes()).decode()
@@ -101,9 +113,32 @@ def judge(vision, images, narration):
     return None
 
 
+def judge_with_claude(key, model, images, narration):
+    """judge() through Claude: the same prompt, with the stills as image blocks."""
+    content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                            "data": base64.b64encode(Path(image).read_bytes()).decode()}}
+               for image in images]
+    content.append({"type": "text", "text": PROMPT.format(count=len(images), line=narration)})
+    for attempt in range(2):
+        started = time.monotonic()
+        try:
+            reply, _ = ai_episode.claude_call(key, model, "", content, 3000)
+        except (TimeoutError, ValueError) as error:
+            print(f"Vision call failed ({error})", flush=True)
+            continue
+        verdict = parse(reply)
+        if verdict:
+            print(f"Vision call: {time.monotonic() - started:.0f}s, score {verdict['score']}", flush=True)
+            return verdict
+    return None
+
+
 def parse(reply):
     """A verdict dict from the model's reply, tolerating code fences and a missing quote or two."""
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", reply.strip())
+    start, end = text.find("{"), text.rfind("}")
+    if 0 < start < end:
+        text = text[start:end + 1]  # a sentence before the object
     try:
         raw = json.loads(text)
     except json.JSONDecodeError:

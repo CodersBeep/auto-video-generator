@@ -4,8 +4,10 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
+import ai_episode
 import characters
 import graphics
 import packs
@@ -99,6 +101,15 @@ class PlannerTests(unittest.TestCase):
                                  2, None, self.pack)
         self.assertEqual(["Pandora stares at the jar, curiosity tugging her mind.", lines[1]],
                          [narration for _, narration in beats])
+
+    def test_the_animator_engine_skips_java_scene_pictures(self):
+        crowded = {"beats": [self.beat("scene-journey", "The caravan crosses deserts, mountains, rivers and seas.",
+                                       "desert; mountains; river; sea")]}
+        with self.assertRaisesRegex(ValueError, "needs"):
+            validate_chapter(crowded, 1, None, self.pack)
+        with unittest.mock.patch.object(ai_episode, "ANIMATOR_ENGINE", True):
+            beats = validate_chapter(crowded, 1, None, self.pack)
+        self.assertEqual("scene-journey", packs.parse_beat(beats[0][0])["shot"])
 
     def test_unknown_setting_is_rejected_then_dropped(self):
         bad = {"beats": [self.beat("cast-demo", "Why did the jar matter so much?", setting="volcano")]}

@@ -20,7 +20,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 
 import packs
-from ai_episode import OutputLimitError, complete, provider_settings
+from ai_episode import OutputLimitError, complete, director_settings
 import remotion_render
 
 MANIFEST = remotion_render.ANIMATOR / "manifest.json"
@@ -706,7 +706,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     When a vision model is configured (see vision.py), staged scenes are also reviewed from rendered stills and
     weak ones restaged; each round's scores are appended to `vision_log`.
     """
-    settings = settings or provider_settings()
+    settings = settings or director_settings()
     catalog = manifest()
     saved = saved or {}
     lines = [text for _, text in beats]

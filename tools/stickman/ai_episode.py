@@ -16,11 +16,11 @@ from editorial import check_copy, check_figures
 
 
 MAX_SHOTS_PER_REQUEST = 12
-# Set by preview.py for the Remotion engine, whose director picks props itself: an unknown prop is not an error.
-ANY_PROP = False
-# Set by preview.py for the Remotion engine: once the editor's repair rounds are spent, keep the repaired script
-# rather than abandon the video. Later checks (the director's checker and the vision review) still apply.
-KEEP_AFTER_REVIEW = False
+# Set by preview.py for the Remotion animator (the default engine). Its director stages every line itself, so the
+# planner skips checks that only exist for the Java2D renderer: the prop list, repeated shot IDs and the scene
+# pictures (tableaus). And once the editor's repair rounds are spent the repaired script is kept rather than the
+# video abandoned; the director's checker and the vision review still apply afterwards.
+ANIMATOR_ENGINE = False
 
 
 def local_settings():
@@ -34,13 +34,64 @@ def local_settings():
     return local | os.environ
 
 
+# Endpoint marker for Claude models, which go through Anthropic's SDK instead of an OpenAI-style HTTP endpoint.
+CLAUDE = "anthropic"
+
+
+def claude_settings(model):
+    """(CLAUDE, key, model) for a claude-* model name, using ANTHROPIC_API_KEY."""
+    key = local_settings().get("ANTHROPIC_API_KEY", "")
+    if not key:
+        raise ValueError(f"Set ANTHROPIC_API_KEY in .env to use {model}")
+    return CLAUDE, key, model
+
+
 def provider_settings():
     settings = local_settings()
     names = ("SCRIPT_GENERATION_ENDPOINT", "SCRIPT_GENERATION_API_KEY", "SCRIPT_GENERATION_MODEL")
     endpoint, key, model = (settings.get(name, "") for name in names)
+    if model.startswith("claude-"):
+        return claude_settings(model)
     if not key or not model or urlsplit(endpoint).scheme != "https" or not urlsplit(endpoint).hostname:
         raise ValueError("Configure SCRIPT_GENERATION_ENDPOINT, SCRIPT_GENERATION_API_KEY, and SCRIPT_GENERATION_MODEL")
     return endpoint, key, model
+
+
+def director_settings():
+    """The staging model: DIRECTOR_MODEL when set (a claude-* name, or a model on the script endpoint), else the
+    script model. Staging is the most judgment-heavy step, so it can run on a stronger model than the script."""
+    model = local_settings().get("DIRECTOR_MODEL", "")
+    if not model:
+        return provider_settings()
+    if model.startswith("claude-"):
+        return claude_settings(model)
+    names = ("SCRIPT_GENERATION_ENDPOINT", "SCRIPT_GENERATION_API_KEY")
+    endpoint, key = (local_settings().get(name, "") for name in names)
+    return endpoint, key, model
+
+
+def claude_call(key, model, system, content, max_tokens):
+    """One Claude request through the Anthropic SDK: (reply text, stop reason). Errors become the exceptions the
+    planner's retry loops already handle: TimeoutError for network trouble, ValueError for the rest."""
+    import anthropic
+    wait = float(local_settings().get("SCRIPT_GENERATION_TIMEOUT", "") or 70)
+    client = anthropic.Anthropic(api_key=key, timeout=wait, max_retries=3)
+    started = time.monotonic()
+    try:
+        # Thinking counts toward max_tokens, so leave room for it on top of the answer.
+        reply = client.messages.create(model=model, max_tokens=min(max_tokens + 6000, 16000),
+                                       **({"system": system} if system else {}),
+                                       messages=[{"role": "user", "content": content}])
+    except (anthropic.APITimeoutError, anthropic.APIConnectionError) as error:
+        raise TimeoutError(f"Claude did not answer ({type(error).__name__})") from None
+    except anthropic.APIStatusError as error:
+        raise ValueError(f"Claude returned HTTP {error.status_code}: {error.message}") from None
+    print(f"Model call: {time.monotonic() - started:.0f}s, {reply.usage.output_tokens} tokens out ({model}), "
+          f"finish {reply.stop_reason}", flush=True)
+    if reply.stop_reason == "refusal":
+        raise ValueError("Claude declined this request")
+    text = "".join(block.text for block in reply.content if block.type == "text").strip()
+    return text, reply.stop_reason
 
 
 def discover_topic(base_url=None, excluded=(), turn=None):
@@ -105,6 +156,13 @@ def groq_shot_schema(pack, count, previous_shot=None):
 
 def complete(settings, messages, max_tokens=4096, response_format=None):
     endpoint, key, model = settings
+    if endpoint == CLAUDE:
+        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+        user = "\n\n".join(m["content"] for m in messages if m["role"] != "system")
+        if response_format:
+            user += "\n\nReturn only the JSON object, with no other text."
+        text, stop = claude_call(key, model, system, user, max_tokens)
+        return parse_reply(text, stop == "max_tokens")
     payload = {"model": model, "messages": messages, "max_tokens": max_tokens}
     host = urlsplit(endpoint).hostname
     if host == "openrouter.ai":
@@ -149,13 +207,24 @@ def complete(settings, messages, max_tokens=4096, response_format=None):
         if finish == "length":
             raise OutputLimitError("Script provider reached its output limit")
         raise ValueError("Script provider returned empty narration")
+    return parse_reply(content, finish == "length")
+
+
+def parse_reply(content, cut_off):
+    """The JSON object in a model's reply, allowing a code fence around it."""
     content = content.strip()
+    if not content and cut_off:
+        raise OutputLimitError("Script provider reached its output limit")
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", content, re.I | re.S)
     try:
         return json.loads(fenced.group(1) if fenced else content)
     except json.JSONDecodeError:
-        if finish == "length":
+        if cut_off:
             raise OutputLimitError("Script provider cut off the shot list") from None
+        # A sentence before or after the object: read from the first brace to the last.
+        start, end = content.find("{"), content.rfind("}")
+        if 0 <= start < end:
+            return json.loads(content[start:end + 1])
         raise
 
 
@@ -178,7 +247,7 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
         if not isinstance(shot, str) or shot not in catalog:
             raise ValueError(f"Shot {len(beats) + 1} must use an allowed shot ID")
         # The animator's director restages every line, so a repeated shot ID only matters to the Java engine.
-        if shot == previous_shot and not ANY_PROP:
+        if shot == previous_shot and not ANIMATOR_ENGINE:
             raise ValueError(f"Shot {len(beats) + 1} repeats the preceding shot ID {shot}")
         if isinstance(narration, str):
             for symbol, spoken in (("0", "zero"), ("1", "one"), ("+", "plus"), ("-", "minus")):
@@ -200,7 +269,7 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
                 raise ValueError("Expected a short on-screen label for the explainer shot")
             prop = beat.get("prop")
             if not isinstance(prop, str) or prop not in pack.planner_props:
-                if not ANY_PROP:
+                if not ANIMATOR_ENGINE:
                     raise ValueError("Expected a supported prop for the character shot")
                 # The animator's director chooses its own props, so the Java prop list does not apply.
                 prop = next(iter(pack.planner_props))
@@ -224,7 +293,8 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
                         if catalog.get(previous_shot, {}).get("graphic"):
                             raise ValueError("follow an info shot with a presenter shot")
                         graphics.build(kind, data, narration)
-                    else:
+                    elif not ANIMATOR_ENGINE:
+                        # A Java2D scene picture; the animator's director stages scene lines itself.
                         graphics.build_tableau(kind, data, setting)
                 except ValueError as error:
                     if not downgrade:
@@ -323,7 +393,7 @@ def reviewed(settings, topic, beats, finished, pack, repairs=1):
             review_explainer(settings, topic, beats, finished, pack)
             return beats
         except ReviewRejected as rejection:
-            if KEEP_AFTER_REVIEW and (attempt == repairs or not rejection.beats):
+            if ANIMATOR_ENGINE and (attempt == repairs or not rejection.beats):
                 print(f"Keeping the script after {repairs} repair round(s); the editor still objects: "
                       f"{rejection.reason}", flush=True)
                 return beats
@@ -464,7 +534,10 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 if not outline:
                     proposed = result.get("outline")
                     if not isinstance(proposed, str) or not proposed.strip() or len(proposed) > 1200:
-                        raise ValueError("Expected a compact story outline")
+                        if not ANIMATOR_ENGINE:
+                            raise ValueError("Expected a compact story outline")
+                        # The outline only guides later chapters; the lines themselves summarise this one.
+                        proposed = " ".join(line for _, line in chapter)[:1200]
                     outline = proposed
                 # The review may have repaired earlier, already-saved beats as well as this batch.
                 beats[:] = candidate
