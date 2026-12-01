@@ -10,7 +10,8 @@
     "studio": "remotion studio src/index.ts",
     "render": "tsx render.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "manifest": "tsx render.ts manifest > manifest.json"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.548",

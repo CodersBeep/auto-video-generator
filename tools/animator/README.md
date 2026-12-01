@@ -29,6 +29,8 @@ npx tsx render.ts video examples/pandora-jar.json out.mp4  # silent picture trac
 npx tsx render.ts still examples/pandora-jar.json lid-lifts 3.4 frame.png
 npx tsx render.ts stills examples/showcase.json out/ night-glow@1.4 storm-sea@2   # many frames
 npm run studio                                             # live preview in the browser
+npm run manifest                                           # rewrite manifest.json after library changes
+python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphics and icons, as preview.py does
 ```
 
 `ANIMATOR_CONCURRENCY` sets how many frames render in parallel (default: Remotion's choice).
@@ -43,7 +45,18 @@ npm run studio                                             # live preview in the
   (short, curly, long, bun, bald, ponytail), `hair_colour`, `headwear` (crown, helmet, laurel, hat, headscarf,
   turban, hood, cap), `beard`, `glasses`, `skin` (light, medium, tan, brown, dark) and `attachments` (`wings`).
 - `scenes[]`:
-  - `setting`: `ancient-courtyard`, `sea` or `sea-from-above`, with `time` (dawn, day, dusk, night).
+  - `setting`: one of 18 places (`npx tsx render.ts manifest`): outdoors `ancient-courtyard`, `sea`,
+    `sea-from-above`, `sky`, `forest`, `desert`, `mountains`, `village`, `city`, `space`, `battlefield`,
+    `market`; indoors `lab`, `workshop`, `home`, `palace`, `classroom`; and `plain` paper. With `time`
+    (dawn, day, dusk, night) and `weather` (calm, wind blows leaves, rain falls and greys the light).
+  - `graphic`: a full-frame infographic (`timeline`, `bars`, `steps`, `compare`, `map`, `stat`) instead of
+    the setting. Write it as `{"type", "data", "heading"}` in the planner's compact form; `preview.py` builds
+    it with `graphics.py`, as the Java path does, so the same number and wording rules apply.
+  - Props: 49 kinds with natural sizes (`manifest.json` lists them, their parts and periods). A prop's `era`
+    picks its version (a galley, a sailing ship or a motorboat); left out, the setting's period decides.
+    Kind `icon` with `"icon": "camel"` draws the closest library icon in the episode palette for anything
+    else. Placement rules: people stand on a boat or rock at sea or fly, heavy props cannot float, and props
+    must exist in the setting's period.
   - `actors` and `props`: placed at a slot (`far-left` … `far-right`, on the ground) or a frame point
     (`{"x": 0.5, "y": 0.3}`, for things in the air). They can stand `on` a prop; actors have a `pose`
     (`stand`, `fly`, or a key pose such as `sit`, `kneel`, `think`, `pray`, `lie`), `scale`, `tilt`,
@@ -68,7 +81,8 @@ npm run studio                                             # live preview in the
 Examples: `pandora-jar.json` (phase 0 proof), `icarus-benchmark.json` (three Icarus shots rebuilt as data),
 `showcase.json` (night light, rain, flight, wipe and whip transitions, leaves, dust), `pandora-short.json`
 (five-scene story with three characters), `action-reel.json` (throw, push, climb, sleep and more) and
-`cast-lineup.json` (every body type with different outfits).
+`cast-lineup.json` (every body type with different outfits) and `world-tour.json` (eleven scenes across
+settings, props, icons, weather and graphics).
 
 ## Layout
 
@@ -77,7 +91,9 @@ Examples: `pandora-jar.json` (phase 0 proof), `icarus-benchmark.json` (three Ica
 | `src/spec` | Episode schema and the checker that reports what cannot be drawn |
 | `src/engine` | Timeline, paths, layout, camera and depth layers, lighting, scenes, captions, transitions |
 | `src/rigs` | Characters: skeleton, body types, poses and kinematics (`body.ts`), costumes and faces (`Person.tsx`), the Icarus flyer and wings |
-| `src/world` | Palettes, settings, props, effects |
+| `src/world` | Palettes, the setting kit, outdoor and indoor settings, the prop library, icons, effects |
+| `src/graphics` | Infographics ported from the Java renderer |
+| `manifest.json` | What the library can draw, for the planner; a test keeps it current |
 | `examples` | Hand-written test episodes |
 | `tests` | Checker tests and reference frames |
 

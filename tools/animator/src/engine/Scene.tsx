@@ -4,7 +4,9 @@ import type {EpisodeSpec, SceneSpec} from "../spec/schema";
 import {Person} from "../rigs/Person";
 import {Effect, LIGHT_EFFECTS} from "../world/effects";
 import {palette} from "../world/palette";
-import {propShape} from "../world/props";
+import {propEra, propShape} from "../world/props";
+import {Icon} from "../world/icon";
+import {Infographic} from "../graphics/Infographic";
 import {setting} from "../world/settings";
 import {cameraAt, layerTransform} from "./camera";
 import {STAGE} from "./layout";
@@ -38,12 +40,14 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
       const open = (part: string) => state.parts.get(`${prop.spec.id}.${part}`) ?? 0;
       return (
         <g opacity={prop.opacity} transform={`translate(${prop.x} ${prop.base}) rotate(${prop.tilt}) scale(${(prop.spec.facing === "left" ? -1 : 1) * prop.scale} ${prop.scale})`}>
-          <shape.Draw p={p} era={prop.spec.era} open={open} t={t} />
+          {prop.spec.kind === "icon"
+            ? <Icon svg={episode.icons[prop.spec.icon!]} p={p} size={80} t={t} />
+            : <shape.Draw p={p} era={propEra(prop.spec.kind, prop.spec.era, place.eras) ?? "modern"} open={open} t={t} />}
         </g>
       );
     })()})),
     ...state.actors.map((actor) => ({key: `actor-${actor.id}`, z: zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
-      y: actor.y + 1, node: (
+      y: Math.max(actor.y, actor.seat && state.props.has(actor.seat) ? state.props.get(actor.seat)!.base : -Infinity) + 1, node: (
       <Person look={episode.cast[actor.id]} state={actor} p={p} t={t} />
     )})),
   ].sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
@@ -55,12 +59,16 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
     <AbsoluteFill>
       <svg viewBox={`0 0 ${STAGE.width} ${STAGE.height}`} width="100%" height="100%"
         preserveAspectRatio="xMidYMid slice">
+        {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <>
         <place.Draw p={p} time={scene.setting.time} t={t} cam={cam}>
           {things.filter((thing) => !hidden.has(thing.key))
             .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
           {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind))
             .map((effect, i) => <Effect key={i} effect={effect} t={t} p={p} />)}
         </place.Draw>
+        {scene.setting.weather === "rain" && (
+          <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20} fill="#9aa3ad" style={{mixBlendMode: "multiply"}} />
+        )}
         {SHADE[scene.setting.time] && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20}
             fill={SHADE[scene.setting.time].colour} style={{mixBlendMode: "multiply"}} />
@@ -69,6 +77,7 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
           {state.effects.filter((e) => LIGHT_EFFECTS.has(e.kind))
             .map((effect, i) => <Effect key={`l${i}`} effect={effect} t={t} p={p} />)}
         </g>
+        </>}
       </svg>
     </AbsoluteFill>
   );

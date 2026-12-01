@@ -1,11 +1,14 @@
 import React from "react";
 import {type Palette, mix} from "./palette";
 import {Feather} from "../rigs/Wings";
+import {LIBRARY} from "./library";
 
 /** Local coordinates: (0, 0) is the middle of the prop's base, y grows downward, so the top is -height. */
 export type PropShape = {
   height: number;
   description: string;
+  /** Periods the prop exists in; the checker flags a prop out of its time. Defaults to every period. */
+  eras?: string[];
   /** Named parts actions can target, with the point a hand reaches for. */
   parts: Record<string, {x: number; y: number}>;
   Draw: (props: {p: Palette; era: string; open: (part: string) => number; t: number}) => React.ReactElement;
@@ -94,10 +97,30 @@ const LooseFeather: PropShape = {
   Draw: ({p}) => <Feather x={-30} y={0} length={61} angle={0} colour={p.bone} quill="#6e5246" />,
 };
 
-export const PROPS: Record<string, PropShape> = {jar: Jar, pedestal: Pedestal, cliff: Cliff, feather: LooseFeather};
+export const PROPS: Record<string, PropShape> = {
+  jar: {...Jar, eras: ["ancient", "medieval"]}, pedestal: Pedestal, cliff: Cliff, feather: LooseFeather, ...LIBRARY,
+  // Drawn by the scene from the episode's icon SVGs; listed so it has a size and can be held or placed.
+  icon: {height: 80, description: "an icon from the library, for any thing no prop covers (name it in icon)", parts: {},
+    Draw: () => <g />},
+};
 
 export function propShape(kind: string): PropShape {
   const shape = PROPS[kind];
   if (!shape) throw new Error(`cannot draw prop ${kind}; known: ${Object.keys(PROPS).join(", ")}`);
   return shape;
+}
+
+const PERIODS = ["ancient", "medieval", "modern", "future"];
+
+/** Things that may rest on water. */
+export const FLOATS = new Set(["boat", "rock", "cliff", "feather"]);
+
+/**
+ * The period a prop is drawn in: its own era if given, otherwise the first period the setting and the prop
+ * share. Returns null when they share none (a phone in an ancient temple).
+ */
+export function propEra(kind: string, era: string | undefined, settingEras: string[]): string | null {
+  const eras = PROPS[kind]?.eras ?? PERIODS;
+  if (era) return eras.includes(era) ? era : null;
+  return settingEras.find((e) => eras.includes(e)) ?? null;
 }

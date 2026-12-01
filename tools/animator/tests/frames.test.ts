@@ -6,6 +6,7 @@
  */
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -40,12 +41,31 @@ const CASES = [
   {episode: "action-reel", scene: "catch", at: 1.3, name: "reel-pick-up"},
   {episode: "action-reel", scene: "labour", at: 2, name: "reel-push-sit-wave"},
   {episode: "action-reel", scene: "summit", at: 1.5, name: "reel-climb"},
+  {episode: "world-tour", scene: "night-shift", at: 2, name: "tour-sitting-laptop"},
+  {episode: "world-tour", scene: "camp", at: 2, name: "tour-rain-campfire"},
+  {episode: "world-tour", scene: "court", at: 2.5, name: "tour-palace"},
+  {episode: "world-tour", scene: "voyage", at: 2, name: "tour-boat"},
+  {episode: "world-tour", scene: "caravan", at: 3, name: "tour-icon-camel"},
+  {episode: "world-tour", scene: "where", at: 3.5, name: "tour-map"},
+  {episode: "world-tour", scene: "how", at: 3.5, name: "tour-steps"},
 ];
+
+/** Episodes with graphics or icons go through the Python prepare step, as preview.py does. */
+function load(name: string): unknown {
+  const source = path.join(root, "examples", `${name}.json`);
+  const raw = JSON.parse(readFileSync(source, "utf-8"));
+  const needsPython = raw.scenes.some((s: {graphic?: unknown; props?: {kind: string}[]}) =>
+    s.graphic || s.props?.some((p) => p.kind === "icon"));
+  if (!needsPython) return raw;
+  mkdirSync(output, {recursive: true});
+  const prepared = path.join(output, `${name}.prepared.json`);
+  execFileSync("python3", [path.join(root, "../stickman/remotion_render.py"), "prepare", source, prepared]);
+  return JSON.parse(readFileSync(prepared, "utf-8"));
+}
 
 test("example episodes pass the checker", () => {
   for (const name of new Set(CASES.map((c) => c.episode))) {
-    const raw = JSON.parse(readFileSync(path.join(root, "examples", `${name}.json`), "utf-8"));
-    assert.deepEqual(check(raw).problems, []);
+    assert.deepEqual(check(load(name)).problems, []);
   }
 });
 
@@ -63,7 +83,7 @@ test("key frames match the references", {timeout: 300_000}, async () => {
   const serveUrl = await bundle({entryPoint: path.join(root, "src/index.ts")});
   const failures: string[] = [];
   for (const c of CASES) {
-    const {episode} = check(JSON.parse(readFileSync(path.join(root, "examples", `${c.episode}.json`), "utf-8")));
+    const {episode} = check(load(c.episode));
     const index = episode!.scenes.findIndex((s) => s.id === c.scene);
     const frame = sceneFrames(episode!)[index].from + Math.round(c.at * episode!.fps);
     const inputProps = {episode};

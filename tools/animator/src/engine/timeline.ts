@@ -38,6 +38,8 @@ export type ActorState = {
   talking: number;
   holding: string | null;
   bothHands: boolean;
+  /** The prop this actor stands or sits on, so it is drawn in front of it. */
+  seat: string | null;
   wingLoss: number;
   shake: number;
   opacity: number;
@@ -137,11 +139,16 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       const top = propShape(prop.spec.kind).parts.top;
       if (typeof a.at === "string" && a.at === prop.spec.at && top) x = propPoint(prop, "top").x;
       y = top ? propPoint(prop, "top").y : topOf(prop);
+      if (a.pose === "sit") {
+        // Seated on a prop: the hips rest on its top, the feet hang toward the floor.
+        x = prop.x;
+        y = topOf(prop) - joints(body, POSES.sit).hip.y * a.scale;
+      }
     }
     return {
       id: a.id, x, y, mode, body, pose, scale: a.scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
-      eyesClosed: 0, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: false,
+      eyesClosed: 0, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: false, seat: a.on ?? null,
       wingLoss: a.wing_loss, shake: 0, opacity: a.hidden ? 0 : 1,
     };
   });
@@ -187,6 +194,15 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     }
     return placePoint(ref as never, ground);
   };
+
+  // Weather runs for the whole scene: rain falls everywhere, wind blows leaves across.
+  if (withEffects && scene.setting.weather === "rain") {
+    effects.push({kind: "rain", start: 0, duration: scene.duration + 1, amount: 170, originAt: () => ({x: 640, y: 0})});
+  }
+  if (withEffects && scene.setting.weather === "wind") {
+    effects.push({kind: "leaves", start: -4, duration: scene.duration + 6, amount: 40,
+      originAt: () => ({x: -80, y: ground - 380})});
+  }
 
   /** Props being handed over: drawn between the two hands until the receiver has it. */
   const handovers: {prop: string; from: string; to: string; p: number}[] = [];
@@ -275,6 +291,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       }
       case "climb": {
         const target = props.get(action.target);
+        if (target && t >= action.t) actor.seat = target.spec.id;
         const topPart = target && propShape(target.spec.kind).parts.top;
         const goal = target ? (topPart ? propPoint(target, "top") : {x: target.x, y: topOf(target)}) : point(action.target);
         const height = Math.abs(goal.y - actor.y);
@@ -412,11 +429,17 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         break;
       case "stand-up":
         toPose(POSES.idle, p);
+        if (raw >= 1 && actor.seat && props.get(actor.seat) && propShape(props.get(actor.seat)!.spec.kind).parts.top === undefined) {
+          // Getting up from a chair puts the feet back on the floor.
+          actor.y = ground;
+          actor.seat = null;
+        }
         actor.eyesClosed *= 1 - p;
         break;
       case "sit": {
         if (action.on) {
           const seat = props.get(action.on)!;
+          actor.seat = action.on;
           const sitting = joints(actor.body, POSES.sit);
           const goal = {x: seat.x - actor.facing * 6 * actor.scale, y: topOf(seat) - sitting.hip.y * actor.scale};
           actor.x += (goal.x - actor.x) * p;

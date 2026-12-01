@@ -79,7 +79,10 @@ export const Prop = z.object({
   kind: z.string(),
   at: Place,
   on: id.optional(),
-  era: z.enum(["ancient", "medieval", "modern", "future"]).default("modern"),
+  /** Which period's version to draw; left out, the setting's period picks it. */
+  era: z.enum(["ancient", "medieval", "modern", "future"]).optional(),
+  /** For kind "icon": the icon's name in the episode's `icons`, drawn in the episode palette. */
+  icon: z.string().optional(),
   state: z.record(z.string(), z.string()).default({}),
   scale: z.number().min(0.2).max(4).default(1),
   facing: z.enum(["left", "right"]).default("right"),
@@ -155,19 +158,30 @@ export const CameraKey = z.object({
   shake: z.number().min(0).max(1).default(0),
 });
 
+/** A full-frame infographic, as built by tools/stickman/graphics.py (plus a heading). */
+export const Graphic = z.object({
+  type: z.enum(["timeline", "bars", "steps", "compare", "map", "stat"]),
+  heading: z.string().max(40).default(""),
+  items: z.array(z.object({label: z.string(), value: z.string().default(""), icon: z.string().default("")})).min(1).max(5),
+  countries: z.array(z.object({name: z.string(), highlight: z.boolean(), rings: z.array(z.array(z.array(z.number())))})).optional(),
+});
+
 export const Caption = z.object({start: seconds, end: seconds, lines: z.array(z.string()).min(1).max(2)});
 
 export const Scene = z.object({
   id,
   narration: z.string().default(""),
   duration: z.number().min(0.5).max(120),
+  /** Where the scene happens; graphic scenes can leave it out and get plain paper. */
   setting: z.object({
-    id: z.string(),
+    id: z.string().default("plain"),
     time: z.enum(["dawn", "day", "dusk", "night"]).default("day"),
     weather: z.enum(["calm", "wind", "rain"]).default("calm"),
-  }),
+  }).default({}),
+  /** Draws this infographic full-frame instead of the setting and cast. */
+  graphic: Graphic.optional(),
   actors: z.array(Actor).max(10).default([]),
-  props: z.array(Prop).max(12).default([]),
+  props: z.array(Prop).max(30).default([]),
   timeline: z.array(Action).default([]),
   camera: z.array(CameraKey).min(1).default([{t: 0, shot: "wide", ease: "inOut", shake: 0}]),
   /** The actor voicing this scene's narration, whose mouth follows the voice. */
@@ -183,6 +197,8 @@ export const Episode = z.object({
   fps: z.number().int().min(12).max(60).default(24),
   palette: z.string().default("aegean"),
   cast: z.record(id, Look).default({}),
+  /** SVG for icon props by name, filled in by the Python side from the icon library. */
+  icons: z.record(z.string(), z.string()).default({}),
   scenes: z.array(Scene).min(1),
 }).superRefine((episode, ctx) => {
   episode.scenes.forEach((scene, i) => {
@@ -223,3 +239,4 @@ export type PropSpec = z.infer<typeof Prop>;
 export type ActorSpec = z.infer<typeof Actor>;
 export type PlaceSpec = z.infer<typeof Place>;
 export type DestinationSpec = z.infer<typeof Destination>;
+export type GraphicSpec = z.infer<typeof Graphic>;

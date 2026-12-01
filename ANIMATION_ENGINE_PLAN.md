@@ -178,6 +178,15 @@ direction left and right (the profile view shows one eye), and hands are simple 
 **Done when:** 10 hand-written scenes on different topics (myth, history, science, travel) all draw with no
 missing assets and no impossible staging.
 
+**Status (2026-12-01):** built. `examples/world-tour.json` draws eleven scenes (farming, a laptop at night,
+the Moon, a desert caravan, a rainy campfire, a palace, a lab, a voyage, and map, steps and stat graphics)
+with no problems from the checker. 18 settings from a shared kit (sky with sun, moon and stars, clouds,
+ridges, trees, ground, dust), 49 props with natural sizes, moving parts and period versions, icons recoloured
+to the palette for anything else, rain and wind, all six infographics ported, the placement rules (water,
+sinking, period), and `manifest.json` kept current by a test. Graphics and icons are resolved by
+`remotion_render.py prepare`, reusing `graphics.py` and `icons.py`. Changed from the plan: about 45 props
+instead of 40, and a palm is part of the desert rather than a prop.
+
 ### Phase 4: Director (the AI stages the scenes)
 - Two passes: the existing script planner writes narration; a new director call turns each line into a scene
   from `manifest.json`, with a few example scenes in the prompt.

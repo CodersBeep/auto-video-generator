@@ -7,7 +7,7 @@ const ACTIONS = Action.options.flatMap((o) => {
   return "options" in field ? [...field.options] : [field.value];
 });
 import {PALETTES} from "../world/palette";
-import {PROPS} from "../world/props";
+import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
 
 /**
@@ -26,8 +26,40 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     const where = `scene ${scene.id}`;
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
     const kinds = new Map(scene.props.map((p) => [p.id, p.kind]));
+    const place = SETTINGS[scene.setting.id];
+    for (const item of scene.graphic?.items ?? []) {
+      if (item.icon && !episode.icons[item.icon]) problems.push(`${where}: graphic icon ${item.icon} is not in the episode's icons`);
+    }
+    if (scene.graphic?.type === "map" && !scene.graphic.countries?.some((c) => c.highlight)) {
+      problems.push(`${where}: a map graphic needs countries with at least one highlighted`);
+    }
     for (const prop of scene.props) {
-      if (!PROPS[prop.kind]) problems.push(`${where}: no prop kind ${prop.kind}`);
+      if (prop.kind === "icon") {
+        if (!prop.icon || !episode.icons[prop.icon]) problems.push(`${where}: icon prop ${prop.id} needs an icon from the episode's icons`);
+        continue;
+      }
+      if (!PROPS[prop.kind]) {
+        problems.push(`${where}: no prop kind ${prop.kind}`);
+        continue;
+      }
+      if (!place) continue;
+      if (prop.era && !(PROPS[prop.kind].eras ?? place.eras).includes(prop.era)) {
+        problems.push(`${where}: ${prop.kind} has no ${prop.era} version; it exists in ${PROPS[prop.kind].eras?.join(", ")}`);
+      } else if (prop.era && !place.eras.includes(prop.era)) {
+        problems.push(`${where}: a ${prop.era} ${prop.kind} does not belong in ${scene.setting.id} (${place.eras.join(", ")})`);
+      } else if (!propEra(prop.kind, prop.era, place.eras)) {
+        problems.push(`${where}: ${prop.kind} does not exist in the time of ${scene.setting.id} (${place.eras.join(", ")})`);
+      }
+      if (place.water && typeof prop.at === "string" && !prop.on && !FLOATS.has(prop.kind)) {
+        problems.push(`${where}: ${prop.id} would sink in ${scene.setting.id}; put it on a boat or rock (on), or place it in the air`);
+      }
+    }
+    if (place?.water) {
+      for (const actor of scene.actors) {
+        if (actor.pose !== "fly" && !actor.on && typeof actor.at === "string") {
+          problems.push(`${where}: ${actor.id} would stand on water in ${scene.setting.id}; stand them on a boat or rock (on) or make them fly`);
+        }
+      }
     }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : "", "target" in a ? a.target : "",
       "from" in a ? a.from : "", "to" in a ? a.to : ""]);

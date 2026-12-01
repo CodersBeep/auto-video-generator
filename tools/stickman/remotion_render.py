@@ -22,6 +22,45 @@ def animator(*args, capture=False):
                           capture_output=capture, text=True)
 
 
+def prepare(episode):
+    """Turn the planner-friendly forms into what the animator draws, in place.
+
+    A graphic written as {"type", "data", "heading"} is built by graphics.build (with country outlines for
+    maps); an icon prop names a thing in plain words and gets the closest library icon. Every icon used is
+    embedded once in episode["icons"]. Returns problems the planner can fix, in plain words.
+    """
+    import graphics
+    import icons
+
+    found = []
+    used = set()
+    for scene in episode.get("scenes", []):
+        where = f"scene {scene.get('id', '?')}"
+        graphic = scene.get("graphic")
+        if isinstance(graphic, dict) and "data" in graphic:
+            try:
+                built = graphics.build(graphic.get("type"), graphic["data"], scene.get("narration", ""))
+            except ValueError as error:
+                found.append(f"{where}: {graphic.get('type')} graphic: {error}")
+            else:
+                scene["graphic"] = {**built, "heading": graphic.get("heading", "")}
+        for item in (scene.get("graphic") or {}).get("items", []):
+            if item.get("icon"):
+                used.add(item["icon"])
+        for prop in scene.get("props", []):
+            if prop.get("kind") != "icon":
+                continue
+            wanted = prop.get("icon", "")
+            name = wanted if icons.exists(wanted) else icons.resolve(wanted)
+            if not name:
+                found.append(f"{where}: no icon looks like {wanted!r}; name a common object")
+                continue
+            prop["icon"] = name
+            used.add(name)
+    episode["icons"] = {**episode.get("icons", {}), **{name: icons.svg(name) for name in sorted(used)}}
+    return found
+
+
 def problems(path):
     """Problems the animator finds in an episode file; empty when it can draw all of it."""
     result = animator("check", path, capture=True)
@@ -58,7 +97,12 @@ def render_episode(source, work, output, args):
     from preview import caption_timeline  # imported here: preview imports this module lazily
 
     episode = json.loads(Path(source).read_text(encoding="utf-8"))
-    found = problems(source)
+    found = prepare(episode)
+    if found:
+        raise ValueError("The episode needs fixing:\n  " + "\n  ".join(found))
+    prepared = work / "prepared.json"
+    prepared.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
+    found = problems(prepared)
     if found:
         raise ValueError("The animator cannot draw this episode:\n  " + "\n  ".join(found))
     scenes = episode["scenes"]
@@ -145,3 +189,15 @@ def render_episode(source, work, output, args):
                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest",
                     "-movflags", "+faststart", str(rendered)], check=True)
     rendered.replace(output)
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) != 4 or sys.argv[1] != "prepare":
+        sys.exit("usage: remotion_render.py prepare <episode.json> <prepared.json>")
+    data = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+    issues = prepare(data)
+    Path(sys.argv[3]).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    if issues:
+        sys.exit("\n".join(issues))

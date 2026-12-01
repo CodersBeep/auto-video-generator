@@ -1,0 +1,428 @@
+{
+  "settings": {
+    "ancient-courtyard": "Greek temple courtyard with columns, for myths and early history",
+    "sea": "open sea to the horizon under a big sun; add a cliff or boat prop",
+    "sea-from-above": "high in the sky above the sea, horizon low in the frame",
+    "plain": "plain paper backdrop for ideas and graphics",
+    "sky": "high in open sky among clouds, for flight",
+    "forest": "forest clearing with layered trees",
+    "desert": "desert with dunes, palms and a distant pyramid",
+    "mountains": "mountain valley with snowy peaks",
+    "village": "village with huts, fields and a fence",
+    "city": "modern city street with towers and street lamps",
+    "space": "standing on the Moon, stars and a ringed planet",
+    "battlefield": "open field with tents and banners before a battle",
+    "market": "busy street market with stalls of fruit",
+    "lab": "science laboratory with flasks and shelves",
+    "workshop": "craftsman's workshop with tools and a workbench",
+    "home": "living room at home with a sofa and window",
+    "palace": "palace throne hall with columns, banners and a carpet",
+    "classroom": "classroom with a blackboard and a clock"
+  },
+  "props": {
+    "jar": {
+      "description": "large clay jar (amphora) with a lid that can open",
+      "parts": [
+        "lid"
+      ]
+    },
+    "pedestal": {
+      "description": "short stone pedestal to stand a prop on",
+      "parts": []
+    },
+    "cliff": {
+      "description": "tall sea cliff with a small temple on top; people can stand on its top edge",
+      "parts": [
+        "top",
+        "edge"
+      ]
+    },
+    "feather": {
+      "description": "one loose feather, for drifting on the air",
+      "parts": []
+    },
+    "chest": {
+      "description": "wooden treasure chest with a lid that opens",
+      "parts": [
+        "lid"
+      ]
+    },
+    "box": {
+      "description": "box with flaps (cardboard when modern, wooden otherwise)",
+      "parts": [
+        "lid"
+      ]
+    },
+    "basket": {
+      "description": "woven basket",
+      "parts": []
+    },
+    "sack": {
+      "description": "cloth sack of grain",
+      "parts": []
+    },
+    "barrel": {
+      "description": "wooden barrel",
+      "parts": []
+    },
+    "crate": {
+      "description": "wooden crate",
+      "parts": []
+    },
+    "coins": {
+      "description": "pile of gold coins",
+      "parts": []
+    },
+    "gem": {
+      "description": "sparkling gemstone",
+      "parts": []
+    },
+    "crown": {
+      "description": "golden crown",
+      "parts": []
+    },
+    "key": {
+      "description": "large old key",
+      "parts": []
+    },
+    "lamp": {
+      "description": "oil lamp (desk lamp when modern) with a flame part",
+      "parts": [
+        "flame"
+      ]
+    },
+    "torch": {
+      "description": "burning torch",
+      "parts": [
+        "flame"
+      ]
+    },
+    "candle": {
+      "description": "lit candle",
+      "parts": [
+        "flame"
+      ]
+    },
+    "campfire": {
+      "description": "campfire with logs and flames",
+      "parts": [
+        "flame"
+      ]
+    },
+    "table": {
+      "description": "table; things can stand on it",
+      "parts": []
+    },
+    "chair": {
+      "description": "chair to sit on",
+      "parts": []
+    },
+    "throne": {
+      "description": "royal throne",
+      "parts": []
+    },
+    "bed": {
+      "description": "bed with a blanket",
+      "parts": []
+    },
+    "door": {
+      "description": "door in a frame that opens",
+      "parts": [
+        "door"
+      ]
+    },
+    "well": {
+      "description": "stone well with a roof",
+      "parts": [
+        "top"
+      ]
+    },
+    "signpost": {
+      "description": "wooden signpost",
+      "parts": []
+    },
+    "book": {
+      "description": "book with a cover that opens",
+      "parts": [
+        "cover"
+      ]
+    },
+    "scroll": {
+      "description": "rolled scroll that unrolls",
+      "parts": [
+        "scroll"
+      ]
+    },
+    "letter": {
+      "description": "sealed letter",
+      "parts": []
+    },
+    "map": {
+      "description": "folded map",
+      "parts": []
+    },
+    "sword": {
+      "description": "sword, point down",
+      "parts": []
+    },
+    "shield": {
+      "description": "round shield",
+      "parts": []
+    },
+    "spear": {
+      "description": "long spear",
+      "parts": []
+    },
+    "tree": {
+      "description": "broadleaf tree",
+      "parts": []
+    },
+    "rock": {
+      "description": "boulder; people can stand on it",
+      "parts": []
+    },
+    "bush": {
+      "description": "leafy bush",
+      "parts": []
+    },
+    "flower": {
+      "description": "flower",
+      "parts": []
+    },
+    "boat": {
+      "description": "boat: galley with a sail when ancient, sailing ship when medieval, motorboat when modern; people stand on its deck",
+      "parts": [
+        "top",
+        "deck"
+      ]
+    },
+    "cart": {
+      "description": "wooden cart on two wheels",
+      "parts": [
+        "top"
+      ]
+    },
+    "rocket": {
+      "description": "space rocket with exhaust part",
+      "parts": [
+        "exhaust"
+      ]
+    },
+    "bread": {
+      "description": "loaf of bread",
+      "parts": []
+    },
+    "apple": {
+      "description": "apple",
+      "parts": []
+    },
+    "goblet": {
+      "description": "goblet",
+      "parts": []
+    },
+    "potion": {
+      "description": "glowing potion bottle",
+      "parts": []
+    },
+    "phone": {
+      "description": "smartphone with a glowing screen",
+      "parts": []
+    },
+    "laptop": {
+      "description": "open laptop",
+      "parts": []
+    },
+    "clock": {
+      "description": "clock with moving hands (hourglass when ancient or medieval)",
+      "parts": []
+    },
+    "globe": {
+      "description": "spinning globe",
+      "parts": []
+    },
+    "telescope": {
+      "description": "telescope on a tripod",
+      "parts": [
+        "eyepiece"
+      ]
+    },
+    "flask": {
+      "description": "glass lab flask with liquid",
+      "parts": []
+    },
+    "icon": {
+      "description": "an icon from the library, for any thing no prop covers (name it in icon)",
+      "parts": []
+    }
+  },
+  "palettes": [
+    "aegean"
+  ],
+  "actions": [
+    "walk-to",
+    "run-to",
+    "climb",
+    "reach",
+    "point-at",
+    "look-at",
+    "talk-to",
+    "emote",
+    "shrug",
+    "wave",
+    "nod",
+    "bow",
+    "celebrate",
+    "jump",
+    "think",
+    "pray",
+    "recoil",
+    "kneel",
+    "stand-up",
+    "cower",
+    "fall-down",
+    "sleep",
+    "wake",
+    "lower-arm",
+    "sit",
+    "pick-up",
+    "carry",
+    "give",
+    "drop",
+    "put-down",
+    "throw",
+    "push",
+    "open",
+    "close",
+    "pose",
+    "hide",
+    "show",
+    "move",
+    "tilt",
+    "scale",
+    "shake",
+    "shed",
+    "effect"
+  ],
+  "rig_options": {
+    "outfits": [
+      "tunic",
+      "robe",
+      "dress",
+      "sari",
+      "armour",
+      "suit",
+      "jacket",
+      "coat",
+      "uniform",
+      "spacesuit",
+      "casual"
+    ],
+    "hair": [
+      "short",
+      "curly",
+      "long",
+      "bun",
+      "bald",
+      "ponytail"
+    ],
+    "headwear": [
+      "none",
+      "crown",
+      "helmet",
+      "laurel",
+      "hat",
+      "headscarf",
+      "turban",
+      "hood",
+      "cap"
+    ],
+    "skins": [
+      "light",
+      "medium",
+      "tan",
+      "brown",
+      "dark"
+    ],
+    "rigs": [
+      "man",
+      "woman",
+      "child",
+      "elder",
+      "large",
+      "slim"
+    ]
+  },
+  "effects": [
+    "smoke",
+    "sparkle",
+    "dust",
+    "feathers",
+    "drips",
+    "splash",
+    "glow",
+    "rays",
+    "rain",
+    "leaves",
+    "sparks",
+    "bubbles"
+  ],
+  "paths": [
+    "line",
+    "arc",
+    "fall",
+    "drift",
+    "bounce",
+    "curve"
+  ],
+  "poses": [
+    "stand",
+    "fly",
+    "idle",
+    "point",
+    "cheer",
+    "think",
+    "shrug",
+    "surprised",
+    "sit",
+    "kneel",
+    "cower",
+    "bow",
+    "pray",
+    "arms-crossed",
+    "carry",
+    "hold",
+    "push",
+    "listen",
+    "determined",
+    "lie",
+    "sit-ground"
+  ],
+  "transitions": [
+    "cut",
+    "dissolve",
+    "fade-black",
+    "fade-white",
+    "whip",
+    "wipe"
+  ],
+  "attachments": [
+    "wings"
+  ],
+  "shots": [
+    "establishing",
+    "wide",
+    "medium",
+    "close",
+    "insert"
+  ],
+  "emotions": [
+    "neutral",
+    "happy",
+    "sad",
+    "angry",
+    "shock",
+    "fear",
+    "curious",
+    "determined"
+  ]
+}

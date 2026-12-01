@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "farmer": {"rig": "man", "outfit": "tunic", "colour": "olive", "accent": "honey", "headwear": "hat", "skin": "brown"},
+    "coder": {"rig": "woman", "outfit": "casual", "colour": "teal", "accent": "honey", "hair": "bun", "glasses": true, "skin": "light"},
+    "astronaut": {"rig": "slim", "outfit": "spacesuit", "colour": "white", "accent": "orange", "skin": "medium"},
+    "trader": {"rig": "elder", "outfit": "robe", "colour": "saffron", "accent": "red", "headwear": "turban", "beard": true, "skin": "brown"},
+    "scout": {"rig": "child", "outfit": "coat", "colour": "red", "accent": "honey", "hair": "curly", "skin": "dark"},
+    "queen": {"rig": "woman", "outfit": "dress", "colour": "purple", "accent": "gold", "headwear": "crown", "hair": "long", "skin": "tan"},
+    "guard": {"rig": "large", "outfit": "armour", "colour": "bronze", "accent": "steel", "headwear": "helmet", "skin": "dark"},
+    "chemist": {"rig": "man", "outfit": "coat", "colour": "white", "accent": "jade", "hair": "short", "hair_colour": "grey", "glasses": true, "skin": "light"},
+    "sailor": {"rig": "man", "outfit": "tunic", "colour": "deep", "accent": "bone", "hair": "curly", "beard": true, "skin": "tan"}
+  },
+  "scenes": [
+    {
+      "id": "harvest", "narration": "Farmers have stored grain for thousands of years.", "duration": 4,
+      "setting": {"id": "village", "time": "day", "weather": "wind"},
+      "actors": [{"id": "farmer", "at": "center-left", "holding": "grain"}],
+      "props": [{"id": "grain", "kind": "basket", "at": "center-left"}, {"id": "cart", "kind": "cart", "at": "right"},
+        {"id": "sack", "kind": "sack", "at": "center-right"}],
+      "timeline": [{"t": 0.3, "do": "walk-to", "who": "farmer", "target": "sack"}, {"t": 2.4, "do": "put-down", "who": "farmer"}],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "night-shift", "narration": "Today the same planning happens on a laptop.", "duration": 4, "transition_in": "whip",
+      "setting": {"id": "home", "time": "night"},
+      "actors": [{"id": "coder", "at": "center", "on": "chair", "pose": "sit", "facing": "right"}],
+      "props": [{"id": "chair", "kind": "chair", "at": "center"}, {"id": "desk", "kind": "table", "at": "center-right"},
+        {"id": "laptop", "kind": "laptop", "at": "center-right", "on": "desk"}, {"id": "phone", "kind": "phone", "at": "center-right", "on": "desk", "scale": 1.2},
+        {"id": "clock", "kind": "clock", "at": "far-right", "scale": 0.8}],
+      "timeline": [{"t": 0.5, "do": "reach", "who": "coder", "target": "laptop"}, {"t": 2.5, "do": "emote", "who": "coder", "emotion": "curious"}],
+      "camera": [{"t": 0, "shot": "medium", "on": "laptop"}]
+    },
+    {
+      "id": "moon", "narration": "Some plans reach all the way to the Moon.", "duration": 4, "transition_in": "fade-black",
+      "setting": {"id": "space", "time": "night"},
+      "actors": [{"id": "astronaut", "at": "center-left", "facing": "rocket"}],
+      "props": [{"id": "rocket", "kind": "rocket", "at": "right"}, {"id": "flag", "kind": "icon", "icon": "flag", "at": "center"}],
+      "timeline": [{"t": 0.5, "do": "wave", "who": "astronaut"}, {"t": 0.6, "do": "effect", "kind": "dust", "from": "rocket", "amount": 16}],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "caravan", "narration": "Traders crossed deserts with camels and spices.", "duration": 4, "transition_in": "dissolve",
+      "setting": {"id": "desert", "time": "dusk"},
+      "actors": [{"id": "trader", "at": "center-left", "facing": "right"}],
+      "props": [{"id": "camel", "kind": "icon", "icon": "camel", "at": "center-right", "scale": 1.8},
+        {"id": "spices", "kind": "sack", "at": "left", "scale": 0.8}],
+      "timeline": [{"t": 0.2, "do": "walk-to", "who": "trader", "target": "camel"}],
+      "camera": [{"t": 0, "shot": "wide", "on": "trader"}]
+    },
+    {
+      "id": "camp", "narration": "Out in the forest, a scout kept the fire going in the rain.", "duration": 4, "transition_in": "wipe",
+      "setting": {"id": "forest", "time": "dusk", "weather": "rain"},
+      "actors": [{"id": "scout", "at": "center-left", "pose": "kneel", "facing": "fire"}],
+      "props": [{"id": "fire", "kind": "campfire", "at": "center"}, {"id": "rock", "kind": "rock", "at": "right"}],
+      "timeline": [{"t": 0, "do": "effect", "kind": "glow", "from": "fire.flame", "amount": 50, "duration": 4},
+        {"t": 0.5, "do": "effect", "kind": "sparks", "from": "fire.flame", "amount": 14, "duration": 2}],
+      "camera": [{"t": 0, "shot": "medium", "on": "fire"}]
+    },
+    {
+      "id": "court", "narration": "In the palace, the queen guarded the kingdom's treasure.", "duration": 4, "transition_in": "dissolve",
+      "setting": {"id": "palace", "time": "day"},
+      "actors": [{"id": "queen", "at": "center", "on": "throne", "pose": "sit", "facing": "right"},
+        {"id": "guard", "at": "right", "facing": "left", "holding": "spear"}],
+      "props": [{"id": "throne", "kind": "throne", "at": "center"}, {"id": "spear", "kind": "spear", "at": "right"},
+        {"id": "chest", "kind": "chest", "at": "center-right", "state": {"lid": "open"}},
+        {"id": "gold", "kind": "coins", "at": "center-right", "on": "chest"}],
+      "timeline": [{"t": 1, "do": "point-at", "who": "queen", "target": "chest"}],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "experiment", "narration": "A chemist tested a new mixture.", "duration": 4, "transition_in": "fade-white",
+      "setting": {"id": "lab", "time": "day"},
+      "actors": [{"id": "chemist", "at": "center-left", "holding": "flask"}],
+      "props": [{"id": "flask", "kind": "flask", "at": "center-left"}, {"id": "potion", "kind": "potion", "at": "center-right"}],
+      "timeline": [{"t": 0.6, "do": "look-at", "who": "chemist", "target": "flask"},
+        {"t": 1.5, "do": "effect", "kind": "bubbles", "from": "flask", "amount": 14, "duration": 2},
+        {"t": 2.2, "do": "emote", "who": "chemist", "emotion": "happy"}],
+      "camera": [{"t": 0, "shot": "medium", "on": "chemist"}]
+    },
+    {
+      "id": "voyage", "narration": "Sailors carried goods across the sea.", "duration": 4, "transition_in": "dissolve",
+      "setting": {"id": "sea", "time": "day"},
+      "actors": [{"id": "sailor", "at": "center", "on": "ship", "facing": "right"}],
+      "props": [{"id": "ship", "kind": "boat", "at": "center", "era": "ancient"}, {"id": "cargo", "kind": "barrel", "at": "center", "on": "ship", "scale": 0.6}],
+      "timeline": [{"t": 0.5, "do": "point-at", "who": "sailor", "target": "cargo"}],
+      "camera": [{"t": 0, "shot": "wide", "on": "ship"}]
+    },
+    {
+      "id": "where", "narration": "Rice farming spread across India and Japan.", "duration": 4, "transition_in": "dissolve",
+      "graphic": {"type": "map", "data": "India; Japan", "heading": "Rice country"}
+    },
+    {
+      "id": "how", "narration": "Grow it, dry it, store it.", "duration": 4, "transition_in": "wipe",
+      "graphic": {"type": "steps", "data": "Grow = rice; Dry = sun; Store = jar", "heading": "Three steps"}
+    },
+    {
+      "id": "count", "narration": "Imagine a store that holds 500 sacks.", "duration": 4, "transition_in": "dissolve",
+      "graphic": {"type": "stat", "data": "500 = sacks in one store", "heading": ""}
+    }
+  ]
+}
