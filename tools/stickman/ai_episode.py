@@ -74,6 +74,8 @@ def claude_call(key, model, system, content, max_tokens):
     """One Claude request through the Anthropic SDK: (reply text, stop reason). Errors become the exceptions the
     planner's retry loops already handle: TimeoutError for network trouble, ValueError for the rest."""
     import anthropic
+    import spend
+    spend.check()  # stop before spending once this video is over its budget
     wait = float(local_settings().get("SCRIPT_GENERATION_TIMEOUT", "") or 70)
     client = anthropic.Anthropic(api_key=key, timeout=wait, max_retries=3)
     started = time.monotonic()
@@ -86,8 +88,11 @@ def claude_call(key, model, system, content, max_tokens):
         raise TimeoutError(f"Claude did not answer ({type(error).__name__})") from None
     except anthropic.APIStatusError as error:
         raise ValueError(f"Claude returned HTTP {error.status_code}: {error.message}") from None
-    print(f"Model call: {time.monotonic() - started:.0f}s, {reply.usage.output_tokens} tokens out ({model}), "
-          f"finish {reply.stop_reason}", flush=True)
+    usage = reply.usage
+    prompt = usage.input_tokens + (usage.cache_creation_input_tokens or 0) + (usage.cache_read_input_tokens or 0)
+    cost = spend.record(model, prompt, usage.output_tokens)
+    print(f"Model call: {time.monotonic() - started:.0f}s, {usage.output_tokens} tokens out ({model}), "
+          f"${cost:.4f}, finish {reply.stop_reason}", flush=True)
     if reply.stop_reason == "refusal":
         raise ValueError("Claude declined this request")
     text = "".join(block.text for block in reply.content if block.type == "text").strip()

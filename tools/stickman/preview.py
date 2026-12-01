@@ -6,6 +6,7 @@ import json
 from difflib import SequenceMatcher
 import re
 import os
+import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
@@ -139,6 +140,8 @@ def main():
     ai_episode.ANIMATOR_ENGINE = True
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
+    global RUN_OUTPUT
+    RUN_OUTPUT = output
     from remotion_render import render_episode
 
     def stage_and_render(topic, beats, pack, staged, **direct_options):
@@ -241,5 +244,19 @@ def main():
     checkpoint_path.unlink(missing_ok=True)
 
 
+RUN_OUTPUT = None  # set by main() once the output path is known, for the spend report
+
+
+def run():
+    """main(), plus the run's model spend: printed, saved as <video>.cost.json, and a clean stop over budget."""
+    import spend
+    try:
+        main()
+    except spend.BudgetExceeded as error:
+        spend.report(RUN_OUTPUT and RUN_OUTPUT.with_suffix(".cost.json"))
+        sys.exit(f"{error}")
+    spend.report(RUN_OUTPUT and RUN_OUTPUT.with_suffix(".cost.json"))
+
+
 if __name__ == "__main__":
-    main()
+    run()

@@ -37,6 +37,12 @@ on Python 3.9); any other name uses the OpenAI-style `SCRIPT_GENERATION_ENDPOINT
 The current setup is Haiku for the script and vision and Sonnet for the director: about 4-6 minutes and 25-35
 cents per ten-line episode in the first tests.
 
+Spend: every Claude call prints its cost on its `Model call` line, each run prints a total and saves it as
+`<video>.cost.json`, and every call is appended to `storage/cache/api-spend.jsonl`. `python3
+tools/stickman/spend.py` shows today, the last 7 days and all time by model. A video stops once its calls pass
+`VIDEO_BUDGET_USD` (default $1.00), so a retry loop cannot keep spending. Costs use Anthropic's list prices; the
+Anthropic Console's usage page is the bill of record.
+
 The vision check (phase 5) renders three stills per scene before voice and render, has a vision model judge
 them against the narration, and restages scenes scoring under 6 with its critique. Configure it with
 `VISION_MODEL`, `VISION_ENDPOINT` and `VISION_API_KEY` (defaults: the script model's endpoint and key, NVIDIA's

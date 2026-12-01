@@ -264,6 +264,65 @@ per episode). Not done: the Docker image is written (Node, the animator, Chrome 
 the Anthropic SDK) but has never been built or run; the server memory check for Chrome; and the week of server
 runs.
 
+### Phase 8: Director v2 (patterns: the AI picks, code choreographs)
+
+**Why.** Seven test topics on 2026-12-01 (Pandora, Rome, Marco Polo, bread, the Moon, Midas, Ganesha) failed in
+the same places, whatever the model: the scene is in the wrong place (Rome's farm and frontier in a temple), the
+people stand instead of acting the line, odd stand-ins fill gaps (a cliff as a border, a train as an oven), and
+critiques rarely get fixed (vision scores moved 0-1.4 points across restages). The cause is the director's job:
+one call invents every scene's full JSON (setting, positions, a timed action list, camera) from a narration line.
+A small model does the safe thing, and nothing makes a scene feel choreographed the way Icarus is.
+
+**Architecture.** Split the director's one hard job into easy choices plus deterministic craft:
+
+```
+topic
+  -> script planner      narration + a "picture" per line: where, who, doing what, with what (one sentence)
+  -> world plan (1 call) places (each mapped to a library setting), cast with looks, recurring objects
+  -> beat director       per line: a pattern and its slots, e.g. {"pattern": "handover", "giver": "zeus",
+                         "receiver": "pandora", "object": "jar", "place": "courtyard", "mood": "warning"}
+  -> pattern expander    code turns pattern + slots + duration into a full scene: positions, timed actions,
+                         camera keys, effects, transition (tools/stickman/patterns.py)
+  -> clean-up + checker  normalise, tidy, apply_rules, check (unchanged)
+  -> vision check        one round; re-judge only restaged scenes
+  -> render              tools/animator (unchanged)
+```
+
+- **Patterns** are small Python functions that return today's scene spec, so the animator does not change. Each
+  is choreographed once by hand the way Icarus was (entrance, action, reaction, camera push on the key moment)
+  and scales its timing to the line's duration. First set (covers almost every beat in the seven tests):
+  `establish` (place and who is there), `arrive` / `journey` (travel, with a setting change), `discover`
+  (open or find a thing; effect on reveal), `handover` (give or receive), `use` (eat, drink, write, work with an
+  object), `confront` / `warn` (two people face each other, point, talk), `plead` / `comfort` (kneel, approach,
+  touch), `transform` (a thing or person changes; effect), `react` (close on a face), `lesson` (alone, quiet
+  close shot, symbol icon). Later: `chase`, `crowd`, `celebrate`, `sleep`, `explain` (presenter with a chart).
+- **Freeform fallback.** A line no pattern fits is staged as today (full JSON), so nothing is lost.
+- **Slots are checked in code** against the cast, the world plan and `manifest.json`: an unknown place maps to
+  the nearest library setting, an unknown object to an icon, a missing person to the cast member the line names.
+- **The picture line** gives the director a concrete target instead of guessing from narration, and gives the
+  vision check a precise expectation ("does this show: Midas hugs his daughter, she turns gold?").
+
+**Also in this phase** (small fixes the tests showed):
+- Stories stop using the explainer's "imagine / suppose" phrasing.
+- An editor objection naming half the lines or more rewrites the chapter instead of being kept.
+- Vision: one round by default, and unchanged scenes keep their earlier verdict (removes judge noise).
+
+**Testing.** A fixed set of six topics (Pandora, Midas, Rome, Marco Polo, bread, Ganesha), run on Haiku for
+script and director before and after each step. Compare contact sheets by eye, vision averages, time and cost.
+Unit tests: every pattern, with varied slots and durations, expands to a scene that passes the checker.
+
+**Order.**
+1. Picture line in the planner, plus the small fixes above. Measure.
+2. Pattern expander with the first six patterns (`establish`, `journey`, `discover`, `handover`, `use`,
+   `react`) and the freeform fallback. Director picks patterns. Measure.
+3. The remaining first-set patterns. Measure.
+4. Library growth driven by the gaps the tests and vision logs name most (first: Indian palace and temple,
+   special looks such as Ganesha's elephant head, kitchen, fields, fort, market, chart icons).
+
+**Done when:** on the six-topic set, scenes act out their lines and change place with the story (judged by eye),
+the vision average rises by at least 1.5 points over today's 3.1-4.5, and a ten-line episode still takes under
+six minutes on Haiku.
+
 ## Risks
 
 - **Render speed and memory:** Chrome is heavier than Java2D. Mitigation: parallel scene rendering,
