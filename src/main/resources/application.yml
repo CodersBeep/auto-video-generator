@@ -196,7 +196,9 @@ app:
     target-minutes: ${SCRIPT_TARGET_MINUTES:1}
     endpoint: ${SCRIPT_GENERATION_ENDPOINT:https://api.openai.com/v1/chat/completions}
     api-key: ${SCRIPT_GENERATION_API_KEY:}
-    model: ${SCRIPT_GENERATION_MODEL:}
+    # The Java service speaks the OpenAI-style chat API to SCRIPT_GENERATION_ENDPOINT; the Python animator pipeline
+    # reads SCRIPT_GENERATION_MODEL and calls Claude directly. Set this when the two use different models.
+    model: ${SCRIPT_GENERATION_JAVA_MODEL:${SCRIPT_GENERATION_MODEL:}}
     request-token: ${SCRIPT_GENERATION_TOKEN:}
 
   youtube:
