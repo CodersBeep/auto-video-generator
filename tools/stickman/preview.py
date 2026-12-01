@@ -7,6 +7,7 @@ from difflib import SequenceMatcher
 import re
 from concurrent.futures import ThreadPoolExecutor
 import math
+import os
 from pathlib import Path
 import subprocess
 from tempfile import NamedTemporaryFile, TemporaryDirectory
@@ -277,6 +278,8 @@ def main():
     inputs.add_argument("--shot-plan", type=Path, help="woodland shot and narration pairs, one per line")
     inputs.add_argument("--topic", help="generate a woodland story and shot plan from a topic")
     inputs.add_argument("--auto-topic", action="store_true", help="pick a matching trend from YouTube")
+    inputs.add_argument("--episode", type=Path,
+                        help="render a staged episode.json with the Remotion engine (tools/animator)")
     parser.add_argument("--api-url", help="running main app API base for --auto-topic")
     parser.add_argument("--shots", type=int, default=48, help="number of AI-planned shots, 8–120")
     parser.add_argument("--plan-only", action="store_true", help="save the AI shot plan without rendering")
@@ -294,9 +297,24 @@ def main():
         parser.error("--pack, --format and --title require --topic or --auto-topic")
     if not 8 <= args.shots <= 120:
         parser.error("--shots must be between 8 and 120")
+    engine = os.environ.get("ILLUSTRATED_ENGINE", "java")
+    if engine not in ("java", "remotion"):
+        parser.error("ILLUSTRATED_ENGINE must be java or remotion")
+    if engine == "remotion" and not args.episode:
+        parser.error("The Remotion engine renders staged episodes only (--episode). The director that stages "
+                     "--topic and --auto-topic episodes for it is phase 4; until then use ILLUSTRATED_ENGINE=java.")
 
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
+    if args.episode:
+        from remotion_render import render_episode
+        try:
+            with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
+                render_episode(args.episode.resolve(), Path(directory), output, args)
+        except ValueError as error:
+            parser.exit(1, f"{error}\n")
+        return
+
     checkpoint_path = output.with_name(output.name + ".progress.json")
     try:
         topic = args.topic

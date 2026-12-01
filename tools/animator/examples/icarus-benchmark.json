@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "daedalus": {"rig": "man", "colour": "deep", "accent": "jade", "beard": true, "skin": "tan", "attachments": ["wings"]},
+    "icarus": {"rig": "man", "colour": "clay", "accent": "honey", "skin": "tan", "attachments": ["wings"]}
+  },
+  "scenes": [
+    {
+      "id": "launch",
+      "narration": "Then Daedalus stepped off the cliff. For one awful heartbeat he dropped. His wings held.",
+      "duration": 6,
+      "setting": {"id": "sea", "time": "day"},
+      "props": [{"id": "cliff", "kind": "cliff", "at": {"x": 0.0469, "y": 0.9583}}],
+      "actors": [
+        {"id": "daedalus", "pose": "fly", "at": {"x": 0.1875, "y": 0.3667}, "scale": 0.623, "tilt": -14.3},
+        {"id": "icarus", "pose": "fly", "at": {"x": 0.1625, "y": 0.3847}, "scale": 0.528, "tilt": -10.3}
+      ],
+      "timeline": [
+        {"t": 0, "do": "move", "who": "cliff", "to": {"x": -0.0703, "y": 0.9583}, "duration": 6},
+        {"t": 0, "do": "move", "who": "daedalus", "to": {"x": 0.6797, "y": 0.3097}, "path": "arc", "height": -0.11,
+         "duration": 6, "ease": "linear"},
+        {"t": 0.72, "do": "move", "who": "icarus", "to": {"x": 0.6508, "y": 0.3681}, "path": "arc", "height": -0.142,
+         "duration": 5.28, "ease": "linear"}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    },
+    {
+      "id": "melt",
+      "narration": "The first feather came loose so quietly. Then warm wax ran down his arms.",
+      "duration": 6,
+      "transition_in": "dissolve",
+      "setting": {"id": "sea-from-above", "time": "day"},
+      "actors": [{"id": "icarus", "pose": "fly", "at": {"x": 0.5477, "y": 0.4708}, "scale": 1.17, "tilt": 2.9}],
+      "timeline": [
+        {"t": 0, "do": "move", "who": "icarus", "to": {"x": 0.5813, "y": 0.5056}, "duration": 6, "ease": "linear"},
+        {"t": 0, "do": "tilt", "who": "icarus", "angle": 23.5, "duration": 6, "ease": "linear"},
+        {"t": 0, "do": "shed", "who": "icarus", "duration": 6},
+        {"t": 0.6, "do": "effect", "kind": "drips", "from": "icarus", "amount": 11, "duration": 4.5},
+        {"t": 3.5, "do": "emote", "who": "icarus", "emotion": "fear"}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    },
+    {
+      "id": "fall",
+      "narration": "He beat those arms harder. All that moved was the air between his fingers.",
+      "duration": 6,
+      "transition_in": "fade-black",
+      "setting": {"id": "sea", "time": "dusk"},
+      "props": [{"id": "loose-feather", "kind": "feather", "at": {"x": 0.375, "y": 0.2847}, "z": 1}],
+      "actors": [{"id": "icarus", "pose": "fly", "at": {"x": 0.5461, "y": 0.1972}, "scale": 0.349, "tilt": 10.9,
+        "wing_loss": 1, "emotion": "fear"}],
+      "timeline": [
+        {"t": 0, "do": "move", "who": "icarus", "to": {"x": 0.6125, "y": 0.5472}, "path": "fall", "duration": 4.32,
+         "spin": 69.3},
+        {"t": 4.3, "do": "hide", "who": "icarus", "duration": 0.05},
+        {"t": 4.08, "do": "effect", "kind": "splash", "from": {"x": 0.6117, "y": 0.5458}, "amount": 16},
+        {"t": 0, "do": "move", "who": "loose-feather", "to": {"x": 0.3188, "y": 0.45}, "path": "drift", "height": 0.1,
+         "duration": 6, "ease": "linear", "spin": 229}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    }
+  ]
+}

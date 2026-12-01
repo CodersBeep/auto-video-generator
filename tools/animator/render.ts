@@ -1,0 +1,100 @@
+/**
+ * Command line for the Python pipeline.
+ *
+ *   tsx render.ts check    <episode.json>                       print problems as JSON, exit 1 if any
+ *   tsx render.ts manifest                                      print what the library can draw
+ *   tsx render.ts video    <episode.json> <out.mp4>             render the silent picture track
+ *   tsx render.ts still    <episode.json> <scene-id> <seconds> <out.png>
+ *   tsx render.ts stills   <episode.json> <out-dir> <scene-id>@<seconds> ...   many frames, one bundle
+ *
+ * Audio (voice, music, loudness) stays in preview.py, which muxes it onto the video.
+ */
+import {readFileSync} from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {bundle} from "@remotion/bundler";
+import {renderMedia, renderStill, selectComposition} from "@remotion/renderer";
+import {check, manifest} from "./src/spec/check";
+import {sceneFrames} from "./src/engine/Episode";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+function load(file: string) {
+  const {episode, problems} = check(JSON.parse(readFileSync(file, "utf-8")));
+  if (!episode || problems.length) {
+    console.error(JSON.stringify({problems}, null, 2));
+    process.exit(1);
+  }
+  return episode;
+}
+
+async function composition(episode: unknown) {
+  const serveUrl = await bundle({entryPoint: path.join(here, "src/index.ts")});
+  const inputProps = {episode};
+  const comp = await selectComposition({serveUrl, id: "Episode", inputProps});
+  return {serveUrl, comp, inputProps};
+}
+
+async function main() {
+  const [command, ...args] = process.argv.slice(2);
+  switch (command) {
+    case "check": {
+      const {problems} = check(JSON.parse(readFileSync(args[0], "utf-8")));
+      console.log(JSON.stringify({problems}));
+      process.exit(problems.length ? 1 : 0);
+    }
+    case "manifest":
+      console.log(JSON.stringify(manifest(), null, 2));
+      return;
+    case "video": {
+      const episode = load(args[0]);
+      const {serveUrl, comp, inputProps} = await composition(episode);
+      let last = -1;
+      await renderMedia({
+        serveUrl, composition: comp, inputProps, codec: "h264", crf: 18, muted: true,
+        outputLocation: args[1], concurrency: process.env.ANIMATOR_CONCURRENCY ?? null,
+        onProgress: ({progress}) => {
+          const step = Math.floor(progress * 10);
+          if (step > last) {
+            last = step;
+            console.log(`Rendered ${step * 10}% of frames`);
+          }
+        },
+      });
+      return;
+    }
+    case "still": {
+      const episode = load(args[0]);
+      const index = episode.scenes.findIndex((s) => s.id === args[1]);
+      if (index < 0) throw new Error(`no scene ${args[1]}`);
+      const frame = sceneFrames(episode)[index].from + Math.round(Number(args[2]) * episode.fps);
+      const {serveUrl, comp, inputProps} = await composition(episode);
+      await renderStill({serveUrl, composition: comp, inputProps, frame, output: args[3]});
+      return;
+    }
+    case "stills": {
+      const [file, dir, ...shots] = args;
+      const episode = load(file);
+      const slots = sceneFrames(episode);
+      const {serveUrl, comp, inputProps} = await composition(episode);
+      for (const shot of shots) {
+        const [scene, at] = shot.split("@");
+        const index = episode.scenes.findIndex((s) => s.id === scene);
+        if (index < 0) throw new Error(`no scene ${scene}`);
+        const frame = Math.min(slots[index].from + Math.round(Number(at) * episode.fps), comp.durationInFrames - 1);
+        const output = path.resolve(dir, `${scene}@${at}.png`);
+        await renderStill({serveUrl, composition: comp, inputProps, frame, output});
+        console.log(output);
+      }
+      return;
+    }
+    default:
+      console.error("usage: render.ts check|manifest|video|still|stills ...");
+      process.exit(2);
+  }
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

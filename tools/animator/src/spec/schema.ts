@@ -1,0 +1,185 @@
+import {z} from "zod";
+
+/**
+ * episode.json: the contract between the Python planner and this renderer.
+ * The planner says what happens; the engine decides pixels, ground lines, scale and facing.
+ * Places are named slots ("left") or, for things in the air, fractions of the frame ({"x": 0.5, "y": 0.3}).
+ */
+
+export const SLOTS = ["far-left", "left", "center-left", "center", "center-right", "right", "far-right"] as const;
+export const SHOTS = ["establishing", "wide", "medium", "close", "insert"] as const;
+export const EMOTIONS = ["neutral", "happy", "sad", "angry", "shock", "fear", "curious", "determined"] as const;
+export const EASES = ["linear", "in", "out", "inOut"] as const;
+export const POSES = ["stand", "fly"] as const;
+export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
+export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
+  "sparks", "bubbles"] as const;
+export const TRANSITIONS = ["cut", "dissolve", "fade-black", "fade-white", "whip", "wipe"] as const;
+
+const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
+/** An actor or prop id, optionally with a part: "jar" or "jar.lid". */
+const target = z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/);
+const seconds = z.number().min(0).max(600);
+
+/** A point in the frame: 0,0 is the top left, 1,1 the bottom right. */
+export const Point = z.object({x: z.number().min(-0.5).max(1.5), y: z.number().min(-0.5).max(1.5)});
+export const Place = z.union([z.enum(SLOTS), Point]);
+/** Where something goes: a place, or an actor or prop (part). */
+export const Destination = z.union([Place, target]);
+
+export const Look = z.object({
+  rig: z.enum(["man", "woman", "child", "elder"]),
+  outfit: z.string().default("tunic"),
+  colour: z.string().default("clay"),
+  accent: z.string().default("honey"),
+  hair: z.string().default("short"),
+  beard: z.boolean().default(false),
+  skin: z.enum(["light", "tan", "brown", "dark"]).default("tan"),
+  attachments: z.array(z.enum(["wings"])).default([]),
+});
+
+export const Actor = z.object({
+  id,
+  at: Place,
+  on: id.optional(),
+  pose: z.enum(POSES).default("stand"),
+  facing: z.union([z.enum(["left", "right"]), target]).default("right"),
+  emotion: z.enum(EMOTIONS).default("neutral"),
+  /** Size relative to a person standing at the front of the scene; smaller reads as further away. */
+  scale: z.number().min(0.15).max(4).default(1),
+  /** Degrees, clockwise. */
+  tilt: z.number().min(-360).max(360).default(0),
+  /** Share of the wing feathers already lost, for actors with wings. */
+  wing_loss: z.number().min(0).max(1).default(0),
+  /** Draw order override: higher draws in front. */
+  z: z.number().int().min(-5).max(5).default(0),
+  hidden: z.boolean().default(false),
+});
+
+export const Prop = z.object({
+  id,
+  kind: z.string(),
+  at: Place,
+  on: id.optional(),
+  era: z.enum(["ancient", "medieval", "modern", "future"]).default("modern"),
+  state: z.record(z.string(), z.string()).default({}),
+  scale: z.number().min(0.2).max(4).default(1),
+  facing: z.enum(["left", "right"]).default("right"),
+  /** Draw order override: higher draws in front. */
+  z: z.number().int().min(-5).max(5).default(0),
+  hidden: z.boolean().default(false),
+});
+
+const base = {t: seconds, duration: z.number().min(0.05).max(60).optional(), ease: z.enum(EASES).default("inOut")};
+
+export const Action = z.discriminatedUnion("do", [
+  z.object({...base, do: z.literal("walk-to"), who: id, target}),
+  z.object({...base, do: z.literal("reach"), who: id, target}),
+  z.object({...base, do: z.literal("lower-arm"), who: id}),
+  z.object({...base, do: z.literal("look-at"), who: id, target}),
+  z.object({...base, do: z.literal("emote"), who: id, emotion: z.enum(EMOTIONS)}),
+  z.object({...base, do: z.literal("recoil"), who: id}),
+  z.object({...base, do: z.literal("open"), who: target}),
+  z.object({...base, do: z.literal("close"), who: target}),
+  z.object({...base, do: z.literal("pose"), who: id, pose: z.enum(POSES)}),
+  /** Fades an actor or prop out or in (default 0.3 s); a hidden thing can still move. */
+  z.object({...base, do: z.literal("hide"), who: id}),
+  z.object({...base, do: z.literal("show"), who: id}),
+  /** Moves an actor or prop along a path. `height` bends arcs (fraction of the frame; negative dips down). */
+  z.object({
+    ...base,
+    do: z.literal("move"),
+    who: id,
+    to: Destination,
+    path: z.enum(PATHS).default("line"),
+    height: z.number().min(-1).max(1).default(0.15),
+    via: z.array(Point).max(6).default([]),
+    /** Degrees turned over the move. */
+    spin: z.number().min(-1440).max(1440).default(0),
+  }),
+  z.object({...base, do: z.literal("tilt"), who: id, angle: z.number().min(-360).max(360)}),
+  z.object({...base, do: z.literal("scale"), who: id, scale: z.number().min(0.15).max(4)}),
+  z.object({...base, do: z.literal("shake"), who: id, strength: z.number().min(0).max(1).default(0.5)}),
+  /** Wings lose feathers over the action's duration; loose feathers fall away on their own. */
+  z.object({...base, do: z.literal("shed"), who: id, amount: z.number().min(0).max(1).default(1)}),
+  z.object({
+    ...base,
+    do: z.literal("effect"),
+    kind: z.enum(EFFECTS),
+    /** An actor or prop (part) to emit from, which the emitter follows, or a fixed place. */
+    from: Destination,
+    amount: z.number().int().min(1).max(300).default(30),
+    colour: z.string().optional(),
+  }),
+]);
+
+export const CameraKey = z.object({
+  t: seconds,
+  shot: z.enum(SHOTS),
+  /** Frames this actor or prop; the camera follows it while it moves. */
+  on: target.optional(),
+  ease: z.enum(EASES).default("inOut"),
+  shake: z.number().min(0).max(1).default(0),
+});
+
+export const Caption = z.object({start: seconds, end: seconds, lines: z.array(z.string()).min(1).max(2)});
+
+export const Scene = z.object({
+  id,
+  narration: z.string().default(""),
+  duration: z.number().min(0.5).max(120),
+  setting: z.object({
+    id: z.string(),
+    time: z.enum(["dawn", "day", "dusk", "night"]).default("day"),
+    weather: z.enum(["calm", "wind", "rain"]).default("calm"),
+  }),
+  actors: z.array(Actor).max(6).default([]),
+  props: z.array(Prop).max(12).default([]),
+  timeline: z.array(Action).default([]),
+  camera: z.array(CameraKey).min(1).default([{t: 0, shot: "wide", ease: "inOut", shake: 0}]),
+  transition_in: z.enum(TRANSITIONS).default("cut"),
+  captions: z.array(Caption).default([]),
+});
+
+export const Episode = z.object({
+  version: z.literal(1).default(1),
+  fps: z.number().int().min(12).max(60).default(24),
+  palette: z.string().default("aegean"),
+  cast: z.record(id, Look).default({}),
+  scenes: z.array(Scene).min(1),
+}).superRefine((episode, ctx) => {
+  episode.scenes.forEach((scene, i) => {
+    const things = new Set([...scene.actors.map((a) => a.id), ...scene.props.map((p) => p.id)]);
+    const props = new Set(scene.props.map((p) => p.id));
+    const issue = (message: string) => ctx.addIssue({code: "custom", path: ["scenes", i], message});
+    for (const actor of scene.actors) {
+      if (!episode.cast[actor.id]) issue(`actor ${actor.id} is not in the cast`);
+      if (actor.on && !props.has(actor.on)) issue(`${actor.id} stands on unknown prop ${actor.on}`);
+    }
+    for (const prop of scene.props) {
+      if (prop.on && !props.has(prop.on)) issue(`${prop.id} stands on unknown prop ${prop.on}`);
+    }
+    const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : undefined,
+      "target" in a ? a.target : undefined, "from" in a ? a.from : undefined, "to" in a ? a.to : undefined]);
+    for (const ref of [...refs, ...scene.camera.map((c) => c.on)]) {
+      if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref) && !things.has(ref.split(".")[0])) {
+        issue(`${ref} is not in scene ${scene.id}`);
+      }
+    }
+    for (const action of scene.timeline) {
+      if (action.t > scene.duration) issue(`${action.do} at ${action.t}s starts after the scene ends (${scene.duration}s)`);
+      if ((action.do === "shed") && !episode.cast[action.who]?.attachments.includes("wings")) {
+        issue(`${action.who} has no wings to shed`);
+      }
+    }
+  });
+});
+
+export type EpisodeSpec = z.infer<typeof Episode>;
+export type SceneSpec = z.infer<typeof Scene>;
+export type ActionSpec = z.infer<typeof Action>;
+export type LookSpec = z.infer<typeof Look>;
+export type PropSpec = z.infer<typeof Prop>;
+export type ActorSpec = z.infer<typeof Actor>;
+export type PlaceSpec = z.infer<typeof Place>;
+export type DestinationSpec = z.infer<typeof Destination>;

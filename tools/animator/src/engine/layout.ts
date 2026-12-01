@@ -1,0 +1,55 @@
+import type {PlaceSpec, PropSpec, SceneSpec} from "../spec/schema";
+import {propShape} from "../world/props";
+
+/** Design space: every scene is drawn in a 1280 x 720 stage, then scaled to the output size. */
+export const STAGE = {width: 1280, height: 720};
+
+export const SLOT_X: Record<string, number> = {
+  "far-left": 120, left: 300, "center-left": 470, center: 640, "center-right": 810, right: 980, "far-right": 1160,
+};
+
+export type Point = {x: number; y: number};
+
+/** A slot sits on the ground; a frame point is exactly where it says. */
+export function placePoint(place: PlaceSpec, ground: number): Point {
+  if (typeof place === "string") return {x: SLOT_X[place], y: ground};
+  return {x: place.x * STAGE.width, y: place.y * STAGE.height};
+}
+
+export type PlacedProp = {spec: PropSpec; x: number; base: number; scale: number; tilt: number; opacity: number};
+
+/**
+ * Puts props on the ground or on top of the prop they stand on, so nothing floats.
+ * A prop given a frame point is placed with its base there (things in the air, cliffs that start off-frame).
+ */
+export function placeProps(scene: SceneSpec, ground: number): Map<string, PlacedProp> {
+  const placed = new Map<string, PlacedProp>();
+  const visit = (prop: PropSpec, depth: number): PlacedProp => {
+    const done = placed.get(prop.id);
+    if (done) return done;
+    if (depth > scene.props.length) throw new Error(`props in scene ${scene.id} stand on each other in a loop`);
+    let {x, y: base} = placePoint(prop.at, ground);
+    if (prop.on) {
+      const under = visit(scene.props.find((p) => p.id === prop.on)!, depth + 1);
+      base = topOf(under);
+      if (typeof prop.at === "string" && prop.at === under.spec.at) x = under.x;
+    }
+    const result = {spec: prop, x, base, scale: prop.scale, tilt: 0, opacity: prop.hidden ? 0 : 1};
+    placed.set(prop.id, result);
+    return result;
+  };
+  scene.props.forEach((p) => visit(p, 0));
+  return placed;
+}
+
+export function topOf(prop: PlacedProp): number {
+  return prop.base - propShape(prop.spec.kind).height * prop.scale;
+}
+
+/** World position of a prop or one of its parts ("jar" or "jar.lid"). */
+export function propPoint(placed: PlacedProp, part?: string): Point {
+  const shape = propShape(placed.spec.kind);
+  const anchor = (part && shape.parts[part]) || {x: 0, y: -shape.height / 2};
+  const flip = placed.spec.facing === "left" ? -1 : 1;
+  return {x: placed.x + anchor.x * placed.scale * flip, y: placed.base + anchor.y * placed.scale};
+}

@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "pandora": {"rig": "woman", "outfit": "robe", "colour": "white", "hair": "long", "skin": "tan"}
+  },
+  "scenes": [
+    {
+      "id": "jar-waits",
+      "narration": "A sealed jar stood in Pandora's home. She had been told never to open it.",
+      "duration": 5.5,
+      "setting": {"id": "ancient-courtyard", "time": "dusk"},
+      "actors": [{"id": "pandora", "at": "far-left", "facing": "jar"}],
+      "props": [
+        {"id": "pedestal", "kind": "pedestal", "at": "center-right", "era": "ancient"},
+        {"id": "jar", "kind": "jar", "at": "center-right", "on": "pedestal", "era": "ancient"}
+      ],
+      "timeline": [
+        {"t": 0.6, "do": "look-at", "who": "pandora", "target": "jar"},
+        {"t": 1.2, "do": "emote", "who": "pandora", "emotion": "curious"},
+        {"t": 2.4, "do": "walk-to", "who": "pandora", "target": "jar"}
+      ],
+      "camera": [
+        {"t": 0, "shot": "establishing"},
+        {"t": 5.5, "shot": "wide", "on": "jar"}
+      ]
+    },
+    {
+      "id": "lid-lifts",
+      "narration": "One day, curiosity won. Pandora lifted the lid.",
+      "duration": 6,
+      "transition_in": "dissolve",
+      "setting": {"id": "ancient-courtyard", "time": "dusk"},
+      "actors": [{"id": "pandora", "at": "center", "facing": "jar", "emotion": "curious"}],
+      "props": [
+        {"id": "pedestal", "kind": "pedestal", "at": "center-right", "era": "ancient"},
+        {"id": "jar", "kind": "jar", "at": "center-right", "on": "pedestal", "era": "ancient"}
+      ],
+      "timeline": [
+        {"t": 0.8, "do": "reach", "who": "pandora", "target": "jar.lid", "duration": 0.9},
+        {"t": 2.0, "do": "open", "who": "jar.lid", "duration": 0.8},
+        {"t": 2.3, "do": "effect", "kind": "smoke", "from": "jar.lid", "amount": 60},
+        {"t": 2.5, "do": "emote", "who": "pandora", "emotion": "shock"},
+        {"t": 2.6, "do": "recoil", "who": "pandora"}
+      ],
+      "camera": [
+        {"t": 0, "shot": "medium", "on": "jar"},
+        {"t": 2.2, "shot": "close", "on": "jar.lid"},
+        {"t": 4.5, "shot": "wide", "on": "jar"}
+      ]
+    }
+  ]
+}

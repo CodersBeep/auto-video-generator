@@ -1,0 +1,77 @@
+import type {SceneSpec} from "../spec/schema";
+import {ease, lerp} from "./ease";
+import {STAGE, propPoint} from "./layout";
+import {PERSON_HEIGHT, type SceneState, actorCentre} from "./timeline";
+
+/** How much of the stage's width each shot size shows. */
+const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medium: 820, close: 540, insert: 400};
+
+export type Camera = {cx: number; cy: number; zoom: number};
+
+function frameOn(state: SceneState, on: string | undefined, shot: string): Camera {
+  const zoom = STAGE.width / VIEW_WIDTH[shot];
+  let cx = STAGE.width / 2;
+  let cy = STAGE.height / 2;
+  if (on && shot !== "establishing") {
+    const [name, part] = on.split(".");
+    const actor = state.actors.find((a) => a.id === name);
+    const prop = state.props.get(name);
+    if (actor) {
+      const centre = actorCentre(actor);
+      cx = centre.x;
+      cy = actor.pose === "fly" || shot === "wide" || shot === "medium" ? centre.y
+        : actor.y - PERSON_HEIGHT * 0.82 * actor.scale; // close shots frame the face
+    } else if (prop) {
+      const point = propPoint(prop, part);
+      cx = point.x;
+      cy = point.y;
+    }
+  }
+  // Keep the view inside the painted area of the setting.
+  const halfW = STAGE.width / zoom / 2;
+  const halfH = STAGE.height / zoom / 2;
+  cx = Math.min(STAGE.width - halfW, Math.max(halfW, cx));
+  cy = Math.min(STAGE.height - halfH, Math.max(halfH, cy));
+  return {cx, cy, zoom};
+}
+
+/**
+ * Camera at time t: frames each key's subject (following it as it moves) and eases into the next key,
+ * with a slow push and handheld drift so no frame is fully still.
+ */
+export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera {
+  const keys = [...scene.camera].sort((a, b) => a.t - b.t);
+  let i = 0;
+  while (i + 1 < keys.length && keys[i + 1].t <= t) i++;
+  const current = frameOn(state, keys[i].on, keys[i].shot);
+  let cam = current;
+  let shake = keys[i].shake;
+  const next = keys[i + 1];
+  if (next) {
+    // Move toward the next key over the gap before it, capped so changes in framing feel deliberate.
+    const span = Math.min(next.t - keys[i].t, 2.5);
+    const start = next.t - span;
+    if (t > start) {
+      const target = frameOn(state, next.on, next.shot);
+      const p = ease(next.ease, (t - start) / span);
+      cam = {cx: lerp(current.cx, target.cx, p), cy: lerp(current.cy, target.cy, p),
+        zoom: lerp(current.zoom, target.zoom, p)};
+      shake = lerp(shake, next.shake, p);
+    }
+  }
+  const push = 1 + 0.035 * Math.min(1, t / Math.max(scene.duration, 1));
+  const jolt = shake * 14;
+  return {
+    cx: cam.cx + 4 * Math.sin(t * 0.7) + jolt * Math.sin(t * 37) * Math.sin(t * 11),
+    cy: cam.cy + 3 * Math.sin(t * 0.53 + 1.3) + jolt * Math.sin(t * 29 + 1),
+    zoom: cam.zoom * push,
+  };
+}
+
+/** SVG transform for a layer at a given depth: 0 is the far sky, 1 moves with the actors. */
+export function layerTransform(cam: Camera, depth: number): string {
+  const zoom = 1 + (cam.zoom - 1) * (0.25 + 0.75 * depth);
+  const cx = STAGE.width / 2 + (cam.cx - STAGE.width / 2) * (0.2 + 0.8 * depth);
+  const cy = STAGE.height / 2 + (cam.cy - STAGE.height / 2) * (0.2 + 0.8 * depth);
+  return `translate(${STAGE.width / 2} ${STAGE.height / 2}) scale(${zoom}) translate(${-cx} ${-cy})`;
+}

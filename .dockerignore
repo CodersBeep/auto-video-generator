@@ -10,5 +10,9 @@
 !tools/
 !tools/stickman/
 !tools/stickman/**
+!tools/animator/
+!tools/animator/**
+tools/animator/node_modules/
+tools/animator/tests/output/
 **/.DS_Store
 **/__pycache__/

@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "pandora": {"rig": "woman", "outfit": "robe", "colour": "white", "hair": "long", "skin": "tan"},
+    "hermes": {"rig": "man", "colour": "jade", "accent": "honey", "skin": "brown", "attachments": ["wings"]}
+  },
+  "scenes": [
+    {
+      "id": "night-glow",
+      "duration": 4,
+      "setting": {"id": "ancient-courtyard", "time": "night"},
+      "actors": [{"id": "pandora", "at": "left", "facing": "jar", "emotion": "curious"}],
+      "props": [
+        {"id": "pedestal", "kind": "pedestal", "at": "center-right"},
+        {"id": "jar", "kind": "jar", "at": "center-right", "on": "pedestal", "state": {"lid": "open"}}
+      ],
+      "timeline": [
+        {"t": 0, "do": "effect", "kind": "glow", "from": "jar.lid", "amount": 60, "duration": 4},
+        {"t": 0.3, "do": "effect", "kind": "rays", "from": "jar.lid", "amount": 30, "duration": 3.5},
+        {"t": 1.2, "do": "effect", "kind": "sparks", "from": "jar.lid", "amount": 40, "duration": 0.3},
+        {"t": 1.2, "do": "shake", "who": "jar", "strength": 0.6},
+        {"t": 1.3, "do": "emote", "who": "pandora", "emotion": "fear"},
+        {"t": 1.3, "do": "shake", "who": "pandora", "strength": 0.4}
+      ],
+      "camera": [{"t": 0, "shot": "wide", "on": "jar", "shake": 0.3}]
+    },
+    {
+      "id": "storm-sea",
+      "duration": 4,
+      "transition_in": "whip",
+      "setting": {"id": "sea", "time": "dusk", "weather": "rain"},
+      "actors": [{"id": "hermes", "pose": "fly", "at": {"x": 0.1, "y": 0.35}, "scale": 0.7}],
+      "timeline": [
+        {"t": 0, "do": "effect", "kind": "rain", "from": "center", "amount": 160, "duration": 4},
+        {"t": 0, "do": "move", "who": "hermes", "to": {"x": 0.9, "y": 0.3}, "path": "curve",
+         "via": [{"x": 0.35, "y": 0.2}, {"x": 0.6, "y": 0.45}], "duration": 4},
+        {"t": 0.5, "do": "effect", "kind": "bubbles", "from": {"x": 0.3, "y": 0.9}, "amount": 20, "duration": 3}
+      ],
+      "camera": [{"t": 0, "shot": "medium", "on": "hermes"}]
+    },
+    {
+      "id": "windy-walk",
+      "duration": 4,
+      "transition_in": "wipe",
+      "setting": {"id": "ancient-courtyard", "time": "day", "weather": "wind"},
+      "actors": [{"id": "pandora", "at": "far-left"}],
+      "props": [{"id": "jar", "kind": "jar", "at": "right"}],
+      "timeline": [
+        {"t": 0, "do": "effect", "kind": "leaves", "from": {"x": 0.05, "y": 0.2}, "amount": 30, "duration": 4},
+        {"t": 0.2, "do": "walk-to", "who": "pandora", "target": "jar"},
+        {"t": 2.6, "do": "effect", "kind": "dust", "from": "jar", "amount": 12},
+        {"t": 3.0, "do": "effect", "kind": "sparkle", "from": "jar.lid", "amount": 14},
+        {"t": 3.0, "do": "emote", "who": "pandora", "emotion": "happy"}
+      ],
+      "camera": [{"t": 0, "shot": "wide", "on": "pandora"}, {"t": 4, "shot": "medium", "on": "jar"}]
+    }
+  ]
+}

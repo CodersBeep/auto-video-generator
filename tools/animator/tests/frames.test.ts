@@ -1,0 +1,85 @@
+/**
+ * Renders key frames of the example episodes and compares them with saved references, so a change that
+ * breaks a scene shows up as a failing test. After an intended visual change, refresh the references with
+ *   UPDATE_REFERENCES=1 npm test
+ * and look at the new PNGs in tests/reference before committing them.
+ */
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {bundle} from "@remotion/bundler";
+import {renderStill, selectComposition} from "@remotion/renderer";
+import pixelmatch from "pixelmatch";
+import {PNG} from "pngjs";
+import {check} from "../src/spec/check";
+import {sceneFrames} from "../src/engine/Episode";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "..");
+const references = path.join(here, "reference");
+const output = path.join(here, "output");
+const UPDATE = process.env.UPDATE_REFERENCES === "1";
+const MAX_CHANGED = 0.002; // share of pixels allowed to differ (font hinting, anti-aliasing)
+
+const CASES = [
+  {episode: "pandora-jar", scene: "jar-waits", at: 1, name: "pandora-establishing"},
+  {episode: "pandora-jar", scene: "lid-lifts", at: 1.9, name: "pandora-reach"},
+  {episode: "pandora-jar", scene: "lid-lifts", at: 3.4, name: "pandora-smoke"},
+  {episode: "icarus-benchmark", scene: "launch", at: 3, name: "icarus-launch"},
+  {episode: "icarus-benchmark", scene: "melt", at: 3, name: "icarus-melt"},
+  {episode: "icarus-benchmark", scene: "fall", at: 4.79, name: "icarus-splash"},
+  {episode: "showcase", scene: "night-glow", at: 1.4, name: "showcase-night-light"},
+  {episode: "showcase", scene: "storm-sea", at: 2, name: "showcase-rain-flight"},
+  {episode: "showcase", scene: "windy-walk", at: 3.4, name: "showcase-dust-sparkle"},
+];
+
+test("example episodes pass the checker", () => {
+  for (const name of new Set(CASES.map((c) => c.episode))) {
+    const raw = JSON.parse(readFileSync(path.join(root, "examples", `${name}.json`), "utf-8"));
+    assert.deepEqual(check(raw).problems, []);
+  }
+});
+
+test("the checker names what it cannot draw", () => {
+  const raw = JSON.parse(readFileSync(path.join(root, "examples", "pandora-jar.json"), "utf-8"));
+  raw.scenes[0].props[1].kind = "spaceship";
+  raw.scenes[1].timeline.push({t: 99, do: "emote", who: "zeus", emotion: "angry"});
+  const {problems} = check(raw);
+  assert.ok(problems.some((p) => p.includes("zeus")), problems.join("\n"));
+});
+
+test("key frames match the references", {timeout: 300_000}, async () => {
+  mkdirSync(output, {recursive: true});
+  mkdirSync(references, {recursive: true});
+  const serveUrl = await bundle({entryPoint: path.join(root, "src/index.ts")});
+  const failures: string[] = [];
+  for (const c of CASES) {
+    const {episode} = check(JSON.parse(readFileSync(path.join(root, "examples", `${c.episode}.json`), "utf-8")));
+    const index = episode!.scenes.findIndex((s) => s.id === c.scene);
+    const frame = sceneFrames(episode!)[index].from + Math.round(c.at * episode!.fps);
+    const inputProps = {episode};
+    const composition = await selectComposition({serveUrl, id: "Episode", inputProps});
+    const actual = path.join(output, `${c.name}.png`);
+    await renderStill({serveUrl, composition, inputProps, frame, output: actual, scale: 0.5});
+    const expected = path.join(references, `${c.name}.png`);
+    if (UPDATE || !existsSync(expected)) {
+      writeFileSync(expected, readFileSync(actual));
+      continue;
+    }
+    const a = PNG.sync.read(readFileSync(actual));
+    const b = PNG.sync.read(readFileSync(expected));
+    if (a.width !== b.width || a.height !== b.height) {
+      failures.push(`${c.name}: size changed`);
+      continue;
+    }
+    const diff = new PNG({width: a.width, height: a.height});
+    const changed = pixelmatch(a.data, b.data, diff.data, a.width, a.height, {threshold: 0.1});
+    if (changed / (a.width * a.height) > MAX_CHANGED) {
+      writeFileSync(path.join(output, `${c.name}.diff.png`), PNG.sync.write(diff));
+      failures.push(`${c.name}: ${changed} pixels changed (see tests/output/${c.name}.diff.png)`);
+    }
+  }
+  assert.deepEqual(failures, []);
+});

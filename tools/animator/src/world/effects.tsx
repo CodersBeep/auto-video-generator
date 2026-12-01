@@ -1,0 +1,150 @@
+import React from "react";
+import {random} from "remotion";
+import type {EffectState} from "../engine/timeline";
+import {Feather} from "../rigs/Wings";
+import {type Palette} from "./palette";
+
+type Particle = {i: number; age: number; life: number; x: number; y: number; seed: string; r: (k: string) => number};
+type Kind = {
+  /** Seconds each particle lives. */
+  life: number;
+  draw: (q: Particle, p: Palette, colour?: string) => React.ReactNode;
+};
+
+const fade = (life: number, inTime = 0.12) => Math.min(1, life / inTime) * (1 - life);
+
+/** Particle effects. Particles are born evenly over the effect's duration and keep their birth position. */
+const KINDS: Record<string, Kind> = {
+  smoke: {life: 3.2, draw: ({i, life, x, y, r}, p, colour) => {
+    const side = r("side") - 0.5;
+    const sway = Math.sin(life * 5 + r("ph") * 6) * 18 * life;
+    return <circle key={i} cx={x + side * 40 + side * 220 * life + sway} cy={y - 10 - 330 * life * (0.6 + 0.6 * r("v"))}
+      r={12 + 46 * life * (0.6 + r("r"))} fill={colour ?? "#2e2536"} opacity={0.55 * fade(life, 0.16)} />;
+  }},
+  sparkle: {life: 1.4, draw: ({i, life, x, y, r}, p, colour) => {
+    const px = x + (r("x") - 0.5) * 160 * life, py = y - 160 * life * r("v");
+    const s = 7 * (1 - life);
+    return <path key={i} fill={colour ?? p.bone} opacity={1 - life}
+      d={`M${px} ${py - s * 2} L${px + s / 2} ${py} L${px} ${py + s * 2} L${px - s / 2} ${py} Z`} />;
+  }},
+  dust: {life: 1.6, draw: ({i, life, x, y, r}, p, colour) => (
+    <circle key={i} cx={x + (r("x") - 0.5) * 200 * Math.sqrt(life)} cy={y - 50 * life * r("v")} r={6 + 22 * life}
+      fill={colour ?? p.stone} opacity={0.5 * fade(life)} />
+  )},
+  feathers: {life: 4.5, draw: ({i, life, age, x, y, r}, p, colour) => {
+    const fx = x + (r("x") - 0.5) * 40 - 60 * age + 22 * Math.sin(age * 2.2 + r("ph") * 6);
+    const fy = y + (r("y") - 0.5) * 30 + 95 * age + 12 * Math.sin(age * 3 + r("ph"));
+    return <g key={i} opacity={Math.min(1, 6 * (1 - life))}>
+      <Feather x={fx} y={fy} length={38 + 24 * r("l")} angle={1.6 + age * (1.5 + 2 * r("s")) + r("a") * 3}
+        colour={colour ?? p.bone} quill="#6e5246" />
+    </g>;
+  }},
+  drips: {life: 1.6, draw: ({i, life, age, x, y, r}, p, colour) => (
+    <ellipse key={i} cx={x + (r("x") - 0.5) * 50 - 20 * age} cy={y + 10 + 380 * age * age} rx={3} ry={4 + 3 * life}
+      fill={colour ?? p.honey} opacity={fade(life, 0.05)} />
+  )},
+  splash: {life: 1.3, draw: ({i, life, age, x, y, r}, p, colour) => {
+    if (i === 0) {
+      return <ellipse key={i} cx={x} cy={y} rx={120 * Math.sqrt(life)} ry={13 * Math.sqrt(life)} fill="none"
+        stroke={colour ?? "#f2e5c0"} strokeWidth={4} opacity={0.86 * (1 - life)} />;
+    }
+    const angle = Math.PI * (0.15 + 0.7 * r("a"));
+    const speed = 160 + 160 * r("v");
+    return <circle key={i} cx={x - Math.cos(angle) * speed * age} cy={y - Math.sin(angle) * speed * age + 420 * age * age}
+      r={3 + 3 * r("r")} fill={colour ?? "#f2e5c0"} opacity={y - Math.sin(angle) * speed * age + 420 * age * age > y + 4 ? 0 : 1 - life} />;
+  }},
+  leaves: {life: 6, draw: ({i, life, age, x, y, r}, p, colour) => {
+    const lx = x + (r("x") - 0.5) * 300 + 120 * age + 40 * Math.sin(age * 1.7 + r("ph") * 6);
+    const ly = y + (r("y") - 0.5) * 120 + 60 * age;
+    const fill = colour ?? (r("c") > 0.5 ? p.honey : p.jade);
+    return <path key={i} transform={`translate(${lx} ${ly}) rotate(${age * 140 * (r("s") - 0.5) + r("a") * 360})`}
+      d="M0 -9 Q9 0 0 9 Q-9 0 0 -9 Z" fill={fill} opacity={Math.min(1, 5 * (1 - life))} />;
+  }},
+  sparks: {life: 0.9, draw: ({i, life, age, x, y, r}, p, colour) => {
+    const angle = Math.PI * 2 * r("a");
+    const speed = 260 + 260 * r("v");
+    const sx = x + Math.cos(angle) * speed * age, sy = y + Math.sin(angle) * speed * age + 300 * age * age;
+    return <path key={i} d={`M${sx} ${sy} L${sx - Math.cos(angle) * 14} ${sy - Math.sin(angle) * 14}`}
+      stroke={colour ?? (r("c") > 0.4 ? p.honey : p.bone)} strokeWidth={3} strokeLinecap="round" opacity={1 - life} />;
+  }},
+  bubbles: {life: 2.6, draw: ({i, life, age, x, y, r}, p, colour) => (
+    <circle key={i} cx={x + (r("x") - 0.5) * 60 + 10 * Math.sin(age * 5 + r("ph") * 6)} cy={y - 160 * age}
+      r={4 + 7 * r("r")} fill="none" stroke={colour ?? p.bone} strokeWidth={2} opacity={0.8 * fade(life)} />
+  )},
+};
+
+/** Effects that are one shape for their whole duration rather than particles. */
+function Continuous({effect, t, p}: {effect: EffectState; t: number; p: Palette}) {
+  const age = t - effect.start;
+  const life = age / effect.duration;
+  if (age < 0 || life > 1) return null;
+  const {x, y} = effect.originAt(t);
+  const envelope = Math.min(1, age / 0.4, (effect.duration - age) / 0.5);
+  const colour = effect.colour ?? "#ffd58c";
+  if (effect.kind === "glow") {
+    const radius = 40 + effect.amount * 2;
+    const id = `glow-${effect.start}-${Math.round(x)}`;
+    return (
+      <g opacity={envelope * (0.85 + 0.15 * Math.sin(age * 6))}>
+        <defs>
+          <radialGradient id={id}>
+            <stop offset="0" stopColor={colour} stopOpacity={0.8} />
+            <stop offset="1" stopColor={colour} stopOpacity={0} />
+          </radialGradient>
+        </defs>
+        <circle cx={x} cy={y} r={radius} fill={`url(#${id})`} />
+      </g>
+    );
+  }
+  if (effect.kind === "rays") {
+    const count = Math.max(5, Math.min(16, Math.round(effect.amount / 3)));
+    return (
+      <g opacity={0.22 * envelope}>
+        {Array.from({length: count}, (_, i) => {
+          const a = (i / count) * Math.PI * 2 + age * 0.06;
+          const w = 0.07 + 0.04 * Math.sin(i * 3.1);
+          const far = 1400;
+          return <path key={i} fill={colour} d={`M${x} ${y} L${x + Math.cos(a - w) * far} ${y + Math.sin(a - w) * far}
+            L${x + Math.cos(a + w) * far} ${y + Math.sin(a + w) * far} Z`} />;
+        })}
+      </g>
+    );
+  }
+  // Rain covers the whole frame whatever its origin.
+  return (
+    <g opacity={0.55 * envelope}>
+      {Array.from({length: effect.amount}, (_, i) => {
+        const fall = 900;
+        const rx = (random(`rain-x-${i}`) * 1700 - 200 + age * 120) % 1700 - 200;
+        const ry = ((random(`rain-y-${i}`) * 900 + age * fall) % 900) - 100;
+        return <path key={i} d={`M${rx} ${ry} L${rx - 6} ${ry + 26}`} stroke={effect.colour ?? "#c9d6dc"}
+          strokeWidth={2} strokeLinecap="round" />;
+      })}
+    </g>
+  );
+}
+
+export function Effect({effect, t, p}: {effect: EffectState; t: number; p: Palette}) {
+  const kind = KINDS[effect.kind];
+  if (!kind) return <Continuous effect={effect} t={t} p={p} />;
+  const age = t - effect.start;
+  if (age < 0) return null;
+  return (
+    <g>
+      {Array.from({length: effect.amount}, (_, i) => {
+        // Splashes burst at once; other effects are born evenly over their duration.
+        const born = effect.kind === "splash" ? 0 : (i / effect.amount) * effect.duration;
+        const particleAge = age - born;
+        const life = particleAge / kind.life;
+        if (life < 0 || life > 1) return null;
+        const seed = `${effect.kind}-${effect.start}-${i}`;
+        const origin = effect.originAt(effect.start + born);
+        return kind.draw({i, age: particleAge, life, x: origin.x, y: origin.y, seed,
+          r: (k) => random(`${seed}-${k}`)}, p, effect.colour);
+      })}
+    </g>
+  );
+}
+
+/** Effects that give off light: drawn after time-of-day shading so they stay bright at night. */
+export const LIGHT_EFFECTS = new Set(["rays", "glow", "sparks", "sparkle"]);

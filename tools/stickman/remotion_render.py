@@ -1,0 +1,130 @@
+"""Render a staged episode.json with the Remotion engine in tools/animator.
+
+The animator draws the silent picture. This module narrates each scene, fits scene lengths to the voice,
+adds word-timed captions, and mixes voice, music and loudness with FFmpeg, as the Java2D path does.
+"""
+
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import subprocess
+
+ANIMATOR = Path(os.environ.get("ANIMATOR_DIR", Path(__file__).resolve().parents[1] / "animator"))
+TAIL = 0.45  # seconds of picture after the last word of each scene
+
+
+def animator(*args, capture=False):
+    tsx = ANIMATOR / "node_modules" / ".bin" / "tsx"
+    if not tsx.exists():
+        raise ValueError(f"The Remotion engine is not installed. Run npm ci in {ANIMATOR}")
+    return subprocess.run([str(tsx), "render.ts", *map(str, args)], cwd=ANIMATOR, check=not capture,
+                          capture_output=capture, text=True)
+
+
+def problems(path):
+    """Problems the animator finds in an episode file; empty when it can draw all of it."""
+    result = animator("check", path, capture=True)
+    try:
+        return json.loads(result.stdout or result.stderr)["problems"]
+    except (json.JSONDecodeError, KeyError):
+        raise RuntimeError(f"The animator could not check {path}: {result.stderr.strip()}") from None
+
+
+def captions(timeline):
+    rows = []
+    for row in timeline.read_text(encoding="utf-8").splitlines():
+        start, end, *lines = row.split("\t")
+        rows.append({"start": float(start), "end": float(end), "lines": lines[:2]})
+    return rows
+
+
+def render_episode(source, work, output, args):
+    from preview import caption_timeline  # imported here: preview imports this module lazily
+
+    episode = json.loads(Path(source).read_text(encoding="utf-8"))
+    found = problems(source)
+    if found:
+        raise ValueError("The animator cannot draw this episode:\n  " + "\n  ".join(found))
+    scenes = episode["scenes"]
+
+    def narrate(index):
+        text = scenes[index].get("narration", "").strip()
+        if not text:
+            return None
+        voice = work / f"voice-{index}.mp3"
+        subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
+        subprocess.run([args.edge_tts, "--voice", "en-US-AvaMultilingualNeural", "--rate=-4%",
+                        "--text", text, "--write-media", str(voice), *subtitles], check=True)
+        if args.subtitles:
+            caption_timeline(voice.with_suffix(".srt"), voice.with_suffix(".tsv"), text)
+        return voice
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        voices = list(pool.map(narrate, range(len(scenes))))
+
+    for scene, voice in zip(scenes, voices):
+        if voice is None:
+            continue
+        spoken = float(subprocess.check_output(
+            [args.ffprobe, "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=nw=1:nk=1", str(voice)], text=True))
+        # The planned length is a minimum: the scene never cuts off its own narration.
+        scene["duration"] = round(max(scene["duration"], spoken + TAIL), 3)
+        if args.subtitles:
+            scene["captions"] = captions(voice.with_suffix(".tsv"))
+    staged = work / "episode.json"
+    staged.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
+
+    picture = work / "picture.mp4"
+    animator("video", staged, picture)
+
+    fps = episode.get("fps", 24)
+    segments, elapsed = [], 0.0
+    for index, (scene, voice) in enumerate(zip(scenes, voices)):
+        start = round(elapsed * fps)
+        elapsed += scene["duration"]
+        length = (round(elapsed * fps) - start) / fps
+        segment = work / f"audio-{index}.wav"
+        # The same plucked arpeggio bed as the Java2D path, kept in musical time across cuts.
+        root = (146.83, 174.61, 130.81)[min(2, 3 * index // len(scenes))]
+        clock = f"(t+{start / fps:.6f})"
+        notes = "+".join(f"sin(2*PI*{root * ratio:.4f}*{clock})*exp(-3*mod({clock}+{phase},1.6))"
+                         for ratio, phase in ((1, 0), (1.5, .8), (2.5, .4)))
+        fade_in = 1 if index == 0 else .12
+        fade_out = 1 if index == len(scenes) - 1 else .12
+        bed = (f"aevalsrc='0.014*({notes})':s=48000:d={length},"
+               f"afade=t=in:d={fade_in},afade=t=out:st={max(0, length - fade_out)}:d={fade_out}")
+        if voice:
+            inputs = ["-i", str(voice), "-f", "lavfi", "-i", bed]
+            mixing = ("[0:a]aresample=48000,apad[voice];[voice]asplit[v][key];"
+                      "[1:a][key]sidechaincompress=threshold=0.018:ratio=5:attack=20:release=280[ducked];"
+                      "[v][ducked]amix=inputs=2:normalize=0[out]")
+        else:
+            inputs = ["-f", "lavfi", "-i", bed]
+            mixing = "[0:a]anull[out]"
+        subprocess.run([args.ffmpeg, "-v", "error", "-y", *inputs, "-filter_complex", mixing, "-map", "[out]",
+                        "-t", f"{length:.6f}", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(segment)],
+                       check=True)
+        segments.append(segment)
+        print(f"Mixed audio for scene {scene['id']}: {length:.2f}s", flush=True)
+
+    manifest = work / "audio.txt"
+    manifest.write_text("".join(f"file '{segment.name}'\n" for segment in segments))
+    sound = work / "sound.wav"
+    subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "concat", "-i", str(manifest), "-c", "copy", str(sound)],
+                   check=True)
+
+    target = "loudnorm=I=-14:TP=-1.7:LRA=7"
+    analysis = subprocess.run([args.ffmpeg, "-nostats", "-i", str(sound), "-af", target + ":print_format=json",
+                               "-f", "null", "-"], capture_output=True, text=True, check=True)
+    levels, _ = json.JSONDecoder().raw_decode(analysis.stderr[analysis.stderr.rindex("{"):])
+    normalization = (f"{target}:measured_I={levels['input_i']}:measured_TP={levels['input_tp']}"
+                     f":measured_LRA={levels['input_lra']}:measured_thresh={levels['input_thresh']}"
+                     f":offset={levels['target_offset']}:linear=true")
+    rendered = work / "preview.mp4"
+    subprocess.run([args.ffmpeg, "-v", "error", "-y", "-i", str(picture), "-i", str(sound),
+                    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", normalization,
+                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest",
+                    "-movflags", "+faststart", str(rendered)], check=True)
+    rendered.replace(output)

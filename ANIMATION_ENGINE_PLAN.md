@@ -1,0 +1,233 @@
+# Animation engine plan: Remotion
+
+Goal: every automatically generated episode looks as good as the hand-made Icarus episode
+(`tools/stickman/IcarusScene.java`), for any topic, with no human in the loop.
+
+Decided 2026-12-01: rendering moves from Java2D to [Remotion](https://remotion.dev/) (React, rendered
+server-side in headless Chrome). Python keeps writing the script, voice and plan. The Java app keeps calling
+the same entry point.
+
+## Why the current engine falls short
+
+- Scenes **place** things side by side; Icarus **stages** them. Characters act on objects, objects move
+  (feathers fall, wax drips), and the camera and depth layers sell the space.
+- The planner only picks from fixed menus (presenter, pose, prop, background, 4 tableau layouts), so it falls
+  back to "presenter next to a box" (see `tools/stickman/episodes/pandora/scenes.json`).
+- Emoji icons are mixed in with drawn characters, so a scene shows two art styles at once.
+- Nothing stops impossible staging: people standing on water, a cruise ship in a Greek myth.
+- No memory between scenes: a character's look and the state of the world are not carried over.
+- Every new visual means hand-written Java2D code.
+
+## Target architecture
+
+```
+Java app (IllustratedVideoPipeline)
+   └── tools/stickman/preview.py --topic … --shots …      (same contract as today)
+         1. topic → script                    (existing planner, ai_episode.py)
+         2. script → staged scenes            (NEW director pass → episode.json)
+         3. narration → voice + word timings  (existing edge-tts)
+         4. episode.json → video              (NEW: tools/animator, Remotion render)
+         5. vision check → re-stage weak scenes → re-render those scenes   (NEW)
+         6. audio mix + loudness              (existing ffmpeg, extended with sound effects)
+```
+
+New project: `tools/animator/` (TypeScript, Remotion).
+
+```
+tools/animator/
+  src/spec/        episode.json schema (zod): the only contract between Python and the renderer
+  src/engine/      timeline, camera, depth layers, paths, easing, transitions
+  src/rigs/        character rig, poses, actions, face, lip-sync, costumes
+  src/world/       settings, props (with moving parts), effects, particles
+  src/graphics/    infographics (timeline, bars, steps, compare, map, stat)
+  src/custom/      sandbox for AI-written scene components
+  assets/          CC0 SVG parts, sound effects, ambience
+  manifest.json    what the library can draw (generated); the planner reads it
+  render.ts        CLI: render episode.json → mp4, render a single frame → png
+```
+
+`preview.py` chooses the engine with `ILLUSTRATED_ENGINE=java|remotion`, so both run side by side until the
+cutover in phase 7.
+
+## The scene spec (episode.json)
+
+The AI describes **what happens**. The engine works out pixels, ground lines, scale and facing.
+
+```json
+{
+  "palette": "aegean-dusk",
+  "cast": {"pandora": {"rig": "woman", "outfit": "robe", "colour": "white", "hair": "long"}},
+  "scenes": [{
+    "id": "s3",
+    "narration": "One day, curiosity won. Pandora lifted the lid.",
+    "duration": 4.2,
+    "setting": {"id": "ancient-courtyard", "time": "dusk", "weather": "calm"},
+    "actors": [{"id": "pandora", "at": "left", "facing": "jar"}],
+    "props": [{"id": "jar", "kind": "jar", "era": "ancient", "at": "center", "on": "pedestal",
+               "state": {"lid": "closed"}}],
+    "timeline": [
+      {"t": 0.0, "do": "walk-to", "who": "pandora", "target": "jar"},
+      {"t": 1.4, "do": "reach",   "who": "pandora", "target": "jar.lid"},
+      {"t": 2.1, "do": "open",    "who": "jar.lid"},
+      {"t": 2.2, "do": "effect",  "kind": "smoke", "from": "jar", "amount": 40, "colour": "dark"},
+      {"t": 2.6, "do": "emote",   "who": "pandora", "emotion": "shock"}
+    ],
+    "camera": [{"t": 0, "shot": "medium", "on": "jar"}, {"t": 2.0, "push": "close", "ease": "inOut"}],
+    "transition_in": "dissolve",
+    "custom": null
+  }]
+}
+```
+
+`custom` is the escape hatch: a small React component the AI writes when the library cannot show something.
+It is checked (types, lint, banned APIs, render timeout) and drawn with the episode palette. Components that
+keep passing the vision check get promoted into the library by a developer.
+
+## Phases
+
+Each phase has a deliverable and a test that shows it is done. Phases 1–4 are the core work; after phase 4,
+generated myth and history episodes should be close to Icarus quality.
+
+### Phase 0: Foundations
+- Create `tools/animator` with Remotion, TypeScript, zod and a pinned Node version.
+- `render.ts` CLI: `render episode.json out.mp4` and `still episode.json scene-id time out.png`.
+- Python side: `preview.py` writes `episode.json`, calls the CLI, keeps its ffmpeg audio mix and loudness
+  normalisation. Add the `ILLUSTRATED_ENGINE` switch.
+- Dockerfile: add Node and Chrome headless shell; the Render.com service must have enough memory for Chrome.
+- Frame tests: render fixed stills and compare them with saved reference images, so later changes don't
+  silently break scenes.
+- Licence: Remotion is free for individuals and teams of up to 3. Check its LICENSE before the team grows.
+
+**Done when:** a hand-written one-scene `episode.json` renders through `preview.py` to an mp4 with voice,
+and the Docker image does the same.
+
+**Status (2026-12-01):** built. `tools/animator` renders `examples/pandora-jar.json` (two scenes: walk to
+the jar, lift the lid, smoke, recoil) through `preview.py --episode` with voice, captions, music and a
+dissolve; 11.6 s of video renders in about 12 s on a Mac. Frame tests and Python tests pass.
+Still open: building and running the Docker image (no Docker on the dev machine), and measuring render time
+and memory on the Render.com `starter` plan, which may be too small for Chrome.
+
+### Phase 1: Engine core
+- Timeline: actions with start time, duration and easing; actions can run in parallel or wait for others.
+- Depth layers (sky, far, mid, ground, foreground), each shifting at its own speed when the camera moves.
+- Camera: shot sizes (establishing, wide, medium, close, insert), push, pan, track, slight handheld drift,
+  framing on a named actor or prop.
+- Paths: arc, fall with gravity, drift, orbit, shake, bounce, follow a curve.
+- Effects v1: particle system (feathers, leaves, rain, sparks, smoke, dust, bubbles), glow, splash ring,
+  light rays, sparkle.
+- Transitions between scenes: cut, dissolve, match cut, whip pan, fade through colour.
+- Palette system: one palette per episode; every layer takes its colours from it.
+- Captions: word-timed from the edge-tts subtitles, as today.
+- **Benchmark:** rebuild Icarus `launch`, `melt` and `fall` as data, using temporary flyer art.
+
+**Done when:** the three Icarus shots built from data look as good as the Java2D originals side by side.
+
+**Status (2026-12-01):** built. `examples/icarus-benchmark.json` rebuilds `launch`, `melt` and `fall` as
+data and matches the Java2D originals side by side (same flyers, wings, sea, cliff, paths, shedding and
+splash). Also added: frame-point placement, flight pose, paths (line, arc, fall, drift, bounce, curve),
+spin, tilt, scale, shake, hide and show, wing shedding, 12 effects with emitters that follow moving things,
+camera following and shake, time-of-day shading with light effects drawn over it, draw-order rules, and
+cut, dissolve, fade-black, fade-white, whip and wipe transitions. `examples/showcase.json` exercises the rest.
+18 s of benchmark video renders in about 9 s on a Mac. Not done: match cuts (they need the director to plan
+matching shots, phase 4).
+
+### Phase 2: Characters
+- Rig: SVG body parts on a skeleton (head, torso, upper and lower arms and legs, hands), with inverse
+  kinematics so a hand can reach a named target.
+- Body types: about 6 (man, woman, child, elder, large, slim). Start from CC0 parts
+  ([Open Peeps](https://openpeeps.com), [Kenney](https://kenney.nl/assets/modular-characters)) and restyle
+  them to match Icarus.
+- Costumes: port `PersonArt.java` outfits, hair, headwear and skin tones, plus era sets (ancient, medieval,
+  modern, sci-fi).
+- Actions (about 25): idle, walk-to, run, reach, pick-up, give, hold, open, point-at, look-at, talk-to, sit,
+  kneel, fall, fly, climb, cower, celebrate, shrug, think, carry, push, throw, wave, sleep.
+- Face: blink, breathe, eyes follow the look-at target, emotions (neutral, happy, sad, angry, shock, fear,
+  curious, determined).
+- Lip-sync: mouth shapes from edge-tts word timings and voice loudness, for whichever character is speaking.
+- Smooth blending between poses instead of switching instantly.
+- Wings and other attachments as rig parts, so Icarus's flyers become normal characters.
+
+**Done when:** a hand-written Pandora scene (walk to jar, reach, open the lid, recoil) looks like an animated
+short, not a puppet.
+
+### Phase 3: World library
+- Settings: about 15 at the Icarus standard, each with 4–5 depth layers, time of day (dawn, day, dusk, night),
+  weather, and ambient motion (clouds, water, birds, dust, crowds). Start with the ones topics use most:
+  ancient temple, sea, sky, forest, desert, city, village, mountains, space, lab, workshop, home interior,
+  market, palace, battlefield.
+- Props: about 40, made of parts that move (jar lid, door, book pages, chest, sail, sword, scroll, lamp
+  flame), with era variants (ship: ancient, sailing, modern).
+- Placement rules: things stand on the ground or on another object; people cannot stand on water unless they
+  are in a boat; sizes follow a scale chart (a ship is bigger than a person).
+- Icons: the emoji library stays for infographics only; in story scenes, recolour icons to the palette and
+  remove outlines as a fallback when no prop fits.
+- Generate `manifest.json` from the code: every setting, prop, part, action, effect and rig, with a
+  one-line description. It replaces `StickmanFrames --capabilities` and is the menu the planner reads.
+- Port the infographics (`InfographicScene.java`) to `src/graphics`, with animated transitions.
+
+**Done when:** 10 hand-written scenes on different topics (myth, history, science, travel) all draw with no
+missing assets and no impossible staging.
+
+### Phase 4: Director (the AI stages the scenes)
+- Two passes: the existing script planner writes narration; a new director call turns each line into a scene
+  from `manifest.json`, with a few example scenes in the prompt.
+- Staging rules in code, not only in the prompt: what the line names must appear on screen; vary shot sizes
+  (no three identical shots in a row); every scene has motion; story formats use the story's own characters,
+  not presenters; no plain backdrop in story formats.
+- Continuity record across the episode: cast looks, world state (the jar stays open), location and light.
+- Validator plus repair loop, building on `ai_episode.py`'s current repair code.
+- Escape hatch: the director may write a `custom` component; it runs in the sandbox from the scene spec
+  section.
+- Presenter and explainer formats (`top-list`, `myth-fact`, `how-to`, `explainer`) move to the new engine
+  too, with presenters as normal rigs.
+
+**Done when:** `preview.py --topic "Pandora's box"` and five other varied topics produce episodes with no
+hand edits that a viewer would call animated stories, not slideshows.
+
+### Phase 5: Vision check
+- After rendering, take 3 stills per scene and ask a vision model to score them: does it show the line, is
+  anything floating, overlapping or cut off, does the style match, is it readable on a phone.
+- Low-scoring scenes go back to the director with the critique, are re-staged and re-rendered
+  (up to 2 rounds, then keep the best version).
+- New settings `VISION_ENDPOINT`, `VISION_MODEL` and `VISION_API_KEY`, in case the script model cannot read
+  images.
+- Log the scores for each episode, so quality can be tracked over time.
+
+**Done when:** the check catches deliberately broken scenes in a test set, and average scores rise on real
+episodes.
+
+### Phase 6: Sound and editing polish
+- Sound effects tied to actions and effects (footsteps, lid creak, whoosh, splash, thunder) from a CC0 library.
+- Ambience for each setting (sea, wind, forest, city).
+- Music: keep the generated bed or add a small licensed or CC0 library, ducked under the voice as today.
+- Captions: hook-style animated captions with a choice of styles.
+- Intro sting and end card; thumbnail made from the highest-scoring frame plus the existing headline.
+- Pacing: hold on key moments, and cut on actions instead of only at sentence ends.
+
+**Done when:** an episode needs no manual editing before upload.
+
+### Phase 7: Cutover
+- `ILLUSTRATED_ENGINE=remotion` becomes the default; the Java app needs no change.
+- Speed: render scenes in parallel; set a time budget for each episode and measure it on the Render.com plan.
+- Remove the Java2D drawing classes and their tests once nothing uses them; keep `IcarusScene.java` until
+  its data version is accepted.
+- Update `tools/stickman/packs/README.md` and the planner docs.
+
+**Done when:** a week of automatic episodes renders on the server with the new engine and no failures.
+
+## Risks
+
+- **Render speed and memory:** Chrome is heavier than Java2D. Mitigation: parallel scene rendering,
+  measured in phase 0 on the real server plan.
+- **Library coverage:** topics will ask for things that are not there. Mitigation: placement fallback, the
+  custom-component escape hatch, and a log of missing assets that tells us what to add next.
+- **Art quality:** the engine is only as good as the art. Rigs and settings need real design time in phases 2
+  and 3; this is where Icarus-level quality comes from.
+- **Model cost:** a director pass and vision checks add calls for each episode. Mitigation: re-check only
+  low-scoring scenes, and use stills instead of video.
+- **Licence:** Remotion's terms change above 3 people; review before the team grows.
+
+## First step
+
+Phase 0 and the one-scene proof: Pandora opens the jar, rendered from a hand-written `episode.json` through
+`preview.py`, with voice and captions.
