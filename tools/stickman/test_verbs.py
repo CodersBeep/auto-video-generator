@@ -112,5 +112,38 @@ class LineCastAndBodyTests(unittest.TestCase):
         self.assertEqual("kneel", verbs.act_line(kneel, "Orpheus kneels beside her.", {}, CATALOG))
 
 
+class MoreVerbTests(unittest.TestCase):
+    def test_lines_from_the_batch_find_their_verb(self):
+        for line, action in (("Pandora throws back the lid, and a swarm bursts out.", "open"),
+                             ("Pandora rips the lid open.", "open"),
+                             ("Kubera pours out his gold coins onto the floor.", "drop"),
+                             ("Thor tears off the veil and seizes Mjolnir.", "pick-up"),
+                             ("Savitri follows at a distance.", "move"),
+                             ("Orpheus falls to his knees beside her.", "kneel"),
+                             ("Bhima strikes the demon.", "strike")):
+            found = verbs.find_verb(line)
+            self.assertEqual(action, found and found[0], line)
+
+    def test_the_doer_is_who_the_verbs_clause_names(self):
+        s = scene([], actors=[{"id": "eurydice", "at": "center"}, {"id": "orpheus", "at": "far-right"}])
+        self.assertEqual("kneel", verbs.act_line(s, "Eurydice dies in the grass, and Orpheus falls to his knees "
+                                                    "beside her.", {}, CATALOG))
+        kneel = next(a for a in s["timeline"] if a["do"] == "kneel")
+        self.assertEqual("orpheus", kneel["who"])
+        self.assertLess(abs(s["actors"][1]["at"]["x"] - 0.5), 0.15, "he kneels beside her, not across the frame")
+
+    def test_following_walks_after_the_person_named(self):
+        s = scene([], actors=[{"id": "yama", "at": "left"}, {"id": "savitri", "at": "right"}])
+        verbs.act_line(s, "Yama carries the soul south, and Savitri follows at a distance.", {}, CATALOG)
+        walk = next(a for a in s["timeline"] if a["do"] == "walk-to")
+        self.assertEqual(("savitri", "yama"), (walk["who"], walk["target"]))
+
+    def test_a_strike_turns_to_its_target_and_the_target_reels(self):
+        s = scene([], actors=[{"id": "bhima", "at": "left"}, {"id": "demon", "at": "right"}])
+        self.assertEqual("strike", verbs.act_line(s, "Bhima strikes the demon down.", {}, CATALOG))
+        self.assertEqual("demon", s["actors"][0]["facing"])
+        self.assertTrue(any(a["do"] == "stagger" and a["who"] == "demon" for a in s["timeline"]))
+
+
 if __name__ == "__main__":
     unittest.main()
