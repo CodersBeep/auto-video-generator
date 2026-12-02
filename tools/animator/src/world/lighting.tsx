@@ -101,13 +101,16 @@ export function Foreground({id, cam, depth = 1.5, blur = 3, dim = 0.55, children
   depth?: number; blur?: number; dim?: number; children: (a: {at: (sx: number, sy: number) => string; k: number}) => React.ReactNode}) {
   const a = anchor(cam, depth);
   const at = (sx: number, sy: number) => `translate(${a.x(sx)} ${a.y(sy)}) scale(${a.k})`;
+  const slope = dim ** (1 / 2.2);
   return (
     <g transform={layerTransform(cam, depth)}>
       <defs>
-        <filter id={id} x="-20%" y="-20%" width="140%" height="140%">
+        {/* sRGB, not the default linearRGB: linear filtering adds a full-frame colour conversion each way and was
+            about a quarter of the render time. `dim` is a light-space factor, so convert it to the sRGB equivalent. */}
+        <filter id={id} x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
           <feGaussianBlur stdDeviation={blur} />
-          <feComponentTransfer><feFuncR type="linear" slope={dim} /><feFuncG type="linear" slope={dim} />
-            <feFuncB type="linear" slope={dim} /></feComponentTransfer>
+          <feComponentTransfer><feFuncR type="linear" slope={slope} /><feFuncG type="linear" slope={slope} />
+            <feFuncB type="linear" slope={slope} /></feComponentTransfer>
         </filter>
       </defs>
       <g filter={`url(#${id})`}>{children({at, k: a.k})}</g>
