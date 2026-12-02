@@ -70,6 +70,20 @@ const KINDS: Record<string, Kind> = {
     return <path key={i} d={`M${sx} ${sy} L${sx - Math.cos(angle) * 14} ${sy - Math.sin(angle) * 14}`}
       stroke={colour ?? (r("c") > 0.4 ? p.honey : p.bone)} strokeWidth={3} strokeLinecap="round" opacity={1 - life} />;
   }},
+  embers: {life: 2.1, draw: ({i, life, age, x, y, r}, p, colour) => {
+    const drift = Math.sin(age * 4 + r("phase") * 7) * (10 + life * 23);
+    return <circle key={i} cx={x + drift + (r("x") - 0.5) * 40} cy={y - age * (36 + r("speed") * 61)}
+      r={2 + r("size") * 2 * (1 - life)} fill={colour ?? (i % 2 ? p.honey : p.cloth.orange)}
+      opacity={1 - life} />;
+  }},
+  "stone-chips": {life: 0.7, draw: ({i, life, age, x, y, r}, p, colour) => {
+    const px = x + age * (r("x") - 0.5) * 350;
+    const py = y - age * (100 + r("y") * 185) + age * age * 220;
+    const size = 3 + r("size") * 9;
+    return <path key={i} transform={`translate(${px} ${py}) rotate(${age * (r("spin") - 0.5) * 520})`}
+      d={`M${-size} 1 L1 ${-size} L${size} -2 L${size * 0.3} ${size * 0.6} Z`}
+      fill={colour ?? (i % 3 ? p.stone : p.clay)} opacity={1 - life} />;
+  }},
   bubbles: {life: 2.6, draw: ({i, life, age, x, y, r}, p, colour) => (
     <circle key={i} cx={x + (r("x") - 0.5) * 60 + 10 * Math.sin(age * 5 + r("ph") * 6)} cy={y - 160 * age}
       r={4 + 7 * r("r")} fill="none" stroke={colour ?? p.bone} strokeWidth={2} opacity={0.8 * fade(life)} />

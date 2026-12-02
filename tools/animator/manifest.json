@@ -417,6 +417,22 @@
         "modern"
       ],
       "water": false
+    },
+    "castle-ward": {
+      "description": "Open castle courtyard with a distant fortified wall and unobstructed paving. Add gatehouses, towers, stairs or braziers as movable props.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "castle-moat": {
+      "description": "Castle approach with a water-filled moat dividing two solid banks. Put a drawbridge hinge at x=0.45, y=0.86 at scale 1.35 and keep actors on the banks until its deck is lowered.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
     }
   },
   "props": {
@@ -1257,6 +1273,105 @@
       ],
       "floats": false
     },
+    "castle-wall": {
+      "description": "Modular castle curtain wall with a walkable top. Place several side by side behind the actors.",
+      "parts": [
+        "top"
+      ],
+      "height": 143,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "watchtower": {
+      "description": "Tall castle watchtower with arrow slits and a flat lookout for actors or flags placed on it.",
+      "parts": [
+        "top"
+      ],
+      "height": 280,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "gatehouse": {
+      "description": "Fortified gatehouse with an animated iron portcullis. Open gate to lift the bars; close gate to lower them. Threshold is at its base.",
+      "parts": [
+        "gate",
+        "threshold",
+        "top"
+      ],
+      "height": 242,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "drawbridge": {
+      "description": "Wooden castle drawbridge seen in side view. Open deck to lower it toward the right; close deck to raise it. Base is at the hinge.",
+      "parts": [
+        "deck",
+        "hinge"
+      ],
+      "height": 12,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "castle-stairs": {
+      "description": "Stone castle stair with a broad upper landing at its centre. Face left to mirror the stairs. Actors can climb to the landing.",
+      "parts": [
+        "landing"
+      ],
+      "height": 118,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "siege-ladder": {
+      "description": "Tall wooden siege ladder with open rungs. Place against a wall; the top rung is a climb target.",
+      "parts": [
+        "top"
+      ],
+      "height": 204,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "castle-banner": {
+      "description": "Watchtower or hall banner with wind-animated swallowtail cloth. Set it on a tower or on the ground as a standard.",
+      "parts": [
+        "pole"
+      ],
+      "height": 137,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "brazier": {
+      "description": "Freestanding iron bowl on legs. Open fire to light it with animated flames, glow and embers; close fire to extinguish it.",
+      "parts": [
+        "fire"
+      ],
+      "height": 69,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
     "icon": {
       "description": "an icon from the library, for any thing no prop covers (name it in icon)",
       "parts": [],
@@ -1396,7 +1511,9 @@
     "rain",
     "leaves",
     "sparks",
-    "bubbles"
+    "bubbles",
+    "embers",
+    "stone-chips"
   ],
   "paths": [
     "line",

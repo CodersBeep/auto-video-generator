@@ -77,7 +77,7 @@ const DEFAULT_DURATION: Record<string, number> = {
 };
 const EFFECT_DURATION: Record<string, number> = {
   smoke: 1.8, sparkle: 0.6, dust: 0.8, feathers: 2, drips: 1.6, splash: 0.15, glow: 1.5, rays: 4, rain: 60,
-  leaves: 6, sparks: 0.25, bubbles: 3,
+  leaves: 6, sparks: 0.25, bubbles: 3, embers: 2, "stone-chips": 0.25,
 };
 const FLIGHT = 0.9; // seconds a thrown prop is in the air
 

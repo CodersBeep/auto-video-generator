@@ -426,6 +426,10 @@ def stage_prompt(catalog, era, cast):
         "- A raven rig can fly without attachments: set pose to fly and use tilt nose-down for a dive. "
         "To escape a smoke-hole-lodge, fly up through x=0.5, y=0.25; use holding to carry a prop in its claws. "
         "Use open on the sun box prop id with .lid when the story releases the light.\n"
+        "- Castle mechanics use open/close on the prop id and part: gatehouse .gate raises/lowers the portcullis, "
+        "drawbridge .deck lowers/raises the bridge, brazier .fire lights/extinguishes it. Set an already-open "
+        "part in prop.state with value open; time dust or stone-chips at the impact, embers at the fire. "
+        "Use a negative z to keep walls behind actors and facing left to mirror a bridge or stairs.\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
         "cut otherwise.\n"
@@ -561,6 +565,10 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             prop["scale"] = min(4, max(0.2, float(item["scale"])))
         if item.get("era") in ERAS:
             prop["era"] = item["era"]
+        if item.get("facing") in ("left", "right"):
+            prop["facing"] = item["facing"]
+        if type(item.get("z")) is int:
+            prop["z"] = min(5, max(-5, item["z"]))
         if isinstance(item.get("state"), dict):
             prop["state"] = {str(k): "open" if v == "open" else "closed" for k, v in item["state"].items()}
         if ident(item.get("on")):
@@ -591,6 +599,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                 actor[field] = ident(item[field])
         if isinstance(item.get("scale"), (int, float)):
             actor["scale"] = min(3, max(0.3, float(item["scale"])))
+        if type(item.get("z")) is int:
+            actor["z"] = min(5, max(-5, item["z"]))
         actors.append(actor)
     actor_ids = {a["id"] for a in actors}
     for actor in actors:
