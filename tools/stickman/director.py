@@ -455,8 +455,12 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "You plan the pictures of an animated story video. For each narration line, choose where it happens and "
         "describe the one picture a viewer should see while it is spoken, then pick the pattern that stages it. "
         "Return JSON {\"lines\": [{\"id\", \"place\", \"time\", \"picture\", \"pattern\", \"who\", \"object\", "
-        "\"mood\", \"verb\", \"looks\", \"holds\"}]} with every line, in order; include looks and holds only on lines where "
-        "they change.\n"
+        "\"mood\", \"verb\", \"sign\", \"looks\", \"holds\"}]} with every line, in order; include looks and holds only on lines "
+        "where they change.\n"
+        "- sign (optional): 1-4 UPPERCASE words written in the picture, on a banner, tablet, scroll or glowing "
+        "inscription, the way a YouTube explainer shows the key fact on a sign: a rule or warning (\"NEVER OPEN IT\"), "
+        "a number (\"3 WISHES\", \"100 YEARS\"), a name or a place. Only when those words make the line clearer, on "
+        "about one line in three or four; never a sentence, never the narration repeated.\n"
         "- place: one of the settings below, the best fit for where the story is. The place stays continuous, but "
         "the picture must keep changing: never more than " + str(MAX_RUN) + " lines in a row in the same place, room "
         "and site. When the story stays somewhere, move through its parts: the rooms of a building, or for an open "
@@ -555,8 +559,10 @@ def plan_world(settings, topic, rows, cast, era, catalog):
             entry.setdefault("setting", "plain")  # the line's own place; the kit adds the well or root to it
         elif patterns.is_pattern(item):
             # The line's staging, chosen with the whole story in view; code choreographs it without a staging call.
-            entry["beat"] = {k: item[k] for k in ("pattern", "who", "object", "mood", "size", "speaker", "verb")
+            entry["beat"] = {k: item[k] for k in ("pattern", "who", "object", "mood", "size", "speaker", "verb", "sign")
                              if k in item}
+        if isinstance(item.get("sign"), str) and item["sign"].strip():
+            entry["sign"] = item["sign"].strip()[:40]  # signs.add cleans it; a freeform scene may also bring its own
         if entry:
             plan[item["id"]] = entry
         changes[item["id"]] = item
@@ -1046,7 +1052,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         return scene
     verbs.cast_line(scene, narration, cast)  # everyone the line names is on screen; tidy then spaces them
     extras.add(scene, narration, cast, catalog)  # and the group, swarm, soul or prop it names
-    signs.add(scene, raw.get("sign"), narration, catalog)  # the words the line's key fact is, on a banner or tablet
+    signs.add(scene, raw.get("sign") or hint.get("sign"), narration, catalog)  # the words the line's key fact is, on a banner or tablet
     scene = tidy(scene, cast, catalog)
     requirements.install_landmarks(scene, hint)
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object

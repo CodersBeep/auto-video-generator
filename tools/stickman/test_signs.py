@@ -161,6 +161,15 @@ class DirectorTests(unittest.TestCase):
                                    "ancient", CATALOG)
         self.assertIsNone(sign_of(again))
 
+    def test_a_sign_from_the_world_plan_reaches_a_choreographed_scene(self):
+        # Most scenes are choreographed from the world plan's beat and never reach the staging call.
+        raw = {"setting": {"id": "norse-hall"}, "actors": [{"id": "thor", "at": "left"}],
+               "timeline": [{"t": 1, "do": "emote", "who": "thor", "emotion": "angry"}],
+               "camera": [{"t": 0, "shot": "wide"}]}
+        out = director.normalise(raw, "s1", "Thor must never open the chest.", 6, {"sign": "never open it"},
+                                 {"thor": {"rig": "large"}}, "ancient", CATALOG)
+        self.assertEqual("NEVER OPEN IT", sign_of(out)["text"])
+
     def test_the_prompt_offers_signs_as_a_field_not_as_props(self):
         prompt = director.stage_prompt(CATALOG, "ancient", {"thor": {"rig": "large"}})
         self.assertIn('"sign"', prompt)
