@@ -139,7 +139,7 @@ export function Person({look: given, state, p: palette, t}: {look: LookSpec; sta
   if (look.rig === "cyclops" || look.rig === "stone-golem" || look.rig === "giant-spider" || look.rig === "griffin") {
     return <Monster rig={look.rig} state={state} p={p} t={t} />;
   }
-  if (look.rig === "wolf" || look.rig === "wyvern") {
+  if (look.rig === "wolf" || look.rig === "wyvern" || look.rig === "dog") {
     return <Creatures kind={look.rig} state={state} p={p} t={t} />;
   }
   const shake = state.shake * 9;

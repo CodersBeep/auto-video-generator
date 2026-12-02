@@ -3,12 +3,39 @@ import type {ActorState} from "../engine/timeline";
 import {mix, type Palette} from "../world/palette";
 
 export function Creatures({kind, state, p, t}: {
-  kind: "wolf" | "wyvern"; state: ActorState; p: Palette; t: number;
+  kind: "wolf" | "wyvern" | "dog"; state: ActorState; p: Palette; t: number;
 }) {
   return <g transform={`translate(${state.x} ${state.y}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale})`}>
-    {kind === "wolf" ? <Wolf p={p} stride={Math.sin(state.gaitPhase) * state.gaitAmount} />
+    {kind === "dog" ? <g transform="scale(0.8)"><Dog p={p} t={t} stride={Math.sin(state.gaitPhase) * state.gaitAmount} /></g>
+      : kind === "wolf" ? <Wolf p={p} stride={Math.sin(state.gaitPhase) * state.gaitAmount} />
       : <Wyvern p={p} t={t} flying={state.mode === "fly"} />}
   </g>;
+}
+
+/** A slim stray dog in flat colours: tall ears, long snout, one dark patch, a tail that wags. */
+function Dog({p, t, stride}: {p: Palette; t: number; stride: number}) {
+  const fur = mix(p.clay, p.honey, 0.4);
+  const shade = mix(fur, p.night, 0.3);
+  const muzzle = mix(fur, "#ffffff", 0.22);
+  const wag = Math.sin(t * 7) * (stride === 0 ? 6 : 3);
+  return <>
+    <path d={`M-58 -64 Q-80 ${-70 + wag * 0.3} ${-86 + wag} -96`} stroke={fur} strokeWidth={8} strokeLinecap="round" fill="none" />
+    {[-2, 2, -1, 1].map((phase, i) => {
+      const x = i % 2 ? 36 : -44;
+      const foot = x + stride * phase * 15;
+      const footY = -Math.max(0, stride * phase * 7);
+      return <path key={phase} d={`M${x} -52 L${x + (i % 2 ? 2 : -6) + stride * phase * 6} -22 L${foot} ${footY} h6`}
+        stroke={i < 2 ? shade : fur} strokeWidth={i < 2 ? 8 : 9} strokeLinecap="round" strokeLinejoin="round" fill="none" />;
+    })}
+    <path d="M-62 -60 Q-60 -80 -26 -78 L32 -78 Q54 -80 60 -64 L56 -50 Q22 -44 -22 -46 Q-60 -46 -62 -60 Z" fill={fur} />
+    <ellipse cx={-26} cy={-66} rx={11} ry={7} fill={shade} />
+    <path d="M38 -74 L54 -100 Q62 -112 78 -108 L108 -99 Q114 -95 108 -90 L84 -86 Q70 -80 62 -60 Z" fill={fur} />
+    <path d="M84 -88 L108 -90 Q113 -95 108 -99 L90 -103 Z" fill={muzzle} />
+    <path d="M58 -103 L63 -134 L76 -108 Z" fill={fur} />
+    <path d="M62 -106 L64 -124 L71 -108 Z" fill={shade} />
+    <circle cx={80} cy={-100} r={3.4} fill={p.night} />
+    <circle cx={110} cy={-95} r={3.6} fill={p.night} />
+  </>;
 }
 
 function Wolf({p, stride}: {p: Palette; stride: number}) {

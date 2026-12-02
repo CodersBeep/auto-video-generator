@@ -29,6 +29,8 @@ export const BODIES: Record<string, Body> = {
     upperArm: 29, foreArm: 23, limb: 10, arm: 9, stoop: 0},
   wolf: {thigh: 27, shin: 24, torso: 34, neck: 14, headRx: 18, headRy: 23, chest: 28, hips: 20, belly: 0,
     upperArm: 23, foreArm: 22, limb: 8, arm: 6, stoop: 0},
+  dog: {thigh: 20, shin: 18, torso: 26, neck: 12, headRx: 15, headRy: 17, chest: 20, hips: 15, belly: 0,
+    upperArm: 17, foreArm: 16, limb: 6, arm: 5, stoop: 0},
   wyvern: {thigh: 14, shin: 15, torso: 39, neck: 22, headRx: 19, headRy: 17, chest: 24, hips: 19, belly: 0,
     upperArm: 22, foreArm: 18, limb: 8, arm: 6, stoop: 0},
   raven: {thigh: 8, shin: 12, torso: 27, neck: 6, headRx: 15, headRy: 16, chest: 18, hips: 11, belly: 0,

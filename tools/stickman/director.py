@@ -180,7 +180,7 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         f"({', '.join(rig['headwear'])}), beard (true or false), glasses (true or false), skin "
         f"({', '.join(rig['skins'])}), head ({', '.join(rig.get('heads', ['human']))}) and attachments ([], [\"wings\"] only "
         "for a character the narration says has wings or flies, or [\"tail\"]). Cast an actual raven as rig raven "
-        "with no attachments, a wolf as rig wolf, and a winged two-legged dragon as rig wyvern. "
+        "with no attachments, a wolf as rig wolf, a dog or hound as rig dog, and a winged two-legged dragon as rig wyvern. "
         "Use cyclops for a one-eyed giant such as Polyphemus, stone-golem for an animated stone guardian, "
         "giant-spider for a monstrous spider, and griffin for an eagle-headed winged lion. "
         "A monster that is not a person and has none of these rigs (a sea serpent, giant octopus, many-headed "

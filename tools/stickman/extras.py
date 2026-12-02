@@ -45,7 +45,7 @@ PEOPLE_GROUPS = [
 ANIMALS = {"wolves": ("rig", "wolf"), "ravens": ("prop", "raven"), "crows": ("prop", "raven"),
            "snakes": ("prop", "snake"), "serpents": ("prop", "snake"), "lions": ("icon", "lion"),
            "bears": ("icon", "bear"), "deer": ("icon", "deer"), "stags": ("icon", "deer"),
-           "horses": ("icon", "horse"), "bulls": ("icon", "ox"), "boars": ("icon", "boar"), "dogs": ("icon", "dog"),
+           "horses": ("icon", "horse"), "bulls": ("icon", "ox"), "boars": ("icon", "boar"), "dogs": ("rig", "dog"),
            "birds": ("icon", "bird"), "bees": ("icon", "honeybee"),
            "locusts": ("icon", "fly"), "insects": ("icon", "fly"), "tigers": ("icon", "tiger"),
            "elephants": ("icon", "elephant"), "monkeys": ("icon", "monkey")}

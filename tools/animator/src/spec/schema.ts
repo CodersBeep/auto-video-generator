@@ -14,7 +14,7 @@ export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "tra
 /** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
   "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground"] as const;
-export const RIGS = ["man", "woman", "child", "elder", "large", "slim", "raven", "wolf", "wyvern", "cyclops", "stone-golem",
+export const RIGS = ["man", "woman", "child", "elder", "large", "slim", "raven", "wolf", "dog", "wyvern", "cyclops", "stone-golem",
   "giant-spider", "griffin"] as const;
 export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jacket", "coat", "uniform", "spacesuit",
   "casual"] as const;

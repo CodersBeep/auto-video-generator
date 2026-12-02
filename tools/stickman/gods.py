@@ -164,7 +164,7 @@ CREATURES = [
     ("snake", r"^python$|vasuki|shesha|sheshnag|ladon|takshak|naga\b|^naga|serpent|snake|cobra"),
 ]
 # Creatures with rigs: they act like people (walk, fly, react), so they stay in the cast with that rig.
-CREATURE_RIGS = [("wolf", r"fenrir|fenris|skoll|hati|garm|wolf"), ("raven", r"huginn|muninn|raven|crow"),
+CREATURE_RIGS = [("wolf", r"fenrir|fenris|skoll|hati|garm|wolf"), ("dog", r"(^|-)(dog|hound|puppy|stray)s?($|-)"), ("raven", r"huginn|muninn|raven|crow"),
                  ("wyvern", r"fafnir|nidhogg|dragon|wyvern"), ("cyclops", r"cyclop|polyphemus"),
                  ("griffin", r"griffin|gryphon"), ("giant-spider", r"spider|arachne-spider")]
 
