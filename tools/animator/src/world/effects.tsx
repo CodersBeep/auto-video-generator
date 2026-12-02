@@ -34,6 +34,12 @@ const KINDS: Record<string, Kind> = {
     <circle key={i} cx={x + (r("x") - 0.5) * 200 * Math.sqrt(life)} cy={y - 50 * life * r("v")} r={6 + 22 * life}
       fill={colour ?? p.stone} opacity={0.5 * fade(life)} />
   )},
+  // A low puff thrown out along the ground: landings, hard stops, the skid of a run. Internal; the timeline adds it.
+  puff: {life: 0.6, draw: ({i, life, x, y, r}, p, colour) => {
+    const side = i % 2 ? 1 : -1, reach = (24 + 100 * r("x")) * (1 - (1 - life) ** 2);
+    return <ellipse key={i} cx={x + side * reach} cy={y - 5 - 20 * life * (0.4 + r("v"))} rx={7 + 17 * life * (0.6 + r("r"))}
+      ry={5 + 11 * life} fill={colour ?? p.bone} opacity={0.6 * (1 - life) ** 1.3} />;
+  }},
   feathers: {life: 4.5, draw: ({i, life, age, x, y, r}, p, colour) => {
     const fx = x + (r("x") - 0.5) * 40 - 60 * age + 22 * Math.sin(age * 2.2 + r("ph") * 6);
     const fy = y + (r("y") - 0.5) * 30 + 95 * age + 12 * Math.sin(age * 3 + r("ph"));

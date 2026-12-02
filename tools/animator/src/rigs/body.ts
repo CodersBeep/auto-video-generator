@@ -92,13 +92,16 @@ export const POSES: Record<string, Pose> = {
   // Strike: arm raised far back over the head, then swung through the target with the body behind it.
   // The raised arm is written as 195, not -165: same pose, but blending from the idle arm then lifts it over the
   // head and the swing comes down over the top instead of sweeping past the legs.
-  "strike-back": P({armF: [195, -24], armB: [-70, 30], lean: -20, head: -10, legF: [30, 4], legB: [-30, 12]}),
-  "strike-hit": P({armF: [105, 6], armB: [40, 40], lean: 20, head: 4, legF: [30, 6], legB: [-30, 14]}),
+  "strike-back": P({armF: [200, -30], armB: [-84, 30], lean: -28, head: -12, legF: [34, 8], legB: [-34, 16]}),
+  "strike-hit": P({armF: [108, 6], armB: [44, 44], lean: 26, head: 6, legF: [40, 30], legB: [-38, 10]}),
+  // The swing carries past the target before it settles back into strike-hit.
+  "strike-over": P({armF: [128, 4], armB: [58, 50], lean: 33, head: 10, legF: [44, 34], legB: [-40, 8]}),
   stagger: P({lean: -18, head: -10, armF: [60, 70], armB: [40, 80], legF: [18, 4], legB: [-30, 16]}),
-  embrace: P({armF: [78, 78], armB: [70, 86], lean: 8, head: 6}),
+  embrace: P({armF: [78, 78], armB: [70, 86], lean: 14, head: 6}),
   eat: P({armF: [40, 150], head: 4}),
-  "throw-back": P({armF: [-150, -30], lean: -10, legF: [22, 4], legB: [-22, 8]}),
-  "throw-release": P({armF: [118, 0], lean: 14, legF: [22, 4], legB: [-22, 8]}),
+  "throw-back": P({armF: [-158, -34], armB: [40, 30], lean: -20, head: -8, legF: [28, 6], legB: [-28, 12]}),
+  "throw-release": P({armF: [118, 0], lean: 14, legF: [28, 6], legB: [-26, 8]}),
+  "throw-over": P({armF: [140, -4], armB: [-30, 20], lean: 24, head: 6, legF: [34, 14], legB: [-30, 6]}),
   listen: P({head: 7, armF: [6, 20], armB: [-6, 16]}),
   determined: P({lean: 6, armF: [14, 60], armB: [6, 62], head: -2}),
   lie: P({lie: 1, armF: [20, 20], armB: [-20, 12], legF: [6, 4], legB: [-2, 6], head: -6}),
@@ -131,12 +134,12 @@ export function gait(pose: Pose, kind: "walk" | "run" | "climb", phase: number, 
       lift: pose.lift + amount * 4 * Math.abs(c)};
   }
   if (kind === "run") {
-    return {...pose, lean: pose.lean + 12 * amount,
-      legF: add(pose.legF, [44 * s, 30 + 40 * Math.max(0, -c)]),
-      legB: add(pose.legB, [-44 * s, 30 + 40 * Math.max(0, c)]),
-      armF: add(pose.armF, [-40 * s, 80]),
-      armB: add(pose.armB, [40 * s, 80]),
-      lift: pose.lift + amount * 10 * Math.abs(c)};
+    return {...pose, lean: pose.lean + 22 * amount, head: pose.head - 8 * amount,
+      legF: add(pose.legF, [54 * s, 34 + 50 * Math.max(0, -c)]),
+      legB: add(pose.legB, [-54 * s, 34 + 50 * Math.max(0, c)]),
+      armF: add(pose.armF, [-58 * s, 86]),
+      armB: add(pose.armB, [58 * s, 86]),
+      lift: pose.lift + amount * 15 * Math.abs(c)};
   }
   return {...pose,
     armF: add(pose.armF, [150 + 25 * s, 20]),

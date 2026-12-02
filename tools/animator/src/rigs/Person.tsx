@@ -111,6 +111,23 @@ function materialised(look: LookSpec, p: Palette): {look: LookSpec; p: Palette} 
   };
 }
 
+/** Speed lines trailing behind a fast mover: tapered streaks at a few heights, opposite to where it is heading. */
+function SpeedLines({state, p, height, fly}: {state: ActorState; p: Palette; height: number; fly: boolean}) {
+  // Local x points where the actor faces; the actor moves toward world `blurDir`, so the trail is on the other side.
+  const side = -state.blurDir * state.facing;
+  const len = (fly ? 90 : 130) * (0.5 + state.blur);
+  const lines = fly ? [-34, -12, 10, 30] : [0.18, 0.4, 0.6, 0.82].map((h) => -h * height);
+  return (
+    <g opacity={0.55 * Math.min(1, state.blur * 1.5)}>
+      {lines.map((y, i) => {
+        const x0 = side * ((fly ? 30 : 34) + 12 * (i % 2)), x1 = x0 + side * len * (0.7 + 0.3 * ((i * 7) % 3) / 2);
+        const w = (fly ? 3 : 4) * (1 - 0.15 * i % 3);
+        return <path key={i} d={`M${x0} ${y - w} L${x1} ${y} L${x0} ${y + w} Z`} fill={p.bone} />;
+      })}
+    </g>
+  );
+}
+
 /** Places, sizes, tilts and shakes an actor, then draws the rig for its mode. */
 export function Person({look: given, state, p: palette, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
   const patch = state.eyePatch ?? given.eye_patch;
@@ -131,13 +148,19 @@ export function Person({look: given, state, p: palette, t}: {look: LookSpec; sta
     const size = FLYER_SCALE * state.scale * (look.rig === "child" ? 0.75 : 1);
     return (
       <g transform={`translate(${state.x + dx} ${state.y + dy}) rotate(${state.tilt}) scale(${state.facing * size} ${size})`}>
+        {state.blur > 0.05 && <SpeedLines state={state} p={p} height={0} fly />}
         <Flyer look={look} state={state} p={p} t={t} />
       </g>
     );
   }
   const lie = state.pose.lie;
+  // Squash and stretch about the feet: a landing flattens and widens the body, a launch stretches it.
+  const sq = Math.max(-0.5, Math.min(0.6, state.squash));
+  const sx = 1 + 0.22 * sq, sy = 1 - 0.24 * sq;
+  const height = state.body.thigh + state.body.shin + state.body.torso;
   return (
-    <g transform={`translate(${state.x + dx} ${state.y + dy}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale})`}>
+    <g transform={`translate(${state.x + dx} ${state.y + dy}) rotate(${state.tilt}) scale(${state.facing * state.scale * sx} ${state.scale * sy})`}>
+      {state.blur > 0.05 && <SpeedLines state={state} p={p} height={height} fly={false} />}
       <ellipse cx={0} cy={2} rx={46 + 60 * lie} ry={8} fill={p.shadow} opacity={0.25} />
       <g transform={`translate(${-40 * lie} ${-state.body.hips * lie}) rotate(${-90 * lie})`}>
         <Standing look={look} state={state} p={p} t={t} />
@@ -162,6 +185,9 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
   const hairColour = cloth(p, look.rig === "elder" && look.hair_colour === "night" ? "grey" : look.hair_colour);
 
   const breathe = Math.sin(t * 2.1) * 1.2;
+  // Hair and cloth lag behind the body: they trail opposite to its local velocity and swing on when it stops.
+  const forward = (state.vx * state.facing) / state.scale;
+  const trail = Math.max(-14, Math.min(14, -forward * 0.04));
   const shoulderF = {x: j.shoulder.x + 4, y: j.shoulder.y + 4 + breathe};
   const shoulderB = {x: j.shoulder.x - 6, y: j.shoulder.y + 4 + breathe};
 
@@ -200,11 +226,11 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
     const hemF = alongLeg(body, j.hip, j.kneeF, j.ankleF, garment.skirt);
     const hemB = alongLeg(body, j.hip, j.kneeB, j.ankleB, garment.skirt);
     const front = hemF.x >= hemB.x ? hemF : hemB, back = hemF.x >= hemB.x ? hemB : hemF;
-    const flare = (body.hips * 0.55 + garment.skirt * 12) * garment.flare;
+    const flare = (body.hips * 0.55 + garment.skirt * 12) * garment.flare * (1 + 0.4 * state.blur);
     const waistF = {x: j.hip.x + body.hips + body.belly * 0.4, y: j.hip.y - 6};
     const waistB = {x: j.hip.x - body.hips, y: j.hip.y - 6};
     const colour = look.outfit === "armour" ? accent : top;
-    const hemFront = {x: front.x + flare, y: front.y}, hemBack = {x: back.x - flare, y: back.y};
+    const hemFront = {x: front.x + flare + trail, y: front.y}, hemBack = {x: back.x - flare + trail, y: back.y};
     skirt = (
       <g>
         <path fill={colour} d={`M${waistB.x} ${waistB.y} L${waistF.x} ${waistF.y}
@@ -306,7 +332,7 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
   const mouthX = rx * (0.72 - 0.32 * u);
   const mouthY = ry * 0.46;
   const open = Math.max(face.open, state.mouth);
-  const sway = Math.sin(t * 2.3) * 3;
+  const sway = Math.sin(t * 2.3) * 3 + Math.max(-9, Math.min(9, (-state.vx * state.facing / state.scale) * 0.045)) * 2.4;
   const browInk = look.beard || look.rig === "elder" ? hair : ink;
   const sclera = Math.min(1, Math.max(0, (face.eye - 1.15) * 5)); // wide eyes show white around the pupil
 

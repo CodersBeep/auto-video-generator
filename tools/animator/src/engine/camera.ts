@@ -1,7 +1,7 @@
 import type {SceneSpec} from "../spec/schema";
 import {ease, lerp} from "./ease";
 import {type PlacedProp, type Point, STAGE, propPoint, topOf} from "./layout";
-import {type ActorState, type SceneState, actorCentre, faceOf} from "./timeline";
+import {type ActorState, type SceneState, actorCentre, faceOf, impactShake} from "./timeline";
 import {joints} from "../rigs/body";
 import {propShape} from "../world/props";
 import {CAPTION_ZONE} from "./Captions";
@@ -242,6 +242,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
       travelling = true;
     }
   }
+  shake = Math.min(1, shake + impactShake(scene, t)); // blows and landings kick the camera, whatever the shot
   const activeGroup = keys[i].frame;
   if (activeGroup?.length) {
     // Travel to the next shot while retaining the active group until that shot starts.

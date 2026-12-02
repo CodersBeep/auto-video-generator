@@ -54,6 +54,14 @@ export type ActorState = {
   smearFrom: Pose | null;
   /** How far above the hand a held prop's head sits (local units), so the smear can trace it too. */
   smearTip: number;
+  /** Squash and stretch of the whole body: positive squashes (wider, shorter), negative stretches (taller, thinner). */
+  squash: number;
+  /** World velocity in stage px/s, from the last 1/30 s: hair and cloth trail behind it and speed lines follow it. */
+  vx: number;
+  vy: number;
+  /** 0..1 how fast the actor is moving, for speed lines; blurDir is the world direction (-1 left, 1 right). */
+  blur: number;
+  blurDir: number;
   shake: number;
   opacity: number;
   /** 0 side profile .. 1 facing the camera: reactions turn the head to the viewer (a 3/4 view at about 0.65). */
@@ -80,7 +88,7 @@ export type SceneState = {
   ground: number;
 };
 
-export type Options = {cast?: Record<string, LookSpec>; effects?: boolean};
+export type Options = {cast?: Record<string, LookSpec>; effects?: boolean; velocity?: boolean};
 
 const DEFAULT_DURATION: Record<string, number> = {
   reach: 0.6, "point-at": 0.4, "lower-arm": 0.5, "look-at": 0.3, emote: 0.25, open: 0.7, close: 0.6, pose: 0.45,
@@ -115,6 +123,35 @@ export function flashAt(scene: SceneSpec, t: number, fps: number): {colour: stri
   return best;
 }
 const FLIGHT = 0.9; // seconds a thrown prop is in the air
+
+/** 0 before a, rises to 1 at `peak` seconds and settles: the quick snap of a reaction. */
+const kick = (a: number, peak = 0.1) => (a <= 0 ? 0 : (a / peak) * Math.exp(1 - a / peak));
+/** A damped spring that starts at `amp` and overshoots once or twice: squash after a landing, a hit's rebound. */
+const spring = (a: number, amp: number, tau = 0.1, w = 20) => (a <= 0 ? 0 : amp * Math.exp(-a / tau) * Math.cos(a * w));
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Moments of impact in a scene (a blow lands, someone is thrown or falls, a jump lands), with how hard. */
+export function impacts(scene: SceneSpec): {t: number; power: number}[] {
+  const found: {t: number; power: number}[] = [];
+  for (const action of scene.timeline) {
+    const dur = action.duration ?? DEFAULT_DURATION[action.do] ?? 0.5;
+    if (action.do === "strike") found.push({t: action.t + dur * STRIKE_IMPACT, power: 0.55});
+    else if (action.do === "knock-back") found.push({t: action.t, power: 0.7}, {t: action.t + dur * 0.7, power: 0.4});
+    else if (action.do === "fall-down") found.push({t: action.t + dur, power: 0.4});
+    else if (action.do === "jump") found.push({t: action.t + dur * 0.86, power: 0.22});
+    else if (action.do === "stagger") found.push({t: action.t + 0.1, power: 0.3});
+  }
+  return found;
+}
+/** Camera shake from impacts at time t: a sharp kick that dies away in about a third of a second. */
+export function impactShake(scene: SceneSpec, t: number): number {
+  let best = 0;
+  for (const hit of impacts(scene)) {
+    const age = t - hit.t;
+    if (age >= 0 && age < 0.35) best = Math.max(best, hit.power * (1 - age / 0.35) ** 2);
+  }
+  return best;
+}
 
 function progress(action: ActionSpec, duration: number, t: number) {
   if (t <= action.t) return 0;
@@ -187,7 +224,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       id: a.id, x, y, mode, body, pose, scale: a.scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
       eyesClosed: 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: twoHands, seat: a.on ?? null,
-      wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, shake: 0, opacity: a.hidden ? 0 : 1, turn: 0,
+      wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: a.hidden ? 0 : 1, turn: 0,
     };
   });
   const actorById = (id: string) => actors.find((a) => a.id === id)!;
@@ -231,6 +268,11 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       return atFeet && actor.mode === "stand" ? {x: actor.x, y: actor.y} : actorCentre(actor);
     }
     return placePoint(ref as never, ground);
+  };
+
+  /** A low puff of dust where an actor's feet meet the ground: landings, hard stops, a blow's knock-back. */
+  const puff = (id: string, when: number, amount = 8, duration = 0.12) => {
+    if (withEffects) effects.push({kind: "puff", start: when, duration, amount, originAt: emitterAt(id, true)});
   };
 
   // Weather runs for the whole scene: rain falls everywhere, wind blows leaves across.
@@ -355,6 +397,22 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         // Ramp the gait in and out so feet don't snap.
         actor.gaitKind = action.do === "run-to" ? "run" : "walk";
         actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25);
+        if (action.do === "run-to") {
+          // Dig in and lean into the start, kick up dust along the way, and brake with the body thrown back on arrival.
+          const a = elapsed - duration;
+          if (a < 0) actor.pose = {...actor.pose, lean: actor.pose.lean - 14 * clamp((a + 0.25) / 0.25, 0, 1) * actor.gaitAmount
+            - 8 * Math.max(0, 1 - elapsed / 0.12) * (1 - actor.gaitAmount)};
+          else {
+            actor.pose = {...actor.pose, lean: actor.pose.lean - 12 * Math.exp(-a / 0.14)};
+            actor.squash += spring(a, 0.25, 0.1, 22);
+          }
+          if (withEffects) {
+            puff(actor.id, action.t + 0.05, 5, 0.1);
+            effects.push({kind: "puff", start: action.t + 0.15, duration: Math.max(0.1, duration - 0.3),
+              amount: Math.round(duration * 7), originAt: emitterAt(actor.id, true)});
+            puff(actor.id, action.t + duration - 0.1, 9, 0.1);
+          }
+        }
         const stride = (action.do === "run-to" ? 120 : 70) * actor.scale;
         // The legs cycle with the ground actually covered, so the feet stay planted while the body eases to a stop.
         actor.gaitPhase = (Math.abs(actor.x - start) / stride) * Math.PI;
@@ -474,6 +532,26 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.emotionAt = action.t;
         // A reaction turns the face toward the viewer; anger and resolve stay locked on the other person.
         actor.turn += ((TURN_TO_CAMERA.has(action.emotion) ? 0.65 : 0) - actor.turn) * Math.min(1, (t - action.t) / 0.25);
+        {
+          // The body reacts with the face: a shock throws the head and chest back and the arms up, fear shrinks and
+          // trembles, anger lunges and puffs up. All transient, so they never fight the actions that follow.
+          const a = t - action.t, k = kick(a, 0.1), free = !actor.holding && actor.pose.lie < 0.3 && !actor.seat;
+          const settle = Math.exp(-a / 0.7);
+          if (action.emotion === "shock") {
+            actor.pose = {...actor.pose, lean: actor.pose.lean - 12 * k, head: actor.pose.head - 12 * k,
+              armF: free ? [actor.pose.armF[0] + 30 * k, actor.pose.armF[1] + 20 * k] : actor.pose.armF,
+              armB: free ? [actor.pose.armB[0] + 26 * k, actor.pose.armB[1] + 20 * k] : actor.pose.armB,
+              lift: actor.pose.lift + (free ? 10 * k : 0)};
+            actor.squash -= 0.14 * k;
+          } else if (action.emotion === "fear") {
+            actor.pose = {...actor.pose, lean: actor.pose.lean - 7 * k + 1.4 * Math.sin(t * 44) * settle,
+              head: actor.pose.head - 5 * k + 1 * Math.sin(t * 37) * settle};
+            actor.squash += 0.12 * k;
+          } else if (action.emotion === "angry") {
+            actor.pose = {...actor.pose, lean: actor.pose.lean + 9 * k, head: actor.pose.head - 5 * k + 1.2 * Math.sin(t * 40) * settle};
+            actor.squash += 0.14 * k;
+          }
+        }
         break;
       case "shrug": upper(POSES.shrug, envelope(raw)); break;
       case "think": upper(POSES.think, envelope(raw)); break;
@@ -492,31 +570,55 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.pose = {...actor.pose, lift: actor.pose.lift + (raw < 1 ? 34 * Math.abs(Math.sin(raw * 3 * Math.PI)) : 0)};
         break;
       case "jump": {
-        // Crouch, spring up with arms raised, land.
-        const crouch = raw < 0.25 ? Math.sin((raw / 0.25) * Math.PI) : 0;
-        const air = raw >= 0.2 && raw < 1 ? Math.sin(((raw - 0.2) / 0.8) * Math.PI) : 0;
-        toPose({...actor.pose, legF: [actor.pose.legF[0] + 40, actor.pose.legF[1] + 70],
-          legB: [actor.pose.legB[0] + 34, actor.pose.legB[1] + 70]}, crouch);
-        toPose({...POSES.cheer, legF: actor.pose.legF, legB: actor.pose.legB}, air * 0.7);
-        actor.pose = {...actor.pose, lift: actor.pose.lift + 70 * air};
+        // Crouch with the arms swung back, spring up stretched with the arms thrown high, hang, land in a squash.
+        const crouch = raw < 0.22 ? ease("inOut", raw / 0.22) : raw < 0.3 ? 1 - (raw - 0.22) / 0.08 : 0;
+        const flight = clamp((raw - 0.26) / 0.58, 0, 1);
+        const air = raw > 0.26 && raw < 0.84 ? 1 - (2 * flight - 1) ** 2 : 0;
+        const land = raw >= 0.84 && raw < 1 ? Math.sin(((raw - 0.84) / 0.16) * Math.PI) : 0;
+        const [lf, lb] = [actor.pose.legF, actor.pose.legB];
+        const crouched: Pose = {...actor.pose, legF: [lf[0] + 48, lf[1] + 88], legB: [lb[0] + 42, lb[1] + 88],
+          lean: actor.pose.lean + 16, armF: [-40, 10], armB: [-50, 12], head: actor.pose.head - 6};
+        toPose(crouched, crouch);
+        toPose({...POSES.cheer, legF: [lf[0] + 14, lf[1] + 36], legB: [lb[0] - 8, lb[1] + 44], lean: -6}, Math.min(1, air * 3.5) * 0.92);
+        toPose({...crouched, lean: actor.pose.lean + 10, armF: [60, 30], armB: [50, 34]}, land);
+        actor.pose = {...actor.pose, lift: actor.pose.lift + 96 * air};
+        actor.squash += 0.38 * crouch - 0.26 * Math.min(1, air * 3) * (flight < 0.5 ? 1 : 1 - (flight - 0.5) * 2) + 0.42 * land;
+        if (raw >= 1) actor.squash += spring(t - (action.t + dur), 0.2, 0.08, 24);
+        puff(actor.id, action.t + dur * 0.24, 5, 0.1);
+        puff(actor.id, action.t + dur * 0.86, 10, 0.1);
         break;
       }
-      case "recoil":
-        upper({...POSES.surprised, lean: -14}, envelope(raw) * 0.9, true);
+      case "recoil": {
+        // Snapped back by the shock: a fast flinch, arms flung out, a step away, then a slow return.
+        const shape = raw < 0.15 ? ease("out", raw / 0.15) : (1 - (raw - 0.15) / 0.85) ** 2;
+        upper({...POSES.surprised, lean: -26, head: -16, armF: [62, 100], armB: [50, 108]}, shape, true);
+        actor.x -= actor.facing * 30 * actor.scale * ease("out", Math.min(1, raw / 0.2));
+        actor.pose = {...actor.pose, lift: actor.pose.lift + 12 * kick(t - action.t, 0.1) * (raw < 1 ? 1 : 0)};
+        actor.squash -= 0.18 * kick(t - action.t, 0.08);
         break;
+      }
       case "strike": {
         actor.turn *= 1 - Math.min(1, (t - action.t) / 0.15);
-        // Deep wind-up, a very fast swing that lands exactly at STRIKE_IMPACT, a held follow-through, then back:
-        // the slow build and the sudden hit are what make it read as a blow.
+        // Crouch and coil, a very fast swing that lands exactly at STRIKE_IMPACT with a lunge behind it, an overshoot
+        // that settles, a held follow-through, then back: the slow build and the sudden hit make it read as a blow.
         const base = actor.pose;
-        if (raw < 0.5) toPose(POSES["strike-back"], ease("inOut", raw / 0.5));
-        else if (raw < STRIKE_IMPACT) toPose(blend(POSES["strike-back"], POSES["strike-hit"], ease("in", (raw - 0.5) / (STRIKE_IMPACT - 0.5))), 1);
-        else if (raw < 0.85) toPose(POSES["strike-hit"], 1);
-        else if (raw < 1) toPose(blend(POSES["strike-hit"], base, ease("inOut", (raw - 0.85) / 0.15)), 1);
+        const back = POSES["strike-back"], hit = POSES["strike-hit"], over = POSES["strike-over"];
+        if (raw < 0.5) toPose(back, ease("inOut", raw / 0.5));
+        else if (raw < STRIKE_IMPACT) toPose(blend(back, hit, ease("in", (raw - 0.5) / (STRIKE_IMPACT - 0.5))), 1);
+        else if (raw < 0.66) toPose(blend(hit, over, ease("out", (raw - STRIKE_IMPACT) / 0.08)), 1);
+        else if (raw < 0.85) toPose(blend(over, hit, ease("inOut", (raw - 0.66) / 0.19)), 1);
+        else if (raw < 1) toPose(blend(hit, base, ease("inOut", (raw - 0.85) / 0.15)), 1);
         // The smear covers the swing and fades just after impact.
         const smear = raw < 0.5 ? (raw - 0.46) / 0.04 : raw < STRIKE_IMPACT ? 1 : (0.66 - raw) / 0.08;
         actor.smear = Math.max(0, Math.min(1, smear));
-        actor.smearFrom = POSES["strike-back"];
+        actor.smearFrom = back;
+        // A step in behind the blow, and the body: coiled low, stretched through the swing, squashed on contact.
+        const lunge = raw < 0.45 ? 0 : raw < 0.6 ? ease("out", (raw - 0.45) / 0.15) : raw < 0.85 ? 1 : 1 - ease("inOut", (raw - 0.85) / 0.15);
+        actor.x += actor.facing * actor.scale * 38 * lunge;
+        const hitAge = (t - action.t) - dur * STRIKE_IMPACT;
+        actor.squash += raw < 0.5 ? 0.3 * ease("inOut", raw / 0.5) : raw < STRIKE_IMPACT ? 0.3 - 0.6 * ((raw - 0.5) / (STRIKE_IMPACT - 0.5))
+          : spring(hitAge, 0.38, 0.1, 20);
+        puff(actor.id, action.t + dur * STRIKE_IMPACT, 7, 0.1);
         break;
       }
       case "knock-back": {
@@ -526,18 +628,43 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.x += away * 220 * ease("out", flight);
         const air = Math.min(1, raw / 0.7);
         const bounce = raw > 0.7 && raw < 1 ? Math.abs(Math.sin(((raw - 0.7) / 0.3) * Math.PI * 1.5)) * (1 - (raw - 0.7) / 0.3) : 0;
-        actor.y -= 60 * actor.scale * Math.sin(air * Math.PI) + 10 * actor.scale * bounce;
+        actor.y -= 80 * actor.scale * Math.sin(air * Math.PI) + 14 * actor.scale * bounce;
         // Struck upright and reeling, then folding onto the back.
         toPose(POSES.stagger, Math.min(1, raw / 0.15));
         toPose(POSES.lie, ease("inOut", Math.min(1, Math.max(0, (raw - 0.1) / 0.6))));
-        actor.tilt += away / actor.scale * 24 * Math.sin(air * Math.PI); // leans back while airborne
+        actor.tilt += away / actor.scale * 34 * Math.sin(air * Math.PI); // leans back while airborne
+        // Stretched by the blow as it launches, then squashed where it lands, with dust.
+        const landed = (t - action.t) - dur * 0.7;
+        actor.squash += -0.4 * kick(t - action.t, 0.06) * (raw < 0.3 ? 1 : 0) + spring(landed, 0.4, 0.09, 22);
+        puff(actor.id, action.t + dur * 0.7, 10, 0.12);
         break;
       }
-      case "stagger":
-        upper(POSES.stagger, envelope(raw), true);
-        actor.x -= actor.facing * 26 * Math.sin(Math.min(1, raw) * Math.PI / 2); // knocked back, and stays back
+      case "stagger": {
+        // Rocked by a blow: the head and chest snap back, a stumbling step, and a wobble that settles.
+        const shape = envelope(raw);
+        upper({...POSES.stagger, lean: -24, head: -16}, shape, true);
+        if (actor.pose.lie < 0.3 && !actor.seat) {
+          const legs = blend(actor.pose, POSES.stagger, shape);
+          actor.pose = {...actor.pose, legF: legs.legF, legB: legs.legB};
+        }
+        const a = t - action.t;
+        actor.pose = {...actor.pose, lean: actor.pose.lean + spring(a - 0.25, 6, 0.2, 14)};
+        actor.x -= actor.facing * 46 * actor.scale * ease("out", Math.min(1, raw / 0.5));
+        actor.squash += spring(a, 0.28, 0.09, 22);
         break;
-      case "embrace": upper(POSES.embrace, envelope(raw), true); break;
+      }
+      case "embrace": {
+        // Arms open wide first, then close in and squeeze, a little sway while they hold.
+        const open = raw < 0.3 ? ease("inOut", raw / 0.3) : raw < 0.5 ? 1 - (raw - 0.3) / 0.2 : 0;
+        const hug = raw < 0.3 ? 0 : raw < 0.5 ? ease("inOut", (raw - 0.3) / 0.2) : raw < 0.85 ? 1 : raw < 1 ? 1 - ease("inOut", (raw - 0.85) / 0.15) : 0;
+        upper({...POSES.idle, armF: [112, 18], armB: [104, 22], lean: -4, head: -2}, open, true);
+        upper(POSES.embrace, hug, true);
+        if (raw > 0.4 && raw < 1) {
+          actor.pose = {...actor.pose, lean: actor.pose.lean + 1.8 * Math.sin(t * 3.2) * hug};
+          actor.squash += spring((t - action.t) - dur * 0.45, 0.14, 0.18, 16) * hug;
+        }
+        break;
+      }
       case "eat": {
         // Hand to mouth three times.
         const bite = raw < 1 ? Math.abs(Math.sin(raw * 3 * Math.PI)) : 0;
@@ -546,8 +673,26 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         break;
       }
       case "kneel": toPose(POSES.kneel, p); break;
-      case "cower": toPose(POSES.cower, p); break;
-      case "fall-down": toPose(POSES.lie, ease("in", raw)); break;
+      case "cower": {
+        // Flinch: the body snaps in past the final crouch and a step back, then settles into a trembling huddle.
+        const a = t - action.t;
+        toPose(POSES.cower, p);
+        actor.pose = {...actor.pose, lean: actor.pose.lean + 14 * kick(a, 0.12) + 1.6 * Math.sin(t * 46) * clamp(a / 0.4, 0, 1),
+          head: actor.pose.head + 8 * kick(a, 0.12) + 1.2 * Math.sin(t * 39) * clamp(a / 0.4, 0, 1)};
+        actor.x -= actor.facing * 16 * actor.scale * ease("out", Math.min(1, a / 0.2));
+        actor.squash += 0.2 * kick(a, 0.1);
+        break;
+      }
+      case "fall-down": {
+        // Staggers back, loses balance, drops fast, lands with a thump and a small bounce.
+        const a = t - (action.t + dur);
+        toPose(POSES.stagger, ease("out", Math.min(1, raw / 0.3)));
+        toPose(POSES.lie, ease("in", clamp((raw - 0.2) / 0.8, 0, 1)));
+        actor.squash += raw < 1 ? -0.16 * Math.sin(raw * Math.PI) : spring(a, 0.34, 0.1, 18);
+        if (a > 0) actor.y -= 12 * actor.scale * Math.exp(-a / 0.12) * Math.abs(Math.sin(a * 17));
+        puff(actor.id, action.t + dur, 12, 0.15);
+        break;
+      }
       case "sleep":
         toPose(POSES.lie, p);
         actor.eyesClosed = p;
@@ -710,8 +855,14 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       case "throw": {
         const held = actor.holding;
         if (!held) break;
+        // Coil back with the whole body, whip through (leaning in, arm overshooting the release), then ease out.
         if (raw < 0.45) toPose(POSES["throw-back"], ease("inOut", raw / 0.45));
-        else toPose(POSES["throw-release"], ease("out", Math.min(1, (raw - 0.45) / 0.2)));
+        else if (raw < 0.62) toPose(blend(POSES["throw-back"], POSES["throw-over"], ease("out", (raw - 0.45) / 0.17)), 1);
+        else toPose(blend(POSES["throw-over"], POSES["throw-release"], ease("inOut", clamp((raw - 0.62) / 0.3, 0, 1))), 1);
+        actor.smear = raw > 0.4 && raw < 0.72 ? clamp(Math.min((raw - 0.4) / 0.08, (0.72 - raw) / 0.1), 0, 1) : 0;
+        actor.smearFrom = POSES["throw-back"];
+        actor.x += actor.facing * actor.scale * 26 * (raw < 0.4 ? 0 : raw < 0.6 ? ease("out", (raw - 0.4) / 0.2) : raw < 0.8 ? 1 : 1 - ease("inOut", clamp((raw - 0.8) / 0.2, 0, 1)));
+        actor.squash += raw < 0.45 ? 0.22 * ease("inOut", raw / 0.45) : raw < 0.58 ? 0.22 - 0.5 * ((raw - 0.45) / 0.13) : spring((t - action.t) - dur * 0.58, -0.28, 0.1, 20);
         if (raw >= 0.55) {
           // Released: the prop flies on its own from where the hand let go.
           actor.holding = null;
@@ -832,6 +983,25 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     prop.x = a.x + (b.x - a.x) * handover.p;
     prop.base = a.y + (b.y - a.y) * handover.p;
   }
+  if (options.velocity !== false && t > 0) {
+    // How fast everyone is moving (from the previous 1/30 s): hair and cloth trail behind it, fast movers get speed
+    // lines, and a flyer pitches into its climb or dive.
+    const before = remembered(scene, ground, Math.max(0, t - 1 / 30), cast);
+    const dt = Math.max(1e-3, t - Math.round(Math.max(0, t - 1 / 30) * 240) / 240);
+    for (const actor of actors) {
+      const prev = before.actors.find((a) => a.id === actor.id);
+      if (!prev) continue;
+      actor.vx = (actor.x - prev.x) / dt;
+      actor.vy = (actor.y - prev.y) / dt;
+      const speed = Math.hypot(actor.vx, actor.vy) / actor.scale;
+      const walking = actor.gaitKind === "walk" && actor.gaitAmount > 0;
+      actor.blur = walking ? 0 : clamp((speed - 220) / 320, 0, 1);
+      actor.blurDir = Math.abs(actor.vx) > 20 ? Math.sign(actor.vx) : 0;
+      if (actor.mode === "fly" && Math.abs(actor.vx) > 30) {
+        actor.tilt += actor.facing * clamp((Math.atan2(actor.vy, Math.abs(actor.vx)) * 180) / Math.PI * 0.5, -24, 24);
+      }
+    }
+  }
   return {actors, props, parts, effects, grips, ground};
 }
 
@@ -866,7 +1036,7 @@ function remembered(scene: SceneSpec, ground: number, time: number, cast: Record
   let state = byTime.get(key);
   if (!state) {
     if (byTime.size > 4000) byTime.clear();
-    state = evaluate(scene, ground, key / 240, {cast, effects: false});
+    state = evaluate(scene, ground, key / 240, {cast, effects: false, velocity: false});
     byTime.set(key, state);
   }
   return state;
