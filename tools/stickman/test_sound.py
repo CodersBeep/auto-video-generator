@@ -11,8 +11,8 @@ import sound
 class CueTests(unittest.TestCase):
     def test_a_strike_whooshes_then_lands(self):
         scene = {"duration": 5, "timeline": [{"t": 1.0, "do": "strike", "who": "thor"}],
-                 "camera": [{"t": 0, "shot": "wide"}, {"t": 1.45, "shot": "close", "shake": 0.7}]}
-        self.assertEqual([(1.27, "whoosh"), (1.45, "impact")], sound.cues(scene),
+                 "camera": [{"t": 0, "shot": "wide"}, {"t": 1.7, "shot": "close", "shake": 0.7}]}
+        self.assertEqual([(1.504, "whoosh"), (1.696, "impact")], sound.cues(scene),
                          "the impact's camera shake is not a second rumble")
 
     def test_magic_falls_and_growth_are_heard(self):
@@ -35,6 +35,48 @@ class CueTests(unittest.TestCase):
         self.assertTrue(sound.tense({"timeline": [{"do": "strike", "who": "a"}]}))
         self.assertFalse(sound.tense({"timeline": [{"do": "talk-to", "who": "a", "target": "b"}]}))
 
+    def test_walks_have_footsteps_blows_thunder_and_shocks_gasp(self):
+        scene = {"duration": 6, "actors": [{"id": "a"}, {"id": "b"}, {"id": "c"}], "timeline": [
+            {"t": 0.2, "do": "walk-to", "who": "a", "target": "b", "duration": 1.3},
+            {"t": 2.0, "do": "effect", "kind": "burst", "from": "b"},
+            {"t": 3.0, "do": "emote", "who": "c", "emotion": "shock"},
+            {"t": 4.0, "do": "eat", "who": "a"}]}
+        names = [name for _, name in sound.cues(scene)]
+        self.assertEqual(3, names.count("step-stone"), "a step every 0.42 s of a 1.3 s walk")
+        snowy = dict(scene, setting={"id": "giant-hall"})
+        self.assertIn("step-snow", [name for _, name in sound.cues(snowy)], "feet crunch in the giants' snow")
+        self.assertNotIn("thunder", names, "a happy burst is not a thunderclap")
+        fight = dict(scene, timeline=scene["timeline"] + [{"t": 1.9, "do": "knock-back", "who": "b"}])
+        self.assertIn("thunder", [name for _, name in sound.cues(fight)], "a blow's lightning brings thunder")
+        self.assertEqual(1, [n for _, n in sound.cues(dict(scene, timeline=[
+            {"t": 0.5 * i, "do": "emote", "who": "c", "emotion": "fear"} for i in range(4)]))].count("crowd-gasp"))
+        self.assertIn("crowd-gasp", names, "three people on screen gasp together")
+        self.assertEqual(2, names.count("chew"))
+
+    def test_the_music_follows_the_scene(self):
+        self.assertEqual("tense", sound.mood({"timeline": [{"do": "strike", "who": "a"}]}))
+        self.assertEqual("triumph", sound.mood({"key": {"pattern": "triumph"}, "timeline": []}))
+        self.assertEqual("triumph", sound.mood({"card": {"title": "x"}}))
+        self.assertEqual("sad", sound.mood({"timeline": [{"do": "emote", "who": "a", "emotion": "sad"}]}))
+        self.assertEqual("mystery", sound.mood({"setting": {"id": "underworld"}, "timeline": []}))
+        self.assertEqual("calm", sound.mood({"setting": {"id": "palace"}, "timeline": []}))
+
+    def test_music_holds_a_mood_until_the_story_turns(self):
+        calm = {"timeline": []}
+        sad = {"timeline": [{"do": "emote", "who": "a", "emotion": "sad"}]}
+        strike = {"timeline": [{"do": "strike", "who": "a"}], "key": {"pattern": "strike"}}
+        self.assertEqual(["calm", "calm", "calm"], sound.moods([calm, sad, calm]), "one sad scene is not a new piece")
+        self.assertEqual(["calm", "sad", "sad"], sound.moods([calm, sad, sad]))
+        self.assertEqual(["calm", "tense", "calm"], sound.moods([calm, strike, calm]), "the climax keeps its own")
+
+    def test_recording_variants_are_found_in_turn(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("impact-1.ogg", "impact-2.ogg", "impact-big.ogg", "thud.wav", "notes.txt"):
+                (Path(folder) / name).write_bytes(b"x")
+            self.assertEqual(["impact-1.ogg", "impact-2.ogg"], [f.name for f in sound.recordings(folder, "impact")])
+            self.assertEqual("thud.wav", sound.recording(folder, "thud").name)
+            self.assertIsNone(sound.recording(folder, "gasp"))
+
     def test_switched_off_for_comparisons(self):
         with unittest.mock.patch.dict("os.environ", {"SOUND_EFFECTS": "0"}):
             self.assertFalse(sound.enabled())
@@ -42,11 +84,26 @@ class CueTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
 class RenderTests(unittest.TestCase):
+    def test_every_mood_and_ambience_renders_a_bed_of_the_scene_length(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for i, (name, place) in enumerate([("calm", "norse-hall"), ("tense", "mountains"), ("triumph", "sea"),
+                                               ("sad", "forest"), ("mystery", "underworld"), ("calm", "riverbank")]):
+                scene = {"setting": {"id": place, "time": "night"}, "timeline": []}
+                with unittest.mock.patch.object(sound, "mood", return_value=name):
+                    path, mood = sound.bed("ffmpeg", Path(folder), i, 6, 3.0 * i, 3.0, scene)
+                length = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                                               "csv=p=0", str(path)], capture_output=True, text=True).stdout)
+                self.assertAlmostEqual(3.0, length, 1, name)
+                stats = subprocess.run(["ffmpeg", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
+                                       capture_output=True, text=True).stderr
+                self.assertGreater(float(stats.split("max_volume:")[1].split("dB")[0]), -45, name)
+
     def test_every_sound_renders_and_is_audible(self):
         with tempfile.TemporaryDirectory() as folder:
             library = sound.render("ffmpeg", Path(folder))
             self.assertEqual(set(sound.SOUNDS), set(library))
-            for name, (path, _) in library.items():
+            for name, (paths, _) in library.items():
+                path = paths[0]
                 stats = subprocess.run(["ffmpeg", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
                                        capture_output=True, text=True).stderr
                 peak = float(stats.split("max_volume:")[1].split("dB")[0])

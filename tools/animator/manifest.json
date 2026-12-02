@@ -1,5 +1,14 @@
 {
   "settings": {
+    "riverbank": {
+      "description": "riverbank: a flowing river between a far bank of trees and a sandy near bank with reeds (sacred rivers, washing, crossings, meetings by water)",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false
+    },
     "ancient-courtyard": {
       "description": "Greek temple courtyard with columns, for Greek and Roman myths and history (not Indian or Norse stories)",
       "eras": [
@@ -177,7 +186,15 @@
       "water": false
     },
     "norse-hall": {
-      "description": "Norse longhouse hall: dark timber, dragon-head posts, shields on the walls and a long hearth fire; for Norse gods, Vikings and feasts",
+      "description": "Norse longhouse hall of the gods: warm timber and gold, dragon-head posts, shields on the walls and a long hearth fire; for Norse gods, Vikings and their feasts",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "giant-hall": {
+      "description": "a frost giant's hall: cold blue-grey stone built at a giant's scale, a huge doorway onto snow, antlers and bones on the walls, a pale blue fire; for giants' feasts and weddings, never the gods' hall",
       "eras": [
         "ancient",
         "medieval"
@@ -461,7 +478,22 @@
       "floats": false
     },
     "cliff": {
-      "description": "tall sea cliff with a small temple on top; people can stand on its top edge",
+      "description": "tall bare sea cliff; people can stand on its top edge to look out or leap",
+      "parts": [
+        "top",
+        "edge"
+      ],
+      "height": 430,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "temple-cliff": {
+      "description": "tall sea cliff with a small Greek temple on top (Greek myths); people can stand on its top edge",
       "parts": [
         "top",
         "edge"
@@ -1261,6 +1293,180 @@
       ],
       "floats": false
     },
+    "roast": {
+      "description": "a whole roast (an ox, boar or lamb) on a great platter: a giant's or hero's feast",
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "cauldron": {
+      "description": "iron cauldron on legs over a fire, bubbling: cooking, potions, the churning of a brew",
+      "parts": [],
+      "height": 100,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "veil": {
+      "description": "a bride's veil of sheer cloth: held up, thrown off, or draped (a disguise is the cast's headwear)",
+      "parts": [],
+      "height": 90,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "snake": {
+      "description": "a snake coiled with its head raised and tongue flicking (Shiva's serpent, Kaliya, a guardian)",
+      "parts": [],
+      "height": 46,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "statue": {
+      "description": "a stone statue of a person on a plinth (someone turned to stone, a god's idol, a hero's monument)",
+      "parts": [],
+      "height": 270,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "gorgon-head": {
+      "description": "Medusa's head with snakes for hair, eyes shut: carried in a bag or held up to turn enemies to stone",
+      "parts": [],
+      "height": 60,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "weapon-rack": {
+      "description": "wooden rack with pegs where a weapon hangs; shown empty when the weapon is gone or stolen",
+      "parts": [
+        "peg"
+      ],
+      "height": 170,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "mountain": {
+      "description": "a mountain peak torn from the earth, carried in one hand (Hanuman's mountain of healing herbs)",
+      "parts": [],
+      "height": 120,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "chariot": {
+      "description": "a two-wheeled war chariot with a pole for its horses; a hero or god stands in it",
+      "parts": [
+        "deck"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "garland": {
+      "description": "a garland of marigolds or flowers: offered, placed around a neck, hung for a wedding",
+      "parts": [],
+      "height": 50,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "ring": {
+      "description": "a gold ring with a stone (a token, a magic ring, a signet)",
+      "parts": [],
+      "height": 18,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "chains": {
+      "description": "heavy iron chains and shackles fixed to a stake (Prometheus, Fenrir, a captive)",
+      "parts": [],
+      "height": 110,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "arrow": {
+      "description": "an arrow with a fletched tail (Rama's, Arjuna's or Eros's), lying or in flight",
+      "parts": [],
+      "height": 20,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "bridge": {
+      "description": "a bridge of great stones laid across water (Rama's bridge to Lanka, a crossing)",
+      "parts": [],
+      "height": 80,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": true
+    },
+    "storm-cloud": {
+      "description": "a dark storm cloud with lightning flashing inside (Zeus, Indra or Thor's anger, a coming storm)",
+      "parts": [],
+      "height": 120,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
     "sun-box": {
       "description": "hand-sized carved wooden sun box that releases a bright rising sun when its lid opens; use for a box containing daylight",
       "parts": [
@@ -1453,6 +1659,40 @@
       "floats": false
     }
   },
+  "rooms": {
+    "throne": {
+      "description": "throne room: a dais and great seat, pillars and banners (a ruler giving orders, an audience)",
+      "outdoor": false
+    },
+    "feast-hall": {
+      "description": "feast hall: a long table laid with food, or bare when the food is gone",
+      "outdoor": false
+    },
+    "treasury": {
+      "description": "treasury or storehouse: a vault door open on heaped gold, shelves of coins and gems, or bare and dusty when empty",
+      "outdoor": false
+    },
+    "kitchen": {
+      "description": "kitchen: a hearth with a steaming pot, hanging pans, jars, sacks of grain",
+      "outdoor": false
+    },
+    "bedchamber": {
+      "description": "bedchamber: a canopied bed and a window on the sky (sleep, dreams, secrets at night)",
+      "outdoor": false
+    },
+    "shrine": {
+      "description": "shrine: a god's image in a niche, lamps on the steps, incense (prayer, vows, offerings)",
+      "outdoor": false
+    },
+    "garden": {
+      "description": "garden: flowering trees, a walled garden with a pool (walks, meetings, rest)",
+      "outdoor": true
+    },
+    "gate": {
+      "description": "city gate: walls and towers around a great open gate (arrivals, departures, sieges)",
+      "outdoor": true
+    }
+  },
   "palettes": [
     "aegean"
   ],
@@ -1485,6 +1725,8 @@
     "sleep",
     "wake",
     "lower-arm",
+    "knock-back",
+    "flash",
     "sit",
     "pick-up",
     "carry",
@@ -1585,7 +1827,8 @@
     "embers",
     "stone-chips",
     "torch-smoke",
-    "boat-wake"
+    "boat-wake",
+    "burst"
   ],
   "paths": [
     "line",
@@ -1644,6 +1887,8 @@
     "shock",
     "fear",
     "curious",
-    "determined"
+    "determined",
+    "smug",
+    "laughing"
   ]
 }

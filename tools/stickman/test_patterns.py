@@ -1,6 +1,8 @@
+import json
 import unittest
 
 import director
+import gods
 import patterns
 import remotion_render
 
@@ -74,6 +76,30 @@ class PatternTests(unittest.TestCase):
             self.assertIn("cut", [k.get("ease") for k in scene["camera"]], beat["pattern"])
             self.assertTrue(all(k["t"] < 5.0 for k in scene["camera"]))
 
+    def test_a_strike_winds_up_lands_and_throws_the_target_down(self):
+        raw = patterns.expand({"pattern": "strike", "who": ["perseus", "athena"], "object": "sword", "id": "s1"},
+                              5.0, CAST, CATALOG)
+        actions = {a["do"]: a for a in raw["timeline"]}
+        hit = actions["knock-back"]["t"]
+        self.assertAlmostEqual(actions["strike"]["t"] + patterns.STRIKE_IMPACT * patterns.STRIKE_LENGTH, hit, 2)
+        self.assertEqual(hit, actions["flash"]["t"], "the frame flashes on the blow")
+        self.assertIn("burst", [a.get("kind") for a in raw["timeline"] if a["t"] == hit])
+        self.assertEqual({"t": hit, "pattern": "strike"}, raw["key"])
+        self.assertTrue(any(k["t"] == hit and k.get("shake", 0) >= 0.8 for k in raw["camera"]), "cut in on impact")
+
+    def test_action_patterns_mark_their_key_moment_and_find_its_word(self):
+        for name in patterns.ACTION - {"tower-over"}:
+            raw = patterns.expand({"pattern": name, "who": ["perseus", "athena"], "object": "sword", "id": "s1"},
+                                  6.0, CAST, CATALOG)
+            self.assertIn("key", raw, name)
+        line = "Thor smashes the giant Thrym with the hammer he has just recovered."
+        self.assertEqual("smashes", patterns.key_word("strike", line))
+        self.assertEqual("smashes", patterns.key_word("strike", line, verb="recovered"), "the pattern's verbs win")
+        self.assertEqual("topples", patterns.key_word("strike", "Bhima topples the demon.", verb="topple"),
+                         "the plan's verb when the pattern has none in the line")
+        self.assertEqual("devours", patterns.key_word("eat", "Bhima devours the whole feast."))
+        self.assertIsNone(patterns.key_word("strike", "The gods gather in a hall."))
+
     def test_impacts_keep_their_camera_shake(self):
         scene = expanded({"pattern": "strike", "who": ["perseus", "athena"], "object": "sword"})
         self.assertTrue(any(key.get("shake", 0) >= 0.5 for key in scene["camera"]))
@@ -83,7 +109,7 @@ class PatternTests(unittest.TestCase):
         raw = patterns.expand({"pattern": "strike", "who": ["thor", "thrym"], "id": "s1"}, 5, cast, CATALOG)
         self.assertEqual("hammer", raw["props"][0]["kind"], "strikes with his own weapon")
         self.assertEqual(raw["props"][0]["id"], raw["actors"][0]["holding"])
-        self.assertEqual(1.7, raw["actors"][1]["scale"])
+        self.assertEqual(gods.GIANT_SCALE, raw["actors"][1]["scale"])
         raw = patterns.expand({"pattern": "establish", "who": ["thor"], "id": "s2"}, 5, cast, CATALOG)
         self.assertEqual("thor-hammer", raw["actors"][0]["holding"])
         raw = patterns.expand({"pattern": "embrace", "who": ["thor", "thrym"], "id": "s3"}, 5, cast, CATALOG)
@@ -132,3 +158,26 @@ class PatternCheckTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ObjectWordTests(unittest.TestCase):
+    def test_nouns_find_the_object_they_mean(self):
+        catalog = json.loads(director.MANIFEST.read_text())
+        for noun, kind in [("ox", "roast"), ("a whole roasted boar", "roast"), ("Medusa's head", "gorgon-head"),
+                           ("wall hook", "weapon-rack"), ("storm cloud", "storm-cloud"), ("veil", "veil"),
+                           ("Mjolnir", "hammer"), ("sea serpent", "sea-serpent"), ("serpent", "snake")]:
+            self.assertEqual(kind, patterns.thing_for(noun, catalog, "x")[0]["kind"], noun)
+        self.assertIsNone(patterns.object_kind("Thrym carries the hammer to his mountain home", catalog),
+                          "a mountain home is not a mountain to carry")
+        self.assertEqual("mountain", patterns.object_kind("Hanuman lifts the whole mountain", catalog))
+        self.assertNotEqual("sand", patterns.thing_for("sand", catalog, "x")[0].get("icon"),
+                            "a desert icon on a riverbank is a place, not a thing")
+
+    def test_the_line_names_the_object_when_the_plan_only_has_a_stand_in(self):
+        catalog = json.loads(director.MANIFEST.read_text())
+        line = "At the feast, the disguised Thor eats a whole ox and drains three horns of mead."
+        self.assertEqual("roast", director.object_words({"pattern": "eat", "object": "feast"}, line, catalog)["object"])
+        self.assertEqual("hammer", director.object_words({"pattern": "strike", "object": "hammer"},
+                                                         "Thor throws off the veil and strikes", catalog)["object"])
+        self.assertEqual("bowl", director.object_words({"pattern": "eat", "object": "bowl"},
+                                                       "Parvati offers a bowl of rice with a garland", catalog)["object"])

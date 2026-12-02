@@ -71,7 +71,9 @@ export const POSES: Record<string, Pose> = {
   hold: P({armF: [34, 76]}),
   push: P({lean: 20, armF: [84, 8], armB: [78, 12], legF: [26, 6], legB: [-26, 12]}),
   // Strike: arm raised far back over the head, then swung through the target with the body behind it.
-  "strike-back": P({armF: [-165, -20], armB: [-60, 30], lean: -12, head: -6, legF: [26, 4], legB: [-26, 10]}),
+  // The raised arm is written as 195, not -165: same pose, but blending from the idle arm then lifts it over the
+  // head and the swing comes down over the top instead of sweeping past the legs.
+  "strike-back": P({armF: [195, -24], armB: [-70, 30], lean: -20, head: -10, legF: [30, 4], legB: [-30, 12]}),
   "strike-hit": P({armF: [105, 6], armB: [40, 40], lean: 20, head: 4, legF: [30, 6], legB: [-30, 14]}),
   stagger: P({lean: -18, head: -10, armF: [60, 70], armB: [40, 80], legF: [18, 4], legB: [-30, 16]}),
   embrace: P({armF: [78, 78], armB: [70, 86], lean: 8, head: 6}),

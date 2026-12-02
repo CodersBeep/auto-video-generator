@@ -269,6 +269,36 @@ class DirectTests(unittest.TestCase):
         self.assertIn("strike", [a["do"] for a in scene["timeline"]])
         self.assertEqual("hammer", scene["props"][0]["kind"])
 
+    def test_the_vision_check_never_restages_an_action_scene(self):
+        cast = {"era": "ancient", "cast": {"thor": {"rig": "large"}, "thrym": {"rig": "large", "giant": True}}}
+        world = {"lines": [{"id": "s1", "place": "mountains", "time": "dusk", "picture": "thor strikes thrym",
+                            "pattern": "strike", "who": ["thor", "thrym"], "object": "hammer", "verb": "smashes"}]}
+        answers = iter([cast, world])  # a restage call would run out of answers and fail
+        calls = []
+
+        def improve(episode, restage, expect=None):
+            calls.append(restage({"s1": ["Thor and Thrym stand apart"]}))
+            return episode, [{"round": 0}]
+
+        with patch.object(director, "ask", side_effect=lambda *a, **k: json.loads(json.dumps(next(answers)))), \
+                patch("vision.improve", side_effect=improve):
+            episode = director.direct("Thor", [("scene-wide", "Thor smashes the giant Thrym.")],
+                                      settings=("https://x", "k", "m"))
+        self.assertEqual([set()], calls, "nothing restaged")
+        scene = episode["scenes"][0]
+        self.assertIn("knock-back", [a["do"] for a in scene["timeline"]])
+        self.assertEqual("smashes", scene["key"]["word"])
+
+    def test_giants_are_giant_in_every_scene_even_freeform(self):
+        cast = {**CAST, "thrym": {"rig": "large", "giant": True}}
+        raw = {"actors": [{"id": "thrym", "at": "center"}, {"id": "hermes", "at": "left"}]}
+        made = director.normalise(raw, "s1", "Thrym laughs.", 4.0, {}, cast, "ancient", CATALOG)
+        scales = {a["id"]: a.get("scale", 1) for a in made["actors"]}
+        self.assertGreaterEqual(scales["thrym"] / scales["hermes"], 1.8)
+        raw["actors"][0]["scale"] = 0.9  # a model that forgot he is a giant
+        made = director.normalise(raw, "s1", "Thrym laughs.", 4.0, {}, cast, "ancient", CATALOG)
+        self.assertGreaterEqual(made["actors"][0]["scale"], 1.8)
+
     def test_the_world_plan_keeps_only_known_places(self):
         reply = {"lines": [{"id": "s1", "place": "hindu-temple", "time": "noon", "picture": "  ganesha eats  "},
                            {"id": "s2", "place": "atlantis"}, "junk"]}
@@ -313,7 +343,7 @@ class DirectTests(unittest.TestCase):
                 ("s3", "A feast is laid.", 4, {}, None)]
         with patch.object(director, "ask", return_value=reply):
             plan = director.plan_world(("https://x", "k", "m"), "Thor", rows, {"thor": {}, "thrym": {}}, "ancient", CATALOG)
-        self.assertEqual(["jotunheim", "norse-hall", "mountains"], [plan[f"s{i}"]["setting"] for i in (1, 2, 3)],
+        self.assertEqual(["jotunheim", "giant-hall", "mountains"], [plan[f"s{i}"]["setting"] for i in (1, 2, 3)],
                          "outdoor Norse places go indoors for a feast; a charge on the halls and unmapped places stay")
 
     def test_story_state_dresses_and_arms_the_scene(self):
@@ -344,3 +374,50 @@ class DirectTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RoomTests(unittest.TestCase):
+    places = {"indian-palace": "", "cave": "", "riverbank": "", "ancient-courtyard": "", "underworld": ""}
+    rooms = {r: "" for r in ("treasury", "kitchen", "feast-hall", "shrine", "garden", "gate", "throne", "bedchamber")}
+
+    def words(self, place, line):
+        return director.place_words({"setting": place}, line, self.places, self.rooms)
+
+    def test_a_line_that_names_a_room_is_shown_there(self):
+        self.assertEqual("treasury", self.words("indian-palace",
+                                                "Kubera orders his storehouse opened, and the servants find it empty.")["room"])
+        self.assertTrue(self.words("indian-palace", "Kubera orders his storehouse opened, and it is empty.")["empty"])
+        self.assertEqual("garden", self.words("ancient-courtyard", "He touches a rose in the garden.")["room"])
+        self.assertEqual("feast-hall", self.words("indian-palace", "Kubera prepares a grand feast.")["room"])
+        self.assertNotIn("empty", self.words("indian-palace", "Kubera prepares a grand feast."))
+
+    def test_a_cave_has_no_bedchamber(self):
+        self.assertNotIn("room", self.words("cave", "Medusa sleeps in her cave, her snakes still."))
+
+    def test_rivers_are_on_the_riverbank_but_the_styx_stays_below(self):
+        entry = self.words("ancient-courtyard", "The god tells him to wash in the river Pactolus.")
+        self.assertEqual("riverbank", entry["setting"])
+        self.assertNotIn("room", entry)
+        self.assertEqual("underworld", self.words("underworld", "Charon rows across the river of the dead.")["setting"])
+
+
+class FootingTests(unittest.TestCase):
+    catalog = {"settings": {"sea": {"water": True}, "sky": {}, "norse-hall": {}}, "rooms": {"bedchamber": {}}}
+
+    def test_a_named_cliff_is_stood_on_before_anyone_gets_a_boat(self):
+        scene = {"setting": {"id": "sea"}, "actors": [{"id": "hanuman", "at": "left"}, {"id": "jambavan", "at": "right"}],
+                 "props": [{"id": "edge", "kind": "cliff", "at": "left"}], "timeline": []}
+        director.afloat(scene, {}, self.catalog)
+        self.assertEqual("edge", scene["actors"][0]["on"])
+        self.assertEqual("boat-jambavan", scene["actors"][1]["on"])
+
+    def test_everyone_flies_in_the_sky_and_storms_stay_outdoors(self):
+        sky = {"setting": {"id": "sky"}, "actors": [{"id": "hanuman", "at": "center"}], "props": [], "timeline": []}
+        director.afloat(sky, {}, self.catalog)
+        self.assertEqual("fly", sky["actors"][0]["pose"])
+        room = {"setting": {"id": "norse-hall", "room": "bedchamber"}, "actors": [{"id": "thor", "at": "center"}],
+                "props": [{"id": "cloud", "kind": "storm-cloud", "at": "right"}, {"id": "bed", "kind": "bed", "at": "left"}],
+                "timeline": [{"t": 1, "do": "effect", "kind": "flash", "from": "cloud"}]}
+        director.afloat(room, {}, self.catalog)
+        self.assertEqual(["bed"], [p["id"] for p in room["props"]])
+        self.assertEqual([], room["timeline"], "the cloud's lightning goes with it")

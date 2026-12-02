@@ -12,7 +12,7 @@
       "narration": "Then Daedalus stepped off the cliff. For one awful heartbeat he dropped. His wings held.",
       "duration": 6,
       "setting": {"id": "sea", "time": "day"},
-      "props": [{"id": "cliff", "kind": "cliff", "at": {"x": 0.0469, "y": 0.9583}}],
+      "props": [{"id": "cliff", "kind": "temple-cliff", "at": {"x": 0.0469, "y": 0.9583}}],
       "actors": [
         {"id": "daedalus", "pose": "fly", "at": {"x": 0.1875, "y": 0.3667}, "scale": 0.623, "tilt": -14.3},
         {"id": "icarus", "pose": "fly", "at": {"x": 0.1625, "y": 0.3847}, "scale": 0.528, "tilt": -10.3}

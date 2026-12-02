@@ -1,0 +1,118 @@
+"""Acting from the narration: faces change on emotional words and mouths move when the line says someone speaks.
+
+Runs at render time, once the voice has word timings, so every cue lands on the word as it is spoken. Works for
+any story: the words are general ("laughs", "furious", "gasps", "explains"), and who reacts is the cast member the
+sentence is about.
+"""
+
+import re
+
+EMOTION_WORDS = {
+    "laughing": r"laugh|chuckl|giggl|guffaw|cackl|mock",
+    "angry": r"furious|fury|rage|raging|enrag|angr|anger|wrath|roar|snarl|seeth|outrag",
+    "shock": r"shock|gasp|stun|astonish|aghast|horrif|horror|startl|disbelief|amaz|empty",
+    "fear": r"fear|afraid|terrif|scared|trembl|panic|dread|cower",
+    "smug": r"smirk|smug|sly|slyly|sneer|gloat|cunning|trick",
+    "sad": r"weep|wept|grief|griev|mourn|sorrow|tears|sad|despair",
+    "happy": r"joy|delight|rejoic|cheer|glad|happ|smil|grin|celebrat|relie",
+    "determined": r"vow|swor|swear|resolv|determin",
+}
+SPEECH = r"says|said|ask|explain|repli|reply|answer|tell|tells|told|shout|whisper|propos|announc|declar|demand|" \
+         r"warn|insist|beg|promis|refus|agree|boast|cries|cried|plead|command|threat"
+PRONOUNS = {"he", "she", "they", "his", "her", "him", "their"}
+
+
+def _token(word):
+    return re.sub(r"[^\w]", "", str(word).casefold())
+
+
+def _matches(rule, token):
+    return bool(re.fullmatch(rf"(?:{rule})\w*", token))
+
+
+def sentences(words, narration):
+    """A sentence number for each timed word: from the narration's full stops when the counts agree, else one."""
+    spoken = str(narration or "").split()
+    if len(spoken) != len(words):
+        return [0] * len(words)
+    out, number = [], 0
+    for word in spoken:
+        out.append(number)
+        if re.search(r"[.!?][\"')\]]*$", word):
+            number += 1
+    return out
+
+
+def subject(index, words, numbers, actors, single):
+    """The cast member a word is about: the nearest one named earlier in its sentence (a pronoun keeps the last one
+    named), else the scene's only actor; None when unclear."""
+    named = None
+    for i in range(index - 1, -1, -1):
+        if numbers[i] != numbers[index]:
+            break
+        token = _token(words[i][2])
+        if token in actors:
+            named = token
+            break
+    if named is None:
+        for i in range(index - 1, -1, -1):  # "Thor ... . He gasps": a pronoun in a later sentence
+            token = _token(words[i][2])
+            if token in actors:
+                named = token if any(_token(w[2]) in PRONOUNS for w in words[i + 1:index]) else None
+                break
+    return named or single
+
+
+def cue(scene, words):
+    """Adds timed emote actions and the scene's speaker from its narration's words. Returns what it added."""
+    actors = [a["id"] for a in scene.get("actors", [])]
+    if not words or not actors:
+        return []
+    single = actors[0] if len(actors) == 1 else None
+    numbers = sentences(words, scene.get("narration"))
+    timeline, added = scene.setdefault("timeline", []), []
+    duration = float(scene.get("duration", 0)) or float("inf")
+    for index, (start, end, word) in enumerate(words):
+        token = _token(word)
+        emotion = next((name for name, rule in EMOTION_WORDS.items() if _matches(rule, token)), None)
+        if emotion:
+            who = subject(index, words, numbers, actors, single)
+            already = any(a.get("do") == "emote" and a.get("who") == who and abs(a["t"] - start) < 0.6
+                          for a in timeline)
+            if who and not already and start < duration - 0.3:
+                timeline.append({"t": round(start, 2), "do": "emote", "who": who, "emotion": emotion})
+                added.append(f"{who} {emotion} on \"{word}\"")
+        after_relative = index > 0 and _token(words[index - 1][2]) in ("who", "that", "which")
+        if not scene.get("speaker") and _matches(SPEECH, token) and not after_relative:
+            # "the giants who threaten": the speaker is whoever "who" stands for, not the last name before it.
+            who = subject(index, words, numbers, actors, None)
+            if who:
+                # The mouth moves with the voice from the speech verb on: the narrator voices what they say.
+                scene["speaker"], scene["speaker_from"] = who, round(end, 2)
+                added.append(f"{who} speaks from \"{word}\"")
+    timeline.sort(key=lambda a: a["t"])
+    close_on_feeling(scene, added)
+    return added
+
+
+# Feelings worth a close-up: the face is the action.
+STRONG = {"shock", "fear", "angry", "laughing", "sad"}
+
+
+def close_on_feeling(scene, added):
+    """Cuts to a close-up of the first strong reaction, unless the camera is already busy around it (an action's
+    own cuts) or the scene's key action is that moment."""
+    camera = scene.setdefault("camera", [])
+    key = scene.get("key", {}).get("t")
+    for action in scene.get("timeline", []):
+        if action.get("do") != "emote" or action.get("emotion") not in STRONG:
+            continue
+        t = action["t"]
+        if len(camera) >= 6 or any(abs(k["t"] - t) < 1.0 for k in camera[1:]) or (key is not None and abs(key - t) < 1.0):
+            continue
+        if any(k.get("shot") == "close" and k.get("on") == action["who"] for k in camera if k["t"] <= t):
+            continue  # already close on them
+        camera.append({"t": round(max(0.05, t - 0.05), 2), "shot": "close", "on": action["who"], "ease": "cut"})
+        camera.sort(key=lambda k: k["t"])
+        added.append(f"close-up on {action['who']}'s {action['emotion']}")
+        return

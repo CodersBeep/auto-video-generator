@@ -1,0 +1,61 @@
+"""The open and the close of an episode: a cold open on the most dramatic moment, and a bright end card.
+
+Runs at render time, after the voice has fixed every scene's timing, so the cold open replays the exact frames of
+the climax (its key moment, as retimed to the spoken verb). Works for any story: the climax is chosen from the
+scenes' key actions, not from the topic.
+"""
+
+# How dramatic each kind of key moment is, for picking the cold open.
+DRAMA = {"strike": 6, "fight": 6, "fall": 5, "transform": 5, "grow": 5, "tower-over": 4, "chase": 4, "discover": 3,
+         "embrace": 2, "handover": 2, "eat": 2}
+HOOK_LENGTH = 2.6   # seconds: long enough to read the image, short enough to leave the viewer wanting it
+HOOK_LEAD = 1.4     # the hook starts this long before the key moment, so the blow lands inside it
+HOOK_PUSH = 1.25    # the hook pushes in to this zoom over its length
+END_LENGTH = 3.2
+
+
+def climax(scenes):
+    """The scene with the most dramatic key moment (later scenes win ties: stories build to their climax)."""
+    best, score = None, 0
+    for index, scene in enumerate(scenes):
+        key = scene.get("key")
+        if not key or scene.get("graphic"):
+            continue
+        value = DRAMA.get(key.get("pattern"), 1) + index / max(1, len(scenes)) * 0.9
+        if value > score:
+            best, score = scene, value
+    return best
+
+
+def cold_open(scenes):
+    """A HOOK_LENGTH scene at the front replaying the climax around its key moment, or None when the story has no
+    action to open on. Its sound cues are the climax's, shifted into the hook."""
+    source = climax(scenes)
+    if not source:
+        return None
+    start = round(max(0.0, min(source["key"]["t"] - HOOK_LEAD, source["duration"] - HOOK_LENGTH)), 2)
+    cues = [{**action, "t": round(action["t"] - start, 2)} for action in source.get("timeline", [])
+            if start <= action["t"] < start + HOOK_LENGTH]
+    return {"id": "hook", "narration": "", "duration": HOOK_LENGTH, "transition_in": "cut",
+            "setting": dict(source["setting"]),
+            "replay": {"scene": source["id"], "from": start, "push": HOOK_PUSH}, "cue_timeline": cues}
+
+
+def end_card(title):
+    """A bright closing card with the title, so the video never ends on a dark frame."""
+    return {"id": "end", "narration": "", "duration": END_LENGTH, "transition_in": "fade-white",
+            "card": {"title": str(title or "").strip()[:80]}}
+
+
+def package(scenes, title=None):
+    """Adds the cold open and the end card in place; returns the ids added."""
+    added = []
+    hook = cold_open(scenes)
+    if hook:
+        scenes.insert(0, hook)
+        if len(scenes) > 1:
+            scenes[1]["transition_in"] = "fade-white"  # out of the flash-forward, into the story's start
+        added.append(f"cold open from {hook['replay']['scene']}")
+    scenes.append(end_card(title))
+    added.append("end card")
+    return added

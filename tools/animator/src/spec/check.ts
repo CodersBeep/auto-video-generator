@@ -9,6 +9,7 @@ const ACTIONS = Action.options.flatMap((o) => {
 import {PALETTES} from "../world/palette";
 import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
+import {ROOMS} from "../world/rooms";
 
 /**
  * Validates an episode and checks the library can draw everything in it.
@@ -25,8 +26,10 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   episode.scenes.forEach((scene) => {
     const where = `scene ${scene.id}`;
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
+    if (scene.setting.room && !ROOMS[scene.setting.room]) problems.push(`${where}: no room ${scene.setting.room}; rooms: ${Object.keys(ROOMS).join(", ")}`);
     const kinds = new Map(scene.props.map((p) => [p.id, p.kind]));
-    const place = SETTINGS[scene.setting.id];
+    const place = SETTINGS[scene.setting.id] && scene.setting.room
+      ? {...SETTINGS[scene.setting.id], water: false} : SETTINGS[scene.setting.id];
     for (const item of scene.graphic?.items ?? []) {
       if (item.icon && !episode.icons[item.icon]) problems.push(`${where}: graphic icon ${item.icon} is not in the episode's icons`);
     }
@@ -83,6 +86,7 @@ export function manifest() {
     props: Object.fromEntries(Object.entries(PROPS).map(([id, p]) => [id,
       {description: p.description, parts: Object.keys(p.parts), height: p.height, eras: p.eras ?? ["ancient", "medieval", "modern", "future"],
         floats: FLOATS.has(id)}])),
+    rooms: Object.fromEntries(Object.entries(ROOMS).map(([id, r]) => [id, {description: r.description, outdoor: Boolean(r.outdoor)}])),
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,
     rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, heads: HEADS},

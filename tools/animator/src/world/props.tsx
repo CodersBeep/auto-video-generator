@@ -5,6 +5,7 @@ import {LIBRARY} from "./library";
 import {ADVENTURE_PROPS} from "./adventure-props";
 import {FORTIFICATION_PROPS} from "./fortification";
 import {SUN_BOX} from "./raven-components";
+import {MYTH_FLOATS, MYTH_PROPS} from "./myth-props";
 
 /** Local coordinates: (0, 0) is the middle of the prop's base, y grows downward, so the top is -height. */
 export type PropShape = {
@@ -63,9 +64,13 @@ const Pedestal: PropShape = {
 
 
 /** Headland with a small temple, ported from IcarusScene.cliff(); base sits below the frame. */
-const Cliff: PropShape = {
+/** The sea cliff from the Icarus episode. The temple on top makes it Greek; the plain cliff serves every story. */
+function cliffShape(temple: boolean): PropShape {
+  return {
   height: 430,
-  description: "tall sea cliff with a small temple on top; people can stand on its top edge",
+  description: temple
+    ? "tall sea cliff with a small Greek temple on top (Greek myths); people can stand on its top edge"
+    : "tall bare sea cliff; people can stand on its top edge to look out or leap",
   parts: {top: {x: 120, y: -429}, edge: {x: 183, y: -427}},
   Draw: ({p}) => {
     // Original coordinates are offset so the base middle is (0, 0): x - 100, y - 690.
@@ -81,16 +86,19 @@ const Cliff: PropShape = {
           <path key={i} d={`M${39 * i - 130} ${335 - 690} L${39 * i - 151} ${386 - 690} L${39 * i - 159} ${398 - 690}`}
             stroke="#784a43" strokeWidth={3} fill="none" strokeLinecap="round" />
         ))}
-        {[0, 1, 2, 3].map((i) => {
+        {temple && [0, 1, 2, 3].map((i) => {
           const x = -53 + i * 49 - 100;
           return <path key={`c${i}`} fill={p.bone} d={`M${x} ${166 - 690} L${x + 24} ${166 - 690} L${x + 19} ${255 - 690} L${x + 3} ${255 - 690} Z`} />;
         })}
-        {poly(p.honey, -71, 167, 18, 109, 163, 156, 167, 171)}
-        {poly(p.bone, -78, 263, 162, 261, 184, 279, -97, 283)}
+        {temple && poly(p.honey, -71, 167, 18, 109, 163, 156, 167, 171)}
+        {temple && poly(p.bone, -78, 263, 162, 261, 184, 279, -97, 283)}
       </g>
     );
   },
-};
+  };
+}
+const Cliff = cliffShape(false);
+const TempleCliff = cliffShape(true);
 
 /** A single loose feather; move it with a drift path to let it float down. */
 const LooseFeather: PropShape = {
@@ -101,7 +109,7 @@ const LooseFeather: PropShape = {
 };
 
 export const PROPS: Record<string, PropShape> = {
-  jar: {...Jar, eras: ["ancient", "medieval"]}, pedestal: Pedestal, cliff: Cliff, feather: LooseFeather, ...LIBRARY,
+  jar: {...Jar, eras: ["ancient", "medieval"]}, pedestal: Pedestal, cliff: Cliff, "temple-cliff": TempleCliff, feather: LooseFeather, ...LIBRARY, ...MYTH_PROPS,
   "sun-box": SUN_BOX,
   ...FORTIFICATION_PROPS,
   ...ADVENTURE_PROPS,
@@ -119,7 +127,7 @@ export function propShape(kind: string): PropShape {
 const PERIODS = ["ancient", "medieval", "modern", "future"];
 
 /** Things that may rest on water. */
-export const FLOATS = new Set(["boat", "longship", "rock", "cliff", "feather", "sea-serpent"]);
+export const FLOATS = new Set(["boat", "longship", "rock", "cliff", "temple-cliff", "feather", "sea-serpent", ...MYTH_FLOATS]);
 
 /**
  * The period a prop is drawn in: its own era if given, otherwise the first period the setting and the prop

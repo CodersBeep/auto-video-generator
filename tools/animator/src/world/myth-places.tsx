@@ -3,6 +3,7 @@ import {random} from "remotion";
 import type {Setting} from "./settings";
 import {Clouds, Ground, Layer, Ridge, type SettingProps, Sky, Tree} from "./kit";
 import {mix} from "./palette";
+import {GiantHall} from "./giant-hall";
 
 /**
  * Places from Indian, Greek and Norse myth: a Norse longhouse, Asgard and its rainbow bridge, icy Jotunheim,
@@ -25,7 +26,8 @@ function Fire({x, y, size, t, p}: {x: number; y: number; size: number; t: number
 
 /** Norse longhouse: dark timber, carved dragon-head posts, shields on the walls, a long hearth fire, smoke hole light. */
 function NorseHall({p, t, cam, children}: SettingProps) {
-  const wood = mix(p.clay, p.shadow, 0.55), dark = mix(wood, p.night, 0.45), light = mix(wood, p.honey, 0.25);
+  // Warm timber lit gold by the hearth: the opposite of the giants' cold stone hall.
+  const wood = mix(p.clay, p.shadow, 0.5), dark = mix(wood, p.night, 0.3), light = mix(wood, p.honey, 0.35);
   const shields = [p.cloth.red, p.cloth.blue, p.cloth.gold, p.cloth.green, p.cloth.red, p.cloth.gold];
   return (
     <>
@@ -36,7 +38,8 @@ function NorseHall({p, t, cam, children}: SettingProps) {
         {Array.from({length: 9}, (_, i) => <path key={i} d={`M${-300 + i * 240} 160 L${-180 + i * 240} -40`} stroke={wood} strokeWidth={14} />)}
         <rect x={-400} y={150} width={2080} height={18} fill={wood} />
         {/* A shaft of light from the smoke hole. */}
-        <path d="M560 -60 L720 -60 L820 600 L460 600 Z" fill={p.honey} opacity={0.08} />
+        <path d="M560 -60 L720 -60 L820 600 L460 600 Z" fill={p.honey} opacity={0.15} />
+        <rect x={-400} y={140} width={2080} height={8} fill={p.cloth.gold} />
         {/* Round shields along the wall. */}
         {shields.map((c, i) => (
           <g key={i} transform={`translate(${-120 + i * 290} 300)`}>
@@ -325,8 +328,11 @@ function Ashram({p, time, t, cam, children}: SettingProps) {
 const ANCIENT = ["ancient", "medieval"];
 
 export const MYTH_PLACES: Record<string, Setting> = {
-  "norse-hall": {ground: 620, eras: ANCIENT, description: "Norse longhouse hall: dark timber, dragon-head posts, shields "
-    + "on the walls and a long hearth fire; for Norse gods, Vikings and feasts", Draw: NorseHall},
+  "norse-hall": {ground: 620, eras: ANCIENT, description: "Norse longhouse hall of the gods: warm timber and gold, "
+    + "dragon-head posts, shields on the walls and a long hearth fire; for Norse gods, Vikings and their feasts", Draw: NorseHall},
+  "giant-hall": {ground: 620, eras: ANCIENT, description: "a frost giant's hall: cold blue-grey stone built at a giant's "
+    + "scale, a huge doorway onto snow, antlers and bones on the walls, a pale blue fire; for giants' feasts and "
+    + "weddings, never the gods' hall", Draw: GiantHall},
   asgard: {ground: 600, eras: ANCIENT, description: "Asgard, home of the Norse gods: golden halls on a high crag, the "
     + "rainbow bridge Bifrost, clouds below", Draw: Asgard},
   jotunheim: {ground: 590, eras: ANCIENT, description: "Jotunheim, land of the frost giants: jagged ice peaks, snow "

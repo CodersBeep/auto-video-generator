@@ -4,6 +4,8 @@ import type {EpisodeSpec} from "../spec/schema";
 import {Captions} from "./Captions";
 import {ease} from "./ease";
 import {Scene} from "./Scene";
+import {Card} from "./Card";
+import {palette} from "../world/palette";
 
 /** Frames each scene occupies; rounding is carried forward so the total matches the narration track. */
 export function sceneFrames(episode: EpisodeSpec): {from: number; frames: number}[] {
@@ -69,6 +71,22 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
   );
 }
 
+/** A scene's picture: the scene itself, a replay of another scene (the cold open), or the end card. */
+function Shot({episode, scene}: {episode: EpisodeSpec; scene: EpisodeSpec["scenes"][number]}) {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} />;
+  const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
+  if (!scene.replay || !source) return <Scene episode={episode} scene={scene} />;
+  // The cold open pushes in on the climax as it plays: the first image of the video is already moving.
+  const push = 1 + (scene.replay.push - 1) * ease("inOut", Math.min(1, frame / (scene.duration * fps)));
+  return (
+    <AbsoluteFill style={{transform: `scale(${push})`}}>
+      <Scene episode={episode} scene={source} offset={scene.replay.from} />
+    </AbsoluteFill>
+  );
+}
+
 /** The whole episode: scenes with their transitions, and captions on top. */
 export function Episode({episode}: {episode: EpisodeSpec}) {
   const {fps} = useVideoConfig();
@@ -87,7 +105,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
           <Sequence key={scene.id} from={slots[i].from} durationInFrames={length} name={scene.id}>
             <Transition enter={{kind: into, frames: frames(into)}}
               exit={{kind: next, frames: next === "whip" ? tail : fadeOut}} length={length}>
-              <Scene episode={episode} scene={scene} />
+              <Shot episode={episode} scene={scene} />
             </Transition>
           </Sequence>
         );

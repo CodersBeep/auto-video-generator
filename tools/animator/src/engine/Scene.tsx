@@ -7,28 +7,41 @@ import {palette} from "../world/palette";
 import {propEra, propShape} from "../world/props";
 import {Icon} from "../world/icon";
 import {Infographic} from "../graphics/Infographic";
+import {Ambient} from "../world/ambient";
 import {setting} from "../world/settings";
+import {RoomView, ROOMS} from "../world/rooms";
 import {cameraAt, layerTransform} from "./camera";
 import {Finish} from "./Finish";
 import {STAGE} from "./layout";
-import {evaluate} from "./timeline";
+import {evaluate, flashAt} from "./timeline";
 
 /** Time-of-day light over the whole picture; the sky gradients already carry most of the change. */
 const SHADE: Record<string, {colour: string}> = {
-  night: {colour: "#8494c2"},
+  // Night is a cool tint, not darkness: shadows stay lifted so faces and actions read.
+  night: {colour: "#a4b1d8"},
   dusk: {colour: "#fbe3d0"},
   dawn: {colour: "#f1e2ee"},
 };
 
+function Place({room, place, empty, ...props}: Omit<React.ComponentProps<typeof RoomView>, "room"> & {room?: string}) {
+  if (room) return <RoomView room={room} place={place} empty={empty} {...props} />;
+  const Draw = setting(place).Draw;
+  return <Draw {...props} />;
+}
+
 /** Draws one scene at the current frame. Frame 0 is the start of the scene. */
-export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}) {
+export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene: SceneSpec; offset?: number}) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const t = frame / fps;
+  const t = frame / fps + offset;
+  const night = scene.setting.time === "night" || scene.setting.time === "dusk";
   const p = palette(episode.palette);
-  const place = setting(scene.setting.id);
+  const room = scene.setting.room && ROOMS[scene.setting.room] ? scene.setting.room : undefined;
+  // A room stands on its own floor (no water), whatever the place outside it is like.
+  const place = room ? {...setting(scene.setting.id), ground: 620, water: false} : setting(scene.setting.id);
   const state = evaluate(scene, place.ground, t, {cast: episode.cast});
   const cam = cameraAt(scene, state, t);
+  const flash = flashAt(scene, t, fps);
 
   // Draw back to front: by z, then props and standing actors before flyers, then lower on screen in front.
   const zOf = new Map(scene.actors.map((a) => [a.id, a.z]));
@@ -49,7 +62,9 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
     })()})),
     ...state.actors.map((actor) => ({key: `actor-${actor.id}`, z: zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
       y: Math.max(actor.y, actor.seat && state.props.has(actor.seat) ? state.props.get(actor.seat)!.base : -Infinity) + 1, node: (
-      <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}} state={actor} p={p} t={t} />
+      <g filter={night ? "url(#rim)" : undefined}>
+        <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}} state={actor} p={p} t={t} />
+      </g>
     )})),
   ].sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
   const hidden = new Set([...state.actors.filter((a) => a.opacity <= 0).map((a) => `actor-${a.id}`),
@@ -60,13 +75,25 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
     <AbsoluteFill>
       <svg viewBox={`0 0 ${STAGE.width} ${STAGE.height}`} width="100%" height="100%"
         preserveAspectRatio="xMidYMid slice">
+        {/* Rim light: a pale edge on the side facing the light, so people stay readable against a dark set. */}
+        <defs>
+          <filter id="rim" x="-20%" y="-20%" width="140%" height="140%">
+            <feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="grown" />
+            <feOffset in="grown" dx="-2.5" dy="-1.5" result="shifted" />
+            <feComposite in="shifted" in2="SourceAlpha" operator="out" result="edge" />
+            <feFlood floodColor="#ffe8c4" floodOpacity="0.85" />
+            <feComposite in2="edge" operator="in" result="rim" />
+            <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="rim" /></feMerge>
+          </filter>
+        </defs>
         {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <>
-        <place.Draw p={p} time={scene.setting.time} t={t} cam={cam}>
+        <Place room={room} place={scene.setting.id} empty={scene.setting.empty} p={p} time={scene.setting.time} t={t} cam={cam}>
           {things.filter((thing) => !hidden.has(thing.key))
             .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
           {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind))
             .map((effect, i) => <Effect key={i} effect={effect} t={t} p={p} />)}
-        </place.Draw>
+        </Place>
+        <Ambient setting={room ?? scene.setting.id} time={scene.setting.time} t={t} cam={cam} p={p} />
         {scene.setting.weather === "rain" && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20} fill="#9aa3ad" style={{mixBlendMode: "multiply"}} />
         )}
@@ -81,6 +108,7 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
         </>}
       </svg>
       {episode.finish && !scene.graphic && <Finish p={p} time={scene.setting.time} />}
+      {flash && <AbsoluteFill style={{backgroundColor: flash.colour, opacity: flash.opacity}} />}
     </AbsoluteFill>
   );
 }

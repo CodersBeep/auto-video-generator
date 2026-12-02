@@ -56,7 +56,7 @@ ACTIONS = {
     "climb": {"who": "actor", "target": "prop"},
     "emote": {"who": "actor", "emotion": "emotion"},
     **{name: {"who": "actor"} for name in ("shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray",
-                                          "recoil", "strike", "stagger", "embrace", "eat", "kneel", "stand-up", "cower", "fall-down", "sleep", "wake",
+                                          "recoil", "strike", "stagger", "embrace", "eat", "kneel", "stand-up", "cower", "fall-down", "knock-back", "sleep", "wake",
                                           "lower-arm", "drop", "shed")},
     "sit": {"who": "actor"},
     "put-down": {"who": "actor"},
@@ -75,6 +75,7 @@ ACTIONS = {
     "scale": {"who": "thing", "scale": "number"},
     "shake": {"who": "thing"},
     "effect": {"kind": "effect", "from": "place"},
+    "flash": {},
 }
 
 GUIDE = """Actions, each {"t": seconds from the scene start, "do": name, ...}; add "duration" to slow one down:
@@ -243,8 +244,67 @@ TIMES = ("dawn", "day", "dusk", "night")
 MATERIALS = ("flesh", "stone", "gold")
 # Events that happen under a roof, and the indoor place that matches each outdoor place's culture.
 INDOORS = re.compile(r"\b(feast|wedding|banquet|throne|council|audience|hall|inside|indoors|chamber)\b", re.I)
-INDOOR_FOR = {"asgard": "norse-hall", "jotunheim": "norse-hall", "ancient-courtyard": "palace", "olympus": "palace",
+INDOOR_FOR = {"asgard": "norse-hall", "jotunheim": "giant-hall", "ancient-courtyard": "palace", "olympus": "palace",
               "hindu-temple": "indian-palace", "lanka": "indian-palace", "ashram": "indian-palace"}
+# Rooms: a line that names a part of a building is shown in that room, in the building's style (world/rooms.tsx).
+# First match wins, so "Kubera orders his storehouse opened" is the treasury even though Kubera is a king.
+ROOM_WORDS = [
+    ("treasury", r"store-?house|storeroom|treasur\w*|vaults?|coffers?|granar\w*|riches"),
+    ("kitchen", r"kitchens?|cooks?|cooked|cooking|ovens?|hearth"),
+    ("feast-hall", r"feast\w*|banquet\w*|dinner|supper|meals?|dine|dining"),
+    ("shrine", r"shrines?|altars?|worship\w*|pray\w*|offerings?|idols?|puja"),
+    ("garden", r"gardens?|orchards?|groves?|roses?"),
+    ("gate", r"gates?|gateway|city walls?|ramparts?"),
+    ("throne", r"thrones?|courtiers?|royal court|audience|council"),
+    ("bedchamber", r"bed|bedroom|bedchamber|asleep|sleep\w*|dream\w*"),
+]
+ROOM_PATTERNS = [(room, re.compile(rf"\b({words})\b", re.I)) for room, words in ROOM_WORDS]
+# Places a story can walk through the rooms of. A cave or the open sea has no kitchen, so a sleeping Medusa stays in
+# her cave rather than moving to a bedchamber.
+ROOM_HOSTS = {"palace", "indian-palace", "norse-hall", "giant-hall", "asgard", "olympus", "lanka", "hindu-temple",
+              "ashram", "ancient-courtyard", "home", "village", "city", "jotunheim", "market"}
+EMPTY = re.compile(r"\b(empty|emptied|bare|nothing left|nothing remains|all gone|finds? nothing)\b", re.I)
+EMPTIES = {"treasury", "feast-hall", "kitchen"}
+RIVER = re.compile(r"\b(rivers?|riverbanks?|stream|ganga|ganges|yamuna|pactolus|sarasvati|saraswati|narmada|"
+                   r"godavari|kaveri|tiber|nile)\b", re.I)
+NOT_RIVER = {"underworld", "sea", "sea-from-above", "sky", "space"}
+
+
+def place_words(entry, narration, places, rooms):
+    """The place a line names wins over the plan's guess: a river line is on the riverbank, a storehouse line in
+    the treasury (of whatever building the story is in), and an empty storehouse is drawn empty."""
+    place = entry.get("setting")
+    if RIVER.search(narration) and "riverbank" in places and place not in NOT_RIVER:
+        entry["setting"], place = "riverbank", "riverbank"
+        entry.pop("room", None)
+    if place in ROOM_HOSTS:
+        for room, words in ROOM_PATTERNS:
+            if room in rooms and words.search(narration):
+                entry["room"] = room
+                break
+    if entry.get("room") in EMPTIES and EMPTY.search(narration):
+        entry["empty"] = True
+    return entry
+
+
+# Objects: when the plan's object is a stand-in ("feast" for a whole ox, an icon, nothing) and the line names an
+# object the library draws, the line's object is staged. Only for patterns whose object is the thing acted on.
+OBJECT_PATTERNS = {"discover", "handover", "use", "transform", "eat", "lesson", "establish", "triumph"}
+STAND_INS = {"", "feast", "food", "meal", "thing", "object", "item", "icon", "sparkles", "star", "plate", "dish"}
+
+
+def object_words(beat, narration, catalog):
+    """Puts the object the line names into a pattern beat whose own object is only a stand-in."""
+    if not isinstance(beat, dict) or beat.get("pattern") not in OBJECT_PATTERNS:
+        return beat
+    named = patterns.object_kind(narration, catalog)
+    current = str(beat.get("object") or "").strip().lower()
+    drawable = current.replace(" ", "-") in catalog["props"] or patterns.object_kind(current, catalog)
+    if named and (current in STAND_INS or not drawable):
+        beat["object"] = named
+    return beat
+
+
 # Story state is not restaged by patterns where the hands are busy with something else.
 NO_HOLD = {"embrace", "eat", "fall", "handover", "chase"}
 
@@ -310,22 +370,32 @@ def plan_world(settings, topic, rows, cast, era, catalog):
     """
     places = {name: spec["description"] for name, spec in catalog["settings"].items()
               if era in spec["eras"] and name != "plain"}
+    rooms = {name: spec["description"] for name, spec in catalog.get("rooms", {}).items()}
     system = (
         "You plan the pictures of an animated story video. For each narration line, choose where it happens and "
         "describe the one picture a viewer should see while it is spoken, then pick the pattern that stages it. "
         "Return JSON {\"lines\": [{\"id\", \"place\", \"time\", \"picture\", \"pattern\", \"who\", \"object\", "
-        "\"mood\", \"looks\", \"holds\"}]} with every line, in order; include looks and holds only on lines where "
+        "\"mood\", \"verb\", \"looks\", \"holds\"}]} with every line, in order; include looks and holds only on lines where "
         "they change.\n"
         "- place: one of the settings below, the best fit for where the story is. Keep the same place while the "
         "story stays there and change it when the story moves. Match the culture: Indian stories in Indian places, "
         "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
-        "audiences happen indoors (a hall or palace), journeys and battles outdoors.\n"
+        "audiences happen indoors (a hall or palace), journeys and battles outdoors. Each side of the story keeps "
+        "its own places: the gods' hall is never the giants' or demons' hall, so a viewer always knows whose home "
+        "a scene is in.\n"
+        "- room (optional, inside a building): which part of the place the line happens in, from the rooms below. "
+        "A palace story moves through its rooms as the story does: orders in the throne room, the meal in the feast "
+        "hall, the stores in the treasury, prayers at the shrine, a walk in the garden, arrivals at the gate. Leave it "
+        "out to show the place itself. Rooms take the place's look, so the gods' treasury and the demons' differ.\n"
         "- For a roof escape through a smoke hole, use smoke-hole-lodge and freeform. For a container that "
         "releases daylight, name the object sun-box.\n"
         "- time: dawn, day, dusk or night, to suit the moment and stay continuous.\n"
+        "- The last line is a bright resolution in daylight or dawn: the hero's triumph, a reunion, or a calm "
+        "closing picture; never end on a dark frame.\n"
         "- picture: one plain sentence, under 25 words, naming who is on screen (by cast id) doing what, with "
         "what. Show the action itself, not people standing near it. A line about an idea gets a person acting it "
-        "out or a symbol.\n"
+        "out or a symbol. Something missing or stolen is shown by where it was: an empty weapon-rack, a bare "
+        "pedestal, an open chest with nothing inside.\n"
         "- looks (only when the story changes how someone looks: a disguise, a transformation, turned to stone or "
         "gold): {\"thor\": {\"outfit\": \"dress\", \"headwear\": \"veil\", \"colour\": \"white\"}} or "
         "{\"perseus\": {\"material\": \"stone\"}}. It lasts until you change it; \"reset\" returns someone to "
@@ -337,10 +407,11 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         + ("- pattern: the one below that best stages the picture; \"freeform\" only when none fits (a crowd, "
            "something unusual). who: cast ids, main person first, as the pattern asks. object: a prop kind from the "
            "list or a plain noun (optional). mood: " + ", ".join(patterns.EMOTIONS) + ". For grow, add \"size\": "
-           "big or small.\nPatterns:\n" + "\n".join(f"  {k}: {v}" for k, v in patterns.PATTERNS.items()) + "\n"
+           "big or small. verb: the one word of the line that names the action (\"smashes\", \"seizes\", "
+           "\"devours\"), copied exactly, so the action lands as it is spoken.\nPatterns:\n" + "\n".join(f"  {k}: {v}" for k, v in patterns.PATTERNS.items()) + "\n"
            f"Props: {json.dumps(sorted(k for k, v in catalog['props'].items() if era in v['eras'] and k != 'icon'))}\n"
            if USE_PATTERNS else "")
-        + f"Cast: {json.dumps(list(cast))}\nSettings: {json.dumps(places)}")
+        + f"Cast: {json.dumps(list(cast))}\nSettings: {json.dumps(places)}\nRooms: {json.dumps(rooms)}")
     lines = [{"id": row[0], "narration": row[1]} for row in rows if not row[4]]
     if not lines:
         return {}
@@ -358,11 +429,14 @@ def plan_world(settings, topic, rows, cast, era, catalog):
             entry["setting"] = item["place"]
         if item.get("time") in TIMES:
             entry["time"] = item["time"]
+        if item.get("room") in rooms:
+            entry["room"] = item["room"]
         if isinstance(item.get("picture"), str) and item["picture"].strip():
             entry["picture"] = item["picture"].strip()[:240]
         if patterns.is_pattern(item):
             # The line's staging, chosen with the whole story in view; code choreographs it without a staging call.
-            entry["beat"] = {k: item[k] for k in ("pattern", "who", "object", "mood", "size", "speaker") if k in item}
+            entry["beat"] = {k: item[k] for k in ("pattern", "who", "object", "mood", "size", "speaker", "verb")
+                             if k in item}
         if entry:
             plan[item["id"]] = entry
         changes[item["id"]] = item
@@ -392,6 +466,11 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         indoor = INDOOR_FOR.get(entry.get("setting"))
         if indoor and indoor in places and INDOORS.search(f"{row[1]} {entry.get('picture', '')}"):
             entry["setting"] = indoor  # a feast or a wedding hall is indoors, whatever place the plan picked
+        if entry.get("setting"):
+            place_words(entry, row[1], places, rooms)
+            plan[row[0]] = entry
+        if entry.get("beat"):
+            object_words(entry["beat"], row[1], catalog)
         if looks:
             plan.setdefault(row[0], {})["looks"] = {w: dict(v) for w, v in looks.items()}
         if holds:
@@ -496,11 +575,64 @@ def safe_normalise(raw, row, cast, era, catalog):
             # The world plan (or the script) chose this line's place; a freeform scene may not move it elsewhere.
             setting = raw.get("setting") if isinstance(raw.get("setting"), dict) else {}
             raw["setting"] = {**setting, "id": hint["setting"]}
-        return normalise(raw, *row, cast, era, catalog)
+        scene = normalise(raw, *row, cast, era, catalog)
+        afloat(scene, cast, catalog)
+        return scene
     except Exception as error:  # noqa: BLE001 - model output is untrusted; any shape may arrive
         print(f"Could not clean up scene {row[0]} ({type(error).__name__}: {error}); keeping the earlier version",
               flush=True)
         return None
+
+
+# Things a person can stand on at sea, in the order they are used: a cliff the line names before any boat.
+FOOTING = ("cliff", "temple-cliff", "rock", "longship", "bridge", "boat")
+SKIES = {"sky", "space"}
+# Weather and landscape belong outdoors: a storm cloud in a bedchamber reads as a mistake, not a mood.
+OUTDOOR_PROPS = {"storm-cloud", "bridge", "cliff", "temple-cliff", "longship", "sea-serpent"}
+INDOOR_PLACES = {"palace", "indian-palace", "norse-hall", "giant-hall", "home", "lab", "workshop", "classroom", "smoke-hole-lodge"}
+
+
+def indoors(scene, catalog):
+    room = scene["setting"].get("room")
+    if room:
+        return not catalog.get("rooms", {}).get(room, {}).get("outdoor")
+    return scene["setting"]["id"] in INDOOR_PLACES
+
+
+def afloat(scene, cast, catalog):
+    """Where there is no floor, people still need footing. In the sky everyone flies. At sea, flyers fly, then people
+    stand on a cliff, rock or ship the scene already has ("crouches at the cliff edge"), and only then get a boat.
+    Indoors, outdoor things (a storm cloud, a cliff) are dropped."""
+    if indoors(scene, catalog):
+        dropped = {p["id"] for p in scene["props"] if p.get("kind") in OUTDOOR_PROPS}
+        scene["props"] = [p for p in scene["props"] if p["id"] not in dropped]
+        scene["timeline"] = [a for a in scene.get("timeline", []) if not ({a.get("who"), a.get("target"), a.get("from")} & dropped)]
+        for actor in scene.get("actors", []):
+            if actor.get("on") in dropped:
+                actor.pop("on")
+    if scene["setting"]["id"] in SKIES:
+        for actor in scene.get("actors", []):
+            if not actor.get("on"):
+                actor["pose"] = "fly"
+        return
+    if not catalog["settings"].get(scene["setting"]["id"], {}).get("water"):
+        return
+    taken = {a.get("on") for a in scene.get("actors", [])}
+    footing = sorted((p for p in scene["props"] if p.get("kind") in FOOTING and p["id"] not in taken),
+                     key=lambda p: FOOTING.index(p["kind"]))
+    for actor in scene.get("actors", []):
+        if actor.get("on") or actor.get("pose") == "fly":
+            continue
+        if can_fly(cast.get(actor["id"], {})):
+            actor["pose"] = "fly"
+            continue
+        if footing:
+            actor["on"] = footing.pop(0)["id"]
+            continue
+        boat = f"boat-{actor['id']}"
+        if boat not in {p["id"] for p in scene["props"]}:
+            scene["props"].append({"id": boat, "kind": "boat", "at": actor["at"] if actor["at"] in SLOTS else "center"})
+        actor["on"] = boat
 
 
 def stage(settings, system, topic, lines, previous, problems=None, script=None):
@@ -552,6 +684,11 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
              "setting": {"id": place_id,
                          "time": setting.get("time") if setting.get("time") in TIMES else hint.get("time", "day"),
                          "weather": setting.get("weather") if setting.get("weather") in ("calm", "wind", "rain") else "calm"}}
+    room = setting.get("room") if setting.get("room") in catalog.get("rooms", {}) else hint.get("room")
+    if room in catalog.get("rooms", {}):
+        scene["setting"]["room"] = room
+        if setting.get("empty", hint.get("empty")):
+            scene["setting"]["empty"] = True
 
     props, kinds = [], catalog["props"]
     for item in raw.get("props") or []:
@@ -604,6 +741,9 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                 actor[field] = ident(item[field])
         if isinstance(item.get("scale"), (int, float)):
             actor["scale"] = min(3, max(0.3, float(item["scale"])))
+        if cast[actor["id"]].get("giant"):
+            # A giant is giant in every shot, whoever staged it: freeform scenes and restages included.
+            actor["scale"] = min(2.5, max(actor.get("scale", 0), gods.GIANT_SCALE))
         if type(item.get("z")) is int:
             actor["z"] = min(5, max(-5, item["z"]))
         actors.append(actor)
@@ -694,6 +834,13 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         scene["transition_in"] = raw["transition_in"]
     if ident(raw.get("speaker")) in actor_ids:
         scene["speaker"] = ident(raw["speaker"])
+    key = raw.get("key")
+    if isinstance(key, dict) and isinstance(key.get("t"), (int, float)):
+        word = patterns.key_word(key.get("pattern"), narration, key.get("verb"))
+        if word:
+            # Render time shifts the choreography so this moment lands on the word as it is spoken.
+            scene["key"] = {"t": round(min(max(0.0, float(key["t"])), duration - 0.3), 2), "word": word,
+                            "pattern": key.get("pattern")}
     return tidy(scene, cast, catalog)
 
 
@@ -842,7 +989,8 @@ def apply_rules(scenes):
             continue
         actors = {a["id"]: a for a in scene["actors"]}
         props = {p["id"]: p for p in scene["props"]}
-        same_place = previous is not None and previous["setting"]["id"] == scene["setting"]["id"]
+        same_place = previous is not None and (previous["setting"]["id"], previous["setting"].get("room")) == (
+            scene["setting"]["id"], scene["setting"].get("room"))
         # In one place the clock only runs forward, even across a graphic: day, dusk, then day again reads as a
         # lighting glitch. A new place may start a new day.
         if last_staged and last_staged["setting"]["id"] == scene["setting"]["id"]:
@@ -879,6 +1027,10 @@ def apply_rules(scenes):
                 opened.discard(f"{name}.{part or 'lid'}")
         if not same_place:
             opened = {k for k in opened if k.split(".")[0] in props}
+        # A wide shot establishes a place; once there, scenes open closer so people fill the frame.
+        if same_place and scene["camera"] and scene["camera"][0]["shot"] in ("wide", "establishing") and actors:
+            scene["camera"][0]["shot"] = "medium"
+        scene["_same_place"] = same_place
         # Every scene moves: a scene with no action or camera move gets a slow push-in on its subject.
         if not scene["timeline"] and len(scene["camera"]) < 2:
             subject = next(iter(actors), None) or next(iter(props), None)
@@ -889,8 +1041,10 @@ def apply_rules(scenes):
     for i in range(2, len(scenes)):
         a, b, c = (shot_of(s) for s in scenes[i - 2:i + 1])
         if a and a == b == c:
-            ladder = ["wide", "medium", "close"]
-            scenes[i]["camera"][0]["shot"] = ladder[(ladder.index(c) + 1) % 3] if c in ladder else "medium"
+            ladder = ["medium", "close"] if scenes[i].get("_same_place") else ["wide", "medium", "close"]
+            scenes[i]["camera"][0]["shot"] = ladder[(ladder.index(c) + 1) % len(ladder)] if c in ladder else "medium"
+    for scene in scenes:
+        scene.pop("_same_place", None)
     return scenes
 
 
@@ -1065,9 +1219,16 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": cast, "scenes": apply_rules(scenes)}
     rows_by_id = {row[0]: row for row in rows}
 
+    locked = {sid for sid, entry in world.items()
+              if entry.get("beat", {}).get("pattern") in patterns.ACTION and not rows_by_id[sid][4]} if USE_PATTERNS \
+        else set()
+
     def restage_scenes(by_scene):
         """Stage these scenes again with the problems found in them, in place: {scene id: [problem]}."""
         index = {s["id"]: i for i, s in enumerate(episode["scenes"])}
+        for sid in [sid for sid in by_scene if sid in locked and sid in index]:
+            # An action scene is mended where it stands, never re-written: that would lose the action.
+            fix_by_removal(episode["scenes"][index[sid]], by_scene.pop(sid), catalog)
         failing = [sid for sid in by_scene if sid in index and not episode["scenes"][index[sid]].get("graphic")]
         groups = [failing[i:i + SCENES_PER_REQUEST] for i in range(0, len(failing), SCENES_PER_REQUEST)]
 
@@ -1093,6 +1254,14 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     # Vision check: rendered stills of each scene are judged against its line; weak scenes are restaged.
     import vision
     def restage_for_vision(weak):
+        # An action scene keeps its choreography: a free restage loses the action it was planned to show.
+        kept = sorted(set(weak) & locked, key=lambda sid: int(re.sub(r"\D", "", sid) or 0))
+        if kept:
+            print(f"Kept the choreography of {', '.join(kept)} ({', '.join(world[s]['beat']['pattern'] for s in kept)})",
+                  flush=True)
+        weak = {sid: found for sid, found in weak.items() if sid not in locked}
+        if not weak:
+            return set()
         # Restaged scenes pass the checker (missing icons, impossible staging) before they are judged again.
         restage_scenes(weak)
         try:
@@ -1101,6 +1270,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             # Still undrawable: the vision loop keeps each scene's best judged version, and the final repair
             # after it removes whatever is left.
             print(f"Restaged scenes still have problems: {error}", flush=True)
+        return set(weak)
 
     pictures = {sid: entry["picture"] for sid, entry in world.items() if entry.get("picture")}
     episode, log = vision.improve(episode, restage_for_vision, expect=pictures)

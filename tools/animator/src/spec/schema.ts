@@ -8,7 +8,8 @@ import {z} from "zod";
 
 export const SLOTS = ["far-left", "left", "center-left", "center", "center-right", "right", "far-right"] as const;
 export const SHOTS = ["establishing", "wide", "medium", "close", "insert"] as const;
-export const EMOTIONS = ["neutral", "happy", "sad", "angry", "shock", "fear", "curious", "determined"] as const;
+export const EMOTIONS = ["neutral", "happy", "sad", "angry", "shock", "fear", "curious", "determined", "smug",
+  "laughing"] as const;
 export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "travel", "walk", "exit", "cut"] as const;
 /** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
@@ -31,7 +32,7 @@ export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "th
   "stagger", "embrace", "eat"] as const;
 export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
-  "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake"] as const;
+  "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst"] as const;
 export const TRANSITIONS = ["cut", "dissolve", "fade-black", "fade-white", "whip", "wipe"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
@@ -125,6 +126,10 @@ export const Action = z.discriminatedUnion("do", [
   z.object({...base, do: z.enum(GESTURES), who: id}),
   /** Body changes that last: kneel, sit (on a prop when given), stand up, cower, fall down, sleep, wake. */
   z.object({...base, do: z.enum(["kneel", "stand-up", "cower", "fall-down", "sleep", "wake", "lower-arm"]), who: id}),
+  /** Thrown backwards by a blow (default 1 s): arcs away from where it faces, lands and stays down. */
+  z.object({...base, do: z.literal("knock-back"), who: id}),
+  /** A full-frame flash (default white) over the picture, below captions: the instant of impact. */
+  z.object({...base, do: z.literal("flash"), colour: z.string().optional()}),
   z.object({...base, do: z.literal("sit"), who: id, on: id.optional()}),
   /** Props in hands: pick up or carry (both arms) a prop, give it to another actor, drop it, throw it. */
   z.object({...base, do: z.enum(["pick-up", "carry"]), who: id, target: id}),
@@ -189,7 +194,11 @@ export const Graphic = z.object({
   countries: z.array(z.object({name: z.string(), highlight: z.boolean(), rings: z.array(z.array(z.array(z.number())))})).optional(),
 });
 
-export const Caption = z.object({start: seconds, end: seconds, lines: z.array(z.string()).min(1).max(2)});
+export const Caption = z.object({
+  start: seconds, end: seconds, lines: z.array(z.string()).min(1).max(2),
+  /** Each word with its spoken start, so the word being said is highlighted. */
+  words: z.array(z.object({t: seconds, text: z.string()})).optional(),
+});
 
 export const Scene = z.object({
   id,
@@ -200,6 +209,10 @@ export const Scene = z.object({
     id: z.string().default("plain"),
     time: z.enum(["dawn", "day", "dusk", "night"]).default("day"),
     weather: z.enum(["calm", "wind", "rain"]).default("calm"),
+    /** Which room of the place: the throne room, the treasury ... drawn in the place's style (world/rooms). */
+    room: z.string().optional(),
+    /** The room stripped bare: an empty treasury, a feast eaten, a cold kitchen. */
+    empty: z.boolean().optional(),
   }).default({}),
   /** Draws this infographic full-frame instead of the setting and cast. */
   graphic: Graphic.optional(),
@@ -211,9 +224,17 @@ export const Scene = z.object({
   camera: z.array(CameraKey).min(1).default([{t: 0, shot: "wide", ease: "inOut", shake: 0}]),
   /** The actor voicing this scene's narration, whose mouth follows the voice. */
   speaker: id.optional(),
+  /** Seconds into the scene when the speaker starts talking (the narration's "Loki explains..."); silent before. */
+  speaker_from: z.number().min(0).default(0),
+  /** A cold open: replays another scene's frames from `from` seconds, pushing in to `push` zoom. */
+  replay: z.object({scene: id, from: z.number().min(0), push: z.number().min(1).max(2).default(1.25)}).optional(),
+  /** A title card (the end card): no setting, just the title on a bright ground. */
+  card: z.object({title: z.string().max(80).default("")}).optional(),
   /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),
+  /** The beat the scene turns on, as the planner marks it; not used when drawing. */
+  key: z.object({t: seconds, word: z.string().optional()}).optional(),
   captions: z.array(Caption).default([]),
 });
 

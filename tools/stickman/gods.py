@@ -136,7 +136,8 @@ def apply(name, look, rig_options=None):
     return out
 
 
-GIANT_SCALE = 1.7
+# Giants stand about twice a god's height in every shot (the scale reads only if it never changes).
+GIANT_SCALE = 2.0
 
 # Words a script uses for an item, so a plot item (Thor's stolen hammer) is never handed out as costume.
 ITEM_WORDS = {"hammer": ["hammer", "mjolnir", "mjollnir"], "lightning": ["lightning", "thunderbolt", "bolt", "vajra"],

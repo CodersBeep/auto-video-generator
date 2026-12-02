@@ -51,7 +51,7 @@
       "transition_in": "dissolve",
       "setting": {"id": "sea", "time": "day"},
       "actors": [{"id": "girl", "at": {"x": 0.32, "y": 1.0}, "scale": 0.9}],
-      "props": [{"id": "cliff", "kind": "cliff", "at": {"x": 0.2, "y": 1.0}}],
+      "props": [{"id": "cliff", "kind": "temple-cliff", "at": {"x": 0.2, "y": 1.0}}],
       "timeline": [
         {"t": 0.2, "do": "climb", "who": "girl", "target": "cliff", "duration": 2.8},
         {"t": 3.2, "do": "wave", "who": "girl"},

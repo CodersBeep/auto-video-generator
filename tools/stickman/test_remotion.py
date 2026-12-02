@@ -44,6 +44,43 @@ class RemotionEngineTests(unittest.TestCase):
                              remotion_render.captions(timeline))
 
     @unittest.skipUnless(INSTALLED, "run npm ci in tools/animator")
+    def test_the_key_action_lands_on_its_spoken_word(self):
+        scene = {"duration": 5.6, "key": {"t": 2.3, "word": "smashes", "pattern": "strike"},
+                 "timeline": [{"t": 0.2, "do": "run-to", "who": "thor", "target": "thrym", "duration": 1.2},
+                              {"t": 1.6, "do": "strike", "who": "thor", "duration": 1.2},
+                              {"t": 2.3, "do": "knock-back", "who": "thrym"}, {"t": 2.3, "do": "flash"}],
+                 "camera": [{"t": 0, "shot": "medium"}, {"t": 1.6, "shot": "close"}, {"t": 2.3, "shot": "close"}]}
+        words = [[0.1, 0.4, "Thor"], [0.45, 0.9, "smashes"], [0.95, 1.2, "the"]]
+        self.assertTrue(remotion_render.retime(scene, words))
+        timeline = {a["do"]: a for a in scene["timeline"]}
+        self.assertEqual(0.65, timeline["knock-back"]["t"], "on the stressed beat of the word")
+        strike = timeline["strike"]
+        self.assertEqual(0.0, strike["t"], "no room before the word: the wind-up starts at once")
+        self.assertAlmostEqual(0.65, strike["t"] + remotion_render.patterns.STRIKE_IMPACT * strike["duration"], 1)
+        self.assertEqual(0, scene["camera"][0]["t"])
+        self.assertEqual([0, 0.65], [k["t"] for k in scene["camera"]], "keys pushed before the start become the opening framing")
+
+        late = {"duration": 4.0, "key": {"t": 1.0, "word": "falls", "pattern": "fall"},
+                "timeline": [{"t": 1.0, "do": "fall-down", "who": "a"}], "camera": [{"t": 0, "shot": "medium"}]}
+        remotion_render.retime(late, [[3.6, 3.9, "falls."]])
+        self.assertEqual(3.75, late["timeline"][0]["t"])
+        self.assertGreaterEqual(late["duration"], 3.75 + 1.0, "the fall is held on screen after the word")
+        self.assertFalse(remotion_render.retime({"duration": 3, "timeline": [], "camera": []}, words))
+
+    def test_captions_break_on_phrases_and_never_strand_a_word(self):
+        line = "The gods gather in a hall and argue, because the hammer guards their whole world."
+        words = [[i * 0.3, i * 0.3 + 0.25, w.strip(",.")] for i, w in enumerate(line.split())]
+        pages = remotion_render.word_captions(words, line)
+        texts = [p["lines"][0] for p in pages]
+        self.assertEqual(line, " ".join(texts), "every word, as written")
+        for text in texts:
+            self.assertTrue(2 <= len(text.split()) <= remotion_render.PAGE_WORDS, text)
+            self.assertNotIn(text.split()[-1].strip(",.").lower(), remotion_render.BINDERS, text)
+        self.assertEqual("guards their whole world.", texts[-1])
+        self.assertEqual([0.0, 1.8], [pages[0]["start"], pages[1]["start"]], "pages turn as their first word is said")
+        self.assertEqual(pages[1]["start"], pages[0]["end"])
+        self.assertEqual({"t": 1.8, "text": "and"}, pages[1]["words"][0])
+
     def test_checker_accepts_example_and_names_problems(self):
         self.assertEqual([], remotion_render.problems(EXAMPLE))
         broken = json.loads(EXAMPLE.read_text(encoding="utf-8"))

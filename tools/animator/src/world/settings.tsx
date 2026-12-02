@@ -4,11 +4,12 @@ import {Clouds, Dust, Layer, type SettingProps, Sky} from "./kit";
 import {OUTDOOR} from "./outdoor";
 import {INDOOR} from "./indoor";
 import {MYTH_PLACES} from "./myth-places";
+import {Paper} from "../graphics/Infographic";
+import {Riverbank} from "./rooms";
 import {CASTLE_MOAT, CASTLE_WARD} from "./fortification";
 import {SMOKE_HOLE_LODGE} from "./raven-components";
 import {REGIONAL_SETTINGS} from "./regional-settings";
 import {STORY_SETTINGS} from "./story-settings";
-import {Paper} from "../graphics/Infographic";
 
 export type Setting = {
   /** y of the floor actors and props stand on, in stage coordinates. */
@@ -136,6 +137,8 @@ function Sea({p, time, t, cam, children, high}: SettingProps & {high: boolean}) 
 }
 
 export const SETTINGS: Record<string, Setting> = {
+  riverbank: {ground: 640, eras: ["ancient", "medieval", "modern"],
+    description: "riverbank: a flowing river between a far bank of trees and a sandy near bank with reeds (sacred rivers, washing, crossings, meetings by water)", Draw: Riverbank},
   "ancient-courtyard": {ground: 600, eras: ["ancient"],
     description: "Greek temple courtyard with columns, for Greek and Roman myths and history (not Indian or Norse stories)", Draw: AncientCourtyard},
   sea: {ground: 760, eras: ["ancient", "medieval", "modern", "future"], water: true,

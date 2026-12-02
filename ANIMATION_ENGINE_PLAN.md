@@ -385,6 +385,46 @@ video has a clear climax shot, no explainer cards, music and sound effects, and 
 without the narration; by eye it could sit next to a mid-sized mythology channel; a ten-line episode still takes
 under six minutes and under $0.10 on Haiku.
 
+### Phase 10: Place kit and recipes (variety without drawing every place)
+
+**Why.** Every place is one hand-drawn component (28 so far, about 150 lines each), and every new myth needs places
+the library does not have: Ravana's court, Hades' throne room, Ayodhya, a longship deck. Topics wait on art, and two
+sides of a story end up in one set (Thor's two halls before the giant hall; Rama's and Ravana's palaces still).
+Open asset libraries do not have mythology places either, and mixing their styles looks like clipart.
+
+**What.** Places become recipes built from a kit of parameterised parts:
+
+```json
+{"structure": "hall", "material": "stone", "scale": "giant", "light": "cold",
+ "decor": ["antlers", "skull", "icicles"], "fire": "blue", "opening": "doorway-snow"}
+```
+
+- **Kit (code, tools/animator/src/world/kit/):** structures (hall, palace, temple, cave, courtyard, open land with
+  river / sea / mountains), materials (timber, stone, marble, gold, ice, sandstone), light moods (warm, cold, eerie,
+  divine), openings, fires and a decor library. Every part takes the palette, the time of day, parallax depth and
+  the ground line, like today's settings.
+- **Recipes (data):** the world plan picks a library place when one fits and otherwise writes a recipe, validated
+  against the kit (zod schema plus manifest) like any scene spec. Each side of a story gets its own recipe.
+- **Open parts for decor only:** CC0 SVG pieces (Kenney, Openclipart public domain, CC0 OpenGameArt) pulled through
+  `build_assets.py`, pinned, hashed and licence-recorded, recoloured to the palette at render. Nothing is stock
+  footage or an image API.
+- **Signature places stay hand-drawn** (Asgard, Olympus, Lanka) where a bespoke look is worth it.
+
+**Step 0, done (2026-12-02): rooms.** `setting.room` draws one of 8 rooms (throne, feast-hall, treasury, kitchen,
+bedchamber, shrine, garden, gate) in the style of the place it belongs to (`world/rooms.tsx`: indian, lanka, greek,
+olympian, norse, giant, underworld, common), plus `setting.empty` for a bare treasury, feast or kitchen, and a new
+riverbank place. The world plan may pick a room; a line that names one (storehouse, kitchen, garden, river) always
+gets it (`director.place_words`). Rooms are the first slice of the kit: styles become kit materials later.
+
+**Steps:** (1) kit core with hall, palace and open land; rebuild norse-hall, giant-hall and indian-palace as recipes
+and compare stills with the hand-drawn ones; (2) recipe schema, checker and manifest; the world plan writes recipes
+for places the library lacks; (3) scout and import the first CC0 decor batch; (4) remaining structures (temple,
+cave, courtyard, river, sea).
+
+**Done when:** six-topic bench plus three unseen myths: no line set in a place that contradicts it, the two sides
+of every story in different places, at least 5 recipe-made places across the nine videos that look as good as the
+hand-drawn ones by eye, and no rise in render time.
+
 ## Risks
 
 - **Render speed and memory:** Chrome is heavier than Java2D. Mitigation: parallel scene rendering,

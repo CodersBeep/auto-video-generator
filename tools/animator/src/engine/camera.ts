@@ -2,6 +2,7 @@ import type {SceneSpec} from "../spec/schema";
 import {ease, lerp} from "./ease";
 import {STAGE, propPoint} from "./layout";
 import {type ActorState, type SceneState, actorCentre, faceOf} from "./timeline";
+import {CAPTION_ZONE} from "./Captions";
 
 /** How much of the stage's width each shot size shows. */
 const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medium: 820, close: 540, insert: 400};
@@ -16,18 +17,31 @@ function headTop(actor: ActorState): number {
 /** Feet of a standing actor (with a margin for the shadow). */
 const feet = (actor: ActorState) => actor.y + 14 * actor.scale;
 
-function frameOn(state: SceneState, on: string | undefined, shot: string, angle?: string): Camera {
+/**
+ * Frames people head to feet with the feet above the caption zone (when the scene has captions), so a caption
+ * never covers anyone's feet or the action on the floor.
+ */
+function fitBody(top: number, bottom: number, zoom: number, safe: number): {zoom: number; cy: number} {
+  const usable = 1 - safe;
+  if (bottom - top > (STAGE.height / zoom) * usable) zoom = Math.max(1, (STAGE.height * usable) / (bottom - top));
+  const viewH = STAGE.height / zoom;
+  return {zoom, cy: top - (viewH * usable - (bottom - top)) / 2 + viewH / 2};
+}
+
+function frameOn(state: SceneState, on: string | undefined, shot: string, angle?: string, safe = 0): Camera {
   let zoom = STAGE.width / VIEW_WIDTH[shot];
   let cx = STAGE.width / 2;
   let cy = STAGE.height / 2;
   const standing = state.actors.filter((a) => a.mode === "stand" && a.opacity > 0);
   if (!on && shot !== "establishing" && standing.length) {
     // No subject named: frame everyone standing, head to feet, as tight as the shot size allows.
-    const left = Math.min(...standing.map((a) => a.x - 90 * a.scale)), right = Math.max(...standing.map((a) => a.x + 90 * a.scale));
+    // Someone lying down (knocked back, fallen) spreads out sideways, so they need more room.
+    const reach = (a: ActorState) => (90 + 130 * a.pose.lie) * a.scale;
+    const left = Math.min(...standing.map((a) => a.x - reach(a))), right = Math.max(...standing.map((a) => a.x + reach(a)));
     const top = Math.min(...standing.map(headTop)) - 24, bottom = Math.max(...standing.map(feet)) + 24;
     zoom = Math.max(1, Math.min(zoom, STAGE.width / (right - left), STAGE.height / (bottom - top)));
     cx = (left + right) / 2;
-    cy = (top + bottom) / 2;
+    ({zoom, cy} = fitBody(top, bottom, zoom, safe));
   }
   if (on && shot !== "establishing") {
     const [name, part] = on.split(".");
@@ -40,15 +54,23 @@ function frameOn(state: SceneState, on: string | undefined, shot: string, angle?
       cx = centre.x;
       cy = centre.y;
       if (actor.mode === "stand" && (shot === "medium" || shot === "wide")) {
-        // Medium and wide shots show the whole person: widen until head and feet both fit (giants need it).
-        const top = headTop(actor) - 24, bottom = feet(actor) + 24;
-        if (bottom - top > viewH()) zoom = Math.max(1, STAGE.height / (bottom - top));
-        cy = (top + bottom) / 2;
+        // Medium and wide shots show the whole person: widen until head and feet both fit (giants need it). Anyone
+        // standing in the shot with them keeps their head too: a medium on Thor beside Thrym shows Thrym's face.
+        const halfW = STAGE.width / zoom / 2;
+        const inShot = state.actors.filter((a) => a.mode === "stand" && a.opacity > 0 && Math.abs(a.x - cx) < halfW + 50 * a.scale);
+        const top = Math.min(headTop(actor), ...inShot.map(headTop)) - 24;
+        const bottom = Math.max(feet(actor), ...inShot.map(feet)) + 24;
+        ({zoom, cy} = fitBody(top, bottom, zoom, safe));
       } else if (actor.mode === "stand") cy = Math.min(cy, headTop(actor) + viewH() * 0.42);
       if (angle === "low" && actor.mode === "stand" && (shot === "close" || shot === "medium")) {
         // Looking up at a god or giant: a little tighter, the face high in the frame, the ground gone.
         zoom *= 1.1;
         cy = faceOf(actor).y + viewH() * 0.2;
+      }
+      if (actor.mode === "stand") {
+        // Whatever the shot, the subject's head is never cut: a giant's crown is the first thing the viewer reads.
+        const crown = headTop(actor) - 16;
+        if (cy - viewH() / 2 > crown) cy = crown + viewH() / 2;
       }
     } else if (prop) {
       const point = propPoint(prop, part);
@@ -83,7 +105,8 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
   const keys = [...scene.camera].sort((a, b) => a.t - b.t);
   let i = 0;
   while (i + 1 < keys.length && keys[i + 1].t <= t) i++;
-  const current = frameOn(state, keys[i].on, keys[i].shot, keys[i].angle);
+  const safe = scene.captions.length ? CAPTION_ZONE : 0;
+  const current = frameOn(state, keys[i].on, keys[i].shot, keys[i].angle, safe);
   let cam = current;
   let shake = keys[i].shake;
   const next = keys[i + 1];
@@ -93,7 +116,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
     const span = Math.min(next.t - keys[i].t, 2.5);
     const start = next.t - span;
     if (t > start) {
-      const target = frameOn(state, next.on, next.shot, next.angle);
+      const target = frameOn(state, next.on, next.shot, next.angle, safe);
       const p = ease(next.ease, (t - start) / span);
       cam = {cx: lerp(current.cx, target.cx, p), cy: lerp(current.cy, target.cy, p),
         zoom: lerp(current.zoom, target.zoom, p)};

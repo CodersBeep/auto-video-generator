@@ -271,8 +271,12 @@ def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None, exp
                       f"{len(weak)} below {PASS_SCORE}" + (f" ({', '.join(weak)})" if weak else ""), flush=True)
             if not weak or round_ == rounds:
                 break
-            restage(weak)
-            restaged = set(weak)
+            done = restage(weak)
+            # restage may decline some scenes (the director keeps action scenes as choreographed); only the
+            # scenes it changed are judged again.
+            restaged = set(weak) if done is None else set(done)
+            if not restaged:
+                break
     # A restage that came out worse is undone: every scene ends as its best-scoring version.
     index = {scene["id"]: i for i, scene in enumerate(episode["scenes"])}
     for sid, (_, scene) in best.items():

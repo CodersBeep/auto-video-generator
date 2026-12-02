@@ -37,7 +37,9 @@ export function cloth(p: Palette, name: string): string {
 }
 
 export function mix(a: string, b: string, t: number): string {
-  const parse = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  // "#abc" is short for "#aabbcc"; without expanding it, a short colour mixes as black.
+  const long = (h: string) => (h.length === 4 ? "#" + [...h.slice(1)].map((c) => c + c).join("") : h);
+  const parse = (h: string) => [1, 3, 5].map((i) => parseInt(long(h).slice(i, i + 2), 16));
   const [x, y] = [parse(a), parse(b)];
   return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
 }

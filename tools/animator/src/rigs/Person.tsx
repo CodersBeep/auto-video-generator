@@ -2,7 +2,7 @@ import React from "react";
 import type {LookSpec} from "../spec/schema";
 import type {ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
-import {type Body, type Joints, type Point, joints} from "./body";
+import {type Body, type Joints, type Point, blend, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
 import {Raven} from "./Raven";
 import {Creatures} from "./Creatures";
@@ -46,6 +46,8 @@ const FACES: Record<string, Face> = {
   fear: {brow: -9, raise: 4, curve: -0.4, open: 0.45, eye: 1.25},
   curious: {brow: -7, raise: 3, curve: 0.2, open: 0, eye: 1.08},
   determined: {brow: 10, raise: -1, curve: -0.1, open: 0, eye: 0.85},
+  smug: {brow: 9, raise: -1, curve: 0.55, open: 0, eye: 0.55},
+  laughing: {brow: -5, raise: 2, curve: 1, open: 0.35, eye: 0.25},
 };
 
 const mixFace = (a: Face, b: Face, p: number): Face => ({
@@ -56,6 +58,24 @@ const mixFace = (a: Face, b: Face, p: number): Face => ({
 const line = (a: Point, b: Point, c: Point) => `M${a.x} ${a.y} L${b.x} ${b.y} L${c.x} ${c.y}`;
 const seg = (a: Point, b: Point) => `M${a.x} ${a.y} L${b.x} ${b.y}`;
 const lerpP = (a: Point, b: Point, p: number): Point => ({x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p});
+
+/**
+ * A tapered translucent streak along a path, thin at its start and full width at the end: the blur a fast swing leaves.
+ * Drawn as one polygon from the path's normals.
+ */
+function Streak({points, width, colour, opacity}: {points: Point[]; width: number; colour: string; opacity: number}) {
+  const n = points.length;
+  const left: Point[] = [], right: Point[] = [];
+  points.forEach((pt, i) => {
+    const a = points[Math.max(0, i - 1)], b = points[Math.min(n - 1, i + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const half = (width / 2) * (i / (n - 1)) ** 1.3;
+    left.push({x: pt.x - ((b.y - a.y) / len) * half, y: pt.y + ((b.x - a.x) / len) * half});
+    right.push({x: pt.x + ((b.y - a.y) / len) * half, y: pt.y - ((b.x - a.x) / len) * half});
+  });
+  const d = [...left, ...right.reverse()].map((pt, i) => `${i ? "L" : "M"}${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(" ");
+  return <path d={`${d} Z`} fill={colour} opacity={opacity} />;
+}
 
 function Limb({path, colour, width}: {path: string; colour: string; width: number}) {
   return <path d={path} stroke={colour} strokeWidth={width} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
@@ -236,6 +256,20 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
       <Head look={look} state={state} p={p} t={t} at={j.head} tilt={j.headTilt} skin={skin} hair={hairColour} />
       {look.attachments.includes("serpent") && <Serpent shoulder={j.shoulder} p={p} t={t} />}
       {arm(true)}
+      {state.smear > 0 && state.smearFrom && <Smear state={state} p={p} />}
+    </g>
+  );
+}
+
+/** The swing's blur: the front hand's path (and the held prop's head, above it) from the wind-up to the current pose. */
+function Smear({state, p}: {state: ActorState; p: Palette}) {
+  const from = state.smearFrom!;
+  const hands = Array.from({length: 9}, (_, k) => joints(state.body, blend(from, state.pose, k / 8)).handF);
+  const tips = hands.map((h) => ({x: h.x, y: h.y - state.smearTip}));
+  return (
+    <g>
+      {state.smearTip > 0 && <Streak points={tips} width={state.body.arm * 4.5} colour={p.bone} opacity={0.5 * state.smear} />}
+      <Streak points={hands} width={state.body.arm * 3.4} colour={p.bone} opacity={0.4 * state.smear} />
     </g>
   );
 }
@@ -249,7 +283,11 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
   const face = mixFace(FACES[state.emotionFrom] ?? FACES.neutral, FACES[state.emotion] ?? FACES.neutral, settle);
   const blink = ((t + state.id.length * 0.9) % 3.6) < 0.12 ? 0 : 1;
   const eyeOpen = Math.max(0, face.eye * blink * (1 - state.eyesClosed));
-  const eye = {x: rx * 0.5, y: -3};
+  // Turning toward the camera slides the features across the face and brings the far eye into view.
+  const u = state.turn;
+  const eye = {x: rx * (0.5 - 0.2 * u), y: -3};
+  const far = {x: rx * (0.5 - 0.78 * u), y: -3};
+  const mouthX = rx * (0.72 - 0.32 * u);
   const mouthY = ry * 0.46;
   const open = Math.max(face.open, state.mouth);
   const sway = Math.sin(t * 2.3) * 3;
@@ -333,14 +371,21 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
       {!covered && back[look.hair]}
       {look.headwear === "hood" && headwear.hood}
       <ellipse cx={0} cy={0} rx={rx} ry={ry} fill={skin} />
-      <path fill={skin} d={`M${rx * 0.9} ${-ry * 0.08} L${rx + 9} ${ry * 0.3} L${rx * 0.88} ${ry * 0.42} Z`} />
-      <ellipse cx={-rx * 0.12} cy={ry * 0.04} rx={rx * 0.17} ry={ry * 0.2} fill={mix(skin, p.shadow, 0.18)} />
+      <path fill={skin} d={`M${rx * (0.9 - 0.3 * u)} ${-ry * 0.08} L${rx * (1 - 0.3 * u) + 9 * (1 - u)} ${ry * 0.3} L${rx * (0.88 - 0.3 * u)} ${ry * 0.42} Z`} />
+      {u > 0.3 && <path d={`M${rx * (0.62 - 0.3 * u)} ${ry * 0.05} q4 ${ry * 0.22} -2 ${ry * 0.3}`} stroke={mix(skin, p.shadow, 0.35)}
+        strokeWidth={2} fill="none" strokeLinecap="round" />}
+      <ellipse cx={-rx * (0.12 + 0.4 * u)} cy={ry * 0.04} rx={rx * 0.17 * (1 - 0.5 * u)} ry={ry * 0.2} fill={mix(skin, p.shadow, 0.18)} />
       {look.beard && <path fill={hair} d={`M${rx * 0.96} ${ry * 0.3} C${rx * 0.9} ${ry * 1.35} ${-rx * 0.2} ${ry * 1.15} ${-rx * 0.3} ${ry * 0.3}
         L${-rx * 0.05} ${ry * 0.25} C${rx * 0.2} ${ry * 0.6} ${rx * 0.6} ${ry * 0.6} ${rx * 0.96} ${ry * 0.3} Z`} />}
       {/* Eye, brow and mouth: the emotion's shape, the voice's opening. */}
       {eyeOpen < 0.15
         ? <path d={`M${eye.x - 4} ${eye.y} Q${eye.x} ${eye.y + 2} ${eye.x + 4} ${eye.y}`} stroke={ink} strokeWidth={2} fill="none" strokeLinecap="round" />
         : <ellipse cx={eye.x} cy={eye.y} rx={2.8} ry={3.3 * eyeOpen} fill={ink} />}
+      {u > 0.15 && (eyeOpen < 0.15
+        ? <path d={`M${far.x - 3.5} ${far.y} Q${far.x} ${far.y + 2} ${far.x + 3.5} ${far.y}`} stroke={ink} strokeWidth={2} fill="none" strokeLinecap="round" />
+        : <ellipse cx={far.x} cy={far.y} rx={2.5} ry={3 * eyeOpen} fill={ink} opacity={Math.min(1, (u - 0.15) * 4)} />)}
+      {u > 0.15 && <path d={`M${far.x + 5} ${-ry * 0.42 - face.raise + face.brow * 0.3} L${far.x - 5} ${-ry * 0.42 - face.raise}`}
+        stroke={look.beard || look.rig === "elder" ? hair : ink} strokeWidth={2.4} strokeLinecap="round" opacity={Math.min(1, (u - 0.15) * 4)} />}
       {look.attachments.includes("eye-patch") && <g>
         <path d={`M${rx * 0.95} ${-ry * 0.5} L${-rx * 0.9} ${-ry * 0.2}`} stroke={ink} strokeWidth={2.2} />
         <ellipse cx={eye.x} cy={eye.y} rx={7} ry={6} fill={ink} />
@@ -349,9 +394,13 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
       <path d={`M${rx * 0.22} ${-ry * 0.42 - face.raise} L${rx * 0.74} ${-ry * 0.42 - face.raise + face.brow * 0.3}`}
         stroke={look.beard || look.rig === "elder" ? hair : ink} strokeWidth={2.6} strokeLinecap="round" />
       {open > 0.08
-        ? <ellipse cx={rx * 0.72} cy={mouthY + 1} rx={4 + face.curve * 1.5} ry={1.5 + open * 7.5} fill={ink} />
-        : <path d={`M${rx * 0.5} ${mouthY - face.curve * 2} Q${rx * 0.72} ${mouthY + face.curve * 6} ${rx * 0.95} ${mouthY - face.curve * 3}`}
-            stroke={ink} strokeWidth={2.3} fill="none" strokeLinecap="round" />}
+        ? <ellipse cx={mouthX} cy={mouthY + 1} rx={4 + face.curve * 1.5 + 3 * u} ry={1.5 + open * 7.5} fill={ink} />
+        : state.emotion === "smug"
+          // A smirk: one corner up.
+          ? <path d={`M${mouthX - rx * 0.22} ${mouthY + 1} Q${mouthX} ${mouthY + 3} ${mouthX + rx * 0.23} ${mouthY - 5}`}
+              stroke={ink} strokeWidth={2.3} fill="none" strokeLinecap="round" />
+          : <path d={`M${mouthX - rx * 0.22} ${mouthY - face.curve * 2} Q${mouthX} ${mouthY + face.curve * 6} ${mouthX + rx * 0.23} ${mouthY - face.curve * 3}`}
+              stroke={ink} strokeWidth={2.3} fill="none" strokeLinecap="round" />}
       {look.glasses && <g fill="none" stroke={ink} strokeWidth={2}>
         <circle cx={eye.x + 1} cy={eye.y} r={7} />
         <path d={`M${eye.x - 6} ${eye.y - 1} L${-rx * 0.15} ${eye.y - 3}`} />

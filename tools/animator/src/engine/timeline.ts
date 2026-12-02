@@ -9,6 +9,8 @@ import {pathPoint} from "./paths";
 
 /** Height of a standing woman, used where a rough person size is enough. */
 export const PERSON_HEIGHT = 250;
+/** Emotions that turn the head toward the camera, so a reaction reads as a face, not a profile. */
+const TURN_TO_CAMERA = new Set(["shock", "fear", "sad", "happy", "laughing", "smug", "curious"]);
 const WALK_SPEED = 190; // stage pixels per second at scale 1
 const RUN_SPEED = 430;
 const CLIMB_SPEED = 90;
@@ -42,8 +44,15 @@ export type ActorState = {
   /** The prop this actor stands or sits on, so it is drawn in front of it. */
   seat: string | null;
   wingLoss: number;
+  /** 0..1 strength of the motion smear drawn behind the striking hand, from `smearFrom` to the current pose. */
+  smear: number;
+  smearFrom: Pose | null;
+  /** How far above the hand a held prop's head sits (local units), so the smear can trace it too. */
+  smearTip: number;
   shake: number;
   opacity: number;
+  /** 0 side profile .. 1 facing the camera: reactions turn the head to the viewer (a 3/4 view at about 0.65). */
+  turn: number;
 };
 
 export type EffectState = {
@@ -71,14 +80,33 @@ const DEFAULT_DURATION: Record<string, number> = {
   reach: 0.6, "point-at": 0.4, "lower-arm": 0.5, "look-at": 0.3, emote: 0.25, open: 0.7, close: 0.6, pose: 0.45,
   tilt: 0.6, scale: 0.8, shake: 0.5, shed: 2, hide: 0.3, show: 0.3, "talk-to": 2.5,
   shrug: 1.1, wave: 1.6, nod: 0.9, bow: 1.5, celebrate: 1.5, jump: 0.9, think: 2, pray: 2, recoil: 0.8,
-  strike: 0.9, stagger: 0.8, embrace: 2, eat: 2,
-  kneel: 0.6, "stand-up": 0.6, cower: 0.4, "fall-down": 0.55, sleep: 1.2, wake: 0.5, sit: 0.7,
+  strike: 1.2, stagger: 0.8, embrace: 2, eat: 2,
+  kneel: 0.6, "stand-up": 0.6, cower: 0.4, "fall-down": 0.55, "knock-back": 1, sleep: 1.2, wake: 0.5, sit: 0.7,
   "pick-up": 0.9, carry: 0.9, give: 1.1, drop: 0.7, throw: 0.7, "put-down": 0.9,
 };
 const EFFECT_DURATION: Record<string, number> = {
   smoke: 1.8, sparkle: 0.6, dust: 0.8, feathers: 2, drips: 1.6, splash: 0.15, glow: 1.5, rays: 4, rain: 60,
-  leaves: 6, sparks: 0.25, bubbles: 3, embers: 2, "stone-chips": 0.25, "torch-smoke": 2, "boat-wake": 3,
+  leaves: 6, sparks: 0.25, bubbles: 3, embers: 2, "stone-chips": 0.25, "torch-smoke": 2, "boat-wake": 3, burst: 0.35,
 };
+/**
+ * Where in a strike (0..1 of its duration) the blow lands. tools/stickman/patterns.py mirrors this value
+ * to time the target's knock-back, flash and burst, so change both together.
+ */
+export const STRIKE_IMPACT = 0.58;
+const FLASH_HOLD = 2; // frames the flash stays fully opaque
+const FLASH_FADE = 0.12; // seconds to fade out after that
+
+/** The scene-wide flash at time t (colour and opacity), or null: overlapping flashes show the brightest. */
+export function flashAt(scene: SceneSpec, t: number, fps: number): {colour: string; opacity: number} | null {
+  let best: {colour: string; opacity: number} | null = null;
+  for (const action of scene.timeline) {
+    if (action.do !== "flash" || t < action.t) continue;
+    const age = t - action.t, hold = FLASH_HOLD / fps;
+    const opacity = age < hold ? 1 : Math.max(0, 1 - (age - hold) / FLASH_FADE);
+    if (opacity > (best?.opacity ?? 0)) best = {colour: action.colour ?? "#ffffff", opacity};
+  }
+  return best;
+}
 const FLIGHT = 0.9; // seconds a thrown prop is in the air
 
 function progress(action: ActionSpec, duration: number, t: number) {
@@ -152,7 +180,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       id: a.id, x, y, mode, body, pose, scale: a.scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
       eyesClosed: 0, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: twoHands, seat: a.on ?? null,
-      wingLoss: a.wing_loss, shake: 0, opacity: a.hidden ? 0 : 1,
+      wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, shake: 0, opacity: a.hidden ? 0 : 1, turn: 0,
     };
   });
   const actorById = (id: string) => actors.find((a) => a.id === id)!;
@@ -231,6 +259,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
             amount: action.amount, colour: action.colour, originAt: emitterAt(action.from, action.kind === "dust")});
         }
         continue;
+      case "flash":
+        continue; // drawn by Scene from the timeline itself (flashAt)
       case "hide":
       case "show": {
         const thing = props.get(action.who) ?? actorById(action.who);
@@ -286,8 +316,10 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const goal = point(action.target).x;
         const side = goal >= actor.x ? -1 : 1;
         // People stop at a conversational distance; objects within arm's reach.
-        const gap = props.has(action.target.split(".")[0]) ? REACH_GAP : PERSONAL_GAP;
-        const stop = goal + side * gap * actor.scale;
+        const other = props.has(action.target.split(".")[0]) ? null : actors.find((a) => a.id === action.target.split(".")[0]);
+        // Stop short of a big body by its size too, so a god walking up to a giant does not stand inside him.
+        const gap = other ? PERSONAL_GAP * (actor.scale + other.scale) / 2 : REACH_GAP * actor.scale;
+        const stop = goal + side * gap;
         const distance = Math.abs(stop - actor.x);
         const speed = (action.do === "run-to" ? RUN_SPEED : WALK_SPEED) * actor.scale;
         const duration = action.duration ?? Math.max(0.4, distance / speed);
@@ -295,12 +327,14 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const r = rawProgress(action.t, duration, t);
         const start = actor.x;
         actor.x = start + (stop - start) * ease("walk", r); // quick ramp, long soft stop
+        actor.turn *= 1 - Math.min(1, elapsed / 0.2); // walking, the head faces where they go
         if (stop !== start) actor.facing = stop > start ? 1 : -1;
         // Ramp the gait in and out so feet don't snap.
         actor.gaitKind = action.do === "run-to" ? "run" : "walk";
         actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25);
         const stride = (action.do === "run-to" ? 120 : 70) * actor.scale;
-        actor.gaitPhase = ((elapsed * distance) / Math.max(duration, 0.01) / stride) * Math.PI;
+        // The legs cycle with the ground actually covered, so the feet stay planted while the body eases to a stop.
+        actor.gaitPhase = (Math.abs(actor.x - start) / stride) * Math.PI;
         break;
       }
       case "climb": {
@@ -330,6 +364,17 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.y = at.y;
         actor.tilt += action.spin * (action.path === "fall" ? r : eased);
         if (to.x !== from.x && r < 1) actor.facing = to.x > from.x ? 1 : -1;
+        const across = Math.abs(to.x - from.x);
+        if (actor.mode === "stand" && actor.pose.lie < 0.5 && Math.abs(to.y - from.y) < 40 && across > 20
+            && (action.path === "line" || action.path === "curve")) {
+          // A person moved along the ground walks (or runs) there instead of gliding.
+          const running = across / duration > 300 * actor.scale;
+          const elapsed = t - action.t;
+          actor.gaitKind = running ? "run" : "walk";
+          actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25);
+          actor.gaitPhase = (Math.abs(at.x - from.x) / ((running ? 120 : 70) * actor.scale)) * Math.PI;
+          actor.turn *= 1 - Math.min(1, elapsed / 0.2);
+        }
         break;
       }
       case "pose":
@@ -388,8 +433,10 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         break;
       case "look-at":
         actor.lookAt = point(action.target);
+        actor.turn *= 1 - Math.min(1, (t - action.t) / 0.25); // looking at someone turns back to them
         break;
       case "talk-to": {
+        actor.turn *= 1 - Math.min(1, (t - action.t) / 0.25);
         const listener = point(action.target);
         if (listener.x !== actor.x && actor.mode === "stand") actor.facing = listener.x < actor.x ? -1 : 1;
         actor.lookAt = listener;
@@ -401,6 +448,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.emotionFrom = actor.emotion;
         actor.emotion = action.emotion;
         actor.emotionAt = action.t;
+        // A reaction turns the face toward the viewer; anger and resolve stay locked on the other person.
+        actor.turn += ((TURN_TO_CAMERA.has(action.emotion) ? 0.65 : 0) - actor.turn) * Math.min(1, (t - action.t) / 0.25);
         break;
       case "shrug": upper(POSES.shrug, envelope(raw)); break;
       case "think": upper(POSES.think, envelope(raw)); break;
@@ -432,11 +481,32 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         upper({...POSES.surprised, lean: -14}, envelope(raw) * 0.9, true);
         break;
       case "strike": {
-        // Wind-up (slow), impact (fast), a held follow-through, then back: the swing reads as a blow.
+        actor.turn *= 1 - Math.min(1, (t - action.t) / 0.15);
+        // Deep wind-up, a very fast swing that lands exactly at STRIKE_IMPACT, a held follow-through, then back:
+        // the slow build and the sudden hit are what make it read as a blow.
         const base = actor.pose;
-        if (raw < 0.4) toPose(POSES["strike-back"], ease("inOut", raw / 0.4));
-        else if (raw < 0.55) toPose(blend(POSES["strike-back"], POSES["strike-hit"], ease("in", (raw - 0.4) / 0.15)), 1);
-        else if (raw < 1) toPose(blend(POSES["strike-hit"], base, ease("inOut", Math.max(0, (raw - 0.7) / 0.3))), 1);
+        if (raw < 0.5) toPose(POSES["strike-back"], ease("inOut", raw / 0.5));
+        else if (raw < STRIKE_IMPACT) toPose(blend(POSES["strike-back"], POSES["strike-hit"], ease("in", (raw - 0.5) / (STRIKE_IMPACT - 0.5))), 1);
+        else if (raw < 0.85) toPose(POSES["strike-hit"], 1);
+        else if (raw < 1) toPose(blend(POSES["strike-hit"], base, ease("inOut", (raw - 0.85) / 0.15)), 1);
+        // The smear covers the swing and fades just after impact.
+        const smear = raw < 0.5 ? (raw - 0.46) / 0.04 : raw < STRIKE_IMPACT ? 1 : (0.66 - raw) / 0.08;
+        actor.smear = Math.max(0, Math.min(1, smear));
+        actor.smearFrom = POSES["strike-back"];
+        break;
+      }
+      case "knock-back": {
+        // Thrown away from where it faces: fast at first, an arc over the first 70%, then a small bounce and stillness.
+        const away = -actor.facing * actor.scale;
+        const flight = Math.min(1, raw / 0.45);
+        actor.x += away * 220 * ease("out", flight);
+        const air = Math.min(1, raw / 0.7);
+        const bounce = raw > 0.7 && raw < 1 ? Math.abs(Math.sin(((raw - 0.7) / 0.3) * Math.PI * 1.5)) * (1 - (raw - 0.7) / 0.3) : 0;
+        actor.y -= 60 * actor.scale * Math.sin(air * Math.PI) + 10 * actor.scale * bounce;
+        // Struck upright and reeling, then folding onto the back.
+        toPose(POSES.stagger, Math.min(1, raw / 0.15));
+        toPose(POSES.lie, ease("inOut", Math.min(1, Math.max(0, (raw - 0.1) / 0.6))));
+        actor.tilt += away / actor.scale * 24 * Math.sin(air * Math.PI); // leans back while airborne
         break;
       }
       case "stagger":
@@ -605,7 +675,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const elapsed = t - action.t;
         actor.gaitKind = "walk";
         actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25) * 0.7;
-        actor.gaitPhase = (elapsed * distance / Math.max(duration, 0.01) / (60 * actor.scale)) * Math.PI;
+        actor.gaitPhase = (Math.abs(pushed.x - startX) / (60 * actor.scale)) * Math.PI;
         break;
       }
     }
@@ -614,7 +684,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   // After the replay: speech, gaits, gaze, then props follow the hands that hold them.
   for (const actor of actors) {
     if (actor.mode !== "stand") continue;
-    const speaking = scene.speaker === actor.id ? level(scene, t) : 0;
+    const speaking = scene.speaker === actor.id && t >= scene.speaker_from ? level(scene, t) : 0;
     const chatter = actor.talking * (0.35 + 0.35 * Math.abs(Math.sin(t * 13.1) * Math.sin(t * 7.3 + 1)));
     actor.mouth = Math.max(speaking, chatter);
     const gesturing = Math.max(actor.talking, speaking > 0.05 ? 0.6 : 0);
@@ -624,6 +694,19 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         head: actor.pose.head + gesturing * 2 * Math.sin(t * 2.2)};
     }
     actor.pose = gait(actor.pose, actor.gaitKind, actor.gaitPhase, actor.gaitAmount);
+    const seed = actor.id.length * 1.7 + actor.id.charCodeAt(0) * 0.13;
+    if (actor.gaitAmount === 0 && actor.pose.lie < 0.3) {
+      // Nobody stands perfectly still: a slow shift of weight and a drifting head.
+      actor.pose = {...actor.pose, lean: actor.pose.lean + 1.4 * Math.sin(t * 0.8 + seed),
+        head: actor.pose.head + 1.2 * Math.sin(t * 0.55 + seed * 2)};
+    }
+    if (actor.emotion === "laughing") {
+      // Laughter shakes the head and rocks the body back.
+      const settle = Math.min(1, Math.max(0, (t - actor.emotionAt) / 0.25));
+      actor.pose = {...actor.pose, lean: actor.pose.lean - settle * 4 * Math.abs(Math.sin(t * 6.5)),
+        head: actor.pose.head - settle * (6 + 5 * Math.sin(t * 13))};
+      actor.mouth = Math.max(actor.mouth, settle * (0.3 + 0.4 * Math.abs(Math.sin(t * 13))));
+    }
     if (actor.lookAt && actor.gaitAmount === 0) {
       if (actor.pose.lie < 0.5) actor.facing = actor.lookAt.x < actor.x ? -1 : 1;
       const face = faceOf(actor);
@@ -648,6 +731,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const height = propShape(prop.spec.kind).height * prop.scale;
     prop.x = hand.x;
     prop.base = hand.y + height * (actor.bothHands ? 0.25 : 0.5);
+    if (!actor.bothHands) actor.smearTip = (height * 0.5) / actor.scale;
   }
   for (const handover of handovers) {
     const prop = props.get(handover.prop)!;

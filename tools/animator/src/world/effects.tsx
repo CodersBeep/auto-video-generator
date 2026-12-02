@@ -141,6 +141,39 @@ function Continuous({effect, t, p}: {effect: EffectState; t: number; p: Palette}
       </g>
     );
   }
+  if (effect.kind === "burst") {
+    // An impact: streaks thrown outward, a ring racing after them and a few jagged forks. All pale on a warm core,
+    // so it stays readable over a dark night scene.
+    const out = 1 - (1 - life) ** 3;
+    const fadeOut = 1 - life ** 2;
+    const streaks = Math.max(8, Math.min(24, Math.round(effect.amount / 2)));
+    const hot = effect.colour ?? "#ffe9a8";
+    return (
+      <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+        <circle cx={x} cy={y} r={24 + 120 * out} stroke={hot} strokeWidth={4 + 14 * (1 - life)} opacity={0.9 * fadeOut} />
+        <circle cx={x} cy={y} r={50 * (1 - life) + 8} fill="#ffffff" stroke="none" opacity={0.85 * (1 - life)} />
+        {Array.from({length: streaks}, (_, i) => {
+          const a = (i / streaks) * Math.PI * 2 + random(`burst-a-${effect.start}-${i}`) * 0.5;
+          const near = 30 + 90 * out, far = near + 30 + 70 * random(`burst-l-${effect.start}-${i}`) * (1 - life * 0.5);
+          return <path key={i} d={`M${x + Math.cos(a) * near} ${y + Math.sin(a) * near} L${x + Math.cos(a) * far} ${y + Math.sin(a) * far}`}
+            stroke={i % 3 === 0 ? "#ffffff" : hot} strokeWidth={5 * (1 - life) + 1.5} opacity={fadeOut} />;
+        })}
+        {[0, 1, 2].map((f) => {
+          const a = (f / 3) * Math.PI * 2 + random(`burst-f-${effect.start}-${f}`) * 2;
+          const reach = (80 + 60 * random(`burst-r-${effect.start}-${f}`)) * Math.min(1, life * 5 + 0.3);
+          let d = `M${x} ${y}`;
+          for (let s = 1; s <= 5; s++) {
+            const along = (s / 5) * reach, jitter = (random(`burst-j-${effect.start}-${f}-${s}`) - 0.5) * 46;
+            d += ` L${x + Math.cos(a) * along - Math.sin(a) * jitter} ${y + Math.sin(a) * along + Math.cos(a) * jitter}`;
+          }
+          return <g key={f} opacity={life < 0.7 ? 1 : (1 - life) / 0.3}>
+            <path d={d} stroke={hot} strokeWidth={7} opacity={0.5} />
+            <path d={d} stroke="#ffffff" strokeWidth={3} />
+          </g>;
+        })}
+      </g>
+    );
+  }
   // Rain covers the whole frame whatever its origin.
   return (
     <g opacity={0.55 * envelope}>
@@ -178,4 +211,4 @@ export function Effect({effect, t, p}: {effect: EffectState; t: number; p: Palet
 }
 
 /** Effects that give off light: drawn after time-of-day shading so they stay bright at night. */
-export const LIGHT_EFFECTS = new Set(["rays", "glow", "sparks", "sparkle"]);
+export const LIGHT_EFFECTS = new Set(["rays", "glow", "sparks", "sparkle", "burst"]);
