@@ -205,3 +205,23 @@ def plot_items(cast, lines):
         if item and any(re.search(rf"\b{w}", text) for w in ITEM_WORDS.get(item, [item.replace("-", " ")])):
             look.pop("item")
     return cast
+
+
+# Gods (not heroes, giants or monsters) who glow when the line is a divine moment: appearing, descending, blessing.
+DIVINE = re.compile(r"ganesh|ganapati|vinayak|shiva|mahadev|rudra|nataraj|parvati|durga|^kali\b|vishnu|narayan|lakshmi|"
+                    r"laxmi|saraswati|brahma|krishna|^rama?$|^ram-|^rama-|ramachandra|^lord-rama|narasimha|varaha|"
+                    r"hayagriva|hanuman|indra|yama|dharma|surya|agni|vayu|varuna|ganga|zeus|^hera$|poseidon|hades|"
+                    r"athena|apollo|artemis|hermes|aphrodite|demeter|dionysus|odin|thor\b|^thor|freyja|freya|frigg|"
+                    r"baldr|balder|heimdall|^tyr|freyr|god|goddess|^devi?\b|deity|angel", re.I)
+MOMENT = re.compile(r"\b(appear\w*|descend\w*|reveal\w*|manifest\w*|bless\w*|boons?|grant\w*|heaven\w*|celestial|"
+                    r"divine|glow\w*|radian\w*|shin(e|es|ing)|true form|arriv\w*|emerg\w*|vision)\b", re.I)
+
+
+def halo(scene, narration, cast):
+    """A god on screen in a line about a divine moment stands in a soft halo for that scene only."""
+    if not MOMENT.search(narration or ""):
+        return
+    for actor in scene.get("actors", []):
+        look = cast.get(actor.get("id"), {})
+        if DIVINE.search(actor.get("id", "")) and not look.get("giant") and not actor.get("hidden"):
+            actor["aura"] = True

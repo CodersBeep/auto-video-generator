@@ -80,6 +80,8 @@ export const LookOverride = z.object({
 export const Actor = z.object({
   id,
   at: Place,
+  /** A soft divine halo behind this actor in this scene only (a god appearing, blessing, descending). */
+  aura: z.boolean().optional(),
   on: id.optional(),
   pose: z.enum(POSES).default("stand"),
   facing: z.union([z.enum(["left", "right"]), target]).default("right"),

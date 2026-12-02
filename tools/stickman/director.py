@@ -1077,6 +1077,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
     verbs.pace(scene)  # every walk at a natural pace: no one hurries across the frame
     editing.cut(scene)  # and the camera cuts every two or three seconds, to what is happening
+    gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
     return scene
 
 

@@ -74,6 +74,7 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
 
   // Draw back to front: by z, then props and standing actors before flyers, then lower on screen in front.
   const zOf = new Map(scene.actors.map((a) => [a.id, a.z]));
+  const auraIds = new Set(scene.actors.filter((a) => a.aura).map((a) => a.id));
   const holders = new Map(state.actors.filter((a) => a.holding).map((a) => [a.holding!, a]));
   const things = [
     ...[...state.props.values()].map((prop) => ({key: `prop-${prop.spec.id}`, z: prop.spec.z,
@@ -152,7 +153,7 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
               <DivineHalo y={-shape.height * 0.65} radius={Math.max(65, shape.height, (shape.width ?? 0) * 0.65)} t={t} />
             </g>;
           })}
-          {state.actors.filter((actor) => episode.cast[actor.id].aura && actor.opacity > 0)
+          {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0)
             .map((actor) => <ActorHalo key={actor.id} actor={actor} t={t} />)}
           {things.filter((thing) => !hidden.has(thing.key))
             .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}

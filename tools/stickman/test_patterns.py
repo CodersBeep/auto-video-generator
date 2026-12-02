@@ -200,3 +200,15 @@ class ObjectWordTests(unittest.TestCase):
                                                          "Thor throws off the veil and strikes", catalog)["object"])
         self.assertEqual("bowl", director.object_words({"pattern": "eat", "object": "bowl"},
                                                        "Parvati offers a bowl of rice with a garland", catalog)["object"])
+
+
+class HaloTests(unittest.TestCase):
+    def test_gods_glow_only_in_divine_moments(self):
+        scene = lambda: {"actors": [{"id": "indra"}, {"id": "yudhishthira"}, {"id": "ymir"}]}
+        cast = {"ymir": {"giant": True}}
+        lit = scene()
+        gods.halo(lit, "Indra descends in a golden chariot and Ymir watches.", cast)
+        self.assertEqual([a.get("aura") for a in lit["actors"]], [True, None, None])
+        plain = scene()
+        gods.halo(plain, "Indra sits beside the king and talks.", cast)
+        self.assertFalse(any(a.get("aura") for a in plain["actors"]))
