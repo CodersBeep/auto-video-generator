@@ -1,4 +1,7 @@
-import {Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, HAIR, HEADS, HEADWEAR, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
+import {clipsFrame, frameBlocker} from "../engine/camera";
+import {evaluate} from "../engine/timeline";
+import {Recipe, RECIPE_OPTIONS} from "../world/recipe";
+import {Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, HAIR, HEADS, HEADWEAR, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
   TRANSITIONS} from "./schema";
 
 /** Every action name, read from the schema so the list never drifts. */
@@ -10,6 +13,36 @@ import {PALETTES} from "../world/palette";
 import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
 import {ROOMS} from "../world/rooms";
+
+/** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
+function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec): string | undefined {
+  const keys = [...scene.camera].sort((a, b) => a.t - b.t);
+  const actionTimes = scene.timeline.filter(action => !["effect", "flash"].includes(action.do)).flatMap(action =>
+    [0, 0.25, 0.5, 0.75, 1].map(fraction => action.t + (action.duration ?? 0.6) * fraction));
+  for (const [index, key] of keys.entries()) {
+    if (!key.frame?.length) continue;
+    const start = Math.ceil((index === 0 ? 0 : key.t) * episode.fps);
+    const end = Math.ceil(Math.min(scene.duration, keys[index + 1]?.t ?? scene.duration) * episode.fps) - 1;
+    if (end < start) continue;
+    const samples = new Set<number>([start, end]);
+    for (let frame = start; frame <= end; frame += Math.ceil(episode.fps / 2)) samples.add(frame);
+    for (const time of actionTimes) {
+      const frame = Math.ceil(time * episode.fps);
+      if (frame >= start && frame <= end) samples.add(frame);
+    }
+    for (const frame of [...samples].sort((a, b) => a - b)) {
+      const at = frame / episode.fps;
+      const state = evaluate(scene, ground, at, {cast: episode.cast, effects: false});
+      if (clipsFrame(scene, state, key.frame, at)) {
+        return `the action frame clips ${key.frame.join(", ")} at ${at.toFixed(2)}s; move the subjects inward`;
+      }
+      const blocked = frameBlocker(scene, state, key.frame);
+      if (blocked) {
+        return `${blocked.by} blocks ${blocked.id} at ${at.toFixed(2)}s; move the prop aside or behind the action`;
+      }
+    }
+  }
+}
 
 /**
  * Validates an episode and checks the library can draw everything in it.
@@ -25,10 +58,14 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   if (!PALETTES[episode.palette]) problems.push(`palette ${episode.palette} does not exist`);
   episode.scenes.forEach((scene) => {
     const where = `scene ${scene.id}`;
+    const existing = problems.length;
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
     if (scene.setting.room && !ROOMS[scene.setting.room]) problems.push(`${where}: no room ${scene.setting.room}; rooms: ${Object.keys(ROOMS).join(", ")}`);
+    if (scene.setting.recipe && !Recipe.safeParse(scene.setting.recipe).success) {
+      problems.push(`${where}: invalid place recipe`);
+    }
     const kinds = new Map(scene.props.map((p) => [p.id, p.kind]));
-    const place = SETTINGS[scene.setting.id] && scene.setting.room
+    const place = SETTINGS[scene.setting.id] && (scene.setting.room || scene.setting.recipe)
       ? {...SETTINGS[scene.setting.id], water: false} : SETTINGS[scene.setting.id];
     for (const item of scene.graphic?.items ?? []) {
       if (item.icon && !episode.icons[item.icon]) problems.push(`${where}: graphic icon ${item.icon} is not in the episode's icons`);
@@ -66,12 +103,20 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : "", "target" in a ? a.target : "",
       "from" in a ? a.from : "", "to" in a ? a.to : ""]);
-    for (const ref of [...refs, ...scene.camera.map((c) => c.on ?? "")]) {
+    for (const ref of [...refs, ...scene.camera.flatMap((c) => [c.on ?? "", ...(c.frame ?? [])])]) {
       if (typeof ref !== "string") continue;
       const [name, part] = ref.split(".");
       const kind = kinds.get(name);
       if (part && kind && PROPS[kind] && !PROPS[kind].parts[part]) {
         problems.push(`${where}: ${kind} has no part ${part}`);
+      }
+    }
+    if (problems.length === existing && !scene.graphic && place && scene.camera.some(key => key.frame?.length)) {
+      try {
+        const issue = framingIssue(scene, scene.setting.room || scene.setting.recipe ? 620 : place.ground, episode);
+        if (issue) problems.push(`${where}: ${issue}`);
+      } catch (error) {
+        problems.push(`${where}: could not check action framing (${error instanceof Error ? error.message : String(error)})`);
       }
     }
   });
@@ -87,6 +132,7 @@ export function manifest() {
       {description: p.description, parts: Object.keys(p.parts), height: p.height, eras: p.eras ?? ["ancient", "medieval", "modern", "future"],
         floats: FLOATS.has(id)}])),
     rooms: Object.fromEntries(Object.entries(ROOMS).map(([id, r]) => [id, {description: r.description, outdoor: Boolean(r.outdoor)}])),
+    recipe_options: RECIPE_OPTIONS,
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,
     rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, heads: HEADS},

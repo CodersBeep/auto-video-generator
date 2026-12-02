@@ -16,6 +16,7 @@ full scene; code then choreographs the scene. Lines no pattern fits are still wr
    problems attached, then anything still wrong is removed so the episode always renders.
 """
 
+import copy
 import json
 import re
 import time
@@ -28,6 +29,7 @@ import os
 import gods
 import packs
 import patterns
+import requirements
 from ai_episode import OutputLimitError, complete, director_settings
 import remotion_render
 
@@ -54,6 +56,8 @@ ACTIONS = {
     **{name: {"who": "actor", "target": "thing"} for name in ("walk-to", "run-to", "reach", "point-at", "look-at",
                                                               "talk-to")},
     "climb": {"who": "actor", "target": "prop"},
+    **{name: {"who": "actor", "target": "thing"} for name in ("dip", "drop-into", "look-into")},
+    **{name: {"who": "actor"} for name in ("drink", "hold-up", "eye-patch")},
     "emote": {"who": "actor", "emotion": "emotion"},
     **{name: {"who": "actor"} for name in ("shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray",
                                           "recoil", "strike", "stagger", "embrace", "eat", "kneel", "stand-up", "cower", "fall-down", "knock-back", "sleep", "wake",
@@ -85,8 +89,10 @@ GUIDE = """Actions, each {"t": seconds from the scene start, "do": name, ...}; a
   gestures {who}: shrug wave nod bow celebrate jump think pray recoil strike stagger embrace eat
   kneel / stand-up / cower / fall-down / sleep / wake {who}   sit {who, on: prop (optional)}
   pick-up / carry {who, target: prop}   give {who, to: actor}   put-down {who, on: prop (optional)}   drop {who}
+  dip / look-into / drop-into {who, target: prop.part}   drink / hold-up / eye-patch {who}
   throw {who, to: place}   push {who, target: prop, to: place}   open / close {who: "prop.part"}
   pose {who, pose}   hide / show {who}   shake {who}   effect {kind, from: id or place, amount}
+For a handoff, object use or climb, add camera frame: [actor id, prop id] to keep both visible.
 Places: the ground slots far-left, left, center-left, center, center-right, right, far-right, or {"x": 0-1, "y": 0-1}
 for things in the air. Camera keys: {"t", "shot": establishing|wide|medium|close|insert, "on": id}."""
 
@@ -329,7 +335,7 @@ def clean_override(value, rig):
         text = str(value.get(field, "")).lower()
         if re.fullmatch(r"[a-z]+|#[0-9a-f]{6}", text):
             out[field] = text
-    for field in ("beard", "glasses"):
+    for field in ("beard", "glasses", "eye_patch"):
         if isinstance(value.get(field), bool):
             out[field] = value[field]
     if value.get("material") in MATERIALS:
@@ -370,6 +376,54 @@ def story_state(raw, hint, cast, catalog):
     return raw
 
 
+def clean_recipe(raw, options):
+    if not isinstance(raw, dict) or raw.get("structure") not in options.get("structure", ()):
+        return None
+    recipe = {}
+    for key, values in options.items():
+        value = raw.get(key)
+        if key in ("decor", "features"):
+            if isinstance(value, list):
+                recipe[key] = [item for item in value if item in values][:6 if key == "decor" else 4]
+        elif value in values:
+            recipe[key] = value
+    return recipe
+
+
+# The most lines in a row one picture of a place may hold before the plan must move somewhere else in it.
+MAX_RUN = 3
+
+
+def _place_key(item, places, built):
+    if not isinstance(item, dict):
+        return None
+    place = item.get("place") if item.get("place") in places else None
+    # A site is a different picture only when a recipe draws it; a new name on the same background is not.
+    site = item.get("site") if item.get("site") in built else None
+    return " / ".join(str(part) for part in (place, item.get("room"), site) if part) or None
+
+
+def long_runs(result, places):
+    """Runs of more than MAX_RUN lines in a row at the same place, room and built site: [(where, [line ids])]."""
+    items = [i for i in (result.get("lines", []) if isinstance(result, dict) else []) if isinstance(i, dict)]
+    built = {i.get("site") for i in items if i.get("site") and isinstance(i.get("recipe"), dict)}
+    runs, current, key = [], [], None
+    for item in items + [None]:
+        this = _place_key(item, places, built)
+        if this and this == key:
+            current.append(item["id"])
+            continue
+        if key and len(current) > MAX_RUN:
+            runs.append((key, current))
+        key, current = this, [item["id"]] if this else []
+    return runs
+
+
+def repeated(result, places):
+    """How many lines sit past the limit of a long run: 0 for a plan whose picture keeps moving."""
+    return sum(len(ids) - MAX_RUN for _, ids in long_runs(result, places))
+
+
 def plan_world(settings, topic, rows, cast, era, catalog):
     """Where each line happens and what the viewer sees: {scene id: {"setting", "time", "picture"}}.
 
@@ -379,18 +433,26 @@ def plan_world(settings, topic, rows, cast, era, catalog):
     places = {name: spec["description"] for name, spec in catalog["settings"].items()
               if era in spec["eras"] and name != "plain"}
     rooms = {name: spec["description"] for name, spec in catalog.get("rooms", {}).items()}
+    recipes = catalog.get("recipe_options", {})
     system = (
         "You plan the pictures of an animated story video. For each narration line, choose where it happens and "
         "describe the one picture a viewer should see while it is spoken, then pick the pattern that stages it. "
         "Return JSON {\"lines\": [{\"id\", \"place\", \"time\", \"picture\", \"pattern\", \"who\", \"object\", "
         "\"mood\", \"verb\", \"looks\", \"holds\"}]} with every line, in order; include looks and holds only on lines where "
         "they change.\n"
-        "- place: one of the settings below, the best fit for where the story is. Keep the same place while the "
-        "story stays there and change it when the story moves. Match the culture: Indian stories in Indian places, "
+        "- place: one of the settings below, the best fit for where the story is. The place stays continuous, but "
+        "the picture must keep changing: never more than " + str(MAX_RUN) + " lines in a row in the same place, room "
+        "and site. When the story stays somewhere, move through its parts: the rooms of a building, or for an open "
+        "place a nearby part (a neighbouring setting from the list, or a recipe with its own site). A line about a "
+        "journey, an arrival, a memory, a consequence or the wider world shows the place it means. Match the culture: Indian stories in Indian places, "
         "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
         "audiences happen indoors (a hall or palace), journeys and battles outdoors. Each side of the story keeps "
         "its own places: the gods' hall is never the giants' or demons' hall, so a viewer always knows whose home "
         "a scene is in.\n"
+        "- If the catalog has no fitting place, or the story needs another part of a place it already uses, supply site (a short stable name) and a recipe using the "
+        "options below. Reuse site on every line in the same physical place. For a fixed object this scene depends "
+        "on, use landmarks with one or more of " + ", ".join(requirements.LANDMARKS) + ". "
+        "For an underlit location, choose light warm or cool and haze between 0 and 0.30 if it suits the place.\n"
         "- room (optional, inside a building): which part of the place the line happens in, from the rooms below. "
         "A palace story moves through its rooms as the story does: orders in the throne room, the meal in the feast "
         "hall, the stores in the treasury, prayers at the shrine, a walk in the garden, arrivals at the gate. Leave it "
@@ -399,6 +461,10 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "- time: dawn, day, dusk or night, to suit the moment and stay continuous.\n"
         "- The last line is a bright resolution in daylight or dawn: the hero's triumph, a reunion, or a calm "
         "closing picture; never end on a dark frame.\n"
+        "- For a decisive interaction the kit can choreograph, supply interaction with who (cast id), action "
+        "(climb, drop-into, dip, drink, look-into, hold-up), object (small prop kind for hold-up or drop-into, "
+        "goblet or horn for drink or dip), and target (water-well for water actions, world-root, castle-stairs, "
+        "siege-ladder or watchtower for climb). Use this only for the action the narration asks to show.\n"
         "- picture: one plain sentence, under 25 words, naming who is on screen (by cast id) doing what, with "
         "what. Show the action itself, not people standing near it. A line about an idea gets a person acting it "
         "out or a symbol. Something missing or stolen is shown by where it was: an empty weapon-rack, a bare "
@@ -408,7 +474,7 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "{\"perseus\": {\"material\": \"stone\"}}. It lasts until you change it; \"reset\" returns someone to "
         f"normal. Fields: outfit ({', '.join(catalog['rig_options']['outfits'])}), headwear "
         f"({', '.join(catalog['rig_options']['headwear'])}), colour, accent, hair, hair_colour, beard, glasses, "
-        "material (stone or gold). Never use an icon or emoji for a person: people are the cast.\n"
+        "material (stone or gold), eye_patch (true or false after it changes). Never use an icon or emoji for a person: people are the cast.\n"
         "- holds (who is holding what from this line on): {\"thor\": \"hammer\"}; null when they let go, lose it, "
         "or it is taken. Only what the story has put in their hand: a stolen hammer is in nobody's hand of ours.\n"
         + ("- pattern: the one below that best stages the picture; \"freeform\" only when none fits (a crowd, "
@@ -418,12 +484,27 @@ def plan_world(settings, topic, rows, cast, era, catalog):
            "\"devours\"), copied exactly, so the action lands as it is spoken.\nPatterns:\n" + "\n".join(f"  {k}: {v}" for k, v in patterns.PATTERNS.items()) + "\n"
            f"Props: {json.dumps(sorted(k for k, v in catalog['props'].items() if era in v['eras'] and k != 'icon'))}\n"
            if USE_PATTERNS else "")
-        + f"Cast: {json.dumps(list(cast))}\nSettings: {json.dumps(places)}\nRooms: {json.dumps(rooms)}")
+        + f"Cast: {json.dumps(list(cast))}\nSettings: {json.dumps(places)}\nRooms: {json.dumps(rooms)}\nRecipe options: {json.dumps(recipes)}")
     lines = [{"id": row[0], "narration": row[1]} for row in rows if not row[4]]
     if not lines:
         return {}
     try:
         result = ask(settings, system, json.dumps({"topic": topic, "lines": lines}), 340 * len(lines) + 900)
+        runs = long_runs(result, places)
+        if runs:
+            # One more try with the repeats named; keep whichever plan repeats least.
+            note = "; ".join(f"lines {r[0]}-{r[-1]} are all at {key}" for key, r in runs)
+            print(f"World plan repeats a place ({note}); asking once more", flush=True)
+            fix = (f"Your last plan kept the same picture too long: {note}. Move some of those lines to other "
+                   f"parts of the place or neighbouring places (at most {MAX_RUN} in a row), keeping the story's sense.")
+            try:
+                again = ask(settings, system, json.dumps({"topic": topic, "lines": lines, "fix": fix}),
+                            340 * len(lines) + 900)
+                if len(again.get("lines", [])) >= len(result.get("lines", [])) and \
+                        repeated(again, places) < repeated(result, places):
+                    result = again
+            except (ValueError, KeyError, TypeError, AttributeError, URLError, TimeoutError, OSError) as error:
+                print(f"Second world plan failed ({type(error).__name__}); keeping the first", flush=True)
     except (ValueError, KeyError, TypeError, URLError, TimeoutError, OSError) as error:
         print(f"World plan failed ({type(error).__name__}: {error}); staging without it", flush=True)
         return {}
@@ -436,11 +517,26 @@ def plan_world(settings, topic, rows, cast, era, catalog):
             entry["setting"] = item["place"]
         if item.get("time") in TIMES:
             entry["time"] = item["time"]
+        if site := ident(item.get("site")):
+            entry["site"] = site
+        if recipe := clean_recipe(item.get("recipe"), recipes):
+            entry["recipe"] = recipe
+            entry.setdefault("setting", "plain")
+        if isinstance(item.get("landmarks"), list):
+            entry["landmarks"] = [kind for kind in item["landmarks"]
+                                  if isinstance(kind, str) and kind in requirements.LANDMARKS][:3]
+        if item.get("light") in ("warm", "cool"):
+            entry["light"] = item["light"]
+        if type(item.get("haze")) in (int, float):
+            entry["haze"] = min(0.45, max(0, item["haze"]))
         if item.get("room") in rooms:
             entry["room"] = item["room"]
         if isinstance(item.get("picture"), str) and item["picture"].strip():
             entry["picture"] = item["picture"].strip()[:240]
-        if patterns.is_pattern(item):
+        if required := requirements.clean_interaction(item.get("interaction"), cast, catalog, era):
+            entry["required"] = required
+            entry.setdefault("setting", "plain")  # the line's own place; the kit adds the well or root to it
+        elif patterns.is_pattern(item):
             # The line's staging, chosen with the whole story in view; code choreographs it without a staging call.
             entry["beat"] = {k: item[k] for k in ("pattern", "who", "object", "mood", "size", "speaker", "verb")
                              if k in item}
@@ -448,7 +544,10 @@ def plan_world(settings, topic, rows, cast, era, catalog):
             plan[item["id"]] = entry
         changes[item["id"]] = item
     # Story state runs forward through every line, graphics included: a disguise lasts until the story changes it.
-    rig, looks, holds = catalog["rig_options"], {}, {}
+    rig, looks, holds, site_recipes = catalog["rig_options"], {}, {}, {}
+    for entry in plan.values():
+        if entry.get("site") and entry.get("recipe"):
+            site_recipes.setdefault(entry["site"], (entry["recipe"], entry["setting"]))
     for row in rows:
         item = changes.get(row[0], {})
         for who, change in (item.get("looks") if isinstance(item.get("looks"), dict) else {}).items():
@@ -470,11 +569,16 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         if row[4]:  # a graphic line has no scene to dress
             continue
         entry = plan.get(row[0], {})
+        if entry.get("site") in site_recipes:
+            entry["recipe"], entry["setting"] = site_recipes[entry["site"]]
         indoor = INDOOR_FOR.get(entry.get("setting"))
         if indoor and indoor in places and INDOORS.search(f"{row[1]} {entry.get('picture', '')}"):
             entry["setting"] = indoor  # a feast or a wedding hall is indoors, whatever place the plan picked
         if entry.get("setting"):
-            place_words(entry, row[1], places, rooms)
+            if entry.get("recipe"):
+                entry.pop("room", None)
+            else:
+                place_words(entry, row[1], places, rooms)
             plan[row[0]] = entry
         if entry.get("beat"):
             object_words(entry["beat"], row[1], catalog)
@@ -482,6 +586,7 @@ def plan_world(settings, topic, rows, cast, era, catalog):
             plan.setdefault(row[0], {})["looks"] = {w: dict(v) for w, v in looks.items()}
         if holds:
             plan.setdefault(row[0], {})["holds"] = dict(holds)
+    requirements.bind_sites(plan, rows)
     return plan
 
 
@@ -605,8 +710,12 @@ def safe_normalise(raw, row, cast, era, catalog):
         sid, _, duration, hint = row
         if USE_PATTERNS and patterns.is_pattern(raw):
             raw = patterns.expand({**raw, "id": sid}, duration, cast, catalog, hint) or raw
-        if USE_PATTERNS:
+        if hint.get("required"):
+            raw = requirements.choreograph(hint, duration)
+            requirements.install_landmarks(raw, hint)
+        elif USE_PATTERNS:
             story_state(raw, hint, cast, catalog)
+            requirements.install_landmarks(raw, hint)
         if USE_PATTERNS and hint.get("planned") and hint.get("setting") and isinstance(raw, dict):
             # The world plan (or the script) chose this line's place; a freeform scene may not move it elsewhere.
             setting = raw.get("setting") if isinstance(raw.get("setting"), dict) else {}
@@ -651,7 +760,7 @@ def afloat(scene, cast, catalog):
             if not actor.get("on"):
                 actor["pose"] = "fly"
         return
-    if not catalog["settings"].get(scene["setting"]["id"], {}).get("water"):
+    if scene["setting"].get("recipe") or not catalog["settings"].get(scene["setting"]["id"], {}).get("water"):
         return
     spots = {p["id"]: p["at"] for p in scene["props"] if p.get("kind") in FOOTING}
     for actor in scene.get("actors", []):
@@ -726,7 +835,15 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                          "time": setting.get("time") if setting.get("time") in TIMES else hint.get("time", "day"),
                          "weather": setting.get("weather") if setting.get("weather") in ("calm", "wind", "rain") else "calm"}}
     room = setting.get("room") if setting.get("room") in catalog.get("rooms", {}) else hint.get("room")
-    if room in catalog.get("rooms", {}):
+    if recipe := clean_recipe(hint.get("recipe") or setting.get("recipe"), catalog.get("recipe_options", {})):
+        scene["setting"]["recipe"] = recipe
+    for field in ("light", "haze"):
+        value = setting.get(field, hint.get(field))
+        if field == "light" and value in ("warm", "cool"):
+            scene["setting"]["light"] = value
+        elif field == "haze" and type(value) in (int, float):
+            scene["setting"]["haze"] = min(0.45, max(0, value))
+    if room in catalog.get("rooms", {}) and "recipe" not in scene["setting"]:
         scene["setting"]["room"] = room
         if setting.get("empty", hint.get("empty")):
             scene["setting"]["empty"] = True
@@ -776,6 +893,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             continue
         if item.get("pose") in catalog["poses"]:
             actor["pose"] = item["pose"]
+        if isinstance(item.get("eye_patch"), bool):
+            actor["eye_patch"] = item["eye_patch"]
         if item.get("emotion") in catalog["emotions"]:
             actor["emotion"] = item["emotion"]
         if item.get("facing") in ("left", "right"):
@@ -819,7 +938,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             if not isinstance(value, str):
                 return False
             name, _, part = value.partition(".")
-            return ident(name) in things and (not part or part in parts.get(name, ()))
+            return ident(name) in things and (not part or part in parts.get(name, ()) or
+                                               part == "face" and name in actor_ids)
         if kind == "part":
             name, _, part = str(value).partition(".")
             return name in prop_ids and (part in parts[name] if part else "lid" in parts[name])
@@ -855,8 +975,11 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             action["path"] = item["path"]
         if item["do"] in ("sit", "put-down") and ident(item.get("on")) in prop_ids:
             action["on"] = ident(item["on"])
-        if item["do"] == "effect" and isinstance(item.get("amount"), int):
-            action["amount"] = min(200, max(1, item["amount"]))
+        if item["do"] == "effect":
+            if isinstance(item.get("amount"), int):
+                action["amount"] = min(200, max(1, item["amount"]))
+            if re.fullmatch(r"#[0-9a-fA-F]{6}", str(item.get("colour", ""))):
+                action["colour"] = item["colour"]
         timeline.append(action)
     timeline.sort(key=lambda a: a["t"])
 
@@ -866,6 +989,10 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             key = {"t": round(min(max(0.0, float(item["t"])), duration), 2), "shot": item["shot"]}
             if points_at("thing", item.get("on")) or ident(item.get("on")) in things:
                 key["on"] = item["on"] if "." in str(item["on"]) else ident(item["on"])
+            if isinstance(item.get("frame"), list):
+                frame = [ref for ref in item["frame"] if points_at("thing", ref)]
+                if frame:
+                    key["frame"] = frame[:5]
             if item.get("ease") in ("cut", "travel", "settle", "entrance"):
                 key["ease"] = item["ease"]  # "cut" jumps to this key at its time (cut on the action)
             if item.get("angle") == "low":
@@ -892,7 +1019,11 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             # Render time shifts the choreography so this moment lands on the word as it is spoken.
             scene["key"] = {"t": round(min(max(0.0, float(key["t"])), duration - 0.3), 2), "word": word,
                             "pattern": key.get("pattern")}
-    return tidy(scene, cast, catalog)
+    if hint.get("required"):
+        return scene
+    scene = tidy(scene, cast, catalog)
+    requirements.install_landmarks(scene, hint)
+    return scene
 
 
 SURFACES = {"pedestal", "table", "chest", "crate", "barrel", "rock", "cart", "well", "bed"}
@@ -1068,7 +1199,7 @@ def apply_rules(scenes):
                 for prop_id, actor_id in list(holder.items()):
                     if actor_id == action["who"]:
                         holder[prop_id] = action["to"]
-            elif action["do"] in ("drop", "put-down", "throw"):
+            elif action["do"] in ("drop", "drop-into", "put-down", "throw"):
                 holder = {p: a for p, a in holder.items() if a != action["who"]}
             elif action["do"] == "open":
                 name, _, part = action["who"].partition(".")
@@ -1079,7 +1210,8 @@ def apply_rules(scenes):
         if not same_place:
             opened = {k for k in opened if k.split(".")[0] in props}
         # A wide shot establishes a place; once there, scenes open closer so people fill the frame.
-        if same_place and scene["camera"] and scene["camera"][0]["shot"] in ("wide", "establishing") and actors:
+        if same_place and scene["camera"] and scene["camera"][0]["shot"] in ("wide", "establishing") and actors \
+                and not scene["camera"][0].get("frame"):
             scene["camera"][0]["shot"] = "medium"
         scene["_same_place"] = same_place
         # Every scene moves: a scene with no action or camera move gets a slow push-in on its subject.
@@ -1091,7 +1223,7 @@ def apply_rules(scenes):
     # No three scenes in a row open on the same shot size.
     for i in range(2, len(scenes)):
         a, b, c = (shot_of(s) for s in scenes[i - 2:i + 1])
-        if a and a == b == c:
+        if a and a == b == c and not scenes[i]["camera"][0].get("frame"):
             ladder = ["medium", "close"] if scenes[i].get("_same_place") else ["wide", "medium", "close"]
             scenes[i]["camera"][0]["shot"] = ladder[(ladder.index(c) + 1) % len(ladder)] if c in ladder else "medium"
     for scene in scenes:
@@ -1201,7 +1333,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         era, cast = cast_for(settings, topic, title, lines, presenters, catalog)
         print(f"Cast the {era} episode: {', '.join(cast)}", flush=True)
     if USE_PATTERNS:
-        world = saved.get("world") or plan_world(settings, topic, rows, cast, era, catalog)
+        world = copy.deepcopy(saved["world"]) if "world" in saved else plan_world(settings, topic, rows, cast, era, catalog)
         if world:
             print(f"Planned {len(world)} pictures across {len({w.get('setting') for w in world.values()})} places",
                   flush=True)
@@ -1213,6 +1345,11 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         world = {}
     system = stage_prompt(catalog, era, cast, " ".join([topic or "", *(r[1] for r in rows), json.dumps(world)]))
     scenes = list(saved.get("scenes", []))
+    by_id = {row[0]: row for row in rows}
+    for i, scene in enumerate(scenes):
+        row = by_id.get(scene.get("id"))
+        if row and (required := requirements.choreograph(row[3], row[2])):
+            scenes[i] = normalise(required, *row[:4], cast, era, catalog)
 
     def persist():
         if checkpoint:
@@ -1227,7 +1364,11 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     def stage_batch(batch):
         staged = {}
         for sid, text, duration, hint, graphic in batch:
-            if not graphic and hint.get("beat"):
+            if not graphic and hint.get("required"):
+                scene = safe_normalise({}, (sid, text, duration, hint), cast, era, catalog)
+                if scene:
+                    staged[sid] = scene
+            elif not graphic and hint.get("beat"):
                 beat = {**hint["beat"], "place": hint.get("setting"), "time": hint.get("time")}
                 scene = safe_normalise(beat, (sid, text, duration, hint), cast, era, catalog)
                 if scene:
@@ -1235,7 +1376,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         to_stage = [(sid, text, duration, hint) for sid, text, duration, hint, graphic in batch
                     if not graphic and sid not in staged]
         if staged:
-            done = [f"{row[0]} ({row[3]['beat']['pattern']})" for row in batch if row[0] in staged]
+            done = [f"{row[0]} ({row[3].get('beat', {}).get('pattern') or row[3]['required']['tag']})" for row in batch if row[0] in staged]
             print(f"Choreographed {', '.join(done)}", flush=True)
         if to_stage:
             try:
@@ -1243,8 +1384,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             except ValueError as error:
                 print(f"Staging failed for {to_stage[0][0]}-{to_stage[-1][0]} ({error}); retrying once", flush=True)
                 raw = stage(settings, system, topic, to_stage, earlier, script=script)
-            staged = {row[0]: scene for row, r in zip(to_stage, raw)
-                      for scene in [safe_normalise(r, row, cast, era, catalog)] if scene}
+            staged.update({row[0]: scene for row, r in zip(to_stage, raw)
+                           for scene in [safe_normalise(r, row, cast, era, catalog)] if scene})
             used = [r.get("pattern") for r in raw if isinstance(r, dict) and patterns.is_pattern(r)]
             if USE_PATTERNS:
                 print(f"Patterns for {to_stage[0][0]}-{to_stage[-1][0]}: {', '.join(used) or 'none'}"
@@ -1256,7 +1397,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             if graphic:
                 return {"id": sid, "narration": text, "duration": duration, "graphic": graphic,
                         "transition_in": "dissolve"}
-            return normalise({}, sid, text, duration, hint, cast, era, catalog)
+            return normalise(requirements.choreograph(hint, duration) or {}, sid, text, duration, hint, cast, era, catalog)
 
         return [staged.get(row[0]) or fallback(*row) for row in batch]
 
@@ -1276,9 +1417,24 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
               if entry.get("beat", {}).get("pattern") in patterns.ACTION and not rows_by_id[sid][4]} if USE_PATTERNS \
         else set()
 
+    def repair_required(sid, index):
+        row = rows_by_id[sid]
+        if not row[3].get("required"):
+            return False
+        required = safe_normalise({}, row[:4], cast, era, catalog)
+        if not required or required == episode["scenes"][index[sid]]:
+            return False
+        episode["scenes"][index[sid]] = required
+        return True
+
     def restage_scenes(by_scene):
-        """Stage these scenes again with the problems found in them, in place: {scene id: [problem]}."""
+        """Repair required choreography directly, and restage other failing scenes."""
         index = {s["id"]: i for i, s in enumerate(episode["scenes"])}
+        for sid in list(by_scene):
+            if sid in index and rows_by_id[sid][3].get("required"):
+                if not repair_required(sid, index):
+                    fix_by_removal(episode["scenes"][index[sid]], by_scene[sid], catalog)
+                by_scene.pop(sid)
         for sid in [sid for sid in by_scene if sid in locked and sid in index]:
             # An action scene is mended where it stands, never re-written: that would lose the action.
             fix_by_removal(episode["scenes"][index[sid]], by_scene.pop(sid), catalog)
@@ -1312,8 +1468,20 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         if kept:
             print(f"Kept the choreography of {', '.join(kept)} ({', '.join(world[s]['beat']['pattern'] for s in kept)})",
                   flush=True)
-        weak = {sid: found for sid, found in weak.items() if sid not in locked}
-        if not weak:
+        index = {scene["id"]: i for i, scene in enumerate(episode["scenes"])}
+        repaired = {sid for sid in weak if sid in index and repair_required(sid, index)}
+        for sid in set(weak) & index.keys():
+            hint = rows_by_id[sid][3]
+            if not hint.get("landmarks") or hint.get("required"):
+                continue
+            current = episode["scenes"][index[sid]]
+            candidate = requirements.install_landmarks(copy.deepcopy(current), hint)
+            if current != candidate:
+                episode["scenes"][index[sid]] = candidate
+                repaired.add(sid)
+        weak = {sid: found for sid, found in weak.items()
+                if sid not in locked and sid not in repaired and not rows_by_id[sid][3].get("required")}
+        if not weak and not repaired:
             return set()
         # Restaged scenes pass the checker (missing icons, impossible staging) before they are judged again.
         restage_scenes(weak)
@@ -1323,7 +1491,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             # Still undrawable: the vision loop keeps each scene's best judged version, and the final repair
             # after it removes whatever is left.
             print(f"Restaged scenes still have problems: {error}", flush=True)
-        return set(weak)
+        return set(weak) | repaired
 
     pictures = {sid: entry["picture"] for sid, entry in world.items() if entry.get("picture")}
     episode, log = vision.improve(episode, restage_for_vision, expect=pictures)

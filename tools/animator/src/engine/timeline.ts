@@ -37,6 +37,7 @@ export type ActorState = {
   emotionFrom: string;
   emotionAt: number;
   eyesClosed: number;
+  eyePatch?: boolean;
   /** 0..1 how open the mouth is from speech right now. */
   mouth: number;
   talking: number;
@@ -84,6 +85,7 @@ const DEFAULT_DURATION: Record<string, number> = {
   shrug: 1.1, wave: 1.6, nod: 0.9, bow: 1.5, celebrate: 1.5, jump: 0.9, think: 2, pray: 2, recoil: 0.8,
   strike: 1.2, stagger: 0.8, embrace: 2, eat: 2,
   kneel: 0.6, "stand-up": 0.6, cower: 0.4, "fall-down": 0.55, "knock-back": 1, sleep: 1.2, wake: 0.5, sit: 0.7,
+  dip: 1, drink: 1.6, "look-into": 0.85, "hold-up": 0.75, "drop-into": 0.5,
   "pick-up": 0.9, carry: 0.9, give: 1.1, drop: 0.7, throw: 0.7, "put-down": 0.9,
 };
 const EFFECT_DURATION: Record<string, number> = {
@@ -181,7 +183,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     return {
       id: a.id, x, y, mode, body, pose, scale: a.scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
-      eyesClosed: 0, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: twoHands, seat: a.on ?? null,
+      eyesClosed: 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: twoHands, seat: a.on ?? null,
       wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, shake: 0, opacity: a.hidden ? 0 : 1, turn: 0,
     };
   });
@@ -193,7 +195,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (prop) return propPoint(prop, part);
     const actor = actors.find((a) => a.id === name);
     if (!actor) throw new Error(`${ref} is not in scene ${scene.id}`);
-    return actorCentre(actor);
+    return part === "face" ? faceOf(actor) : actorCentre(actor);
   };
   const destination = (to: DestinationSpec): Point => {
     if (typeof to === "string" && !(SLOTS as readonly string[]).includes(to)) return point(to);
@@ -431,7 +433,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       case "reach": {
         const angles = reachAngles(actor.body, actor.pose, toLocal(actor, point(action.target)));
         actor.pose = {...actor.pose, armF: blend({...actor.pose}, {...actor.pose, armF: angles}, p).armF};
-        actor.lookAt = point(action.target);
+        if (action.target !== `${actor.id}.face`) actor.lookAt = point(action.target);
         break;
       }
       case "point-at": {
@@ -615,6 +617,52 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         } else if (raw > 0.4) {
           handovers.push({prop: held, from: actor.id, to: receiver.id, p: ease("inOut", (raw - 0.4) / 0.6)});
         }
+        break;
+      }
+      case "eye-patch":
+        actor.eyePatch = true;
+        actor.lookAt = null;
+        actor.turn = Math.max(actor.turn, p * 0.72);
+        break;
+      case "look-into": {
+        const into = point(action.target);
+        actor.facing = into.x < actor.x ? -1 : 1;
+        actor.lookAt = into;
+        toPose({...actor.pose, lean: 21, head: 21}, p);
+        break;
+      }
+      case "dip": {
+        if (!actor.holding) break;
+        const into = point(action.target);
+        actor.facing = into.x < actor.x ? -1 : 1;
+        const lean = blend(actor.pose, {...actor.pose, lean: 23}, envelope(raw));
+        const grip = {x: into.x, y: into.y - propShape(props.get(actor.holding)!.spec.kind).height * 0.3};
+        toPose({...lean, armF: reachAngles(actor.body, lean, toLocal(actor, grip))}, envelope(raw));
+        break;
+      }
+      case "hold-up":
+      case "drink": {
+        if (!actor.holding) break;
+        const sip = action.do === "drink";
+        const amount = sip ? envelope(raw) : p;
+        const face = joints(actor.body, actor.pose).head;
+        const grip = {x: face.x + (sip ? 32 : 54), y: face.y + (sip ? 19 : 8)};
+        toPose({...actor.pose, head: sip ? -13 : actor.pose.head,
+          armF: reachAngles(actor.body, actor.pose, grip)}, amount);
+        break;
+      }
+      case "drop-into": {
+        if (!actor.holding) break;
+        const held = actor.holding;
+        const fallen = props.get(held)!;
+        const start = earlier(action.t - 1 / 240).props.get(held)!;
+        const end = point(action.target);
+        const at = pathPoint("fall", {x: start.x, y: start.base}, end, raw, p, 0, []);
+        actor.holding = null;
+        fallen.x = at.x;
+        fallen.base = at.y;
+        fallen.opacity *= 1 - ease("in", raw);
+        toPose(POSES.idle, p);
         break;
       }
       case "drop": {

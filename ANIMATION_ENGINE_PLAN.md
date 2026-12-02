@@ -416,6 +416,15 @@ olympian, norse, giant, underworld, common), plus `setting.empty` for a bare tre
 riverbank place. The world plan may pick a room; a line that names one (storehouse, kitchen, garden, river) always
 gets it (`director.place_words`). Rooms are the first slice of the kit: styles become kit materials later.
 
+**Props and creatures, done (2026-12-02).** 15 myth props (`world/myth-props.tsx`: roast, cauldron, veil, snake,
+statue, gorgon-head, weapon-rack, mountain, chariot, garland, ring, chains, arrow, bridge, storm-cloud); a line's
+nouns pick the prop (`patterns.object_kind`), and something missing is shown by where it was (an empty weapon-rack).
+Monster rigs and props (cyclops, golem, spider, griffin, wyvern, wolf, raven, kraken with grapple, hydra), castle and
+adventure parts, 18 story and regional places. Named monsters are cast as their creature (`gods.creature`: Surasa
+is the sea serpent); six animal heads (bear, bird, bull, lion, boar, horse) for Jambavan, Garuda, Nandi, Narasimha,
+Varaha, Hayagriva and the Minotaur. Component rules reach the director only for episodes that use them
+(`director.KITS`).
+
 **Steps:** (1) kit core with hall, palace and open land; rebuild norse-hall, giant-hall and indian-palace as recipes
 and compare stills with the hand-drawn ones; (2) recipe schema, checker and manifest; the world plan writes recipes
 for places the library lacks; (3) scout and import the first CC0 decor batch; (4) remaining structures (temple,

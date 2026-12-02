@@ -6,6 +6,7 @@ import {INDOOR} from "./indoor";
 import {MYTH_PLACES} from "./myth-places";
 import {Paper} from "../graphics/Infographic";
 import {Riverbank} from "./rooms";
+import {MOUNT_MERU, WELL_HOLLOW, WORLD_TREE_GROVE} from "./myth-landmarks";
 import {CASTLE_MOAT, CASTLE_WARD} from "./fortification";
 import {SMOKE_HOLE_LODGE} from "./raven-components";
 import {REGIONAL_SETTINGS} from "./regional-settings";
@@ -155,6 +156,9 @@ export const SETTINGS: Record<string, Setting> = {
   "smoke-hole-lodge": SMOKE_HOLE_LODGE,
   "castle-ward": CASTLE_WARD,
   "castle-moat": CASTLE_MOAT,
+  "world-tree-well": WELL_HOLLOW,
+  "world-tree-grove": WORLD_TREE_GROVE,
+  "mount-meru": MOUNT_MERU,
 };
 
 export function setting(id: string): Setting {

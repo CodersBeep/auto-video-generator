@@ -9,6 +9,7 @@ import {Icon} from "../world/icon";
 import {Infographic} from "../graphics/Infographic";
 import {Ambient} from "../world/ambient";
 import {setting} from "../world/settings";
+import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
 import {cameraAt, layerTransform} from "./camera";
 import {Finish} from "./Finish";
@@ -23,7 +24,9 @@ const SHADE: Record<string, {colour: string}> = {
   dawn: {colour: "#f1e2ee"},
 };
 
-function Place({room, place, empty, ...props}: Omit<React.ComponentProps<typeof RoomView>, "room"> & {room?: string}) {
+function Place({room, place, empty, recipe, ...props}: Omit<React.ComponentProps<typeof RoomView>, "room">
+  & {room?: string; recipe?: RecipeSpec}) {
+  if (recipe) return <RecipeView recipe={recipe} {...props} />;
   if (room) return <RoomView room={room} place={place} empty={empty} {...props} />;
   const Draw = setting(place).Draw;
   return <Draw {...props} />;
@@ -34,11 +37,15 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps + offset;
+  const light = scene.setting.light;
+  const haze = scene.setting.haze ?? 0;
   const night = scene.setting.time === "night" || scene.setting.time === "dusk";
   const p = palette(episode.palette);
   const room = scene.setting.room && ROOMS[scene.setting.room] ? scene.setting.room : undefined;
   // A room stands on its own floor (no water), whatever the place outside it is like.
-  const place = room ? {...setting(scene.setting.id), ground: 620, water: false} : setting(scene.setting.id);
+  const parsed = scene.setting.recipe ? Recipe.safeParse(scene.setting.recipe) : undefined;
+  const recipe = parsed?.success ? parsed.data : undefined;
+  const place = room || recipe ? {...setting(scene.setting.id), ground: 620, water: false} : setting(scene.setting.id);
   const state = evaluate(scene, place.ground, t, {cast: episode.cast});
   const cam = cameraAt(scene, state, t);
   const flash = flashAt(scene, t, fps);
@@ -62,7 +69,7 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
     })()})),
     ...state.actors.map((actor) => ({key: `actor-${actor.id}`, z: zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
       y: Math.max(actor.y, actor.seat && state.props.has(actor.seat) ? state.props.get(actor.seat)!.base : -Infinity) + 1, node: (
-      <g filter={night ? "url(#rim)" : undefined}>
+      <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
         <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}} state={actor} p={p} t={t} />
       </g>
     )})),
@@ -77,6 +84,20 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
         preserveAspectRatio="xMidYMid slice">
         {/* Rim light: a pale edge on the side facing the light, so people stay readable against a dark set. */}
         <defs>
+          {light && <filter id="subject-key" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
+            <feDiffuseLighting in="SourceAlpha" surfaceScale={4} diffuseConstant={0.8}
+              lightingColor={light === "warm" ? "#ffdb9a" : "#a8d9ff"} result="light">
+              <feDistantLight azimuth={225} elevation={44} />
+            </feDiffuseLighting>
+            <feComposite in="light" in2="SourceGraphic" operator="in" result="mask" />
+            <feBlend in="SourceGraphic" in2="mask" mode="screen" result="lit" />
+            <feComposite in="lit" in2="SourceGraphic" operator="arithmetic" k2={0.27} k3={0.73} />
+          </filter>}
+          {haze > 0 && <linearGradient id="scene-haze" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor={p.mist} stopOpacity={0} />
+            <stop offset="0.56" stopColor={p.mist} stopOpacity={haze} />
+            <stop offset="1" stopColor={p.mist} stopOpacity={0} />
+          </linearGradient>}
           <filter id="rim" x="-20%" y="-20%" width="140%" height="140%">
             <feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="grown" />
             <feOffset in="grown" dx="-2.5" dy="-1.5" result="shifted" />
@@ -87,7 +108,8 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
           </filter>
         </defs>
         {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <>
-        <Place room={room} place={scene.setting.id} empty={scene.setting.empty} p={p} time={scene.setting.time} t={t} cam={cam}>
+        <Place room={room} recipe={recipe} place={scene.setting.id} empty={scene.setting.empty} p={p} time={scene.setting.time} t={t} cam={cam}>
+          {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
           {things.filter((thing) => !hidden.has(thing.key))
             .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
           {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind))

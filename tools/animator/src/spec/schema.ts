@@ -61,6 +61,7 @@ export const Look = z.object({
   headwear: z.enum(HEADWEAR).default("none"),
   beard: z.boolean().default(false),
   glasses: z.boolean().default(false),
+  eye_patch: z.boolean().optional(),
   skin: z.enum(SKINS).default("tan"),
   head: z.enum(HEADS).default("human"),
   material: z.enum(MATERIALS).default("flesh"),
@@ -71,7 +72,7 @@ export const Look = z.object({
 export const LookOverride = z.object({
   outfit: z.enum(OUTFITS).optional(), colour: colour.optional(), accent: colour.optional(), hair: z.enum(HAIR).optional(),
   hair_colour: colour.optional(), headwear: z.enum(HEADWEAR).optional(), beard: z.boolean().optional(),
-  glasses: z.boolean().optional(), material: z.enum(MATERIALS).optional(),
+  glasses: z.boolean().optional(), eye_patch: z.boolean().optional(), material: z.enum(MATERIALS).optional(),
 });
 
 export const Actor = z.object({
@@ -92,6 +93,7 @@ export const Actor = z.object({
   hidden: z.boolean().default(false),
   /** A prop in this actor's hand from the start of the scene. */
   holding: id.optional(),
+  eye_patch: z.boolean().optional(),
 });
 
 export const Prop = z.object({
@@ -137,6 +139,9 @@ export const Action = z.discriminatedUnion("do", [
   z.object({...base, do: z.enum(["pick-up", "carry"]), who: id, target: id}),
   z.object({...base, do: z.literal("give"), who: id, to: id}),
   z.object({...base, do: z.literal("drop"), who: id}),
+  z.object({...base, do: z.literal("drop-into"), who: id, target}),
+  z.object({...base, do: z.enum(["dip", "look-into"]), who: id, target}),
+  z.object({...base, do: z.enum(["drink", "hold-up", "eye-patch"]), who: id}),
   /** Sets the held prop down in front of the actor, or on top of another prop. */
   z.object({...base, do: z.literal("put-down"), who: id, on: id.optional()}),
   z.object({...base, do: z.literal("throw"), who: id, to: Destination}),
@@ -183,6 +188,7 @@ export const CameraKey = z.object({
   shot: z.enum(SHOTS),
   /** Frames this actor or prop; the camera follows it while it moves. */
   on: target.optional(),
+  frame: z.array(target).max(5).optional(),
   /** How the camera gets to this key: "travel" (default) drifts from the previous key; "cut" jumps at its time. */
   ease: z.enum(EASES).default("travel"),
   shake: z.number().min(0).max(1).default(0),
@@ -217,6 +223,10 @@ export const Scene = z.object({
     room: z.string().optional(),
     /** The room stripped bare: an empty treasury, a feast eaten, a cold kitchen. */
     empty: z.boolean().optional(),
+    /** A place built from kit parts instead of a library setting (world/recipe.tsx); validated there. */
+    recipe: z.record(z.string(), z.unknown()).optional(),
+    light: z.enum(["warm", "cool"]).optional(),
+    haze: z.number().min(0).max(0.45).optional(),
   }).default({}),
   /** Draws this infographic full-frame instead of the setting and cast. */
   graphic: Graphic.optional(),
@@ -268,7 +278,7 @@ export const Episode = z.object({
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : undefined,
       "target" in a ? a.target : undefined, "from" in a ? a.from : undefined, "to" in a ? a.to : undefined,
       "on" in a ? a.on : undefined]);
-    for (const ref of [...refs, ...scene.camera.map((c) => c.on)]) {
+    for (const ref of [...refs, ...scene.camera.flatMap((c) => [c.on, ...(c.frame ?? [])])]) {
       if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref) && !things.has(ref.split(".")[0])) {
         issue(`${ref} is not in scene ${scene.id}`);
       }

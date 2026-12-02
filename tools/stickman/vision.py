@@ -174,6 +174,21 @@ def critique(verdict):
             + (f" because {'; '.join(reasons)}" if reasons else "") + f". {verdict.get('fix', '')}").strip()
 
 
+def evidence_times(scene):
+    """Sample the action itself when the timeline names a point of contact or a climb."""
+    duration = scene["duration"]
+    moment = next((a for kind in ("drop-into", "drink", "climb")
+                   for a in scene.get("timeline", []) if a["do"] == kind), None)
+    if not moment:
+        return [duration * offset for offset in STILLS_AT]
+    t = moment["t"]
+    span = moment.get("duration", {"drop-into": 0.5, "drink": 1.6, "climb": 1.6}[moment["do"]])
+    dip = next((a for a in scene.get("timeline", []) if a["do"] == "dip"), None)
+    before = dip["t"] + dip.get("duration", 1.0) * 0.5 if dip else max(0, t - 0.32)
+    progress = 0.50 if moment["do"] == "drop-into" else 0.65
+    return [before, min(duration - 0.04, t + span * progress), min(duration - 0.04, t + span + 0.32)]
+
+
 def stills(episode, folder, only=None):
     """Three small stills per staged scene: {scene id: [jpeg paths]}. Graphic scenes are left out."""
     folder = Path(folder)
@@ -191,7 +206,7 @@ def stills(episode, folder, only=None):
             continue
         if only is not None and scene["id"] not in only:
             continue
-        wanted[scene["id"]] = [f"{scene['id']}@{round(scene['duration'] * at, 2)}" for at in STILLS_AT]
+        wanted[scene["id"]] = list(dict.fromkeys(f"{scene['id']}@{round(at, 2)}" for at in evidence_times(scene)))
     if not wanted:
         return {}
     frames = folder / "frames"
@@ -261,9 +276,11 @@ def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None, exp
                         "verdicts": verdicts})
             index = {scene["id"]: i for i, scene in enumerate(episode["scenes"])}
             for sid, verdict in verdicts.items():
-                if sid not in best or verdict["score"] > best[sid][0]:
-                    best[sid] = (verdict["score"], copy.deepcopy(episode["scenes"][index[sid]]))
-            weak = {sid: [critique(v)] for sid, v in verdicts.items() if v["score"] < PASS_SCORE}
+                rank = (verdict.get("shows_line") is True, verdict["score"])
+                if sid not in best or rank > best[sid][0]:
+                    best[sid] = (rank, copy.deepcopy(episode["scenes"][index[sid]]))
+            weak = {sid: [critique(v)] for sid, v in verdicts.items()
+                    if v["score"] < PASS_SCORE or v.get("shows_line") is False}
             scores = sorted(verdicts.values(), key=lambda v: v["score"])
             if scores:
                 average = sum(v["score"] for v in scores) / len(scores)

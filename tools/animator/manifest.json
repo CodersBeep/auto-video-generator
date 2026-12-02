@@ -450,6 +450,30 @@
         "medieval"
       ],
       "water": false
+    },
+    "world-tree-well": {
+      "description": "A warm-lit root hollow below the World Tree, where Mimir guards an open stone well. Add a water-well prop and world-root when climbing.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "world-tree-grove": {
+      "description": "A clearing beside the exposed roots and immense canopy of the World Tree. Use for scenes above ground, journeys between realms, or returning from its well.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "mount-meru": {
+      "description": "A walkable mountain pass facing Mount Meru, with a tiered golden peak and clouds. Use as the sacred mountain landmark in South Asian myths.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
     }
   },
   "props": {
@@ -1676,6 +1700,43 @@
       ],
       "floats": true
     },
+    "water-well": {
+      "description": "Open circular stone well with visible water at its water part; use dip, look-into or drop-into on well.water.",
+      "parts": [
+        "water",
+        "rim",
+        "above"
+      ],
+      "height": 103,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "floats": false
+    },
+    "world-root": {
+      "description": "One enormous World Tree root with an exposed climb route and upper foothold. Climb to the root prop.",
+      "parts": [
+        "top"
+      ],
+      "height": 387,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "eye-token": {
+      "description": "Small symbolic amber eye token for a mythic sacrifice, with no injury detail.",
+      "parts": [],
+      "height": 17,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
     "icon": {
       "description": "an icon from the library, for any thing no prop covers (name it in icon)",
       "parts": [],
@@ -1723,6 +1784,92 @@
       "outdoor": true
     }
   },
+  "recipe_options": {
+    "structure": [
+      "hall",
+      "palace",
+      "land",
+      "cave",
+      "courtyard",
+      "temple"
+    ],
+    "material": [
+      "timber",
+      "stone",
+      "marble",
+      "gold",
+      "ice",
+      "sandstone",
+      "clay",
+      "dark"
+    ],
+    "light": [
+      "warm",
+      "cold",
+      "eerie",
+      "divine"
+    ],
+    "decor": [
+      "antlers",
+      "skull",
+      "icicles",
+      "shields",
+      "banners",
+      "lamps",
+      "garlands",
+      "torches",
+      "tapestry",
+      "weapons",
+      "jali",
+      "statues",
+      "chains",
+      "bones",
+      "dragon-posts",
+      "smoke-hole"
+    ],
+    "features": [
+      "river",
+      "sea",
+      "mountains",
+      "hills",
+      "trees",
+      "pines",
+      "palms",
+      "ruins",
+      "lake"
+    ],
+    "scale": [
+      "normal",
+      "giant"
+    ],
+    "arch": [
+      "cusped",
+      "round",
+      "pointed",
+      "square",
+      "timber",
+      "rough"
+    ],
+    "fire": [
+      "hearth",
+      "pit",
+      "none"
+    ],
+    "view": [
+      "sky",
+      "snow",
+      "night",
+      "garden",
+      "sea"
+    ],
+    "terrain": [
+      "grass",
+      "sand",
+      "snow",
+      "rock",
+      "marsh"
+    ]
+  },
   "palettes": [
     "aegean"
   ],
@@ -1762,6 +1909,12 @@
     "carry",
     "give",
     "drop",
+    "drop-into",
+    "dip",
+    "look-into",
+    "drink",
+    "hold-up",
+    "eye-patch",
     "put-down",
     "throw",
     "push",

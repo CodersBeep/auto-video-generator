@@ -107,7 +107,11 @@ function materialised(look: LookSpec, p: Palette): {look: LookSpec; p: Palette} 
 
 /** Places, sizes, tilts and shakes an actor, then draws the rig for its mode. */
 export function Person({look: given, state, p: palette, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
-  const {look, p} = materialised(given, palette);
+  const patch = state.eyePatch ?? given.eye_patch;
+  const attachments = patch === undefined ? given.attachments : [
+    ...given.attachments.filter(item => item !== "eye-patch"), ...(patch ? ["eye-patch" as const] : []),
+  ];
+  const {look, p} = materialised({...given, attachments}, palette);
   if (look.rig === "raven") return <Raven state={state} p={p} t={t} />;
   if (look.rig === "cyclops" || look.rig === "stone-golem" || look.rig === "giant-spider" || look.rig === "griffin") {
     return <Monster rig={look.rig} state={state} p={p} t={t} />;

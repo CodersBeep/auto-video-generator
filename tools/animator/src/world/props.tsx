@@ -3,6 +3,7 @@ import {type Palette, mix} from "./palette";
 import type {Grip} from "../engine/grapple";
 import {Feather} from "../rigs/Wings";
 import {LIBRARY} from "./library";
+import {LANDMARK_PROPS} from "./myth-landmarks";
 import {MONSTER_PROPS} from "./monster-props";
 import {ADVENTURE_PROPS} from "./adventure-props";
 import {FORTIFICATION_PROPS} from "./fortification";
@@ -12,6 +13,7 @@ import {MYTH_FLOATS, MYTH_PROPS} from "./myth-props";
 /** Local coordinates: (0, 0) is the middle of the prop's base, y grows downward, so the top is -height. */
 export type PropShape = {
   height: number;
+  width?: number;
   description: string;
   /** Periods the prop exists in; the checker flags a prop out of its time. Defaults to every period. */
   eras?: string[];
@@ -135,6 +137,7 @@ export const PROPS: Record<string, PropShape> = {
   ...FORTIFICATION_PROPS,
   ...ADVENTURE_PROPS,
   ...MONSTER_PROPS,
+  ...LANDMARK_PROPS,
   // Drawn by the scene from the episode's icon SVGs; listed so it has a size and can be held or placed.
   icon: {height: 80, description: "an icon from the library, for any thing no prop covers (name it in icon)", parts: {},
     Draw: () => <g />},

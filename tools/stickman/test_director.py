@@ -478,3 +478,41 @@ class OnFootingTests(unittest.TestCase):
                  "props": [{"id": "rock", "kind": "cliff", "at": "right"}], "timeline": []}
         director.afloat(scene, {}, {"settings": {"sea": {"water": True}}})
         self.assertEqual("right", scene["actors"][0]["at"])
+
+
+class PlaceVarietyTests(unittest.TestCase):
+    rows = [(f"s{i}", f"Line {i} of the story.", 4, {}, None) for i in range(1, 7)]
+
+    def plan(self, *replies):
+        from unittest.mock import patch
+        with patch.object(director, "ask", side_effect=list(replies)) as ask:
+            plan = director.plan_world(None, "a myth", self.rows, {}, "ancient", director.manifest())
+        return plan, ask.call_count
+
+    def test_a_plan_that_keeps_moving_is_asked_for_once(self):
+        places = ["ancient-courtyard"] * 3 + ["palace"] * 3
+        plan, calls = self.plan({"lines": [{"id": f"s{i}", "place": p} for i, p in enumerate(places, 1)]})
+        self.assertEqual(1, calls)
+        self.assertEqual("palace", plan["s4"]["setting"])
+
+    def test_a_long_run_is_replanned_and_the_more_varied_plan_kept(self):
+        same = {"lines": [{"id": f"s{i}", "place": "ancient-courtyard"} for i in range(1, 7)]}
+        moved = {"lines": [{"id": f"s{i}", "place": "ancient-courtyard" if i < 4 else "palace"} for i in range(1, 7)]}
+        plan, calls = self.plan(same, moved)
+        self.assertEqual(2, calls)
+        self.assertEqual("palace", plan["s6"]["setting"])
+
+    def test_a_worse_second_plan_is_ignored(self):
+        same = {"lines": [{"id": f"s{i}", "place": "ancient-courtyard"} for i in range(1, 7)]}
+        plan, calls = self.plan(same, same)
+        self.assertEqual(2, calls)
+        self.assertEqual("ancient-courtyard", plan["s6"]["setting"])
+
+
+class SiteLoopholeTests(unittest.TestCase):
+    def test_a_new_site_name_without_a_recipe_is_still_the_same_place(self):
+        places = {"ancient-courtyard": ""}
+        lines = [{"id": f"s{i}", "place": "ancient-courtyard", "site": f"spot-{i}"} for i in range(1, 6)]
+        self.assertEqual(2, director.repeated({"lines": lines}, places))
+        lines[3]["recipe"] = {"structure": "hall"}
+        self.assertEqual(0, director.repeated({"lines": lines}, places))

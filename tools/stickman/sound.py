@@ -67,7 +67,8 @@ AMBIENCE_FOR.update({"sea-cliff": "sea", "fjord-shore": "sea", "walled-harbor": 
                      "cliff-monastery": "wind", "caravanserai": "wind", "ruined-amphitheater": "wind",
                      "castle-ward": "wind"})
 # Rooms sound like themselves wherever they are: a kitchen crackles, a gate is windy.
-AMBIENCE_FOR.update({"riverbank": "stream", "kitchen": "fire", "shrine": "fire", "throne": "fire",
+AMBIENCE_FOR.update({"world-tree-well": "stream", "world-tree-grove": "wind", "mount-meru": "wind",
+                     "riverbank": "stream", "kitchen": "fire", "shrine": "fire", "throne": "fire",
                      "feast-hall": "fire", "gate": "wind"})
 NIGHT_AMBIENCE = {"cedar-grove": "crickets", "reed-marsh": "crickets", "terraced-fields": "crickets", "garden": "crickets", "riverbank": "crickets", "forest": "crickets", "village": "crickets", "ashram": "crickets", "ancient-courtyard": "crickets"}
 AMBIENCE_GAIN = 0.35

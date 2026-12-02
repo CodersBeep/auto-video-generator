@@ -107,6 +107,8 @@ def show_what_they_see(scene, added):
     props = {p["id"] for p in scene.get("props", [])}
     key = scene.get("key", {}).get("t")
     duration = float(scene.get("duration", 0)) or float("inf")
+    if any(k.get("frame") for k in camera):
+        return  # the director has marked this as a shared action frame
     shown = {str(k.get("on", "")).split(".")[0] for k in camera}
     for action in scene.get("timeline", []):
         target = str(action.get("target", "")).split(".")[0]
@@ -136,6 +138,8 @@ def close_on_feeling(scene, added):
     """Cuts to a close-up of the first strong reaction, unless the camera is already busy around it (an action's
     own cuts) or the scene's key action is that moment."""
     camera = scene.setdefault("camera", [])
+    if any(k.get("frame") for k in camera):
+        return
     key = scene.get("key", {}).get("t")
     for action in scene.get("timeline", []):
         if action.get("do") != "emote" or action.get("emotion") not in STRONG:

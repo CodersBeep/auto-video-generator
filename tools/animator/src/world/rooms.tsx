@@ -10,7 +10,7 @@ import {type Palette, mix} from "./palette";
  * keeps its continuity (the same palace) while the background changes with what each line is about.
  */
 
-type Arch = "cusped" | "round" | "pointed" | "square" | "timber" | "rough";
+export type Arch = "cusped" | "round" | "pointed" | "square" | "timber" | "rough";
 
 export type Style = {
   wall: string; shade: string; trim: string; floor: string; floorLines: string;
@@ -141,7 +141,7 @@ export function Flame({x, y, size, t, kind}: {x: number; y: number; size: number
   );
 }
 
-const Lamp = ({x, y, s, t, i = 0}: {x: number; y: number; s: Style; t: number; i?: number}) => (
+export const Lamp = ({x, y, s, t, i = 0}: {x: number; y: number; s: Style; t: number; i?: number}) => (
   <g>
     <path d={`M${x} ${y - 190} L${x} ${y}`} stroke={mix(s.metal, "#000000", 0.3)} strokeWidth={2} />
     <path d={`M${x - 22} ${y} Q${x} ${y + 30} ${x + 22} ${y} Z`} fill={s.metal} />
@@ -151,7 +151,7 @@ const Lamp = ({x, y, s, t, i = 0}: {x: number; y: number; s: Style; t: number; i
   </g>
 );
 
-const Banner = ({x, top, len, colour, trim, t, i = 0}: {x: number; top: number; len: number; colour: string;
+export const Banner = ({x, top, len, colour, trim, t, i = 0}: {x: number; top: number; len: number; colour: string;
   trim: string; t: number; i?: number}) => {
   const sway = 4 * Math.sin(t * 1.6 + i);
   return (
