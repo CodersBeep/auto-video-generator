@@ -265,8 +265,9 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
         if not isinstance(narration, str) or "|" in narration or not narration.isprintable():
             raise ValueError("Use plain spoken words on one line; spell out math and ket notation")
         length = len(narration.split())
-        if not 3 <= length <= 19:
-            raise ValueError(f"Beat {len(beats)+1} contains {length} words; write 3–19, aiming for twelve")
+        word_limit = 20 if pack.format == "story" else 19
+        if not 3 <= length <= word_limit:
+            raise ValueError(f"Beat {len(beats)+1} contains {length} words; write 3–{word_limit}")
         label = beat.get("label")
         if pack.kind == "cast":
             if (not isinstance(label, str) or not label.strip()
@@ -350,14 +351,17 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
     rules = ["Remove or soften any statistic, figure or factual claim the topic does not support. Prefer a qualitative "
              f"statement, a mechanism, {hypothetical}.",
              "Keep each rewritten beat to 3-19 spoken words and its place in the explanation. Do not repeat other beats."]
+    word_limit = 20 if pack.format == "story" else 19
     if pack.format == "story":
+        rules[-1] = ("Keep each rewritten beat in its place in the story. Aim for 8–20 spoken words, "
+                     "with occasional shorter punch lines. Preserve clear callbacks without repeating events.")
         rules.append("Each rewritten beat is built around one action the animator can show (walk, run or fly to; "
                      "kneel, sit, bow, pray, cower, fall, jump; point at, look at, talk to, embrace, fight or strike "
                      "someone; pick up, hold up, give, throw, drop or carry a thing; open or shut a box, jar, chest "
                      "or door; eat, drink, climb; grow or shrink; fire, smoke, light, rain, lightning), naming who "
                      "does it; show a feeling or choice through one of them.")
-        if len(beats) in flagged:
-            rules.append("The last beat states the lesson while someone on screen does one of those actions.")
+        if finished and len(beats) in flagged:
+            rules.append("End with a reflection spoken over a drawable image.")
     if 1 in flagged and pack.hook_question:
         rules.append("Beat 1 must remain a question that the last beat answers.")
     if finished and len(beats) in flagged and pack.answer_ending:
@@ -378,8 +382,8 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
         raise ValueError(f"The repair did not rewrite beats {flagged}")
     repaired = list(beats)
     for number, narration in rewrites.items():
-        if "|" in narration or not narration.isprintable() or not 3 <= len(narration.split()) <= 19:
-            raise ValueError(f"Repaired beat {number} must be 3-19 plain spoken words on one line")
+        if "|" in narration or not narration.isprintable() or not 3 <= len(narration.split()) <= word_limit:
+            raise ValueError(f"Repaired beat {number} must be 3-{word_limit} plain spoken words on one line")
         action = beats[number - 1][0]
         if pack.kind == "cast":
             beat = packs.parse_beat(action)
@@ -509,18 +513,33 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
         previous = "\n".join(f"{shot} | {line}" for shot, line in (beats[-context_beats:] if context_beats else beats))
         prior_shot = beats[-1][0].partition("~")[0] if beats else None
         opening = "Open on movement with a spoken hook in the first three seconds.\n" if not beats else ""
+        if pack.format == "story":
+            beat_instruction = (
+                "Aim for 8–20 spoken words per beat, with occasional shorter punch lines of at least three words. "
+                "Continue the same story from the last beat, preserving names, stakes and unresolved events. "
+                "Use the outline to pace the arc and avoid restarting or repeating beats."
+            )
+            if not beats:
+                beat_instruction += (
+                    f" Before writing beats, outline the full {shot_count}-line story in at most 1200 characters. "
+                    "Include the setup, escalating events, decisive test, any reveal and closing reflection."
+                )
+        else:
+            beat_instruction = (
+                "aim for 10–15 spoken words each, 3–19 per beat; "
+                "a shorter complete sentence beats one padded with a filler word at the end. "
+                + pack.text("beat_instruction")
+            )
         prompt = (
             f"Topic: {topic}\n" + (f"Video title, which the script must deliver on: {title}\n" if title else "")
             + f"Chapter {index + 1} of {len(purposes)}: {purpose}\n"
             f"Write only beats {written + 1}–{written + count} of this {chapter_count}-beat chapter. "
-            f"Return exactly {count} beats, aim for 10–15 spoken words each, 3–19 per beat; "
-            f"a shorter complete sentence beats one padded with a filler word at the end. "
-            f"{pack.text('beat_instruction')}\n"
+            f"Return exactly {count} beats. {beat_instruction}\n"
             f"{opening}Established outline: {outline or 'Create one before writing the opening.'}\n"
             f"Recent beats, for continuity:\n{previous or '(none)'}"
             + (f"\nUse any supported shot except {prior_shot} as the first shot." if prior_shot else "")
         )
-        if pack.planner.get("batch_note"):
+        if pack.format != "story" and pack.planner.get("batch_note"):
             prompt += "\n" + pack.text("batch_note")
         max_tokens = 2048 if strict_groq else 4096
         structured = groq_shot_schema(pack, count, prior_shot) if strict_groq else None
@@ -557,7 +576,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 if not outline:
                     proposed = result.get("outline")
                     if not isinstance(proposed, str) or not proposed.strip() or len(proposed) > 1200:
-                        if not ANIMATOR_ENGINE:
+                        if not ANIMATOR_ENGINE or (pack.format == "story" and shot_count >= 25):
+                            prompt += "\nReturn a nonempty outline of at most 1200 characters for the full episode."
                             raise ValueError("Expected a compact story outline")
                         # The outline only guides later chapters; the lines themselves summarise this one.
                         proposed = " ".join(line for _, line in chapter)[:1200]

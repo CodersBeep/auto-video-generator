@@ -28,6 +28,7 @@ class FakeModel:
         self.repair = repair or (lambda flagged: {n: f"Rewritten beat {n} explains the mechanism plainly." for n in flagged})
         self.reviews, self.repairs, self.prompts = [], [], []
         self.written = 0
+        self.batch_sizes = []
 
     def __call__(self, settings, messages, max_tokens=4096, response_format=None):
         system, user = messages[0]["content"], messages[1]["content"]
@@ -44,6 +45,7 @@ class FakeModel:
         self.prompts.append(user)
         self.systems = getattr(self, "systems", []) + [system]
         count = int(re.search(r"Return exactly (\d+) beats", user).group(1))
+        self.batch_sizes.append(count)
         opening = "Open on movement" in user
         beats = []
         for i in range(count):
@@ -154,7 +156,16 @@ class ReviewRepairTests(unittest.TestCase):
     def test_story_endings_need_not_restate_the_opening_question(self):
         story = GENERAL.with_format("story")
         self.assertFalse(story.answer_ending)
-        self.assertIn("ends on the lesson", story.text("review"))
+        self.assertIn("The ending need not restate an answer", story.text("review"))
+
+    def test_story_reviewer_accepts_spoken_context_and_requires_a_picture(self):
+        review = GENERAL.with_format("story").text("review")
+        for requirement in ("Accept spoken storytelling", "short punch lines with a drawable image",
+                            "clear pronouns referring to the previous line", "callbacks that add meaning",
+                            "Reject beats that simply retell an earlier event",
+                            "Reject any line with no drawable action or image"):
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, review)
 
 
 if __name__ == "__main__":
