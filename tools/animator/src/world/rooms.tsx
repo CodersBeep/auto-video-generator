@@ -1,6 +1,7 @@
 import React from "react";
 import {random} from "remotion";
 import {Clouds, Layer, type SettingProps, Sky} from "./kit";
+import {Foreground, Glints, Glow, LightPool, LightShaft, Reflect, TiledFloor, Valance, Vignette, daylight, flicker} from "./lighting";
 import {type Palette, mix} from "./palette";
 
 /**
@@ -165,8 +166,10 @@ export const Banner = ({x, top, len, colour, trim, t, i = 0}: {x: number; top: n
 };
 
 /** The interior frame every indoor room shares: wall, skirting, floor and its boards, in the place's style. */
-function Interior({p, time, cam, s, children, back, onFloor}: SettingProps & {s: Style; back: React.ReactNode;
-  onFloor?: React.ReactNode}) {
+function Interior({p, time, cam, s, children, back, onFloor, floor, front, overlay}: SettingProps & {s: Style;
+  back: React.ReactNode; onFloor?: React.ReactNode; /** Replaces the plain floor. */ floor?: React.ReactNode;
+  /** Near layers drawn after the people (see lighting.Foreground). */ front?: React.ReactNode;
+  /** Screen-space effects on top of everything (vignette). */ overlay?: React.ReactNode}) {
   const [top, horizon] = p.sky[time] ?? p.sky.day;
   return (
     <>
@@ -190,13 +193,17 @@ function Interior({p, time, cam, s, children, back, onFloor}: SettingProps & {s:
         {back}
       </Layer>
       <Layer cam={cam} depth={1}>
-        <rect x={-400} y={574} width={2080} height={700} fill={s.floor} />
-        {Array.from({length: 18}, (_, i) => (
-          <path key={i} stroke={s.floorLines} strokeWidth={2} opacity={0.35} d={`M${-300 + i * 110} 576 L${-560 + i * 150} 760`} />
-        ))}
+        {floor ?? <>
+          <rect x={-400} y={574} width={2080} height={700} fill={s.floor} />
+          {Array.from({length: 18}, (_, i) => (
+            <path key={i} stroke={s.floorLines} strokeWidth={2} opacity={0.35} d={`M${-300 + i * 110} 576 L${-560 + i * 150} 760`} />
+          ))}
+        </>}
         {onFloor}
         {children}
       </Layer>
+      {front}
+      {overlay}
     </>
   );
 }
@@ -222,37 +229,197 @@ type RoomProps = SettingProps & {s: Style; empty?: boolean};
 
 // --- The rooms -------------------------------------------------------------------------------------------------
 
+/** A carved pillar standing on the floor line: plinth, fluted shaft with gold bands, lotus capital, rim light. */
+function Pillar({id, x, s, lit}: {id: string; x: number; s: Style; lit: 1 | -1}) {
+  const stone = mix(s.wall, "#f3dcb0", 0.14);
+  return (
+    <g>
+      <defs>
+        <linearGradient id={`${id}-sh`} x1="0" x2="1">
+          <stop offset="0" stopColor={lit > 0 ? mix(stone, "#ffffff", 0.2) : mix(stone, "#2a1608", 0.45)} />
+          <stop offset="0.45" stopColor={stone} />
+          <stop offset="1" stopColor={lit > 0 ? mix(stone, "#2a1608", 0.45) : mix(stone, "#ffffff", 0.2)} />
+        </linearGradient>
+      </defs>
+      <rect x={x - 34} y={90} width={68} height={460} fill={`url(#${id}-sh)`} />
+      {[-18, 0, 18].map((o) => <rect key={o} x={x + o - 1} y={96} width={2.5} height={448} fill={s.shade} opacity={0.35} />)}
+      {Array.from({length: 7}, (_, i) => (
+        <path key={i} d={`M${x} ${220 + i * 44} l10 11 l-10 11 l-10 -11 Z`} fill={s.metal} opacity={0.55} />
+      ))}
+      {[104, 486].map((y) => <rect key={y} x={x - 38} y={y} width={76} height={12} fill={s.metal} />)}
+      {/* Lotus capital flaring up to a square slab. */}
+      <path d={`M${x - 34} 92 Q${x - 54} 78 ${x - 66} 44 L${x + 66} 44 Q${x + 54} 78 ${x + 34} 92 Z`} fill={s.trim} />
+      {[-40, -20, 0, 20, 40].map((o) => <path key={o} d={`M${x + o} 90 Q${x + o * 1.5} 70 ${x + o * 1.6} 50`}
+        stroke={s.metal} strokeWidth={3} fill="none" opacity={0.7} />)}
+      <rect x={x - 76} y={22} width={152} height={26} fill={mix(s.trim, "#000000", 0.12)} />
+      <rect x={x - 76} y={22} width={152} height={5} fill={s.metal} />
+      <rect x={x - 54} y={548} width={108} height={26} fill={s.trim} />
+      <rect x={x - 46} y={536} width={92} height={14} fill={mix(s.trim, "#ffffff", 0.15)} />
+      {/* Warm light catching the edge that faces the lamps. */}
+      <rect x={lit > 0 ? x - 34 : x + 31} y={92} width={3.5} height={450} fill="#ffe2ae" opacity={0.75} />
+    </g>
+  );
+}
+
+/** Carved blind niches in a row along the lower wall, and a gold frieze under the ceiling. */
+function WallCarving({s, skip}: {s: Style; skip: [number, number]}) {
+  return (
+    <>
+      {Array.from({length: 22}, (_, i) => {
+        const x = -300 + i * 110;
+        if (x > skip[0] && x < skip[1]) return null;
+        return (
+          <g key={i}>
+            <path d={arch(s.arch, x, 390, 548, 74)} fill={mix(s.wall, s.shade, 0.55)} />
+            <path d={arch(s.arch, x, 404, 548, 50)} fill={mix(s.shade, "#000000", 0.2)} opacity={0.55} />
+            <path d={arch(s.arch, x, 390, 548, 74)} fill="none" stroke={s.metal} strokeWidth={2} opacity={0.5} />
+          </g>
+        );
+      })}
+      <rect x={-400} y={360} width={2080} height={8} fill={s.metal} opacity={0.75} />
+      {Array.from({length: 40}, (_, i) => (
+        <path key={i} d={`M${-380 + i * 60} 42 l12 12 l-12 12 l-12 -12 Z`} fill={s.metal} opacity={0.7} />
+      ))}
+      <rect x={-400} y={74} width={2080} height={5} fill={s.metal} opacity={0.8} />
+    </>
+  );
+}
+
+/** A tall arched window with a lattice, full of daylight, with a haze of light around it. */
+function Window({id, x, s, time}: {id: string; x: number; s: Style; time: string}) {
+  const day = daylight(time);
+  return (
+    <g>
+      <Glow id={`${id}-halo`} x={x} y={280} r={230} colour={day.window} opacity={0.4 * day.window_strength} />
+      <path d={arch(s.arch, x, 128, 470, 150)} fill={s.trim} />
+      <path d={arch(s.arch, x, 144, 470, 118)} fill={mix(day.window, s.wall, 0.12)} />
+      <path d={arch(s.arch, x, 144, 470, 118)} fill="none" stroke={s.trim} strokeWidth={5} />
+      {[-30, 0, 30].map((o) => <rect key={o} x={x + o - 1.5} y={150} width={3} height={320} fill={s.trim} opacity={0.8} />)}
+      {[210, 270, 330, 390].map((y) => <rect key={y} x={x - 59} y={y} width={118} height={3} fill={s.trim} opacity={0.8} />)}
+    </g>
+  );
+}
+
+/** Dust motes drifting in a patch of light. */
+function Dust({t, x0, x1, y0, y1, n, seed}: {t: number; x0: number; x1: number; y0: number; y1: number; n: number;
+  seed: string}) {
+  return (
+    <g style={{mixBlendMode: "screen"}}>
+      {Array.from({length: n}, (_, i) => {
+        const r = (k: string) => random(`th-dust-${seed}-${i}-${k}`);
+        const x = x0 + ((r("x") * (x1 - x0) + t * (3 + 4 * r("v"))) % (x1 - x0));
+        const y = y0 + ((r("y") * (y1 - y0) + t * (2 + 3 * r("u"))) % (y1 - y0)) + 6 * Math.sin(t * 0.7 + i);
+        return <circle key={i} cx={x} cy={y} r={1.4 + 1.4 * r("s")} fill="#fff2cc"
+          opacity={0.35 + 0.35 * Math.sin(t * 1.2 + i * 1.9) ** 2} />;
+      })}
+    </g>
+  );
+}
+
 function Throne(props: RoomProps) {
-  const {s, t, p} = props;
+  const {s, t, p, time, cam} = props;
+  const day = daylight(time);
+  const lampLight = day.lamp;
+  const gate = s.arch === "rough" ? "rough" : s.arch === "timber" ? "square" : s.arch;
+  const fl = (i: number) => flicker(t, i);
   return (
     <Interior {...props} back={<>
+      <WallCarving s={s} skip={[380, 900]} />
       <Opening s={s} x={640} top={110} bottom={470} w={240} fill={mix(s.cloth, "#000000", 0.25)} />
-      {/* A drape behind the seat, falling in folds. */}
+      {/* A drape behind the seat, falling in folds, each with a lit edge. */}
       {Array.from({length: 6}, (_, i) => (
-        <rect key={i} x={530 + i * 37} y={110} width={30} height={360} fill={mix(s.cloth, "#000000", i % 2 ? 0.05 : 0.18)} />
-      ))}
-      {[300, 980].map((x) => (
-        <g key={x}>
-          <rect x={x - 30} y={26} width={60} height={534} fill={mix(s.wall, p.bone, 0.3)} />
-          <rect x={x + 8} y={26} width={22} height={534} fill={s.shade} opacity={0.6} />
-          <rect x={x - 44} y={26} width={88} height={22} fill={s.trim} />
+        <g key={i}>
+          <rect x={530 + i * 37} y={110} width={30} height={360} fill={mix(s.cloth, "#000000", i % 2 ? 0.05 : 0.18)} />
+          <rect x={530 + i * 37} y={110} width={5} height={360} fill={mix(s.cloth, "#ffd9a0", 0.25)} opacity={0.5} />
         </g>
       ))}
-      <Banner x={130} top={70} len={260} colour={s.cloth} trim={s.metal} t={t} />
-      <Banner x={1150} top={70} len={260} colour={s.cloth} trim={s.metal} t={t} i={2} />
+      <Banner x={345} top={96} len={250} colour={s.cloth} trim={s.metal} t={t} />
+      <Banner x={935} top={96} len={250} colour={s.cloth} trim={s.metal} t={t} i={2} />
       {/* The dais and the great seat on it. */}
       <rect x={430} y={500} width={420} height={60} fill={s.trim} />
+      <rect x={430} y={500} width={420} height={6} fill={s.metal} opacity={0.8} />
       <rect x={470} y={460} width={340} height={44} fill={mix(s.trim, p.bone, 0.2)} />
-      <path d={arch(s.arch === "rough" ? "rough" : s.arch === "timber" ? "square" : s.arch, 640, 210, 460, 150)}
-        fill={s.metal} />
-      <path d={arch(s.arch === "rough" ? "rough" : s.arch === "timber" ? "square" : s.arch, 640, 236, 420, 104)}
-        fill={s.cloth} />
+      <path d={arch(gate, 640, 210, 460, 150)} fill={s.metal} />
+      <path d={arch(gate, 640, 236, 420, 104)} fill={s.cloth} />
       <rect x={555} y={400} width={170} height={30} rx={6} fill={s.metal} />
       <rect x={550} y={420} width={20} height={42} fill={s.metal} />
       <rect x={710} y={420} width={20} height={42} fill={s.metal} />
       <Lamp x={430} y={300} s={s} t={t} />
       <Lamp x={850} y={300} s={s} t={t} i={1} />
-    </>} onFloor={<path fill={s.cloth} opacity={0.9} d="M560 574 L720 574 L940 760 L340 760 Z" />} />
+      {/* Hanging cloth across the top. */}
+      <Valance x0={-80} x1={1360} top={80} drop={34} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
+      {/* The wall fades into shadow toward the sides so the centre stays the brightest. */}
+      <defs>
+        <linearGradient id="th-wallshade" x1="0" x2="1">
+          <stop offset="0" stopColor="#1a0c05" stopOpacity={0.5} />
+          <stop offset="0.28" stopColor="#1a0c05" stopOpacity={0} />
+          <stop offset="0.72" stopColor="#1a0c05" stopOpacity={0} />
+          <stop offset="1" stopColor="#1a0c05" stopOpacity={0.5} />
+        </linearGradient>
+      </defs>
+      <rect x={0} y={-300} width={1280} height={900} fill="url(#th-wallshade)" />
+      {/* Dim the whole wall first, so the lights added next read as light and not as paint. */}
+      <rect x={-400} y={-300} width={2080} height={900} fill="#b3896a" style={{mixBlendMode: "multiply"}} />
+      <Window id="th-w1" x={140} s={s} time={time} />
+      <Window id="th-w2" x={1140} s={s} time={time} />
+      <LightShaft id="th-s1" x1={90} x2={190} y1={150} x3={170} x4={440} y2={560} colour={day.window}
+        opacity={0.2 * day.window_strength} />
+      <LightShaft id="th-s2" x1={1090} x2={1190} y1={150} x3={840} x4={1110} y2={560} colour={day.window}
+        opacity={0.2 * day.window_strength} />
+      {/* Lamp glow, and a warm wash high on the wall behind the seat (kept off the faces). */}
+      <Glow id="th-g0" x={640} y={170} r={330} colour={lampLight} opacity={0.2} />
+      <Glow id="th-g1" x={430} y={296} r={170 * fl(0)} colour={lampLight} opacity={0.55} />
+      <Glow id="th-g2" x={850} y={296} r={170 * fl(1)} colour={lampLight} opacity={0.55} />
+      <Glints t={t} spots={[[478, 262, 9], [802, 270, 8], [640, 214, 10], [566, 404, 6], [430, 294, 7], [850, 294, 7],
+        [345, 134, 6], [935, 134, 6]]} />
+      <Dust t={t} x0={60} x1={330} y0={170} y1={520} n={7} seed="a" />
+      <Dust t={t} x0={950} x1={1220} y0={170} y1={520} n={7} seed="b" />
+    </>}
+      floor={<>
+        <TiledFloor id="th-floor" y={574} base={s.floor} alt={mix(s.floor, s.floorLines, 0.2)} grout={s.floorLines} />
+        <rect x={-400} y={574} width={2080} height={700} fill="#b08a6c" style={{mixBlendMode: "multiply"}} />
+      </>}
+      onFloor={<>
+        {/* Reflections first, so the carpet and light fall over them. */}
+        <Reflect id="th-refl" y={574} fade={190} opacity={0.26}>
+          <Pillar id="th-rp1" x={250} s={s} lit={-1} />
+          <Pillar id="th-rp2" x={1030} s={s} lit={1} />
+          <Glow id="th-rg1" x={430} y={296} r={120} colour={lampLight} opacity={0.5} />
+          <Glow id="th-rg2" x={850} y={296} r={120} colour={lampLight} opacity={0.5} />
+        </Reflect>
+        <path fill={s.cloth} opacity={0.95} d="M560 574 L720 574 L940 760 L340 760 Z" />
+        <path d="M560 574 L340 760 M720 574 L940 760" stroke={s.metal} strokeWidth={5} opacity={0.9} />
+        <path d="M575 574 L405 760 M705 574 L875 760" stroke={s.metal} strokeWidth={1.5} opacity={0.6} />
+        <LightPool id="th-p1" x={410} y={612} rx={230} colour={lampLight} opacity={0.75 * fl(0)} />
+        <LightPool id="th-p2" x={870} y={612} rx={230} colour={lampLight} opacity={0.75 * fl(1)} />
+        <LightPool id="th-p3" x={330} y={650} rx={260} ry={60} colour={day.window} opacity={0.6 * day.window_strength} />
+        <LightPool id="th-p4" x={950} y={650} rx={260} ry={60} colour={day.window} opacity={0.6 * day.window_strength} />
+        <Pillar id="th-p-l" x={250} s={s} lit={-1} />
+        <Pillar id="th-p-r" x={1030} s={s} lit={1} />
+        <Glints t={t} seed={3} spots={[[250, 110, 8], [250, 492, 7], [1030, 110, 8], [1030, 492, 7]]} />
+      </>}
+      front={<Foreground id="th-fg" cam={cam}>{({at}) => <>
+        {/* Left: the edge of a nearer pillar. Right: a hanging drape. Bottom left: a brazier. */}
+        <g transform={at(0, 360)}>
+          <rect x={-60} y={-700} width={84} height={1400} fill={mix(s.trim, "#2a1608", 0.45)} />
+          <rect x={-60} y={-700} width={10} height={1400} fill={s.metal} opacity={0.35} />
+          {[-150, 120].map((y) => <rect key={y} x={-66} y={y} width={96} height={16} fill={s.metal} />)}
+        </g>
+        <g transform={at(1290, -10)}>
+          <path fill={mix(s.cloth, "#2a1608", 0.2)} d={`M-70 -200 L40 -200 L${44 + 6 * Math.sin(t * 1.1)} 200
+            Q${-20 + 6 * Math.sin(t * 1.1)} 235 -70 190 Z`} />
+          <path d={`M-70 -200 L${-66 + 3 * Math.sin(t * 1.1)} 290 M-30 -200 L${-26 + 4 * Math.sin(t * 1.1)} 310`}
+            stroke="#000" strokeWidth={9} opacity={0.25} />
+          <rect x={-74} y={-200} width={114} height={14} fill={s.metal} />
+        </g>
+        <g transform={at(70, 720)}>
+          <path d="M-50 -130 L50 -130 L26 -96 L18 0 L-18 0 L-26 -96 Z" fill={s.metal} />
+          <rect x={-46} y={-140} width={92} height={14} rx={4} fill={mix(s.metal, "#ffffff", 0.2)} />
+          <Flame x={0} y={-140} size={1.1} t={t} kind={s.fire} />
+          <Glow id="th-fgglow" x={0} y={-190} r={220} colour={lampLight} opacity={0.5 * fl(3)} />
+        </g>
+      </>}</Foreground>}
+      overlay={<Vignette id="th-vig" strength={0.55} />} />
   );
 }
 
