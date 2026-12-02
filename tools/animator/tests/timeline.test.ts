@@ -85,14 +85,18 @@ test("a person moved along the ground walks there instead of gliding", () => {
   assert.ok(a.gaitAmount > 0.5 && a.gaitPhase > 0);
 });
 
-test("a shocked reaction turns the face toward the viewer; looking at someone turns it back", () => {
+test("faces rest in a 3/4 view, turn further for a shock, stay 3/4 looking at someone, and go side-on to walk", () => {
   const s = scene({
     actors: [{id: "a", at: "left"}, {id: "b", at: "right"}],
-    timeline: [{t: 1, do: "emote", who: "a", emotion: "shock"}, {t: 3, do: "look-at", who: "a", target: "b"}],
+    timeline: [{t: 1, do: "emote", who: "a", emotion: "shock"}, {t: 3, do: "look-at", who: "a", target: "b"},
+      {t: 1.5, do: "walk-to", who: "b", target: "a", duration: 1.5}],
   });
-  assert.equal(evaluate(s, 600, 0.5).actors[0].turn, 0);
-  assert.ok(evaluate(s, 600, 2).actors[0].turn > 0.6);
-  assert.equal(evaluate(s, 600, 4).actors[0].turn, 0);
+  const turn = (t: number, i = 0) => evaluate(s, 600, t).actors[i].turn;
+  assert.ok(Math.abs(turn(0.5) - 0.65) < 0.01, "at rest: 3/4");
+  assert.ok(turn(2) > 0.75, "a shock turns the face to the viewer");
+  assert.ok(turn(4) > 0.3 && turn(4) <= 0.46, "looking at someone: still 3/4, turned toward them");
+  assert.ok(turn(2.5, 1) < 0.05, "walking: side-on");
+  assert.ok(turn(5.8, 1) > 0.6, "after the walk (slowed to a natural pace): back to 3/4");
 });
 
 test("a giant keeps his head in a medium on the hero beside him, and in a low close-up on himself", async () => {
