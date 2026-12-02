@@ -351,8 +351,11 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
              f"statement, a mechanism, {hypothetical}.",
              "Keep each rewritten beat to 3-19 spoken words and its place in the explanation. Do not repeat other beats."]
     if pack.format == "story":
-        rules.append("Each rewritten beat is one visible moment: name who is on screen and the physical thing they "
-                     "do to someone or something, so it can be drawn; show a feeling or choice through an action.")
+        rules.append("Each rewritten beat is built around one action the animator can show (walk, run or fly to; "
+                     "kneel, sit, bow, pray, cower, fall, jump; point at, look at, talk to, embrace, fight or strike "
+                     "someone; pick up, hold up, give, throw, drop or carry a thing; open or shut a box, jar, chest "
+                     "or door; eat, drink, climb; grow or shrink; fire, smoke, light, rain, lightning), naming who "
+                     "does it; show a feeling or choice through one of them.")
     if 1 in flagged and pack.hook_question:
         rules.append("Beat 1 must remain a question that the last beat answers.")
     if finished and len(beats) in flagged and pack.answer_ending:

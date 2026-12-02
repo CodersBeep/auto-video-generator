@@ -112,7 +112,7 @@ class WhoIsWhoTests(unittest.TestCase):
         scene = {"actors": [{"id": "pandora"}, {"id": "ganesha"}, {"id": "stranger"}]}
         note = vision.who_note(episode, scene)
         self.assertIn("pandora: a woman, in a white robe, with veil", note)
-        self.assertIn("ganesha: a big man, with a elephant head", note)
+        self.assertIn("ganesha: a big man, with an elephant head", note)
         self.assertNotIn("stranger", note)
         self.assertIn("{who}", vision.PROMPT)
         self.assertIn("main action", vision.PROMPT)

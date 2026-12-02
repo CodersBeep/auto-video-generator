@@ -96,7 +96,7 @@ def describe(cid, look):
               "slim": "a slim man"}.get(rig, f"a {rig}")
     parts = [person]
     if look.get("head", "human") != "human":
-        parts.append(f"with a {look['head']} head")
+        parts.append(f"with {'an' if look['head'][0] in 'aeiou' else 'a'} {look['head']} head")
     if look.get("outfit"):
         parts.append(f"in a {look.get('colour', '')} {look['outfit']}".replace("  ", " "))
     extras = [w for w in (look.get("headwear") if look.get("headwear") not in (None, "none") else None,
