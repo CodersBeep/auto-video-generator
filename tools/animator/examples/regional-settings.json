@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "traveller": {
+      "rig": "woman",
+      "outfit": "tunic",
+      "colour": "red",
+      "hair": "bun",
+      "skin": "tan"
+    }
+  },
+  "scenes": [
+    {
+      "id": "desert-oasis",
+      "duration": 2,
+      "setting": {
+        "id": "desert-oasis",
+        "time": "dawn"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "salt-flats",
+      "duration": 2,
+      "setting": {
+        "id": "salt-flats",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-right",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "volcanic-basin",
+      "duration": 2,
+      "setting": {
+        "id": "volcanic-basin",
+        "time": "dusk"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "waterfall-gorge",
+      "duration": 2,
+      "setting": {
+        "id": "waterfall-gorge",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-right",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "reed-marsh",
+      "duration": 2,
+      "setting": {
+        "id": "reed-marsh",
+        "time": "dawn"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "glacier-mouth",
+      "duration": 2,
+      "setting": {
+        "id": "glacier-mouth",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-right",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "sandstone-pass",
+      "duration": 2,
+      "setting": {
+        "id": "sandstone-pass",
+        "time": "dusk"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "walled-harbor",
+      "duration": 2,
+      "setting": {
+        "id": "walled-harbor",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-right",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "canal-city",
+      "duration": 2,
+      "setting": {
+        "id": "canal-city",
+        "time": "dusk"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "ruined-amphitheater",
+      "duration": 2,
+      "setting": {
+        "id": "ruined-amphitheater",
+        "time": "dawn"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-right",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "terraced-fields",
+      "duration": 2,
+      "setting": {
+        "id": "terraced-fields",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "caravanserai",
+      "duration": 2,
+      "setting": {
+        "id": "caravanserai",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-right",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "cliff-monastery",
+      "duration": 2,
+      "setting": {
+        "id": "cliff-monastery",
+        "time": "dusk"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    }
+  ]
+}

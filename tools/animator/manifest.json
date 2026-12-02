@@ -286,6 +286,128 @@
         "future"
       ],
       "water": false
+    },
+    "desert-oasis": {
+      "description": "Desert oasis with a blue pool, palm clusters, and rolling amber dunes. Use for watering a caravan or camping by palms.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "salt-flats": {
+      "description": "A wide white salt plain with cracked polygonal crust and distant purple mountains. Use for exposed journeys, mirages or expeditions.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "volcanic-basin": {
+      "description": "Volcanic basin with dark lava fields, a smoking cone, and glowing lava channels behind a safe rock ledge.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "waterfall-gorge": {
+      "description": "Wooded gorge with a tall waterfall plunging between sheer cliffs into a misty pool. Actors stand on the near bank.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "reed-marsh": {
+      "description": "Low wetland with braided channels, dense reeds, and a dry raised bank. Use for marsh crossings, hiding, or river deltas.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "glacier-mouth": {
+      "description": "Entrance to a glacier cave with blue ice walls, hanging icicles, and a snow-covered apron outside the cave.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "sandstone-pass": {
+      "description": "Narrow, walkable red sandstone canyon with layered cliffs and a winding sandy trail. Use for canyon travel and ambush staging.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "walled-harbor": {
+      "description": "Stone harbor quay with fortified breakwaters and anchored sailing ships. Use for departures, trade, or a fleet arriving.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "canal-city": {
+      "description": "City canal lined with narrow stepped-gable houses, a stone arch bridge, and a pedestrian embankment in front.",
+      "eras": [
+        "medieval",
+        "modern"
+      ],
+      "water": false
+    },
+    "ruined-amphitheater": {
+      "description": "Weathered open-air amphitheater with semicircular tiered seating and broken stone arches, seen from the arena floor.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "terraced-fields": {
+      "description": "Hillside farms cut into curved green terraces with irrigation bands and small field shelters. Use for farming villages and harvests.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "caravanserai": {
+      "description": "Open caravanserai courtyard with a tall central gateway, sandstone arcades, and shaded stalls along the sides.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "cliff-monastery": {
+      "description": "Remote monastery perched on a mountain shelf with stacked white buildings, dark timber windows and a trail in the foreground.",
+      "eras": [
+        "medieval",
+        "modern"
+      ],
+      "water": false
     }
   },
   "props": {
