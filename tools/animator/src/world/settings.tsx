@@ -4,6 +4,7 @@ import {Clouds, Dust, Layer, type SettingProps, Sky} from "./kit";
 import {OUTDOOR} from "./outdoor";
 import {INDOOR} from "./indoor";
 import {MYTH_PLACES} from "./myth-places";
+import {STORY_SETTINGS} from "./story-settings";
 import {Paper} from "../graphics/Infographic";
 
 export type Setting = {
@@ -143,6 +144,7 @@ export const SETTINGS: Record<string, Setting> = {
   ...OUTDOOR,
   ...INDOOR,
   ...MYTH_PLACES,
+  ...STORY_SETTINGS,
 };
 
 export function setting(id: string): Setting {

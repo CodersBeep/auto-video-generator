@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "traveller": {
+      "rig": "woman",
+      "outfit": "tunic",
+      "colour": "red",
+      "hair": "bun",
+      "skin": "tan"
+    }
+  },
+  "scenes": [
+    {
+      "id": "sea-cliff",
+      "duration": 2,
+      "setting": {
+        "id": "sea-cliff",
+        "time": "dawn"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-right",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "fjord-shore",
+      "duration": 2,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "stepwell",
+      "duration": 2,
+      "setting": {
+        "id": "stepwell",
+        "time": "dusk"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "mountain-forge",
+      "duration": 2,
+      "setting": {
+        "id": "mountain-forge",
+        "time": "night"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    },
+    {
+      "id": "cedar-grove",
+      "duration": 2,
+      "setting": {
+        "id": "cedar-grove",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "traveller",
+          "at": "center-right",
+          "facing": "left"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ]
+    }
+  ]
+}

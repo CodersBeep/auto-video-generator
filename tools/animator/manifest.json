@@ -240,6 +240,52 @@
         "medieval"
       ],
       "water": false
+    },
+    "sea-cliff": {
+      "description": "Rocky headland above the open ocean, with solid footing and a visible drop on the right. Use for a clifftop lookout or a leap from land into the sea.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "fjord-shore": {
+      "description": "Walkable gravel shore beside a narrow fjord, between snow-capped cliffs and a waterfall. Use for Norse coastal arrivals and departures on land.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
+    },
+    "stepwell": {
+      "description": "Open-air Indian stepwell with descending sandstone terraces and a pool behind the actors. Use for a meeting or a water ritual at a stepped well.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "mountain-forge": {
+      "description": "An enclosed stone forge in a mountain, lit by a glowing furnace behind the actors. Use for smiths, weapon making and dwarven workshops.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "cedar-grove": {
+      "description": "A narrow trail between tall cedars with deep layers of trees and filtered light. Use for sacred cedar forests, hidden meetings and journeys through dense woods.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "water": false
     }
   },
   "props": {
