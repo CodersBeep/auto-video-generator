@@ -125,7 +125,26 @@ def estimate_duration(narration):
 
 
 def ask(settings, system, user, max_tokens):
-    """One JSON request to the script model, retrying rate limits and server errors."""
+    """One JSON request to the script model, retrying rate limits and server errors.
+
+    With DIRECTOR_REPLAY set to a folder, each answer is saved there and replayed for the same request, so two
+    versions of the code can be compared on identical world plans and staging (the model's run-to-run variation
+    otherwise swamps small changes)."""
+    replay = os.environ.get("DIRECTOR_REPLAY")
+    if replay:
+        import hashlib
+        key = hashlib.sha256(json.dumps([system, user, max_tokens]).encode()).hexdigest()[:24]
+        saved = Path(replay) / f"{key}.json"
+        if saved.exists():
+            return json.loads(saved.read_text(encoding="utf-8"))
+        answer = _ask(settings, system, user, max_tokens)
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        saved.write_text(json.dumps(answer, ensure_ascii=False), encoding="utf-8")
+        return answer
+    return _ask(settings, system, user, max_tokens)
+
+
+def _ask(settings, system, user, max_tokens):
     for attempt in range(4):
         try:
             return complete(settings, [{"role": "system", "content": system}, {"role": "user", "content": user}],
