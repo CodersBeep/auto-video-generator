@@ -3,7 +3,9 @@ import {test} from "node:test";
 import {cameraAt, clipsFrame} from "../src/engine/camera";
 import {evaluate} from "../src/engine/timeline";
 import {check} from "../src/spec/check";
-import {Scene} from "../src/spec/schema";
+import {STAGE, type Point} from "../src/engine/layout";
+import {joints} from "../src/rigs/body";
+import {Look, Scene} from "../src/spec/schema";
 
 const GROUND = 620;
 const setting = {id: "world-tree-well"};
@@ -55,4 +57,71 @@ test("a prop positioned closer to the camera can block a face at the default lay
       props: [{id: "root", kind: "world-root", at: {x: 0.5, y: 0.94}}],
     }]});
   assert.match(problems[0], /root blocks odin.face/);
+});
+
+function view(cam: ReturnType<typeof cameraAt>) {
+  return {left: cam.cx - STAGE.width / cam.zoom / 2, right: cam.cx + STAGE.width / cam.zoom / 2,
+    top: cam.cy - STAGE.height / cam.zoom / 2, bottom: cam.cy + STAGE.height / cam.zoom / 2};
+}
+
+function includes(frame: ReturnType<typeof view>, point: Point) {
+  assert.ok(point.x >= frame.left && point.x <= frame.right && point.y >= frame.top && point.y <= frame.bottom,
+    `point ${JSON.stringify(point)} is outside ${JSON.stringify(frame)}`);
+}
+
+test("a two-person frame covers a walk away and back for the whole shot", () => {
+  const group = ["odin", "mimir"];
+  const scene = Scene.parse({id: "s", duration: 10, setting,
+    actors: [{id: "odin", at: "left"}, {id: "mimir", at: "center-left"}],
+    camera: [{t: 0, shot: "medium", frame: group}, {t: 9, shot: "close", on: "odin", ease: "cut"}],
+    timeline: [{t: 0.5, do: "move", who: "mimir", to: "far-right", duration: 4},
+      {t: 4.5, do: "move", who: "mimir", to: "center-left", duration: 4}]});
+  const first = cameraAt(scene, evaluate(scene, GROUND, 0), 0);
+  for (let frame = 0; frame < 9 * 24; frame++) {
+    const time = frame / 24;
+    const state = evaluate(scene, GROUND, time);
+    assert.deepEqual(cameraAt(scene, state, time), first);
+    assert.equal(clipsFrame(scene, state, group, time), false);
+  }
+  assert.ok(cameraAt(scene, evaluate(scene, GROUND, 9), 9).zoom > first.zoom);
+});
+
+test("a low close shot keeps a tall feather and the shoulders in view", () => {
+  const cast = {krishna: Look.parse({rig: "large", headwear: "peacock-crown"})};
+  const scene = Scene.parse({id: "s", duration: 3, setting,
+    actors: [{id: "krishna", at: "center", scale: 1.2}],
+    camera: [{t: 0, shot: "close", on: "krishna", angle: "low"}]});
+  for (const time of [0, 1.5, 2.99]) {
+    const state = evaluate(scene, GROUND, time, {cast});
+    const [actor] = state.actors;
+    const j = joints(actor.body, actor.pose);
+    const featherAngle = (-14 + Math.sin(time * 1.4) * 3) * Math.PI / 180;
+    const feather = {x: -0.45 * actor.body.headRx + 1.75 * actor.body.headRy * Math.sin(featherAngle),
+      y: -actor.body.headRy * (0.75 + 1.75 * Math.cos(featherAngle))};
+    const headTilt = j.headTilt * Math.PI / 180;
+    const cam = cameraAt(scene, state, time);
+    const frame = view(cam);
+    includes(frame, {
+      x: actor.x + (j.head.x + feather.x * Math.cos(headTilt) - feather.y * Math.sin(headTilt)) * actor.scale,
+      y: actor.y + (j.head.y + feather.x * Math.sin(headTilt) + feather.y * Math.cos(headTilt)) * actor.scale,
+    });
+    includes(frame, {x: actor.x + j.shoulder.x * actor.scale, y: actor.y + j.shoulder.y * actor.scale});
+    assert.ok(cam.zoom >= STAGE.width / 540 - 1e-9, "the shot retains close framing");
+  }
+});
+
+test("a group too wide for medium uses a wide shot and stays inside the stage during shake", () => {
+  const group = ["odin", "mimir"];
+  const scene = Scene.parse({id: "s", duration: 2, setting,
+    actors: [{id: "odin", at: {x: 0.13, y: 0.95}}, {id: "mimir", at: {x: 0.87, y: 0.95}}],
+    camera: [{t: 0, shot: "medium", frame: group, shake: 1}]});
+  for (const time of [0, 0.5, 1, 1.9]) {
+    const state = evaluate(scene, GROUND, time);
+    const cam = cameraAt(scene, state, time);
+    assert.ok(Math.abs(cam.zoom - STAGE.width / 1180) < 1e-9);
+    assert.equal(clipsFrame(scene, state, group, time), false);
+    const frame = view(cam);
+    assert.ok(frame.left >= -1e-9 && frame.top >= -1e-9);
+    assert.ok(frame.right <= STAGE.width + 1e-9 && frame.bottom <= STAGE.height + 1e-9);
+  }
 });
