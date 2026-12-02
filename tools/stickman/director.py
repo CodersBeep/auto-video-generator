@@ -26,6 +26,7 @@ from urllib.error import HTTPError, URLError
 
 import os
 
+import editing
 import extras
 import gods
 import packs
@@ -1042,6 +1043,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     requirements.install_landmarks(scene, hint)
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
     verbs.pace(scene)  # every walk at a natural pace: no one hurries across the frame
+    editing.cut(scene)  # and the camera cuts every two or three seconds, to what is happening
     return scene
 
 
