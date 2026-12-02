@@ -53,6 +53,8 @@ const colour = z.string().regex(/^([a-z]+|#[0-9a-fA-F]{6})$/);
 
 export const Look = z.object({
   rig: z.enum(RIGS),
+  /** Surround this character with a soft divine halo. */
+  aura: z.boolean().optional(),
   outfit: z.enum(OUTFITS).default("tunic"),
   colour: colour.default("clay"),
   accent: colour.default("honey"),
@@ -98,6 +100,8 @@ export const Actor = z.object({
 
 export const Prop = z.object({
   id,
+  /** Surround this prop with a soft divine halo (e.g. a celestial chariot). */
+  aura: z.boolean().optional(),
   kind: z.string(),
   at: Place,
   on: id.optional(),
@@ -236,6 +240,7 @@ export const Scene = z.object({
     /** A place built from kit parts instead of a library setting (world/recipe.tsx); validated there. */
     recipe: z.record(z.string(), z.unknown()).optional(),
     light: z.enum(["warm", "cool"]).optional(),
+    /** Scene haze strength. Explicit zero also disables the automatic outdoor dusk/night mist. */
     haze: z.number().min(0).max(0.45).optional(),
   }).default({}),
   /** Draws this infographic full-frame instead of the setting and cast. */
