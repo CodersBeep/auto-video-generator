@@ -258,6 +258,143 @@ def named_props(scene, narration, catalog):
     return [kind]
 
 
+# Everyday words for a thing the library draws under another name: "the tray" is a plate, "a noose" a rope.
+ALIASES = {"tray": "plate", "platter": "plate", "dish": "plate", "loaf": "bread", "noose": "hemp-rope",
+           "rope": "hemp-rope", "cup": "goblet", "chalice": "goblet", "wine": "goblet", "mead": "goblet",
+           "flagon": "flask", "coin": "coins", "treasure": "chest"}
+
+
+def aliased_props(scene, narration, catalog):
+    """A thing the line names by an everyday word the library knows under another name (tray: plate, noose: rope)."""
+    lower = narration.lower()
+    present = {p.get("kind") for p in scene["props"]}
+    for word, kind in ALIASES.items():
+        m = re.search(rf"\b{word}s?\b(?!['’]s)", lower)
+        spec = catalog["props"].get(kind)
+        if m and spec and kind not in present and not spec.get("floats") and spec.get("height", 999) <= HEIGHT_MAX:
+            lead = _lead(scene, narration, m.start())
+            scene["props"].append({"id": kind, "kind": kind, "at": (_free_slots(scene, _slot_of(lead)) or ["center"])[0]})
+            return [kind]
+    return []
+
+
+# Vehicles: (words, library kind). The rider stands in or on it and it carries them across the frame.
+VEHICLES = [(r"chariots?", "chariot"), (r"carts?|wagons?", "cart"),
+            (r"boats?|ferry|skiff|raft|galley|ships?|longships?|vessel", "boat"),
+            (r"horses?|steeds?|stallions?|pegasus", "saddle-horse")]
+DRIVE = re.compile(r"\b(rides?|rode|riding|drives?|drove|driving|rows?|rowed|rowing|sails?|sailed|sailing|steers?|"
+                   r"steered|boards?|boarded|mounts?|mounted|gallops?|galloped|climbs?\s+(?:in|into|aboard|onto|on)|"
+                   r"stands?\s+in|aboard|carried\s+(?:by|in|on)|in\s+(?:his|her|their|a|the)|on\s+(?:his|her|their))\b",
+                   re.I)
+# "He rows her across the river": the boat is implied.
+ROWING = r"rows?|rowed|rowing|sails?|sailed|sailing|ferr(?:ies|ied|ying)|paddles?|paddled"
+# What pulls a chariot, when the line says: "his goat chariot", "her chariot of horses".
+DRAFT = {"goat": "goat", "goats": "goat", "horse": "horse", "horses": "horse", "ox": "ox", "oxen": "ox", "deer": "deer",
+         "stag": "deer", "stags": "deer", "lion": "lion", "lions": "lion"}
+
+
+def vehicle(scene, narration, catalog):
+    """The chariot, cart, boat or horse the line has someone ride, with the rider in it and the whole thing moving
+    across the frame, for any story. A boat or horse carries its rider (the engine moves them together); a chariot or
+    cart has no deck to stand on, so the rider is placed in front of it and both travel the same path. Not at sea
+    (the director puts people on a boat there), and only when the line names a rider on screen."""
+    text = narration or ""
+    setting = scene.get("setting") if isinstance(scene.get("setting"), dict) else {}
+    if catalog["settings"].get(setting.get("id"), {}).get("water"):
+        return []
+    eras = set(catalog["settings"].get(setting.get("id"), {}).get("eras", ()))
+    for words, kind in VEHICLES + [(ROWING, "boat")]:
+        m = re.search(rf"\b(?:{words})\b(?!['’]s)", text, re.I)
+        if not m or kind not in catalog["props"]:
+            continue
+        verb = DRIVE.search(text[max(0, m.start() - 60):m.end()])
+        if not verb or (eras and not eras & set(catalog["props"][kind].get("eras", ()))):
+            continue
+        if kind == "saddle-horse" and not re.search(r"\b(rides?|rode|riding|mounts?|mounted|gallops?|galloped)\b", text,
+                                                    re.I):
+            continue
+        lead = _lead(scene, text, m.start())
+        if not lead or lead.get("pose") == "fly" or lead.get("holding"):
+            return []
+        existing = next((p for p in scene["props"] if p.get("kind") == kind), None)
+        slot = _slot_of(lead)
+        away = "far-right" if verbs._x(lead.get("at")) < 0.5 else "far-left"
+        prop = existing or {"id": kind, "kind": kind, "at": slot}
+        if not existing:
+            scene["props"].append(prop)
+        prop["at"] = slot
+        prop.pop("on", None)
+        prop["facing"] = "right" if away == "far-right" else "left"
+        lead["at"] = slot
+        lead["facing"] = away.split("-")[1]
+        t = _when(scene, text, m.start(), 2.0)
+        span = round(min(3.2, max(1.2, float(scene.get("duration", 5)) - t - 0.5)), 2)
+        move = {"do": "move", "to": away, "duration": span}
+        if kind in ("boat", "saddle-horse"):
+            lead["on"] = prop["id"]
+            scene["timeline"].append({"t": t, "who": prop["id"], **move})
+        else:
+            prop["z"] = -1
+            scene["timeline"].append({"t": t, "who": prop["id"], **move})
+            scene["timeline"].append({"t": t, "who": lead["id"], **move})
+            pull = next((DRAFT[w] for w in re.findall(r"[a-z]+", text.lower()) if w in DRAFT), None)
+            if pull and kind == "chariot" and not any(p.get("icon") == pull for p in scene["props"]):
+                step = 1 if away == "far-right" else -1
+                front = SLOTS[min(len(SLOTS) - 1, max(0, SLOTS.index(slot) + step))] if slot in SLOTS else slot
+                scene["props"].append({"id": f"{pull}-draft", "kind": "icon", "icon": pull, "at": front, "scale": 1.3,
+                                       "facing": prop["facing"]})
+                scene["timeline"].append({"t": t, "who": f"{pull}-draft", **move})
+        scene["timeline"].sort(key=lambda a: a["t"])
+        return [prop["id"]]
+    return []
+
+
+# A change of look the line states: turned to gold or stone, or a disguise put on. Applied to the person it names.
+TURNS = re.compile(r"\b(?:turns?|turned|freez(?:es|ing)|froze|becomes?|became|hardens?|hardened)\s+(?:in)?to\s+"
+                   r"(?:a\s+|an\s+)?(?:solid\s+|pure\s+|shining\s+|cold\s+|hard\s+|golden\s+|gold\s+|grey\s+|gray\s+|"
+                   r"marble\s+)*(gold|statue|stone|marble)\b|\bpetrif\w+\b", re.I)
+DISGUISE = re.compile(r"\b(?:puts?\s+on|pulls?\s+on|dons?|wears?|wore|dress(?:es|ed)\s+(?:as|in)|disguis(?:es|ed)\s+"
+                      r"(?:as|himself|herself)|disguised)\b[^.;]{0,50}?\b(bride|bridal|veil|gown|dress|maid|woman)\b|\bin\s+(?:a\s+)?(?:bridal\s+)?(?:veil|gown)\b|\bas\s+(?:a\s+|the\s+)?"
+                      r"(bride|maid|woman)\b", re.I)
+GAZE = re.compile(r"\b(gaze|meets?|eyes|glance|touch\w*|looks? at)\b", re.I)
+KIN = ("daughter", "son", "wife", "husband", "girl", "boy", "child", "king", "queen", "man", "woman")
+
+
+def looks(scene, narration):
+    """Turned to gold or stone, or a disguise put on: the person's look changes in this scene, so the picture shows
+    what the line says. Only for a person the line names, and not when the staging already set that look."""
+    text = narration or ""
+    found = {}
+    m = TURNS.search(text)
+    if m:
+        clause = text[max(text.rfind(c, 0, m.start()) for c in (",", ";", ":", ".")) + 1:m.start()]
+        who = [a for a in _actors(scene) if re.search(rf"\b{re.escape(a['id'].replace('-', ' '))}\b(?!['’]s)", clause, re.I)]
+        material = "gold" if "gold" in m.group(0).lower() else "stone"
+        if len(who) == 1 and not GAZE.search(clause + " " + m.group(0)):
+            found[who[0]["id"]] = {"material": material}
+        elif not who and re.search(r"\b(she|he)\s*$", clause, re.I):
+            # "His daughter runs to hug him, and she turns to gold": the person the earlier clause named, not the lead.
+            kin = [a for a in _actors(scene) if a["id"].split("-")[0] in KIN]
+            if len(kin) == 1:
+                found[kin[0]["id"]] = {"material": material}
+    d = DISGUISE.search(text)
+    if d and not found:
+        near = [(abs(verbs._named(text, a["id"]) - d.start()), a) for a in _actors(scene)
+                if verbs._named(text, a["id"]) >= 0]
+        target = min(near, key=lambda n: n[0])[1] if near else (_actors(scene) or [None])[0]
+        if target:
+            found[target["id"]] = {"outfit": "dress", "headwear": "veil" if re.search(r"bride|bridal|veil", text, re.I)
+                                   else "headscarf"}
+    done = []
+    for who, change in found.items():
+        current = scene.setdefault("looks", {}).setdefault(who, {})
+        if any(k in current for k in change):
+            continue
+        current.update(change)
+        done.append(who)
+    return done
+
+
 def soul(scene, narration):
     """A soul or spirit: a glowing light beside the person it is tied to (no icon draws a soul)."""
     m = re.search(r"\b(?:the|a|his|her|their|its)\s+(?:\w+\s+)?(soul|spirit)\b", narration, re.I)
@@ -297,4 +434,7 @@ def add(scene, narration, cast, catalog):
     m = SWARM.search(text)
     if m and not any(i.startswith(("fly-", "honeybee-")) for i in added):
         added += swarm(scene, text, m)
-    return added + soul(scene, text) + named_props(scene, text, catalog)
+    added += vehicle(scene, text, catalog)
+    looks(scene, text)
+    named = named_props(scene, text, catalog)
+    return added + soul(scene, text) + named + ([] if named else aliased_props(scene, text, catalog))
