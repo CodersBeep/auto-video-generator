@@ -12,20 +12,6 @@ import {pathPoint} from "./paths";
 export const PERSON_HEIGHT = 250;
 /** Emotions that turn the head toward the camera, so a reaction reads as a face, not a profile. */
 const TURN_TO_CAMERA = new Set(["shock", "fear", "sad", "happy", "laughing", "smug", "curious"]);
-/** How far a standing person's face turns to the viewer at rest: 0 profile, 0.65 a 3/4 view, 1 full front.
- *  A 3/4 face looks at the viewer, as story channels draw them; walking and striking turn it to profile. */
-const REST_TURN = 0.65;
-/** Looking at or talking to someone keeps most of the 3/4 view: the face still reads, turned a little toward them. */
-const CONVERSE_TURN = 0.45;
-/** A strong feeling turns the face nearly to the viewer. */
-const REACT_TURN = 0.8;
-/** How much a walk or a blow turns the face to profile at time t: fully while it lasts, easing back after it. */
-function sideOn(t: number, start: number, duration: number): number {
-  const elapsed = t - start;
-  if (elapsed < 0) return 0;
-  if (elapsed <= duration) return Math.min(1, elapsed / 0.2);
-  return Math.max(0, 1 - (elapsed - duration) / 0.35);
-}
 const WALK_SPEED = 190; // stage pixels per second at scale 1
 const RUN_SPEED = 430;
 /** The fastest a person walks or runs, as a share of the natural pace: a walk timed too short is slowed to this
@@ -201,7 +187,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       id: a.id, x, y, mode, body, pose, scale: a.scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
       eyesClosed: 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: twoHands, seat: a.on ?? null,
-      wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, shake: 0, opacity: a.hidden ? 0 : 1, turn: mode === "stand" ? REST_TURN : 0,
+      wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, shake: 0, opacity: a.hidden ? 0 : 1, turn: 0,
     };
   });
   const actorById = (id: string) => actors.find((a) => a.id === id)!;
@@ -364,7 +350,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const r = rawProgress(action.t, duration, t);
         const start = actor.x;
         actor.x = start + (stop - start) * ease("walk", r); // quick ramp, long soft stop
-        actor.turn *= 1 - sideOn(t, action.t, duration); // walking, the head faces where they go
+        actor.turn *= 1 - Math.min(1, elapsed / 0.2); // walking, the head faces where they go
         if (stop !== start) actor.facing = stop > start ? 1 : -1;
         // Ramp the gait in and out so feet don't snap.
         actor.gaitKind = action.do === "run-to" ? "run" : "walk";
@@ -411,7 +397,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           actor.gaitKind = "walk";
           actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25);
           actor.gaitPhase = (Math.abs(at.x - from.x) / (70 * actor.scale)) * Math.PI;
-          actor.turn *= 1 - sideOn(t, action.t, duration);
+          actor.turn *= 1 - Math.min(1, elapsed / 0.2);
         }
         break;
       }
@@ -471,10 +457,10 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         break;
       case "look-at":
         actor.lookAt = point(action.target);
-        actor.turn += (Math.min(actor.turn, CONVERSE_TURN) - actor.turn) * Math.min(1, (t - action.t) / 0.25); // toward them, still 3/4
+        actor.turn *= 1 - Math.min(1, (t - action.t) / 0.25); // looking at someone turns back to them
         break;
       case "talk-to": {
-        actor.turn += (Math.min(actor.turn, CONVERSE_TURN) - actor.turn) * Math.min(1, (t - action.t) / 0.25);
+        actor.turn *= 1 - Math.min(1, (t - action.t) / 0.25);
         const listener = point(action.target);
         if (listener.x !== actor.x && actor.mode === "stand") actor.facing = listener.x < actor.x ? -1 : 1;
         actor.lookAt = listener;
@@ -487,7 +473,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.emotion = action.emotion;
         actor.emotionAt = action.t;
         // A reaction turns the face toward the viewer; anger and resolve stay locked on the other person.
-        actor.turn += ((TURN_TO_CAMERA.has(action.emotion) ? REACT_TURN : REST_TURN) - actor.turn) * Math.min(1, (t - action.t) / 0.25);
+        actor.turn += ((TURN_TO_CAMERA.has(action.emotion) ? 0.65 : 0) - actor.turn) * Math.min(1, (t - action.t) / 0.25);
         break;
       case "shrug": upper(POSES.shrug, envelope(raw)); break;
       case "think": upper(POSES.think, envelope(raw)); break;
@@ -519,7 +505,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         upper({...POSES.surprised, lean: -14}, envelope(raw) * 0.9, true);
         break;
       case "strike": {
-        actor.turn *= 1 - Math.min(1, sideOn(t, action.t, (action.duration ?? 1.2)) * 1.33);
+        actor.turn *= 1 - Math.min(1, (t - action.t) / 0.15);
         // Deep wind-up, a very fast swing that lands exactly at STRIKE_IMPACT, a held follow-through, then back:
         // the slow build and the sudden hit are what make it read as a blow.
         const base = actor.pose;
