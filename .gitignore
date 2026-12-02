@@ -53,3 +53,7 @@ config/youtube-credentials/
 
 .DS_Store
 __pycache__/
+
+# Installed agent skills (third-party; restore with npx skills install)
+.claude/skills/
+skills-lock.json

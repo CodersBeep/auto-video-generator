@@ -9,7 +9,7 @@ import {z} from "zod";
 export const SLOTS = ["far-left", "left", "center-left", "center", "center-right", "right", "far-right"] as const;
 export const SHOTS = ["establishing", "wide", "medium", "close", "insert"] as const;
 export const EMOTIONS = ["neutral", "happy", "sad", "angry", "shock", "fear", "curious", "determined"] as const;
-export const EASES = ["linear", "in", "out", "inOut"] as const;
+export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "travel", "walk", "exit", "cut"] as const;
 /** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
   "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground"] as const;
@@ -164,7 +164,8 @@ export const CameraKey = z.object({
   shot: z.enum(SHOTS),
   /** Frames this actor or prop; the camera follows it while it moves. */
   on: target.optional(),
-  ease: z.enum(EASES).default("inOut"),
+  /** How the camera gets to this key: "travel" (default) drifts from the previous key; "cut" jumps at its time. */
+  ease: z.enum(EASES).default("travel"),
   shake: z.number().min(0).max(1).default(0),
 });
 

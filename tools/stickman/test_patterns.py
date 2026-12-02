@@ -66,6 +66,14 @@ class PatternTests(unittest.TestCase):
         self.assertEqual(["perseus"], [a["id"] for a in scene["actors"]])
         self.assertEqual("ancient-courtyard", scene["setting"]["id"], "an unknown place falls back to the hint")
 
+    def test_key_moments_are_cut_to_not_drifted_to(self):
+        for beat in ({"pattern": "strike", "who": ["perseus", "athena"], "object": "sword"},
+                     {"pattern": "handover", "who": ["athena", "perseus"], "object": "sword"},
+                     {"pattern": "discover", "who": ["perseus"], "object": "chest"}):
+            scene = expanded(beat)
+            self.assertIn("cut", [k.get("ease") for k in scene["camera"]], beat["pattern"])
+            self.assertTrue(all(k["t"] < 5.0 for k in scene["camera"]))
+
     def test_impacts_keep_their_camera_shake(self):
         scene = expanded({"pattern": "strike", "who": ["perseus", "athena"], "object": "sword"})
         self.assertTrue(any(key.get("shake", 0) >= 0.5 for key in scene["camera"]))

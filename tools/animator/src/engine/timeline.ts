@@ -286,7 +286,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const elapsed = t - action.t;
         const r = rawProgress(action.t, duration, t);
         const start = actor.x;
-        actor.x = start + (stop - start) * ease("inOut", r);
+        actor.x = start + (stop - start) * ease("walk", r); // quick ramp, long soft stop
         if (stop !== start) actor.facing = stop > start ? 1 : -1;
         // Ramp the gait in and out so feet don't snap.
         actor.gaitKind = action.do === "run-to" ? "run" : "walk";

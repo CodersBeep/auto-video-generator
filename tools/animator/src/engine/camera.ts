@@ -82,7 +82,8 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
   let cam = current;
   let shake = keys[i].shake;
   const next = keys[i + 1];
-  if (next) {
+  // A cut jumps at the key's own time (cut on the action) instead of drifting toward it.
+  if (next && next.ease !== "cut") {
     // Move toward the next key over the gap before it, capped so changes in framing feel deliberate.
     const span = Math.min(next.t - keys[i].t, 2.5);
     const start = next.t - span;

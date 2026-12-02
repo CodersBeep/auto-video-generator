@@ -542,6 +542,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             key = {"t": round(min(max(0.0, float(item["t"])), duration), 2), "shot": item["shot"]}
             if points_at("thing", item.get("on")) or ident(item.get("on")) in things:
                 key["on"] = item["on"] if "." in str(item["on"]) else ident(item["on"])
+            if item.get("ease") in ("cut", "travel", "settle", "entrance"):
+                key["ease"] = item["ease"]  # "cut" jumps to this key at its time (cut on the action)
             if isinstance(item.get("shake"), (int, float)) and item["shake"] > 0:
                 key["shake"] = round(min(1.0, float(item["shake"])), 2)  # impacts and quakes jolt the frame
             camera.append(key)

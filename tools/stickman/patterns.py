@@ -94,6 +94,16 @@ def _setting(beat, catalog, hint):
     return {"id": place, "time": time} if place else {"time": time}
 
 
+def cut(t, shot, on=None, shake=0.0):
+    """A camera key that jumps to its framing at `t` (cut on the action) instead of drifting there."""
+    key = {"t": round(t, 2), "shot": shot, "ease": "cut"}
+    if on:
+        key["on"] = on
+    if shake:
+        key["shake"] = shake
+    return key
+
+
 def _at(d, share):
     return round(max(0.2, min(d - 0.2, d * share)), 2)
 
@@ -151,8 +161,8 @@ def discover(beat, d, people, thing, mood):
     timeline += [{"t": _at(d, 0.58), "do": "effect", "kind": "glow", "from": prop["id"], "amount": 20},
                  {"t": _at(d, 0.65), "do": "emote", "who": a, "emotion": mood},
                  {"t": _at(d, 0.7), "do": "lower-arm", "who": a}]
-    camera = [{"t": 0, "shot": "wide"}, {"t": _at(d, 0.5), "shot": "close", "on": prop["id"]},
-              {"t": _at(d, 0.75), "shot": "medium", "on": a}]
+    camera = [{"t": 0, "shot": "wide"}, cut(_at(d, 0.5), "close", prop["id"]),
+              {"t": _at(d, 0.78), "shot": "medium", "on": a}]
     return actors, props, timeline, camera
 
 
@@ -169,7 +179,7 @@ def handover(beat, d, people, thing, mood):
                 {"t": _at(d, 0.5), "do": "give", "who": giver, "to": receiver},
                 {"t": _at(d, 0.65), "do": "look-at", "who": receiver, "target": prop["id"]},
                 {"t": _at(d, 0.72), "do": "emote", "who": receiver, "emotion": mood}]
-    camera = [{"t": 0, "shot": "medium", "on": giver}, {"t": _at(d, 0.55), "shot": "close", "on": receiver}]
+    camera = [{"t": 0, "shot": "medium", "on": giver}, cut(_at(d, 0.5), "close", receiver)]
     return actors, props, timeline, camera
 
 
@@ -204,7 +214,7 @@ def confront(beat, d, people, thing, mood):
                 {"t": _at(d, 0.3), "do": "talk-to", "who": a, "target": b, "duration": round(d * 0.35, 2)},
                 {"t": _at(d, 0.7), "do": "emote", "who": b, "emotion": mood},
                 {"t": _at(d, 0.78), "do": "recoil" if mood in ("fear", "shock") else "shrug", "who": b}]
-    camera = [{"t": 0, "shot": "medium"}, {"t": _at(d, 0.6), "shot": "close", "on": b}]
+    camera = [{"t": 0, "shot": "medium"}, cut(_at(d, 0.66), "close", b)]
     return actors, [], timeline, camera
 
 
@@ -220,7 +230,7 @@ def plead(beat, d, people, thing, mood):
                 {"t": _at(d, 0.55), "do": "pray", "who": a},
                 {"t": _at(d, 0.75), "do": "emote", "who": b, "emotion": mood}]
     camera = [{"t": 0, "shot": "wide"}, {"t": _at(d, 0.45), "shot": "medium", "on": a},
-              {"t": _at(d, 0.75), "shot": "close", "on": b}]
+              cut(_at(d, 0.72), "close", b)]
     return actors, [], timeline, camera
 
 
@@ -243,7 +253,7 @@ def transform(beat, d, people, thing, mood):
                 {"t": _at(d, 0.4), "do": "shake", "who": subject, "strength": 0.4, "duration": round(d * 0.2, 2)},
                 {"t": _at(d, 0.55), "do": "effect", "kind": "glow", "from": subject, "amount": 25},
                 {"t": _at(d, 0.65), "do": "emote", "who": watcher or a, "emotion": mood}]
-    camera = [{"t": 0, "shot": "medium"}, {"t": _at(d, 0.35), "shot": "close", "on": subject}]
+    camera = [{"t": 0, "shot": "medium"}, cut(_at(d, 0.34), "close", subject)]
     return actors, props, timeline, camera
 
 
@@ -296,9 +306,8 @@ def strike(beat, d, people, thing, mood):
                 {"t": round(hit, 2), "do": "effect", "kind": "sparks", "from": b, "amount": 30},
                 {"t": round(hit + 0.1, 2), "do": "emote", "who": b, "emotion": mood},
                 {"t": _at(d, 0.8), "do": "emote", "who": a, "emotion": "determined"}]
-    camera = [{"t": 0, "shot": "medium", "on": a}, {"t": round(hit - 0.15, 2), "shot": "close", "on": b},
-              {"t": round(hit + 0.05, 2), "shot": "close", "on": b, "shake": 0.7},
-              {"t": round(hit + 0.5, 2), "shot": "medium", "on": b}]
+    camera = [{"t": 0, "shot": "medium", "on": a}, cut(hit - 0.12, "close", b),
+              cut(hit, "close", b, shake=0.7), {"t": round(hit + 0.6, 2), "shot": "medium", "on": b}]
     return actors, props, [x for x in timeline if x["t"] < d - 0.1], [c for c in camera if c["t"] < d]
 
 
@@ -320,9 +329,8 @@ def fight(beat, d, people, thing, mood):
                 {"t": round(second, 2), "do": "stagger", "who": a},
                 {"t": round(second, 2), "do": "effect", "kind": "dust", "from": a, "amount": 20},
                 {"t": _at(d, 0.85), "do": "emote", "who": a, "emotion": mood}]
-    camera = [{"t": 0, "shot": "medium"}, {"t": round(first, 2), "shot": "medium", "shake": 0.6},
-              {"t": round(first + 0.4, 2), "shot": "close", "on": a},
-              {"t": round(second, 2), "shot": "close", "on": a, "shake": 0.6}]
+    camera = [{"t": 0, "shot": "medium"}, cut(first - 0.1, "close", b, shake=0.6),
+              cut(second - 0.1, "close", a, shake=0.6), {"t": round(second + 0.7, 2), "shot": "medium"}]
     return actors, props, [x for x in timeline if x["t"] < d - 0.1], [c for c in camera if c["t"] < d]
 
 
