@@ -22,14 +22,21 @@ def peopleless(s, key):
 
 
 class CuttingTests(unittest.TestCase):
-    def test_no_shot_runs_long(self):
-        s = editing.cut(scene(6.0, [{"t": 0, "shot": "wide"}, {"t": 3.0, "shot": "medium", "on": "kubera"}]))
-        self.assertLessEqual(max(lengths(s)), editing.MAX_SHOT + 0.01)
+    def test_shots_change_by_cuts_and_never_flicker(self):
+        s = editing.cut(scene(8.0, [{"t": 0, "shot": "wide"}, {"t": 3.0, "shot": "medium", "on": "kubera"}]))
         self.assertTrue(all(k.get("ease") == "cut" for k in s["camera"][1:]), "shots change by cuts, not drifts")
+        self.assertGreaterEqual(min(lengths(s)), editing.MIN_SHOT - 0.01, lengths(s))
 
-    def test_shots_run_about_a_second_to_a_second_and_a_half(self):
-        s = editing.cut(scene(8.0, [{"t": 0, "shot": "medium", "on": "kubera"}]))
-        self.assertTrue(all(0.8 <= n <= editing.MAX_SHOT + 0.01 for n in lengths(s)), lengths(s))
+    def test_nothing_new_means_no_cut_on_the_same_person(self):
+        # One person, nothing happening: the old editor zoomed in and out on him every second.
+        s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "kubera"}], actors=("kubera",)))
+        self.assertEqual(1, len(s["camera"]), s["camera"])
+
+    def test_a_long_shot_cuts_to_someone_else_not_to_a_zoom(self):
+        s = editing.cut(scene(7.0, [{"t": 0, "shot": "medium", "on": "kubera"}]))
+        subjects = [k.get("on") or tuple(k.get("frame") or ()) for k in s["camera"]]
+        for a, b in zip(subjects, subjects[1:]):
+            self.assertNotEqual(a, b, s["camera"])
 
     def test_a_cut_never_repeats_the_same_shot(self):
         s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "kubera"}], actors=("kubera",)))
@@ -89,12 +96,10 @@ class CutawayTests(unittest.TestCase):
                 for m in timeline:
                     self.assertFalse(k["t"] < m["t"] + 0.8 and m["t"] - 0.2 < end, (k, m))
 
-    def test_an_outdoor_scene_gets_a_shot_of_the_sky_with_no_people(self):
+    def test_no_empty_shot_of_the_sky_or_wall(self):
+        # They showed nothing the line is about and read as mistakes.
         s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "kubera"}], props=()))
-        sky = [k for k in s["camera"] if k.get("at")]
-        self.assertEqual(len(sky), 1)
-        self.assertLessEqual(sky[0]["at"]["y"], 0.35, "high in the frame, above anyone's head")
-        self.assertIn(sky[0]["shot"], ("close", "insert"))
+        self.assertFalse(any(k.get("at") for k in s["camera"]))
 
     def test_no_sky_shot_when_someone_flies_or_towers(self):
         flying = scene(6.0, [{"t": 0, "shot": "medium"}], props=())

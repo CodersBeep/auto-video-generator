@@ -9,8 +9,10 @@ jump between two near-identical framings.
 import math
 import re
 
-MAX_SHOT = 1.6     # no shot runs longer than this (seconds)
-MIN_SHOT = 1.0     # nor shorter, except a key the staging placed itself
+# A cut needs a reason: someone new, the action, a reaction, the thing the line names. Cutting on a timer zoomed
+# in and out on the same person every second, which read as a twitch, not as editing.
+MAX_SHOT = 3.0     # a shot with nothing new may hold this long before the editor looks for another subject
+MIN_SHOT = 1.4     # no cut sooner than this after the last, except a key the staging placed on the action
 END_GUARD = 0.4    # no cut this close to the end of the scene: the next scene's cut follows
 CUTAWAY = 1.2      # how long a cutaway holds (seconds)
 SLOT_X = {"far-left": 120, "left": 300, "center-left": 470, "center": 640, "center-right": 810, "right": 980,
@@ -127,7 +129,6 @@ def _object(scene):
     held = {a.get("holding") for a in scene.get("actors", [])}
     held |= {a.get("target") for a in scene.get("timeline", []) if a.get("do") in MOVED}
     held.discard(None)
-    targeted = {a.get("target") for a in scene.get("timeline", []) if isinstance(a.get("target"), str)}
     stems = [_stem(w) for w in narration]
     found = []
     for prop in scene.get("props", []):
@@ -143,14 +144,13 @@ def _object(scene):
         found.append((prop, hits[0] if hits else None))
     if not found:
         return None
+    # Only what the line names earns a cutaway: a shot of some other prop in the room tells the viewer nothing.
     named = [f for f in found if f[1] is not None]
-    pool = named or [f for f in found if f[0]["id"] in targeted or f[0]["kind"] != "icon"] or found
-    # A prop with someone standing at it makes a shot with people in it: the line's named prop that is clear, then
-    # any clear prop, and only then the named one with company.
-    clear = [f for f in pool if _clear(scene, f[0])] or [f for f in found if _clear(scene, f[0])]
-    prop, index = (clear or pool)[0]
-    if index is None:
-        return prop, None
+    if not named:
+        return None
+    # A prop with someone standing at it makes a shot with people in it: prefer the named prop that is clear.
+    clear = [f for f in named if _clear(scene, f[0])]
+    prop, index = (clear or named)[0]
     duration = float(scene.get("duration", 5))
     return prop, 0.25 + (duration - 0.6) * index / max(1, len(narration))
 
@@ -222,13 +222,7 @@ def _cutaways(scene, moments, keys):
             size = "close" if (prop.get("scale") or 1) >= 1.2 else "insert"
             out.append((t, length, {"t": round(t, 2), "shot": size, "on": prop["id"], "ease": "cut"}))
             taken.append((t - MIN_SHOT, t + length + MIN_SHOT))
-    if _place_safe(scene):
-        seed = sum(map(ord, scene.get("id", "s")))
-        point = {"x": (0.3, 0.5, 0.7)[seed % 3], "y": (0.22, 0.3, 0.26)[seed % 3]}
-        spot = _place(duration * 0.6, duration, spans, ts, taken)
-        if spot:
-            t, length = spot
-            out.append((t, length, {"t": round(t, 2), "shot": "close", "at": point, "ease": "cut"}))
+    # No empty place shots (sky, back wall): they showed nothing the line is about and read as mistakes.
     return sorted(out, key=lambda c: c[0])
 
 
@@ -285,8 +279,13 @@ def cut(scene):
                         and m[0] - 0.15 - float(out[-1]["t"]) >= 0.8 and end - (m[0] - 0.15) >= 0.8]
                 t = round(near[0] if near else t, 2)
                 shot = _shot_for(scene, out[-1], t, moments, people)
-                if not nxt.get("end") and _subject(shot) == _subject(nxt) and shot["shot"] == nxt.get("shot"):
-                    shot = {**shot, "shot": "medium" if shot["shot"] != "medium" else "wide"}  # the next key is the staging's
+                # Only a different subject earns a cut: the same person at another size is a twitch, and a cut
+                # while they walk loses the walk.
+                if _subject(shot) == _subject(out[-1]) or (shot.get("on") and _travelling(scene, shot["on"], t)) \
+                        or (out[-1].get("on") and _travelling(scene, out[-1]["on"], t)):
+                    continue
+                if not nxt.get("end") and _subject(shot) == _subject(nxt):
+                    continue  # the staging's next key is on them already
                 out.append({"t": t, **shot, "ease": "cut"})
         if nxt.get("end"):
             break
@@ -294,6 +293,21 @@ def cut(scene):
                 and nxt.get("angle") == out[-1].get("angle"):
             continue  # the same shot again is no cut at all
         out.append(nxt)
+    # Cuts too close together flicker: keep the staging's action keys and drop the editor's own in between.
+    keep_ids = {id(k) for k in keep}
+    spaced = [out[0]]
+    for key in out[1:]:
+        if float(key["t"]) - float(spaced[-1]["t"]) < MIN_SHOT and id(key) not in keep_ids:
+            continue
+        spaced.append(key)
+    # A cut back to the subject of the shot before last, at another size, is the same twitch: hold instead.
+    out = [spaced[0]]
+    for key in spaced[1:]:
+        if id(key) not in keep_ids and len(out) >= 2 and _subject(key) == _subject(out[-2]) \
+                and float(key["t"]) - float(out[-2]["t"]) < 2 * MIN_SHOT + 0.6 and key.get("on") not in \
+                {p["id"] for p in scene.get("props", [])}:
+            continue
+        out.append(key)
     out[0].pop("ease", None)
     scene["camera"] = _angled(scene, out)
     return scene
