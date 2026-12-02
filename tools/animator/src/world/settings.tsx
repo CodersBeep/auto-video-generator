@@ -4,6 +4,7 @@ import {Clouds, Dust, Layer, type SettingProps, Sky} from "./kit";
 import {OUTDOOR} from "./outdoor";
 import {INDOOR} from "./indoor";
 import {MYTH_PLACES} from "./myth-places";
+import {SMOKE_HOLE_LODGE} from "./raven-components";
 import {REGIONAL_SETTINGS} from "./regional-settings";
 import {STORY_SETTINGS} from "./story-settings";
 import {Paper} from "../graphics/Infographic";
@@ -147,6 +148,7 @@ export const SETTINGS: Record<string, Setting> = {
   ...MYTH_PLACES,
   ...STORY_SETTINGS,
   ...REGIONAL_SETTINGS,
+  "smoke-hole-lodge": SMOKE_HOLE_LODGE,
 };
 
 export function setting(id: string): Setting {

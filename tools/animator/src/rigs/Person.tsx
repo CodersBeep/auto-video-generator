@@ -4,6 +4,7 @@ import type {ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
 import {type Body, type Joints, type Point, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
+import {Raven} from "./Raven";
 import {ElephantHead, ExtraArms, MonkeyHead, Serpent, Tail, monkeyFur, mythHeadwear} from "./Myth";
 
 /**
@@ -84,6 +85,7 @@ function materialised(look: LookSpec, p: Palette): {look: LookSpec; p: Palette} 
 /** Places, sizes, tilts and shakes an actor, then draws the rig for its mode. */
 export function Person({look: given, state, p: palette, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
   const {look, p} = materialised(given, palette);
+  if (look.rig === "raven") return <Raven state={state} p={p} t={t} />;
   const shake = state.shake * 9;
   const dx = shake * Math.sin(t * 61), dy = shake * Math.sin(t * 47 + 1);
   if (state.mode === "fly") {

@@ -136,6 +136,10 @@ def ask(settings, system, user, max_tokens):
 
 # --- Cast -----------------------------------------------------------------------------------------------------
 
+def can_fly(look):
+    return look.get("rig") == "raven" or "wings" in look.get("attachments", [])
+
+
 def cast_for(settings, topic, title, lines, presenters, catalog):
     """The episode's period and characters, designed once so every scene draws them the same way."""
     rig = catalog["rig_options"]
@@ -148,7 +152,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         f"({', '.join(rig['hair'])}), hair_colour (black, brown, blonde, ginger, grey or night), headwear "
         f"({', '.join(rig['headwear'])}), beard (true or false), glasses (true or false), skin "
         f"({', '.join(rig['skins'])}), head ({', '.join(rig.get('heads', ['human']))}) and attachments ([], [\"wings\"] only "
-        "for a character the narration says has wings or flies, or [\"tail\"]). Draw gods as their myths do: Ganesha "
+        "for a character the narration says has wings or flies, or [\"tail\"]). Cast an actual raven as rig raven "
+        "with no attachments. If it becomes human, cast that human form separately. Draw gods as their myths do: Ganesha "
         "has head elephant; Hanuman has head monkey and a tail; Krishna, Vishnu, Rama and Shiva have skin blue; Hindu "
         "gods and kings wear the mukut, Krishna the peacock-crown; Medusa has headwear snakes; Norse gods such as Thor "
         "and Odin wear the winged-helmet. Everyone else has head human. Dress characters for their period and "
@@ -170,7 +175,13 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
     text = re.sub(item, "", full, flags=re.I)
     flying = re.search(r"\bwing|feather|\bangel|\bbird", text, re.I) or (
         not re.search(item, full, re.I) and re.search(r"\bfl(y|ies|ying|ew|ight)\b", text, re.I))
+    raven_story = "raven" in rig["rigs"] and re.search(r"\braven\b.*\bsun\b|\bsun\b.*\braven\b",
+                                                     f"{topic or ''} {title or ''}", re.I)
     for name, look in cast.items():
+        if name == "raven" and raven_story:
+            look["rig"] = "raven"
+        if look["rig"] == "raven":
+            look.pop("attachments", None)
         if not flying and look.get("attachments") == ["wings"]:
             look.pop("attachments", None)
         myth_safety(name, look)
@@ -308,6 +319,8 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "story stays there and change it when the story moves. Match the culture: Indian stories in Indian places, "
         "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
         "audiences happen indoors (a hall or palace), journeys and battles outdoors.\n"
+        "- For a roof escape through a smoke hole, use smoke-hole-lodge and freeform. For a container that "
+        "releases daylight, name the object sun-box.\n"
         "- time: dawn, day, dusk or night, to suit the moment and stay continuous.\n"
         "- picture: one plain sentence, under 25 words, naming who is on screen (by cast id) doing what, with "
         "what. Show the action itself, not people standing near it. A line about an idea gets a person acting it "
@@ -410,6 +423,9 @@ def stage_prompt(catalog, era, cast):
         "large icon (scale 1.5 or more) with \"float\": true so it hangs in the air as a symbol, never with tiny "
         "props. An icon for a real thing (a camel, a car) stands on the ground: leave float out.\n"
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
+        "- A raven rig can fly without attachments: set pose to fly and use tilt nose-down for a dive. "
+        "To escape a smoke-hole-lodge, fly up through x=0.5, y=0.25; use holding to carry a prop in its claws. "
+        "Use open on the sun box prop id with .lid when the story releases the light.\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
         "cut otherwise.\n"
@@ -580,7 +596,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     for actor in actors:
         if isinstance(actor.get("facing"), str) and actor["facing"] not in {"left", "right"} | actor_ids | prop_ids:
             actor.pop("facing")
-        if actor.get("pose") == "fly" and "wings" not in cast[actor["id"]].get("attachments", []):
+        if actor.get("pose") == "fly" and not can_fly(cast[actor["id"]]):
             actor.pop("pose")
 
     # The line's subject must be on screen: fall back to the script planner's icon for it.
@@ -764,7 +780,7 @@ def tidy(scene, cast, catalog):
         if action["do"] != "move" or action["who"] not in actors:
             continue
         mover = actors[action["who"]]
-        winged = "wings" in cast.get(mover["id"], {}).get("attachments", [])
+        winged = can_fly(cast.get(mover["id"], {}))
         target = action["to"]
         if isinstance(target, str) and target in actors:
             other = actors[target]

@@ -408,6 +408,15 @@
         "modern"
       ],
       "water": false
+    },
+    "smoke-hole-lodge": {
+      "description": "Wooden lodge interior in roof cutaway, with a central smoke hole at x=0.5 around y=0.25. Start a bird below it, then fly up through the centre.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false
     }
   },
   "props": {
@@ -1235,6 +1244,19 @@
       ],
       "floats": false
     },
+    "sun-box": {
+      "description": "hand-sized carved wooden sun box that releases a bright rising sun when its lid opens; use for a box containing daylight",
+      "parts": [
+        "lid",
+        "clasp"
+      ],
+      "height": 43,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
     "icon": {
       "description": "an icon from the library, for any thing no prop covers (name it in icon)",
       "parts": [],
@@ -1353,7 +1375,8 @@
       "child",
       "elder",
       "large",
-      "slim"
+      "slim",
+      "raven"
     ],
     "heads": [
       "human",

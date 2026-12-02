@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "raven": {"rig": "raven"}
+  },
+  "scenes": [
+    {
+      "id": "dive",
+      "duration": 3.5,
+      "setting": {"id": "sea-cliff", "time": "dawn"},
+      "actors": [{"id": "raven", "at": {"x": 0.24, "y": 0.28}, "pose": "fly", "scale": 0.78, "tilt": -12}],
+      "timeline": [
+        {"t": 0.15, "do": "move", "who": "raven", "to": {"x": 0.43, "y": 0.32}, "duration": 0.95},
+        {"t": 1.05, "do": "tilt", "who": "raven", "angle": 47, "duration": 0.48},
+        {"t": 1.12, "do": "move", "who": "raven", "to": {"x": 0.82, "y": 0.75}, "path": "fall", "duration": 1.85},
+        {"t": 2.65, "do": "tilt", "who": "raven", "angle": -10, "duration": 0.45}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    },
+    {
+      "id": "smoke-hole-escape",
+      "duration": 4,
+      "setting": {"id": "smoke-hole-lodge", "time": "night"},
+      "props": [{"id": "daylight", "kind": "sun-box", "at": "center", "scale": 0.83}],
+      "actors": [{"id": "raven", "at": {"x": 0.31, "y": 0.69}, "pose": "fly", "scale": 0.66, "holding": "daylight"}],
+      "timeline": [
+        {"t": 0.28, "do": "tilt", "who": "raven", "angle": -68, "duration": 0.95},
+        {"t": 0.28, "do": "move", "who": "raven", "to": {"x": 0.51, "y": 0.14}, "path": "curve",
+          "via": [{"x": 0.49, "y": 0.55}, {"x": 0.5, "y": 0.27}], "duration": 2.85},
+        {"t": 2.76, "do": "tilt", "who": "raven", "angle": 0, "duration": 0.55},
+        {"t": 3.1, "do": "move", "who": "raven", "to": {"x": 0.66, "y": 0.14}, "duration": 0.8}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    },
+    {
+      "id": "sun-reveal",
+      "duration": 4.5,
+      "setting": {"id": "sea-cliff", "time": "night"},
+      "props": [
+        {"id": "stone", "kind": "pedestal", "at": "center", "scale": 0.75},
+        {"id": "daylight", "kind": "sun-box", "at": "center", "on": "stone", "scale": 1.2}
+      ],
+      "actors": [{"id": "raven", "at": "center-left", "facing": "daylight", "scale": 0.82}],
+      "timeline": [
+        {"t": 0.4, "do": "look-at", "who": "raven", "target": "daylight.lid"},
+        {"t": 1.05, "do": "open", "who": "daylight.lid", "duration": 1.45},
+        {"t": 1.35, "do": "effect", "kind": "rays", "from": "daylight.lid", "duration": 2.8}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}, {"t": 2.7, "shot": "medium", "on": "daylight"}]
+    }
+  ]
+}

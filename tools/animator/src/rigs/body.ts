@@ -19,6 +19,8 @@ export type Body = {
 };
 
 export const BODIES: Record<string, Body> = {
+  raven: {thigh: 8, shin: 12, torso: 27, neck: 6, headRx: 15, headRy: 16, chest: 18, hips: 11, belly: 0,
+    upperArm: 16, foreArm: 12, limb: 4, arm: 4, stoop: 0},
   man: {thigh: 58, shin: 56, torso: 80, neck: 10, headRx: 25, headRy: 28, chest: 28, hips: 22, belly: 0,
     upperArm: 54, foreArm: 52, limb: 14, arm: 11, stoop: 0},
   woman: {thigh: 56, shin: 54, torso: 74, neck: 11, headRx: 24, headRy: 27, chest: 23, hips: 24, belly: 0,

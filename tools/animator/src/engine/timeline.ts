@@ -2,6 +2,7 @@ import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/sch
 import {SLOTS} from "../spec/schema";
 import {type Body, BODIES, type Pose, POSES, blend, gait, handWorld, joints, reachAngles} from "../rigs/body";
 import {propShape} from "../world/props";
+import {ravenGrip} from "../rigs/Raven";
 import {ICON_LIFT, type PlacedProp, floats, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
 import {ease} from "./ease";
 import {pathPoint} from "./paths";
@@ -627,6 +628,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   for (const actor of actors) {
     if (!actor.holding) continue;
     const prop = props.get(actor.holding)!;
+    if (actor.body === BODIES.raven) {
+      const grip = ravenGrip(actor);
+      prop.x = grip.x;
+      prop.base = grip.y + propShape(prop.spec.kind).height * prop.scale;
+      continue;
+    }
     const at = {x: actor.x, y: actor.y, facing: actor.facing, scale: actor.scale};
     const hand = actor.bothHands
       ? midpoint(handWorld(actor.body, actor.pose, at, true), handWorld(actor.body, actor.pose, at, false))
@@ -638,11 +645,15 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   for (const handover of handovers) {
     const prop = props.get(handover.prop)!;
     const from = actorById(handover.from), to = actorById(handover.to);
-    const a = handWorld(from.body, from.pose, {x: from.x, y: from.y, facing: from.facing, scale: from.scale});
-    const b = handWorld(to.body, to.pose, {x: to.x, y: to.y, facing: to.facing, scale: to.scale});
     const height = propShape(prop.spec.kind).height * prop.scale;
+    const baseAt = (actor: ActorState) => {
+      const bird = actor.body === BODIES.raven;
+      const grip = bird ? ravenGrip(actor) : handWorld(actor.body, actor.pose, actor);
+      return {x: grip.x, y: grip.y + height * (bird ? 1 : 0.5)};
+    };
+    const a = baseAt(from), b = baseAt(to);
     prop.x = a.x + (b.x - a.x) * handover.p;
-    prop.base = a.y + (b.y - a.y) * handover.p + height * 0.5;
+    prop.base = a.y + (b.y - a.y) * handover.p;
   }
   return {actors, props, parts, effects, ground};
 }
