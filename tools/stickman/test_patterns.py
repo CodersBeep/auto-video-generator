@@ -184,7 +184,8 @@ class ObjectWordTests(unittest.TestCase):
 
     def test_no_stand_in_symbols_or_modern_objects(self):
         catalog = json.loads(director.MANIFEST.read_text())
-        self.assertIsNone(patterns.thing_for("lyre", catalog, "x"), "no fistful of sparkles for a missing lyre")
+        self.assertEqual("lyre", patterns.thing_for("lyre", catalog, "x")[0]["kind"], "Orpheus holds a real lyre")
+        self.assertIsNone(patterns.thing_for("bagpipes", catalog, "x"), "no fistful of sparkles for a missing object")
         self.assertIsNone(patterns.thing_for("light", catalog, "x"), "the light at the exit is not a light bulb")
         self.assertEqual("flute", patterns.thing_for("flute", catalog, "x")[0]["kind"])
 

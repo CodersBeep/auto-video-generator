@@ -1445,6 +1445,16 @@
       ],
       "floats": false
     },
+    "lyre": {
+      "description": "a lyre: a tortoiseshell sound box, two curved horns and a crossbar, strung (Orpheus, Apollo, a bard)",
+      "parts": [],
+      "height": 46,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
     "chains": {
       "description": "heavy iron chains and shackles fixed to a stake (Prometheus, Fenrir, a captive)",
       "parts": [],

@@ -188,6 +188,24 @@ export const MYTH_PROPS: Record<string, PropShape> = {
     <circle cx={3} cy={-20} r={6 * Math.max(0, Math.sin(t * 2.5))} fill="#ffffff" opacity={0.5} />
   </g>),
 
+  lyre: prop(46, "a lyre: a tortoiseshell sound box, two curved horns and a crossbar, strung (Orpheus, Apollo, a bard)",
+    ({p, t}) => {
+      const horn = mix(p.clay, p.cloth.brown, 0.4), shell = mix(p.cloth.brown, p.shadow, 0.25);
+      return <g>
+        {/* Two curved arms rising from the sound box, joined at the top by the crossbar. */}
+        <path d="M-9 -14 C-20 -26 -20 -36 -12 -44 M9 -14 C20 -26 20 -36 12 -44" stroke={horn} strokeWidth={4.5}
+          strokeLinecap="round" fill="none" />
+        <path d="M-15 -42 L15 -42" stroke={gold(p)} strokeWidth={4} strokeLinecap="round" />
+        {/* Strings, shimmering a little as if just plucked. */}
+        {[-6, -2, 2, 6].map((x, i) => <path key={x} d={`M${x} -40 Q${x + Math.sin(t * 22 + i) * 0.9} -27 ${x} -13`}
+          stroke={mix(gold(p), "#ffffff", 0.5)} strokeWidth={1.1} fill="none" />)}
+        {/* The tortoiseshell sound box with its plate pattern. */}
+        <ellipse cx={0} cy={-8} rx={13} ry={9} fill={shell} />
+        <path d="M-7 -12 L0 -15 L7 -12 L7 -5 L0 -2 L-7 -5 Z" fill="none" stroke={shade(p, shell, 0.35)} strokeWidth={1.2} />
+        <rect x={-8} y={-14} width={16} height={2.5} rx={1} fill={gold(p)} />
+      </g>;
+    }, {eras: OLD}),
+
   chains: prop(110, "heavy iron chains and shackles fixed to a stake (Prometheus, Fenrir, a captive)", ({p}) => {
     const iron = mix(p.ink, p.stone, 0.3);
     return <g>

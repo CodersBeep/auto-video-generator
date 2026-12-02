@@ -93,6 +93,7 @@ OBJECT_WORDS = [
     ("chakra", r"discus|sudarshana"),
     ("conch", r"shankha|conch"),
     ("jar", r"pithos|amphora"),
+    ("lyre", r"lyres?|kithara|cithara|harps?|lutes?"),
 ]
 OBJECT_PATTERNS = [(kind, re.compile(rf"\b({words})\b", re.I)) for kind, words in OBJECT_WORDS]
 
