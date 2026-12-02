@@ -166,6 +166,19 @@ export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t
         stroke={river} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.85} />
     </g>;
   }
+  if (kind === "veil") {
+    // A bridal veil: a pale sheet over the crown falling behind the shoulders, held by a ring of small flowers.
+    const sheet = mix(cloth(p, "white"), "#ffffff", 0.4), shade = mix(sheet, p.shadow, 0.18);
+    const sway = Math.sin(t * 1.6) * 3;
+    return <g>
+      <path fill={shade} opacity={0.85} d={`M${-rx * 0.7} ${-ry * 0.5} C${-rx * 1.5} ${-ry * 0.2} ${-rx * 1.7 + sway} ${ry * 1.6}
+        ${-rx * 1.2 + sway} ${ry * 2.8} L${-rx * 0.1} ${ry * 2.3} C${-rx * 0.4} ${ry * 1.0} ${-rx * 0.3} ${ry * 0.2} ${-rx * 0.1} ${-ry * 0.3} Z`} />
+      <path fill={sheet} opacity={0.8} d={`M${rx * 0.62} ${-ry * 0.55} C${rx * 0.45} ${-ry * 1.3} ${-rx * 1.25} ${-ry * 1.15} ${-rx * 1.1} ${ry * 0.4}
+        C${-rx * 0.6} ${ry * 0.1} ${-rx * 0.1} ${-ry * 0.45} ${rx * 0.62} ${-ry * 0.55} Z`} />
+      {[0.55, 0.3, 0.05, -0.25, -0.55, -0.85].map((x, i) => <circle key={i} cx={rx * x}
+        cy={-ry * (0.7 + 0.28 * Math.sin((i / 5) * Math.PI))} r={rx * 0.1} fill={i % 2 ? cloth(p, "pink") : cloth(p, "white")} />)}
+    </g>;
+  }
   if (kind === "winged-helmet") {
     // Norse god's steel helmet: a rounded cap with a nose guard and two swept wings (Thor, Odin).
     const steel = cloth(p, "steel"), steelShade = mix(steel, p.shadow, 0.35), feather = cloth(p, "white");

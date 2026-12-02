@@ -9,6 +9,7 @@ import {Icon} from "../world/icon";
 import {Infographic} from "../graphics/Infographic";
 import {setting} from "../world/settings";
 import {cameraAt, layerTransform} from "./camera";
+import {Finish} from "./Finish";
 import {STAGE} from "./layout";
 import {evaluate} from "./timeline";
 
@@ -48,7 +49,7 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
     })()})),
     ...state.actors.map((actor) => ({key: `actor-${actor.id}`, z: zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
       y: Math.max(actor.y, actor.seat && state.props.has(actor.seat) ? state.props.get(actor.seat)!.base : -Infinity) + 1, node: (
-      <Person look={episode.cast[actor.id]} state={actor} p={p} t={t} />
+      <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}} state={actor} p={p} t={t} />
     )})),
   ].sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
   const hidden = new Set([...state.actors.filter((a) => a.opacity <= 0).map((a) => `actor-${a.id}`),
@@ -79,6 +80,7 @@ export function Scene({episode, scene}: {episode: EpisodeSpec; scene: SceneSpec}
         </g>
         </>}
       </svg>
+      {episode.finish && !scene.graphic && <Finish p={p} time={scene.setting.time} />}
     </AbsoluteFill>
   );
 }

@@ -66,8 +66,24 @@ function alongLeg(body: Body, hip: Point, knee: Point, ankle: Point, share: numb
   return lerpP(knee, ankle, Math.min(1, (d - body.thigh) / body.shin));
 }
 
+const MATERIAL_COLOUR: Record<string, string> = {stone: "#a9aaa6", gold: "#e2b441"};
+
+/** A figure turned to stone or gold: skin, clothes and hair all take the material, keeping a trace of their own tone. */
+function materialised(look: LookSpec, p: Palette): {look: LookSpec; p: Palette} {
+  const target = MATERIAL_COLOUR[look.material];
+  if (!target) return {look, p};
+  const toward = (c: string) => mix(c, target, 0.88);
+  const skins = Object.fromEntries(Object.entries(p.skin).map(([k, v]) => [k, toward(v)]));
+  return {
+    look: {...look, colour: toward(cloth(p, look.colour)), accent: toward(cloth(p, look.accent)),
+      hair_colour: toward(cloth(p, look.hair_colour))},
+    p: {...p, skin: skins},
+  };
+}
+
 /** Places, sizes, tilts and shakes an actor, then draws the rig for its mode. */
-export function Person({look, state, p, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
+export function Person({look: given, state, p: palette, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
+  const {look, p} = materialised(given, palette);
   const shake = state.shake * 9;
   const dx = shake * Math.sin(t * 61), dy = shake * Math.sin(t * 47 + 1);
   if (state.mode === "fly") {

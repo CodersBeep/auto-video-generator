@@ -18,11 +18,13 @@ export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jac
   "casual"] as const;
 export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as const;
 export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf", "turban", "hood", "cap", "mukut",
-  "peacock-crown", "snakes", "winged-helmet", "jata"] as const;
+  "peacock-crown", "snakes", "winged-helmet", "jata", "veil"] as const;
 export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue"] as const;
 /** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
 export const HEADS = ["human", "elephant", "monkey"] as const;
 /** Body extras: wings, a tail, a second pair of arms (Vishnu, Durga), Odin's eye patch, Shiva's third eye and serpent. */
+/** What a character is made of: flesh, or turned to stone (Medusa's victims) or gold (Midas's touch). */
+export const MATERIALS = ["flesh", "stone", "gold"] as const;
 export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
 export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
@@ -58,7 +60,15 @@ export const Look = z.object({
   glasses: z.boolean().default(false),
   skin: z.enum(SKINS).default("tan"),
   head: z.enum(HEADS).default("human"),
+  material: z.enum(MATERIALS).default("flesh"),
   attachments: z.array(z.enum(ATTACHMENTS)).default([]),
+});
+
+/** What can change mid-story for one scene: a disguise, a transformation. Body, head and skin tone cannot. */
+export const LookOverride = z.object({
+  outfit: z.enum(OUTFITS).optional(), colour: colour.optional(), accent: colour.optional(), hair: z.enum(HAIR).optional(),
+  hair_colour: colour.optional(), headwear: z.enum(HEADWEAR).optional(), beard: z.boolean().optional(),
+  glasses: z.boolean().optional(), material: z.enum(MATERIALS).optional(),
 });
 
 export const Actor = z.object({
@@ -167,6 +177,8 @@ export const CameraKey = z.object({
   /** How the camera gets to this key: "travel" (default) drifts from the previous key; "cut" jumps at its time. */
   ease: z.enum(EASES).default("travel"),
   shake: z.number().min(0).max(1).default(0),
+  /** "low" looks up at the subject so a god or giant looms: the face rides high in the frame, the ground drops out. */
+  angle: z.enum(["low"]).optional(),
 });
 
 /** A full-frame infographic, as built by tools/stickman/graphics.py (plus a heading). */
@@ -192,6 +204,8 @@ export const Scene = z.object({
   /** Draws this infographic full-frame instead of the setting and cast. */
   graphic: Graphic.optional(),
   actors: z.array(Actor).max(10).default([]),
+  /** Appearance changes for this scene only, by actor id: Thor in a bridal veil, a figure turned to stone. */
+  looks: z.record(id, LookOverride).default({}),
   props: z.array(Prop).max(30).default([]),
   timeline: z.array(Action).default([]),
   camera: z.array(CameraKey).min(1).default([{t: 0, shot: "wide", ease: "inOut", shake: 0}]),
@@ -207,6 +221,8 @@ export const Episode = z.object({
   version: z.literal(1).default(1),
   fps: z.number().int().min(12).max(60).default(24),
   palette: z.string().default("aegean"),
+  /** The finishing layer over story scenes: soft grade, vignette, grain. */
+  finish: z.boolean().default(true),
   cast: z.record(id, Look).default({}),
   /** SVG for icon props by name, filled in by the Python side from the icon library. */
   icons: z.record(z.string(), z.string()).default({}),

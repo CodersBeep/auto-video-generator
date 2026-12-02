@@ -16,7 +16,7 @@ function headTop(actor: ActorState): number {
 /** Feet of a standing actor (with a margin for the shadow). */
 const feet = (actor: ActorState) => actor.y + 14 * actor.scale;
 
-function frameOn(state: SceneState, on: string | undefined, shot: string): Camera {
+function frameOn(state: SceneState, on: string | undefined, shot: string, angle?: string): Camera {
   let zoom = STAGE.width / VIEW_WIDTH[shot];
   let cx = STAGE.width / 2;
   let cy = STAGE.height / 2;
@@ -45,6 +45,11 @@ function frameOn(state: SceneState, on: string | undefined, shot: string): Camer
         if (bottom - top > viewH()) zoom = Math.max(1, STAGE.height / (bottom - top));
         cy = (top + bottom) / 2;
       } else if (actor.mode === "stand") cy = Math.min(cy, headTop(actor) + viewH() * 0.42);
+      if (angle === "low" && actor.mode === "stand" && (shot === "close" || shot === "medium")) {
+        // Looking up at a god or giant: a little tighter, the face high in the frame, the ground gone.
+        zoom *= 1.1;
+        cy = faceOf(actor).y + viewH() * 0.2;
+      }
     } else if (prop) {
       const point = propPoint(prop, part);
       cx = point.x;
@@ -78,7 +83,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
   const keys = [...scene.camera].sort((a, b) => a.t - b.t);
   let i = 0;
   while (i + 1 < keys.length && keys[i + 1].t <= t) i++;
-  const current = frameOn(state, keys[i].on, keys[i].shot);
+  const current = frameOn(state, keys[i].on, keys[i].shot, keys[i].angle);
   let cam = current;
   let shake = keys[i].shake;
   const next = keys[i + 1];
@@ -88,7 +93,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
     const span = Math.min(next.t - keys[i].t, 2.5);
     const start = next.t - span;
     if (t > start) {
-      const target = frameOn(state, next.on, next.shot);
+      const target = frameOn(state, next.on, next.shot, next.angle);
       const p = ease(next.ease, (t - start) / span);
       cam = {cx: lerp(current.cx, target.cx, p), cy: lerp(current.cy, target.cy, p),
         zoom: lerp(current.zoom, target.zoom, p)};
