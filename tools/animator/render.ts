@@ -17,6 +17,14 @@ import {renderMedia, renderStill, selectComposition} from "@remotion/renderer";
 import {check, manifest} from "./src/spec/check";
 import {sceneFrames} from "./src/engine/Episode";
 
+/**
+ * Chrome's GL backend. "angle" rasterises on the GPU (Metal): about three times faster per frame than the default
+ * software path on this Mac, where the lit places' blurs and glows dominate. ANIMATOR_GL=swangle (software) or
+ * "default" selects the old behaviour; the output differs by a pixel here and there at most.
+ */
+const gl = (process.env.ANIMATOR_GL ?? "angle") as "angle" | "swangle" | "default";
+const chromiumOptions = gl === "default" ? {} : {gl};
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 function load(file: string) {
@@ -52,7 +60,7 @@ async function main() {
       let last = -1;
       await renderMedia({
         serveUrl, composition: comp, inputProps, codec: "h264", crf: 18, muted: true,
-        outputLocation: args[1], concurrency: process.env.ANIMATOR_CONCURRENCY ?? null,
+        outputLocation: args[1], chromiumOptions, concurrency: process.env.ANIMATOR_CONCURRENCY ?? null,
         onProgress: ({progress}) => {
           const step = Math.floor(progress * 10);
           if (step > last) {
@@ -69,7 +77,7 @@ async function main() {
       if (index < 0) throw new Error(`no scene ${args[1]}`);
       const frame = sceneFrames(episode)[index].from + Math.round(Number(args[2]) * episode.fps);
       const {serveUrl, comp, inputProps} = await composition(episode);
-      await renderStill({serveUrl, composition: comp, inputProps, frame, output: args[3]});
+      await renderStill({serveUrl, composition: comp, inputProps, frame, chromiumOptions, output: args[3]});
       return;
     }
     case "stills": {
@@ -83,7 +91,7 @@ async function main() {
         if (index < 0) throw new Error(`no scene ${scene}`);
         const frame = Math.min(slots[index].from + Math.round(Number(at) * episode.fps), comp.durationInFrames - 1);
         const output = path.resolve(dir, `${scene}@${at}.png`);
-        await renderStill({serveUrl, composition: comp, inputProps, frame, output});
+        await renderStill({serveUrl, composition: comp, inputProps, frame, chromiumOptions, output});
         console.log(output);
       }
       return;
