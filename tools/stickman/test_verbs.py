@@ -22,8 +22,9 @@ class VerbTests(unittest.TestCase):
 
     def test_a_choice_a_warning_or_a_denial_is_not_acted(self):
         for line in ("Pandora must decide: obey the warning, or lift the lid just a little.",
-                     "He told her never to open the box.", "She wants to open the jar."):
+                     "She wants to open the jar."):
             self.assertIsNone(verbs.find_verb(line), line)
+        self.assertEqual("talk-to", verbs.find_verb("He told her never to open the box.")[0])
         self.assertEqual("open", verbs.find_verb("She lifts the lid, and dark shapes pour out.")[0])
 
     def test_shutting_the_lid_closes_it_from_open_with_the_box_in_frame(self):
@@ -167,3 +168,66 @@ class PaceTests(unittest.TestCase):
         walk = s["timeline"][0]
         self.assertLessEqual(walk["t"] + walk["duration"], 2.81)
         self.assertGreater(s["actors"][0]["at"]["x"], verbs.SLOT_X["far-left"])
+
+
+class SpokenVerbTests(unittest.TestCase):
+    """The verbs the writer uses most that no action mapped: eating, collapsing, climbing, speaking, reaching."""
+
+    TWO = [{"id": "thrym", "at": "center-right"}, {"id": "loki", "at": "center-left"}]
+
+    def stage(self, line, actors, props=None):
+        s = scene(props or [], actors=actors, duration=7)
+        return s, verbs.act_line(s, line, {}, CATALOG)
+
+    def test_each_new_verb_finds_its_action(self):
+        for line, action in (("Ganesha eats the first basket whole.", "eat"),
+                             ("Satyavan collapses under a tree.", "fall-down"),
+                             ("Perseus climbs the cliff.", "climb"), ("Thrym admits he hid the hammer.", "talk-to"),
+                             ("Mimir refuses the price.", "talk-to"), ("Thor reaches for his hammer.", "reach"),
+                             ("Hanuman leaps from the peak.", "jump"), ("Thor smashes the giants.", "strike")):
+            self.assertEqual(action, verbs.find_verb(line)[0], line)
+
+    def test_a_noun_is_not_a_verb(self):
+        for line in ("His leap works because he trusts his strength.", "A faint sound rattles inside the box.",
+                     "The leap teaches a lesson."):
+            self.assertIsNone(verbs.find_verb(line), line)
+
+    def test_speech_is_aimed_at_the_other_person_and_frames_both(self):
+        s, done = self.stage("Thrym admits he hid the hammer deep underground.", self.TWO)
+        self.assertEqual("talk-to", done)
+        talk = next(a for a in s["timeline"] if a["do"] == "talk-to")
+        self.assertEqual(("thrym", "loki"), (talk["who"], talk["target"]))
+        self.assertEqual(["thrym", "loki"], s["camera"][-1]["frame"])
+
+    def test_speech_alone_has_no_one_to_talk_to(self):
+        self.assertIsNone(self.stage("Thrym admits he hid the hammer.", [{"id": "thrym", "at": "center"}])[1])
+
+    def test_eating_puts_the_food_in_hand_and_bites(self):
+        s, done = self.stage("Ganesha eats the first basket whole.", [{"id": "ganesha", "at": "center"}])
+        self.assertEqual("eat", done)
+        self.assertEqual("ganesha-basket", s["actors"][0]["holding"])
+
+    def test_a_collapse_lays_the_person_down(self):
+        s, done = self.stage("On the fated day, Satyavan swings his axe and collapses to the ground.",
+                             [{"id": "satyavan", "at": "center"}])
+        self.assertEqual("fall-down", done)
+
+    def test_climbing_a_named_thing_climbs_it_and_otherwise_walks(self):
+        s, done = self.stage("Odin climbs the tree.", [{"id": "odin", "at": "left"}],
+                             [{"id": "tree", "kind": "tree", "at": "center-right"}])
+        self.assertEqual("climb", done)
+        self.assertEqual("tree", next(a for a in s["timeline"] if a["do"] == "climb")["target"])
+        s, done = self.stage("Orpheus climbs the dark path.", [{"id": "orpheus", "at": "left"}])
+        self.assertEqual("climb", done)
+        self.assertEqual("move", s["timeline"][0]["do"])
+
+    def test_reaching_for_something_missing_does_not_put_it_in_hand(self):
+        s, done = self.stage("Thor reaches for his hammer, but his hand closes on empty air.",
+                             [{"id": "thor", "at": "left"}], [{"id": "hammer", "kind": "hammer", "at": "center"}])
+        self.assertEqual("reach", done)
+        self.assertNotIn("holding", s["actors"][0])
+
+    def test_a_song_with_no_instrument_is_sung_to_the_listener(self):
+        s, done = self.stage("Orpheus sings before Hades.",
+                             [{"id": "orpheus", "at": "left"}, {"id": "hades", "at": "right"}])
+        self.assertIn("talk-to", {a["do"] for a in s["timeline"]})

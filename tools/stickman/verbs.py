@@ -29,7 +29,7 @@ VERBS = [
     ("give", re.compile(rf"\b(gives?|gave|hands?|handed|offers?|offered|presents?|presented)\s+(?:{DET}|\w+\s+{DET})\b",
                         re.I)),
     ("pick-up", re.compile(rf"\b(picks?|picked)\s+(?:{DET}\s+\w+\s+)?up\b|\b(takes?|took|grabs?|grabbed|seizes?|"
-                           rf"seized|snatch\w*|steals?|stole|gathers?|gathered)\s+{DET}\b|\b(seizes?|seized|grabs?|grabbed|snatch\w*)\s+"
+                           rf"seized|snatch\w*|steals?|stole|gathers?|gathered|grasps?|grasped|clutch(?:es|ed))\s+{DET}\b|\b(seizes?|seized|grabs?|grabbed|snatch\w*)\s+"
                            rf"(?={OBJECT_NAMES})", re.I)),
     ("throw", re.compile(rf"\b(throws?|threw|hurls?|hurled|flings?|flung|tosses|tossed)\s+{DET}\b", re.I)),
     ("drop", re.compile(rf"\b(drops?|dropped)\s+{DET}\b|\blets?\s+{DET}\s+\w+\s+fall\b|"
@@ -39,13 +39,14 @@ VERBS = [
     ("hold-up", re.compile(rf"\b(holds?|held|raises?|raised|lifts?|lifted)\s+(?:up\s+)?{DET}\b|"
                            rf"\bholds?\s+\w+\s+(?:high|aloft|up)\b", re.I)),
     # Everyday body verbs: most lines of a story are someone moving, kneeling, turning or reaching for someone.
-    ("play", re.compile(r"\b(plays?|played|strums?|strummed|plucks?|plucked)\b", re.I)),
+    ("play", re.compile(r"\b(plays?|played|strums?|strummed|plucks?|plucked|sings?|sang)\b", re.I)),
     ("embrace", re.compile(r"\b(embraces?|embraced|hugs?|hugged)\b", re.I)),
     ("kneel", re.compile(r"\b(kneels?|knelt|kneeling)\b|\b(falls?|fell|drops?|dropped|sinks?|sank)\s+to\s+"
                          r"(?:his|her|their|one|both)\s+knees?\b", re.I)),
     ("strike", re.compile(r"\b(strikes?|struck|smashes|smashed|hits?|slashes|slashed|stabs?|stabbed|slays?|slew|"
                           r"cuts? down|kills?|killed|punches|punched|attacks?|attacked|wounds?|wounded|beheads?|"
-                          r"beheaded)\b", re.I)),
+                          r"beheaded|smash|smash\w*\s+(?:in|down|through)|swings?\s+(?:his|her|their|the|a)\s+(?:\w+\s+)?(?:hammer|sword|"
+                          r"axe|club|mace|spear|sickle|blade|staff))\b", re.I)),
     ("sit", re.compile(r"\b(sits?|sat)\b", re.I)),
     ("bow", re.compile(r"\b(bows?|bowed)\s+(?:low|down|deeply|before|to|his|her|their)\b", re.I)),
     ("pray", re.compile(r"\b(prays?|prayed)\b", re.I)),
@@ -53,32 +54,62 @@ VERBS = [
     ("point-at", re.compile(r"\b(points?|pointed)\b", re.I)),
     ("look-at", re.compile(r"\b(turns?|turned)\b(?=\s+(?:to|toward|towards|around|back|and|,))|"
                            r"\b(looks?|looked|stares?|stared|gazes?|gazed|glances?|glanced)\s+(?:back\s+|up\s+|down\s+)?"
-                           r"(?:at|toward|towards|into)\b", re.I)),
+                           r"(?:at|toward|towards|into)\b|\b(finds?|found|spots?|spotted|sees|saw|notices?|noticed|watch(?:es|ed)|"
+                           r"listens?|listened|hears|heard)\b", re.I)),
     ("run", re.compile(r"\b(runs?|ran|rushes|rushed|races|raced|dashes|dashed|charges|charged|flees|fled|hurries|"
                        r"hurried|sprints?|sprinted)\b", re.I)),
     ("move", re.compile(r"\b(walks?|walked|follows?|followed|trails?|trailed|creeps?|crept|strides?|strode|approach(?:es|ed)?|sneaks?|snuck|tiptoes?|"
                         r"steps?\s+(?=forward|closer|back|into|onto|out|toward|towards|inside|aside|through|across|"
-                        r"past|over|up|down))", re.I)),
+                        r"past|over|up|down))|"
+                        r"\b(rows?|rowed|sails?|sailed|drives?|drove|rides?|rode|marches|marched|travels?|traveled|"
+                        r"travelled|journeys?|journeyed|crosses|crossed|heads?\s+(?:for|to|toward|towards|out|into)|"
+                        r"sets?\s+out|wanders?|wandered|trudges?|trudged|limps?|limped|hastens?|hastened|descends?|"
+                        r"descended|enters?|entered|returns?|returned|arrives?|arrived|crawls?|crawled|swims?|swam|wades?|"
+                        r"waded|slips?\s+(?:into|through|past|out)|stumbles?|stumbled)\b", re.I)),
+    # What the line has someone do with their body or voice: the verbs the writer uses most, after the ones above.
+    ("eat", re.compile(r"\b(eats?|ate|eating|devours?|devoured|swallows?|swallowed|gobbles?|gobbled|gulps?|gulped|"
+                       r"munch\w*|chews?|chewed|feasts?\s+on|bites?\s+into|bit\s+into|scoops?\s+up)\b", re.I)),
+    ("fall-down", re.compile(r"\b(collapses?|collapsed|faints|fainted|slumps?|slumped|crumples?|crumpled|topples?|"
+                             r"toppled|keels?\s+over|drops?\s+dead|falls?\s+(?:down|dead|limp|lifeless|"
+                             r"unconscious|to\s+the\s+(?:ground|floor|earth|grass|sand|snow))|sinks?\s+(?:to|into|down)\s+"
+                             r"(?:the\s+)?(?:ground|grass|floor|earth|sand|snow))\b", re.I)),
+    ("jump", re.compile(r"(?<!the )(?<!a )(?<!his )(?<!her )(?<!one )(?<!single )(?<!great )\b(leaps?|leapt|leaped|jumps?|jumped|vaults?|vaulted|springs?\s+(?:up|"
+                        r"forward|at|to)|sprang)\b|\blaunch(?:es|ed)\s+(?:himself|herself|themselves)\b", re.I)),
+    ("climb", re.compile(r"\b(climbs?|climbed|clambers?|clambered|scrambles?|scrambled|scales?|scaled|ascends?|"
+                         r"ascended)\b", re.I)),
+    ("reach", re.compile(r"\b(reach(?:es|ed|ing)?|stretch(?:es|ed)?\s+(?:out|toward|towards|for)|gropes?|groped|"
+                         r"lunges?|lunged|touch(?:es|ed))\b", re.I)),
+    # Speech: someone tells, asks, refuses or sings to someone.
+    ("talk-to", re.compile(r"\b(says?|said|tells?|told|asks?|asked|argues?|argued|admits?|admitted|explains?|explained|"
+                           r"warns?|warned|orders?|ordered|demands?|demanded|refuses?|refused|announces?|announced|"
+                           r"declares?|declared|commands?|commanded|pleads?|pleaded|begs?|begged|promises?|promised|"
+                           r"answers?|answered|repl(?:y|ies|ied)|whispers?|whispered|shouts?|shouted|cries|speaks?|spoke|"
+                           r"greets?|greeted|invites?|invited|welcomes?|welcomed|reminds?|reminded|bargains?|bargained|"
+                           r"insists?|insisted|protests?|protested|agrees?|agreed|proposes?|"
+                           r"proposed|swears?|swore|vows?|vowed)\b", re.I)),
 ]
 # Actions that already show each verb: the staging did its job.
 DONE = {"open": {"open"}, "close": {"close"}, "give": {"give"}, "pick-up": {"pick-up", "carry"},
         "throw": {"throw"}, "drop": {"drop", "drop-into", "put-down"}, "drink": {"drink", "eat"},
         "hold-up": {"hold-up", "celebrate"}, "play": {"hold-up"}, "embrace": {"embrace"}, "kneel": {"kneel"},
         "sit": {"sit"}, "bow": {"bow"}, "pray": {"pray"}, "cower": {"cower", "recoil"}, "strike": {"strike", "knock-back", "grapple"}, "point-at": {"point-at"},
-        "look-at": {"look-at", "look-into"}, "run": {"run-to", "move", "walk-to", "climb"},
+        "look-at": {"look-at", "look-into"}, "eat": {"eat", "drink"}, "fall-down": {"fall-down", "knock-back", "sleep"},
+        "jump": {"jump"}, "climb": {"climb"}, "reach": {"reach", "pick-up"}, "talk-to": {"talk-to"}, "run": {"run-to", "move", "walk-to", "climb"},
         "move": {"walk-to", "run-to", "move", "climb"}}
 LENGTH = {"open": 0.7, "close": 0.6, "give": 1.1, "pick-up": 0.9, "throw": 0.7, "drop": 0.7, "drink": 1.6,
           "hold-up": 0.75, "play": 1.6, "embrace": 2.0, "kneel": 0.6, "sit": 0.7, "bow": 1.5, "pray": 2.0,
-          "cower": 0.4, "strike": 1.2, "point-at": 0.8, "look-at": 0.6, "run": 1.1, "move": 1.6}
+          "cower": 0.4, "strike": 1.2, "point-at": 0.8, "look-at": 0.6, "run": 1.1, "move": 1.6, "eat": 2.0,
+          "fall-down": 0.9, "jump": 0.7, "climb": 1.6, "reach": 1.0, "talk-to": 2.2}
 # Verbs aimed at someone or something: they need a target, and the camera frames the doer with it.
-AIMED = {"point-at", "look-at", "embrace", "strike"}
+AIMED = {"point-at", "look-at", "embrace", "strike", "reach", "talk-to"}
 # Kneeling, sitting or praying beside someone: the person moves next to them first.
 BESIDE = re.compile(r"\b(beside|by|next to|over|before|at)\s+(her|him|them|[A-Z][\w-]+)", re.I)
 INSTRUMENTS = {"lyre", "flute", "horn", "conch"}
 # Verbs whose object is held in a hand: "Perseus raises his shield", "Orpheus strums his lyre".
 HAND = re.compile(r"\b(raises?|raised|lifts?|lifted|holds?|held|grips?|gripped|clutch\w*|carries|carried|wields?|"
                   r"wielded|draws?|drew|swings?|swung|strums?|strummed|plays?|played|plucks?|plucked|brandish\w*|"
-                  r"tilts?|tilted|hoists?|hoisted|waves?|waved|blows?|blew)\s+((?:[\w'’-]+[\s,]+){0,3}[\w'’-]+)",
+                  r"tilts?|tilted|hoists?|hoisted|waves?|waved|blows?|blew|eats?|ate|devours?|devoured|bites?\s+into|"
+                  r"scoops?\s+up)\s+((?:[\w'’-]+[\s,]+){0,3}[\w'’-]+)",
                   re.I)
 HELD_MAX = 270  # a spear or trident, held upright; anything taller is not carried
 # Small gestures the added action replaces when they overlap it; moves, emotions and effects stay.
@@ -109,14 +140,17 @@ def hypothetical(narration, start):
     return bool(UNREAL.search(clause))
 
 
-def find_verb(narration):
-    """(action, matched word, position) of the line's first actable verb, or None."""
+def find_verbs(narration):
+    """Every actable verb of the line as (action, matched word, position), earliest first; at the same word the
+    list's order wins (open over hold-up)."""
     found = [(m.start(), rank, action, m.group(0).split()[0]) for rank, (action, regex) in enumerate(VERBS)
              for m in regex.finditer(narration or "") if not hypothetical(narration, m.start())]
-    if not found:
-        return None
-    start, _, action, word = min(found)  # earliest verb; at the same word the list's order wins (open over hold-up)
-    return action, word, start
+    return [(action, word, start) for start, _, action, word in sorted(found)]
+
+
+def find_verb(narration):
+    """(action, matched word, position) of the line's first actable verb, or None."""
+    return (find_verbs(narration) or [None])[0]
 
 
 def _subject(scene, narration, position):
@@ -258,13 +292,24 @@ def _moment(scene, word, position, narration, length):
     return round(min(max(0.4, t), duration - length - 0.3), 2)
 
 
+MAX_TRIES = 3
+
+
 def act_line(scene, narration, hint, catalog):
-    """Adds the line's verb to a staged scene that does not act it yet. Returns the action added, or None."""
+    """Adds the line's verb to a staged scene that does not act it yet. Returns the action added, or None. When the
+    first verb cannot be acted here (a swing with no one to hit) the next verb of the line is tried, so "swings his
+    axe and collapses" still shows the collapse."""
     if not isinstance(scene, dict) or scene.get("graphic") or not scene.get("actors"):
         return None
-    found = find_verb(narration)
-    if not found:
-        return None
+    for found in find_verbs(narration)[:MAX_TRIES]:
+        shown = {a.get("do") for a in scene.get("timeline", [])} & DONE[found[0]]
+        result = _act(scene, narration, hint, catalog, found)
+        if result or shown:
+            return result
+    return None
+
+
+def _act(scene, narration, hint, catalog, found):
     action, word, position = found
     timeline = scene.setdefault("timeline", [])
     lead = _subject(scene, narration, position) or _lead(scene, narration, hint)
@@ -354,7 +399,7 @@ def act_body(scene, action, word, position, narration, catalog, lead):
     t = _moment(scene, word, position, narration, length)
     me = lead["id"]
     aim = _aim(scene, narration, position, catalog, lead, anyone=action in AIMED) \
-        if action in AIMED | {"move", "run"} else None
+        if action in AIMED | {"move", "run", "climb"} else None
     if word.lower().startswith(("follow", "trail")):
         # Following someone: walk after them, whether the line names them before or after the verb.
         others = [a for a in scene.get("actors", []) if a["id"] != me and not a.get("hidden")]
@@ -387,6 +432,16 @@ def act_body(scene, action, word, position, narration, catalog, lead):
                       {"t": t, "do": "embrace", "who": aim, "duration": length}]
         else:
             added.append({"t": t, "do": action, "who": me, "target": aim, "duration": length})
+            if action == "reach":
+                added.append({"t": round(t + length + 0.6, 2), "do": "lower-arm", "who": me})
+    elif action == "climb":
+        # Up something named (a tree, a cliff, a ladder); with nothing to climb it is a walk.
+        up = next((p for p in scene.get("props", []) if p["id"] == aim), None)
+        if up and not up.get("float"):
+            added.append({"t": round(max(0.2, t - 0.3), 2), "do": "climb", "who": me, "target": up["id"]})
+        else:
+            to = "right" if _x(lead.get("at")) < 0.5 else "left"
+            added.append({"t": round(max(0.2, t - 0.3), 2), "do": "move", "who": me, "to": to, "duration": length})
     elif action in ("move", "run"):
         do = "run-to" if action == "run" else "walk-to"
         if aim:
@@ -398,8 +453,13 @@ def act_body(scene, action, word, position, narration, catalog, lead):
     elif action == "play":
         held = next((p for p in scene.get("props", []) if p["id"] == lead.get("holding")), None)
         if not held or held.get("kind") not in INSTRUMENTS:
-            return None
-        added += [{"t": t, "do": "hold-up", "who": me, "duration": length},
+            # A song with no instrument in hand is sung to whoever listens.
+            listener = _aim(scene, narration, position, catalog, lead, anyone=True)
+            if not listener or listener == me or not word.lower().startswith(("sing", "sang")):
+                return None
+            added.append({"t": t, "do": "talk-to", "who": me, "target": listener, "duration": length})
+        else:
+            added += [{"t": t, "do": "hold-up", "who": me, "duration": length},
                   {"t": round(t + 0.3, 2), "do": "effect", "kind": "sparkle", "from": held["id"], "amount": 8}]
     else:
         near = BESIDE.search(narration[position:]) if action in ("kneel", "sit", "pray", "bow") else None

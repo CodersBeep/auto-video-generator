@@ -196,3 +196,66 @@ class GroupSizeTests(unittest.TestCase):
                  "camera": [{"t": 0, "shot": "medium"}]}
         extras.add(scene, "Kubera claps, and servants hurry in with fresh baskets.", cast, CATALOG)
         self.assertEqual(3, sum(a["id"].startswith("servant") for a in scene["actors"]))
+
+
+class VehicleTests(unittest.TestCase):
+    def test_a_chariot_the_line_drives_is_drawn_with_its_driver_and_its_team_and_all_travel(self):
+        s = scene([("thor", "left")], duration=8)
+        added = extras.add(s, "Thor drives his goat chariot over the mountains to the giant's hall.", {}, CATALOG)
+        self.assertIn("chariot", added)
+        chariot = next(p for p in s["props"] if p["kind"] == "chariot")
+        self.assertEqual(s["actors"][0]["at"], chariot["at"])
+        self.assertTrue(any(p.get("icon") == "goat" for p in s["props"]))
+        moved = {a["who"] for a in s["timeline"] if a["do"] == "move"}
+        self.assertTrue({"thor", "chariot", "goat-draft"} <= moved)
+        self.assertEqual([], refs(s))
+
+    def test_a_boat_carries_the_rider_on_its_deck(self):
+        s = scene([("orpheus", "center")], duration=8)
+        s["setting"] = {"id": "ancient-courtyard"}
+        extras.add(s, "Orpheus sails across the black river toward the gates.", {}, CATALOG)
+        self.assertEqual("boat", s["actors"][0].get("on"))
+        self.assertTrue(any(a["do"] == "move" and a["who"] == "boat" for a in s["timeline"]))
+
+    def test_a_vehicle_that_is_only_named_is_not_added(self):
+        s = scene([("thor", "left")])
+        self.assertEqual([], extras.vehicle(s, "Thor admires the old chariot in the hall.", CATALOG))
+        self.assertEqual([], [p for p in s["props"] if p["kind"] == "chariot"])
+
+
+class LookTests(unittest.TestCase):
+    def test_turned_to_gold_or_stone_changes_the_person_the_line_names(self):
+        s = scene([("midas", "left"), ("daughter", "right")])
+        extras.looks(s, "Then the daughter touches his hand, and Midas turns to gold.")
+        self.assertEqual({"material": "gold"}, s["looks"]["midas"])
+        s = scene([("midas", "left"), ("daughter", "right")])
+        extras.looks(s, "His daughter runs to hug him, and she freezes into gold.")
+        self.assertEqual({"material": "gold"}, s["looks"]["daughter"])
+
+    def test_a_gaze_that_turns_others_to_stone_is_not_the_persons_own_look(self):
+        s = scene([("medusa", "left"), ("perseus", "right")])
+        extras.looks(s, "Anyone who meets Medusa's gaze turns to stone.")
+        self.assertEqual({}, s.get("looks", {}))
+
+    def test_a_disguise_dresses_the_person_it_names(self):
+        s = scene([("thor", "left"), ("loki", "right")])
+        extras.looks(s, "Thor puts on a bridal veil, pretending to be the bride.")
+        self.assertEqual({"outfit": "dress", "headwear": "veil"}, s["looks"]["thor"])
+        s = scene([("thor", "left"), ("thrym", "right")])
+        extras.looks(s, "At the feast, Thor is dressed as a maid and eats a whole ox.")
+        self.assertIn("thor", s["looks"])
+
+    def test_a_look_the_staging_set_is_kept(self):
+        s = scene([("thor", "left")])
+        s["looks"] = {"thor": {"headwear": "hood"}}
+        extras.looks(s, "Thor puts on a bridal veil.")
+        self.assertEqual({"headwear": "hood"}, s["looks"]["thor"])
+
+
+class AliasTests(unittest.TestCase):
+    def test_everyday_words_land_on_the_library_prop(self):
+        for line, kind in (("Servants run, but the last tray is bare.", "plate"), ("Yama ties his noose.", "hemp-rope"),
+                           ("Midas lifts a cup of wine.", "goblet"), ("A loaf turns hard.", "bread")):
+            s = scene([("midas", "left")])
+            extras.add(s, line, {}, CATALOG)
+            self.assertIn(kind, {p["kind"] for p in s["props"]}, line)
