@@ -356,6 +356,8 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
                      "someone; pick up, hold up, give, throw, drop or carry a thing; open or shut a box, jar, chest "
                      "or door; eat, drink, climb; grow or shrink; fire, smoke, light, rain, lightning), naming who "
                      "does it; show a feeling or choice through one of them.")
+        if len(beats) in flagged:
+            rules.append("The last beat states the lesson while someone on screen does one of those actions.")
     if 1 in flagged and pack.hook_question:
         rules.append("Beat 1 must remain a question that the last beat answers.")
     if finished and len(beats) in flagged and pack.answer_ending:
