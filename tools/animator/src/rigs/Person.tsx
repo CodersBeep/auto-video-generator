@@ -5,6 +5,7 @@ import {type Palette, cloth, mix} from "../world/palette";
 import {type Body, type Joints, type Point, blend, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
 import {Raven} from "./Raven";
+import {AnimalHead, furOf} from "./AnimalHeads";
 import {Creatures} from "./Creatures";
 import {Monster} from "./Monsters";
 import {ElephantHead, ExtraArms, MonkeyHead, Serpent, Tail, monkeyFur, mythHeadwear} from "./Myth";
@@ -139,7 +140,7 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
   const body = state.body;
   const j: Joints = joints(body, state.pose);
   const garment = GARMENTS[look.outfit];
-  const skin = look.head === "monkey" ? monkeyFur(p) : p.skin[look.skin];
+  const skin = look.head === "monkey" ? monkeyFur(p) : look.head !== "human" && look.head !== "elephant" ? furOf(look.head, p) : p.skin[look.skin];
   const skinShade = mix(skin, p.shadow, 0.28);
   const top = cloth(p, look.colour);
   const topShade = mix(top, p.shadow, 0.3);
@@ -364,7 +365,8 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
       <g transform={`translate(${at.x} ${at.y}) rotate(${tilt})`}>
         {look.head === "elephant"
           ? <ElephantHead rx={rx} ry={ry} skin={skin} p={p} t={t} face={faceState} />
-          : <MonkeyHead rx={rx} ry={ry} p={p} face={faceState} />}
+          : look.head === "monkey" ? <MonkeyHead rx={rx} ry={ry} p={p} face={faceState} />
+          : <AnimalHead kind={look.head} rx={rx} ry={ry} p={p} face={faceState} />}
         {look.headwear !== "hood" && look.headwear !== "snakes" && <g transform={`translate(0 ${lift})`}>{hat}</g>}
       </g>
     );

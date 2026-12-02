@@ -119,3 +119,15 @@ class RenderTests(unittest.TestCase):
 if __name__ == "__main__":
     import unittest.mock  # noqa: F401
     unittest.main()
+
+
+class EveryPlaceTests(unittest.TestCase):
+    def test_every_outdoor_or_story_place_has_life_or_sound(self):
+        import json, pathlib, re
+        root = pathlib.Path(__file__).parent.parent / "animator"
+        places = json.load(open(root / "manifest.json"))["settings"]
+        ambient = (root / "src/world/ambient.tsx").read_text()
+        quiet = {"plain", "lab", "classroom", "home", "space"}
+        missing = [k for k in places if k not in quiet and k not in sound.AMBIENCE_FOR
+                   and not re.search('["\']?' + re.escape(k) + '["\']?\\s*:', ambient)]
+        self.assertEqual([], missing, "a new place needs an entry in sound.AMBIENCE_FOR or ambient.tsx AMBIENT")

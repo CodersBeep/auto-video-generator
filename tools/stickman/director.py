@@ -154,9 +154,11 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         "with no attachments, a wolf as rig wolf, and a winged two-legged dragon as rig wyvern. "
         "Use cyclops for a one-eyed giant such as Polyphemus, stone-golem for an animated stone guardian, "
         "giant-spider for a monstrous spider, and griffin for an eagle-headed winged lion. "
-        "Stage the kraken and hydra as props from the catalog. "
+        "A monster that is not a person and has none of these rigs (a sea serpent, giant octopus, many-headed "
+        "serpent, snake) gets \"creature\": one of sea-serpent, kraken, hydra, snake, and is drawn as that prop. "
         "If a creature becomes human, cast that human form separately. Draw gods as their myths do: Ganesha "
-        "has head elephant; Hanuman has head monkey and a tail; Krishna, Vishnu, Rama and Shiva have skin blue; Hindu "
+        "has head elephant; Hanuman has head monkey and a tail; Jambavan has head bear; Garuda and Jatayu head bird with "
+        "wings; Nandi and the Minotaur head bull; Narasimha head lion; Varaha head boar; Krishna, Vishnu, Rama and Shiva have skin blue; Hindu "
         "gods and kings wear the mukut, Krishna the peacock-crown; Medusa has headwear snakes; Norse gods such as Thor "
         "and Odin wear the winged-helmet. Everyone else has head human. Dress characters for their period and "
         "role. Give characters different colours so they are easy to tell apart. Cast the people the narration "
@@ -169,7 +171,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
     for key, look in (result.get("cast") or {}).items() if isinstance(result, dict) else []:
         name = re.sub(r"[^a-z0-9-]", "", str(key).lower().replace(" ", "-"))
         if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 6:
-            cast[name] = clean_look(look, rig)
+            beast = gods.creature(name, look, rig["rigs"])
+            cast[name] = beast if beast and "creature" in beast else clean_look(beast or look, rig)
     # Wings change how a character moves (winged characters fly), so they need a reason in the script itself.
     # When a winged thing carries them (Perseus's sandals, Pegasus), flight alone is no reason to grow wings.
     full = " ".join([topic or "", title or "", *lines])
@@ -177,11 +180,9 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
     text = re.sub(item, "", full, flags=re.I)
     flying = re.search(r"\bwing|feather|\bangel|\bbird", text, re.I) or (
         not re.search(item, full, re.I) and re.search(r"\bfl(y|ies|ying|ew|ight)\b", text, re.I))
-    raven_story = "raven" in rig["rigs"] and re.search(r"\braven\b.*\bsun\b|\bsun\b.*\braven\b",
-                                                     f"{topic or ''} {title or ''}", re.I)
     for name, look in cast.items():
-        if name == "raven" and raven_story:
-            look["rig"] = "raven"
+        if "creature" in look:
+            continue
         if look["rig"] == "raven":
             look.pop("attachments", None)
         if not flying and look.get("attachments") == ["wings"]:
@@ -223,6 +224,13 @@ MYTH_LOOKS = {
     ("head", "monkey"): r"hanuman|sugriva|vali|bali|angada|vanara|monkey",
     ("skin", "blue"): r"krishna|vishnu|rama\b|^ram$|shiva|narayan|balaram",
     ("headwear", "snakes"): r"medusa|gorgon",
+    # Animal heads (rigs/AnimalHeads): only for the figures who have one, so a king is never drawn as a bull.
+    ("head", "bear"): r"jambavan|jambavant|bear",
+    ("head", "bird"): r"garuda|jatayu|sampati|bird|eagle|vulture|hawk",
+    ("head", "bull"): r"nandi|minotaur|bull",
+    ("head", "lion"): r"narasimha|narsimha|narsingh|lion",
+    ("head", "boar"): r"varaha|boar",
+    ("head", "horse"): r"hayagriva|horse",
 }
 
 
@@ -387,9 +395,7 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "A palace story moves through its rooms as the story does: orders in the throne room, the meal in the feast "
         "hall, the stores in the treasury, prayers at the shrine, a walk in the garden, arrivals at the gate. Leave it "
         "out to show the place itself. Rooms take the place's look, so the gods' treasury and the demons' differ.\n"
-        "- When a kraken grabs or rocks a boat, choose freeform so the scene can use the grapple action.\n"
-        "- For a roof escape through a smoke hole, use smoke-hole-lodge and freeform. For a container that "
-        "releases daylight, name the object sun-box.\n"
+        + kit_rules(" ".join([topic or "", *(r[1] for r in rows), json.dumps(cast)]), plan=True) +
         "- time: dawn, day, dusk or night, to suit the moment and stay continuous.\n"
         "- The last line is a bright resolution in daylight or dawn: the hero's triumph, a reunion, or a calm "
         "closing picture; never end on a dark frame.\n"
@@ -481,7 +487,44 @@ def plan_world(settings, topic, rows, cast, era, catalog):
 
 # --- Staging --------------------------------------------------------------------------------------------------
 
-def stage_prompt(catalog, era, cast):
+# Rules for one family of components each, sent only to an episode whose script, plan or cast mentions them: a
+# Ganesha episode needs no portcullis mechanics. (name, trigger pattern, rule text)
+KITS = [
+    ("raven", r"raven|crow|smoke-?hole|daylight|sun-?box",
+     "- A raven rig can fly without attachments: set pose to fly and use tilt nose-down for a dive. "
+     "To escape a smoke-hole-lodge, fly up through x=0.5, y=0.25; use holding to carry a prop in its claws. "
+     "Use open on the sun box prop id with .lid when the story releases the light.\n"),
+    ("castle", r"castle|fort|portcullis|drawbridge|brazier|moat|rampart|siege|gatehouse|battlement",
+     "- Castle mechanics use open/close on the prop id and part: gatehouse .gate raises/lowers the portcullis, "
+     "drawbridge .deck lowers/raises the bridge, brazier .fire lights/extinguishes it. Set an already-open "
+     "part in prop.state with value open; time dust or stone-chips at the impact, embers at the fire. "
+     "Use a negative z to keep walls behind actors and facing left to mirror a bridge or stairs.\n"),
+    ("adventure", r"horse|\brid(e|es|ing)\b|\brode\b|steed|door|\bkey|lock|torch|rope|vase|\bjar|\burn\b|wyvern|dragon|boat|ship|\bsail",
+     "- For mounted travel, put a seated rider on a saddle-horse, open its stride and move the horse. "
+     "A wyvern can fly without attachments. For door action, bring the held iron-key to locked-door's lock "
+     "before opening its door part. Open the rope's taut or the vase's break part when that change happens. "
+     "Emit torch-smoke from the torch's flame and boat-wake from the moving boat's wake.\n"),
+    ("monsters", r"kraken|octopus|tentacle|charybdis|hydra|scylla|kaliya|headed|griffin|gryphon|sea-?(serpent|monster)|creature",
+     "- For a kraken in the sea, place it at the waterline (e.g. y=0.9) and open its tentacles part as it "
+     "rises. For a boat grab, include both props near each other and use grapple {t, who: kraken prop id, "
+     "target: boat prop id, duration}. It reaches, rocks the boat with a splash, and releases automatically. "
+     "Give the kraken a higher z than the boat so the grasp is visible. For a hydra, open/close its jaw to snap the three heads. A griffin can fly without attachments.\n"),
+    ("sea-monsters-plan", r"kraken|octopus|tentacle|charybdis",
+     "- When a kraken grabs or rocks a boat, choose freeform so the scene can use the grapple action.\n"),
+    ("lodge-plan", r"smoke-?hole|daylight|sun-?box|raven",
+     "- For a roof escape through a smoke hole, use smoke-hole-lodge and freeform. For a container that "
+     "releases daylight, name the object sun-box.\n"),
+]
+PLAN_KITS = ("sea-monsters-plan", "lodge-plan")
+
+
+def kit_rules(text, plan=False):
+    """The component rules an episode needs: those whose trigger appears anywhere in its text."""
+    return "".join(rule for name, trigger, rule in KITS
+                   if (name in PLAN_KITS) == plan and re.search(trigger, text, re.I))
+
+
+def stage_prompt(catalog, era, cast, text=None):
     places = {name: spec["description"] for name, spec in catalog["settings"].items()
               if era in spec["eras"] and name != "plain"}
     props = {name: spec["description"] + (f" (parts: {', '.join(spec['parts'])})" if spec["parts"] else "")
@@ -504,27 +547,15 @@ def stage_prompt(catalog, era, cast):
         "large icon (scale 1.5 or more) with \"float\": true so it hangs in the air as a symbol, never with tiny "
         "props. An icon for a real thing (a camel, a car) stands on the ground: leave float out.\n"
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
-        "- A raven rig can fly without attachments: set pose to fly and use tilt nose-down for a dive. "
-        "To escape a smoke-hole-lodge, fly up through x=0.5, y=0.25; use holding to carry a prop in its claws. "
-        "Use open on the sun box prop id with .lid when the story releases the light.\n"
-        "- Castle mechanics use open/close on the prop id and part: gatehouse .gate raises/lowers the portcullis, "
-        "drawbridge .deck lowers/raises the bridge, brazier .fire lights/extinguishes it. Set an already-open "
-        "part in prop.state with value open; time dust or stone-chips at the impact, embers at the fire. "
-        "Use a negative z to keep walls behind actors and facing left to mirror a bridge or stairs.\n"
-        "- For mounted travel, put a seated rider on a saddle-horse, open its stride and move the horse. "
-        "A wyvern can fly without attachments. For door action, bring the held iron-key to locked-door's lock "
-        "before opening its door part. Open the rope's taut or the vase's break part when that change happens. "
-        "Emit torch-smoke from the torch's flame and boat-wake from the moving boat's wake.\n"
-        "- For a kraken in the sea, place it at the waterline (e.g. y=0.9) and open its tentacles part as it "
-        "rises. For a boat grab, include both props near each other and use grapple {t, who: kraken prop id, "
-        "target: boat prop id, duration}. It reaches, rocks the boat with a splash, and releases automatically. "
-        "Give the kraken a higher z than the boat so the grasp is visible. For a hydra, open/close its jaw to snap the three heads. A griffin can fly without attachments.\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
         "cut otherwise.\n"
         "- Set \"speaker\" to a character's id only when the line is that character's own words.\n"
         "- A line's hint may give its setting, time and \"picture\": stage exactly that picture there.\n"
+        + kit_rules(json.dumps(cast) if text is None else text + json.dumps(cast))
         + (pattern_rules() if USE_PATTERNS else "") +
+        "- A cast member with \"creature\" is a monster drawn as that prop: put it in props with its own id as "
+        "id and the creature as kind, at the waterline for a sea creature, never in actors. Actors react to it.\n"
         f"Cast (use only these ids for actors): {json.dumps(cast)}\n"
         f"Settings: {json.dumps(places)}\n"
         f"Props: {json.dumps(props)}\n"
@@ -622,6 +653,10 @@ def afloat(scene, cast, catalog):
         return
     if not catalog["settings"].get(scene["setting"]["id"], {}).get("water"):
         return
+    spots = {p["id"]: p["at"] for p in scene["props"] if p.get("kind") in FOOTING}
+    for actor in scene.get("actors", []):
+        if actor.get("on") in spots:
+            actor["at"] = spots[actor["on"]]  # the model put Hanuman "on" the cliff but beside it
     taken = {a.get("on") for a in scene.get("actors", [])}
     footing = sorted((p for p in scene["props"] if p.get("kind") in FOOTING and p["id"] not in taken),
                      key=lambda p: FOOTING.index(p["kind"]))
@@ -632,7 +667,8 @@ def afloat(scene, cast, catalog):
             actor["pose"] = "fly"
             continue
         if footing:
-            actor["on"] = footing.pop(0)["id"]
+            ground = footing.pop(0)
+            actor["on"], actor["at"] = ground["id"], ground["at"]  # standing on it means standing where it is
             continue
         boat = f"boat-{actor['id']}"
         if boat not in {p["id"] for p in scene["props"]}:
@@ -696,8 +732,12 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             scene["setting"]["empty"] = True
 
     props, kinds = [], catalog["props"]
-    for item in raw.get("props") or []:
-        if not isinstance(item, dict) or not ident(item.get("id")) or len(props) >= 12:
+    # A monster cast as a creature is its prop, wherever the model put it: Surasa rises from the sea as a serpent.
+    beasts = [dict(item, kind=cast[ident(item.get("id"))]["creature"]) for item in raw.get("actors") or []
+              if isinstance(item, dict) and "creature" in cast.get(ident(item.get("id")), {})]
+    for item in list(raw.get("props") or []) + beasts:
+        if not isinstance(item, dict) or not ident(item.get("id")) or len(props) >= 12 \
+                or any(p["id"] == ident(item["id"]) for p in props):
             continue
         prop = {"id": ident(item["id"]), "at": place(item.get("at")) or "center"}
         kind = str(item.get("kind", "")).lower()
@@ -728,7 +768,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
 
     actors = []
     for item in raw.get("actors") or []:
-        if not isinstance(item, dict) or ident(item.get("id")) not in cast or len(actors) >= 6:
+        if not isinstance(item, dict) or ident(item.get("id")) not in cast or len(actors) >= 6 \
+                or "creature" in cast[ident(item["id"])]:
             continue
         actor = {"id": ident(item["id"]), "at": place(item.get("at")) or "center"}
         if any(a["id"] == actor["id"] for a in actors):
@@ -1170,7 +1211,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                 for sid, text, duration, hint, graphic in rows]
     else:
         world = {}
-    system = stage_prompt(catalog, era, cast)
+    system = stage_prompt(catalog, era, cast, " ".join([topic or "", *(r[1] for r in rows), json.dumps(world)]))
     scenes = list(saved.get("scenes", []))
 
     def persist():
@@ -1226,7 +1267,9 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     print(f"Staged {len(scenes)}/{len(rows)} scenes", flush=True)
     persist()
 
-    episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": cast, "scenes": apply_rules(scenes)}
+    # Creatures are drawn as props (Surasa as the sea serpent), so the animator's cast lists only the rigged.
+    drawn = {name: look for name, look in cast.items() if "creature" not in look}
+    episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": drawn, "scenes": apply_rules(scenes)}
     rows_by_id = {row[0]: row for row in rows}
 
     locked = {sid for sid, entry in world.items()

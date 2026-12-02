@@ -1843,7 +1843,13 @@
     "heads": [
       "human",
       "elephant",
-      "monkey"
+      "monkey",
+      "bear",
+      "bird",
+      "bull",
+      "lion",
+      "boar",
+      "horse"
     ]
   },
   "effects": [

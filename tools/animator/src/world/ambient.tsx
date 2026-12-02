@@ -21,6 +21,14 @@ export const AMBIENT: Record<string, Kind[]> = {
   jotunheim: ["snow"], "giant-hall": ["snow", "motes"], lanka: ["birds"], olympus: ["motes", "birds"],
   cave: ["motes"], underworld: ["wisps"], ashram: ["embers", "fireflies", "birds"],
   riverbank: ["birds", "fireflies", "motes"],
+  // Story and regional places, castles and the lodge.
+  "sea-cliff": ["birds"], "fjord-shore": ["birds", "snow"], stepwell: ["motes", "birds"], "mountain-forge": ["embers"],
+  "cedar-grove": ["motes", "fireflies", "birds"], "desert-oasis": ["sand", "birds"], "salt-flats": ["sand"],
+  "volcanic-basin": ["embers"], "waterfall-gorge": ["birds", "motes"], "reed-marsh": ["birds", "fireflies"],
+  "glacier-mouth": ["snow"], "sandstone-pass": ["sand"], "walled-harbor": ["birds"], "canal-city": ["birds"],
+  "ruined-amphitheater": ["motes", "birds"], "terraced-fields": ["birds", "motes"], caravanserai: ["sand", "motes"],
+  "cliff-monastery": ["birds", "snow"], "smoke-hole-lodge": ["embers", "motes"], "castle-ward": ["birds", "motes"],
+  "castle-moat": ["birds"],
   // Rooms (world/rooms) draw their own life by room, whichever place they belong to.
   throne: ["motes"], "feast-hall": ["motes"], treasury: ["motes"], kitchen: ["embers", "motes"],
   bedchamber: ["motes"], shrine: ["embers", "motes"], garden: ["birds", "motes", "fireflies"], gate: ["birds"],

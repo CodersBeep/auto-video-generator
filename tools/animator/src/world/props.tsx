@@ -84,10 +84,29 @@ function cliffShape(temple: boolean): PropShape {
         {poly("#846052", -340, 258, 156, 259, 248, 289, 345, 296, 295, 345, 268, 349, 229, 448, 190, 463, 111, 624,
           -340, 760)}
         {poly(p.clay, -300, 279, 162, 280, 283, 300, 214, 337, 161, 422, 66, 474, -300, 577)}
-        {[0, 1, 2, 3, 4].map((i) => (
+        {temple && [0, 1, 2, 3, 4].map((i) => (
           <path key={i} d={`M${39 * i - 130} ${335 - 690} L${39 * i - 151} ${386 - 690} L${39 * i - 159} ${398 - 690}`}
             stroke="#784a43" strokeWidth={3} fill="none" strokeLinecap="round" />
         ))}
+        {!temple && <>
+          {/* Its landward side slopes down to the shore, so it stands anywhere in the frame, not only at the edge. */}
+          <path d="M-436 -432 C-520 -400 -600 -230 -700 0 H-430 Z" fill="#846052" />
+          <path d="M-400 -411 C-480 -380 -545 -250 -620 -112 L-400 -112 Z" fill={p.clay} />
+          {/* A bare headland: lit and shadowed rock faces, a fringe of grass on the brink and a few boulders. */}
+          {poly(mix(p.clay, "#ffffff", 0.12), -300, 279, 40, 280, -20, 330, -150, 360, -300, 352)}
+          {poly(mix(p.clay, p.shadow, 0.2), 120, 300, 214, 337, 161, 422, 66, 474, 90, 380)}
+          {poly(mix(p.clay, p.shadow, 0.12), -300, 430, -120, 410, -40, 470, -300, 520)}
+          <path d="M-400 -413 Q-300 -419 -200 -411 T0 -412 T150 -410 L183 -393 L150 -401 Q50 -404 -100 -402 T-400 -403 Z"
+            fill={mix(p.jade, p.cloth.olive, 0.4)} />
+          {[-360, -290, -205, -120, -40, 40, 120].map((x, i) => (
+            <path key={x} d={`M${x} -411 l${4 + i % 3} -${10 + (i * 7) % 9} l${4 + i % 2} ${10 + (i * 7) % 9}`} fill={mix(p.jade, p.cloth.olive, 0.4)} />
+          ))}
+          {[[-250, -398, 14], [60, -400, 10]].map(([x, y, r]) => <ellipse key={x} cx={x} cy={y} rx={r * 1.4} ry={r} fill={mix(p.stone, p.clay, 0.4)} />)}
+          {[[-230, -330, -200, -280], [-60, -360, -80, -300], [110, -320, 130, -260]].map(([x1, y1, x2, y2], i) => (
+            <path key={i} d={`M${x1} ${y1} L${(x1 + x2) / 2 + 8} ${(y1 + y2) / 2} L${x2} ${y2}`} stroke={mix(p.clay, p.shadow, 0.35)}
+              strokeWidth={3} fill="none" strokeLinecap="round" />
+          ))}
+        </>}
         {temple && [0, 1, 2, 3].map((i) => {
           const x = -53 + i * 49 - 100;
           return <path key={`c${i}`} fill={p.bone} d={`M${x} ${166 - 690} L${x + 24} ${166 - 690} L${x + 19} ${255 - 690} L${x + 3} ${255 - 690} Z`} />;

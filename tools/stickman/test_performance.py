@@ -44,3 +44,20 @@ class PerformanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EyelineTests(unittest.TestCase):
+    def scene(self, camera):
+        return {"duration": 6.0, "props": [{"id": "rack", "kind": "weapon-rack"}], "actors": [{"id": "thor"}],
+                "camera": camera, "timeline": [{"t": 2.0, "do": "look-at", "who": "thor", "target": "rack"}]}
+
+    def test_a_look_at_an_unseen_object_cuts_to_it_and_back(self):
+        scene = self.scene([{"t": 0, "shot": "wide"}, {"t": 1.5, "shot": "medium", "on": "thor"}])
+        performance.show_what_they_see(scene, [])
+        self.assertEqual([(2.6, "rack"), (4.4, "thor")], [(k["t"], k.get("on")) for k in scene["camera"][2:]])
+
+    def test_no_cut_when_the_object_is_already_shown_or_the_shot_is_wide(self):
+        for camera in ([{"t": 0, "shot": "wide"}], [{"t": 0, "shot": "medium", "on": "thor"}, {"t": 3, "shot": "close", "on": "rack"}]):
+            scene = self.scene(list(camera))
+            performance.show_what_they_see(scene, [])
+            self.assertEqual(camera, scene["camera"])

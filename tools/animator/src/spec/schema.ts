@@ -23,7 +23,8 @@ export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf"
   "peacock-crown", "snakes", "winged-helmet", "jata", "veil"] as const;
 export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue"] as const;
 /** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
-export const HEADS = ["human", "elephant", "monkey"] as const;
+/** Animal heads (rigs/AnimalHeads): Jambavan the bear, Garuda the bird, Nandi and the Minotaur, Narasimha, Varaha, Hayagriva. */
+export const HEADS = ["human", "elephant", "monkey", "bear", "bird", "bull", "lion", "boar", "horse"] as const;
 /** Body extras: wings, a tail, a second pair of arms (Vishnu, Durga), Odin's eye patch, Shiva's third eye and serpent. */
 /** What a character is made of: flesh, or turned to stone (Medusa's victims) or gold (Midas's touch). */
 export const MATERIALS = ["flesh", "stone", "gold"] as const;

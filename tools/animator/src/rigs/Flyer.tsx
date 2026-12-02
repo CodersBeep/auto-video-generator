@@ -4,6 +4,7 @@ import type {ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
 import {Wing, type WingColours} from "./Wings";
 import {ElephantHead, MonkeyHead, Tail, monkeyFur, mythHeadwear} from "./Myth";
+import {AnimalHead, furOf} from "./AnimalHeads";
 
 /** Flyers are drawn in the Icarus design units, which are about half the size of a standing person. */
 export const FLYER_SCALE = 2.0;
@@ -18,7 +19,7 @@ export function wingColours(p: Palette): WingColours {
  * The body faces +x; the caller flips, tilts and scales it.
  */
 export function Flyer({look, state, p, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
-  const skin = look.head === "monkey" ? monkeyFur(p) : p.skin[look.skin];
+  const skin = look.head === "monkey" ? monkeyFur(p) : look.head !== "human" && look.head !== "elephant" ? furOf(look.head, p) : p.skin[look.skin];
   const body = cloth(p, look.colour);
   const accent = cloth(p, look.accent);
   const hair = look.rig === "elder" ? "#e7e2d6" : p.night;
@@ -52,7 +53,8 @@ export function Flyer({look, state, p, t}: {look: LookSpec; state: ActorState; p
       </> : <g transform="translate(17 -28)">
         {look.head === "elephant"
           ? <ElephantHead rx={12} ry={15} skin={skin} p={p} t={t} face={face} />
-          : <MonkeyHead rx={12} ry={15} p={p} face={face} />}
+          : look.head === "monkey" ? <MonkeyHead rx={12} ry={15} p={p} face={face} />
+          : <AnimalHead kind={look.head} rx={12} ry={15} p={p} face={face} />}
         <g transform={`translate(0 ${look.head === "elephant" ? -4 : -1})`}>{mythHeadwear(look.headwear, 12, 15, p, t)}</g>
       </g>}
       {line(skin, 5, `M9 -10 L26 -3 L40 ${-8 + flap * 4}`)}

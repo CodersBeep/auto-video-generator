@@ -26,7 +26,7 @@ FIGURES = [
                               "headwear": "mukut", "skin": "medium"}, "lotus"),
     (r"durga", {"rig": "woman", "outfit": "sari", "colour": "red", "accent": "gold", "hair": "long", "headwear": "mukut",
                 "attachments": ["extra-arms"]}, "trident"),
-    (r"\bkali\b|^kali", {"rig": "woman", "outfit": "dress", "colour": "red", "accent": "night", "hair": "long", "skin": "dark",
+    (r"^kali$|^kali-|-kali$|\bkali\b(?!-?ya)", {"rig": "woman", "outfit": "dress", "colour": "red", "accent": "night", "hair": "long", "skin": "dark",
                "attachments": ["extra-arms"]}, "sword"),
     (r"vishnu|narayan", {"rig": "man", "skin": "blue", "headwear": "mukut", "outfit": "robe", "colour": "yellow",
                          "accent": "gold", "hair": "long", "attachments": ["extra-arms"]}, "chakra"),
@@ -46,6 +46,19 @@ FIGURES = [
                    "accent": "gold", "hair": "long"}, "bow"),
     (r"^sita|janaki", {"rig": "woman", "outfit": "sari", "colour": "yellow", "accent": "red", "hair": "long",
                        "skin": "medium"}, None),
+    (r"jambavan|jambavant", {"rig": "large", "head": "bear", "outfit": "robe", "colour": "brown", "accent": "gold",
+                              "headwear": "mukut"}, None),
+    (r"garuda", {"rig": "man", "head": "bird", "outfit": "armour", "colour": "red", "accent": "gold", "headwear": "mukut",
+                 "attachments": ["wings"]}, None),
+    (r"jatayu|sampati", {"rig": "elder", "head": "bird", "outfit": "robe", "colour": "brown", "accent": "grey",
+                         "attachments": ["wings"]}, None),
+    (r"nandi", {"rig": "large", "head": "bull", "outfit": "tunic", "colour": "white", "accent": "gold"}, None),
+    (r"narasimha|narsimha|narsingh", {"rig": "large", "head": "lion", "outfit": "armour", "colour": "saffron",
+                                      "accent": "gold", "headwear": "mukut", "attachments": ["extra-arms"]}, None),
+    (r"varaha", {"rig": "large", "head": "boar", "outfit": "robe", "colour": "blue", "accent": "gold",
+                 "headwear": "mukut"}, None),
+    (r"hayagriva", {"rig": "man", "head": "horse", "outfit": "robe", "colour": "white", "accent": "gold",
+                    "headwear": "mukut"}, "book"),
     (r"hanuman|maruti|anjaneya", {"rig": "man", "head": "monkey", "headwear": "mukut", "outfit": "tunic",
                                   "colour": "red", "accent": "gold", "attachments": ["tail"]}, "mace"),
     (r"ravana|ravan", {"rig": "large", "outfit": "armour", "colour": "night", "accent": "gold", "headwear": "crown",
@@ -92,6 +105,7 @@ FIGURES = [
     (r"pandora", {"rig": "woman", "outfit": "robe", "colour": "white", "accent": "honey", "hair": "long"}, None),
     (r"midas", {"rig": "large", "headwear": "crown", "outfit": "robe", "colour": "purple", "accent": "gold",
                 "beard": True}, None),
+    (r"minotaur|asterion", {"rig": "large", "head": "bull", "outfit": "tunic", "colour": "brown", "accent": "red"}, None),
     # Norse
     (r"thor\b|^thor", {"rig": "large", "headwear": "winged-helmet", "outfit": "armour", "colour": "red",
                        "accent": "steel", "hair": "long", "hair_colour": "ginger", "beard": True}, "hammer"),
@@ -139,6 +153,35 @@ def apply(name, look, rig_options=None):
     if item:
         out["item"] = item
     return out
+
+
+# Creatures that are not people and have no rig of their own: drawn as the animator's creature props, so Surasa is a
+# sea serpent rising from the waves, never a woman in a boat. First match wins (a sea serpent before a plain snake).
+CREATURES = [
+    ("sea-serpent", r"jormun|j[oö]rmun|midgard|world-?serpent|surasa|simhika|leviathan|ketos|cetus|sea-?(serpent|monster|dragon)"),
+    ("kraken", r"kraken|charybdis|octopus|squid"),
+    ("hydra", r"hydra|scylla|kaliya|kaliya-naga|(three|five|seven|many|nine)-?headed"),
+    ("snake", r"^python$|vasuki|shesha|sheshnag|ladon|takshak|naga\b|^naga|serpent|snake|cobra"),
+]
+# Creatures with rigs: they act like people (walk, fly, react), so they stay in the cast with that rig.
+CREATURE_RIGS = [("wolf", r"fenrir|fenris|skoll|hati|garm|wolf"), ("raven", r"huginn|muninn|raven|crow"),
+                 ("wyvern", r"fafnir|nidhogg|dragon|wyvern"), ("cyclops", r"cyclop|polyphemus"),
+                 ("griffin", r"griffin|gryphon"), ("giant-spider", r"spider|arachne-spider")]
+
+
+def creature(name, look=None, rigs=()):
+    """The cast entry for a creature: {"creature": prop kind} for a monster drawn as a prop, the creature's rig for one
+    that acts, or None for a person. A named god or hero (gods.FIGURES) is never a creature."""
+    if figure(name):
+        return None
+    wanted = (look or {}).get("creature")
+    for kind, pattern in CREATURES:
+        if re.search(pattern, name, re.I) or wanted == kind:
+            return {"creature": kind}
+    for rig, pattern in CREATURE_RIGS:
+        if rig in rigs and re.search(pattern, name, re.I):
+            return {**(look or {}), "rig": rig, "attachments": []}
+    return None
 
 
 # Giants stand about twice a god's height in every shot (the scale reads only if it never changes).

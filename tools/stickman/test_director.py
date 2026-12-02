@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 import director
+import gods
 import packs
 import remotion_render
 
@@ -409,6 +410,7 @@ class FootingTests(unittest.TestCase):
                  "props": [{"id": "edge", "kind": "cliff", "at": "left"}], "timeline": []}
         director.afloat(scene, {}, self.catalog)
         self.assertEqual("edge", scene["actors"][0]["on"])
+        self.assertEqual("left", scene["actors"][0]["at"])
         self.assertEqual("boat-jambavan", scene["actors"][1]["on"])
 
     def test_everyone_flies_in_the_sky_and_storms_stay_outdoors(self):
@@ -421,3 +423,58 @@ class FootingTests(unittest.TestCase):
         director.afloat(room, {}, self.catalog)
         self.assertEqual(["bed"], [p["id"] for p in room["props"]])
         self.assertEqual([], room["timeline"], "the cloud's lightning goes with it")
+
+
+class CreatureTests(unittest.TestCase):
+    rigs = ["man", "woman", "wolf", "raven", "wyvern", "cyclops", "griffin", "giant-spider"]
+
+    def test_named_monsters_become_their_creatures(self):
+        self.assertEqual({"creature": "sea-serpent"}, gods.creature("surasa", {"rig": "woman"}, self.rigs))
+        self.assertEqual({"creature": "sea-serpent"}, gods.creature("jormungandr", {}, self.rigs))
+        self.assertEqual({"creature": "hydra"}, gods.creature("kaliya", {}, self.rigs))
+        self.assertEqual({"creature": "kraken"}, gods.creature("charybdis", {}, self.rigs))
+        self.assertEqual("wolf", gods.creature("fenrir", {"rig": "large"}, self.rigs)["rig"])
+        self.assertEqual({"creature": "snake"}, gods.creature("serpent", {"creature": "snake"}, self.rigs))
+        for person in ("hanuman", "thor", "medusa", "sita", "perseus"):
+            self.assertIsNone(gods.creature(person, {"rig": "man"}, self.rigs), person)
+
+    def test_a_creature_staged_as_an_actor_is_drawn_as_its_prop(self):
+        cast = {"hanuman": {"rig": "man"}, "surasa": {"creature": "sea-serpent"}}
+        raw = {"setting": {"id": "sea"}, "actors": [{"id": "hanuman", "at": "left", "pose": "fly"},
+                                                    {"id": "surasa", "at": "right", "emotion": "angry"}],
+               "timeline": [{"t": 1, "do": "emote", "who": "surasa", "emotion": "angry"},
+                            {"t": 1.5, "do": "move", "who": "surasa", "to": "center"}]}
+        scene = director.normalise(raw, "s1", "Surasa rises", 4.0, {}, cast, "ancient", CATALOG)
+        self.assertEqual(["hanuman"], [a["id"] for a in scene["actors"]])
+        self.assertIn({"id": "surasa", "kind": "sea-serpent", "at": "right"}, scene["props"])
+        self.assertEqual(["move"], [a["do"] for a in scene["timeline"] if a.get("who") == "surasa"])
+
+
+class KitRuleTests(unittest.TestCase):
+    def test_component_rules_go_only_to_episodes_that_use_them(self):
+        ganesha = "Ganesha races his brother around the world by circling his parents. {\"ganesha\": {\"rig\": \"large\"}}"
+        self.assertEqual("", director.kit_rules(ganesha))
+        sea = "Surasa rises from the waves to swallow Hanuman. {\"surasa\": {\"creature\": \"sea-serpent\"}}"
+        rules = director.kit_rules(sea)
+        self.assertIn("kraken", rules)
+        self.assertNotIn("portcullis", rules)
+        self.assertIn("portcullis", director.kit_rules("The army storms the castle gatehouse"))
+        self.assertIn("smoke-hole", director.kit_rules("Raven steals the light", plan=True))
+        self.assertNotIn("choose freeform", director.kit_rules("Raven steals the light"))
+
+
+class AnimalHeadTests(unittest.TestCase):
+    def test_animal_headed_figures_get_their_heads_and_no_one_else_does(self):
+        rig = CATALOG["rig_options"]
+        for name, head in [("jambavan", "bear"), ("garuda", "bird"), ("minotaur", "bull"), ("narasimha", "lion"),
+                           ("varaha", "boar"), ("hayagriva", "horse")]:
+            self.assertEqual(head, gods.apply(name, {"rig": "man"}, rig)["head"], name)
+        self.assertNotIn("head", director.myth_safety("king", {"rig": "man", "head": "bull"}))
+
+
+class OnFootingTests(unittest.TestCase):
+    def test_an_actor_on_a_cliff_stands_where_the_cliff_is(self):
+        scene = {"setting": {"id": "sea"}, "actors": [{"id": "hanuman", "at": "left", "on": "rock"}],
+                 "props": [{"id": "rock", "kind": "cliff", "at": "right"}], "timeline": []}
+        director.afloat(scene, {}, {"settings": {"sea": {"water": True}}})
+        self.assertEqual("right", scene["actors"][0]["at"])

@@ -60,10 +60,16 @@ AMBIENCES = {
 AMBIENCE_FOR = {"norse-hall": "fire", "giant-hall": "wind", "ashram": "fire", "hindu-temple": "fire",
                 "battlefield": "fire", "mountains": "wind", "jotunheim": "wind", "sky": "wind", "desert": "wind",
                 "sea-from-above": "wind", "sea": "sea", "lanka": "sea", "olympus": "wind", "underworld": "wind"}
+AMBIENCE_FOR.update({"sea-cliff": "sea", "fjord-shore": "sea", "walled-harbor": "sea", "waterfall-gorge": "stream",
+                     "reed-marsh": "stream", "canal-city": "stream", "castle-moat": "stream", "stepwell": "stream",
+                     "mountain-forge": "fire", "volcanic-basin": "fire", "smoke-hole-lodge": "fire",
+                     "glacier-mouth": "wind", "salt-flats": "wind", "sandstone-pass": "wind", "desert-oasis": "wind",
+                     "cliff-monastery": "wind", "caravanserai": "wind", "ruined-amphitheater": "wind",
+                     "castle-ward": "wind"})
 # Rooms sound like themselves wherever they are: a kitchen crackles, a gate is windy.
 AMBIENCE_FOR.update({"riverbank": "stream", "kitchen": "fire", "shrine": "fire", "throne": "fire",
                      "feast-hall": "fire", "gate": "wind"})
-NIGHT_AMBIENCE = {"garden": "crickets", "riverbank": "crickets", "forest": "crickets", "village": "crickets", "ashram": "crickets", "ancient-courtyard": "crickets"}
+NIGHT_AMBIENCE = {"cedar-grove": "crickets", "reed-marsh": "crickets", "terraced-fields": "crickets", "garden": "crickets", "riverbank": "crickets", "forest": "crickets", "village": "crickets", "ashram": "crickets", "ancient-courtyard": "crickets"}
 AMBIENCE_GAIN = 0.35
 
 # Seconds an action takes when the timeline gives none (mirrors the animator's defaults for the cued ones).
@@ -79,7 +85,9 @@ MAX_CUES = 6        # events (footsteps are counted apart: a walk is a rhythm, n
 MAX_STEPS = 6
 # What feet land on: snow in the giants' lands, grass outdoors, timber in halls, stone everywhere else.
 SURFACE = {"giant-hall": "snow", "jotunheim": "snow", "mountains": "snow", "forest": "grass", "village": "grass",
-           "ashram": "grass", "ancient-courtyard": "stone", "norse-hall": "wood", "home": "wood", "workshop": "wood"}
+           "ashram": "grass", "ancient-courtyard": "stone", "norse-hall": "wood", "home": "wood", "workshop": "wood",
+           "glacier-mouth": "snow", "fjord-shore": "snow", "cedar-grove": "grass", "terraced-fields": "grass",
+           "reed-marsh": "grass", "smoke-hole-lodge": "wood", "walled-harbor": "wood"}
 STRONG_REACTIONS = {"shock", "fear"}
 
 

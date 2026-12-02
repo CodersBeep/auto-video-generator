@@ -92,7 +92,40 @@ def cue(scene, words):
                 added.append(f"{who} speaks from \"{word}\"")
     timeline.sort(key=lambda a: a["t"])
     close_on_feeling(scene, added)
+    show_what_they_see(scene, added)
     return added
+
+
+EYELINE_LAG = 0.6   # the look lands first, then the cut shows what they see
+EYELINE_HOLD = 1.8  # how long the object holds the screen before the camera goes back to who looked
+
+
+def show_what_they_see(scene, added):
+    """An eyeline cut: when someone looks at an object no shot shows (Thor at the empty weapon rack while the camera
+    is on Thor), cut to the object after the look, then back. Once per scene, only into a quiet moment."""
+    camera = scene.get("camera") or []
+    props = {p["id"] for p in scene.get("props", [])}
+    key = scene.get("key", {}).get("t")
+    duration = float(scene.get("duration", 0)) or float("inf")
+    shown = {str(k.get("on", "")).split(".")[0] for k in camera}
+    for action in scene.get("timeline", []):
+        target = str(action.get("target", "")).split(".")[0]
+        if action.get("do") != "look-at" or target not in props or target in shown or len(camera) >= 6:
+            continue
+        t = round(action["t"] + EYELINE_LAG, 2)
+        before = [k for k in camera if k["t"] <= t]
+        if not before or (not before[-1].get("on") and before[-1].get("shot") in ("wide", "establishing")):
+            continue  # a wide shot already shows the room
+        if t > duration - 1.2 or any(abs(k["t"] - t) < 0.5 for k in camera) or (key is not None and abs(key - t) < 1.0):
+            continue
+        camera.append({"t": t, "shot": "medium", "on": action["target"], "ease": "cut"})
+        back = round(t + EYELINE_HOLD, 2)
+        if back < duration - 0.4 and not any(t < k["t"] < back + 0.8 for k in camera):
+            camera.append({**{f: v for f, v in before[-1].items() if f != "t"}, "t": back, "ease": "cut"})
+        camera.sort(key=lambda k: k["t"])
+        scene["camera"] = camera
+        added.append(f"eyeline cut to {action['target']}")
+        return
 
 
 # Feelings worth a close-up: the face is the action.

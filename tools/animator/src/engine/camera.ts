@@ -1,11 +1,14 @@
 import type {SceneSpec} from "../spec/schema";
 import {ease, lerp} from "./ease";
-import {STAGE, propPoint} from "./layout";
+import {type PlacedProp, STAGE, propPoint, topOf} from "./layout";
 import {type ActorState, type SceneState, actorCentre, faceOf} from "./timeline";
 import {CAPTION_ZONE} from "./Captions";
 
 /** How much of the stage's width each shot size shows. */
 const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medium: 820, close: 540, insert: 400};
+
+/** On-screen height (stage px) from which a prop counts as part of a wide shot's picture. */
+const BIG_PROP = 150;
 
 export type Camera = {cx: number; cy: number; zoom: number};
 
@@ -37,8 +40,14 @@ function frameOn(state: SceneState, on: string | undefined, shot: string, angle?
     // No subject named: frame everyone standing, head to feet, as tight as the shot size allows.
     // Someone lying down (knocked back, fallen) spreads out sideways, so they need more room.
     const reach = (a: ActorState) => (90 + 130 * a.pose.lie) * a.scale;
-    const left = Math.min(...standing.map((a) => a.x - reach(a))), right = Math.max(...standing.map((a) => a.x + reach(a)));
-    const top = Math.min(...standing.map(headTop)) - 24, bottom = Math.max(...standing.map(feet)) + 24;
+    // A wide shot shows the scene, not just its people: a big thing in it (the serpent rising beside Hanuman, a
+    // kraken, a chariot) is part of the picture. Small props are left to the closer shots.
+    const big = shot === "wide" ? [...state.props.values()].filter((p) => p.opacity > 0 && p.base - topOf(p) >= BIG_PROP) : [];
+    const half = (p: PlacedProp) => (p.base - topOf(p)) * 0.6;
+    const left = Math.min(...standing.map((a) => a.x - reach(a)), ...big.map((p) => p.x - half(p)));
+    const right = Math.max(...standing.map((a) => a.x + reach(a)), ...big.map((p) => p.x + half(p)));
+    const top = Math.min(...standing.map(headTop), ...big.map(topOf)) - 24;
+    const bottom = Math.max(...standing.map(feet), ...big.map((p) => Math.min(p.base, STAGE.height))) + 24;
     zoom = Math.max(1, Math.min(zoom, STAGE.width / (right - left), STAGE.height / (bottom - top)));
     cx = (left + right) / 2;
     ({zoom, cy} = fitBody(top, bottom, zoom, safe));

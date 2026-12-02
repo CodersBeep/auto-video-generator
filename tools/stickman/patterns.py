@@ -53,7 +53,7 @@ def _who(beat, cast, count):
     people = [n for n in (_id(n, "") for n in named) if n in cast]
     people = list(dict.fromkeys(people))
     if not people and cast:
-        people = [next(iter(cast))]
+        people = [next((n for n, look in cast.items() if "creature" not in look), next(iter(cast)))]
     return people[:count]
 
 

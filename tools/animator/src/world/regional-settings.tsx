@@ -126,15 +126,32 @@ const recipes: Record<string, Recipe> = {
   "glacier-mouth": {
     description: "Entrance to a glacier cave with blue ice walls, hanging icicles, and a snow-covered apron outside the cave.",
     terrain: p => mix(p.bone, p.mist, 0.36),
-    draw: ({p}) => <>
-      <path d="M-400 147 L20 103 251 143 500 85 782 105 1100 133 1680 100 V646 H-400 Z" fill={mix(p.mist, p.deep, 0.44)} />
-      <path d="M320 605 V450 L365 321 493 224 634 203 804 254 894 390 954 605 Z" fill={mix(p.night, p.deep, 0.36)} />
-      <path d="M-400 170 L250 143 500 85 634 203 493 224 365 321 320 605 178 605 258 316 Z
-               M782 105 L1100 133 1680 100 1680 605 954 605 894 390 804 254 634 203 Z"
-        fill={mix(p.mist, p.bone, 0.37)} />
-      <path d="M441 264 l59 115 32 -161 42 58 54 -70 43 154 26 -142 62 25 44 89 14 -66 Z"
-        fill={mix(p.mist, p.bone, 0.66)} />
-    </>,
+    draw: ({p}) => {
+      // Blue glacial ice, faceted; a rounded cave arch with icicles hanging from its rim and a cold glow inside.
+      const ice = mix(p.mist, "#8cc6da", 0.55), shade = mix(ice, p.deep, 0.32), light = mix(ice, "#ffffff", 0.55);
+      const rim = (a: number) => ({x: 640 - 300 * Math.cos(a), y: 605 - 370 * Math.sin(a)});
+      return <>
+        <path d="M-400 190 L40 120 300 150 520 96 760 112 1010 150 1680 112 V646 H-400 Z" fill={ice} />
+        <path d="M-400 190 L40 120 300 150 520 96 760 112 1010 150 1680 112 V150 L1010 186 760 140 520 128 300 180 40 152 -400 220 Z"
+          fill={light} />
+        {[[-180, 230, 40, 605], [90, 210, 190, 605], [1030, 220, 1120, 605], [1290, 200, 1420, 605]].map(([x1, y1, x2, y2], i) =>
+          <path key={i} d={`M${x1} ${y1} L${x2} ${y2} H${x2 - 90} Z`} fill={i % 2 ? shade : light} opacity={0.45} />)}
+        <path d="M300 605 C300 400 430 232 640 228 C850 232 980 400 980 605 Z" fill={shade} />
+        <path d="M340 605 C340 420 455 270 640 266 C825 270 940 420 940 605 Z" fill={mix(p.night, "#1d4660", 0.45)} />
+        <ellipse cx={640} cy={560} rx={210} ry={150} fill={mix(ice, "#ffffff", 0.2)} opacity={0.22} />
+        <ellipse cx={640} cy={585} rx={120} ry={70} fill={light} opacity={0.18} />
+        {Array.from({length: 11}, (_, i) => {
+          // Icicles hang from the crown of the arch only, thin and uneven, so the opening never reads as a mouth.
+          const {x, y} = rim(0.9 + i * (Math.PI - 1.8) / 10 + ((i * 7) % 3 - 1) * 0.03);
+          const long = 12 + (i * 37) % 29 + (i % 4 === 1 ? 22 : 0);
+          const w = 3 + (i * 5) % 3;
+          return <path key={i} d={`M${x - w} ${y + 4} L${x} ${y + 4 + long} L${x + w} ${y + 4} Z`} fill={light} opacity={0.9} />;
+        })}
+        <path d="M290 600 C300 395 430 222 640 218 C850 222 980 395 990 600" stroke={light} strokeWidth={8} fill="none" opacity={0.7} />
+        {[470, 590, 720, 830].map((x, i) => <path key={i} d={`M${x} ${300 + i % 2 * 30} l${i % 2 ? 14 : -12} 60 l${i % 2 ? -8 : 10} 40`}
+          stroke={light} strokeWidth={2} fill="none" opacity={0.25} />)}
+      </>;
+    },
   },
   "sandstone-pass": {
     description: "Narrow, walkable red sandstone canyon with layered cliffs and a winding sandy trail. Use for canyon travel and ambush staging.",
