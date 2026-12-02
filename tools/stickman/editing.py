@@ -1,10 +1,7 @@
 """Cutting: the editor's pass over a staged scene's camera, run last in the director.
 
-Fast story channels cut about every second and a half, and about half their shots have no people in them: the object
-or place the narration talks about. This pass keeps the shots the staging chose for the line's action, adds one or two
-cutaways (an insert on the prop the line names, a shot of the sky or horizon) where nothing happens to the people,
-and fills every long stretch with a cut to a different shot size or subject, so no shot runs long and no cut is a
-jump between two near-identical framings.
+This pass keeps the staging's action shots, adds a prop cutaway when the narration calls attention to the object,
+and looks for a different subject during long holds.
 """
 import math
 import re
@@ -14,13 +11,37 @@ import re
 MAX_SHOT = 3.0     # a shot with nothing new may hold this long before the editor looks for another subject
 MIN_SHOT = 1.4     # no cut sooner than this after the last, except a key the staging placed on the action
 END_GUARD = 0.4    # no cut this close to the end of the scene: the next scene's cut follows
-CUTAWAY = 1.2      # how long a cutaway holds (seconds)
 SLOT_X = {"far-left": 120, "left": 300, "center-left": 470, "center": 640, "center-right": 810, "right": 980,
           "far-right": 1160}
 CLEAR = 330        # an insert this close to a person (stage px) would show them: not a cutaway without people
 GENERIC_IDS = {"thing", "goal", "way", "icon"}
 SYNONYMS = {"coins": {"gold", "coin", "treasure", "money"}, "gem": {"jewel", "jewels", "gems"},
             "chest": {"treasure"}, "money-bag": {"gold", "money", "coins"}, "basket": {"food"}}
+SCENERY = set("door gate wall window throne table pillar tree rock kitchen room arch bridge fence path "
+              "stair stairway mountain cliff floor ceiling pedestal".split())
+PLACE = r"out\s+of|from|to|into|through|towards?|at|in|on|onto|past|across|along|behind|beside|near|under|over"
+DETERMINER = r"the|a|an|this|that|these|those|his|her|their|its|some"
+ACTION = (r"open(?:s|ed|ing)?|clos(?:e[sd]?|ing)|shut(?:s|ting)?|unlock(?:s|ed)?|slam(?:s|med)?|"
+          r"smash(?:es|ed|ing)?|break(?:s|ing)?|broke|shatter(?:s|ed)?|destroy(?:s|ed)?|"
+          r"guard(?:s|ed)?|count(?:s|ed)?|hold(?:s|ing)?|held|lift(?:s|ed)?|rais(?:e[sd]?|ing)|"
+          r"show(?:s|ed)?|display(?:s|ed)?|reveal(?:s|ed)?|pour(?:s|ed|ing)?|"
+          r"giv(?:e[sn]?|ing)|gave|hand(?:s|ed)?|offer(?:s|ed)?|present(?:s|ed)?|"
+          r"eat(?:s|en|ing)?|ate|drink(?:s|ing)?|drank|tak(?:e[sn]?|ing)|took|"
+          r"pick(?:s|ed)?|grab(?:s|bed)?|seiz(?:e[sd]?|ing)|throw(?:s|n|ing)?|threw|"
+          r"drop(?:s|ped)?|push(?:es|ed)?|pull(?:s|ed)?|strik(?:es?|ing)|struck|hits?")
+# Match the end of the lead-in to the noun. Prepositions and clause boundaries stop a verb
+# from borrowing an object from a different phrase ("pours water into the bowl").
+MODIFIER = rf"(?!(?:{PLACE}|{DETERMINER}|and|or|but|then|while|who|which|is|are|was|were)\b)[a-z-]+"
+NOUN_LEAD = rf"\s+(?:(?:{DETERMINER})\s+(?:{MODIFIER}\s+){{0,3}})?"
+LOCATION_LEAD = re.compile(rf"\b(?:{PLACE}){NOUN_LEAD}$")
+ACTION_LEAD = re.compile(rf"\b(?:{ACTION})(?:\s+(?:up|down|open))?{NOUN_LEAD}$")
+TRANSFER_LEAD = re.compile(rf"\b(?:gives?|gave|hands?|handed|offers?|offered)\s+{MODIFIER}\s+"
+                           rf"(?:{DETERMINER})\s+(?:{MODIFIER}\s+){{0,3}}$")
+PASSIVE_ACTION = re.compile(r"\s+(?:is|are|was|were|gets?|got)\s+"
+                            r"(?:opened|closed|shut|unlocked|smashed|broken|shattered|destroyed)\b")
+VISIBLE_STATE = re.compile(r"\s+(?:(?:is|are|was|were)\s+(?:already\s+)?)?"
+                           r"(?:glow(?:s|ed|ing)?|shin(?:es?|ing)|shone|gleam(?:s|ed|ing)?|"
+                           r"spark(?:le[sd]?|ling)|lit|broken|shattered|held|opened|poured|given|eaten|bare|empty)\b")
 MOVED = {"pick-up", "hold-up", "give", "throw", "drop", "put-down", "push", "eat", "drink", "strike"}
 SIZES = ("establishing", "wide", "medium", "close", "insert")
 # What a cut goes to after each shot size: never the same size on the same subject (a jump cut).
@@ -102,7 +123,9 @@ def _shot_for(scene, previous, t, moments, people):
 
 
 def _stem(word):
-    return re.sub(r"(es|s)$", "", word) if len(word) > 3 else word
+    if len(word) > 3 and word.endswith(("ches", "shes", "xes", "sses")):
+        return word[:-2]
+    return word[:-1] if len(word) > 3 and word.endswith("s") else word
 
 
 def _words(text):
@@ -122,37 +145,49 @@ def _clear(scene, prop):
                if not a.get("hidden"))
 
 
-def _object(scene):
-    """(prop, time of the word that names it or None): the prop the line names, else the scene's main prop. Props a
-    person picks up, throws or holds move with them, so they make no cutaway."""
-    narration = _words(scene.get("narration", ""))
+def _named_object(prop, narration, words):
+    """Index of an object mention that can motivate a close shot."""
+    kind = prop["kind"] if prop["kind"] != "icon" else prop.get("icon", "")
+    kind_words = _words(kind)
+    id_words = _words(prop["id"]) if prop["id"] not in GENERIC_IDS else []
+    # Use the noun, so a shared modifier like "golden" cannot match a different prop.
+    names = {_stem(w) for w in kind_words[-1:] + id_words[-1:]} - {"icon", "held", "thing", "left", "right", "center"}
+    names.update(_stem(w) for w in SYNONYMS.get(kind, ()))
+    scenery = {_stem(w) for w in kind_words[-1:] + id_words[-1:]} & SCENERY
+    if scenery:
+        names &= scenery  # "kitchen" alone does not name a kitchen door
+    for index, word in enumerate(words):
+        if _stem(word[0]) not in names:
+            continue
+        before = narration[:word.start()]
+        after = narration[word.end():]
+        if LOCATION_LEAD.search(before):
+            continue
+        if ACTION_LEAD.search(before) or TRANSFER_LEAD.search(before) or PASSIVE_ACTION.match(after):
+            return index
+        if not scenery and VISIBLE_STATE.match(after):
+            return index
+    return None
+
+
+def _object(scene, narration, words):
+    """Choose a named prop that can be shown separately from the people."""
     held = {a.get("holding") for a in scene.get("actors", [])}
     held |= {a.get("target") for a in scene.get("timeline", []) if a.get("do") in MOVED}
     held.discard(None)
-    stems = [_stem(w) for w in narration]
-    found = []
+    named = []
     for prop in scene.get("props", []):
         if prop.get("hidden") or prop["id"] in held or prop.get("on") in held:
             continue
-        names = set(_words(prop["kind"].replace("-", " "))) if prop["kind"] != "icon" else set(_words(prop.get("icon", "")))
-        if prop["id"] not in GENERIC_IDS:
-            names |= set(_words(prop["id"].replace("-", " ")))
-        names |= SYNONYMS.get(prop["kind"], set())
-        names -= {"icon", "held", "thing"}
-        wanted = {_stem(n) for n in names}
-        hits = [i for i, w in enumerate(stems) if w in wanted]
-        found.append((prop, hits[0] if hits else None))
-    if not found:
-        return None
-    # Only what the line names earns a cutaway: a shot of some other prop in the room tells the viewer nothing.
-    named = [f for f in found if f[1] is not None]
+        index = _named_object(prop, narration, words)
+        if index is not None:
+            named.append((prop, index))
     if not named:
         return None
-    # A prop with someone standing at it makes a shot with people in it: prefer the named prop that is clear.
-    clear = [f for f in named if _clear(scene, f[0])]
-    prop, index = (clear or named)[0]
+    # Prefer the named prop that can be framed without someone standing in the shot.
+    prop, index = next((f for f in named if _clear(scene, f[0])), named[0])
     duration = float(scene.get("duration", 5))
-    return prop, 0.25 + (duration - 0.6) * index / max(1, len(narration))
+    return prop, 0.25 + (duration - 0.6) * index / max(1, len(words))
 
 
 def _place_safe(scene):
@@ -185,9 +220,9 @@ def _place(t0, duration, spans, protected, taken):
     def fit(t):
         if t < MIN_SHOT:
             return None
-        length = CUTAWAY
+        length = MIN_SHOT
         for k in protected:
-            if t + MIN_SHOT * 0.9 <= k <= t + CUTAWAY + 0.8:
+            if t + MIN_SHOT * 0.9 <= k <= t + MIN_SHOT + 0.8:
                 length = k - t
             elif t - MIN_SHOT < k < t + MIN_SHOT * 0.9:
                 return None
@@ -206,18 +241,17 @@ def _protected(keys, moments):
                                                          if m[1] != "travel")]
 
 
-def _cutaways(scene, moments, keys):
-    """One or two shots with no people: an insert on the prop the line names (right as it is named), and a shot of
-    the sky, horizon or back wall of the place. Returns [(start, length, key)]."""
+def _cutaways(scene, moments, keys, narration, words):
+    """Return [(start, length, key)] for a cutaway near the relevant prop mention."""
     duration = float(scene.get("duration", 5))
     spans = _blocked(moments)
     ts = [float(k["t"]) for k in _protected(keys, moments)]
     taken, out = [], []
-    found = _object(scene)
+    found = _object(scene, narration, words)
     if found:
         prop, when = found
-        spot = _place(when if when is not None else duration * 0.35, duration, spans, ts, taken)
-        if spot and (when is None or abs(spot[0] - when) <= 1.5):
+        spot = _place(when, duration, spans, ts, taken)
+        if spot and abs(spot[0] - when) <= 1.5:
             t, length = spot
             size = "close" if (prop.get("scale") or 1) >= 1.2 else "insert"
             out.append((t, length, {"t": round(t, 2), "shot": size, "on": prop["id"], "ease": "cut"}))
@@ -251,6 +285,11 @@ def cut(scene):
     people = _people(scene)
     duration = float(scene.get("duration", 5))
     keys = sorted((dict(k) for k in scene.get("camera") or [{"t": 0, "shot": "medium"}]), key=lambda k: float(k["t"]))
+    narration = scene.get("narration", "").lower()
+    words = list(re.finditer(r"[a-z]+", narration))
+    props = {p["id"]: p for p in scene.get("props", [])}
+    keys = [k for k in keys if k.get("shot") != "insert" or k.get("frame") or k.get("on") not in props
+            or props[k["on"]].get("text") or _named_object(props[k["on"]], narration, words) is not None]
     if not keys or float(keys[0]["t"]) > 0:
         keys.insert(0, {"t": 0, "shot": "medium"})
     # The staging's eased drifts become cuts: a slow push over three seconds reads as nothing happening.
@@ -259,7 +298,7 @@ def cut(scene):
     moments = _moments(scene)
     fixed = list(keys)
     keep = _protected(keys, moments)
-    for t, length, key in _cutaways(scene, moments, keys):
+    for t, length, key in _cutaways(scene, moments, keys, narration, words):
         fixed = [k for k in fixed if k is keys[0] or k in keep or not t - MIN_SHOT < float(k["t"]) < t + length + 0.8]
         fixed.append(key)
         back = round(t + length, 2)
@@ -297,15 +336,15 @@ def cut(scene):
     keep_ids = {id(k) for k in keep}
     spaced = [out[0]]
     for key in out[1:]:
-        if float(key["t"]) - float(spaced[-1]["t"]) < MIN_SHOT and id(key) not in keep_ids:
+        if round(float(key["t"]) - float(spaced[-1]["t"]), 2) < MIN_SHOT and id(key) not in keep_ids:
             continue
         spaced.append(key)
     # A cut back to the subject of the shot before last, at another size, is the same twitch: hold instead.
     out = [spaced[0]]
     for key in spaced[1:]:
         if id(key) not in keep_ids and len(out) >= 2 and _subject(key) == _subject(out[-2]) \
-                and float(key["t"]) - float(out[-2]["t"]) < 2 * MIN_SHOT + 0.6 and key.get("on") not in \
-                {p["id"] for p in scene.get("props", [])}:
+                and float(key["t"]) - float(out[-2]["t"]) < 2 * MIN_SHOT + 0.6 and key.get("on") not in props \
+                and out[-1].get("on") not in props:
             continue
         out.append(key)
     out[0].pop("ease", None)

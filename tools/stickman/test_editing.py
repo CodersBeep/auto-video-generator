@@ -85,6 +85,38 @@ class CutawayTests(unittest.TestCase):
                                      {"id": "chest", "kind": "chest", "at": "left"})))
         self.assertTrue(any(k.get("on") == "coins-left" for k in s["camera"]))
 
+    def test_travel_and_background_mentions_keep_the_people_on_camera(self):
+        for narration, prop_id, kind in (
+            ("Servants run from the kitchen", "kitchen-door", "door"),
+            ("He walks through the gate", "gate", "gate"),
+            ("Midas holds up the golden crown", "golden-apple", "icon"),
+            ("She pours water into the stone bowl", "bowl", "bowl"),
+            ("The throne glows behind the king", "throne", "throne"),
+        ):
+            with self.subTest(narration=narration):
+                s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "servant"},
+                                            {"t": 2, "shot": "insert", "on": prop_id}],
+                                      actors=("servant", "guard"), narration=narration,
+                                      props=({"id": prop_id, "kind": kind, "at": "far-left"},)))
+                self.assertEqual(s["camera"][0]["on"], "servant")
+                self.assertFalse(any(peopleless(s, k) for k in s["camera"]))
+                self.assertTrue(all(editing.MIN_SHOT <= length <= editing.MAX_SHOT for length in lengths(s)),
+                                s["camera"])
+
+    def test_opens_the_door_allows_an_insert(self):
+        s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "servant"}],
+                              actors=("servant",), narration="She opens the door",
+                              props=({"id": "kitchen-door", "kind": "door", "at": "far-left"},)))
+        i = next(i for i, key in enumerate(s["camera"]) if key.get("on") == "kitchen-door")
+        self.assertEqual(s["camera"][i]["shot"], "insert")
+        self.assertEqual(s["camera"][i + 1].get("on"), "servant")
+
+    def test_holds_up_the_golden_apple_allows_an_insert(self):
+        s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "midas"}],
+                              actors=("midas",), narration="Midas holds up the golden apple",
+                              props=({"id": "golden-apple", "kind": "icon", "icon": "apple", "at": "far-left"},)))
+        self.assertTrue(any(k.get("on") == "golden-apple" and k["shot"] == "insert" for k in s["camera"]))
+
     def test_a_cutaway_never_covers_the_action_or_a_reaction(self):
         timeline = [{"t": 1.5, "do": "open", "who": "kubera", "target": "chest", "duration": 1.0},
                     {"t": 3.6, "do": "emote", "who": "ganesha", "emotion": "shock"}]
