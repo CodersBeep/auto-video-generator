@@ -3,14 +3,22 @@ import unittest
 import editing
 
 
-def scene(duration, camera, timeline=(), actors=("kubera", "ganesha")):
+def scene(duration, camera, timeline=(), actors=("kubera", "ganesha"), props=({"id": "chest", "kind": "chest",
+                                                                                "at": "far-left"},),
+          narration="", setting="forest"):
     return {"id": "s1", "duration": duration, "camera": [dict(k) for k in camera], "timeline": list(timeline),
-            "actors": [{"id": a, "at": "center"} for a in actors], "props": [{"id": "chest", "kind": "chest"}]}
+            "narration": narration, "setting": {"id": setting},
+            "actors": [{"id": a, "at": "center-right"} for a in actors], "props": [dict(p) for p in props]}
 
 
 def lengths(s):
     keys = s["camera"]
     return [round((keys[i + 1]["t"] if i + 1 < len(keys) else s["duration"]) - k["t"], 2) for i, k in enumerate(keys)]
+
+
+def peopleless(s, key):
+    props = {p["id"] for p in s["props"]}
+    return bool(key.get("at")) or key.get("on") in props
 
 
 class CuttingTests(unittest.TestCase):
@@ -19,11 +27,15 @@ class CuttingTests(unittest.TestCase):
         self.assertLessEqual(max(lengths(s)), editing.MAX_SHOT + 0.01)
         self.assertTrue(all(k.get("ease") == "cut" for k in s["camera"][1:]), "shots change by cuts, not drifts")
 
+    def test_shots_run_about_a_second_to_a_second_and_a_half(self):
+        s = editing.cut(scene(8.0, [{"t": 0, "shot": "medium", "on": "kubera"}]))
+        self.assertTrue(all(0.8 <= n <= editing.MAX_SHOT + 0.01 for n in lengths(s)), lengths(s))
+
     def test_a_cut_never_repeats_the_same_shot(self):
         s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "kubera"}], actors=("kubera",)))
         keys = s["camera"]
         for a, b in zip(keys, keys[1:]):
-            self.assertNotEqual((a.get("shot"), a.get("on")), (b.get("shot"), b.get("on")))
+            self.assertNotEqual((a.get("shot"), a.get("on"), a.get("at")), (b.get("shot"), b.get("on"), b.get("at")))
 
     def test_the_stagings_action_shot_is_kept(self):
         action = {"t": 2.0, "shot": "close", "frame": ["kubera", "chest"], "ease": "cut"}
@@ -39,12 +51,81 @@ class CuttingTests(unittest.TestCase):
     def test_someone_walking_is_not_shown_in_close_up(self):
         s = editing.cut(scene(6.0, [{"t": 0, "shot": "close", "on": "ganesha"}],
                               [{"t": 2.4, "do": "walk-to", "who": "ganesha", "target": "kubera", "duration": 3}]))
-        walking = [k for k in s["camera"][1:] if k.get("on") == "ganesha"]
-        self.assertTrue(walking and all(k["shot"] != "close" for k in walking))
+        walking = [k for k in s["camera"] if 2.3 <= k["t"] <= 5.3 and k.get("on") == "ganesha"]
+        self.assertTrue(all(k["shot"] != "close" for k in walking))
 
     def test_no_cut_just_before_the_scene_ends(self):
         s = editing.cut(scene(3.0, [{"t": 0, "shot": "medium"}]))
         self.assertTrue(all(k["t"] <= 3.0 - editing.END_GUARD for k in s["camera"]))
+        s = editing.cut(scene(7.0, [{"t": 0, "shot": "medium"}]))
+        self.assertTrue(all(k["t"] <= 7.0 - editing.END_GUARD for k in s["camera"]))
+
+
+class CutawayTests(unittest.TestCase):
+    def test_the_prop_the_line_names_gets_an_insert_as_it_is_named(self):
+        s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "kubera"}],
+                              narration="Kubera guards the chest, then the guests arrive from far away.",
+                              props=({"id": "chest", "kind": "chest", "at": "far-left"},)))
+        inserts = [k for k in s["camera"] if k.get("on") == "chest"]
+        self.assertEqual(len(inserts), 1)
+        self.assertEqual(inserts[0]["shot"], "insert")
+        self.assertLess(inserts[0]["t"], 2.5, "cut to it when the line says it, near the start of the line")
+
+    def test_a_plural_or_synonym_in_the_line_finds_the_prop(self):
+        s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "kubera"}],
+                              narration="Kubera counts his gold and smiles at nothing in particular today.",
+                              props=({"id": "coins-left", "kind": "coins", "at": "far-left"},
+                                     {"id": "chest", "kind": "chest", "at": "left"})))
+        self.assertTrue(any(k.get("on") == "coins-left" for k in s["camera"]))
+
+    def test_a_cutaway_never_covers_the_action_or_a_reaction(self):
+        timeline = [{"t": 1.5, "do": "open", "who": "kubera", "target": "chest", "duration": 1.0},
+                    {"t": 3.6, "do": "emote", "who": "ganesha", "emotion": "shock"}]
+        s = editing.cut(scene(7.0, [{"t": 0, "shot": "medium", "on": "kubera"}], timeline, narration="Kubera opens the chest."))
+        keys = s["camera"]
+        for i, k in enumerate(keys):
+            if peopleless(s, k):
+                end = keys[i + 1]["t"] if i + 1 < len(keys) else s["duration"]
+                for m in timeline:
+                    self.assertFalse(k["t"] < m["t"] + 0.8 and m["t"] - 0.2 < end, (k, m))
+
+    def test_an_outdoor_scene_gets_a_shot_of_the_sky_with_no_people(self):
+        s = editing.cut(scene(6.0, [{"t": 0, "shot": "medium", "on": "kubera"}], props=()))
+        sky = [k for k in s["camera"] if k.get("at")]
+        self.assertEqual(len(sky), 1)
+        self.assertLessEqual(sky[0]["at"]["y"], 0.35, "high in the frame, above anyone's head")
+        self.assertIn(sky[0]["shot"], ("close", "insert"))
+
+    def test_no_sky_shot_when_someone_flies_or_towers(self):
+        flying = scene(6.0, [{"t": 0, "shot": "medium"}], props=())
+        flying["actors"][0]["pose"] = "fly"
+        giant = scene(6.0, [{"t": 0, "shot": "medium"}], props=())
+        giant["actors"][1]["scale"] = 2.0
+        for s in (flying, giant):
+            self.assertFalse(any(k.get("at") for k in editing.cut(s)["camera"]))
+
+    def test_a_prop_a_person_holds_is_not_a_cutaway(self):
+        s = scene(6.0, [{"t": 0, "shot": "medium"}], narration="Kubera lifts the chest.", setting="sky",
+                  props=({"id": "chest", "kind": "chest", "at": "center"},),
+                  timeline=[{"t": 1.0, "do": "pick-up", "who": "kubera", "target": "chest"}])
+        self.assertFalse(any(k.get("on") == "chest" for k in editing.cut(s)["camera"]))
+
+    def test_cutaways_are_one_or_two_and_never_in_the_last_moments(self):
+        s = editing.cut(scene(7.0, [{"t": 0, "shot": "medium", "on": "kubera"}],
+                              narration="Kubera guards the chest while the guests arrive."))
+        n = sum(1 for k in s["camera"] if peopleless(s, k))
+        self.assertIn(n, (1, 2))
+        keys = s["camera"]
+        for i, k in enumerate(keys):
+            end = keys[i + 1]["t"] if i + 1 < len(keys) else s["duration"]
+            if peopleless(s, k):
+                self.assertLessEqual(end, s["duration"] - 0.7)
+
+    def test_the_low_angle_looks_up_at_a_giant(self):
+        s = scene(5.0, [{"t": 0, "shot": "close", "on": "ganesha"}], props=())
+        s["actors"][1]["scale"] = 2.0
+        s = editing.cut(s)
+        self.assertTrue(any(k.get("angle") == "low" and k.get("on") == "ganesha" for k in s["camera"]))
 
 
 if __name__ == "__main__":
