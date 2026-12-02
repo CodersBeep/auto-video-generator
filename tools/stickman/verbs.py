@@ -120,12 +120,14 @@ def _lead(scene, narration, hint):
 
 
 def _named(narration, cid):
-    """Where the line names this cast member as a person (not "Athena's shield"), or -1."""
+    """Where the line names this cast member as a person, or -1. A possessive counts when it is the person's own
+    presence or act ("Eurydice's footsteps", "Eurydice's return"), not when it owns an object ("Athena's shield")."""
+    import extras
     words = [cid.replace("-", " ")] + [w for w in cid.split("-") if len(w) > 3 and w not in GENERIC]
     for word in words:
-        m = re.search(rf"\b{re.escape(word)}\b(?!'s|’s)", narration or "", re.I)
-        if m:
-            return m.start()
+        for m in re.finditer(rf"\b{re.escape(word)}\b(?:['’]s\s+(\w+))?", narration or "", re.I):
+            if not m.group(1) or not extras.owned_thing(m.group(1)):
+                return m.start()
     return -1
 
 
