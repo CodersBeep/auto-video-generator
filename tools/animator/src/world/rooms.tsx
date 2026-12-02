@@ -1,8 +1,9 @@
 import React from "react";
 import {random} from "remotion";
 import {Clouds, Layer, type SettingProps, Sky} from "./kit";
-import {Foreground, Glints, Glow, LightPool, LightShaft, Reflect, TiledFloor, Valance, Vignette, daylight, flicker} from "./lighting";
+import {Glints, Glow, LightPool, LightShaft, Reflect, TiledFloor, Valance, Vignette, daylight, flicker} from "./lighting";
 import {type Palette, mix} from "./palette";
+import {Brazier, Dust, FIRE_GLOW, NearDressing, Pillar, WallCarving, Window, WindowShaft} from "./rich-room";
 
 /**
  * Rooms: the parts of a building a story moves through (throne room, feast hall, treasury, kitchen, bedchamber,
@@ -165,11 +166,21 @@ export const Banner = ({x, top, len, colour, trim, t, i = 0}: {x: number; top: n
   );
 };
 
-/** The interior frame every indoor room shares: wall, skirting, floor and its boards, in the place's style. */
-function Interior({p, time, cam, s, children, back, onFloor, floor, front, overlay}: SettingProps & {s: Style;
-  back: React.ReactNode; onFloor?: React.ReactNode; /** Replaces the plain floor. */ floor?: React.ReactNode;
+/**
+ * The interior frame every indoor room shares: wall, skirting, floor and its boards, in the place's style.
+ * With `lit` the frame also gives the richer look: it dims the wall (so the room's `lights` read as light and not
+ * as paint), shades the wall toward its sides, tiles the floor and puts a vignette over the picture. The room then
+ * only supplies what is bright: `lights` (drawn over the dimmed wall: windows, glows, shafts, flames), `onFloor`
+ * (light pools, reflections, pillars) and `front` (the blurred near layer, see rich-room.NearDressing).
+ */
+export function Interior({p, time, cam, s, children, back, onFloor, floor, front, overlay, lit, lights, dim = "#b3896a",
+  floorDim = "#b08a6c", vig = 0.55}: SettingProps & {s: Style; back: React.ReactNode; onFloor?: React.ReactNode;
+  /** Replaces the plain floor. */ floor?: React.ReactNode;
   /** Near layers drawn after the people (see lighting.Foreground). */ front?: React.ReactNode;
-  /** Screen-space effects on top of everything (vignette). */ overlay?: React.ReactNode}) {
+  /** Screen-space effects on top of everything (vignette). */ overlay?: React.ReactNode;
+  lit?: boolean; /** Bright things drawn over the dimmed wall (only with `lit`). */ lights?: React.ReactNode;
+  /** Multiply colours for the wall and the floor: warm for day, cool for night. */ dim?: string; floorDim?: string;
+  vig?: number}) {
   const [top, horizon] = p.sky[time] ?? p.sky.day;
   return (
     <>
@@ -191,130 +202,73 @@ function Interior({p, time, cam, s, children, back, onFloor, floor, front, overl
         <rect x={-400} y={0} width={2080} height={26} fill={s.trim} />
         <rect x={-400} y={560} width={2080} height={14} fill={s.shade} />
         {back}
+        {lit && <>
+          {/* The wall fades into shadow toward the sides so the centre stays the brightest. */}
+          <defs>
+            <linearGradient id="rm-wallshade" x1="0" x2="1">
+              <stop offset="0" stopColor="#1a0c05" stopOpacity={0.5} />
+              <stop offset="0.28" stopColor="#1a0c05" stopOpacity={0} />
+              <stop offset="0.72" stopColor="#1a0c05" stopOpacity={0} />
+              <stop offset="1" stopColor="#1a0c05" stopOpacity={0.5} />
+            </linearGradient>
+          </defs>
+          <rect x={0} y={-300} width={1280} height={900} fill="url(#rm-wallshade)" />
+          {/* Dim the whole wall first, so the lights added next read as light and not as paint. */}
+          <rect x={-400} y={-300} width={2080} height={900} fill={dim} style={{mixBlendMode: "multiply"}} />
+          {lights}
+        </>}
       </Layer>
       <Layer cam={cam} depth={1}>
-        {floor ?? <>
-          <rect x={-400} y={574} width={2080} height={700} fill={s.floor} />
-          {Array.from({length: 18}, (_, i) => (
-            <path key={i} stroke={s.floorLines} strokeWidth={2} opacity={0.35} d={`M${-300 + i * 110} 576 L${-560 + i * 150} 760`} />
-          ))}
-        </>}
+        {floor ?? (lit
+          ? <>
+              <TiledFloor id="rm-floor" y={574} base={s.floor} alt={mix(s.floor, s.floorLines, 0.2)} grout={s.floorLines} />
+              <rect x={-400} y={574} width={2080} height={700} fill={floorDim} style={{mixBlendMode: "multiply"}} />
+            </>
+          : <>
+              <rect x={-400} y={574} width={2080} height={700} fill={s.floor} />
+              {Array.from({length: 18}, (_, i) => (
+                <path key={i} stroke={s.floorLines} strokeWidth={2} opacity={0.35} d={`M${-300 + i * 110} 576 L${-560 + i * 150} 760`} />
+              ))}
+            </>)}
         {onFloor}
         {children}
       </Layer>
       {front}
-      {overlay}
+      {overlay ?? (lit && <Vignette id="rm-vig" strength={vig} />)}
     </>
   );
 }
 
-/** Outdoor rooms (garden, gate) stand under the sky, with the style in their walls. */
-function Outdoor({p, time, t, cam, s, children, far, back, ground}: SettingProps & {s: Style; far?: React.ReactNode;
-  back: React.ReactNode; ground: string}) {
+/**
+ * Outdoor rooms (garden, gate) stand under the sky, with the style in their walls. With `lit` they get the richer
+ * look: the room's `lights` (sun shaft, glows) over its wall, a dimmed ground for the sun's pool to read on, a
+ * `front` near layer and a light vignette.
+ */
+function Outdoor({p, time, t, cam, s, children, far, back, ground, lit, lights, front, vig = 0.4}: SettingProps & {s: Style;
+  far?: React.ReactNode; back: React.ReactNode; ground: string; lit?: boolean; lights?: React.ReactNode;
+  front?: React.ReactNode; vig?: number}) {
   return (
     <>
       <Layer cam={cam} depth={0}><Sky p={p} time={time} t={t} id="room-out" sunX={1080} /><Clouds p={p} t={t} /></Layer>
       {far && <Layer cam={cam} depth={0.25}>{far}</Layer>}
-      <Layer cam={cam} depth={0.5}>{back}</Layer>
+      <Layer cam={cam} depth={0.5}>{back}{lit && lights}</Layer>
       <Layer cam={cam} depth={1}>
         <rect x={-400} y={574} width={2080} height={700} fill={ground} />
         <rect x={-400} y={574} width={2080} height={8} fill={mix(ground, p.shadow, 0.2)} />
+        {lit && <rect x={-400} y={574} width={2080} height={700} fill="#cfc2a8" style={{mixBlendMode: "multiply"}} />}
         {children}
       </Layer>
+      {front}
+      {lit && <Vignette id="rm-out-vig" colour="#1d2616" strength={vig} />}
     </>
   );
 }
 
 type RoomProps = SettingProps & {s: Style; empty?: boolean};
 
+const NIGHT_DIM = "#8f8aa8", NIGHT_FLOOR = "#8c88a2";
+
 // --- The rooms -------------------------------------------------------------------------------------------------
-
-/** A carved pillar standing on the floor line: plinth, fluted shaft with gold bands, lotus capital, rim light. */
-function Pillar({id, x, s, lit}: {id: string; x: number; s: Style; lit: 1 | -1}) {
-  const stone = mix(s.wall, "#f3dcb0", 0.14);
-  return (
-    <g>
-      <defs>
-        <linearGradient id={`${id}-sh`} x1="0" x2="1">
-          <stop offset="0" stopColor={lit > 0 ? mix(stone, "#ffffff", 0.2) : mix(stone, "#2a1608", 0.45)} />
-          <stop offset="0.45" stopColor={stone} />
-          <stop offset="1" stopColor={lit > 0 ? mix(stone, "#2a1608", 0.45) : mix(stone, "#ffffff", 0.2)} />
-        </linearGradient>
-      </defs>
-      <rect x={x - 34} y={90} width={68} height={460} fill={`url(#${id}-sh)`} />
-      {[-18, 0, 18].map((o) => <rect key={o} x={x + o - 1} y={96} width={2.5} height={448} fill={s.shade} opacity={0.35} />)}
-      {Array.from({length: 7}, (_, i) => (
-        <path key={i} d={`M${x} ${220 + i * 44} l10 11 l-10 11 l-10 -11 Z`} fill={s.metal} opacity={0.55} />
-      ))}
-      {[104, 486].map((y) => <rect key={y} x={x - 38} y={y} width={76} height={12} fill={s.metal} />)}
-      {/* Lotus capital flaring up to a square slab. */}
-      <path d={`M${x - 34} 92 Q${x - 54} 78 ${x - 66} 44 L${x + 66} 44 Q${x + 54} 78 ${x + 34} 92 Z`} fill={s.trim} />
-      {[-40, -20, 0, 20, 40].map((o) => <path key={o} d={`M${x + o} 90 Q${x + o * 1.5} 70 ${x + o * 1.6} 50`}
-        stroke={s.metal} strokeWidth={3} fill="none" opacity={0.7} />)}
-      <rect x={x - 76} y={22} width={152} height={26} fill={mix(s.trim, "#000000", 0.12)} />
-      <rect x={x - 76} y={22} width={152} height={5} fill={s.metal} />
-      <rect x={x - 54} y={548} width={108} height={26} fill={s.trim} />
-      <rect x={x - 46} y={536} width={92} height={14} fill={mix(s.trim, "#ffffff", 0.15)} />
-      {/* Warm light catching the edge that faces the lamps. */}
-      <rect x={lit > 0 ? x - 34 : x + 31} y={92} width={3.5} height={450} fill="#ffe2ae" opacity={0.75} />
-    </g>
-  );
-}
-
-/** Carved blind niches in a row along the lower wall, and a gold frieze under the ceiling. */
-function WallCarving({s, skip}: {s: Style; skip: [number, number]}) {
-  return (
-    <>
-      {Array.from({length: 22}, (_, i) => {
-        const x = -300 + i * 110;
-        if (x > skip[0] && x < skip[1]) return null;
-        return (
-          <g key={i}>
-            <path d={arch(s.arch, x, 390, 548, 74)} fill={mix(s.wall, s.shade, 0.55)} />
-            <path d={arch(s.arch, x, 404, 548, 50)} fill={mix(s.shade, "#000000", 0.2)} opacity={0.55} />
-            <path d={arch(s.arch, x, 390, 548, 74)} fill="none" stroke={s.metal} strokeWidth={2} opacity={0.5} />
-          </g>
-        );
-      })}
-      <rect x={-400} y={360} width={2080} height={8} fill={s.metal} opacity={0.75} />
-      {Array.from({length: 40}, (_, i) => (
-        <path key={i} d={`M${-380 + i * 60} 42 l12 12 l-12 12 l-12 -12 Z`} fill={s.metal} opacity={0.7} />
-      ))}
-      <rect x={-400} y={74} width={2080} height={5} fill={s.metal} opacity={0.8} />
-    </>
-  );
-}
-
-/** A tall arched window with a lattice, full of daylight, with a haze of light around it. */
-function Window({id, x, s, time}: {id: string; x: number; s: Style; time: string}) {
-  const day = daylight(time);
-  return (
-    <g>
-      <Glow id={`${id}-halo`} x={x} y={280} r={230} colour={day.window} opacity={0.4 * day.window_strength} />
-      <path d={arch(s.arch, x, 128, 470, 150)} fill={s.trim} />
-      <path d={arch(s.arch, x, 144, 470, 118)} fill={mix(day.window, s.wall, 0.12)} />
-      <path d={arch(s.arch, x, 144, 470, 118)} fill="none" stroke={s.trim} strokeWidth={5} />
-      {[-30, 0, 30].map((o) => <rect key={o} x={x + o - 1.5} y={150} width={3} height={320} fill={s.trim} opacity={0.8} />)}
-      {[210, 270, 330, 390].map((y) => <rect key={y} x={x - 59} y={y} width={118} height={3} fill={s.trim} opacity={0.8} />)}
-    </g>
-  );
-}
-
-/** Dust motes drifting in a patch of light. */
-function Dust({t, x0, x1, y0, y1, n, seed}: {t: number; x0: number; x1: number; y0: number; y1: number; n: number;
-  seed: string}) {
-  return (
-    <g style={{mixBlendMode: "screen"}}>
-      {Array.from({length: n}, (_, i) => {
-        const r = (k: string) => random(`th-dust-${seed}-${i}-${k}`);
-        const x = x0 + ((r("x") * (x1 - x0) + t * (3 + 4 * r("v"))) % (x1 - x0));
-        const y = y0 + ((r("y") * (y1 - y0) + t * (2 + 3 * r("u"))) % (y1 - y0)) + 6 * Math.sin(t * 0.7 + i);
-        return <circle key={i} cx={x} cy={y} r={1.4 + 1.4 * r("s")} fill="#fff2cc"
-          opacity={0.35 + 0.35 * Math.sin(t * 1.2 + i * 1.9) ** 2} />;
-      })}
-    </g>
-  );
-}
 
 function Throne(props: RoomProps) {
   const {s, t, p, time, cam} = props;
@@ -323,7 +277,7 @@ function Throne(props: RoomProps) {
   const gate = s.arch === "rough" ? "rough" : s.arch === "timber" ? "square" : s.arch;
   const fl = (i: number) => flicker(t, i);
   return (
-    <Interior {...props} back={<>
+    <Interior {...props} lit back={<>
       <WallCarving s={s} skip={[380, 900]} />
       <Opening s={s} x={640} top={110} bottom={470} w={240} fill={mix(s.cloth, "#000000", 0.25)} />
       {/* A drape behind the seat, falling in folds, each with a lit edge. */}
@@ -348,36 +302,20 @@ function Throne(props: RoomProps) {
       <Lamp x={850} y={300} s={s} t={t} i={1} />
       {/* Hanging cloth across the top. */}
       <Valance x0={-80} x1={1360} top={80} drop={34} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
-      {/* The wall fades into shadow toward the sides so the centre stays the brightest. */}
-      <defs>
-        <linearGradient id="th-wallshade" x1="0" x2="1">
-          <stop offset="0" stopColor="#1a0c05" stopOpacity={0.5} />
-          <stop offset="0.28" stopColor="#1a0c05" stopOpacity={0} />
-          <stop offset="0.72" stopColor="#1a0c05" stopOpacity={0} />
-          <stop offset="1" stopColor="#1a0c05" stopOpacity={0.5} />
-        </linearGradient>
-      </defs>
-      <rect x={0} y={-300} width={1280} height={900} fill="url(#th-wallshade)" />
-      {/* Dim the whole wall first, so the lights added next read as light and not as paint. */}
-      <rect x={-400} y={-300} width={2080} height={900} fill="#b3896a" style={{mixBlendMode: "multiply"}} />
-      <Window id="th-w1" x={140} s={s} time={time} />
-      <Window id="th-w2" x={1140} s={s} time={time} />
-      <LightShaft id="th-s1" x1={90} x2={190} y1={150} x3={170} x4={440} y2={560} colour={day.window}
-        opacity={0.2 * day.window_strength} />
-      <LightShaft id="th-s2" x1={1090} x2={1190} y1={150} x3={840} x4={1110} y2={560} colour={day.window}
-        opacity={0.2 * day.window_strength} />
-      {/* Lamp glow, and a warm wash high on the wall behind the seat (kept off the faces). */}
-      <Glow id="th-g0" x={640} y={170} r={330} colour={lampLight} opacity={0.2} />
-      <Glow id="th-g1" x={430} y={296} r={170 * fl(0)} colour={lampLight} opacity={0.55} />
-      <Glow id="th-g2" x={850} y={296} r={170 * fl(1)} colour={lampLight} opacity={0.55} />
-      <Glints t={t} spots={[[478, 262, 9], [802, 270, 8], [640, 214, 10], [566, 404, 6], [430, 294, 7], [850, 294, 7],
-        [345, 134, 6], [935, 134, 6]]} />
-      <Dust t={t} x0={60} x1={330} y0={170} y1={520} n={7} seed="a" />
-      <Dust t={t} x0={950} x1={1220} y0={170} y1={520} n={7} seed="b" />
     </>}
-      floor={<>
-        <TiledFloor id="th-floor" y={574} base={s.floor} alt={mix(s.floor, s.floorLines, 0.2)} grout={s.floorLines} />
-        <rect x={-400} y={574} width={2080} height={700} fill="#b08a6c" style={{mixBlendMode: "multiply"}} />
+      lights={<>
+        <Window id="th-w1" x={140} s={s} time={time} />
+        <Window id="th-w2" x={1140} s={s} time={time} />
+        <WindowShaft id="th-s1" x={140} dir={1} colour={day.window} opacity={0.2 * day.window_strength} />
+        <WindowShaft id="th-s2" x={1140} dir={-1} colour={day.window} opacity={0.2 * day.window_strength} />
+        {/* Lamp glow, and a warm wash high on the wall behind the seat (kept off the faces). */}
+        <Glow id="th-g0" x={640} y={170} r={330} colour={lampLight} opacity={0.2} />
+        <Glow id="th-g1" x={430} y={296} r={170 * fl(0)} colour={lampLight} opacity={0.55} />
+        <Glow id="th-g2" x={850} y={296} r={170 * fl(1)} colour={lampLight} opacity={0.55} />
+        <Glints t={t} spots={[[478, 262, 9], [802, 270, 8], [640, 214, 10], [566, 404, 6], [430, 294, 7], [850, 294, 7],
+          [345, 134, 6], [935, 134, 6]]} />
+        <Dust t={t} x0={60} x1={330} y0={170} y1={520} n={7} seed="a" />
+        <Dust t={t} x0={950} x1={1220} y0={170} y1={520} n={7} seed="b" />
       </>}
       onFloor={<>
         {/* Reflections first, so the carpet and light fall over them. */}
@@ -398,37 +336,19 @@ function Throne(props: RoomProps) {
         <Pillar id="th-p-r" x={1030} s={s} lit={1} />
         <Glints t={t} seed={3} spots={[[250, 110, 8], [250, 492, 7], [1030, 110, 8], [1030, 492, 7]]} />
       </>}
-      front={<Foreground id="th-fg" cam={cam}>{({at}) => <>
-        {/* Left: the edge of a nearer pillar. Right: a hanging drape. Bottom left: a brazier. */}
-        <g transform={at(0, 360)}>
-          <rect x={-60} y={-700} width={84} height={1400} fill={mix(s.trim, "#2a1608", 0.45)} />
-          <rect x={-60} y={-700} width={10} height={1400} fill={s.metal} opacity={0.35} />
-          {[-150, 120].map((y) => <rect key={y} x={-66} y={y} width={96} height={16} fill={s.metal} />)}
-        </g>
-        <g transform={at(1290, -10)}>
-          <path fill={mix(s.cloth, "#2a1608", 0.2)} d={`M-70 -200 L40 -200 L${44 + 6 * Math.sin(t * 1.1)} 200
-            Q${-20 + 6 * Math.sin(t * 1.1)} 235 -70 190 Z`} />
-          <path d={`M-70 -200 L${-66 + 3 * Math.sin(t * 1.1)} 290 M-30 -200 L${-26 + 4 * Math.sin(t * 1.1)} 310`}
-            stroke="#000" strokeWidth={9} opacity={0.25} />
-          <rect x={-74} y={-200} width={114} height={14} fill={s.metal} />
-        </g>
-        <g transform={at(70, 720)}>
-          <path d="M-50 -130 L50 -130 L26 -96 L18 0 L-18 0 L-26 -96 Z" fill={s.metal} />
-          <rect x={-46} y={-140} width={92} height={14} rx={4} fill={mix(s.metal, "#ffffff", 0.2)} />
-          <Flame x={0} y={-140} size={1.1} t={t} kind={s.fire} />
-          <Glow id="th-fgglow" x={0} y={-190} r={220} colour={lampLight} opacity={0.5 * fl(3)} />
-        </g>
-      </>}</Foreground>}
-      overlay={<Vignette id="th-vig" strength={0.55} />} />
+      front={<NearDressing id="th-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-l", "drape-r", "brazier-l"]} />} />
   );
 }
 
 function FeastHall(props: RoomProps) {
-  const {s, t, p, empty} = props;
+  const {s, t, p, empty, time} = props;
+  const day = daylight(time), lamp = day.lamp;
+  const fl = (i: number) => flicker(t, i);
   const food = [p.cloth.orange, p.cloth.green, p.cloth.red, p.honey, p.clay];
+  const night = time === "night";
   return (
-    <Interior {...props} back={<>
-      {[200, 640, 1080].map((x) => <Opening key={x} s={s} x={x} top={90} bottom={360} w={170} fill="url(#room-sky)" />)}
+    <Interior {...props} lit dim={night ? NIGHT_DIM : "#b3896a"} floorDim={night ? NIGHT_FLOOR : "#b08a6c"} back={<>
+      <WallCarving s={s} skip={[0, 0]} niches={false} />
       <Lamp x={420} y={230} s={s} t={t} />
       <Lamp x={860} y={230} s={s} t={t} i={1} />
       {/* The long table along the back wall, laid for a feast or bare. */}
@@ -450,12 +370,35 @@ function FeastHall(props: RoomProps) {
         );
       })}
       <rect x={40} y={520} width={1200} height={16} rx={4} fill={s.trim} />
-    </>} />
+      <Valance x0={-80} x1={1360} top={80} drop={26} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
+    </>}
+      lights={<>
+        {[200, 640, 1080].map((x, i) => <Window key={x} id={`fh-w${i}`} x={x} s={s} time={time} w={170} top={140} bottom={384}
+          fill="url(#room-sky)" />)}
+        <WindowShaft id="fh-s1" x={200} dir={1} colour={day.window} opacity={0.2 * day.window_strength} y1={170} />
+        <WindowShaft id="fh-s2" x={1080} dir={-1} colour={day.window} opacity={0.2 * day.window_strength} y1={170} />
+        {/* The lamps, and the long glow the table gives back to the wall. */}
+        <Glow id="fh-g1" x={420} y={226} r={190 * fl(0)} colour={lamp} opacity={0.55} />
+        <Glow id="fh-g2" x={860} y={226} r={190 * fl(1)} colour={lamp} opacity={0.55} />
+        <Glow id="fh-gt" x={640} y={436} r={620} squash={0.2} colour={lamp} opacity={empty ? 0.2 : 0.42} />
+        <Glints t={t} spots={Array.from({length: 9}, (_, i) => [118 + i * 128, 441, 8] as [number, number, number])} />
+        <Glints t={t} seed={2} spots={[[420, 224, 8], [860, 224, 8], [345, 520, 5], [1100, 520, 5]]} />
+        <Dust t={t} x0={90} x1={420} y0={180} y1={430} n={6} seed="fa" />
+        <Dust t={t} x0={860} x1={1190} y0={180} y1={430} n={6} seed="fb" />
+      </>}
+      onFloor={<>
+        <LightPool id="fh-p1" x={420} y={630} rx={260} colour={lamp} opacity={0.6 * fl(0)} />
+        <LightPool id="fh-p2" x={860} y={630} rx={260} colour={lamp} opacity={0.6 * fl(1)} />
+        <LightPool id="fh-p3" x={400} y={680} rx={280} ry={60} colour={day.window} opacity={0.55 * day.window_strength} />
+        <LightPool id="fh-p4" x={900} y={680} rx={280} ry={60} colour={day.window} opacity={0.55 * day.window_strength} />
+        <Glints t={t} seed={5} spots={[[330, 612, 6], [960, 640, 6], [640, 700, 7]]} />
+      </>}
+      front={<NearDressing id="fh-fg" cam={props.cam} s={s} t={t} time={time} items={["drape-l", "pillar-r", "brazier-l"]} />} />
   );
 }
 
 function Treasury(props: RoomProps) {
-  const {s, t, p, empty} = props;
+  const {s, t, p, empty, time} = props;
   // Treasure is gold in every style; the style's metal (bronze for Greek halls) is for doors and fittings.
   const gold = p.cloth.gold, glint = mix(gold, "#ffffff", 0.6);
   const heap = (x: number, y: number, w: number, k: string) => (
@@ -466,22 +409,17 @@ function Treasury(props: RoomProps) {
     </g>
   );
   const shelves = [200, 320, 440];
+  const pulse = 1 + 0.06 * Math.sin(t * 2);
   return (
-    <Interior {...props} back={<>
+    <Interior {...props} lit dim="#c0997a" back={<>
+      <WallCarving s={s} skip={[0, 0]} niches={false} />
       {/* The vault door in the middle, standing open on a deeper room: gold glowing inside, or nothing. */}
       <Opening s={s} x={640} top={140} bottom={560} w={260} fill={mix(s.shade, "#000000", 0.22)} />
       {/* The vault's own back wall and shelves, deeper in, so the doorway reads as a room and not a hole. */}
       <path d={arch(s.arch, 640, 190, 470, 190)} fill={mix(s.shade, "#000000", 0.42)} />
       {[300, 380].map((y) => <rect key={y} x={555} y={y} width={170} height={8} fill={mix(s.trim, "#000000", 0.3)} />)}
       <path d="M510 560 L770 560 L725 470 L555 470 Z" fill={mix(s.floor, s.shade, 0.55)} />
-      {!empty
-        ? <>
-            <ellipse cx={640} cy={430} rx={150} ry={120} fill={gold} opacity={0.22 + 0.06 * Math.sin(t * 2)} />
-            {[575, 625, 675].map((x) => heap(x, 300, 46, `s3${x}`))}
-            {[580, 640, 700].map((x) => heap(x, 380, 46, `s4${x}`))}
-            {heap(590, 560, 170, "v1")}{heap(700, 560, 140, "v2")}{heap(645, 520, 100, "v3")}
-          </>
-        : <ellipse cx={640} cy={540} rx={90} ry={6} fill="#000000" opacity={0.18} />}
+      {empty && <ellipse cx={640} cy={540} rx={90} ry={6} fill="#000000" opacity={0.18} />}
       {/* Door leaves swung back against the wall. */}
       {[-1, 1].map((side) => (
         <g key={side}>
@@ -519,49 +457,62 @@ function Treasury(props: RoomProps) {
           M${x + (i ? -24 : 24)} ${y} Q${x + (i ? -20 : 20)} ${y + 20} ${x} ${y + 24} M${x + (i ? -48 : 48)} ${y}
           Q${x + (i ? -40 : 40)} ${y + 40} ${x} ${y + 48}`} stroke={p.bone} strokeWidth={1.5} fill="none" opacity={0.5} />
       ))}
-      {!empty && Array.from({length: 6}, (_, i) => {
-        const tw = Math.max(0, Math.sin(t * 2.2 + i * 1.7));
-        const x = [120, 300, 980, 1150, 560, 720][i], y = [190, 430, 310, 190, 500, 520][i];
-        return <path key={i} d={`M${x} ${y - 10 * tw} L${x + 3} ${y} L${x} ${y + 10 * tw} L${x - 3} ${y} Z M${x - 10 * tw} ${y}
-          L${x} ${y - 3} L${x + 10 * tw} ${y} L${x} ${y + 3} Z`} fill="#ffffff" opacity={0.9 * tw} />;
-      })}
-    </>} onFloor={!empty ? <>
-      {[[330, 600, 120], [960, 604, 140], [1210, 700, 160]].map(([x, y, w], i) => (
-        <g key={`h${i}`}>
-          <path d={`M${x - w / 2} ${y} Q${x} ${y - w * 0.5} ${x + w / 2} ${y} Z`} fill={gold} />
-          {[0, 1, 2].map((k) => <ellipse key={k} cx={x - w / 3 + k * w / 3} cy={y + 4} rx={10} ry={4} fill={gold}
-            stroke={mix(gold, "#000000", 0.3)} strokeWidth={1} />)}
-        </g>
-      ))}
-      {[[150, 640], [1130, 650]].map(([x, y], i) => (
-        <g key={i}>
-          <rect x={x - 60} y={y - 60} width={120} height={64} rx={6} fill={mix(s.trim, p.clay, 0.3)} />
-          <path d={`M${x - 60} ${y - 60} Q${x} ${y - 100} ${x + 60} ${y - 60} Z`} fill={mix(s.trim, p.clay, 0.15)} />
-          <rect x={x - 60} y={y - 40} width={120} height={8} fill={gold} />
-          <rect x={x - 8} y={y - 48} width={16} height={20} fill={gold} />
-        </g>
-      ))}
-    </> : undefined} />
+      <Valance x0={-80} x1={1360} top={80} drop={22} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
+    </>}
+      lights={!empty ? <>
+        {/* The vault's gold, glowing: it is the room's light, spilling out of the door and onto the shelves either side. */}
+        <Glow id="tr-gv" x={640} y={420} r={330 * pulse} colour={gold} opacity={0.45} />
+        <Glow id="tr-gs1" x={230} y={320} r={300} colour={gold} opacity={0.16} />
+        <Glow id="tr-gs2" x={1050} y={320} r={300} colour={gold} opacity={0.16} />
+        <ellipse cx={640} cy={430} rx={150} ry={120} fill={gold} opacity={0.22 + 0.06 * Math.sin(t * 2)} />
+        {[575, 625, 675].map((x) => heap(x, 300, 46, `s3${x}`))}
+        {[580, 640, 700].map((x) => heap(x, 380, 46, `s4${x}`))}
+        {heap(590, 560, 170, "v1")}{heap(700, 560, 140, "v2")}{heap(645, 520, 100, "v3")}
+        <Glow id="tr-gv2" x={640} y={500} r={170} colour="#fff0b8" opacity={0.3} />
+        <Glints t={t} colour="#fffadc" spots={[[575, 270, 10], [675, 272, 9], [640, 350, 8], [590, 520, 12], [700, 530, 10],
+          [640, 480, 9], [700, 360, 8], [120, 190, 9], [300, 430, 9], [980, 310, 10], [1150, 190, 9], [330, 170, 7],
+          [1100, 430, 8]]} />
+        <Dust t={t} x0={500} x1={780} y0={200} y1={520} n={10} seed="tv" colour="#ffe9a8" />
+      </> : <Glow id="tr-ge" x={640} y={300} r={260} colour={daylight(time).window} opacity={0.12} />}
+      onFloor={<>
+        {!empty && <>
+          <LightPool id="tr-p1" x={640} y={610} rx={330} ry={64} colour={gold} opacity={0.7 * pulse} />
+          <LightPool id="tr-p2" x={640} y={670} rx={200} ry={40} colour="#fff0b8" opacity={0.3} />
+        </>}
+        {!empty && <>
+          {[[330, 600, 120], [960, 604, 140], [1210, 700, 160]].map(([x, y, w], i) => (
+            <g key={`h${i}`}>
+              <path d={`M${x - w / 2} ${y} Q${x} ${y - w * 0.5} ${x + w / 2} ${y} Z`} fill={gold} />
+              {[0, 1, 2].map((k) => <ellipse key={k} cx={x - w / 3 + k * w / 3} cy={y + 4} rx={10} ry={4} fill={gold}
+                stroke={mix(gold, "#000000", 0.3)} strokeWidth={1} />)}
+            </g>
+          ))}
+          {[[150, 640], [1130, 650]].map(([x, y], i) => (
+            <g key={i}>
+              <rect x={x - 60} y={y - 60} width={120} height={64} rx={6} fill={mix(s.trim, p.clay, 0.3)} />
+              <path d={`M${x - 60} ${y - 60} Q${x} ${y - 100} ${x + 60} ${y - 60} Z`} fill={mix(s.trim, p.clay, 0.15)} />
+              <rect x={x - 60} y={y - 40} width={120} height={8} fill={gold} />
+              <rect x={x - 8} y={y - 48} width={16} height={20} fill={gold} />
+            </g>
+          ))}
+          <Glints t={t} seed={4} colour="#fffadc" spots={[[330, 570, 10], [960, 570, 11], [1210, 660, 12], [150, 575, 8], [1130, 585, 8]]} />
+        </>}
+      </>}
+      front={<NearDressing id="tr-fg" cam={props.cam} s={s} t={t} time={time}
+        items={empty ? ["pillar-l", "drape-r"] : ["pillar-l", "coins-r", "drape-r"]} />} />
   );
 }
 
 function Kitchen(props: RoomProps) {
-  const {s, t, p, empty} = props;
+  const {s, t, p, empty, time} = props;
+  const fl = (i: number) => flicker(t, i);
+  const fire = FIRE_GLOW[s.fire];
+  const hearth = {...s, arch: s.arch === "timber" ? "square" as const : s.arch};
   return (
-    <Interior {...props} back={<>
-      {/* The hearth: a big arched fireplace with a pot over the fire, steam rising. */}
-      <Opening s={{...s, arch: s.arch === "timber" ? "square" : s.arch}} x={420} top={250} bottom={560} w={300}
-        fill={mix(s.shade, "#000000", 0.3)} />
+    <Interior {...props} lit dim="#a98466" floorDim="#a8856a" back={<>
+      {/* The hearth: a big arched fireplace (its fire, pot and steam are drawn with the lights). */}
+      <Opening s={hearth} x={420} top={250} bottom={560} w={300} fill={mix(s.shade, "#000000", 0.3)} />
       <path d="M300 556 Q420 520 540 556 Z" fill={mix(s.shade, "#000000", 0.45)} />
-      <Flame x={420} y={556} size={empty ? 0.45 : 1.1} t={t} kind={s.fire} />
-      <path d="M420 250 L420 400" stroke={mix(p.ink, s.shade, 0.3)} strokeWidth={4} />
-      <path d="M360 400 Q420 470 480 400 Z" fill={mix(p.ink, s.metal, 0.25)} />
-      <rect x={352} y={394} width={136} height={12} rx={4} fill={mix(p.ink, s.metal, 0.35)} />
-      {!empty && Array.from({length: 4}, (_, i) => {
-        const life = ((t * 0.35 + i / 4) % 1);
-        return <circle key={i} cx={420 + 14 * Math.sin(t + i * 2)} cy={384 - life * 150} r={10 + 16 * life}
-          fill={p.bone} opacity={0.3 * (1 - life)} />;
-      })}
       {/* Pots and ladles hanging from a rail. */}
       <rect x={700} y={110} width={480} height={8} fill={s.trim} />
       {[740, 820, 900, 990, 1080, 1150].map((x, i) => (
@@ -581,33 +532,53 @@ function Kitchen(props: RoomProps) {
           ))}
         </g>
       ))}
-    </>} onFloor={<>
-      <rect x={760} y={600} width={300} height={22} rx={4} fill={mix(s.trim, p.bone, 0.15)} />
-      {[780, 1030].map((x) => <rect key={x} x={x} y={620} width={16} height={60} fill={s.trim} />)}
-      {!empty && <>
-        <circle cx={850} cy={590} r={16} fill={p.cloth.green} /><circle cx={880} cy={592} r={13} fill={p.cloth.orange} />
-        <path d="M940 600 l70 0 l-10 -16 l-50 0 Z" fill={p.honey} />
-        {[60, 140, 1200].map((x, i) => (
-          <path key={x} d={`M${x - 40} 700 Q${x - 46} 640 ${x - 20} 620 L${x + 20} 620 Q${x + 46} 640 ${x + 40} 700 Z`}
-            fill={mix(p.stone, p.clay, 0.3 + i * 0.1)} />
-        ))}
+      <rect x={-400} y={40} width={2080} height={22} fill={mix(s.trim, "#000000", 0.35)} />
+    </>}
+      lights={<>
+        <Flame x={420} y={556} size={empty ? 0.6 : 1.5} t={t} kind={s.fire} />
+        <path d="M420 250 L420 400" stroke={mix(p.ink, s.shade, 0.3)} strokeWidth={4} />
+        <path d="M360 400 Q420 470 480 400 Z" fill={mix(p.ink, s.metal, 0.25)} />
+        <rect x={352} y={394} width={136} height={12} rx={4} fill={mix(p.ink, s.metal, 0.35)} />
+        {!empty && Array.from({length: 4}, (_, i) => {
+          const life = ((t * 0.35 + i / 4) % 1);
+          return <circle key={i} cx={420 + 14 * Math.sin(t + i * 2)} cy={384 - life * 150} r={10 + 16 * life}
+            fill={p.bone} opacity={0.3 * (1 - life)} />;
+        })}
+        {/* The hearth is the room's light: a hot core, a wide wash across the wall and on the jars. */}
+        <Glow id="ki-g1" x={420} y={540} r={240 * fl(0)} colour={fire} opacity={empty ? 0.3 : 0.5} />
+        <Glow id="ki-g2" x={420} y={330} r={560} squash={0.8} colour={fire} opacity={empty ? 0.12 : 0.24 * fl(2)} />
+        <Glow id="ki-g3" x={900} y={330} r={300} colour={fire} opacity={0.16 * fl(1)} />
+        <Dust t={t} x0={360} x1={480} y0={240} y1={540} n={9} seed="em" colour={fire} rise />
+        <Dust t={t} x0={650} x1={1200} y0={150} y1={500} n={6} seed="kd" colour={fire} />
+        <Glints t={t} colour="#ffe3b0" spots={[[740, 196, 6], [900, 196, 6], [1080, 190, 6], [420, 410, 7], [780, 262, 5], [1000, 372, 5]]} />
       </>}
-    </>} />
+      onFloor={<>
+        <LightPool id="ki-p1" x={430} y={630} rx={380} ry={80} colour={fire} opacity={0.75 * fl(0)} />
+        <rect x={760} y={600} width={300} height={22} rx={4} fill={mix(s.trim, p.bone, 0.15)} />
+        {[780, 1030].map((x) => <rect key={x} x={x} y={620} width={16} height={60} fill={s.trim} />)}
+        {!empty && <>
+          <circle cx={850} cy={590} r={16} fill={p.cloth.green} /><circle cx={880} cy={592} r={13} fill={p.cloth.orange} />
+          <path d="M940 600 l70 0 l-10 -16 l-50 0 Z" fill={p.honey} />
+          {[60, 140, 1200].map((x, i) => (
+            <path key={x} d={`M${x - 40} 700 Q${x - 46} 640 ${x - 20} 620 L${x + 20} 620 Q${x + 46} 640 ${x + 40} 700 Z`}
+              fill={mix(p.stone, p.clay, 0.3 + i * 0.1)} />
+          ))}
+        </>}
+        <LightPool id="ki-p2" x={900} y={612} rx={200} ry={30} colour={fire} opacity={0.4 * fl(1)} />
+      </>}
+      front={<NearDressing id="ki-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-l", "pans-r"]} />} />
   );
 }
 
 function Bedchamber(props: RoomProps) {
   const {s, t, p, time} = props;
+  const day = daylight(time), lamp = day.lamp;
+  const night = time === "night";
+  const k = night ? 0.9 : day.window_strength;
+  const fl = (i: number) => flicker(t, i);
   return (
-    <Interior {...props} back={<>
-      <Opening s={s} x={300} top={110} bottom={400} w={210} fill="url(#room-sky)" />
-      {time === "night" && <><circle cx={340} cy={190} r={28} fill="#e8e4d0" /><circle cx={352} cy={182} r={24}
-        fill={p.sky.night[0]} /></>}
-      {/* Curtains drawn back from the window, moving in the night air. */}
-      {[-1, 1].map((side) => (
-        <path key={side} fill={s.cloth} opacity={0.9} d={`M${300 + side * 140} 90 L${300 + side * 80} 90
-          Q${300 + side * (95 + 6 * Math.sin(t))} 260 ${300 + side * 120} 420 L${300 + side * 150} 420 Z`} />
-      ))}
+    <Interior {...props} lit dim={night ? NIGHT_DIM : "#b3896a"} floorDim={night ? NIGHT_FLOOR : "#b08a6c"} back={<>
+      <WallCarving s={s} skip={[0, 0]} niches={false} />
       {/* The bed with its canopy. */}
       <rect x={720} y={150} width={14} height={410} fill={s.trim} />
       <rect x={1150} y={150} width={14} height={410} fill={s.trim} />
@@ -619,74 +590,133 @@ function Bedchamber(props: RoomProps) {
       <path d="M900 420 L1170 420 L1170 510 L900 510 Z" fill={mix(s.cloth, p.bone, 0.45)} />
       <rect x={760} y={508} width={410} height={52} fill={s.trim} />
       <Lamp x={560} y={330} s={s} t={t} />
-    </>} onFloor={<ellipse cx={640} cy={680} rx={360} ry={50} fill={s.cloth} opacity={0.7} />} />
+    </>}
+      lights={<>
+        {/* The window on the sky, bright against the dimmed wall: moonlight at night, sun by day. */}
+        <Window id="bd-w" x={300} s={s} time={time} w={210} top={110} bottom={400} fill="url(#room-sky)" strength={k} />
+        {night && <><circle cx={340} cy={190} r={28} fill="#e8e4d0" /><circle cx={352} cy={182} r={24} fill={p.sky.night[0]} /></>}
+        {/* Curtains drawn back from the window, moving in the night air. */}
+        {[-1, 1].map((side) => (
+          <path key={side} fill={mix(s.cloth, "#000000", 0.2)} opacity={0.95} d={`M${300 + side * 140} 90 L${300 + side * 80} 90
+            Q${300 + side * (95 + 6 * Math.sin(t))} 260 ${300 + side * 120} 420 L${300 + side * 150} 420 Z`} />
+        ))}
+        <WindowShaft id="bd-s" x={300} dir={1} colour={day.window} opacity={0.22 * k} y1={150} />
+        <Glow id="bd-gm" x={560} y={340} r={150} colour={lamp} opacity={0.14} />
+        <Glow id="bd-gl" x={560} y={324} r={200 * fl(0)} colour={lamp} opacity={0.55} />
+        <Glow id="bd-gb" x={960} y={330} r={300} squash={0.6} colour={lamp} opacity={0.14 * fl(1)} />
+        <Glints t={t} spots={[[560, 322, 8], [1184, 150, 7], [724, 150, 7], [1000, 140, 6]]} />
+        <Dust t={t} x0={300} x1={640} y0={200} y1={540} n={9} seed="bm" colour={night ? "#cfe0ff" : "#fff2cc"} />
+      </>}
+      onFloor={<>
+        <ellipse cx={640} cy={680} rx={360} ry={50} fill={s.cloth} opacity={0.7} />
+        <ellipse cx={640} cy={680} rx={330} ry={42} fill="none" stroke={s.metal} strokeWidth={3} opacity={0.5} />
+        <LightPool id="bd-p1" x={560} y={640} rx={240} colour={lamp} opacity={0.6 * fl(0)} />
+        <LightPool id="bd-p2" x={460} y={680} rx={260} ry={60} colour={day.window} opacity={0.6 * k} />
+      </>}
+      front={<NearDressing id="bd-fg" cam={props.cam} s={s} t={t} time={time} items={["drape-l", "post-r"]} />} />
   );
 }
 
 function Shrine(props: RoomProps) {
-  const {s, t, p} = props;
+  const {s, t, p, time} = props;
+  const lamp = FIRE_GLOW[s.fire];
+  const fl = (i: number) => flicker(t, i + 1);
+  const lampXs = [460, 540, 620, 700, 780];
   return (
-    <Interior {...props} back={<>
+    <Interior {...props} lit dim="#a98466" floorDim="#a8856a" back={<>
+      <WallCarving s={s} skip={[330, 950]} />
       <Opening s={s} x={640} top={130} bottom={470} w={280} fill={mix(s.shade, s.cloth, 0.25)} />
       <path d={arch(s.arch, 640, 160, 470, 230)} fill={mix(s.shade, "#000000", 0.55)} />
-      {/* The image of the god in its niche: a seated figure in the style's metal, with a halo that breathes. */}
-      <circle cx={640} cy={260} r={82 + 4 * Math.sin(t * 1.4)} fill={FIRE[s.fire][2]} opacity={0.22} />
-      <circle cx={640} cy={260} r={70} fill="none" stroke={s.metal} strokeWidth={5} opacity={0.8} />
-      {/* Seated in meditation: crowned head, shoulders, hands in the lap, crossed legs on a lotus seat. */}
-      <path d="M622 214 L630 196 L640 208 L650 196 L658 214 Z" fill={s.metal} />
-      <circle cx={640} cy={240} r={26} fill={s.metal} />
-      <path d="M606 270 Q640 258 674 270 L686 360 Q640 372 594 360 Z" fill={s.metal} />
-      <path d="M606 276 Q584 320 610 352 L626 346 Q610 318 618 284 Z M674 276 Q696 320 670 352 L654 346 Q670 318 662 284 Z"
-        fill={mix(s.metal, "#000000", 0.12)} />
-      <ellipse cx={640} cy={352} rx={26} ry={10} fill={mix(s.metal, "#ffffff", 0.25)} />
-      <path d="M570 380 Q640 340 710 380 Q712 404 640 410 Q568 404 570 380 Z" fill={s.metal} />
+      {/* Steps with the lamps' cups, and garlands. */}
+      <rect x={440} y={470} width={400} height={40} fill={s.trim} />
+      <rect x={400} y={510} width={480} height={50} fill={mix(s.trim, p.bone, 0.2)} />
       {Array.from({length: 7}, (_, k) => (
         <path key={k} d={`M${562 + k * 26} 440 Q${575 + k * 26} 404 ${588 + k * 26} 440 Z`}
           fill={k % 2 ? p.cloth.pink : mix(p.cloth.pink, p.bone, 0.4)} />
       ))}
-      {/* Steps with lamps burning on them, and garlands. */}
-      <rect x={440} y={470} width={400} height={40} fill={s.trim} />
-      <rect x={400} y={510} width={480} height={50} fill={mix(s.trim, p.bone, 0.2)} />
-      {[460, 540, 620, 700, 780].map((x, i) => (
-        <g key={x}>
-          <path d={`M${x - 12} 470 Q${x + 4} 482 ${x + 20} 470 Z`} fill={s.metal} />
-          <Flame x={x + 4} y={468} size={0.22} t={t + i} kind={s.fire} />
-        </g>
-      ))}
+      {lampXs.map((x) => <path key={x} d={`M${x - 12} 470 Q${x + 4} 482 ${x + 20} 470 Z`} fill={s.metal} />)}
       <path d={`M490 130 Q640 ${190 + 3 * Math.sin(t * 1.5)} 790 130`} stroke={p.cloth.saffron} strokeWidth={10}
         strokeDasharray="10 4" fill="none" />
-      {/* Incense smoke curling up on both sides. */}
-      {[300, 980].map((x, i) => (
-        <g key={x}>
-          <rect x={x - 6} y={480} width={12} height={80} fill={s.metal} />
-          {Array.from({length: 5}, (_, k) => {
-            const life = (t * 0.25 + k / 5 + i * 0.1) % 1;
-            return <circle key={k} cx={x + 18 * Math.sin(t * 1.3 + k * 1.4)} cy={470 - life * 280} r={6 + 18 * life}
-              fill={p.bone} opacity={0.28 * (1 - life)} />;
-          })}
-        </g>
-      ))}
-      {[180, 1100].map((x, i) => (
-        <g key={x} transform={`rotate(${4 * Math.sin(t * 1.1 + i)} ${x} 26)`}>
-          <path d={`M${x} 26 L${x} 150`} stroke={s.metal} strokeWidth={2} />
-          <path d={`M${x - 20} 190 Q${x - 20} 150 ${x} 148 Q${x + 20} 150 ${x + 20} 190 Z`} fill={s.metal} />
-        </g>
-      ))}
-    </>} />
+      {[300, 980].map((x) => <rect key={x} x={x - 6} y={480} width={12} height={80} fill={s.metal} />)}
+      <Valance x0={-80} x1={1360} top={80} drop={22} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
+    </>}
+      lights={<>
+        {/* The image of the god in its niche: a seated figure in the style's metal, with a halo that breathes. */}
+        <circle cx={640} cy={260} r={82 + 4 * Math.sin(t * 1.4)} fill={FIRE[s.fire][2]} opacity={0.22} />
+        <circle cx={640} cy={260} r={70} fill="none" stroke={s.metal} strokeWidth={5} opacity={0.8} />
+        {/* Seated in meditation: crowned head, shoulders, hands in the lap, crossed legs on a lotus seat. */}
+        <path d="M622 214 L630 196 L640 208 L650 196 L658 214 Z" fill={s.metal} />
+        <circle cx={640} cy={240} r={26} fill={s.metal} />
+        <path d="M606 270 Q640 258 674 270 L686 360 Q640 372 594 360 Z" fill={s.metal} />
+        <path d="M606 276 Q584 320 610 352 L626 346 Q610 318 618 284 Z M674 276 Q696 320 670 352 L654 346 Q670 318 662 284 Z"
+          fill={mix(s.metal, "#000000", 0.12)} />
+        <ellipse cx={640} cy={352} rx={26} ry={10} fill={mix(s.metal, "#ffffff", 0.25)} />
+        <path d="M570 380 Q640 340 710 380 Q712 404 640 410 Q568 404 570 380 Z" fill={s.metal} />
+        <LightShaft id="sh-sh" x1={600} x2={680} y1={60} x3={500} x4={780} y2={540} colour={lamp} opacity={0.2} />
+        <Glow id="sh-gg" x={640} y={300} r={250 * (1 + 0.03 * Math.sin(t * 1.4))} colour={lamp} opacity={0.4} />
+        {lampXs.map((x, i) => (
+          <g key={x}>
+            <Flame x={x + 4} y={468} size={0.22} t={t + i} kind={s.fire} />
+            <Glow id={`sh-gl${i}`} x={x + 4} y={456} r={78 * fl(i)} colour={lamp} opacity={0.6} />
+          </g>
+        ))}
+        <Glow id="sh-gw" x={640} y={470} r={380} squash={0.4} colour={lamp} opacity={0.22} />
+        <Glints t={t} spots={[[640, 196, 9], [626, 238, 7], [670, 300, 7], [600, 390, 8], [700, 392, 7], [570, 188, 6]]} />
+        {/* Incense smoke curling up on both sides, and a haze it leaves in the air. */}
+        <Glow id="sh-hz" x={640} y={330} r={560} squash={0.55} colour="#ffeccc" opacity={0.1} />
+        {[300, 980].map((x, i) => (
+          <g key={x}>
+            <circle cx={x} cy={478} r={4} fill={lamp} opacity={0.9} />
+            <Glow id={`sh-gi${i}`} x={x} y={476} r={46} colour={lamp} opacity={0.5} />
+            {Array.from({length: 7}, (_, k) => {
+              const life = (t * 0.25 + k / 7 + i * 0.1) % 1;
+              return <circle key={k} cx={x + 18 * Math.sin(t * 1.3 + k * 1.4) + life * 14 * (i ? -1 : 1)} cy={470 - life * 300}
+                r={6 + 22 * life} fill={p.bone} opacity={0.3 * (1 - life)} />;
+            })}
+          </g>
+        ))}
+        {[180, 1100].map((x, i) => (
+          <g key={x} transform={`rotate(${4 * Math.sin(t * 1.1 + i)} ${x} 26)`}>
+            <path d={`M${x} 26 L${x} 150`} stroke={s.metal} strokeWidth={2} />
+            <path d={`M${x - 20} 190 Q${x - 20} 150 ${x} 148 Q${x + 20} 150 ${x + 20} 190 Z`} fill={s.metal} />
+            <ellipse cx={x} cy={170} rx={5} ry={9 + 2 * Math.sin(t * 9 + i)} fill={FIRE[s.fire][1]} />
+            <Glow id={`sh-gh${i}`} x={x} y={170} r={120 * fl(i + 5)} colour={lamp} opacity={0.5} />
+          </g>
+        ))}
+        <Dust t={t} x0={420} x1={860} y0={150} y1={500} n={10} seed="sd" colour="#ffe8c0" />
+      </>}
+      onFloor={<>
+        <Reflect id="sh-refl" y={574} fade={190} opacity={0.24}>
+          <Pillar id="sh-rp1" x={150} s={s} lit={-1} />
+          <Pillar id="sh-rp2" x={1130} s={s} lit={1} />
+        </Reflect>
+        <LightPool id="sh-p1" x={640} y={620} rx={400} ry={70} colour={lamp} opacity={0.7 * fl(1)} />
+        <LightPool id="sh-p2" x={300} y={600} rx={160} ry={30} colour={lamp} opacity={0.4} />
+        <LightPool id="sh-p3" x={980} y={600} rx={160} ry={30} colour={lamp} opacity={0.4} />
+        <Pillar id="sh-p-l" x={150} s={s} lit={1} />
+        <Pillar id="sh-p-r" x={1130} s={s} lit={-1} />
+        <Glints t={t} seed={3} spots={[[150, 110, 8], [150, 492, 7], [1130, 110, 8], [1130, 492, 7]]} />
+      </>}
+      front={<NearDressing id="sh-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-r", "drape-l", "brazier-r"]} />} />
   );
 }
 
 function Garden(props: RoomProps) {
-  const {s, t, p} = props;
+  const {s, t, p, time} = props;
   const indian = s.arch === "cusped";
+  const day = daylight(time);
+  const leaf = mix(p.jade, "#0d1f12", 0.3);
   return (
-    <Outdoor {...props} ground={mix(p.jade, p.honey, 0.25)}
+    <Outdoor {...props} lit ground={mix(p.jade, p.honey, 0.25)}
       far={<>{[[-100, 330], [250, 300], [900, 310], [1250, 340]].map(([x, y], i) => (
         <circle key={i} cx={x} cy={y} r={170} fill={mix(p.jade, p.mist, 0.45)} />))}</>}
       back={<>
         {/* The garden wall in the building's style, with a gateway through it. */}
         <rect x={-400} y={390} width={2080} height={190} fill={s.wall} />
         <rect x={-400} y={374} width={2080} height={20} fill={s.trim} />
+        <rect x={-400} y={374} width={2080} height={210} fill="#cdbfa8" style={{mixBlendMode: "multiply"}} />
+        {Array.from({length: 22}, (_, i) => <path key={i} d={arch(s.arch === "timber" || s.arch === "rough" ? "square" : s.arch,
+          -300 + i * 110, 450, 560, 44)} fill={mix(s.wall, s.shade, 0.5)} opacity={0.6} />)}
         <Opening s={s} x={640} top={260} bottom={580} w={170} fill="url(#room-out-sky)" />
         {/* Trees and flowering bushes along it. */}
         {[[160, 300], [1110, 290]].map(([x, y], i) => (
@@ -705,10 +735,23 @@ function Garden(props: RoomProps) {
               fill={[p.cloth.red, p.cloth.pink, p.cloth.yellow][(k + i) % 3]} />)}
           </g>
         ))}
-      </>}>
+      </>}
+      lights={<>
+        {/* The sun comes in from the upper right: a shaft across the wall and trees, motes and petals in it. */}
+        <LightShaft id="ga-s1" x1={860} x2={1140} y1={-60} x3={230} x4={560} y2={600} colour={day.window}
+          opacity={0.26 * day.window_strength} />
+        <LightShaft id="ga-s2" x1={1050} x2={1200} y1={-60} x3={700} x4={820} y2={600} colour={day.window}
+          opacity={0.16 * day.window_strength} />
+        <Glow id="ga-g" x={1080} y={80} r={420} colour={day.window} opacity={0.3 * day.window_strength} />
+        <Dust t={t} x0={200} x1={1000} y0={60} y1={560} n={14} seed="ga" />
+        <Dust t={t} x0={100} x1={1180} y0={200} y1={620} n={7} seed="gp" colour={p.cloth.pink} />
+      </>}
+      front={<NearDressing id="ga-fg" cam={props.cam} s={s} t={t} time={time} items={["leaves-l", "leaves-r"]} leaf={leaf} />}>
       {/* A pool in front: lotuses for an Indian garden, a fountain basin elsewhere. */}
+      <LightPool id="ga-p1" x={500} y={650} rx={340} ry={70} colour={day.window} opacity={0.5 * day.window_strength} />
       <ellipse cx={640} cy={690} rx={260} ry={40} fill={s.trim} />
       <ellipse cx={640} cy={688} rx={240} ry={32} fill={mix(p.deep, p.jade, 0.4)} />
+      <ellipse cx={700} cy={684} rx={150} ry={14} fill={day.window} opacity={0.22} />
       {Array.from({length: 5}, (_, k) => {
         const x = 460 + k * 90 + 6 * Math.sin(t * 0.7 + k);
         return indian
@@ -717,15 +760,18 @@ function Garden(props: RoomProps) {
           : <path key={k} d={`M${x - 30} ${690 + 2 * Math.sin(t * 2 + k)} q15 -4 30 0 t30 0`} stroke={p.bone}
               strokeWidth={2} fill="none" opacity={0.6} />;
       })}
+      <Glints t={t} seed={1} spots={[[560, 684, 9], [700, 692, 8], [620, 676, 6], [770, 686, 8], [500, 692, 6]]} />
       {props.children}
     </Outdoor>
   );
 }
 
 function Gate(props: RoomProps) {
-  const {s, t, p} = props;
+  const {s, t, p, time} = props;
+  const day = daylight(time);
+  const shape = s.arch === "timber" ? "square" : s.arch;
   return (
-    <Outdoor {...props} ground={mix(p.stone, p.clay, 0.25)}
+    <Outdoor {...props} lit ground={mix(p.stone, p.clay, 0.25)}
       back={<>
         {/* City walls with towers either side of a great gate, open on the road beyond. */}
         <rect x={-400} y={250} width={2080} height={330} fill={s.wall} />
@@ -735,11 +781,16 @@ function Gate(props: RoomProps) {
             <rect x={x - 90} y={120} width={180} height={460} fill={mix(s.wall, s.shade, 0.35)} />
             {Array.from({length: 4}, (_, i) => <rect key={i} x={x - 90 + i * 50} y={96} width={30} height={30}
               fill={mix(s.wall, s.shade, 0.35)} />)}
-            <path d={arch(s.arch === "timber" ? "square" : s.arch, x, 190, 260, 40)} fill={mix(s.shade, "#000000", 0.4)} />
+            <path d={arch(shape, x, 190, 260, 40)} fill={mix(s.shade, "#000000", 0.4)} />
+            {/* Courses of stone. */}
+            {[300, 380, 460, 540].map((y) => <path key={y} d={`M${x - 90} ${y} l180 0`} stroke={s.shade} strokeWidth={2} opacity={0.5} />)}
           </g>
         ))}
-        <path d={arch(s.arch === "timber" ? "square" : s.arch, 640, 216, 580, 290)} fill={s.trim} />
-        <path d={arch(s.arch === "timber" ? "square" : s.arch, 640, 240, 580, 250)} fill="url(#room-out-sky)" />
+        {[150, 520, 760, 1120].map((x, i) => [300, 400, 500].map((y, r) => (
+          <path key={`${i}${r}`} d={`M${x + (r % 2) * 40} ${y} l70 0`} stroke={s.shade} strokeWidth={2} opacity={0.4} />)))}
+        <rect x={-400} y={96} width={2080} height={490} fill="#cbbca5" style={{mixBlendMode: "multiply"}} />
+        <path d={arch(shape, 640, 216, 580, 290)} fill={s.trim} />
+        <path d={arch(shape, 640, 240, 580, 250)} fill="url(#room-out-sky)" />
         <path d="M515 580 L765 580 L700 470 L580 470 Z" fill={mix(p.stone, p.honey, 0.3)} />
         <path d="M515 470 Q640 430 765 470 L765 480 L515 480 Z" fill={mix(p.jade, p.mist, 0.4)} />
         {[-1, 1].map((side) => (
@@ -748,12 +799,24 @@ function Gate(props: RoomProps) {
         ))}
         <Banner x={330} top={130} len={150} colour={s.cloth} trim={s.metal} t={t} />
         <Banner x={950} top={130} len={150} colour={s.cloth} trim={s.metal} t={t} i={3} />
-      </>}>
+      </>}
+      lights={<>
+        <LightShaft id="gt-s1" x1={900} x2={1160} y1={-60} x3={300} x4={600} y2={600} colour={day.window}
+          opacity={0.24 * day.window_strength} />
+        <Glow id="gt-g" x={640} y={420} r={300} colour={day.window} opacity={0.3 * day.window_strength} />
+        <Glints t={t} spots={[[330, 160, 7], [950, 160, 7], [330, 205, 6], [950, 205, 6]]} />
+        <Dust t={t} x0={300} x1={1000} y0={100} y1={560} n={12} seed="gt" />
+      </>}
+      front={<NearDressing id="gt-fg" cam={props.cam} s={s} t={t} time={time} items={["stone-l", "drape-r"]} />}>
       <path d="M520 574 L760 574 L1000 760 L280 760 Z" fill={mix(p.stone, p.honey, 0.35)} />
+      <LightPool id="gt-p1" x={640} y={630} rx={320} ry={70} colour={day.window} opacity={0.6 * day.window_strength} />
+      <Brazier id="gt-b1" x={450} y={590} s={s} t={t} seed={0} />
+      <Brazier id="gt-b2" x={830} y={590} s={s} t={t} seed={1} />
       {props.children}
     </Outdoor>
   );
 }
+
 
 export const ROOMS: Record<string, {description: string; outdoor?: boolean; Draw: (props: RoomProps) => React.ReactElement}> = {
   throne: {description: "throne room: a dais and great seat, pillars and banners (a ruler giving orders, an audience)", Draw: Throne},

@@ -2,6 +2,9 @@ import React from "react";
 import type {Setting} from "./settings";
 import {Layer, type SettingProps} from "./kit";
 import {type Palette, mix} from "./palette";
+import {Glints, Glow, LightPool, Reflect, Valance, daylight, flicker} from "./lighting";
+import {Brazier, Dust, NearDressing, Pillar, WallCarving, Window as RichWindow, WindowShaft} from "./rich-room";
+import {Interior, styleFor} from "./rooms";
 
 /** Indoor places: a back wall with windows that show the time of day, a floor, and furniture in depth. */
 
@@ -119,25 +122,48 @@ function Home(props: SettingProps) {
   );
 }
 
+/** Greek or European palace hall, in the Greek style of rooms.tsx: dimmed marble, braziers and window light. */
 function Palace(props: SettingProps) {
-  const {p, t} = props;
-  const gold = p.cloth.gold;
+  const {p, t, time, cam} = props;
+  const s = styleFor("palace", p);
+  const day = daylight(time);
+  const fl = (i: number) => flicker(t, i);
   return (
-    <Room {...props} wall={mix(p.stone, p.honey, 0.25)} floor={mix(p.bone, p.stone, 0.5)} floorLines={mix(p.stone, p.shadow, 0.3)}
-      back={<>
-        {[80, 1120].map((x) => <Window key={x} x={x} y={110} w={120} h={260} frame={gold} />)}
-        {[290, 470, 810, 990].map((x) => (
-          <g key={x}>
-            <rect x={x - 26} y={60} width={52} height={500} fill={mix(p.stone, p.bone, 0.3)} />
-            <rect x={x + 6} y={60} width={20} height={500} fill={mix(p.stone, p.shadow, 0.25)} />
-          </g>
-        ))}
-        <rect x={500} y={520} width={280} height={40} fill={mix(p.stone, p.shadow, 0.2)} />
-        {[380, 900].map((x, i) => (
-          <path key={x} fill={i ? p.deep : p.cloth.red} d={`M${x - 30} 90 L${x + 30} 90 L${x + 30} ${300 + 4 * Math.sin(t * 2 + i)} L${x} ${270 + 4 * Math.sin(t * 2 + i)} L${x - 30} ${300 + 4 * Math.sin(t * 2 + i)} Z`} />
-        ))}
+    <Interior {...props} s={s} lit back={<>
+      <WallCarving s={s} skip={[560, 720]} />
+      {[400, 880].map((x, i) => (
+        <g key={x}>
+          <rect x={x - 38} y={86} width={76} height={10} fill={s.metal} />
+          <path fill={i ? p.deep : p.cloth.red} d={`M${x - 30} 96 L${x + 30} 96 L${x + 30} ${300 + 4 * Math.sin(t * 2 + i)} L${x} ${270 + 4 * Math.sin(t * 2 + i)} L${x - 30} ${300 + 4 * Math.sin(t * 2 + i)} Z`} />
+        </g>
+      ))}
+      <Valance x0={-80} x1={1360} top={80} drop={22} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
+    </>}
+      lights={<>
+        {[140, 1140].map((x, i) => <RichWindow key={x} id={`pa-w${i}`} x={x} s={s} time={time} fill="url(#room-sky)" />)}
+        <WindowShaft id="pa-s1" x={140} dir={1} colour={day.window} opacity={0.2 * day.window_strength} />
+        <WindowShaft id="pa-s2" x={1140} dir={-1} colour={day.window} opacity={0.2 * day.window_strength} />
+        <Glow id="pa-g0" x={640} y={200} r={340} colour={day.lamp} opacity={0.16} />
+        <Glints t={t} spots={[[400, 92, 7], [880, 92, 7], [140, 130, 7], [1140, 130, 7]]} />
+        <Dust t={t} x0={60} x1={330} y0={170} y1={520} n={7} seed="pa" />
+        <Dust t={t} x0={950} x1={1220} y0={170} y1={520} n={7} seed="pb" />
       </>}
-      onFloor={<path fill={p.cloth.red} d="M560 574 L720 574 L940 760 L340 760 Z" opacity={0.9} />} />
+      onFloor={<>
+        <Reflect id="pa-refl" y={574} fade={190} opacity={0.24}>
+          <Pillar id="pa-rp1" x={270} s={s} lit={-1} />
+          <Pillar id="pa-rp2" x={1010} s={s} lit={1} />
+        </Reflect>
+        <path fill={p.cloth.red} d="M560 574 L720 574 L940 760 L340 760 Z" opacity={0.9} />
+        <path d="M560 574 L340 760 M720 574 L940 760" stroke={s.metal} strokeWidth={5} opacity={0.8} />
+        <LightPool id="pa-p3" x={330} y={650} rx={260} ry={60} colour={day.window} opacity={0.6 * day.window_strength} />
+        <LightPool id="pa-p4" x={950} y={650} rx={260} ry={60} colour={day.window} opacity={0.6 * day.window_strength} />
+        <Pillar id="pa-p-l" x={270} s={s} lit={-1} />
+        <Pillar id="pa-p-r" x={1010} s={s} lit={1} />
+        <Brazier id="pa-b1" x={470} y={590} s={s} t={t} seed={0} />
+        <Brazier id="pa-b2" x={810} y={590} s={s} t={t} seed={1} />
+        <Glints t={t} seed={3} spots={[[270, 110, 8], [270, 492, 7], [1010, 110, 8], [1010, 492, 7]]} />
+      </>}
+      front={<NearDressing id="pa-fg" cam={cam} s={s} t={t} time={time} items={["pillar-l", "drape-r", "brazier-r"]} />} />
   );
 }
 
@@ -172,38 +198,56 @@ function cuspedArch(x: number, top: number, bottom: number, w: number) {
 }
 
 function IndianPalace(props: SettingProps) {
-  const {p, t} = props;
-  const wall = mix(p.cloth.saffron, p.bone, 0.62);
-  const trim = mix(p.cloth.saffron, p.clay, 0.45);
+  const {p, t, time, cam} = props;
+  const s = styleFor("indian-palace", p);
+  const day = daylight(time);
+  const fl = (i: number) => flicker(t, i);
+  const wall = s.wall, trim = s.trim;
   const deepTeal = mix(p.deep, p.jade, 0.3);
   const marigold = [p.cloth.saffron, p.cloth.yellow, p.cloth.orange];
+  const lamp = (x: number, i: number) => (
+    <g key={x}>
+      <path d={`M${x} 60 L${x} 250`} stroke={mix(p.cloth.gold, p.shadow, 0.3)} strokeWidth={2} />
+      <path d={`M${x - 22} 250 Q${x} 280 ${x + 22} 250 Z`} fill={p.cloth.gold} />
+      <ellipse cx={x} cy={244 - 2 * Math.sin(t * 11 + i)} rx={5} ry={9 + 2 * Math.sin(t * 13 + i)} fill={p.cloth.yellow} />
+      <Glow id={`ip-gl${i}`} x={x} y={240} r={170 * fl(i)} colour={day.lamp} opacity={0.6} />
+    </g>
+  );
   return (
-    <Room {...props} wall={wall} floor={mix(p.bone, p.clay, 0.25)} floorLines={mix(p.clay, p.shadow, 0.3)}
-      back={<>
-        {/* Arcade: three cusped arches, the middle one a doorway onto the sky, the outer two latticed screens. */}
-        {[[260, 200], [640, 260], [1020, 200]].map(([x, w], i) => (
-          <g key={x}>
-            <path d={cuspedArch(x, 150, 560, w + 40)} fill={trim} />
-            {i === 1
-              ? <path d={cuspedArch(x, 168, 560, w)} fill="url(#window-sky)" />
-              : <>
-                  <path d={cuspedArch(x, 168, 520, w)} fill={deepTeal} />
-                  {/* Jali: a lattice of small lozenges over the window. */}
-                  {Array.from({length: 9}, (_, r) => Array.from({length: 7}, (_, c) => (
-                    <path key={`${r}-${c}`} transform={`translate(${x - w / 2 + 16 + c * ((w - 32) / 6)} ${206 + r * 34})`}
-                      d="M0 -9 L7 0 L0 9 L-7 0 Z" fill={mix(wall, p.bone, 0.4)} opacity={0.85} />
-                  )))}
-                </>}
-          </g>
-        ))}
-        {/* Pillars between the arches, with lotus capitals. */}
-        {[450, 830].map((x) => (
-          <g key={x}>
-            <rect x={x - 18} y={140} width={36} height={420} fill={mix(wall, p.bone, 0.35)} />
-            <rect x={x + 4} y={140} width={14} height={420} fill={mix(wall, p.shadow, 0.18)} />
-            <path d={`M${x - 34} 150 Q${x} 110 ${x + 34} 150 Z`} fill={trim} />
-          </g>
-        ))}
+    <Interior {...props} s={s} lit back={<>
+      <WallCarving s={s} skip={[0, 0]} niches={false} />
+      {/* Arcade: three cusped arches, the middle one a doorway onto the sky, the outer two latticed screens. */}
+      {[[260, 200], [640, 260], [1020, 200]].map(([x, w], i) => (
+        <g key={x}>
+          <path d={cuspedArch(x, 150, 560, w + 40)} fill={trim} />
+          {i === 1
+            ? <path d={cuspedArch(x, 168, 560, w)} fill="url(#room-sky)" />
+            : <>
+                <path d={cuspedArch(x, 168, 520, w)} fill={deepTeal} />
+                {/* Jali: a lattice of small lozenges over the window. */}
+                {Array.from({length: 9}, (_, r) => Array.from({length: 7}, (_, c) => (
+                  <path key={`${r}-${c}`} transform={`translate(${x - w / 2 + 16 + c * ((w - 32) / 6)} ${206 + r * 34})`}
+                    d="M0 -9 L7 0 L0 9 L-7 0 Z" fill={mix(wall, p.bone, 0.4)} opacity={0.85} />
+                )))}
+              </>}
+        </g>
+      ))}
+      {/* Pillars between the arches, with lotus capitals. */}
+      {[450, 830].map((x) => (
+        <g key={x}>
+          <rect x={x - 18} y={140} width={36} height={420} fill={mix(wall, p.bone, 0.35)} />
+          <rect x={x + 4} y={140} width={14} height={420} fill={mix(wall, p.shadow, 0.18)} />
+          <path d={`M${x - 34} 150 Q${x} 110 ${x + 34} 150 Z`} fill={trim} />
+        </g>
+      ))}
+    </>}
+      lights={<>
+        {/* The jali screens and the doorway are bright with day: their light spills on the wall and the floor. */}
+        <Glow id="ip-gj1" x={260} y={360} r={250} colour={day.window} opacity={0.3 * day.window_strength} />
+        <Glow id="ip-gj2" x={1020} y={360} r={250} colour={day.window} opacity={0.3 * day.window_strength} />
+        <Glow id="ip-gd" x={640} y={380} r={300} colour={day.window} opacity={0.45 * day.window_strength} />
+        <WindowShaft id="ip-s1" x={260} dir={1} colour={day.window} opacity={0.2 * day.window_strength} y1={180} />
+        <WindowShaft id="ip-s2" x={1020} dir={-1} colour={day.window} opacity={0.2 * day.window_strength} y1={180} />
         {/* Toran: a marigold garland swagged across the doorway, swaying a little. */}
         <path d={`M500 150 Q640 ${205 + 3 * Math.sin(t * 1.5)} 780 150`} stroke={p.cloth.green} strokeWidth={3} fill="none" />
         {Array.from({length: 15}, (_, i) => {
@@ -211,13 +255,10 @@ function IndianPalace(props: SettingProps) {
           return <circle key={i} cx={x} cy={y + 6} r={7} fill={marigold[i % 3]} />;
         })}
         {/* Brass lamps hanging on chains, flames flickering. */}
-        {[150, 1130].map((x, i) => (
-          <g key={x}>
-            <path d={`M${x} 60 L${x} 250`} stroke={mix(p.cloth.gold, p.shadow, 0.3)} strokeWidth={2} />
-            <path d={`M${x - 22} 250 Q${x} 280 ${x + 22} 250 Z`} fill={p.cloth.gold} />
-            <ellipse cx={x} cy={244 - 2 * Math.sin(t * 11 + i)} rx={5} ry={9 + 2 * Math.sin(t * 13 + i)} fill={p.cloth.yellow} />
-          </g>
-        ))}
+        {[150, 1130].map(lamp)}
+        <Glints t={t} spots={[[150, 246, 8], [1130, 246, 8], [640, 176, 8], [560, 176, 6], [720, 176, 6]]} />
+        <Dust t={t} x0={140} x1={420} y0={180} y1={520} n={7} seed="ia" />
+        <Dust t={t} x0={860} x1={1140} y0={180} y1={520} n={7} seed="ib" />
       </>}
       onFloor={<>
         {/* A patterned rug: a border and a central medallion. */}
@@ -225,10 +266,15 @@ function IndianPalace(props: SettingProps) {
         <path fill="none" stroke={p.cloth.gold} strokeWidth={6} d="M520 590 L760 590 L940 750 L340 750 Z" opacity={0.8} />
         <ellipse cx={640} cy={665} rx={90} ry={26} fill="none" stroke={p.cloth.gold} strokeWidth={4} opacity={0.6} />
         <ellipse cx={640} cy={665} rx={44} ry={13} fill={p.cloth.gold} opacity={0.45} />
-      </>} />
+        <LightPool id="ip-p1" x={150} y={630} rx={260} colour={day.lamp} opacity={0.6 * fl(0)} />
+        <LightPool id="ip-p2" x={1130} y={630} rx={260} colour={day.lamp} opacity={0.6 * fl(1)} />
+        <LightPool id="ip-p3" x={440} y={690} rx={260} ry={55} colour={day.window} opacity={0.55 * day.window_strength} />
+        <LightPool id="ip-p4" x={840} y={690} rx={260} ry={55} colour={day.window} opacity={0.55 * day.window_strength} />
+        <Glints t={t} seed={3} spots={[[640, 660, 9], [520, 600, 6], [760, 600, 6]]} />
+      </>}
+      front={<NearDressing id="ip-fg" cam={cam} s={s} t={t} time={time} items={["pillar-r", "drape-l", "brazier-r"]} />} />
   );
 }
-
 
 export const INDOOR: Record<string, Setting> = {
   lab: {ground: 620, eras: ["modern", "future"], description: "science laboratory with flasks and shelves", Draw: Lab},
