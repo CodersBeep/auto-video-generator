@@ -189,6 +189,8 @@ export const CameraKey = z.object({
   /** Frames this actor or prop; the camera follows it while it moves. */
   on: target.optional(),
   frame: z.array(target).max(5).optional(),
+  /** Frames a place instead of a subject: the view centres on this point of the frame (sky, horizon), at the shot's size. */
+  at: Point.optional(),
   /** How the camera gets to this key: "travel" (default) drifts from the previous key; "cut" jumps at its time. */
   ease: z.enum(EASES).default("travel"),
   shake: z.number().min(0).max(1).default(0),

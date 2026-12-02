@@ -129,14 +129,18 @@ function keepTogether(state: SceneState, refs: string[], zoom: number, safe: num
 }
 
 function frameOn(state: SceneState, on: string | undefined, shot: string, angle?: string, safe = 0,
-                 group?: string[]): Camera {
+                 group?: string[], at?: {x: number; y: number}): Camera {
   let zoom = STAGE.width / VIEW_WIDTH[shot];
   const grouped = group?.length ? keepTogether(state, group, zoom, safe) : undefined;
   if (grouped) return grouped;
   let cx = STAGE.width / 2;
   let cy = STAGE.height / 2;
   const standing = state.actors.filter((a) => a.mode === "stand" && a.opacity > 0);
-  if (!on && shot !== "establishing" && standing.length) {
+  if (at && !on) {
+    // A place, not a subject: the view is centred on this frame point (a stretch of sky, a far hillside).
+    cx = at.x * STAGE.width;
+    cy = at.y * STAGE.height;
+  } else if (!on && shot !== "establishing" && standing.length) {
     // No subject named: frame everyone standing, head to feet, as tight as the shot size allows.
     // Someone lying down (knocked back, fallen) spreads out sideways, so they need more room.
     const reach = (a: ActorState) => (90 + 130 * a.pose.lie) * a.scale;
@@ -215,7 +219,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
   let i = 0;
   while (i + 1 < keys.length && keys[i + 1].t <= t) i++;
   const safe = scene.captions.length ? CAPTION_ZONE : 0;
-  const current = frameOn(state, keys[i].on, keys[i].shot, keys[i].angle, safe, keys[i].frame);
+  const current = frameOn(state, keys[i].on, keys[i].shot, keys[i].angle, safe, keys[i].frame, keys[i].at);
   let cam = current;
   let shake = keys[i].shake;
   let travelling = false;
@@ -226,7 +230,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
     const span = Math.min(next.t - keys[i].t, 2.5);
     const start = next.t - span;
     if (t > start) {
-      const target = frameOn(state, next.on, next.shot, next.angle, safe, next.frame);
+      const target = frameOn(state, next.on, next.shot, next.angle, safe, next.frame, next.at);
       const p = ease(next.ease, (t - start) / span);
       cam = {cx: lerp(current.cx, target.cx, p), cy: lerp(current.cy, target.cy, p),
         zoom: lerp(current.zoom, target.zoom, p)};
