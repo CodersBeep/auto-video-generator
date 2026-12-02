@@ -1,6 +1,6 @@
 import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/schema";
 import {SLOTS} from "../spec/schema";
-import {type Body, BODIES, type Pose, POSES, blend, gait, handWorld, joints, reachAngles} from "../rigs/body";
+import {type Body, BODIES, type Pose, POSES, armShoulder, blend, gait, handWorld, joints, reachAngles} from "../rigs/body";
 import {propShape} from "../world/props";
 import {ravenGrip} from "../rigs/Raven";
 import {ICON_LIFT, type PlacedProp, floats, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
@@ -76,6 +76,7 @@ export type EffectState = {
   colour?: string;
   /** Where the emitter was at a given scene time; particles keep the position they were born at. */
   originAt: (time: number) => Point;
+  ground?: number;
 };
 
 export type SceneState = {
@@ -96,6 +97,7 @@ const DEFAULT_DURATION: Record<string, number> = {
   shrug: 1.1, wave: 1.6, nod: 0.9, bow: 1.5, celebrate: 1.5, jump: 0.9, think: 2, pray: 2, recoil: 0.8,
   strike: 1.2, stagger: 0.8, embrace: 2, eat: 2,
   kneel: 0.6, "stand-up": 0.6, cower: 0.4, "fall-down": 0.55, "knock-back": 1, sleep: 1.2, wake: 0.5, sit: 0.7,
+  transform: 0.6, pour: 1.4, clasp: 1.6,
   dip: 1, drink: 1.6, "look-into": 0.85, "hold-up": 0.75, "drop-into": 0.5,
   "pick-up": 0.9, carry: 0.9, give: 1.1, drop: 0.7, throw: 0.7, "put-down": 0.9,
 };
@@ -211,8 +213,9 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     let {x, y} = placePoint(a.at, ground);
     if (a.on) {
       const prop = props.get(a.on)!;
-      const top = propShape(prop.spec.kind).parts.top;
-      if (typeof a.at === "string" && a.at === prop.spec.at && top) x = propPoint(prop, "top").x;
+      const shape = propShape(prop.spec.kind);
+      const top = shape.parts.top;
+      if (top && (shape.coversRiders || (typeof a.at === "string" && a.at === prop.spec.at))) x = propPoint(prop, "top").x;
       y = top ? propPoint(prop, "top").y : topOf(prop);
       if (a.pose === "sit") {
         // Seated on a prop: the hips rest on its top, the feet hang toward the floor.
@@ -287,6 +290,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   /** Props being handed over: drawn between the two hands until the receiver has it. */
   const handovers: {prop: string; from: string; to: string; p: number}[] = [];
 
+  const clasps: {actor: ActorState; partner: ActorState; amount: number}[] = [];
+  const pours = new Map<string, {prop: string; amount: number; angle: number}>();
   const grapples = new Map<string, {creature: PlacedProp; boat: PlacedProp; progress: number}>();
   const byTime = [...scene.timeline].sort((a, b) => a.t - b.t);
   for (const action of byTime) {
@@ -336,7 +341,6 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
 
     const prop = props.get(action.who);
     if (prop) {
-      // Props can move, tilt and scale; everything else is for actors.
       if (action.do === "move") {
         const from = {x: prop.x, y: prop.base};
         const to = destination(action.to);
@@ -349,7 +353,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const at = pathPoint(action.path, from, to, r, ease(action.ease, r), action.height, pointsOf(action.via));
         prop.x = at.x;
         prop.base = at.y;
-        if (prop.spec.kind === "saddle-horse" || prop.spec.kind === "boat") {
+        if (propShape(prop.spec.kind).carriesRiders) {
           for (const rider of actors) {
             if (rider.seat !== prop.spec.id) continue;
             rider.x += at.x - from.x;
@@ -357,6 +361,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           }
         }
         prop.tilt += action.spin * ease(action.ease, r);
+      } else if (action.do === "transform") {
+        const from = prop.material ?? {gold: 0, stone: 0};
+        prop.material = {
+          gold: from.gold * (1 - p) + (action.material === "gold" ? p : 0),
+          stone: from.stone * (1 - p) + (action.material === "stone" ? p : 0),
+        };
       } else if (action.do === "tilt") {
         prop.tilt += (action.angle - prop.tilt) * p;
       } else if (action.do === "scale") {
@@ -653,6 +663,11 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.squash += spring(a, 0.28, 0.09, 22);
         break;
       }
+      case "clasp": {
+        const amount = envelope(raw);
+        if (amount > 0) clasps.push({actor, partner: actorById(action.target), amount});
+        break;
+      }
       case "embrace": {
         // Arms open wide first, then close in and squeeze, a little sway while they hold.
         const open = raw < 0.3 ? ease("inOut", raw / 0.3) : raw < 0.5 ? 1 - (raw - 0.3) / 0.2 : 0;
@@ -698,10 +713,19 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.eyesClosed = p;
         break;
       case "wake":
-        actor.eyesClosed *= 1 - p;
-        break;
       case "stand-up":
-        toPose(POSES.idle, p);
+        if (actor.pose.lie > 0) {
+          const brace: Pose = {...POSES.kneel, lie: 0.65, lean: 22, armF: [65, 20], armB: [56, 25]};
+          if (raw > 0 && raw < 1) actor.turn = 0;
+          if (p < 0.3) toPose(brace, ease("inOut", p / 0.3));
+          else actor.pose = blend(brace, POSES.idle, ease("inOut", (p - 0.3) / 0.7));
+        } else if (action.do === "stand-up") {
+          toPose(POSES.idle, p);
+        }
+        if (action.do === "wake") {
+          actor.eyesClosed *= 1 - p;
+          break;
+        }
         if (raw >= 1 && actor.seat && props.get(actor.seat) && propShape(props.get(actor.seat)!.spec.kind).parts.top === undefined) {
           // Getting up from a chair puts the feet back on the floor.
           actor.y = ground;
@@ -787,6 +811,21 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const lean = blend(actor.pose, {...actor.pose, lean: 23}, envelope(raw));
         const grip = {x: into.x, y: into.y - propShape(props.get(actor.holding)!.spec.kind).height * 0.3};
         toPose({...lean, armF: reachAngles(actor.body, lean, toLocal(actor, grip))}, envelope(raw));
+        break;
+      }
+      case "pour": {
+        if (!actor.holding) break;
+        const held = props.get(actor.holding)!;
+        const shape = propShape(held.spec.kind);
+        if (!shape.parts.mouth) break;
+        const amount = envelope(raw);
+        pours.set(actor.id, {prop: held.spec.id, amount, angle: shape.pourAngle ?? 105});
+        if (amount > 0) actor.turn = 0;
+        if (withEffects && raw >= 0.25) {
+          effects.push({kind: "pour", start: action.t + dur * 0.25, duration: dur * 0.5,
+            amount: Math.max(12, Math.round(dur * 30)), colour: action.colour, ground,
+            originAt: emitterAt(`${held.spec.id}.mouth`)});
+        }
         break;
       }
       case "hold-up":
@@ -952,6 +991,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const {amount} = grappleAt(progress, boat, creature);
     grips.set(creature.spec.id, gripInCreature(creature, hullContact(boat, creature), amount));
   }
+  for (const {actor, partner, amount} of clasps) claspHands(actor, partner, amount);
   for (const actor of actors) {
     if (!actor.holding) continue;
     const prop = props.get(actor.holding)!;
@@ -968,6 +1008,20 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const height = propShape(prop.spec.kind).height * prop.scale;
     prop.x = hand.x;
     prop.base = hand.y + height * (actor.bothHands ? 0.25 : 0.5);
+    const pour = pours.get(actor.id);
+    if (pour?.prop === prop.spec.id && pour.amount > 0) {
+      const gripHeight = prop.base - hand.y;
+      const angle = actor.facing * pour.amount * pour.angle;
+      const radians = angle * Math.PI / 180;
+      prop.tilt += angle;
+      prop.pourFacing = actor.facing;
+      if (propShape(prop.spec.kind).parts.lid) {
+        const key = `${prop.spec.id}.lid`;
+        parts.set(key, Math.max(parts.get(key) ?? 0, pour.amount));
+      }
+      prop.x -= gripHeight * Math.sin(radians);
+      prop.base += gripHeight * (Math.cos(radians) - 1);
+    }
     if (!actor.bothHands) actor.smearTip = (height * 0.5) / actor.scale;
   }
   for (const handover of handovers) {
@@ -1003,6 +1057,49 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     }
   }
   return {actors, props, parts, effects, grips, ground};
+}
+
+/** Draw-space arm targeting, including the scale and tilt applied around the feet in Person. */
+function claspHands(a: ActorState, b: ActorState, amount: number) {
+  if ([a, b].some(actor => actor.mode !== "stand" || actor.pose.lie > 0)) return;
+  const side = a.x <= b.x ? 1 : -1;
+  a.turn = b.turn = 0;
+  a.facing = side;
+  b.facing = side === 1 ? -1 : 1;
+
+  const arms = [a, b].map(actor => {
+    const front = !actor.holding;
+    const squash = clamp(actor.squash, -0.5, 0.6);
+    const sx = actor.scale * (1 + 0.22 * squash) * actor.facing;
+    const sy = actor.scale * (1 - 0.24 * squash);
+    const tilt = actor.tilt * Math.PI / 180;
+    const cosine = Math.cos(tilt), sine = Math.sin(tilt);
+    const toStage = (pt: Point) => ({x: actor.x + pt.x * sx * cosine - pt.y * sy * sine,
+      y: actor.y + pt.x * sx * sine + pt.y * sy * cosine});
+    const length = actor.body.upperArm + actor.body.foreArm;
+    const shoulder = toStage(armShoulder(joints(actor.body, actor.pose), front));
+    return {actor, front, shoulder, reach: Math.min(Math.abs(sx), sy) * (length - 1), sx, sy, cosine, sine};
+  });
+  const [first, second] = arms;
+  const total = first.reach + second.reach;
+  const vertical = second.shoulder.y - first.shoulder.y;
+  const gap = (second.shoulder.x - first.shoulder.x) * side;
+  const horizontalReach = Math.sqrt(Math.max(0, total ** 2 - vertical ** 2));
+  const approach = Math.max(0, gap - horizontalReach) * amount / 2;
+  for (const [index, arm] of arms.entries()) {
+    const shift = approach * side * (index === 0 ? 1 : -1);
+    arm.actor.x += shift;
+    arm.shoulder.x += shift;
+  }
+  const share = first.reach / total;
+  const meet = {x: first.shoulder.x + (second.shoulder.x - first.shoulder.x) * share,
+    y: first.shoulder.y + vertical * share};
+  for (const {actor, front, cosine, sine, sx, sy} of arms) {
+    const dx = meet.x - actor.x, dy = meet.y - actor.y;
+    const local = {x: (dx * cosine + dy * sine) / sx, y: (-dx * sine + dy * cosine) / sy};
+    const angles = reachAngles(actor.body, actor.pose, local, front);
+    actor.pose = blend(actor.pose, front ? {...actor.pose, armF: angles} : {...actor.pose, armB: angles}, amount);
+  }
 }
 
 /** Round or boxy things a person hugs to the chest; long things (spears, swords, torches) stay in one hand. */

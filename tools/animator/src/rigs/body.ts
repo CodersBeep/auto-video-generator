@@ -198,6 +198,10 @@ export function joints(body: Body, pose: Pose): Joints {
   };
 }
 
+export function armShoulder(joint: Joints, front: boolean): Point {
+  return add(joint.shoulder, rot({x: front ? 4 : -6, y: 4}, joint.lean));
+}
+
 /**
  * Arm angles that put the hand on `target` (local coordinates), keeping the elbow below the line from
  * shoulder to hand as a real arm would. Unreachable targets get a straight arm pointing at them.
@@ -205,7 +209,7 @@ export function joints(body: Body, pose: Pose): Joints {
 export function reachAngles(body: Body, pose: Pose, target: Point, front = true): [number, number] {
   const lean = pose.lean + body.stoop;
   const base = joints(body, pose);
-  const s = add(base.shoulder, rot({x: front ? 4 : -6, y: 4}, lean));
+  const s = armShoulder(base, front);
   const d = rot({x: target.x - s.x, y: target.y - s.y}, -lean); // into the torso's frame
   const U = body.upperArm, L = body.foreArm;
   const dist = Math.max(Math.abs(U - L) + 1, Math.min(Math.hypot(d.x, d.y), U + L - 0.5));

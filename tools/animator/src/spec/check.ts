@@ -132,7 +132,7 @@ export function manifest() {
       {description: s.description, eras: s.eras, water: Boolean(s.water)}])),
     props: Object.fromEntries(Object.entries(PROPS).map(([id, p]) => [id,
       {description: p.description, parts: Object.keys(p.parts), height: p.height, eras: p.eras ?? ["ancient", "medieval", "modern", "future"],
-        floats: FLOATS.has(id)}])),
+        floats: FLOATS.has(id), ...(p.carriesRiders ? {carriesRiders: true} : {})}])),
     rooms: Object.fromEntries(Object.entries(ROOMS).map(([id, r]) => [id, {description: r.description, outdoor: Boolean(r.outdoor)}])),
     recipe_options: RECIPE_OPTIONS,
     palettes: Object.keys(PALETTES),

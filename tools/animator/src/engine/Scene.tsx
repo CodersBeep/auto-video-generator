@@ -32,6 +32,15 @@ function Place({room, place, empty, recipe, ...props}: Omit<React.ComponentProps
   return <Draw {...props} />;
 }
 
+/** Tint every prop surface while retaining luminance and transparency, including on icon props. */
+function materialMatrix({gold, stone}: {gold: number; stone: number}) {
+  const strength = gold + stone;
+  return [[0.89, 0.66], [0.71, 0.67], [0.25, 0.65]].map(([g, s], channel) =>
+    [0.2126, 0.7152, 0.0722].map((luma, i) => 0.28 * strength * luma + (i === channel ? 1 - strength : 0))
+      .concat(0, 0.72 * (g * gold + s * stone)).join(" "),
+  ).concat("0 0 0 1 0").join(" ");
+}
+
 /** Draws one scene at the current frame. Frame 0 is the start of the scene. */
 export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene: SceneSpec; offset?: number}) {
   const frame = useCurrentFrame();
@@ -58,17 +67,30 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
       air: holders.get(prop.spec.id)?.mode === "fly", y: holders.has(prop.spec.id) ? holders.get(prop.spec.id)!.y + 2 : prop.base - 0.5,
       node: (() => {
       const shape = propShape(prop.spec.kind);
+      const material = prop.material;
+      const filter = material && material.gold + material.stone > 0 ? `prop-material-${prop.spec.id}` : undefined;
       const open = (part: string) => state.parts.get(`${prop.spec.id}.${part}`) ?? 0;
       return (
         <g opacity={prop.opacity} transform={`translate(${prop.x} ${prop.base}) rotate(${prop.tilt}) scale(${(prop.spec.facing === "left" ? -1 : 1) * prop.scale} ${prop.scale})`}>
+          {filter && material && <defs>
+            <filter id={filter} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+              <feColorMatrix type="matrix" values={materialMatrix(material)} />
+            </filter>
+          </defs>}
+          <g filter={filter ? `url(#${filter})` : undefined}>
           {prop.spec.kind === "icon"
             ? <Icon svg={episode.icons[prop.spec.icon!]} p={p} size={80} t={t} />
             : <shape.Draw p={p} era={propEra(prop.spec.kind, prop.spec.era, place.eras) ?? "modern"} open={open} t={t} grip={state.grips.get(prop.spec.id)} text={prop.spec.text} />}
+          </g>
         </g>
       );
     })()})),
     ...state.actors.map((actor) => ({key: `actor-${actor.id}`, z: zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
-      y: Math.max(actor.y, actor.seat && state.props.has(actor.seat) ? state.props.get(actor.seat)!.base : -Infinity) + 1, node: (
+      y: (() => {
+        const seat = actor.seat ? state.props.get(actor.seat) : undefined;
+        if (seat && propShape(seat.spec.kind).coversRiders) return seat.base - 1;
+        return Math.max(actor.y, seat?.base ?? -Infinity) + 1;
+      })(), node: (
       <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
         <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}} state={actor} p={p} t={t} />
       </g>

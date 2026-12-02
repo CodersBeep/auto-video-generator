@@ -68,7 +68,7 @@ export const LIBRARY: Record<string, PropShape> = {
     <path fill={mix(p.stone, p.honey, 0.3)} d="M-34 0 C-44 -30 -30 -56 -12 -60 L12 -60 C30 -56 44 -30 34 0 Z" />
     <path fill={shade(p, p.stone, 0.25)} d="M-14 -60 L14 -60 L10 -72 L-10 -72 Z" />
     <path d="M-14 -62 L14 -62" stroke={shade(p, p.stone, 0.5)} strokeWidth={4} />
-  </g>),
+  </g>, {parts: {mouth: {x: 10, y: -71}}}),
   barrel: prop(90, "wooden barrel", ({p}) => <g>
     <path fill={wood(p)} d="M-32 0 Q-42 -45 -32 -90 L32 -90 Q42 -45 32 0 Z" />
     <path fill={shade(p, wood(p), 0.2)} d="M10 0 Q20 -45 10 -90 L32 -90 Q42 -45 32 0 Z" />
@@ -389,13 +389,13 @@ export const LIBRARY: Record<string, PropShape> = {
       {era === "medieval" && <path fill={p.bone} d={`M-6 -250 Q${-80 + rock * 3} -180 -6 -110 Z`} />}
       {era === "ancient" && <path d="M-170 -60 Q-200 -90 -190 -110" stroke={wood(p)} strokeWidth={10} fill="none" />}
     </g>;
-  }, {parts: {top: {x: -60, y: -60}, deck: {x: 60, y: -60}, wake: {x: -143, y: -14}}}),
-  cart: prop(110, "wooden cart on two wheels", ({p}) => <g>
+  }, {carriesRiders: true, parts: {top: {x: -60, y: -60}, deck: {x: 60, y: -60}, wake: {x: -143, y: -14}}}),
+  cart: prop(110, "wooden cart on two wheels; actors can stand on its deck", ({p}) => <g>
     <rect x={-80} y={-90} width={160} height={50} fill={wood(p)} />
     <path d="M80 -60 L150 -40" stroke={wood(p)} strokeWidth={8} />
     <circle cx={0} cy={-36} r={36} fill="none" stroke={shade(p, wood(p))} strokeWidth={8} />
     <path d="M-36 -36 L36 -36 M0 -72 L0 0" stroke={shade(p, wood(p))} strokeWidth={4} />
-  </g>, {eras: ["ancient", "medieval", "modern"], parts: {top: {x: 0, y: -90}}}),
+  </g>, {eras: ["ancient", "medieval", "modern"], carriesRiders: true, coversRiders: true, parts: {top: {x: 0, y: -45}, deck: {x: 0, y: -45}}}),
   rocket: prop(360, "space rocket with exhaust part", ({p}) => <g>
     <path fill={p.bone} d="M-40 -40 L-40 -280 Q0 -380 40 -280 L40 -40 Z" />
     <path fill={p.cloth.red} d="M-40 -280 Q0 -380 40 -280 Z" />
@@ -409,7 +409,11 @@ export const LIBRARY: Record<string, PropShape> = {
     <ellipse cx={0} cy={-22} rx={30} ry={7} fill={mix(p.bone, p.honey, 0.4)} />
     <path fill={p.clay} d="M-32 -22 Q-28 4 0 4 Q28 4 32 -22 Z" />
     <path fill={shade(p, p.clay, 0.3)} d="M8 2 Q28 0 32 -22 L24 -22 Q20 -4 8 2 Z" opacity={0.6} />
-  </g>),
+  </g>, {pourAngle: 55, parts: {mouth: {x: 30, y: -22}}}),
+  tray: prop(14, "shallow serving tray", ({p}) => <g>
+    <ellipse cx={0} cy={-7} rx={48} ry={8} fill={shade(p, gold(p), 0.3)} />
+    <ellipse cx={0} cy={-10} rx={44} ry={6} fill={gold(p)} />
+  </g>, {pourAngle: 55, parts: {mouth: {x: 46, y: -10}}}),
   plate: prop(10, "plate", ({p}) => <g>
     <ellipse cx={0} cy={-4} rx={30} ry={7} fill={p.bone} />
     <ellipse cx={0} cy={-5} rx={20} ry={4} fill={mix(p.bone, p.stone, 0.3)} />
@@ -439,7 +443,7 @@ export const LIBRARY: Record<string, PropShape> = {
   </g>),
   goblet: prop(32, "goblet", ({p}) => <g>
     <path fill={gold(p)} d="M-14 -32 L14 -32 Q12 -14 2 -12 L2 -4 L10 0 L-10 0 L-2 -4 L-2 -12 Q-12 -14 -14 -32 Z" />
-  </g>),
+  </g>, {parts: {mouth: {x: 14, y: -32}}}),
   potion: prop(36, "glowing potion bottle", ({p, t}) => <g>
     <path fill={mix(p.jade, p.bone, 0.4)} opacity={0.85} d="M-6 -36 L6 -36 L6 -26 Q18 -20 18 -10 Q18 0 0 0 Q-18 0 -18 -10 Q-18 -20 -6 -26 Z" />
     <path fill={p.cloth.plum} d="M-16 -12 Q0 -16 16 -12 Q16 0 0 0 Q-16 0 -16 -12 Z" />

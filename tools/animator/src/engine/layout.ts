@@ -16,7 +16,10 @@ export function placePoint(place: PlaceSpec, ground: number): Point {
   return {x: place.x * STAGE.width, y: place.y * STAGE.height};
 }
 
-export type PlacedProp = {spec: PropSpec; x: number; base: number; scale: number; tilt: number; opacity: number};
+export type PlacedProp = {spec: PropSpec; x: number; base: number; scale: number; tilt: number; opacity: number;
+  pourFacing?: 1 | -1;
+  material?: {gold: number; stone: number};
+};
 
 /**
  * Puts props on the ground or on top of the prop they stand on, so nothing floats.
@@ -63,5 +66,12 @@ export function propPoint(placed: PlacedProp, part?: string): Point {
   const shape = propShape(placed.spec.kind);
   const anchor = (part && shape.parts[part]) || {x: 0, y: -shape.height / 2};
   const flip = placed.spec.facing === "left" ? -1 : 1;
-  return {x: placed.x + anchor.x * placed.scale * flip, y: placed.base + anchor.y * placed.scale};
+  const x = anchor.x * placed.scale * (part === "mouth" ? placed.pourFacing ?? flip : flip), y = anchor.y * placed.scale;
+  // The pouring outlet follows the tilt of the container.
+  if (part === "mouth") {
+    const angle = placed.tilt * Math.PI / 180;
+    return {x: placed.x + x * Math.cos(angle) - y * Math.sin(angle),
+      y: placed.base + x * Math.sin(angle) + y * Math.cos(angle)};
+  }
+  return {x: placed.x + x, y: placed.base + y};
 }

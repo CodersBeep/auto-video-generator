@@ -5,6 +5,7 @@ import type {PropShape} from "./props";
 const PERIODS = ["ancient", "medieval", "modern"];
 
 const horse: PropShape = {
+  carriesRiders: true,
   height: 144, eras: PERIODS, parts: {top: {x: 0, y: -144}, stride: {x: 0, y: -55}},
   description: "Saddled horse. Seat a rider with on and pose sit; move the horse to carry the rider. Open stride to cycle the legs during travel and close it at the stop.",
   Draw: ({p, open, t}) => {

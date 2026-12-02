@@ -140,6 +140,12 @@ export const Action = z.discriminatedUnion("do", [
   /** Props in hands: pick up or carry (both arms) a prop, give it to another actor, drop it, throw it. */
   z.object({...base, do: z.enum(["pick-up", "carry"]), who: id, target: id}),
   z.object({...base, do: z.literal("give"), who: id, to: id}),
+  /** Pour from the actor's held container. */
+  z.object({...base, do: z.literal("pour"), who: id, colour: z.string().optional()}),
+  /** Two actors reach for and hold each other's hands. */
+  z.object({...base, do: z.literal("clasp"), who: id, target: id}),
+  /** Change a prop's surface material. */
+  z.object({...base, do: z.literal("transform"), who: id, material: z.enum(["gold", "stone"])}),
   z.object({...base, do: z.literal("drop"), who: id}),
   z.object({...base, do: z.literal("drop-into"), who: id, target}),
   z.object({...base, do: z.enum(["dip", "look-into"]), who: id, target}),
@@ -289,6 +295,12 @@ export const Episode = z.object({
     }
     if (scene.speaker && !scene.actors.some((a) => a.id === scene.speaker)) issue(`speaker ${scene.speaker} is not in the scene`);
     for (const action of scene.timeline) {
+      if (action.do === "transform" && !props.has(action.who)) issue("transform requires a prop as who");
+      if (action.do === "pour" && !scene.actors.some(actor => actor.id === action.who)) issue("pour requires an actor as who");
+      if (action.do === "clasp" && (action.who === action.target ||
+          ![action.who, action.target].every(id => scene.actors.some(actor => actor.id === id)))) {
+        issue("clasp requires two distinct actors");
+      }
       if (action.do === "grapple" &&
           (scene.props.find(prop => prop.id === action.who)?.kind !== "kraken" ||
            scene.props.find(prop => prop.id === action.target)?.kind !== "boat")) {

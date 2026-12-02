@@ -15,6 +15,11 @@ import {MYTH_FLOATS, MYTH_PROPS} from "./myth-props";
 export type PropShape = {
   height: number;
   width?: number;
+  carriesRiders?: boolean;
+  /** The vehicle side covers the feet of standing riders. */
+  coversRiders?: boolean;
+  /** Maximum pour tilt for a shallow container. */
+  pourAngle?: number;
   description: string;
   /** Periods the prop exists in; the checker flags a prop out of its time. Defaults to every period. */
   eras?: string[];
@@ -26,7 +31,7 @@ export type PropShape = {
 const Jar: PropShape = {
   height: 150,
   description: "large clay jar (amphora) with a lid that can open",
-  parts: {lid: {x: 0, y: -158}},
+  parts: {lid: {x: 0, y: -158}, mouth: {x: 24, y: -150}},
   Draw: ({p, open, t}) => {
     const lid = open("lid");
     const body = p.clay;

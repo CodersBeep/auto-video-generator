@@ -4,7 +4,7 @@ import type {EffectState} from "../engine/timeline";
 import {Feather} from "../rigs/Wings";
 import {type Palette} from "./palette";
 
-type Particle = {i: number; age: number; life: number; x: number; y: number; seed: string; r: (k: string) => number};
+type Particle = {ground?: number; i: number; age: number; life: number; x: number; y: number; seed: string; r: (k: string) => number};
 type Kind = {
   /** Seconds each particle lives. */
   life: number;
@@ -52,6 +52,12 @@ const KINDS: Record<string, Kind> = {
     <ellipse key={i} cx={x + (r("x") - 0.5) * 50 - 20 * age} cy={y + 10 + 380 * age * age} rx={3} ry={4 + 3 * life}
       fill={colour ?? p.honey} opacity={fade(life, 0.05)} />
   )},
+  pour: {life: 1, draw: ({i, age, x, y, r, ground}, p, colour) => {
+    const drop = (65 + 45 * r("v")) * age + 540 * age ** 2;
+    if (y + drop >= (ground ?? Infinity)) return null;
+    return <ellipse key={i} cx={x + (r("x") - 0.5) * 42 * age} cy={y + drop}
+      rx={2 + r("r") * 1.8} ry={3 + age * 7} fill={colour ?? p.honey} opacity={0.85} />;
+  }},
   splash: {life: 1.3, draw: ({i, life, age, x, y, r}, p, colour) => {
     if (i === 0) {
       return <ellipse key={i} cx={x} cy={y} rx={120 * Math.sqrt(life)} ry={13 * Math.sqrt(life)} fill="none"
@@ -209,7 +215,7 @@ export function Effect({effect, t, p}: {effect: EffectState; t: number; p: Palet
         if (life < 0 || life > 1) return null;
         const seed = `${effect.kind}-${effect.start}-${i}`;
         const origin = effect.originAt(effect.start + born);
-        return kind.draw({i, age: particleAge, life, x: origin.x, y: origin.y, seed,
+        return kind.draw({i, ground: effect.ground, age: particleAge, life, x: origin.x, y: origin.y, seed,
           r: (k) => random(`${seed}-${k}`)}, p, effect.colour);
       })}
     </g>

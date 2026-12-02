@@ -171,7 +171,8 @@ export const MYTH_PROPS: Record<string, PropShape> = {
         <circle r={8} fill={body} />
       </g>
     </g>;
-  }, {eras: OLD, parts: {deck: {x: -20, y: -50}}}),
+  }, {eras: OLD, carriesRiders: true, coversRiders: true,
+    parts: {top: {x: -20, y: -50}, deck: {x: -20, y: -50}}}),
 
   garland: prop(50, "a garland of marigolds or flowers: offered, placed around a neck, hung for a wedding", ({p}) => <g>
     {Array.from({length: 17}, (_, i) => {

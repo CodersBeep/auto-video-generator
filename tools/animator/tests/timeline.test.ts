@@ -2,6 +2,8 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Scene} from "../src/spec/schema";
 import {evaluate} from "../src/engine/timeline";
+import {handWorld, POSES} from "../src/rigs/body";
+import {propPoint} from "../src/engine/layout";
 import {pathPoint} from "../src/engine/paths";
 
 const scene = (extra: object) => Scene.parse({id: "s", duration: 6, setting: {id: "sea"}, ...extra});
@@ -107,4 +109,101 @@ test("a giant keeps his head in a medium on the hero beside him, and in a low cl
     const cam = cameraAt(s, state, 0.5);
     assert.ok(top(cam) <= faceOf(giant).y - 48 * giant.scale, `${camera[0].shot}: crown at ${faceOf(giant).y - 96}, frame top ${top(cam)}`);
   }
+});
+
+test("vehicle moves carry riders through the whole path, with feet on the cart and chariot decks", () => {
+  for (const kind of ["chariot", "cart", "boat", "saddle-horse"]) {
+    const s = scene({
+      props: [{id: "ride", kind, at: "left", facing: "left", scale: 1.5}],
+      actors: [{id: "a", at: "left", on: "ride", pose: kind === "saddle-horse" ? "sit" : "stand"}],
+      timeline: [{t: 1, do: "move", who: "ride", to: {x: 0.7, y: 0.6}, duration: 2, ease: "linear"}],
+    });
+    const start = evaluate(s, 600, 1);
+    const first = start.props.get("ride")!;
+    const rider = start.actors[0];
+    for (const [t, fraction] of [[1, 0], [2, 0.5], [3, 1]]) {
+      const state = evaluate(s, 600, t);
+      const vehicle = state.props.get("ride")!;
+      assert.equal(vehicle.x, first.x + (896 - first.x) * fraction);
+      assert.equal(state.actors[0].x, rider.x + vehicle.x - first.x);
+      assert.ok(Math.abs(state.actors[0].y - (rider.y + vehicle.base - first.base)) < 1e-8);
+      if (kind === "cart" || kind === "chariot") {
+        assert.deepEqual({x: state.actors[0].x, y: state.actors[0].y}, propPoint(vehicle, "deck"));
+      }
+    }
+  }
+});
+
+test("stand-up after a fall and wake after sleep brace, rise, and finish standing", () => {
+  for (const [down, up] of [["fall-down", "stand-up"], ["sleep", "wake"]]) {
+    const s = scene({
+      actors: [{id: "a", at: "left"}],
+      timeline: [{t: 0, do: down, who: "a", duration: 1}, {t: 2, do: up, who: "a", duration: 2, ease: "linear"}],
+    });
+    const [start, brace, middle, end] = [2, 2.6, 3, 4].map(t => evaluate(s, 600, t).actors[0]);
+    assert.equal(start.pose.lie, 1);
+    assert.equal(start.eyesClosed, down === "sleep" ? 1 : 0);
+    assert.ok(brace.pose.armF[0] > start.pose.armF[0]);
+    assert.ok(middle.pose.lie > 0 && middle.pose.lie < brace.pose.lie);
+    assert.equal(end.pose.lie, 0);
+    assert.deepEqual(end.pose.legF, POSES.idle.legF);
+    assert.equal(end.eyesClosed, 0);
+    assert.equal(middle.turn, 0);
+  }
+});
+
+test("transform blends to gold, persists, then blends from gold to stone", () => {
+  const s = scene({
+    props: [{id: "cup", kind: "goblet", at: "left"}],
+    timeline: [
+      {t: 1, do: "transform", who: "cup", material: "gold", duration: 1},
+      {t: 3, do: "transform", who: "cup", material: "stone", duration: 1},
+    ],
+  });
+  for (const [t, gold, stone] of [[1, 0, 0], [1.5, 0.5, 0], [2, 1, 0], [3, 1, 0], [3.5, 0.5, 0.5], [4, 0, 1]]) {
+    assert.deepEqual(evaluate(s, 600, t).props.get("cup")!.material, {gold, stone});
+  }
+});
+
+test("pour tilts every supported held container and emits at its rotated outlet before returning upright", () => {
+  for (const kind of ["jar", "sack", "tray", "goblet", "bowl"]) {
+    const s = scene({
+      props: [{id: "vessel", kind, at: "left"}],
+      actors: [{id: "a", at: "center", facing: "left", holding: "vessel"}],
+      timeline: [{t: 1, do: "pour", who: "a", duration: 2}],
+    });
+    const [start, middle, end] = [1, 2, 3].map(t => evaluate(s, 600, t));
+    assert.equal(start.props.get("vessel")!.tilt, 0);
+    assert.equal(start.effects.length, 0);
+    const held = middle.props.get("vessel")!;
+    assert.ok(held.tilt <= -55);
+    const stream = middle.effects.find(effect => effect.kind === "pour")!;
+    const mouth = stream.originAt(2);
+    assert.deepEqual(mouth, propPoint(held, "mouth"));
+    assert.ok(mouth.x < held.x && mouth.y < stream.ground!);
+    assert.equal(end.props.get("vessel")!.tilt, 0);
+    assert.equal(end.actors[0].holding, "vessel");
+    assert.ok(stream.start + stream.duration < 3);
+  }
+});
+
+test("clasp reaches with both actors, holds both hands at one world point, then releases", () => {
+  const s = scene({
+    actors: [{id: "a", at: "center-left"}, {id: "b", at: "center-right", scale: 0.85}],
+    timeline: [{t: 1, do: "clasp", who: "a", target: "b", duration: 2}],
+  });
+  const hands = (t: number) => evaluate(s, 600, t).actors.map(a => handWorld(a.body, a.pose, a));
+  const gap = ([a, b]: ReturnType<typeof hands>) => Math.hypot(a.x - b.x, a.y - b.y);
+  assert.ok(gap(hands(1)) > 100);
+  assert.ok(gap(hands(1.25)) < gap(hands(1)));
+  for (const t of [1.5, 2, 2.5]) {
+    const [a, b] = evaluate(s, 600, t).actors;
+    assert.equal(a.facing, 1);
+    assert.equal(b.facing, -1);
+    assert.equal(a.turn, 0);
+    assert.equal(b.turn, 0);
+    assert.ok(gap(hands(t)) < 1e-6);
+    assert.ok(hands(t)[0].x > a.x && hands(t)[0].x < b.x);
+  }
+  assert.ok(gap(hands(3)) > 100);
 });
