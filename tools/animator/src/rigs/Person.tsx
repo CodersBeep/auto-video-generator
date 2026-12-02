@@ -6,6 +6,7 @@ import {type Body, type Joints, type Point, blend, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
 import {Raven} from "./Raven";
 import {Creatures} from "./Creatures";
+import {Monster} from "./Monsters";
 import {ElephantHead, ExtraArms, MonkeyHead, Serpent, Tail, monkeyFur, mythHeadwear} from "./Myth";
 
 /**
@@ -107,6 +108,9 @@ function materialised(look: LookSpec, p: Palette): {look: LookSpec; p: Palette} 
 export function Person({look: given, state, p: palette, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
   const {look, p} = materialised(given, palette);
   if (look.rig === "raven") return <Raven state={state} p={p} t={t} />;
+  if (look.rig === "cyclops" || look.rig === "stone-golem" || look.rig === "giant-spider" || look.rig === "griffin") {
+    return <Monster rig={look.rig} state={state} p={p} t={t} />;
+  }
   if (look.rig === "wolf" || look.rig === "wyvern") {
     return <Creatures kind={look.rig} state={state} p={p} t={t} />;
   }

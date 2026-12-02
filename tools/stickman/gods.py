@@ -11,6 +11,11 @@ import re
 
 # (id pattern, look, signature item: a prop kind in the animator's library)
 FIGURES = [
+    # Creature forms precede broad matches such as "giant".
+    (r"^(?:polyphemus|cyclops|cyclops-giant)$", {"rig": "cyclops"}, None),
+    (r"^(?:golem|stone-golem)$", {"rig": "stone-golem"}, None),
+    (r"^(?:giant-spider|spider-giant)$", {"rig": "giant-spider"}, None),
+    (r"^(?:griffin|gryphon)$", {"rig": "griffin"}, None),
     # Indian (Hindu)
     (r"ganesh|ganapati|vinayak|gajanan", {"rig": "large", "head": "elephant", "headwear": "mukut", "outfit": "robe",
                                           "colour": "saffron", "accent": "red", "skin": "tan"}, "modak"),

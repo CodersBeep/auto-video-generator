@@ -147,6 +147,14 @@ class PatternTests(unittest.TestCase):
         scene = expanded({"pattern": "journey", "who": ["icarus"], "place": "sky"})
         self.assertEqual("fly", scene["actors"][0]["pose"])
 
+    def test_monster_cast_and_journey_use_the_specialized_rigs(self):
+        spider = gods.apply("giant-spider", {"rig": "large"}, CATALOG["rig_options"])
+        self.assertEqual("giant-spider", spider["rig"])
+        griffin = {"griffin": gods.apply("griffin", {"rig": "large"}, CATALOG["rig_options"])}
+        scene = patterns.expand({"pattern": "journey", "who": ["griffin"], "place": "sky"},
+                                4.0, griffin, CATALOG)
+        self.assertEqual("fly", scene["actors"][0]["pose"])
+
 
 @unittest.skipUnless(INSTALLED, "run npm ci in tools/animator")
 class PatternCheckTests(unittest.TestCase):
@@ -165,7 +173,8 @@ class ObjectWordTests(unittest.TestCase):
         catalog = json.loads(director.MANIFEST.read_text())
         for noun, kind in [("ox", "roast"), ("a whole roasted boar", "roast"), ("Medusa's head", "gorgon-head"),
                            ("wall hook", "weapon-rack"), ("storm cloud", "storm-cloud"), ("veil", "veil"),
-                           ("Mjolnir", "hammer"), ("sea serpent", "sea-serpent"), ("serpent", "snake")]:
+                           ("Mjolnir", "hammer"), ("sea serpent", "sea-serpent"), ("serpent", "snake"),
+                           ("giant octopus", "kraken"), ("three-headed serpent", "hydra")]:
             self.assertEqual(kind, patterns.thing_for(noun, catalog, "x")[0]["kind"], noun)
         self.assertIsNone(patterns.object_kind("Thrym carries the hammer to his mountain home", catalog),
                           "a mountain home is not a mountain to carry")

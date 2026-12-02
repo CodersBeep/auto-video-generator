@@ -2,6 +2,7 @@ import React from "react";
 import {type Palette, mix} from "./palette";
 import {Feather} from "../rigs/Wings";
 import {LIBRARY} from "./library";
+import {MONSTER_PROPS} from "./monster-props";
 import {ADVENTURE_PROPS} from "./adventure-props";
 import {FORTIFICATION_PROPS} from "./fortification";
 import {SUN_BOX} from "./raven-components";
@@ -113,6 +114,7 @@ export const PROPS: Record<string, PropShape> = {
   "sun-box": SUN_BOX,
   ...FORTIFICATION_PROPS,
   ...ADVENTURE_PROPS,
+  ...MONSTER_PROPS,
   // Drawn by the scene from the episode's icon SVGs; listed so it has a size and can be held or placed.
   icon: {height: 80, description: "an icon from the library, for any thing no prop covers (name it in icon)", parts: {},
     Draw: () => <g />},
@@ -127,7 +129,7 @@ export function propShape(kind: string): PropShape {
 const PERIODS = ["ancient", "medieval", "modern", "future"];
 
 /** Things that may rest on water. */
-export const FLOATS = new Set(["boat", "longship", "rock", "cliff", "temple-cliff", "feather", "sea-serpent", ...MYTH_FLOATS]);
+export const FLOATS = new Set(["boat", "longship", "rock", "cliff", "temple-cliff", "feather", "sea-serpent", "kraken", "hydra", ...MYTH_FLOATS]);
 
 /**
  * The period a prop is drawn in: its own era if given, otherwise the first period the setting and the prop

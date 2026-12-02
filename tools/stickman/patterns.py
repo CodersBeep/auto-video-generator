@@ -67,6 +67,8 @@ PEOPLE = {"bride", "groom", "king", "queen", "guard", "soldier", "servant", "gia
 # Words that name a drawable object, in the order they are tried: the specific before the general ("sea serpent"
 # before "serpent"). Used for the plan's object noun and for the line itself (director.object_words).
 OBJECT_WORDS = [
+    ("kraken", r"kraken|giant octopus"),
+    ("hydra", r"hydra|three-headed serpent"),
     ("sea-serpent", r"sea[- ]serpent|world serpent|jormungandr|leviathan"),
     ("gorgon-head", r"(medusa'?s|gorgon'?s?|severed) head|head of (the )?(medusa|gorgon)|gorgon-head"),
     ("roast", r"oxen|ox|boars?|roast\w*|meat|carcass\w*|whole (lamb|goat|pig|deer)"),
@@ -628,6 +630,10 @@ def is_pattern(raw):
     return isinstance(raw, dict) and raw.get("pattern") in CHOREOGRAPHY
 
 
+def can_fly(look):
+    return look.get("rig") in ("raven", "wyvern", "griffin") or "wings" in look.get("attachments", [])
+
+
 def expand(raw, duration, cast, catalog, hint=None):
     """The raw scene for a pattern beat, ready for director.normalise; None for freeform or unknown patterns."""
     if not is_pattern(raw):
@@ -642,9 +648,7 @@ def expand(raw, duration, cast, catalog, hint=None):
     mood = _mood(raw, DEFAULT_MOOD[name])
     d = float(duration)
     if name == "journey":
-        lead = cast.get(people[0], {})
-        flying = lead.get("rig") in ("raven", "wyvern") or "wings" in lead.get("attachments", []) \
-                 or raw.get("flying") is True
+        flying = can_fly(cast.get(people[0], {})) or raw.get("flying") is True
         actors, props, timeline, camera = journey(raw, d, people, thing, mood, flying=flying)
     else:
         actors, props, timeline, camera = CHOREOGRAPHY[name](raw, d, people, thing, mood)

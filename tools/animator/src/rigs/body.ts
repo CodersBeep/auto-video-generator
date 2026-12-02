@@ -19,6 +19,14 @@ export type Body = {
 };
 
 export const BODIES: Record<string, Body> = {
+  cyclops: {thigh: 58, shin: 52, torso: 86, neck: 8, headRx: 35, headRy: 43, chest: 41, hips: 30, belly: 8,
+    upperArm: 61, foreArm: 58, limb: 18, arm: 16, stoop: 8},
+  "stone-golem": {thigh: 61, shin: 52, torso: 83, neck: 5, headRx: 31, headRy: 36, chest: 47, hips: 31, belly: 0,
+    upperArm: 63, foreArm: 55, limb: 22, arm: 20, stoop: 4},
+  "giant-spider": {thigh: 22, shin: 25, torso: 31, neck: 6, headRx: 23, headRy: 24, chest: 33, hips: 24, belly: 0,
+    upperArm: 25, foreArm: 30, limb: 8, arm: 7, stoop: 0},
+  griffin: {thigh: 26, shin: 26, torso: 40, neck: 17, headRx: 22, headRy: 27, chest: 32, hips: 26, belly: 0,
+    upperArm: 29, foreArm: 23, limb: 10, arm: 9, stoop: 0},
   wolf: {thigh: 27, shin: 24, torso: 34, neck: 14, headRx: 18, headRy: 23, chest: 28, hips: 20, belly: 0,
     upperArm: 23, foreArm: 22, limb: 8, arm: 6, stoop: 0},
   wyvern: {thigh: 14, shin: 15, torso: 39, neck: 22, headRx: 19, headRy: 17, chest: 24, hips: 19, belly: 0,

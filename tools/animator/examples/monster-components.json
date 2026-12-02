@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "scout": {"rig": "woman", "outfit": "tunic", "colour": "red"},
+    "cyclops": {"rig": "cyclops"},
+    "golem": {"rig": "stone-golem"},
+    "spider": {"rig": "giant-spider"},
+    "griffin": {"rig": "griffin"}
+  },
+  "scenes": [
+    {
+      "id": "cyclops-at-the-cave",
+      "duration": 3.5,
+      "setting": {"id": "cave", "time": "dusk"},
+      "actors": [
+        {"id": "scout", "at": "center-right", "facing": "cyclops", "scale": 0.56},
+        {"id": "cyclops", "at": "left", "scale": 1.26}
+      ],
+      "timeline": [
+        {"t": 0.3, "do": "move", "who": "cyclops", "to": "center-left", "duration": 1.5},
+        {"t": 1.85, "do": "point-at", "who": "cyclops", "target": "scout"},
+        {"t": 2, "do": "recoil", "who": "scout"}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}, {"t": 2, "shot": "medium", "on": "cyclops"}]
+    },
+    {
+      "id": "golem-wakes",
+      "duration": 3.5,
+      "setting": {"id": "ruined-amphitheater", "time": "dusk"},
+      "actors": [{"id": "golem", "at": "center", "scale": 1.3, "pose": "kneel"}],
+      "timeline": [
+        {"t": 0.45, "do": "stand-up", "who": "golem", "duration": 1.05},
+        {"t": 1.5, "do": "effect", "kind": "stone-chips", "from": "golem", "amount": 14},
+        {"t": 1.75, "do": "move", "who": "golem", "to": "center-right", "duration": 1.55},
+        {"t": 1.95, "do": "effect", "kind": "dust", "from": "golem", "duration": 0.4}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "spider-crawls",
+      "duration": 3.5,
+      "setting": {"id": "cedar-grove", "time": "night"},
+      "actors": [{"id": "spider", "at": "left", "scale": 1.15}],
+      "timeline": [
+        {"t": 0.25, "do": "move", "who": "spider", "to": "center-right", "duration": 2.75, "ease": "travel"}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "griffin-crosses-the-cliff",
+      "duration": 3.5,
+      "setting": {"id": "sea-cliff", "time": "dawn"},
+      "actors": [{"id": "griffin", "at": {"x": 0.27, "y": 0.42}, "scale": 0.92, "pose": "fly"}],
+      "timeline": [
+        {"t": 0.2, "do": "move", "who": "griffin", "to": {"x": 0.82, "y": 0.56},
+          "path": "arc", "height": 0.07, "duration": 2.95, "ease": "travel"},
+        {"t": 2.08, "do": "tilt", "who": "griffin", "angle": 17, "duration": 0.8}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    },
+    {
+      "id": "kraken-surfaces",
+      "duration": 4,
+      "setting": {"id": "sea", "time": "dusk"},
+      "props": [
+        {"id": "boat", "kind": "boat", "at": {"x": 0.24, "y": 0.82}, "scale": 0.56, "era": "ancient"},
+        {"id": "kraken", "kind": "kraken", "at": {"x": 0.64, "y": 1.41}, "scale": 1.12}
+      ],
+      "timeline": [
+        {"t": 0.35, "do": "move", "who": "kraken", "to": {"x": 0.64, "y": 0.85}, "duration": 1.8},
+        {"t": 0.85, "do": "effect", "kind": "splash", "from": {"x": 0.64, "y": 0.85}, "amount": 35},
+        {"t": 1.15, "do": "open", "who": "kraken.tentacles", "duration": 1.55},
+        {"t": 2.3, "do": "open", "who": "kraken.beak", "duration": 0.55}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    },
+    {
+      "id": "hydra-snaps",
+      "duration": 3.5,
+      "setting": {"id": "reed-marsh", "time": "dawn"},
+      "actors": [{"id": "scout", "at": "right", "facing": "hydra", "scale": 0.57, "z": 1}],
+      "props": [{"id": "hydra", "kind": "hydra", "at": "center", "scale": 1.22}],
+      "timeline": [
+        {"t": 0.7, "do": "open", "who": "hydra.jaw", "duration": 0.6},
+        {"t": 1.38, "do": "recoil", "who": "scout"},
+        {"t": 1.62, "do": "close", "who": "hydra.jaw", "duration": 0.25},
+        {"t": 2.35, "do": "open", "who": "hydra.jaw", "duration": 0.6}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    }
+  ]
+}

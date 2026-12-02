@@ -1646,6 +1646,36 @@
       ],
       "floats": false
     },
+    "kraken": {
+      "description": "Kraken: giant floating octopus monster with tentacles that rise when you open tentacles. Place at the waterline using a frame point.",
+      "parts": [
+        "tentacles",
+        "beak"
+      ],
+      "height": 268,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "hydra": {
+      "description": "Three-headed hydra with swaying serpent necks. Open jaw to make all three heads snap open; place on dry ground or in shallow water.",
+      "parts": [
+        "jaw",
+        "middle"
+      ],
+      "height": 267,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
     "icon": {
       "description": "an icon from the library, for any thing no prop covers (name it in icon)",
       "parts": [],
@@ -1803,7 +1833,11 @@
       "slim",
       "raven",
       "wolf",
-      "wyvern"
+      "wyvern",
+      "cyclops",
+      "stone-golem",
+      "giant-spider",
+      "griffin"
     ],
     "heads": [
       "human",

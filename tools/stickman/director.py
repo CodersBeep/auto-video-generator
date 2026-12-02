@@ -137,10 +137,6 @@ def ask(settings, system, user, max_tokens):
 
 # --- Cast -----------------------------------------------------------------------------------------------------
 
-def can_fly(look):
-    return look.get("rig") in ("raven", "wyvern") or "wings" in look.get("attachments", [])
-
-
 def cast_for(settings, topic, title, lines, presenters, catalog):
     """The episode's period and characters, designed once so every scene draws them the same way."""
     rig = catalog["rig_options"]
@@ -155,6 +151,9 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         f"({', '.join(rig['skins'])}), head ({', '.join(rig.get('heads', ['human']))}) and attachments ([], [\"wings\"] only "
         "for a character the narration says has wings or flies, or [\"tail\"]). Cast an actual raven as rig raven "
         "with no attachments, a wolf as rig wolf, and a winged two-legged dragon as rig wyvern. "
+        "Use cyclops for a one-eyed giant such as Polyphemus, stone-golem for an animated stone guardian, "
+        "giant-spider for a monstrous spider, and griffin for an eagle-headed winged lion. "
+        "Stage the kraken and hydra as props from the catalog. "
         "If a creature becomes human, cast that human form separately. Draw gods as their myths do: Ganesha "
         "has head elephant; Hanuman has head monkey and a tail; Krishna, Vishnu, Rama and Shiva have skin blue; Hindu "
         "gods and kings wear the mukut, Krishna the peacock-crown; Medusa has headwear snakes; Norse gods such as Thor "
@@ -514,6 +513,8 @@ def stage_prompt(catalog, era, cast):
         "A wyvern can fly without attachments. For door action, bring the held iron-key to locked-door's lock "
         "before opening its door part. Open the rope's taut or the vase's break part when that change happens. "
         "Emit torch-smoke from the torch's flame and boat-wake from the moving boat's wake.\n"
+        "- For a kraken in the sea, place it at the waterline (e.g. y=0.9) and open its tentacles part as it "
+        "rises. For a hydra, open/close its jaw to snap the three heads. A griffin can fly without attachments.\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
         "cut otherwise.\n"
@@ -588,7 +589,7 @@ def safe_normalise(raw, row, cast, era, catalog):
 FOOTING = ("cliff", "temple-cliff", "rock", "longship", "bridge", "boat")
 SKIES = {"sky", "space"}
 # Weather and landscape belong outdoors: a storm cloud in a bedchamber reads as a mistake, not a mood.
-OUTDOOR_PROPS = {"storm-cloud", "bridge", "cliff", "temple-cliff", "longship", "sea-serpent"}
+OUTDOOR_PROPS = {"storm-cloud", "bridge", "cliff", "temple-cliff", "longship", "sea-serpent", "kraken"}
 INDOOR_PLACES = {"palace", "indian-palace", "norse-hall", "giant-hall", "home", "lab", "workshop", "classroom", "smoke-hole-lodge"}
 
 
@@ -623,7 +624,7 @@ def afloat(scene, cast, catalog):
     for actor in scene.get("actors", []):
         if actor.get("on") or actor.get("pose") == "fly":
             continue
-        if can_fly(cast.get(actor["id"], {})):
+        if patterns.can_fly(cast.get(actor["id"], {})):
             actor["pose"] = "fly"
             continue
         if footing:
@@ -751,7 +752,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     for actor in actors:
         if isinstance(actor.get("facing"), str) and actor["facing"] not in {"left", "right"} | actor_ids | prop_ids:
             actor.pop("facing")
-        if actor.get("pose") == "fly" and not can_fly(cast[actor["id"]]):
+        if actor.get("pose") == "fly" and not patterns.can_fly(cast[actor["id"]]):
             actor.pop("pose")
 
     # The line's subject must be on screen: fall back to the script planner's icon for it.
@@ -942,7 +943,7 @@ def tidy(scene, cast, catalog):
         if action["do"] != "move" or action["who"] not in actors:
             continue
         mover = actors[action["who"]]
-        winged = can_fly(cast.get(mover["id"], {}))
+        winged = patterns.can_fly(cast.get(mover["id"], {}))
         target = action["to"]
         if isinstance(target, str) and target in actors:
             other = actors[target]
