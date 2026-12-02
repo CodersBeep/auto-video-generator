@@ -56,6 +56,18 @@ def _who(beat, cast, count):
     return people[:count]
 
 
+# Nouns that name a person or creature of the story: those are cast, never drawn as an icon or emoji.
+PEOPLE = {"bride", "groom", "king", "queen", "guard", "soldier", "servant", "giant", "god", "goddess", "man", "woman",
+          "boy", "girl", "child", "hero", "warrior", "priest", "sage", "maid", "maiden", "prince", "princess", "guest",
+          "guests", "people", "crowd", "villager", "farmer", "thief", "wizard", "witch", "mother", "father", "son",
+          "daughter", "brother", "sister", "wife", "husband", "stranger", "beggar", "sailor", "monster"}
+
+
+def thing_for(noun, catalog, pid):
+    """(prop, library spec) for a held noun, or None when it names a person or nothing drawable."""
+    return _thing({"object": noun}, catalog, pid=pid)
+
+
 def _thing(beat, catalog, key="object", pid="thing"):
     """A prop for the beat's object: a library kind when it has one, otherwise an icon of the noun."""
     value = beat.get(key)
@@ -64,13 +76,17 @@ def _thing(beat, catalog, key="object", pid="thing"):
     if not isinstance(value, str) or not value.strip():
         return None
     noun = value.strip().lower()
+    if noun.split()[-1] in PEOPLE:
+        return None
     kind = noun.replace(" ", "-")
     props = catalog["props"]
     if kind in props and kind != "icon":
         return {"id": pid, "kind": kind}, props[kind]
     # Icons must exist in the library: the noun, then its last word, then a neutral symbol.
     for query in (noun, noun.split()[-1]):
-        if icons.resolve(query):
+        found = icons.resolve(query)
+        # An icon of a person ("veil" finds a man in a veil) is never an object: people are cast and dressed.
+        if found and icons.library()[found]["group"] != "people":
             return {"id": pid, "kind": "icon", "icon": query}, None
     return {"id": pid, "kind": "icon", "icon": "sparkles"}, None
 
@@ -94,14 +110,28 @@ def _setting(beat, catalog, hint):
     return {"id": place, "time": time} if place else {"time": time}
 
 
-def cut(t, shot, on=None, shake=0.0):
-    """A camera key that jumps to its framing at `t` (cut on the action) instead of drifting there."""
+def cut(t, shot, on=None, shake=0.0, low=False):
+    """A camera key that jumps to its framing at `t` (cut on the action) instead of drifting there.
+
+    `low` looks up at the subject, so a god or giant looms over the frame.
+    """
     key = {"t": round(t, 2), "shot": shot, "ease": "cut"}
     if on:
         key["on"] = on
     if shake:
         key["shake"] = shake
+    if low:
+        key["angle"] = "low"
     return key
+
+
+_LOOMING = {}
+
+
+def looms(cast, who):
+    """Giants and the gods of myth are shot from below; ordinary people are not."""
+    look = cast.get(who, {})
+    return bool(look.get("giant") or gods.figure(who))
 
 
 def _at(d, share):
@@ -161,8 +191,8 @@ def discover(beat, d, people, thing, mood):
     timeline += [{"t": _at(d, 0.58), "do": "effect", "kind": "glow", "from": prop["id"], "amount": 20},
                  {"t": _at(d, 0.65), "do": "emote", "who": a, "emotion": mood},
                  {"t": _at(d, 0.7), "do": "lower-arm", "who": a}]
-    camera = [{"t": 0, "shot": "wide"}, cut(_at(d, 0.5), "close", prop["id"]),
-              {"t": _at(d, 0.78), "shot": "medium", "on": a}]
+    camera = [{"t": 0, "shot": "wide"}, {"t": _at(d, 0.28), "shot": "medium", "on": a},
+              cut(_at(d, 0.5), "close", prop["id"]), cut(_at(d, 0.66), "close", a)]
     return actors, props, timeline, camera
 
 
@@ -179,7 +209,8 @@ def handover(beat, d, people, thing, mood):
                 {"t": _at(d, 0.5), "do": "give", "who": giver, "to": receiver},
                 {"t": _at(d, 0.65), "do": "look-at", "who": receiver, "target": prop["id"]},
                 {"t": _at(d, 0.72), "do": "emote", "who": receiver, "emotion": mood}]
-    camera = [{"t": 0, "shot": "medium", "on": giver}, cut(_at(d, 0.5), "close", receiver)]
+    camera = [{"t": 0, "shot": "medium", "on": giver}, cut(_at(d, 0.48), "insert", prop["id"]),
+              cut(_at(d, 0.6), "close", receiver)]
     return actors, props, timeline, camera
 
 
@@ -214,7 +245,8 @@ def confront(beat, d, people, thing, mood):
                 {"t": _at(d, 0.3), "do": "talk-to", "who": a, "target": b, "duration": round(d * 0.35, 2)},
                 {"t": _at(d, 0.7), "do": "emote", "who": b, "emotion": mood},
                 {"t": _at(d, 0.78), "do": "recoil" if mood in ("fear", "shock") else "shrug", "who": b}]
-    camera = [{"t": 0, "shot": "medium"}, cut(_at(d, 0.66), "close", b)]
+    camera = [{"t": 0, "shot": "medium"}, cut(_at(d, 0.3), "close", a), cut(_at(d, 0.62), "close", b),
+              {"t": _at(d, 0.88), "shot": "medium"}]
     return actors, [], timeline, camera
 
 
@@ -253,7 +285,8 @@ def transform(beat, d, people, thing, mood):
                 {"t": _at(d, 0.4), "do": "shake", "who": subject, "strength": 0.4, "duration": round(d * 0.2, 2)},
                 {"t": _at(d, 0.55), "do": "effect", "kind": "glow", "from": subject, "amount": 25},
                 {"t": _at(d, 0.65), "do": "emote", "who": watcher or a, "emotion": mood}]
-    camera = [{"t": 0, "shot": "medium"}, cut(_at(d, 0.34), "close", subject)]
+    camera = [{"t": 0, "shot": "medium"}, cut(_at(d, 0.34), "close", subject),
+              cut(_at(d, 0.66), "close", watcher or a)]
     return actors, props, timeline, camera
 
 
@@ -306,8 +339,8 @@ def strike(beat, d, people, thing, mood):
                 {"t": round(hit, 2), "do": "effect", "kind": "sparks", "from": b, "amount": 30},
                 {"t": round(hit + 0.1, 2), "do": "emote", "who": b, "emotion": mood},
                 {"t": _at(d, 0.8), "do": "emote", "who": a, "emotion": "determined"}]
-    camera = [{"t": 0, "shot": "medium", "on": a}, cut(hit - 0.12, "close", b),
-              cut(hit, "close", b, shake=0.7), {"t": round(hit + 0.6, 2), "shot": "medium", "on": b}]
+    camera = [{"t": 0, "shot": "medium"}, cut(hit - 0.45, "close", a), cut(hit - 0.1, "close", b),
+              cut(hit, "close", b, shake=0.7), {"t": round(hit + 0.6, 2), "shot": "medium"}]
     return actors, props, [x for x in timeline if x["t"] < d - 0.1], [c for c in camera if c["t"] < d]
 
 
@@ -419,7 +452,8 @@ def tower_over(beat, d, people, thing, mood):
                 {"t": _at(d, 0.45), "do": "point-at", "who": giant, "target": small},
                 {"t": _at(d, 0.5), "do": "shake", "who": giant, "strength": 0.3},
                 {"t": _at(d, 0.7), "do": "recoil", "who": small}]
-    camera = [{"t": 0, "shot": "establishing"}, {"t": _at(d, 0.5), "shot": "establishing", "shake": 0.3}]
+    camera = [{"t": 0, "shot": "establishing"}, cut(_at(d, 0.42), "medium", giant, shake=0.3),
+              cut(_at(d, 0.72), "close", small)]
     return actors, [], timeline, camera
 
 
@@ -455,6 +489,20 @@ def _signatures(name, actors, props, cast, catalog):
             kinds.add(item)
 
 
+# Where the one who looms is the aggressor or the speaker, their close-ups are shot from below.
+LOW_ANGLE = {"confront", "strike", "fight", "tower-over", "establish"}
+
+
+def _low_angles(name, camera, people, cast):
+    if name not in LOW_ANGLE:
+        return
+    for key in camera:
+        who = key.get("on")
+        if (key.get("ease") == "cut" and key["shot"] in ("close", "medium") and who in people[:2]
+                and looms(cast, who) and (who == people[0] or name == "tower-over")):
+            key["angle"] = "low"
+
+
 def is_pattern(raw):
     return isinstance(raw, dict) and raw.get("pattern") in CHOREOGRAPHY
 
@@ -478,6 +526,7 @@ def expand(raw, duration, cast, catalog, hint=None):
     else:
         actors, props, timeline, camera = CHOREOGRAPHY[name](raw, d, people, thing, mood)
     _signatures(name, actors, props, cast, catalog)
+    _low_angles(name, camera, people, cast)
     scene = {"id": raw.get("id"), "setting": _setting(raw, catalog, hint), "actors": actors, "props": props,
              "timeline": sorted(timeline, key=lambda a: a["t"]), "camera": camera,
              "transition_in": raw.get("transition_in") or TRANSITION.get(name, "cut")}

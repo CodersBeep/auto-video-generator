@@ -89,6 +89,34 @@ class PatternTests(unittest.TestCase):
         raw = patterns.expand({"pattern": "embrace", "who": ["thor", "thrym"], "id": "s3"}, 5, cast, CATALOG)
         self.assertNotIn("holding", raw["actors"][0], "hands are free for a hug")
 
+    def test_scenes_get_three_or_more_framings_and_gods_are_shot_from_below(self):
+        cast = {**CAST, "thor": {"rig": "large", "item": "hammer"}, "thrym": {"rig": "large", "giant": True}}
+        for beat in ({"pattern": "strike", "who": ["thor", "thrym"]}, {"pattern": "confront", "who": ["thor", "athena"]},
+                     {"pattern": "discover", "who": ["perseus"], "object": "chest"},
+                     {"pattern": "handover", "who": ["athena", "perseus"], "object": "sword"},
+                     {"pattern": "tower-over", "who": ["perseus", "thrym"]}):
+            raw = patterns.expand({**beat, "id": "s1"}, 6.0, cast, CATALOG)
+            scene = director.normalise(raw, "s1", "x", 6.0, {}, cast, "ancient", CATALOG)
+            self.assertGreaterEqual(len({(k["shot"], k.get("on")) for k in scene["camera"]}), 3, beat["pattern"])
+            self.assertLessEqual(len(scene["camera"]), 6)
+        strike = patterns.expand({"pattern": "strike", "who": ["thor", "perseus"], "id": "s1"}, 6.0, cast, CATALOG)
+        self.assertIn(("close", "thor"), [(k["shot"], k["key"] if False else k.get("on")) for k in strike["camera"]
+                                           if k.get("angle") == "low"], "the god's wind-up is shot from below")
+        confront = patterns.expand({"pattern": "confront", "who": ["perseus", "thor"], "id": "s2"}, 6.0, cast, CATALOG)
+        self.assertFalse([k for k in confront["camera"] if k.get("on") == "thor" and k.get("angle")],
+                         "a god who is only listening is not shot from below")
+        scene = director.normalise(strike, "s1", "x", 6.0, {}, cast, "ancient", CATALOG)
+        self.assertIn("low", [k.get("angle") for k in scene["camera"]], "the angle survives clean-up")
+
+    def test_an_object_that_names_a_costume_is_never_a_person_icon(self):
+        scene = expanded({"pattern": "transform", "who": ["perseus"], "object": "veil"})
+        self.assertTrue(all(p.get("icon") not in ("veil", "bride") for p in scene["props"]))
+
+    def test_people_are_cast_never_icons(self):
+        scene = expanded({"pattern": "handover", "who": ["athena", "perseus"], "object": "bride"})
+        self.assertEqual(["icon"], [p["kind"] for p in scene["props"]], "falls back to the neutral gift icon")
+        self.assertNotEqual("bride", scene["props"][0].get("icon"))
+
     def test_winged_characters_fly_their_journeys(self):
         scene = expanded({"pattern": "journey", "who": ["icarus"], "place": "sky"})
         self.assertEqual("fly", scene["actors"][0]["pose"])

@@ -76,6 +76,10 @@ class ImproveTests(unittest.TestCase):
         self.assertEqual({"s1": 8, "s2": 6}, log[-1]["scores"], "s1 keeps its first verdict")
         self.assertEqual(2, len(log), "one restage round by default")
 
+    def test_the_judge_accepts_deliberate_close_ups(self):
+        self.assertIn("close-up", vision.PROMPT)
+        self.assertIn("different shot sizes", vision.PROMPT)
+
     def test_a_failing_check_never_costs_the_video(self):
         episode = self.episode()
 

@@ -46,9 +46,12 @@ First, in "seen", list every person and object in the frames, where each is, and
 Then answer each check with true or false:
 - "shows_line": the people, things and place act out the narration (not just stand near it)
 - "place_fits": the setting is a believable place for this line
-- "nothing_odd": nothing is oversized, misplaced, floating without reason, cut in half, or covering much of the
-  frame
-- "people_clear": every person is whole, inside the frame, and not hidden behind something
+- "nothing_odd": nothing is oversized by mistake, misplaced, floating without reason, or covering much of the
+  frame (a giant or a god drawn large on purpose is not odd)
+- "people_clear": every person who matters is recognisable and not hidden behind something. The frames may use
+  different shot sizes on purpose: a close-up of a face or head and shoulders is good filmmaking, so it passes when
+  the whole head is in the frame. Fail only when a head is cut off, someone is half out of the frame by accident,
+  or a figure is lost behind another or behind an object.
 Then give "score" from 1 to 10: 10 = could air on a top YouTube channel, 7 = good, 5 = confusing, 3 or less =
 broken. Most automatically staged scenes score 5 to 7. Every false check costs at least 2 points.
 Finally "fix": one or two sentences telling the scene director exactly what to change (place, people, props,

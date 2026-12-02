@@ -228,6 +228,66 @@ def myth_safety(name, look):
 # --- World plan (director v2) ------------------------------------------------------------------------------
 
 TIMES = ("dawn", "day", "dusk", "night")
+MATERIALS = ("flesh", "stone", "gold")
+# Events that happen under a roof, and the indoor place that matches each outdoor place's culture.
+INDOORS = re.compile(r"\b(feast|wedding|banquet|throne|council|audience|hall|inside|indoors|chamber)\b", re.I)
+INDOOR_FOR = {"asgard": "norse-hall", "jotunheim": "norse-hall", "ancient-courtyard": "palace", "olympus": "palace",
+              "hindu-temple": "indian-palace", "lanka": "indian-palace", "ashram": "indian-palace"}
+# Story state is not restaged by patterns where the hands are busy with something else.
+NO_HOLD = {"embrace", "eat", "fall", "handover", "chase"}
+
+
+def clean_override(value, rig):
+    """The look changes a scene may apply to a character: a disguise or a transformation, never a new body."""
+    if not isinstance(value, dict):
+        return {}
+    out = {}
+    for field, options in (("outfit", rig["outfits"]), ("hair", rig["hair"]), ("headwear", rig["headwear"])):
+        if value.get(field) in options:
+            out[field] = value[field]
+    for field in ("colour", "accent", "hair_colour"):
+        text = str(value.get(field, "")).lower()
+        if re.fullmatch(r"[a-z]+|#[0-9a-f]{6}", text):
+            out[field] = text
+    for field in ("beard", "glasses"):
+        if isinstance(value.get(field), bool):
+            out[field] = value[field]
+    if value.get("material") in MATERIALS:
+        out["material"] = value["material"]
+    return out
+
+
+def story_state(raw, hint, cast, catalog):
+    """Applies who looks different and who holds what at this line to a staged scene (a pattern's or the model's).
+
+    The world plan states these line by line and code carries them forward, so a disguise lasts until the story
+    changes it and a plot item is in a hand exactly when the story puts it there.
+    """
+    if not isinstance(raw, dict):
+        return raw
+    actors = [a for a in raw.get("actors") or [] if isinstance(a, dict) and ident(a.get("id")) in cast]
+    ids = {ident(a["id"]) for a in actors}
+    if hint.get("looks"):
+        raw["looks"] = {**(raw.get("looks") if isinstance(raw.get("looks"), dict) else {}),
+                        **{a: v for a, v in hint["looks"].items() if a in ids}}
+    pattern = (hint.get("beat") or {}).get("pattern")
+    if pattern in NO_HOLD or not hint.get("holds"):
+        return raw
+    props = raw.setdefault("props", [])
+    for actor in actors:
+        noun = hint["holds"].get(ident(actor["id"]))
+        if not noun or actor.get("holding") or actor.get("pose") == "fly" or not place(actor.get("at")):
+            continue
+        made = patterns.thing_for(noun, catalog, f"{ident(actor['id'])}-held")
+        if not made:
+            continue
+        prop = made[0]
+        if any(p.get("kind") == prop["kind"] and prop["kind"] != "icon" for p in props
+               if any(a.get("holding") == p.get("id") for a in actors)):
+            continue
+        props.append({**prop, "at": actor["at"]})
+        actor["holding"] = prop["id"]
+    return raw
 
 
 def plan_world(settings, topic, rows, cast, era, catalog):
@@ -242,7 +302,8 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "You plan the pictures of an animated story video. For each narration line, choose where it happens and "
         "describe the one picture a viewer should see while it is spoken, then pick the pattern that stages it. "
         "Return JSON {\"lines\": [{\"id\", \"place\", \"time\", \"picture\", \"pattern\", \"who\", \"object\", "
-        "\"mood\"}]} with every line, in order.\n"
+        "\"mood\", \"looks\", \"holds\"}]} with every line, in order; include looks and holds only on lines where "
+        "they change.\n"
         "- place: one of the settings below, the best fit for where the story is. Keep the same place while the "
         "story stays there and change it when the story moves. Match the culture: Indian stories in Indian places, "
         "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
@@ -251,6 +312,14 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "- picture: one plain sentence, under 25 words, naming who is on screen (by cast id) doing what, with "
         "what. Show the action itself, not people standing near it. A line about an idea gets a person acting it "
         "out or a symbol.\n"
+        "- looks (only when the story changes how someone looks: a disguise, a transformation, turned to stone or "
+        "gold): {\"thor\": {\"outfit\": \"dress\", \"headwear\": \"veil\", \"colour\": \"white\"}} or "
+        "{\"perseus\": {\"material\": \"stone\"}}. It lasts until you change it; \"reset\" returns someone to "
+        f"normal. Fields: outfit ({', '.join(catalog['rig_options']['outfits'])}), headwear "
+        f"({', '.join(catalog['rig_options']['headwear'])}), colour, accent, hair, hair_colour, beard, glasses, "
+        "material (stone or gold). Never use an icon or emoji for a person: people are the cast.\n"
+        "- holds (who is holding what from this line on): {\"thor\": \"hammer\"}; null when they let go, lose it, "
+        "or it is taken. Only what the story has put in their hand: a stolen hammer is in nobody's hand of ours.\n"
         + ("- pattern: the one below that best stages the picture; \"freeform\" only when none fits (a crowd, "
            "something unusual). who: cast ids, main person first, as the pattern asks. object: a prop kind from the "
            "list or a plain noun (optional). mood: " + ", ".join(patterns.EMOTIONS) + ". For grow, add \"size\": "
@@ -262,11 +331,11 @@ def plan_world(settings, topic, rows, cast, era, catalog):
     if not lines:
         return {}
     try:
-        result = ask(settings, system, json.dumps({"topic": topic, "lines": lines}), 220 * len(lines) + 800)
+        result = ask(settings, system, json.dumps({"topic": topic, "lines": lines}), 340 * len(lines) + 900)
     except (ValueError, KeyError, TypeError, URLError, TimeoutError, OSError) as error:
         print(f"World plan failed ({type(error).__name__}: {error}); staging without it", flush=True)
         return {}
-    plan = {}
+    plan, changes = {}, {}
     for item in result.get("lines", []) if isinstance(result, dict) else []:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str):
             continue
@@ -282,6 +351,37 @@ def plan_world(settings, topic, rows, cast, era, catalog):
             entry["beat"] = {k: item[k] for k in ("pattern", "who", "object", "mood", "size", "speaker") if k in item}
         if entry:
             plan[item["id"]] = entry
+        changes[item["id"]] = item
+    # Story state runs forward through every line, graphics included: a disguise lasts until the story changes it.
+    rig, looks, holds = catalog["rig_options"], {}, {}
+    for row in rows:
+        item = changes.get(row[0], {})
+        for who, change in (item.get("looks") if isinstance(item.get("looks"), dict) else {}).items():
+            who = ident(who)
+            if who not in cast:
+                continue
+            if change in ("reset", None, "none", "normal"):
+                looks.pop(who, None)
+            elif clean_override(change, rig):
+                looks[who] = {**looks.get(who, {}), **clean_override(change, rig)}
+        for who, noun in (item.get("holds") if isinstance(item.get("holds"), dict) else {}).items():
+            who = ident(who)
+            if who not in cast:
+                continue
+            if isinstance(noun, str) and noun.strip().lower() not in ("", "none", "nothing", "null"):
+                holds[who] = noun.strip().lower()[:40]
+            else:
+                holds.pop(who, None)
+        if row[4]:  # a graphic line has no scene to dress
+            continue
+        entry = plan.get(row[0], {})
+        indoor = INDOOR_FOR.get(entry.get("setting"))
+        if indoor and indoor in places and INDOORS.search(f"{row[1]} {entry.get('picture', '')}"):
+            entry["setting"] = indoor  # a feast or a wedding hall is indoors, whatever place the plan picked
+        if looks:
+            plan.setdefault(row[0], {})["looks"] = {w: dict(v) for w, v in looks.items()}
+        if holds:
+            plan.setdefault(row[0], {})["holds"] = dict(holds)
     return plan
 
 
@@ -365,6 +465,8 @@ def safe_normalise(raw, row, cast, era, catalog):
         sid, _, duration, hint = row
         if USE_PATTERNS and patterns.is_pattern(raw):
             raw = patterns.expand({**raw, "id": sid}, duration, cast, catalog, hint) or raw
+        if USE_PATTERNS:
+            story_state(raw, hint, cast, catalog)
         if USE_PATTERNS and hint.get("planned") and hint.get("setting") and isinstance(raw, dict):
             # The world plan (or the script) chose this line's place; a freeform scene may not move it elsewhere.
             setting = raw.get("setting") if isinstance(raw.get("setting"), dict) else {}
@@ -544,6 +646,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                 key["on"] = item["on"] if "." in str(item["on"]) else ident(item["on"])
             if item.get("ease") in ("cut", "travel", "settle", "entrance"):
                 key["ease"] = item["ease"]  # "cut" jumps to this key at its time (cut on the action)
+            if item.get("angle") == "low":
+                key["angle"] = "low"  # looking up at a god or giant
             if isinstance(item.get("shake"), (int, float)) and item["shake"] > 0:
                 key["shake"] = round(min(1.0, float(item["shake"])), 2)  # impacts and quakes jolt the frame
             camera.append(key)
@@ -551,7 +655,10 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     if not camera or camera[0]["t"] > 0:
         camera.insert(0, {"t": 0, "shot": "wide"})
 
-    scene.update(actors=actors, props=props, timeline=timeline, camera=camera[:4])
+    scene.update(actors=actors, props=props, timeline=timeline, camera=camera[:6])
+    looks = {ident(a): clean_override(v, catalog["rig_options"])
+             for a, v in (raw.get("looks") if isinstance(raw.get("looks"), dict) else {}).items()}
+    scene["looks"] = {a: v for a, v in looks.items() if v and a in actor_ids}
     if raw.get("transition_in") in catalog["transitions"]:
         scene["transition_in"] = raw["transition_in"]
     if ident(raw.get("speaker")) in actor_ids:

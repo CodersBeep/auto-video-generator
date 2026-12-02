@@ -277,6 +277,62 @@ class DirectTests(unittest.TestCase):
             plan = director.plan_world(("https://x", "k", "m"), "Ganesha", rows, {"ganesha": {}}, "ancient", CATALOG)
         self.assertEqual({"s1": {"setting": "hindu-temple", "picture": "ganesha eats"}}, plan)
 
+    def test_story_state_runs_forward_until_the_story_changes_it(self):
+        reply = {"lines": [
+            {"id": "s1", "place": "norse-hall", "picture": "thor wakes", "pattern": "react", "who": ["thor"]},
+            {"id": "s2", "place": "norse-hall", "picture": "thor in a veil", "pattern": "react", "who": ["thor"],
+             "looks": {"thor": {"outfit": "dress", "headwear": "veil", "colour": "white", "rig": "child", "skin": "blue"},
+                       "nobody": {"outfit": "dress"}},
+             "holds": {"thor": "gem", "nobody": "sword"}},
+            {"id": "s3", "place": "norse-hall", "picture": "the feast", "pattern": "react", "who": ["thor"]},
+            {"id": "s4", "place": "norse-hall", "picture": "veil off", "pattern": "react", "who": ["thor"],
+             "looks": {"thor": "reset"}, "holds": {"thor": "hammer"}},
+            {"id": "s5", "place": "norse-hall", "picture": "hammer gone", "pattern": "react", "who": ["thor"],
+             "holds": {"thor": None}}]}
+        rows = [(f"s{i}", "x", 4, {}, None) for i in range(1, 6)]
+        with patch.object(director, "ask", return_value=reply):
+            plan = director.plan_world(("https://x", "k", "m"), "Thor", rows, {"thor": {}}, "ancient", CATALOG)
+        self.assertNotIn("looks", plan["s1"])
+        self.assertEqual({"outfit": "dress", "headwear": "veil", "colour": "white"}, plan["s2"]["looks"]["thor"],
+                         "only a disguise: no new body or skin, and no unknown characters")
+        self.assertEqual({"thor": "gem"}, plan["s2"]["holds"])
+        self.assertEqual(plan["s2"]["looks"], plan["s3"]["looks"], "the disguise lasts")
+        self.assertEqual({"thor": "gem"}, plan["s3"]["holds"], "and so does what is held")
+        self.assertNotIn("looks", plan["s4"])
+        self.assertEqual({"thor": "hammer"}, plan["s4"]["holds"])
+        self.assertNotIn("holds", plan["s5"], "let go or taken")
+
+    def test_feasts_and_wedding_halls_are_indoors(self):
+        reply = {"lines": [
+            {"id": "s1", "place": "jotunheim", "picture": "thor charges the giant's halls", "pattern": "strike",
+             "who": ["thor", "thrym"]},
+            {"id": "s2", "place": "jotunheim", "picture": "the bride eats at the wedding feast", "pattern": "eat",
+             "who": ["thor"]},
+            {"id": "s3", "place": "mountains", "picture": "a feast in the mountains", "pattern": "eat", "who": ["thor"]}]}
+        rows = [("s1", "Thor charges the giant's halls.", 4, {}, None), ("s2", "At the wedding feast the bride eats.", 4, {}, None),
+                ("s3", "A feast is laid.", 4, {}, None)]
+        with patch.object(director, "ask", return_value=reply):
+            plan = director.plan_world(("https://x", "k", "m"), "Thor", rows, {"thor": {}, "thrym": {}}, "ancient", CATALOG)
+        self.assertEqual(["jotunheim", "norse-hall", "mountains"], [plan[f"s{i}"]["setting"] for i in (1, 2, 3)],
+                         "outdoor Norse places go indoors for a feast; a charge on the halls and unmapped places stay")
+
+    def test_story_state_dresses_and_arms_the_scene(self):
+        cast = {"thor": {"rig": "large"}, "loki": {"rig": "slim"}}
+        hint = {"looks": {"thor": {"outfit": "dress", "headwear": "veil"}, "ghost": {"outfit": "dress"}},
+                "holds": {"thor": "hammer", "loki": "bride"}, "beat": {"pattern": "confront"}}
+        raw = {"actors": [{"id": "thor", "at": "left"}, {"id": "loki", "at": "right"}], "props": []}
+        out = director.story_state(raw, hint, cast, CATALOG)
+        self.assertEqual({"thor": {"outfit": "dress", "headwear": "veil"}}, out["looks"])
+        self.assertEqual(["hammer"], [p["kind"] for p in out["props"]], "a person is never held as an icon")
+        self.assertEqual("thor-held", out["actors"][0]["holding"])
+        hint["beat"]["pattern"] = "embrace"
+        raw = {"actors": [{"id": "thor", "at": "left"}], "props": []}
+        self.assertEqual([], director.story_state(raw, hint, cast, CATALOG)["props"], "hands are busy in a hug")
+        scene = director.normalise({"actors": [{"id": "thor", "at": "left"}],
+                                    "looks": {"thor": {"outfit": "dress", "material": "stone", "rig": "child"},
+                                              "loki": {"outfit": "robe"}}}, "s1", "x", 4, {}, cast, "ancient", CATALOG)
+        self.assertEqual({"thor": {"outfit": "dress", "material": "stone"}}, scene["looks"])
+
     def test_winged_sandals_do_not_grow_wings(self):
         winged = {"era": "ancient", "cast": {"perseus": {"rig": "man", "attachments": ["wings"]}}}
         for lines, kept in ((["He flies away on winged sandals."], False), (["Icarus flies toward the sun."], True),
