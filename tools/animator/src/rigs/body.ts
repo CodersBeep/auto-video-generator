@@ -47,6 +47,17 @@ export const BODIES: Record<string, Body> = {
     upperArm: 58, foreArm: 56, limb: 12, arm: 9, stoop: 0},
 };
 
+/**
+ * Chibi-leaning heads for the people: big heads make faces and expressions readable, above all in close-ups.
+ * Scaling the body's head size (rather than only drawing a bigger head) keeps the neck, hands, camera framing
+ * and stature all consistent. The monsters and animals keep their own proportions.
+ */
+export const HEAD_SCALE = 1.3;
+for (const key of ["man", "woman", "child", "elder", "large", "slim"]) {
+  BODIES[key].headRx *= HEAD_SCALE;
+  BODIES[key].headRy *= HEAD_SCALE;
+}
+
 export type Pose = {
   lean: number; head: number;
   armB: [number, number]; armF: [number, number];
