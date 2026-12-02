@@ -670,4 +670,6 @@ def expand(raw, duration, cast, catalog, hint=None):
         scene["key"] = {"t": keyed[0]["t"], "pattern": name, **({"verb": raw["verb"]} if raw.get("verb") else {})}
     if raw.get("speaker") in cast and any(a["id"] == raw["speaker"] for a in actors):
         scene["speaker"] = raw["speaker"]
+    if raw.get("sign"):
+        scene["sign"] = raw["sign"]  # words for the picture; signs.add places them
     return scene

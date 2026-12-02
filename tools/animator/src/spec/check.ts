@@ -10,6 +10,7 @@ const ACTIONS = Action.options.flatMap((o) => {
   return "options" in field ? [...field.options] : [field.value];
 });
 import {PALETTES} from "../world/palette";
+import {SIGN_KINDS} from "../world/signs";
 import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
 import {ROOMS} from "../world/rooms";
@@ -78,6 +79,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
         if (!prop.icon || !episode.icons[prop.icon]) problems.push(`${where}: icon prop ${prop.id} needs an icon from the episode's icons`);
         continue;
       }
+      if (SIGN_KINDS.includes(prop.kind as never) && !prop.text?.trim()) problems.push(`${where}: sign ${prop.id} needs its words in text`);
       if (!PROPS[prop.kind]) {
         problems.push(`${where}: no prop kind ${prop.kind}`);
         continue;

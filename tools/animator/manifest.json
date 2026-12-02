@@ -1747,6 +1747,70 @@
       ],
       "floats": false
     },
+    "banner": {
+      "description": "hanging cloth banner on two poles with big words (set its text); for a rule, warning, name or number",
+      "parts": [],
+      "height": 340,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "stone-tablet": {
+      "description": "carved stone tablet with chiselled words (set its text); for a law, oath, number or curse",
+      "parts": [],
+      "height": 330,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "scroll-sign": {
+      "description": "unrolled parchment scroll held out toward the viewer, words on it (set its text); for a message, decree, pact or list",
+      "parts": [],
+      "height": 230,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "wooden-sign": {
+      "description": "signpost with a plank (painted board in modern times) carrying words (set its text); for a place, warning or direction",
+      "parts": [],
+      "height": 330,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "inscription": {
+      "description": "dark temple stele whose carved words glow with divine light (set its text); for a sacred word, prophecy or curse",
+      "parts": [],
+      "height": 270,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "floating-words": {
+      "description": "large stylised words hanging in the air with no carrier (set its text), for a divine voice, a decree or a count; place it at a frame point",
+      "parts": [],
+      "height": 150,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
     "icon": {
       "description": "an icon from the library, for any thing no prop covers (name it in icon)",
       "parts": [],
