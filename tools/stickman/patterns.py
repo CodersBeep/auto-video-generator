@@ -521,7 +521,9 @@ def expand(raw, duration, cast, catalog, hint=None):
     mood = _mood(raw, DEFAULT_MOOD[name])
     d = float(duration)
     if name == "journey":
-        flying = "wings" in cast.get(people[0], {}).get("attachments", []) or raw.get("flying") is True
+        lead = cast.get(people[0], {})
+        flying = lead.get("rig") in ("raven", "wyvern") or "wings" in lead.get("attachments", []) \
+                 or raw.get("flying") is True
         actors, props, timeline, camera = journey(raw, d, people, thing, mood, flying=flying)
     else:
         actors, props, timeline, camera = CHOREOGRAPHY[name](raw, d, people, thing, mood)

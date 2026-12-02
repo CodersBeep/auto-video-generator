@@ -389,7 +389,7 @@ export const LIBRARY: Record<string, PropShape> = {
       {era === "medieval" && <path fill={p.bone} d={`M-6 -250 Q${-80 + rock * 3} -180 -6 -110 Z`} />}
       {era === "ancient" && <path d="M-170 -60 Q-200 -90 -190 -110" stroke={wood(p)} strokeWidth={10} fill="none" />}
     </g>;
-  }, {parts: {top: {x: -60, y: -60}, deck: {x: 60, y: -60}}}),
+  }, {parts: {top: {x: -60, y: -60}, deck: {x: 60, y: -60}, wake: {x: -143, y: -14}}}),
   cart: prop(110, "wooden cart on two wheels", ({p}) => <g>
     <rect x={-80} y={-90} width={160} height={50} fill={wood(p)} />
     <path d="M80 -60 L150 -40" stroke={wood(p)} strokeWidth={8} />

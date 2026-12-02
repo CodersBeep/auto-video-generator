@@ -13,7 +13,7 @@ export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "tra
 /** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
   "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground"] as const;
-export const RIGS = ["man", "woman", "child", "elder", "large", "slim", "raven"] as const;
+export const RIGS = ["man", "woman", "child", "elder", "large", "slim", "raven", "wolf", "wyvern"] as const;
 export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jacket", "coat", "uniform", "spacesuit",
   "casual"] as const;
 export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as const;
@@ -31,7 +31,7 @@ export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "th
   "stagger", "embrace", "eat"] as const;
 export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
-  "sparks", "bubbles", "embers", "stone-chips"] as const;
+  "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake"] as const;
 export const TRANSITIONS = ["cut", "dissolve", "fade-black", "fade-white", "whip", "wipe"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");

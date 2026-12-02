@@ -137,7 +137,7 @@ def ask(settings, system, user, max_tokens):
 # --- Cast -----------------------------------------------------------------------------------------------------
 
 def can_fly(look):
-    return look.get("rig") == "raven" or "wings" in look.get("attachments", [])
+    return look.get("rig") in ("raven", "wyvern") or "wings" in look.get("attachments", [])
 
 
 def cast_for(settings, topic, title, lines, presenters, catalog):
@@ -153,7 +153,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         f"({', '.join(rig['headwear'])}), beard (true or false), glasses (true or false), skin "
         f"({', '.join(rig['skins'])}), head ({', '.join(rig.get('heads', ['human']))}) and attachments ([], [\"wings\"] only "
         "for a character the narration says has wings or flies, or [\"tail\"]). Cast an actual raven as rig raven "
-        "with no attachments. If it becomes human, cast that human form separately. Draw gods as their myths do: Ganesha "
+        "with no attachments, a wolf as rig wolf, and a winged two-legged dragon as rig wyvern. "
+        "If a creature becomes human, cast that human form separately. Draw gods as their myths do: Ganesha "
         "has head elephant; Hanuman has head monkey and a tail; Krishna, Vishnu, Rama and Shiva have skin blue; Hindu "
         "gods and kings wear the mukut, Krishna the peacock-crown; Medusa has headwear snakes; Norse gods such as Thor "
         "and Odin wear the winged-helmet. Everyone else has head human. Dress characters for their period and "
@@ -430,6 +431,10 @@ def stage_prompt(catalog, era, cast):
         "drawbridge .deck lowers/raises the bridge, brazier .fire lights/extinguishes it. Set an already-open "
         "part in prop.state with value open; time dust or stone-chips at the impact, embers at the fire. "
         "Use a negative z to keep walls behind actors and facing left to mirror a bridge or stairs.\n"
+        "- For mounted travel, put a seated rider on a saddle-horse, open its stride and move the horse. "
+        "A wyvern can fly without attachments. For door action, bring the held iron-key to locked-door's lock "
+        "before opening its door part. Open the rope's taut or the vase's break part when that change happens. "
+        "Emit torch-smoke from the torch's flame and boat-wake from the moving boat's wake.\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
         "cut otherwise.\n"

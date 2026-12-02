@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "courier": {"rig": "woman", "outfit": "tunic", "colour": "red", "hair": "bun"},
+    "guide": {"rig": "elder", "outfit": "robe", "colour": "jade"},
+    "wolf": {"rig": "wolf"},
+    "wyvern": {"rig": "wyvern"}
+  },
+  "scenes": [
+    {
+      "id": "mounted-travel",
+      "duration": 4,
+      "setting": {"id": "cedar-grove", "time": "day"},
+      "actors": [
+        {"id": "courier", "at": "left", "on": "horse", "pose": "sit", "scale": 0.6},
+        {"id": "wolf", "at": {"x": 0.11, "y": 0.96}, "scale": 0.82}
+      ],
+      "props": [{"id": "horse", "kind": "saddle-horse", "at": "left", "scale": 0.95}],
+      "timeline": [
+        {"t": 0.42, "do": "open", "who": "horse.stride", "duration": 0.3},
+        {"t": 0.45, "do": "move", "who": "horse", "to": "right", "duration": 3, "ease": "travel"},
+        {"t": 0.7, "do": "move", "who": "wolf", "to": {"x": 0.61, "y": 0.96}, "duration": 2.9, "ease": "travel"},
+        {"t": 3.18, "do": "close", "who": "horse.stride", "duration": 0.32}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    },
+    {
+      "id": "wyvern-flight",
+      "duration": 3.5,
+      "setting": {"id": "sea-cliff", "time": "dusk"},
+      "actors": [{"id": "wyvern", "at": {"x": 0.28, "y": 0.32}, "pose": "fly", "scale": 0.72}],
+      "timeline": [
+        {"t": 0.2, "do": "move", "who": "wyvern", "to": {"x": 0.79, "y": 0.53}, "path": "arc", "height": 0.12,
+          "duration": 3, "ease": "travel"},
+        {"t": 1.8, "do": "tilt", "who": "wyvern", "angle": 20, "duration": 0.7},
+        {"t": 2.8, "do": "tilt", "who": "wyvern", "angle": -8, "duration": 0.55}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    },
+    {
+      "id": "unlock-and-light",
+      "duration": 4.5,
+      "setting": {"id": "castle-ward", "time": "night"},
+      "actors": [
+        {"id": "courier", "at": {"x": 0.595, "y": 0.8611}, "scale": 0.62, "facing": "left", "holding": "key"},
+        {"id": "guide", "at": {"x": 0.32, "y": 0.8611}, "scale": 0.64, "holding": "torch"}
+      ],
+      "props": [
+        {"id": "key", "kind": "iron-key", "at": "center-right", "scale": 1.35, "facing": "left"},
+        {"id": "door", "kind": "locked-door", "at": "center", "scale": 0.87},
+        {"id": "torch", "kind": "torch", "at": "left", "scale": 0.75}
+      ],
+      "timeline": [
+        {"t": 0.3, "do": "reach", "who": "courier", "target": "door.lock", "duration": 0.7},
+        {"t": 0.35, "do": "effect", "kind": "torch-smoke", "from": "torch.flame", "duration": 3.7, "amount": 38},
+        {"t": 1.05, "do": "open", "who": "door.door", "duration": 1.15},
+        {"t": 1.1, "do": "move", "who": "guide", "to": {"x": 0.41, "y": 0.8611}, "duration": 2.2},
+        {"t": 2.5, "do": "lower-arm", "who": "courier"}
+      ],
+      "camera": [{"t": 0, "shot": "medium", "on": "door"}]
+    },
+    {
+      "id": "rope-and-ceramic",
+      "duration": 4,
+      "setting": {"id": "castle-ward", "time": "day"},
+      "props": [
+        {"id": "rope", "kind": "hemp-rope", "at": "center-left"},
+        {"id": "stand", "kind": "pedestal", "at": "center-right", "scale": 0.9},
+        {"id": "vase", "kind": "breakable-vase", "at": "center-right", "on": "stand"}
+      ],
+      "timeline": [
+        {"t": 0.5, "do": "open", "who": "rope.taut", "duration": 1.25},
+        {"t": 1.25, "do": "move", "who": "vase", "to": {"x": 0.73, "y": 0.8611}, "path": "fall", "duration": 0.8, "spin": 0},
+        {"t": 2.05, "do": "open", "who": "vase.break", "duration": 0.42},
+        {"t": 2.05, "do": "effect", "kind": "stone-chips", "from": "vase.break", "amount": 19, "colour": "#539392"}
+      ],
+      "camera": [{"t": 0, "shot": "medium", "on": "stand"}]
+    },
+    {
+      "id": "boat-wake",
+      "duration": 4,
+      "setting": {"id": "sea", "time": "dawn"},
+      "actors": [{"id": "courier", "at": "left", "on": "boat", "scale": 0.46}],
+      "props": [{"id": "boat", "kind": "boat", "era": "medieval", "at": {"x": 0.24, "y": 0.78}, "scale": 0.72}],
+      "timeline": [
+        {"t": 0.2, "do": "move", "who": "boat", "to": {"x": 0.78, "y": 0.78}, "duration": 3.55, "ease": "travel"},
+        {"t": 0.3, "do": "effect", "kind": "boat-wake", "from": "boat.wake", "duration": 3.55, "amount": 44}
+      ],
+      "camera": [{"t": 0, "shot": "establishing"}]
+    }
+  ]
+}

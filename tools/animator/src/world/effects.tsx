@@ -84,6 +84,17 @@ const KINDS: Record<string, Kind> = {
       d={`M${-size} 1 L1 ${-size} L${size} -2 L${size * 0.3} ${size * 0.6} Z`}
       fill={colour ?? (i % 3 ? p.stone : p.clay)} opacity={1 - life} />;
   }},
+  "torch-smoke": {life: 1.7, draw: ({i, life, age, x, y, r}, p, colour) => {
+    const drift = (r("drift") - 0.3) * age * 50 + Math.sin(age * 4 + i) * life * 15;
+    return <circle key={i} cx={x + drift} cy={y - age * (37 + r("speed") * 37)}
+      r={4 + life * 21} fill={colour ?? p.mist} opacity={0.42 * fade(life)} />;
+  }},
+  "boat-wake": {life: 1.6, draw: ({i, life, x, y, r}, p, colour) => {
+    const width = (12 + 80 * life) * (0.64 + r("spread") * 0.72);
+    return <ellipse key={i} cx={x} cy={y + (r("side") - 0.5) * (7 + life * 46)}
+      rx={width} ry={2 + life * 10} fill="none" stroke={colour ?? p.bone}
+      strokeWidth={1.5 + 1.5 * (1 - life)} opacity={0.78 * (1 - life)} />;
+  }},
   bubbles: {life: 2.6, draw: ({i, life, age, x, y, r}, p, colour) => (
     <circle key={i} cx={x + (r("x") - 0.5) * 60 + 10 * Math.sin(age * 5 + r("ph") * 6)} cy={y - 160 * age}
       r={4 + 7 * r("r")} fill="none" stroke={colour ?? p.bone} strokeWidth={2} opacity={0.8 * fade(life)} />

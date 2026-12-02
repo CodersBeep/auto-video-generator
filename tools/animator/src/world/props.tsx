@@ -2,6 +2,7 @@ import React from "react";
 import {type Palette, mix} from "./palette";
 import {Feather} from "../rigs/Wings";
 import {LIBRARY} from "./library";
+import {ADVENTURE_PROPS} from "./adventure-props";
 import {FORTIFICATION_PROPS} from "./fortification";
 import {SUN_BOX} from "./raven-components";
 
@@ -103,6 +104,7 @@ export const PROPS: Record<string, PropShape> = {
   jar: {...Jar, eras: ["ancient", "medieval"]}, pedestal: Pedestal, cliff: Cliff, feather: LooseFeather, ...LIBRARY,
   "sun-box": SUN_BOX,
   ...FORTIFICATION_PROPS,
+  ...ADVENTURE_PROPS,
   // Drawn by the scene from the episode's icon SVGs; listed so it has a size and can be held or placed.
   icon: {height: 80, description: "an icon from the library, for any thing no prop covers (name it in icon)", parts: {},
     Draw: () => <g />},

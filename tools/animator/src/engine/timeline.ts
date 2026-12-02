@@ -77,7 +77,7 @@ const DEFAULT_DURATION: Record<string, number> = {
 };
 const EFFECT_DURATION: Record<string, number> = {
   smoke: 1.8, sparkle: 0.6, dust: 0.8, feathers: 2, drips: 1.6, splash: 0.15, glow: 1.5, rays: 4, rain: 60,
-  leaves: 6, sparks: 0.25, bubbles: 3, embers: 2, "stone-chips": 0.25,
+  leaves: 6, sparks: 0.25, bubbles: 3, embers: 2, "stone-chips": 0.25, "torch-smoke": 2, "boat-wake": 3,
 };
 const FLIGHT = 0.9; // seconds a thrown prop is in the air
 
@@ -254,6 +254,13 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const at = pathPoint(action.path, from, to, r, ease(action.ease, r), action.height, pointsOf(action.via));
         prop.x = at.x;
         prop.base = at.y;
+        if (prop.spec.kind === "saddle-horse" || prop.spec.kind === "boat") {
+          for (const rider of actors) {
+            if (rider.seat !== prop.spec.id) continue;
+            rider.x += at.x - from.x;
+            rider.y += at.y - from.y;
+          }
+        }
         prop.tilt += action.spin * ease(action.ease, r);
       } else if (action.do === "tilt") {
         prop.tilt += (action.angle - prop.tilt) * p;
