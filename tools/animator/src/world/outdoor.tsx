@@ -3,59 +3,9 @@ import {random} from "remotion";
 import type {Setting} from "./settings";
 import {Clouds, Dust, Ground, Layer, Ridge, type SettingProps, Sky, Tree} from "./kit";
 import {type Palette, mix} from "./palette";
+import {Forest, Mountains, OpenSky, Village} from "./outdoor-places";
 
 const ALL = ["ancient", "medieval", "modern", "future"];
-
-function OpenSky({p, time, t, cam, children}: SettingProps) {
-  return (
-    <>
-      <Layer cam={cam} depth={0}><Sky p={p} time={time} t={t} id="open-sky" sunY={130} /></Layer>
-      <Layer cam={cam} depth={0.2}><Clouds p={p} t={t * 2} count={5} y={90} opacity={0.5} /></Layer>
-      <Layer cam={cam} depth={0.45}>
-        {Array.from({length: 6}, (_, i) => {
-          const x = ((i * 260 - t * (14 + i * 3)) % 1700 + 1700) % 1700 - 200;
-          const y = 520 + (i % 3) * 60;
-          return <g key={i} fill={p.bone} opacity={0.85}>
-            <ellipse cx={x} cy={y} rx={120} ry={34} />
-            <ellipse cx={x - 50} cy={y - 18} rx={60} ry={40} />
-            <ellipse cx={x + 40} cy={y - 26} rx={70} ry={48} />
-          </g>;
-        })}
-      </Layer>
-      <Layer cam={cam} depth={1}>{children}</Layer>
-    </>
-  );
-}
-
-function Forest({p, time, t, cam, children}: SettingProps) {
-  const ground = 610;
-  return (
-    <>
-      <Layer cam={cam} depth={0}><Sky p={p} time={time} t={t} id="forest" sunX={300} /></Layer>
-      <Layer cam={cam} depth={0.2}>
-        <Ridge seed="forest-far" base={440} height={90} colour={mix(p.mist, p.jade, 0.3)} />
-        {Array.from({length: 14}, (_, i) => <Tree key={i} x={-200 + i * 120} base={470} size={0.7} p={{...p, jade: mix(p.jade, p.mist, 0.5)}}
-          kind="pine" t={t} seed={`ff${i}`} />)}
-      </Layer>
-      <Layer cam={cam} depth={0.5}>
-        <rect x={-400} y={520} width={2080} height={300} fill={mix(p.jade, p.deep, 0.35)} />
-        {Array.from({length: 9}, (_, i) => <Tree key={i} x={-160 + i * 190 + 40 * random(`fm${i}`)} base={560} size={1.1}
-          p={p} kind={i % 3 === 0 ? "pine" : "broad"} t={t} seed={`fm${i}`} />)}
-      </Layer>
-      <Layer cam={cam} depth={1}>
-        <Ground y={ground - 40} colour={mix(p.jade, p.clay, 0.25)} p={p} />
-        {Array.from({length: 16}, (_, i) => (
-          <path key={i} fill={mix(p.jade, p.deep, 0.2)} d={`M${-100 + i * 95} ${ground - 30} q8 -26 16 0 q6 -18 12 0 z`} />
-        ))}
-        {children}
-        <Dust t={t} count={18} colour={p.honey} ground={ground} seed="forest-dust" />
-      </Layer>
-      <Layer cam={cam} depth={1.35}>
-        <Tree x={-60} base={800} size={2.4} p={{...p, jade: mix(p.jade, p.night, 0.5)}} t={t} seed="ffg" />
-      </Layer>
-    </>
-  );
-}
 
 function Desert({p, time, t, cam, children}: SettingProps) {
   const ground = 610;
@@ -81,86 +31,6 @@ function Desert({p, time, t, cam, children}: SettingProps) {
         ))}
         {children}
         <Dust t={t * 3} count={30} colour={p.bone} ground={ground} seed="sand" />
-      </Layer>
-    </>
-  );
-}
-
-function Mountains({p, time, t, cam, children}: SettingProps) {
-  const ground = 620;
-  return (
-    <>
-      <Layer cam={cam} depth={0}><Sky p={p} time={time} t={t} id="mountains" sunX={300} sunY={180} /><Clouds p={p} t={t} /></Layer>
-      <Layer cam={cam} depth={0.15}>
-        {/* Far peaks with snow caps: each a rock triangle with the top quarter in snow. */}
-        {[[-120, 240, 300], [160, 300, 260], [430, 210, 320], [700, 330, 280], [980, 250, 300], [1260, 300, 260], [1500, 220, 280]]
-          .map(([x, h, w], i) => {
-            const top = 500 - h, cap = 0.3;
-            return <g key={i}>
-              <path fill={mix(p.mist, p.deep, 0.2 + 0.1 * (i % 2))} d={`M${x - w / 2} 500 L${x} ${top} L${x + w / 2} 500 Z`} />
-              <path fill={mix(p.mist, p.deep, 0.45)} d={`M${x} ${top} L${x + w / 2} 500 L${x + w * 0.1} 500 Z`} opacity={0.5} />
-              <path fill={p.bone} d={`M${x - (w / 2) * cap} ${top + h * cap} L${x} ${top} L${x + (w / 2) * cap} ${top + h * cap}
-                L${x + (w / 2) * cap * 0.4} ${top + h * cap * 0.8} L${x} ${top + h * cap} L${x - (w / 2) * cap * 0.5} ${top + h * cap * 0.85} Z`} />
-            </g>;
-          })}
-      </Layer>
-      <Layer cam={cam} depth={0.4}>
-        <Ridge seed="mid-ridge" base={540} height={160} peaks={6} sharp colour={mix(p.jade, p.deep, 0.45)} />
-        {Array.from({length: 10}, (_, i) => <Tree key={i} x={-150 + i * 170} base={560} size={0.6}
-          p={{...p, jade: mix(p.jade, p.deep, 0.5)}} kind="pine" t={t} seed={`mp${i}`} />)}
-      </Layer>
-      <Layer cam={cam} depth={1}>
-        <Ground y={ground - 40} colour={mix(p.jade, p.stone, 0.45)} p={p} />
-        {Array.from({length: 8}, (_, i) => (
-          <ellipse key={i} cx={-100 + i * 200 + 60 * random(`mr${i}`)} cy={ground - 20 + 40 * random(`my${i}`)} rx={30} ry={12}
-            fill={mix(p.stone, p.shadow, 0.3)} />
-        ))}
-        {children}
-      </Layer>
-    </>
-  );
-}
-
-function Hut({x, base, size, p, roof}: {x: number; base: number; size: number; p: Palette; roof: string}) {
-  return (
-    <g transform={`translate(${x} ${base}) scale(${size})`}>
-      <rect x={-60} y={-80} width={120} height={80} fill={mix(p.stone, p.honey, 0.2)} />
-      <rect x={-12} y={-46} width={24} height={46} fill={mix(p.shadow, p.clay, 0.3)} />
-      <rect x={24} y={-62} width={20} height={18} fill={mix(p.night, p.honey, 0.3)} />
-      <path fill={roof} d="M-80 -76 L0 -150 L80 -76 Z" />
-      <path fill={mix(roof, p.shadow, 0.3)} d="M0 -150 L80 -76 L40 -76 Z" />
-    </g>
-  );
-}
-
-function Village({p, time, t, cam, children}: SettingProps) {
-  const ground = 615;
-  return (
-    <>
-      <Layer cam={cam} depth={0}><Sky p={p} time={time} t={t} id="village" sunX={240} /><Clouds p={p} t={t} /></Layer>
-      <Layer cam={cam} depth={0.25}>
-        <Ridge seed="village-hills" base={470} height={80} colour={mix(p.mist, p.jade, 0.25)} />
-        {/* Field strips. */}
-        {Array.from({length: 7}, (_, i) => (
-          <path key={i} fill={i % 2 ? mix(p.honey, p.jade, 0.35) : mix(p.jade, p.honey, 0.25)}
-            d={`M${-300 + i * 280} 470 L${-20 + i * 280} 470 L${80 + i * 320} 560 L${-260 + i * 320} 560 Z`} />
-        ))}
-      </Layer>
-      <Layer cam={cam} depth={0.55}>
-        <Hut x={180} base={555} size={0.9} p={p} roof={mix(p.honey, p.shadow, 0.25)} />
-        <Hut x={980} base={548} size={0.8} p={p} roof={mix(p.clay, p.shadow, 0.1)} />
-        <Hut x={1200} base={560} size={1} p={p} roof={mix(p.honey, p.shadow, 0.3)} />
-        <Tree x={420} base={560} size={0.9} p={p} t={t} seed="vt1" />
-        <Tree x={760} base={555} size={0.75} p={p} t={t} seed="vt2" />
-      </Layer>
-      <Layer cam={cam} depth={1}>
-        <Ground y={ground - 40} colour={mix(p.honey, p.clay, 0.3)} p={p} />
-        <path fill={mix(p.stone, p.honey, 0.3)} d={`M-400 ${ground + 40} Q640 ${ground - 20} 1680 ${ground + 60} L1680 ${ground + 120} Q640 ${ground + 40} -400 ${ground + 100} Z`} opacity={0.6} />
-        {Array.from({length: 12}, (_, i) => (
-          <path key={i} stroke={mix(p.shadow, p.clay, 0.2)} strokeWidth={5} d={`M${-150 + i * 140} ${ground - 40} l0 -34`} />
-        ))}
-        <path stroke={mix(p.shadow, p.clay, 0.2)} strokeWidth={4} d={`M-200 ${ground - 64} L1500 ${ground - 64}`} />
-        {children}
       </Layer>
     </>
   );
