@@ -3,6 +3,8 @@ import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec, SceneSpec} from "../spec/schema";
 import {Person} from "../rigs/Person";
 import {Effect, LIGHT_EFFECTS} from "../world/effects";
+import {ActorHalo, DivineHalo, HorizonMist} from "../world/cinematic";
+import {INDOOR} from "../world/indoor";
 import {palette} from "../world/palette";
 import {propEra, propShape} from "../world/props";
 import {Icon} from "../world/icon";
@@ -13,7 +15,7 @@ import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
 import {cameraAt, layerTransform} from "./camera";
 import {Finish} from "./Finish";
-import {STAGE} from "./layout";
+import {STAGE, type PlacedProp} from "./layout";
 import {evaluate, flashAt} from "./timeline";
 
 /** Time-of-day light over the whole picture; the sky gradients already carry most of the change. */
@@ -23,6 +25,14 @@ const SHADE: Record<string, {colour: string}> = {
   dusk: {colour: "#fbe3d0"},
   dawn: {colour: "#f1e2ee"},
 };
+
+// Settings outside the indoor library that are enclosed or have no landscape.
+const NO_HORIZON = new Set(["plain", "space", "norse-hall", "giant-hall", "mountain-forge",
+  "smoke-hole-lodge", "cave", "underworld", "world-tree-well"]);
+
+function propTransform({x, base, tilt, scale, spec}: PlacedProp) {
+  return `translate(${x} ${base}) rotate(${tilt}) scale(${spec.facing === "left" ? -scale : scale} ${scale})`;
+}
 
 function Place({room, place, empty, recipe, ...props}: Omit<React.ComponentProps<typeof RoomView>, "room">
   & {room?: string; recipe?: RecipeSpec}) {
@@ -55,6 +65,9 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
   const parsed = scene.setting.recipe ? Recipe.safeParse(scene.setting.recipe) : undefined;
   const recipe = parsed?.success ? parsed.data : undefined;
   const place = room || recipe ? {...setting(scene.setting.id), ground: 620, water: false} : setting(scene.setting.id);
+  const outdoors = recipe ? ["land", "courtyard", "temple"].includes(recipe.structure)
+    : room ? ROOMS[room].outdoor : !Object.hasOwn(INDOOR, scene.setting.id) && !NO_HORIZON.has(scene.setting.id);
+  const mist = night && outdoors && scene.setting.haze !== 0;
   const state = evaluate(scene, place.ground, t, {cast: episode.cast});
   const cam = cameraAt(scene, state, t);
   const flash = flashAt(scene, t, fps);
@@ -71,7 +84,7 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
       const filter = material && material.gold + material.stone > 0 ? `prop-material-${prop.spec.id}` : undefined;
       const open = (part: string) => state.parts.get(`${prop.spec.id}.${part}`) ?? 0;
       return (
-        <g opacity={prop.opacity} transform={`translate(${prop.x} ${prop.base}) rotate(${prop.tilt}) scale(${(prop.spec.facing === "left" ? -1 : 1) * prop.scale} ${prop.scale})`}>
+        <g opacity={prop.opacity} transform={propTransform(prop)}>
           {filter && material && <defs>
             <filter id={filter} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
               <feColorMatrix type="matrix" values={materialMatrix(material)} />
@@ -132,6 +145,15 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
         {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <>
         <Place room={room} recipe={recipe} place={scene.setting.id} empty={scene.setting.empty} p={p} time={scene.setting.time} t={t} cam={cam}>
           {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
+          {mist && <HorizonMist ground={place.ground} night={scene.setting.time === "night"} t={t} />}
+          {[...state.props.values()].filter((prop) => prop.spec.aura && prop.opacity > 0).map((prop) => {
+            const shape = propShape(prop.spec.kind);
+            return <g key={prop.spec.id} opacity={prop.opacity} transform={propTransform(prop)}>
+              <DivineHalo y={-shape.height * 0.65} radius={Math.max(65, shape.height, (shape.width ?? 0) * 0.65)} t={t} />
+            </g>;
+          })}
+          {state.actors.filter((actor) => episode.cast[actor.id].aura && actor.opacity > 0)
+            .map((actor) => <ActorHalo key={actor.id} actor={actor} t={t} />)}
           {things.filter((thing) => !hidden.has(thing.key))
             .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
           {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind))
@@ -151,7 +173,7 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
         </g>
         </>}
       </svg>
-      {episode.finish && !scene.graphic && <Finish p={p} time={scene.setting.time} />}
+      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} />}
       {flash && <AbsoluteFill style={{backgroundColor: flash.colour, opacity: flash.opacity}} />}
     </AbsoluteFill>
   );
