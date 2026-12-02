@@ -5,6 +5,7 @@ adds word-timed captions, and mixes voice, music and loudness with FFmpeg, as th
 """
 
 import json
+import math
 import os
 import re
 import shutil
@@ -20,12 +21,25 @@ import sound
 
 ANIMATOR = Path(os.environ.get("ANIMATOR_DIR", Path(__file__).resolve().parents[1] / "animator"))
 TAIL = 0.45  # seconds of picture after the last word of each scene
+MAX_GAP = 0.6
 VOICE, RATE = "en-US-AvaMultilingualNeural", "-4%"
 SPEAK = Path(__file__).resolve().parent / "speak.py"
-# After a scene's key action lands, the picture holds this long on the result (Thrym on the floor), even when the
-# line ends sooner; a scene grows by at most MAX_HOLD for it.
-HOLD = {"strike": 1.3, "fight": 1.0, "fall": 1.1}
-MAX_HOLD = 1.5
+# Implicit animation times from the animator's timeline.ts and grapple.ts.
+ACTION_DURATION = {
+    "reach": 0.6, "point-at": 0.4, "look-at": 0.3, "emote": 0.25, "open": 0.7, "close": 0.6,
+    "pose": 0.45, "tilt": 0.6, "scale": 0.8, "shed": 2, "hide": 0.3, "show": 0.3, "talk-to": 2.5,
+    "shrug": 1.1, "wave": 1.6, "nod": 0.9, "bow": 1.5, "celebrate": 1.5, "jump": 0.9,
+    "think": 2, "pray": 2, "recoil": 0.8, "strike": patterns.STRIKE_LENGTH, "stagger": 0.8,
+    "embrace": 2, "eat": 2, "kneel": 0.6, "stand-up": 0.6, "cower": 0.4, "fall-down": 0.55,
+    "knock-back": 1, "sleep": 1.2, "sit": 0.7, "transform": 0.6, "pour": 1.4, "clasp": 1.6,
+    "dip": 1, "drink": 1.6, "look-into": 0.85, "hold-up": 0.75, "pick-up": 0.9, "carry": 0.9,
+    "give": 1.1, "drop": 0.7, "throw": 0.7, "put-down": 0.9, "grapple": 3.2,
+}
+EFFECT_DURATION = {
+    "smoke": 1.8, "sparkle": 0.6, "dust": 0.8, "feathers": 2, "drips": 1.6, "splash": 0.15,
+    "glow": 1.5, "rays": 4, "rain": 60, "leaves": 6, "sparks": 0.25, "bubbles": 3, "embers": 2, "stone-chips": 0.25,
+    "torch-smoke": 2, "boat-wake": 3, "burst": 0.35,
+}
 
 
 def tts_python(binary):
@@ -143,8 +157,7 @@ def retime(scene, words):
     """Move a scene's choreography so its key action lands on the word that names it, as the voice says it.
 
     The whole timeline and camera shift together, so the wind-up still comes before the blow. A strike with no
-    room for its wind-up before the word swings faster; a key moment late in the line lengthens the scene so the
-    result is held on screen (up to MAX_HOLD).
+    room for its wind-up before the word swings faster.
     """
     key = scene.get("key")
     if not key or not words:
@@ -164,8 +177,6 @@ def retime(scene, words):
         if action["t"] < 0:
             if action is lead:
                 action["duration"] = round(max(0.7, spoken / patterns.STRIKE_IMPACT), 2)
-            elif "duration" in action:
-                action["duration"] = round(max(0.2, action["duration"] + action["t"]), 2)
             action["t"] = 0.0
     camera = scene.get("camera", [])
     for camera_key in camera[1:]:
@@ -174,13 +185,51 @@ def retime(scene, words):
     if len(opening) > 1:  # keys moved to the start: the last one is the opening framing
         camera[:] = [opening[-1]] + [k for k in camera if k["t"] > 0.05]
         camera[0]["t"] = 0
-    needed = max([spoken + HOLD.get(key.get("pattern"), 0.6)] + [a["t"] + 0.3 for a in timeline]
-                 + [k["t"] + 0.3 for k in camera])
-    scene["duration"] = round(max(scene["duration"], min(needed, scene["duration"] + MAX_HOLD)), 3)
-    scene["timeline"] = [a for a in timeline if a["t"] < scene["duration"] - 0.05]
-    scene["camera"] = [k for k in camera if k["t"] < scene["duration"] - 0.05] or camera[:1]
     key["t"] = round(spoken, 2)
     return True
+
+
+def narration_max_gap():
+    try:
+        gap = float(os.environ.get("NARRATION_MAX_GAP", MAX_GAP))
+    except ValueError:
+        return MAX_GAP
+    return max(TAIL, gap) if math.isfinite(gap) else MAX_GAP
+
+
+def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, travel_shift=0.0):
+    """Trim the trailing hold after narration and keep the staged beats in view."""
+    if max_gap is None:
+        max_gap = narration_max_gap()
+    planned = scene["duration"]
+    # Cuts are rounded on the episode clock and the last visible frame precedes the cut.
+    frame_margin = 2 / fps
+    staged_end = max((key["t"] + frame_margin for key in scene.get("camera", [])), default=0.0)
+    if scene.get("key"):
+        staged_end = max(staged_end, scene["key"]["t"] + frame_margin)
+    actors = {actor["id"] for actor in scene.get("actors", [])}
+    for action in scene.get("timeline", []):
+        verb = action["do"]
+        duration = action.get("duration", ACTION_DURATION.get(verb, 0.5))
+        if verb == "effect":
+            kind = action.get("kind")
+            duration = action.get("duration", EFFECT_DURATION.get(kind, 0.5))
+            if kind in {"rain", "leaves"} and not action.get("key"):
+                duration = 0.0  # ambient particles can continue up to the cut
+        elif verb == "throw":
+            duration = max(duration, duration * 0.55 + 0.9)  # the prop lands after release
+        elif verb == "flash":
+            duration = frame_margin + 0.12
+        # The animator can lengthen travel for distance and actor scale. Keep the staged allowance
+        # when the JSON alone does not give a reliable finish for that movement.
+        if (verb in {"walk-to", "run-to"} or
+                (verb in {"move", "climb", "push"} and "duration" not in action) or
+                (verb == "move" and action.get("who") in actors and action.get("path", "line") in {"line", "curve"})):
+            staged_end = max(staged_end, planned + travel_shift)
+        staged_end = max(staged_end, action["t"] + duration + frame_margin)
+    audio_end = audio_length + 1 / fps if audio_length is not None else 0.0
+    scene["duration"] = round(max(0.5, spoken + TAIL, audio_end, staged_end,
+                                  min(planned, spoken + max_gap)), 9)
 
 
 def animator(*args, capture=False):
@@ -311,29 +360,42 @@ def render_episode(source, work, output, args):
         narrated = list(pool.map(narrate, range(len(scenes))))
     voices = [item[0] if item else None for item in narrated]
 
+    fps = episode.get("fps", 24)
+    max_gap = narration_max_gap()
+    total_narration = silence_removed = 0.0
     for scene, item in zip(scenes, narrated):
         if item is None:
             continue
         voice, words = item
-        spoken = float(subprocess.check_output(
+        audio_length = float(subprocess.check_output(
             [args.ffprobe, "-v", "error", "-show_entries", "format=duration",
              "-of", "default=nw=1:nk=1", str(voice)], text=True))
-        # The planned length is a minimum: the scene never cuts off its own narration.
-        scene["duration"] = round(max(scene["duration"], spoken + TAIL), 3)
+        spoken = words[-1][1] if words else audio_length
+        planned = scene["duration"]
+        travel_shift = 0.0
+        if args.subtitles:
+            scene["captions"] = word_captions(words, scene.get("narration")) if words \
+                else captions(voice.with_suffix(".tsv"))
+            if not words and scene["captions"]:
+                spoken = scene["captions"][-1]["end"]
         if words:
             scene["words"] = words  # kept for captions and lip-sync
+            original_key_time = (scene.get("key") or {}).get("t", 0.0)
             if retime(scene, words):
+                travel_shift = max(0.0, scene["key"]["t"] - original_key_time)
                 print(f"Timed {scene['id']}'s {scene['key'].get('pattern')} to \"{scene['key']['word']}\" "
                       f"at {scene['key']['t']:.2f}s", flush=True)
+        fit_duration(scene, spoken, audio_length=audio_length, fps=fps, max_gap=max_gap, travel_shift=travel_shift)
+        if words:
             # After the retime, which moves the choreography: these cues are already on their words.
             acted = performance.cue(scene, words)
             if acted:
                 print(f"Acting in {scene['id']}: {'; '.join(acted)}", flush=True)
-        if args.subtitles:
-            scene["captions"] = word_captions(words, scene.get("narration")) if words \
-                else captions(voice.with_suffix(".tsv"))
         if scene.get("speaker"):
             scene["voice_levels"] = voice_levels(args.ffmpeg, voice)
+        total_narration += spoken
+        silence_removed += max(0.0, planned - scene["duration"])
+    print(f"Total narration: {total_narration:.2f}s, total silence removed: {silence_removed:.2f}s", flush=True)
     if os.environ.get("PACKAGING", "1") != "0":
         # A cold open on the climax and a bright end card; both are silent under the music bed.
         by_id = {scene["id"]: voice for scene, voice in zip(scenes, voices)}
@@ -346,7 +408,6 @@ def render_episode(source, work, output, args):
     picture = work / "picture.mp4"
     animator("video", staged, picture)
 
-    fps = episode.get("fps", 24)
     library = sound.render(args.ffmpeg, work) if sound.enabled() else None
     segments, elapsed = [], 0.0
     music_moods, piece_start = sound.moods(scenes), 0.0

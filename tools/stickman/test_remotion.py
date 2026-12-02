@@ -5,12 +5,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import remotion_render
 
 HERE = Path(__file__).resolve().parent
 EXAMPLE = remotion_render.ANIMATOR / "examples" / "pandora-jar.json"
-INSTALLED = (remotion_render.ANIMATOR / "node_modules" / ".bin" / "tsx").exists()
 
 
 def preview(*args, engine="remotion"):
@@ -43,7 +43,6 @@ class RemotionEngineTests(unittest.TestCase):
                               {"start": 1.5, "end": 2.4, "lines": ["Pandora lifted the lid."]}],
                              remotion_render.captions(timeline))
 
-    @unittest.skipUnless(INSTALLED, "run npm ci in tools/animator")
     def test_the_key_action_lands_on_its_spoken_word(self):
         scene = {"duration": 5.6, "key": {"t": 2.3, "word": "smashes", "pattern": "strike"},
                  "timeline": [{"t": 0.2, "do": "run-to", "who": "thor", "target": "thrym", "duration": 1.2},
@@ -61,11 +60,41 @@ class RemotionEngineTests(unittest.TestCase):
         self.assertEqual([0, 0.65], [k["t"] for k in scene["camera"]], "keys pushed before the start become the opening framing")
 
         late = {"duration": 4.0, "key": {"t": 1.0, "word": "falls", "pattern": "fall"},
-                "timeline": [{"t": 1.0, "do": "fall-down", "who": "a"}], "camera": [{"t": 0, "shot": "medium"}]}
+                "timeline": [{"t": 1.0, "do": "fall-down", "who": "a"},
+                             {"t": 3.5, "do": "pose", "who": "a", "pose": "lie"}],
+                "camera": [{"t": 0, "shot": "medium"}, {"t": 3.8, "shot": "close"}]}
         remotion_render.retime(late, [[3.6, 3.9, "falls."]])
         self.assertEqual(3.75, late["timeline"][0]["t"])
-        self.assertGreaterEqual(late["duration"], 3.75 + 1.0, "the fall is held on screen after the word")
+        self.assertEqual(6.25, late["timeline"][-1]["t"])
+        self.assertEqual(6.55, late["camera"][-1]["t"])
+        remotion_render.fit_duration(late, 3.9)
+        self.assertGreater(late["duration"], 6.25 + 0.45)
         self.assertFalse(remotion_render.retime({"duration": 3, "timeline": [], "camera": []}, words))
+
+    def test_short_narration_trims_the_planned_hold(self):
+        scene = {"duration": 5.0, "camera": [{"t": 0.0, "shot": "medium"}]}
+        with patch.dict(os.environ, clear=True):
+            remotion_render.fit_duration(scene, 1.0)
+        self.assertEqual(1.0 + remotion_render.MAX_GAP, scene["duration"])
+
+    def test_late_action_and_camera_key_keep_time_to_finish(self):
+        action = {"t": 3.0, "do": "strike", "who": "hero", "duration": 1.25}
+        camera = {"t": 4.0, "shot": "close"}
+        scene = {"duration": 6.0, "timeline": [action], "camera": [camera]}
+        remotion_render.fit_duration(scene, 1.0, fps=20, max_gap=0.6)
+        self.assertAlmostEqual(4.35, scene["duration"])
+        self.assertEqual([action], scene["timeline"])
+        self.assertEqual([camera], scene["camera"])
+        scene["camera"] = [{"t": 4.5, "shot": "close"}]
+        remotion_render.fit_duration(scene, 1.0, fps=20, max_gap=0.6)
+        self.assertAlmostEqual(4.6, scene["duration"])
+
+    def test_narration_gap_override_respects_the_minimum_tail(self):
+        for override, expected in [("0.9", 1.9), ("0.1", 1.45), ("nan", 1.6), ("bad", 1.6)]:
+            with self.subTest(override=override), patch.dict(os.environ, {"NARRATION_MAX_GAP": override}):
+                scene = {"duration": 5.0}
+                remotion_render.fit_duration(scene, 1.0)
+                self.assertEqual(expected, scene["duration"])
 
     def test_captions_break_on_phrases_and_never_strand_a_word(self):
         line = "The gods gather in a hall and argue, because the hammer guards their whole world."
