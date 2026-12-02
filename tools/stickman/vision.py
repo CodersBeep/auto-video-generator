@@ -41,10 +41,13 @@ CHECKS = ("shows_line", "place_fits", "nothing_odd", "people_clear")
 PROMPT = """You are a strict reviewer for an animated explainer channel. The {count} pictures are frames from
 the start, middle and end of one scene. Its narration:
 "{line}"
-
+{who}
 First, in "seen", list every person and object in the frames, where each is, and what each person does.
 Then answer each check with true or false:
-- "shows_line": the people, things and place act out the narration (not just stand near it)
+- "shows_line": a viewer would say "yes, that is what the line says": the people the line is about are on screen
+  and recognisable, and its main action is visibly happening (someone opens the box, he turns to her, they walk
+  into the cave), not just people standing near it. Judge the main action, not every detail: an exact gesture, the
+  exact kind of boat, grass, textures or how an effect is drawn do not fail this check; put them in "fix".
 - "place_fits": the setting is a believable place for this line
 - "nothing_odd": nothing is oversized by mistake, misplaced, floating without reason, or covering much of the
   frame (a giant or a god drawn large on purpose is not odd)
@@ -85,12 +88,39 @@ def settings():
     return endpoint, key, model
 
 
-def judge(vision, images, narration):
+def describe(cid, look):
+    """How a cast member looks, in plain words, so the judge knows who is who: "pandora: a woman in a white robe,
+    with a veil". Without it the judge guessed (a veiled Pandora was "a mustached man")."""
+    rig = look.get("rig", "man")
+    person = {"man": "a man", "woman": "a woman", "child": "a child", "elder": "an old person", "large": "a big man",
+              "slim": "a slim man"}.get(rig, f"a {rig}")
+    parts = [person]
+    if look.get("head", "human") != "human":
+        parts.append(f"with a {look['head']} head")
+    if look.get("outfit"):
+        parts.append(f"in a {look.get('colour', '')} {look['outfit']}".replace("  ", " "))
+    extras = [w for w in (look.get("headwear") if look.get("headwear") not in (None, "none") else None,
+                          "a beard" if look.get("beard") else None,
+                          f"{look['skin']} skin" if look.get("skin") in ("blue", "green", "grey") else None,
+                          *(look.get("attachments") or [])) if w]
+    if extras:
+        parts.append("with " + ", ".join(extras))
+    return f"{cid}: " + ", ".join([parts[0], *parts[1:]]) if len(parts) > 1 else f"{cid}: {person}"
+
+
+def who_note(episode, scene):
+    """The judge's who-is-who line for the people in this scene."""
+    cast = episode.get("cast", {})
+    people = [describe(a["id"], cast[a["id"]]) for a in scene.get("actors", []) if a["id"] in cast]
+    return ("Who is who (cartoon figures): " + "; ".join(people) + ".\n") if people else ""
+
+
+def judge(vision, images, narration, who=""):
     """The reviewer's verdict for one scene's stills, or None when the model gave no usable answer."""
     endpoint, key, model = vision
     if endpoint == ai_episode.CLAUDE:
-        return judge_with_claude(key, model, images, narration)
-    content = [{"type": "text", "text": PROMPT.format(count=len(images), line=narration)}]
+        return judge_with_claude(key, model, images, narration, who)
+    content = [{"type": "text", "text": PROMPT.format(count=len(images), line=narration, who=who)}]
     for image in images:
         data = base64.b64encode(Path(image).read_bytes()).decode()
         content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}})
@@ -117,12 +147,12 @@ def judge(vision, images, narration):
     return None
 
 
-def judge_with_claude(key, model, images, narration):
+def judge_with_claude(key, model, images, narration, who=""):
     """judge() through Claude: the same prompt, with the stills as image blocks."""
     content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                             "data": base64.b64encode(Path(image).read_bytes()).decode()}}
                for image in images]
-    content.append({"type": "text", "text": PROMPT.format(count=len(images), line=narration)})
+    content.append({"type": "text", "text": PROMPT.format(count=len(images), line=narration, who=who)})
     for attempt in range(2):
         started = time.monotonic()
         try:
@@ -165,7 +195,7 @@ def parse(reply):
 
 def critique(verdict):
     """The verdict as a problem line for the director's fix_these_problems list."""
-    failed = {"shows_line": "the picture does not act out the narration",
+    failed = {"shows_line": "the picture does not show the line's main action with its people",
               "place_fits": "the setting does not fit the line",
               "nothing_odd": "something is oversized, misplaced, floating or covering the frame",
               "people_clear": "a person is cut off, outside the frame or hidden"}
@@ -236,8 +266,9 @@ def review(episode, vision, folder, only=None, expect=None):
     narration = {scene["id"]: scene.get("narration", "") + (f'" It should show: "{expect[scene["id"]]}'
                                                             if expect.get(scene["id"]) else "")
                  for scene in episode["scenes"]}
+    who = {scene["id"]: who_note(episode, scene) for scene in episode["scenes"]}
     with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
-        verdicts = dict(zip(shots, pool.map(lambda sid: judge(vision, shots[sid], narration[sid]), shots)))
+        verdicts = dict(zip(shots, pool.map(lambda sid: judge(vision, shots[sid], narration[sid], who[sid]), shots)))
     return {sid: verdict for sid, verdict in verdicts.items() if verdict}
 
 

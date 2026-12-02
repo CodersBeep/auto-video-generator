@@ -103,3 +103,16 @@ class ImproveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WhoIsWhoTests(unittest.TestCase):
+    def test_the_judge_is_told_how_each_person_in_the_scene_looks(self):
+        episode = {"cast": {"pandora": {"rig": "woman", "outfit": "robe", "colour": "white", "headwear": "veil"},
+                            "ganesha": {"rig": "large", "head": "elephant", "skin": "blue"}}}
+        scene = {"actors": [{"id": "pandora"}, {"id": "ganesha"}, {"id": "stranger"}]}
+        note = vision.who_note(episode, scene)
+        self.assertIn("pandora: a woman, in a white robe, with veil", note)
+        self.assertIn("ganesha: a big man, with a elephant head", note)
+        self.assertNotIn("stranger", note)
+        self.assertIn("{who}", vision.PROMPT)
+        self.assertIn("main action", vision.PROMPT)
