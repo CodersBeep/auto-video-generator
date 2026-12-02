@@ -108,6 +108,8 @@ export const Prop = z.object({
   /** For kind "icon": a symbol (a heart for love, a warning sign) that floats at head height instead of standing
    *  on the floor like a thing (a camel, a car). */
   float: z.boolean().default(false),
+  /** For the sign kinds (banner, stone-tablet, scroll-sign, wooden-sign, inscription, floating-words): 1-4 short words, drawn uppercase. */
+  text: z.string().max(32).optional(),
   state: z.record(z.string(), z.string()).default({}),
   scale: z.number().min(0.2).max(4).default(1),
   facing: z.enum(["left", "right"]).default("right"),

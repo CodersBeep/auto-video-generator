@@ -31,6 +31,7 @@ import gods
 import packs
 import patterns
 import requirements
+import signs
 import verbs
 from ai_episode import OutputLimitError, complete, director_settings
 import remotion_render
@@ -497,7 +498,7 @@ def plan_world(settings, topic, rows, cast, era, catalog):
            "list or a plain noun (optional). mood: " + ", ".join(patterns.EMOTIONS) + ". For grow, add \"size\": "
            "big or small. verb: the one word of the line that names the action (\"smashes\", \"seizes\", "
            "\"devours\"), copied exactly, so the action lands as it is spoken.\nPatterns:\n" + "\n".join(f"  {k}: {v}" for k, v in patterns.PATTERNS.items()) + "\n"
-           f"Props: {json.dumps(sorted(k for k, v in catalog['props'].items() if era in v['eras'] and k != 'icon'))}\n"
+           f"Props: {json.dumps(sorted(k for k, v in catalog['props'].items() if era in v['eras'] and k != 'icon' and k not in signs.KINDS))}\n"
            if USE_PATTERNS else "")
         + f"Cast: {json.dumps(list(cast))}\nSettings: {json.dumps(places)}\nRooms: {json.dumps(rooms)}\nRecipe options: {json.dumps(recipes)}")
     lines = [{"id": row[0], "narration": row[1]} for row in rows if not row[4]]
@@ -648,7 +649,7 @@ def stage_prompt(catalog, era, cast, text=None):
     places = {name: spec["description"] for name, spec in catalog["settings"].items()
               if era in spec["eras"] and name != "plain"}
     props = {name: spec["description"] + (f" (parts: {', '.join(spec['parts'])})" if spec["parts"] else "")
-             for name, spec in catalog["props"].items() if era in spec["eras"] and name != "icon"}
+             for name, spec in catalog["props"].items() if era in spec["eras"] and name != "icon" and name not in signs.KINDS}
     return (
         "You direct a 2D animated video. For each narration line, write the scene a viewer sees while the line is "
         "spoken. Return JSON {\"scenes\": [...]} with one scene per line, in order, using the given ids.\n"
@@ -666,6 +667,11 @@ def stage_prompt(catalog, era, cast, text=None):
         "- Show abstract things (troubles, ideas, magic, hope) with effects such as smoke, sparks, glow or sparkle, or a "
         "large icon (scale 1.5 or more) with \"float\": true so it hangs in the air as a symbol, never with tiny "
         "props. An icon for a real thing (a camel, a car) stands on the ground: leave float out.\n"
+        "- Optional \"sign\": 1-4 UPPERCASE words written in the picture on a banner, tablet, scroll or glowing "
+        "inscription, as a YouTube explainer puts a caption on a sign (\"NEVER OPEN IT\", \"3 WISHES\", \"DO NOT LOOK "
+        "BACK\", \"HUNGRY\", \"100 YEARS\"). Add it only when a short phrase is the line's key fact: a rule, a warning, a "
+        "number, a name or a place. About one scene in three at most, usually fewer; most lines get none. Never a "
+        "sentence, never the whole narration; code draws and places it, so do not add a prop for it.\n"
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
@@ -701,7 +707,8 @@ def pattern_rules():
     return (
         "- IMPORTANT: answer each line with a short pattern scene when one fits; code then choreographs it. A pattern scene is "
         "{\"id\", \"pattern\", \"who\": [cast ids, main person first], \"object\": a prop kind from the list or a "
-        "plain noun, \"place\": setting id, \"time\", \"mood\": emotion, \"speaker\" (optional)}. Write a full "
+        "plain noun, \"place\": setting id, \"time\", \"mood\": emotion, \"speaker\" (optional), \"sign\" (optional, "
+        "as above)}. Write a full "
         "scene, with \"pattern\": \"freeform\", only when no pattern fits. When fixing problems, switch pattern or "
         "go freeform if the old choice caused them.\nPatterns:\n" + listed + "\n")
 
@@ -1038,6 +1045,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         return scene
     verbs.cast_line(scene, narration, cast)  # everyone the line names is on screen; tidy then spaces them
     extras.add(scene, narration, cast, catalog)  # and the group, swarm, soul or prop it names
+    signs.add(scene, raw.get("sign"), narration, catalog)  # the words the line's key fact is, on a banner or tablet
     scene = tidy(scene, cast, catalog)
     requirements.install_landmarks(scene, hint)
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
@@ -1181,6 +1189,7 @@ def shot_of(scene):
 
 def apply_rules(scenes):
     """Staging rules that span scenes: continuity of held props and open lids, motion, varied framing."""
+    signs.thin(scenes)  # words in the picture stay rare: one scene in three at most
     holder, opened = {}, set()
     previous = last_staged = None
     hours = ("dawn", "day", "dusk", "night")

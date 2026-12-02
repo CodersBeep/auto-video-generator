@@ -5,6 +5,7 @@ import {type ActorState, type SceneState, actorCentre, faceOf} from "./timeline"
 import {joints} from "../rigs/body";
 import {propShape} from "../world/props";
 import {CAPTION_ZONE} from "./Captions";
+import {SIGN_KINDS} from "../world/signs";
 
 /** How much of the stage's width each shot size shows. */
 const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medium: 820, close: 540, insert: 400};
@@ -131,6 +132,9 @@ function keepTogether(state: SceneState, refs: string[], zoom: number, safe: num
 function frameOn(state: SceneState, on: string | undefined, shot: string, angle?: string, safe = 0,
                  group?: string[]): Camera {
   let zoom = STAGE.width / VIEW_WIDTH[shot];
+  // A sign is read, not glanced at: its whole board stays in frame (above the caption zone) whatever the shot size.
+  const sign = on && shot !== "establishing" && !group?.length ? state.props.get(on.split(".")[0]) : undefined;
+  if (sign && SIGN_KINDS.includes(sign.spec.kind as never) && sign.opacity > 0) group = [sign.spec.id];
   const grouped = group?.length ? keepTogether(state, group, zoom, safe) : undefined;
   if (grouped) return grouped;
   let cx = STAGE.width / 2;
