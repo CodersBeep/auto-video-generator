@@ -65,6 +65,7 @@ ACTIONS = {
     "give": {"who": "actor", "to": "actor"},
     "throw": {"who": "actor", "to": "place"},
     "push": {"who": "actor", "target": "prop", "to": "place"},
+    "grapple": {"who": "prop", "target": "prop"},
     "open": {"who": "part"},
     "close": {"who": "part"},
     "pose": {"who": "actor", "pose": "pose"},
@@ -386,6 +387,7 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "A palace story moves through its rooms as the story does: orders in the throne room, the meal in the feast "
         "hall, the stores in the treasury, prayers at the shrine, a walk in the garden, arrivals at the gate. Leave it "
         "out to show the place itself. Rooms take the place's look, so the gods' treasury and the demons' differ.\n"
+        "- When a kraken grabs or rocks a boat, choose freeform so the scene can use the grapple action.\n"
         "- For a roof escape through a smoke hole, use smoke-hole-lodge and freeform. For a container that "
         "releases daylight, name the object sun-box.\n"
         "- time: dawn, day, dusk or night, to suit the moment and stay continuous.\n"
@@ -514,7 +516,9 @@ def stage_prompt(catalog, era, cast):
         "before opening its door part. Open the rope's taut or the vase's break part when that change happens. "
         "Emit torch-smoke from the torch's flame and boat-wake from the moving boat's wake.\n"
         "- For a kraken in the sea, place it at the waterline (e.g. y=0.9) and open its tentacles part as it "
-        "rises. For a hydra, open/close its jaw to snap the three heads. A griffin can fly without attachments.\n"
+        "rises. For a boat grab, include both props near each other and use grapple {t, who: kraken prop id, "
+        "target: boat prop id, duration}. It reaches, rocks the boat with a splash, and releases automatically. "
+        "Give the kraken a higher z than the boat so the grasp is visible. For a hydra, open/close its jaw to snap the three heads. A griffin can fly without attachments.\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
         "cut otherwise.\n"
@@ -762,7 +766,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         prop_ids.add("subject")
 
     things = actor_ids | prop_ids
-    parts = {p["id"]: set(kinds.get(p["kind"], {}).get("parts", [])) for p in props}
+    prop_kinds = {p["id"]: p["kind"] for p in props}
+    parts = {pid: set(kinds.get(kind, {}).get("parts", [])) for pid, kind in prop_kinds.items()}
 
     def points_at(kind, value):
         if kind == "actor":
@@ -801,6 +806,10 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                 else (value if "." in value else ident(value))
         if isinstance(item.get("duration"), (int, float)) and 0.1 <= item["duration"] <= 20:
             action["duration"] = float(item["duration"])
+        if item["do"] == "grapple":
+            if prop_kinds.get(action["who"]) != "kraken" or prop_kinds.get(action["target"]) != "boat":
+                continue
+            action["duration"] = min(action.get("duration", 3.2), duration - action["t"])
         if item["do"] == "move" and item.get("path") in catalog["paths"]:
             action["path"] = item["path"]
         if item["do"] in ("sit", "put-down") and ident(item.get("on")) in prop_ids:

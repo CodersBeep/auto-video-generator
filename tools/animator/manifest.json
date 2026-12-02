@@ -1765,6 +1765,7 @@
     "put-down",
     "throw",
     "push",
+    "grapple",
     "open",
     "close",
     "pose",

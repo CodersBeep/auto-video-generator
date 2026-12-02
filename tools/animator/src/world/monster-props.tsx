@@ -1,11 +1,12 @@
 import React from "react";
 import {mix} from "./palette";
 import type {PropShape} from "./props";
+import {tentacleTip} from "../engine/grapple";
 
 const kraken: PropShape = {
   height: 268, parts: {tentacles: {x: 0, y: -135}, beak: {x: 0, y: -70}},
   description: "Kraken: giant floating octopus monster with tentacles that rise when you open tentacles. Place at the waterline using a frame point.",
-  Draw: ({p, t, open}) => {
+  Draw: ({p, t, open, grip}) => {
     const rise = open("tentacles");
     const hide = mix(p.cloth.purple, p.deep, 0.25);
     const bright = mix(hide, p.cloth.rose, 0.57);
@@ -14,7 +15,11 @@ const kraken: PropShape = {
       {[-3, -2, -1, 1, 2, 3].map((a, i) => {
         const x = a * 67;
         const tip = -45 - rise * (105 + Math.abs(a) * 16) + Math.sin(t * 2.8 + i) * 18;
-        const d = `M${a * 13} -24 Q${x * 0.75} 26 ${x} -40 Q${x * 1.14} ${tip - 32} ${x + a * 12} ${tip}`;
+        const grasping = grip && a === (grip.point.x < 0 ? -3 : 3);
+        const end = grasping ? tentacleTip({x: x + a * 12, y: tip}, grip) : {x: x + a * 12, y: tip};
+        const curl = grasping ? grip.amount : 0;
+        const d = `M${a * 13} -24 Q${x * 0.75} 26 ${x * (1 - curl * 0.35)} -40
+          Q${end.x + x * 0.14 - a * 12 + curl * a * 13} ${end.y - 32 - curl * 26} ${end.x} ${end.y}`;
         return <path key={a} d={d} stroke={i % 2 ? bright : hide} strokeWidth={26 - Math.abs(a) * 3}
           fill="none" strokeLinecap="round" />;
       })}

@@ -56,7 +56,7 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
         <g opacity={prop.opacity} transform={`translate(${prop.x} ${prop.base}) rotate(${prop.tilt}) scale(${(prop.spec.facing === "left" ? -1 : 1) * prop.scale} ${prop.scale})`}>
           {prop.spec.kind === "icon"
             ? <Icon svg={episode.icons[prop.spec.icon!]} p={p} size={80} t={t} />
-            : <shape.Draw p={p} era={propEra(prop.spec.kind, prop.spec.era, place.eras) ?? "modern"} open={open} t={t} />}
+            : <shape.Draw p={p} era={propEra(prop.spec.kind, prop.spec.era, place.eras) ?? "modern"} open={open} t={t} grip={state.grips.get(prop.spec.id)} />}
         </g>
       );
     })()})),

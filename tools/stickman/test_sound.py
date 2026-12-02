@@ -15,6 +15,12 @@ class CueTests(unittest.TestCase):
         self.assertEqual([(1.504, "whoosh"), (1.696, "impact")], sound.cues(scene),
                          "the impact's camera shake is not a second rumble")
 
+    def test_grapple_splash_lands_at_hull_contact(self):
+        scene = {"duration": 6, "timeline": [{"t": 1, "do": "grapple", "who": "kraken",
+                                            "target": "boat", "duration": 4}]}
+        self.assertEqual([(2.28, "splash")], sound.cues(scene))
+        self.assertTrue(sound.tense(scene))
+
     def test_magic_falls_and_growth_are_heard(self):
         scene = {"duration": 6, "transition_in": "whip", "timeline": [
             {"t": 0.5, "do": "effect", "kind": "sparkle", "from": "a"},

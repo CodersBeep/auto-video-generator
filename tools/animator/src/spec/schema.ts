@@ -141,6 +141,8 @@ export const Action = z.discriminatedUnion("do", [
   z.object({...base, do: z.literal("throw"), who: id, to: Destination}),
   /** Walks a prop along in front of the actor's hands. */
   z.object({...base, do: z.literal("push"), who: id, target: id, to: Destination}),
+  /** Kraken reaches a boat, grips its hull, then lets go within the given duration. */
+  z.object({...base, do: z.literal("grapple"), who: id, target: id}),
   z.object({...base, do: z.literal("open"), who: target}),
   z.object({...base, do: z.literal("close"), who: target}),
   z.object({...base, do: z.literal("pose"), who: id, pose: z.enum(POSES)}),
@@ -272,6 +274,11 @@ export const Episode = z.object({
     }
     if (scene.speaker && !scene.actors.some((a) => a.id === scene.speaker)) issue(`speaker ${scene.speaker} is not in the scene`);
     for (const action of scene.timeline) {
+      if (action.do === "grapple" &&
+          (scene.props.find(prop => prop.id === action.who)?.kind !== "kraken" ||
+           scene.props.find(prop => prop.id === action.target)?.kind !== "boat")) {
+        issue("grapple requires a kraken prop as who and a boat prop as target");
+      }
       if (action.t > scene.duration) issue(`${action.do} at ${action.t}s starts after the scene ends (${scene.duration}s)`);
       if ((action.do === "shed") && !episode.cast[action.who]?.attachments.includes("wings")) {
         issue(`${action.who} has no wings to shed`);

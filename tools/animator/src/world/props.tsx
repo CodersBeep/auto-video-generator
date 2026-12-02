@@ -1,5 +1,6 @@
 import React from "react";
 import {type Palette, mix} from "./palette";
+import type {Grip} from "../engine/grapple";
 import {Feather} from "../rigs/Wings";
 import {LIBRARY} from "./library";
 import {MONSTER_PROPS} from "./monster-props";
@@ -16,7 +17,7 @@ export type PropShape = {
   eras?: string[];
   /** Named parts actions can target, with the point a hand reaches for. */
   parts: Record<string, {x: number; y: number}>;
-  Draw: (props: {p: Palette; era: string; open: (part: string) => number; t: number}) => React.ReactElement;
+  Draw: (props: {p: Palette; era: string; open: (part: string) => number; t: number; grip?: Grip}) => React.ReactElement;
 };
 
 const Jar: PropShape = {

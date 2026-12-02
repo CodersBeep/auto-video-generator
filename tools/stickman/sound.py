@@ -68,10 +68,12 @@ AMBIENCE_GAIN = 0.35
 
 # Seconds an action takes when the timeline gives none (mirrors the animator's defaults for the cued ones).
 DEFAULT = {"eat": 2.0, "strike": 1.2, "fall-down": 0.55, "knock-back": 1.0, "throw": 0.7, "jump": 0.9, "scale": 0.8}
+GRAPPLE_SECONDS = 3.2  # mirrors the animator's grapple.ts
+GRAPPLE_REACH = 0.32
 STRIKE_IMPACT = 0.58  # where a strike's swing lands (patterns.STRIKE_IMPACT)
 EFFECT_SOUND = {"sparkle": "chime", "glow": "chime", "rays": "chime", "sparks": "crackle", "splash": "splash",
                 "smoke": "whoosh", "dust": "thud"}
-TENSE_ACTIONS = {"strike", "stagger", "fall-down", "knock-back", "run-to", "cower", "recoil"}
+TENSE_ACTIONS = {"grapple", "strike", "stagger", "fall-down", "knock-back", "run-to", "cower", "recoil"}
 TENSE_EMOTIONS = {"angry", "fear", "shock"}
 MAX_CUES = 6        # events (footsteps are counted apart: a walk is a rhythm, not an event)
 MAX_STEPS = 6
@@ -110,6 +112,9 @@ def cues(scene):
             found.append((t, "crowd-gasp" if len(scene.get("actors", [])) >= 3 else "gasp"))
         elif kind == "strike":
             found += [(t + 0.42 * length, "whoosh"), (t + STRIKE_IMPACT * length, "impact")]
+        elif kind == "grapple":
+            length = float(action.get("duration") or GRAPPLE_SECONDS)
+            found.append((t + GRAPPLE_REACH * length, "splash"))
         elif kind == "knock-back":
             found += [(t, "impact"), (t + 0.7 * length, "thud")]
         elif kind == "fall-down":

@@ -5,6 +5,7 @@ import {propShape} from "../world/props";
 import {ravenGrip} from "../rigs/Raven";
 import {ICON_LIFT, type PlacedProp, floats, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
 import {ease} from "./ease";
+import {GRAPPLE_REACH, GRAPPLE_SECONDS, grappleAt, gripInCreature, hullContact, rockRider, type Grip} from "./grapple";
 import {pathPoint} from "./paths";
 
 /** Height of a standing woman, used where a rough person size is enough. */
@@ -71,6 +72,7 @@ export type SceneState = {
   /** Progress of each openable part, keyed "prop.part". 0 closed, 1 open. */
   parts: Map<string, number>;
   effects: EffectState[];
+  grips: Map<string, Grip>;
   ground: number;
 };
 
@@ -238,6 +240,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   /** Props being handed over: drawn between the two hands until the receiver has it. */
   const handovers: {prop: string; from: string; to: string; p: number}[] = [];
 
+  const grapples = new Map<string, {creature: PlacedProp; boat: PlacedProp; progress: number}>();
   const byTime = [...scene.timeline].sort((a, b) => a.t - b.t);
   for (const action of byTime) {
     if (action.t > t) break;
@@ -246,6 +249,21 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const raw = rawProgress(action.t, dur, t);
 
     switch (action.do) {
+      case "grapple": {
+        const duration = action.duration ?? GRAPPLE_SECONDS;
+        const progress = rawProgress(action.t, duration, t);
+        const creature = props.get(action.who)!;
+        const boat = props.get(action.target)!;
+        if (t < action.t + duration) grapples.set(action.who, {creature, boat, progress});
+        if (withEffects) {
+          effects.push({kind: "splash", start: action.t + duration * GRAPPLE_REACH, duration: 0.15, amount: 34,
+            originAt: time => {
+              const then = earlier(time);
+              return hullContact(then.props.get(action.target)!, then.props.get(action.who)!);
+            }});
+        }
+        continue;
+      }
       case "open":
       case "close": {
         const key = action.who.includes(".") ? action.who : `${action.who}.lid`;
@@ -715,6 +733,22 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       actor.pose = {...actor.pose, head: actor.pose.head + Math.max(-20, Math.min(20, up * 0.5))};
     }
   }
+  const grips = new Map<string, Grip>();
+  for (const {creature, boat, progress} of grapples.values()) {
+    const {tilt} = grappleAt(progress, boat, creature);
+    boat.tilt += tilt;
+    for (const rider of actors) {
+      if (rider.seat !== boat.spec.id) continue;
+      const position = rockRider(rider, boat, tilt);
+      rider.x = position.x;
+      rider.y = position.y;
+      rider.tilt += tilt * 0.5;
+    }
+  }
+  for (const {creature, boat, progress} of grapples.values()) {
+    const {amount} = grappleAt(progress, boat, creature);
+    grips.set(creature.spec.id, gripInCreature(creature, hullContact(boat, creature), amount));
+  }
   for (const actor of actors) {
     if (!actor.holding) continue;
     const prop = props.get(actor.holding)!;
@@ -746,7 +780,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     prop.x = a.x + (b.x - a.x) * handover.p;
     prop.base = a.y + (b.y - a.y) * handover.p;
   }
-  return {actors, props, parts, effects, ground};
+  return {actors, props, parts, effects, grips, ground};
 }
 
 /** Round or boxy things a person hugs to the chest; long things (spears, swords, torches) stay in one hand. */
