@@ -145,11 +145,15 @@ def _place(scene, lead, count, apart):
 
 def people(scene, narration, cast, group, match, catalog):
     key, _, look = group
-    if sum(a["id"].startswith(key) for a in scene["actors"]) >= 2:
+    # A group is at most MAX_EXTRAS people in all, counting any the staging already put there: a staged servant
+    # plus three more crowded the scene and hid the people the line is about.
+    present = sum(a["id"].startswith(key) for a in scene["actors"])
+    room = min(MAX_EXTRAS - present, MAX_ACTORS - len(scene["actors"]))
+    if room <= 0 or present >= 2:
         return []
     lead = _lead(scene, narration, match.start())
     gather = bool(GATHER.search(narration[match.start():]))
-    slots = _place(scene, lead, min(MAX_EXTRAS, MAX_ACTORS - len(scene["actors"])), gather)
+    slots = _place(scene, lead, room, gather)
     base = next((v for k, v in cast.items() if k.startswith(key) and "creature" not in v), look)
     ids = []
     taken = {a["id"] for a in scene["actors"]}

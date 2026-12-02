@@ -186,3 +186,13 @@ class DirectorHookTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GroupSizeTests(unittest.TestCase):
+    def test_a_staged_member_counts_toward_the_group(self):
+        cast = {"ganesha": {"rig": "large"}, "kubera": {"rig": "man"}, "servant": {"rig": "man"}}
+        scene = {"duration": 5, "actors": [{"id": "servant", "at": "left"}, {"id": "ganesha", "at": "center"},
+                                           {"id": "kubera", "at": "right"}], "props": [], "timeline": [],
+                 "camera": [{"t": 0, "shot": "medium"}]}
+        extras.add(scene, "Kubera claps, and servants hurry in with fresh baskets.", cast, CATALOG)
+        self.assertEqual(3, sum(a["id"].startswith("servant") for a in scene["actors"]))
