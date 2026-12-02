@@ -109,6 +109,11 @@ def thing_for(noun, catalog, pid):
     return _thing({"object": noun}, catalog, pid=pid)
 
 
+# Icons that are never a thing in a myth's world, whatever word found them: a stand-in symbol, or a modern object
+# a plain word lands on ("the light at the exit" is a light bulb).
+NOT_OBJECTS = {"sparkles", "light-bulb", "electric-plug", "battery", "mobile-phone", "television", "laptop"}
+
+
 def _thing(beat, catalog, key="object", pid="thing"):
     """A prop for the beat's object: a library kind when it has one, otherwise an icon of the noun."""
     value = beat.get(key)
@@ -125,14 +130,15 @@ def _thing(beat, catalog, key="object", pid="thing"):
         kind = object_kind(noun, catalog) or kind  # "ox" is the roast, "Medusa's head" the gorgon head
     if kind in props and kind != "icon":
         return {"id": pid, "kind": kind}, props[kind]
-    # Icons must exist in the library: the noun, then its last word, then a neutral symbol.
+    # Icons must exist in the library: the noun, then its last word. Nothing fits: no prop at all. A stand-in symbol
+    # (sparkles) in a hand reads as magic the story never had: Orpheus's lyre became a fistful of gold stars.
     for query in (noun, noun.split()[-1]):
         found = icons.resolve(query)
         # An icon of a person ("veil" finds a man in a veil) is never an object: people are cast and dressed. An icon
         # of a place ("sand" finds a desert with a cactus) is never one either: places are the setting.
-        if found and icons.library()[found]["group"] not in ("people", "places"):
+        if found and found not in NOT_OBJECTS and icons.library()[found]["group"] not in ("people", "places"):
             return {"id": pid, "kind": "icon", "icon": query}, None
-    return {"id": pid, "kind": "icon", "icon": "sparkles"}, None
+    return None
 
 
 def _small(spec):

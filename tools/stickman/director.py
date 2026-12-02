@@ -30,6 +30,7 @@ import gods
 import packs
 import patterns
 import requirements
+import verbs
 from ai_episode import OutputLimitError, complete, director_settings
 import remotion_render
 
@@ -220,7 +221,19 @@ def clean_look(look, rig):
         out["head"] = look["head"]
     if look.get("attachments") in (["wings"], ["tail"]):
         out["attachments"] = list(look["attachments"])
-    return out
+    return male_read(out)
+
+
+def male_read(look):
+    """A man must read as a man at a glance. Without a beard, long hair and a robe read as a woman in this style
+    (Orpheus looked like Eurydice), so his hair is curly; a dress or sari on a man becomes a tunic. Beardless heroes
+    (Krishna, Rama) keep their faces."""
+    if look.get("rig") in ("man", "slim", "large") and not look.get("beard"):
+        if look.get("hair") == "long":
+            look["hair"] = "curly"
+        if look.get("outfit") in ("dress", "sari"):
+            look["outfit"] = "tunic"
+    return look
 
 
 # Looks from myth that change who a character is, kept only on the figure the character id names. The model sometimes
@@ -368,8 +381,9 @@ def story_state(raw, hint, cast, catalog):
         if not made:
             continue
         prop = made[0]
-        if any(p.get("kind") == prop["kind"] and prop["kind"] != "icon" for p in props
-               if any(a.get("holding") == p.get("id") for a in actors)):
+        # One copy of a story object: if the staging already placed it (on a table, in someone's hand), that one
+        # is the object and no second one appears in this hand.
+        if prop["kind"] != "icon" and any(isinstance(p, dict) and p.get("kind") == prop["kind"] for p in props):
             continue
         props.append({**prop, "at": actor["at"]})
         actor["holding"] = prop["id"]
@@ -1023,6 +1037,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         return scene
     scene = tidy(scene, cast, catalog)
     requirements.install_landmarks(scene, hint)
+    verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
     return scene
 
 

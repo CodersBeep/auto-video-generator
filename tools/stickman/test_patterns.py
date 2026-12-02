@@ -179,8 +179,14 @@ class ObjectWordTests(unittest.TestCase):
         self.assertIsNone(patterns.object_kind("Thrym carries the hammer to his mountain home", catalog),
                           "a mountain home is not a mountain to carry")
         self.assertEqual("mountain", patterns.object_kind("Hanuman lifts the whole mountain", catalog))
-        self.assertNotEqual("sand", patterns.thing_for("sand", catalog, "x")[0].get("icon"),
-                            "a desert icon on a riverbank is a place, not a thing")
+        self.assertIsNone(patterns.thing_for("sand", catalog, "x"),
+                          "a desert icon on a riverbank is a place, not a thing")
+
+    def test_no_stand_in_symbols_or_modern_objects(self):
+        catalog = json.loads(director.MANIFEST.read_text())
+        self.assertIsNone(patterns.thing_for("lyre", catalog, "x"), "no fistful of sparkles for a missing lyre")
+        self.assertIsNone(patterns.thing_for("light", catalog, "x"), "the light at the exit is not a light bulb")
+        self.assertEqual("flute", patterns.thing_for("flute", catalog, "x")[0]["kind"])
 
     def test_the_line_names_the_object_when_the_plan_only_has_a_stand_in(self):
         catalog = json.loads(director.MANIFEST.read_text())

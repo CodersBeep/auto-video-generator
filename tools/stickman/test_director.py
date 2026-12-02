@@ -140,7 +140,8 @@ class RuleTests(unittest.TestCase):
                      "props": [{"id": "jar", "kind": "jar", "at": "center"}],
                      "timeline": [{"t": 0.5, "do": "effect", "kind": "glow", "from": "jar"},
                                   {"t": 1, "do": "show", "who": "jar"},
-                                  {"t": 2, "do": "pick-up", "who": "pandora", "target": "jar"}]})
+                                  {"t": 2, "do": "pick-up", "who": "pandora", "target": "jar"}]},
+                    narration="Pandora and the jar.")
         self.assertEqual(["effect", "show", "pick-up"], [a["do"] for a in out["timeline"]])
 
     def test_an_exact_point_position_survives_the_edge_framing_rule(self):
@@ -516,3 +517,13 @@ class SiteLoopholeTests(unittest.TestCase):
         self.assertEqual(2, director.repeated({"lines": lines}, places))
         lines[3]["recipe"] = {"structure": "hall"}
         self.assertEqual(0, director.repeated({"lines": lines}, places))
+
+
+class MaleReadTests(unittest.TestCase):
+    def test_a_beardless_man_with_long_hair_does_not_read_as_a_woman(self):
+        rig = CATALOG["rig_options"]
+        orpheus = director.clean_look({"rig": "man", "hair": "long", "outfit": "robe", "beard": False}, rig)
+        self.assertEqual("curly", orpheus["hair"])
+        self.assertEqual("tunic", director.clean_look({"rig": "man", "outfit": "sari"}, rig)["outfit"])
+        self.assertEqual("long", director.clean_look({"rig": "man", "hair": "long", "beard": True}, rig)["hair"])
+        self.assertEqual("long", director.clean_look({"rig": "woman", "hair": "long"}, rig)["hair"])
