@@ -393,7 +393,7 @@ function FeastHall(props: RoomProps) {
         <LightPool id="fh-p4" x={900} y={680} rx={280} ry={60} colour={day.window} opacity={0.55 * day.window_strength} />
         <Glints t={t} seed={5} spots={[[330, 612, 6], [960, 640, 6], [640, 700, 7]]} />
       </>}
-      front={<NearDressing id="fh-fg" cam={props.cam} s={s} t={t} time={time} items={["drape-l", "pillar-r", "brazier-l"]} />} />
+      front={<NearDressing id="fh-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-r", "brazier-l"]} />} />
   );
 }
 
@@ -697,7 +697,7 @@ function Shrine(props: RoomProps) {
         <Pillar id="sh-p-r" x={1130} s={s} lit={-1} />
         <Glints t={t} seed={3} spots={[[150, 110, 8], [150, 492, 7], [1130, 110, 8], [1130, 492, 7]]} />
       </>}
-      front={<NearDressing id="sh-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-r", "drape-l", "brazier-r"]} />} />
+      front={<NearDressing id="sh-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-r", "brazier-r"]} />} />
   );
 }
 
@@ -807,7 +807,7 @@ function Gate(props: RoomProps) {
         <Glints t={t} spots={[[330, 160, 7], [950, 160, 7], [330, 205, 6], [950, 205, 6]]} />
         <Dust t={t} x0={300} x1={1000} y0={100} y1={560} n={12} seed="gt" />
       </>}
-      front={<NearDressing id="gt-fg" cam={props.cam} s={s} t={t} time={time} items={["stone-l", "drape-r"]} />}>
+      front={<NearDressing id="gt-fg" cam={props.cam} s={s} t={t} time={time} items={["stone-l", "stone-r"]} />}>
       <path d="M520 574 L760 574 L1000 760 L280 760 Z" fill={mix(p.stone, p.honey, 0.35)} />
       <LightPool id="gt-p1" x={640} y={630} rx={320} ry={70} colour={day.window} opacity={0.6 * day.window_strength} />
       <Brazier id="gt-b1" x={450} y={590} s={s} t={t} seed={0} />

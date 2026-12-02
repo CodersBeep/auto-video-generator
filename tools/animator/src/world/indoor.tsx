@@ -163,7 +163,7 @@ function Palace(props: SettingProps) {
         <Brazier id="pa-b2" x={810} y={590} s={s} t={t} seed={1} />
         <Glints t={t} seed={3} spots={[[270, 110, 8], [270, 492, 7], [1010, 110, 8], [1010, 492, 7]]} />
       </>}
-      front={<NearDressing id="pa-fg" cam={cam} s={s} t={t} time={time} items={["pillar-l", "drape-r", "brazier-r"]} />} />
+      front={<NearDressing id="pa-fg" cam={cam} s={s} t={t} time={time} items={["pillar-l", "brazier-r"]} />} />
   );
 }
 

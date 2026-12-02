@@ -491,8 +491,8 @@ function Cave({p, time, t, cam, children}: SettingProps) {
           <path key={i} d={`M${x - 30} -40 L${x} ${h} L${x + 30} -40 Z`} fill="#6a7690" />)}</g>
         <g transform={at(1190, 0)}>{[[-40, 150], [20, 220], [80, 120]].map(([x, h], i) =>
           <path key={i} d={`M${x - 34} -40 L${x} ${h} L${x + 34} -40 Z`} fill="#6a7690" />)}</g>
-        <g transform={at(50, 740)}><path d="M-200 80 Q-160 -90 0 -110 Q150 -100 190 80 Z" fill="#59647c" /></g>
-        <g transform={at(1260, 745)}><path d="M-160 80 Q-120 -50 20 -70 Q120 -60 150 80 Z" fill="#59647c" /></g>
+        <g transform={at(40, 760)}><path d="M-200 80 Q-160 -40 0 -55 Q150 -50 190 80 Z" fill="#59647c" /></g>
+        <g transform={at(1270, 765)}><path d="M-160 80 Q-120 -25 20 -38 Q120 -32 150 80 Z" fill="#59647c" /></g>
       </>}</Foreground>
       <Vignette id="cv-vig" colour="#03060d" strength={0.65} />
     </>
