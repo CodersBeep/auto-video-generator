@@ -26,6 +26,7 @@ from urllib.error import HTTPError, URLError
 
 import os
 
+import extras
 import gods
 import packs
 import patterns
@@ -1036,6 +1037,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     if hint.get("required"):
         return scene
     verbs.cast_line(scene, narration, cast)  # everyone the line names is on screen; tidy then spaces them
+    extras.add(scene, narration, cast, catalog)  # and the group, swarm, soul or prop it names
     scene = tidy(scene, cast, catalog)
     requirements.install_landmarks(scene, hint)
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
