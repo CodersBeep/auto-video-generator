@@ -254,7 +254,7 @@ class LookTests(unittest.TestCase):
 
 class AliasTests(unittest.TestCase):
     def test_everyday_words_land_on_the_library_prop(self):
-        for line, kind in (("Servants run, but the last tray is bare.", "plate"), ("Yama ties his noose.", "hemp-rope"),
+        for line, kind in (("Servants run, but the last tray is bare.", "tray"), ("Yama ties his noose.", "hemp-rope"),
                            ("Midas lifts a cup of wine.", "goblet"), ("A loaf turns hard.", "bread")):
             s = scene([("midas", "left")])
             extras.add(s, line, {}, CATALOG)

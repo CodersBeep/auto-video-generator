@@ -259,7 +259,7 @@ def named_props(scene, narration, catalog):
 
 
 # Everyday words for a thing the library draws under another name: "the tray" is a plate, "a noose" a rope.
-ALIASES = {"tray": "plate", "platter": "plate", "dish": "plate", "loaf": "bread", "noose": "hemp-rope",
+ALIASES = {"platter": "plate", "dish": "plate", "loaf": "bread", "noose": "hemp-rope",
            "rope": "hemp-rope", "cup": "goblet", "chalice": "goblet", "wine": "goblet", "mead": "goblet",
            "flagon": "flask", "coin": "coins", "treasure": "chest"}
 

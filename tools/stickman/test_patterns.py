@@ -122,7 +122,10 @@ class PatternTests(unittest.TestCase):
                      {"pattern": "handover", "who": ["athena", "perseus"], "object": "sword"},
                      {"pattern": "tower-over", "who": ["perseus", "thrym"]}):
             raw = patterns.expand({**beat, "id": "s1"}, 6.0, cast, CATALOG)
-            scene = director.normalise(raw, "s1", "x", 6.0, {}, cast, "ancient", CATALOG)
+            line = {"strike": "Thor strikes the giant.", "confront": "Thor confronts Athena.",
+                    "discover": "Perseus opens the chest.", "handover": "Athena hands Perseus the sword.",
+                    "tower-over": "The giant towers over Perseus."}[beat["pattern"]]
+            scene = director.normalise(raw, "s1", line, 6.0, {}, cast, "ancient", CATALOG)
             self.assertGreaterEqual(len({(k["shot"], k.get("on")) for k in scene["camera"]}), 3, beat["pattern"])
             self.assertLessEqual(len(scene["camera"]), 6)
         strike = patterns.expand({"pattern": "strike", "who": ["thor", "perseus"], "id": "s1"}, 6.0, cast, CATALOG)
