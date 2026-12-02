@@ -14,6 +14,9 @@ export const PERSON_HEIGHT = 250;
 const TURN_TO_CAMERA = new Set(["shock", "fear", "sad", "happy", "laughing", "smug", "curious"]);
 const WALK_SPEED = 190; // stage pixels per second at scale 1
 const RUN_SPEED = 430;
+/** The fastest a person walks or runs, as a share of the natural pace: a walk timed too short is slowed to this
+ *  rather than played as a sprint (it was hurried legs crossing the whole frame in a few seconds). */
+const PACE_LIMIT = 1.15;
 const CLIMB_SPEED = 90;
 const REACH_GAP = 72; // how far from an object a walking actor stops
 const PERSONAL_GAP = 120; // and from another person
@@ -342,7 +345,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const stop = goal + side * gap;
         const distance = Math.abs(stop - actor.x);
         const speed = (action.do === "run-to" ? RUN_SPEED : WALK_SPEED) * actor.scale;
-        const duration = action.duration ?? Math.max(0.4, distance / speed);
+        const duration = Math.max(action.duration ?? 0, 0.4, distance / (speed * PACE_LIMIT));
         const elapsed = t - action.t;
         const r = rawProgress(action.t, duration, t);
         const start = actor.x;
@@ -376,7 +379,11 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       case "move": {
         const from = {x: actor.x, y: actor.y};
         const to = destination(action.to);
-        const duration = action.duration ?? Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / 260);
+        // A person moved along the ground walks there, at no more than a natural walking pace.
+        const walking = actor.mode === "stand" && actor.pose.lie < 0.5 && Math.abs(to.y - from.y) < 40
+          && Math.abs(to.x - from.x) > 20 && (action.path === "line" || action.path === "curve");
+        const natural = walking ? Math.abs(to.x - from.x) / (WALK_SPEED * PACE_LIMIT * actor.scale) : 0;
+        const duration = Math.max(action.duration ?? Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / 260), natural);
         const r = rawProgress(action.t, duration, t);
         const eased = ease(action.ease, r);
         const at = pathPoint(action.path, from, to, r, eased, action.height, pointsOf(action.via));
@@ -384,15 +391,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.y = at.y;
         actor.tilt += action.spin * (action.path === "fall" ? r : eased);
         if (to.x !== from.x && r < 1) actor.facing = to.x > from.x ? 1 : -1;
-        const across = Math.abs(to.x - from.x);
-        if (actor.mode === "stand" && actor.pose.lie < 0.5 && Math.abs(to.y - from.y) < 40 && across > 20
-            && (action.path === "line" || action.path === "curve")) {
-          // A person moved along the ground walks (or runs) there instead of gliding.
-          const running = across / duration > 300 * actor.scale;
+        if (walking) {
+          // A person moved along the ground walks there instead of gliding; running is run-to's.
           const elapsed = t - action.t;
-          actor.gaitKind = running ? "run" : "walk";
+          actor.gaitKind = "walk";
           actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25);
-          actor.gaitPhase = (Math.abs(at.x - from.x) / ((running ? 120 : 70) * actor.scale)) * Math.PI;
+          actor.gaitPhase = (Math.abs(at.x - from.x) / (70 * actor.scale)) * Math.PI;
           actor.turn *= 1 - Math.min(1, elapsed / 0.2);
         }
         break;

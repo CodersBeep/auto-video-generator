@@ -1041,6 +1041,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     scene = tidy(scene, cast, catalog)
     requirements.install_landmarks(scene, hint)
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
+    verbs.pace(scene)  # every walk at a natural pace: no one hurries across the frame
     return scene
 
 

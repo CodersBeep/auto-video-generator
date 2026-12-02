@@ -459,3 +459,52 @@ def reinforce(scene, done, action, narration, position, hint):
         scene["timeline"].sort(key=lambda a: a["t"])
         changed = action
     return changed
+
+
+# Natural pace, matching the animator: stage pixels per second on a 1280-wide stage.
+WALK_PX, RUN_PX, PACE_LIMIT, STAGE = 190, 430, 1.15, 1280
+TRAVEL = {"walk-to": WALK_PX, "run-to": RUN_PX, "move": WALK_PX}
+
+
+def pace(scene):
+    """Gives every walk and run the time it takes at a natural pace, so no one hurries across the frame: a walk too
+    long for its moment starts earlier, and one too long for the scene starts closer to where it ends. The animator
+    caps the pace too; this keeps the walk inside the scene and in time with the line."""
+    if not isinstance(scene, dict) or scene.get("graphic"):
+        return scene
+    actors = {a["id"]: a for a in scene.get("actors", [])}
+    props = {p["id"]: p for p in scene.get("props", [])}
+    end = float(scene.get("duration", 5)) - 0.2
+    where = {cid: _x(a.get("at")) for cid, a in actors.items()}
+    moved = set()
+    for action in sorted(scene.get("timeline", []), key=lambda a: float(a.get("t", 0))):
+        who = action.get("who")
+        if action.get("do") not in TRAVEL or who not in actors or actors[who].get("pose") == "fly":
+            continue
+        goal = action.get("target") if action["do"] != "move" else action.get("to")
+        if isinstance(goal, dict) or goal is None:
+            continue
+        goal = str(goal).split(".")[0]
+        dest = where.get(goal) if goal in actors else _x(props[goal].get("at")) if goal in props else \
+            SLOT_X.get(goal)
+        if dest is None:
+            continue
+        gap = 0.09 if goal in actors else 0.05 if goal in props else 0.0  # the animator stops short of its target
+        stop = dest - gap if dest > where[who] else dest + gap
+        speed = TRAVEL[action["do"]] * PACE_LIMIT / STAGE
+        need = abs(stop - where[who]) / speed
+        t = float(action.get("t", 0))
+        if need > float(action.get("duration") or 0):
+            action["duration"] = round(need, 2)
+            if t + need > end:
+                action["t"] = t = round(max(0.2, end - need), 2)
+            if t + need > end and who not in moved:
+                # Still too long for the scene: they start nearer, so the walk is a few calm steps.
+                reach = speed * max(0.6, end - t)
+                start = stop - reach if stop > where[who] else stop + reach
+                actors[who]["at"] = {"x": round(min(0.95, max(0.05, start)), 3), "y": 620 / 720}
+                action["duration"] = round(max(0.6, end - t), 2)
+        moved.add(who)
+        where[who] = stop
+    scene.get("timeline", []).sort(key=lambda a: float(a.get("t", 0)))
+    return scene

@@ -147,3 +147,23 @@ class MoreVerbTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaceTests(unittest.TestCase):
+    def test_a_walk_takes_at_least_its_natural_time(self):
+        s = scene([], actors=[{"id": "ganesha", "at": "far-left"}, {"id": "kubera", "at": "far-right"}])
+        s["duration"] = 8
+        s["timeline"] = [{"t": 0.3, "do": "walk-to", "who": "ganesha", "target": "kubera", "duration": 1.5}]
+        verbs.pace(s)
+        walk = s["timeline"][0]
+        speed = (verbs.SLOT_X["far-right"] - 0.09 - verbs.SLOT_X["far-left"]) * 1280 / walk["duration"]
+        self.assertLessEqual(speed, 190 * 1.15 + 1)
+
+    def test_a_walk_too_long_for_the_scene_starts_closer_and_ends_in_time(self):
+        s = scene([], actors=[{"id": "ganesha", "at": "far-left"}, {"id": "kubera", "at": "far-right"}])
+        s["duration"] = 3
+        s["timeline"] = [{"t": 1.0, "do": "move", "who": "ganesha", "to": "far-right", "duration": 1.0}]
+        verbs.pace(s)
+        walk = s["timeline"][0]
+        self.assertLessEqual(walk["t"] + walk["duration"], 2.81)
+        self.assertGreater(s["actors"][0]["at"]["x"], verbs.SLOT_X["far-left"])
