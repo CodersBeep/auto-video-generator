@@ -253,12 +253,18 @@ export function NearDressing({id, cam, s, t, time, items, leaf = "#2f5a3a"}: {id
             );
           case "pans-r":
             return (
-              <g key={it} transform={at(1280, 0)}>
-                <rect x={-260} y={0} width={300} height={10} fill={dark} />
-                {[-210, -130, -50].map((x, i) => (
-                  <g key={x} transform={`rotate(${2 * Math.sin(t * 1.2 + i)} ${x} 10)`}>
-                    <path d={`M${x} 10 L${x} 60`} stroke={dark} strokeWidth={3} />
-                    <path d={`M${x - 36} 60 l72 0 l-8 56 l-56 0 Z`} fill={mix(dark, "#000000", 0.3)} />
+              <g key={it} transform={at(1280, 0) + " translate(40 -48) scale(0.8)"}>
+                {/* A rail of copper pans hanging by their handles: a round pan face with a rim catches the light,
+                    so they read as pans and not as dark blocks. Kept small and in the top corner. */}
+                <rect x={-230} y={0} width={250} height={8} rx={4} fill={dark} />
+                {[[-190, 34], [-115, 26], [-45, 38]].map(([x, r], i) => (
+                  <g key={x} transform={`rotate(${2 * Math.sin(t * 1.2 + i)} ${x} 8)`}>
+                    <path d={`M${x} 8 L${x} 30`} stroke={dark} strokeWidth={3} />
+                    <rect x={x - 4} y={28} width={8} height={30} rx={3} fill={mix("#7a4a22", "#2a1608", 0.35)} />
+                    <circle cx={x} cy={58 + r} r={r} fill={mix("#b8642e", "#2a1608", 0.3)} />
+                    <circle cx={x} cy={58 + r} r={r * 0.78} fill={mix("#8f4a20", "#2a1608", 0.35)} />
+                    <path d={`M${x - r * 0.62} ${58 + r * 0.6} A${r * 0.8} ${r * 0.8} 0 0 1 ${x + r * 0.2} ${58 + r * 0.25}`}
+                      stroke={glow} strokeWidth={3} fill="none" opacity={0.55} strokeLinecap="round" />
                   </g>
                 ))}
               </g>
