@@ -350,6 +350,9 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
     rules = ["Remove or soften any statistic, figure or factual claim the topic does not support. Prefer a qualitative "
              f"statement, a mechanism, {hypothetical}.",
              "Keep each rewritten beat to 3-19 spoken words and its place in the explanation. Do not repeat other beats."]
+    if pack.format == "story":
+        rules.append("Each rewritten beat is one visible moment: name who is on screen and the physical thing they "
+                     "do to someone or something, so it can be drawn; show a feeling or choice through an action.")
     if 1 in flagged and pack.hook_question:
         rules.append("Beat 1 must remain a question that the last beat answers.")
     if finished and len(beats) in flagged and pack.answer_ending:

@@ -32,7 +32,15 @@ TOPICS = {
     "amaterasu": ("Amaterasu hides in the heavenly rock cave", "story", "The Day the Sun Hid"),
     "quetzalcoatl": ("Quetzalcoatl retrieves the bones from Mictlan", "story", "The Bones That Brought People Back"),
     "fionn": ("Fionn mac Cumhaill and the Salmon of Knowledge", "story", "The Salmon of Knowledge"),
+    # Never tuned on: one each from the channel's three mythologies, to check fixes hold beyond the test set.
+    "orpheus": ("Orpheus and Eurydice", "story", "The Song That Moved the Underworld"),
+    "savitri": ("Savitri follows Yama to win back Satyavan", "story", "The Wife Who Out-Argued Death"),
+    "fenrir": ("The gods bind the wolf Fenrir", "story", "The Chain Made of Impossible Things"),
 }
+# The batch for quality work: six tuned topics and three never tuned on, three per mythology.
+QUALITY_SET = "pandora,perseus,orpheus,ganesha,hanuman,savitri,thor,odin,fenrir"
+# What the vision judge checks on every scene; the summary counts each failure across the batch.
+FLAGS = ("shows_line", "people_clear", "place_fits", "nothing_odd")
 SHOTS = 10
 
 
@@ -49,12 +57,13 @@ def vision_metrics(episode_path, *, prefer_visibility=True):
             shown = entry.get("verdicts", {}).get(sid, {}).get("shows_line") is True
             rank = (shown, score) if prefer_visibility else (score,)
             if sid not in best or rank > best[sid][0]:
-                best[sid] = (rank, shown, score)
+                best[sid] = (rank, shown, score, entry.get("verdicts", {}).get(sid, {}))
     scenes = json.loads(episode_path.read_text())["scenes"]
     return {
         "vision_first": round(sum(first) / len(first), 1) if first else None,
-        "vision_final": round(sum(score for _, _, score in best.values()) / len(best), 1) if best else None,
-        "shows_line": sum(shown for _, shown, _ in best.values()),
+        "vision_final": round(sum(score for _, _, score, _ in best.values()) / len(best), 1) if best else None,
+        "shows_line": sum(shown for _, shown, _, _ in best.values()),
+        "failed": {flag: sum(verdict.get(flag) is False for *_, verdict in best.values()) for flag in FLAGS},
         "judged": len(best),
         "scenes": len(scenes),
     }
@@ -113,6 +122,12 @@ def table(rows):
         visibility = f"{sum(r.get('shows_line', 0) for r in done)}/{scenes}" if judged else "-"
         lines.append(f"| **all** | {len(done)}/{len(rows)} | {sum(r['seconds'] for r in rows) // 60}m | "
                      f"${total:.3f} | {avg(mean('vision_first'))} | {avg(mean('vision_final'))} | {visibility} |")
+        if judged:
+            # Failures by type across the batch: fix the biggest type, and accept a fix only if its count drops.
+            failed = {flag: sum(r.get("failed", {}).get(flag, 0) for r in done) for flag in FLAGS}
+            lines += ["", f"Failures across {judged} judged scenes:", "", "| check | failed |", "|---|---|"]
+            lines += [f"| {flag.replace('_', ' ')} | {count} ({100 * count // judged}%) |"
+                      for flag, count in sorted(failed.items(), key=lambda item: -item[1])]
     return "\n".join(lines)
 
 
@@ -134,7 +149,7 @@ def matched_topics(before, after):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("run", nargs="?", help="name for this run's folder")
-    parser.add_argument("--only", help="comma-separated topics: " + ", ".join(TOPICS))
+    parser.add_argument("--only", help="comma-separated topics, or 'quality' for the quality batch: " + ", ".join(TOPICS))
     parser.add_argument("--staging-only", action="store_true", help="judge rendered stills without narration or full video")
     parser.add_argument("--scripts-from", help="reuse the named run's saved narration for a matched comparison")
     parser.add_argument("--compare", nargs=2, metavar=("RUN_A", "RUN_B"), help="print two saved runs")
@@ -152,7 +167,8 @@ def main():
         return
     if not args.run:
         parser.error("name the run, or use --compare")
-    names = args.only.split(",") if args.only else list(TOPICS)
+    only = QUALITY_SET if args.only == "quality" else args.only
+    names = only.split(",") if only else list(TOPICS)
     unknown = [n for n in names if n not in TOPICS]
     if unknown:
         parser.error(f"unknown topics: {', '.join(unknown)}")

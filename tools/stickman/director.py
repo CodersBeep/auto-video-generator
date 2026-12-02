@@ -1035,6 +1035,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                             "pattern": key.get("pattern")}
     if hint.get("required"):
         return scene
+    verbs.cast_line(scene, narration, cast)  # everyone the line names is on screen; tidy then spaces them
     scene = tidy(scene, cast, catalog)
     requirements.install_landmarks(scene, hint)
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object

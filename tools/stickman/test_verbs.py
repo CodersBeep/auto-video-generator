@@ -72,5 +72,45 @@ class VerbTests(unittest.TestCase):
         self.assertEqual([], s["timeline"])
 
 
+class LineCastAndBodyTests(unittest.TestCase):
+    def test_names_inside_words_do_not_make_a_line_hypothetical(self):
+        for line, action in (("In a grove, Orpheus strums his lyre.", "play"), ("Orpheus kneels beside her.", "kneel"),
+                             ("Maya walks toward the gate.", "move"), ("Pandora must decide: obey, or lift the lid.", None)):
+            found = verbs.find_verb(line)
+            self.assertEqual(action, found and found[0], line)
+
+    def test_everyone_the_line_names_is_put_in_the_scene(self):
+        cast = {"hades": {"rig": "man"}, "eurydice": {"rig": "woman"}, "orpheus": {"rig": "man"},
+                "cerberus": {"creature": "wolf"}}
+        s = scene([], actors=[{"id": "hades", "at": "center"}])
+        added = verbs.cast_line(s, "Hades raises a hand toward Eurydice, and Cerberus growls.", cast)
+        self.assertEqual(["eurydice"], added, "a creature is a prop, left to the staging")
+        self.assertNotEqual("center", s["actors"][1]["at"])
+        self.assertEqual([], verbs.cast_line(scene([]), "Athena's shield gleams.", {"athena": {"rig": "woman"}}),
+                         "a possessive names her shield, not her")
+
+    def test_the_object_a_line_has_someone_use_goes_in_their_hand(self):
+        s = scene([{"id": "thing", "kind": "shield", "at": "center-right"}],
+                  actors=[{"id": "perseus", "at": "left"}])
+        self.assertEqual("hold-up", verbs.act_line(s, "Perseus raises his polished shield.", {}, CATALOG))
+        self.assertEqual("thing", s["actors"][0]["holding"])
+        lyre = scene([], actors=[{"id": "orpheus", "at": "left"}])
+        self.assertEqual("play", verbs.act_line(lyre, "In a grove, Orpheus strums his lyre.", {}, CATALOG))
+        self.assertEqual("lyre", next(p["kind"] for p in lyre["props"] if p["id"] == lyre["actors"][0]["holding"]))
+
+    def test_body_verbs_act_and_aim_at_who_the_line_names(self):
+        s = scene([], actors=[{"id": "orpheus", "at": "left"}, {"id": "eurydice", "at": "right"}])
+        self.assertEqual("look-at", verbs.act_line(s, "Orpheus turns and reaches as Eurydice drifts back.", {},
+                                                   CATALOG))
+        self.assertEqual("eurydice", next(a for a in s["timeline"] if a["do"] == "look-at")["target"])
+        self.assertTrue(any(k.get("frame") == ["orpheus", "eurydice"] for k in s["camera"]))
+        walk = scene([], actors=[{"id": "orpheus", "at": "left"}, {"id": "cerberus", "at": "right"}])
+        verbs.act_line(walk, "Orpheus walks past the gate, where a huge dog growls.", {}, CATALOG)
+        self.assertEqual({"do": "move", "to": "right"}, {k: walk["timeline"][0][k] for k in ("do", "to")},
+                         "no one named: he crosses the frame instead of walking into the dog")
+        kneel = scene([], actors=[{"id": "orpheus", "at": "left"}])
+        self.assertEqual("kneel", verbs.act_line(kneel, "Orpheus kneels beside her.", {}, CATALOG))
+
+
 if __name__ == "__main__":
     unittest.main()

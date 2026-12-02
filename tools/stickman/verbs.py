@@ -3,8 +3,10 @@
 The vision check's most common verdict is "the picture does not show the line": the staging put the right people and
 the right object on screen, then had them nod and point while the narration says "she shuts the lid". After a scene
 is staged, this reads the line's verb; when the engine has an action for it on something in the scene (open, shut,
-pick up, give, drop, throw, hold up, drink) and the timeline does not already do it, the action is added where the
-verb is spoken, the person walks to the object first if it is out of reach, and the camera frames both.
+pick up, give, drop, throw, hold up, drink, and everyday verbs: walk, run, kneel, sit, bow, pray, cower, point, turn
+to, embrace, play) and the timeline does not already do it, the action is added where the verb is spoken, the person
+walks to the object first if it is out of reach, and the camera frames both. Everyone the line names is put in the
+scene first (cast_line), and an object the line has someone use goes in their hand (hold_named).
 """
 import re
 
@@ -27,13 +29,43 @@ VERBS = [
     ("drink", re.compile(r"\b(drinks?|drank|sips?|sipped|drains?|drained)\b", re.I)),
     ("hold-up", re.compile(rf"\b(holds?|held|raises?|raised|lifts?|lifted)\s+(?:up\s+)?{DET}\b|"
                            rf"\bholds?\s+\w+\s+(?:high|aloft|up)\b", re.I)),
+    # Everyday body verbs: most lines of a story are someone moving, kneeling, turning or reaching for someone.
+    ("play", re.compile(r"\b(plays?|played|strums?|strummed|plucks?|plucked)\b", re.I)),
+    ("embrace", re.compile(r"\b(embraces?|embraced|hugs?|hugged)\b", re.I)),
+    ("kneel", re.compile(r"\b(kneels?|knelt|kneeling)\b", re.I)),
+    ("sit", re.compile(r"\b(sits?|sat)\b", re.I)),
+    ("bow", re.compile(r"\b(bows?|bowed)\s+(?:low|down|deeply|before|to|his|her|their)\b", re.I)),
+    ("pray", re.compile(r"\b(prays?|prayed)\b", re.I)),
+    ("cower", re.compile(r"\b(cowers?|cowered|cringes?|cringed|flinch(?:es|ed)?|shrinks? back|shrank back)\b", re.I)),
+    ("point-at", re.compile(r"\b(points?|pointed)\b", re.I)),
+    ("look-at", re.compile(r"\b(turns?|turned)\b(?=\s+(?:to|toward|towards|around|back|and|,))|"
+                           r"\b(looks?|looked|stares?|stared|gazes?|gazed|glances?|glanced)\s+(?:back\s+|up\s+|down\s+)?"
+                           r"(?:at|toward|towards|into)\b", re.I)),
+    ("run", re.compile(r"\b(runs?|ran|rushes|rushed|races|raced|dashes|dashed|charges|charged|flees|fled|hurries|"
+                       r"hurried|sprints?|sprinted)\b", re.I)),
+    ("move", re.compile(r"\b(walks?|walked|creeps?|crept|strides?|strode|approach(?:es|ed)?|sneaks?|snuck|tiptoes?|"
+                        r"steps?\s+(?=forward|closer|back|into|onto|out|toward|towards|inside|aside|through|across|"
+                        r"past|over|up|down))", re.I)),
 ]
 # Actions that already show each verb: the staging did its job.
 DONE = {"open": {"open"}, "close": {"close"}, "give": {"give"}, "pick-up": {"pick-up", "carry"},
         "throw": {"throw"}, "drop": {"drop", "drop-into", "put-down"}, "drink": {"drink", "eat"},
-        "hold-up": {"hold-up", "celebrate"}}
+        "hold-up": {"hold-up", "celebrate"}, "play": {"hold-up"}, "embrace": {"embrace"}, "kneel": {"kneel"},
+        "sit": {"sit"}, "bow": {"bow"}, "pray": {"pray"}, "cower": {"cower", "recoil"}, "point-at": {"point-at"},
+        "look-at": {"look-at", "look-into"}, "run": {"run-to", "move", "walk-to", "climb"},
+        "move": {"walk-to", "run-to", "move", "climb"}}
 LENGTH = {"open": 0.7, "close": 0.6, "give": 1.1, "pick-up": 0.9, "throw": 0.7, "drop": 0.7, "drink": 1.6,
-          "hold-up": 0.75}
+          "hold-up": 0.75, "play": 1.6, "embrace": 2.0, "kneel": 0.6, "sit": 0.7, "bow": 1.5, "pray": 2.0,
+          "cower": 0.4, "point-at": 0.8, "look-at": 0.6, "run": 1.1, "move": 1.6}
+# Verbs aimed at someone or something: they need a target, and the camera frames the doer with it.
+AIMED = {"point-at", "look-at", "embrace"}
+INSTRUMENTS = {"lyre", "flute", "horn", "conch"}
+# Verbs whose object is held in a hand: "Perseus raises his shield", "Orpheus strums his lyre".
+HAND = re.compile(r"\b(raises?|raised|lifts?|lifted|holds?|held|grips?|gripped|clutch\w*|carries|carried|wields?|"
+                  r"wielded|draws?|drew|swings?|swung|strums?|strummed|plays?|played|plucks?|plucked|brandish\w*|"
+                  r"tilts?|tilted|hoists?|hoisted|waves?|waved|blows?|blew)\s+((?:[\w'’-]+[\s,]+){0,3}[\w'’-]+)",
+                  re.I)
+HELD_MAX = 270  # a spear or trident, held upright; anything taller is not carried
 # Small gestures the added action replaces when they overlap it; moves, emotions and effects stay.
 GESTURES = {"nod", "shrug", "wave", "point-at", "look-at", "talk-to", "think", "lower-arm", "reach", "bow", "pray",
             "celebrate", "pose"}
@@ -53,7 +85,7 @@ def _x(at):
 # "never open the box", "if he drinks". Acting it would show the story's turn a line early.
 UNREAL = re.compile(r"\b(must|should|could|would|might|may|shall|if|unless|whether|never|not|don't|doesn't|"
                     r"didn't|cannot|can't|won't|decide\w*|tempted|wants?|wanted|longs?|dares?|forbid\w*|warns?|"
-                    r"warned|or|to)\s*(?:\w+\s+){0,3}$", re.I)
+                    r"warned|or|to)\b\s*(?:\w+\s+){0,3}$", re.I)  # whole words: "Orpheus" is not "or"
 
 
 def hypothetical(narration, start):
@@ -85,6 +117,87 @@ def _lead(scene, narration, hint):
     if spoken:
         return spoken[0][1]
     return actors[0] if actors else None
+
+
+def _named(narration, cid):
+    """Where the line names this cast member as a person (not "Athena's shield"), or -1."""
+    words = [cid.replace("-", " ")] + [w for w in cid.split("-") if len(w) > 3 and w not in GENERIC]
+    for word in words:
+        m = re.search(rf"\b{re.escape(word)}\b(?!'s|’s)", narration or "", re.I)
+        if m:
+            return m.start()
+    return -1
+
+
+GENERIC = {"king", "queen", "god", "goddess", "lord", "lady", "the", "great", "young", "old"}
+MAX_ACTORS = 4
+OPEN_SLOTS = ("center-right", "center-left", "right", "left", "center", "far-right", "far-left")
+
+
+def cast_line(scene, narration, cast):
+    """Puts everyone the line names in the scene: "Hades raises a hand toward Eurydice" needs Eurydice on screen.
+    Returns the ids added. Creatures are props, so they are left to the staging."""
+    if not isinstance(scene, dict) or scene.get("graphic"):
+        return []
+    actors = scene.setdefault("actors", [])
+    present = {a["id"] for a in actors}
+    named = sorted((_named(narration, cid), cid) for cid, look in cast.items()
+                   if cid not in present and "creature" not in look)
+    added = []
+    for start, cid in named:
+        if start < 0 or len(actors) >= MAX_ACTORS:
+            continue
+        taken = [_x(a.get("at")) for a in actors] + [_x(p.get("at")) for p in scene.get("props", [])
+                                                     if not p.get("on")]
+        slot = next((s for s in OPEN_SLOTS if all(abs(SLOT_X[s] - x) > 0.12 for x in taken)), "center-right")
+        lead = actors[0]["id"] if actors else None
+        actors.append({"id": cid, "at": slot, **({"facing": lead} if lead else {})})
+        added.append(cid)
+    return added
+
+
+def hold_named(scene, narration, catalog, lead):
+    """Puts the object the line has someone use in their hand: "raises his shield", "strums his lyre". Returns the
+    prop id, or None when the line names no such object, the hand is full, or someone else holds it."""
+    if lead.get("holding") or lead.get("pose") == "fly":
+        return None
+    props = catalog["props"]
+    for m in HAND.finditer(narration or ""):
+        if hypothetical(narration, m.start()):
+            continue
+        # The object is one of the next few words: "raises his polished shield".
+        nouns = [w.lower().strip(",") for w in re.findall(r"[\w-]+", m.group(2))]
+        kind = next((k for noun in nouns for k in (noun, noun.rstrip("s")) if k in props and k != "icon"), None) \
+            or patterns.object_kind(m.group(0), catalog)
+        if not kind or props[kind].get("height", 999) > HELD_MAX or props[kind].get("floats"):
+            continue
+        held = {a.get("holding") for a in scene.get("actors", [])}
+        existing = next((p for p in scene.get("props", []) if p.get("kind") == kind), None)
+        if existing and existing["id"] in held:
+            return None
+        if existing:
+            existing.pop("on", None)
+            existing["at"] = lead.get("at")
+            pid = existing["id"]
+        else:
+            pid = f"{lead['id']}-{kind}"
+            scene.setdefault("props", []).append({"id": pid, "kind": kind, "at": lead.get("at")})
+        lead["holding"] = pid
+        return pid
+    return None
+
+
+def _aim(scene, narration, position, catalog, lead, anyone=True):
+    """Who or what a verb is aimed at: the next person the line names, then a named thing, then (for a look or a
+    point, not a walk) anyone there."""
+    others = [a for a in scene.get("actors", []) if a["id"] != lead["id"] and not a.get("hidden")]
+    after = sorted((i, a["id"]) for a in others for i in [_named(narration[position:], a["id"])] if i >= 0)
+    if after:
+        return after[0][1]
+    kind = patterns.object_kind(narration[position:], catalog)
+    words = set(re.findall(r"[a-z]+", narration[position:].lower()))
+    thing = next((p["id"] for p in scene.get("props", []) if p.get("kind") == kind or p.get("kind") in words), None)
+    return thing or (others[0]["id"] if others and anyone else None)
 
 
 def _target(scene, action, narration, catalog, lead):
@@ -127,12 +240,17 @@ def act_line(scene, narration, hint, catalog):
         return None
     action, word, position = found
     timeline = scene.setdefault("timeline", [])
-    done = next((a for a in timeline if a.get("do") in DONE[action]), None)
+    lead = _lead(scene, narration, hint)
+    if lead:
+        hold_named(scene, narration, catalog, lead)
+    done = next((a for a in timeline if a.get("do") in DONE[action]
+                 and (action in ("open", "close") or a.get("who") in (None, lead and lead["id"]))), None)
     if done:
         return reinforce(scene, done, action, narration, position, hint)
-    lead = _lead(scene, narration, hint)
     if not lead or lead.get("pose") == "fly":
         return None
+    if action in LENGTH and action not in DONE_BY_OBJECT:
+        return act_body(scene, action, word, position, narration, catalog, lead)
     receiver = None
     if action == "give":
         receiver = next((a for a in scene["actors"] if a["id"] != lead["id"] and not a.get("hidden")), None)
@@ -193,6 +311,72 @@ def act_line(scene, narration, hint, catalog):
     else:
         camera.append({"t": cut, "shot": shot, "frame": frame, "ease": "cut"})
     camera.sort(key=lambda k: k["t"])
+    if not scene.get("key"):
+        scene["key"] = {"t": t, "word": word, "pattern": None}
+    return action
+
+
+DONE_BY_OBJECT = {"open", "close", "give", "pick-up", "throw", "drop", "drink", "hold-up"}
+
+
+def act_body(scene, action, word, position, narration, catalog, lead):
+    """The everyday verbs: someone moves, kneels, turns to someone, plays. Returns the action added, or None."""
+    length = LENGTH[action]
+    if float(scene["duration"]) < length + 1.0:
+        return None
+    t = _moment(scene, word, position, narration, length)
+    me = lead["id"]
+    aim = _aim(scene, narration, position, catalog, lead, anyone=action in AIMED) \
+        if action in AIMED | {"move", "run"} else None
+    added = []
+    if action in AIMED:
+        if not aim:
+            return None
+        if action == "embrace":
+            other = next((a for a in scene["actors"] if a["id"] == aim), None)
+            if not other:
+                return None
+            if abs(_x(other.get("at")) - _x(lead.get("at"))) > REACH * 1.5:
+                side = -0.08 if _x(lead.get("at")) < _x(other.get("at")) else 0.08
+                lead["at"] = {"x": round(min(0.95, max(0.05, _x(other.get("at")) + side)), 3), "y": 620 / 720}
+            added += [{"t": t, "do": "embrace", "who": me, "duration": length},
+                      {"t": t, "do": "embrace", "who": aim, "duration": length}]
+        else:
+            added.append({"t": t, "do": action, "who": me, "target": aim, "duration": length})
+    elif action in ("move", "run"):
+        do = "run-to" if action == "run" else "walk-to"
+        if aim:
+            added.append({"t": round(max(0.2, t - 0.3), 2), "do": do, "who": me, "target": aim, "duration": length})
+        else:
+            # No destination named: cross the frame toward the open side.
+            to = "right" if _x(lead.get("at")) < 0.5 else "left"
+            added.append({"t": round(max(0.2, t - 0.3), 2), "do": "move", "who": me, "to": to, "duration": length})
+    elif action == "play":
+        held = next((p for p in scene.get("props", []) if p["id"] == lead.get("holding")), None)
+        if not held or held.get("kind") not in INSTRUMENTS:
+            return None
+        added += [{"t": t, "do": "hold-up", "who": me, "duration": length},
+                  {"t": round(t + 0.3, 2), "do": "effect", "kind": "sparkle", "from": held["id"], "amount": 8}]
+    else:
+        added.append({"t": t, "do": action, "who": me, "duration": length})
+    timeline = scene["timeline"]
+    start, end = added[0]["t"] - 0.2, t + length + 0.2
+    clash = GESTURES | ({"walk-to", "run-to", "move"} if action in ("move", "run") else set())
+    timeline[:] = [a for a in timeline if not (a.get("who") == me and a.get("do") in clash
+                                               and start <= float(a.get("t", 0)) <= end)]
+    timeline.extend(added)
+    timeline.sort(key=lambda a: a["t"])
+    if aim and action in AIMED:
+        camera = scene.setdefault("camera", [{"t": 0, "shot": "medium"}])
+        cut = round(max(0.0, t - 0.5), 2)
+        camera[:] = [k for k in camera if not (cut - 0.4 < float(k["t"]) <= t + length + 0.3)]
+        key = {"t": cut, "shot": "medium", "frame": [me, aim]}
+        if cut < 0.5 or not camera:
+            camera[:] = [k for k in camera if float(k["t"]) > t + length + 0.3]
+            camera.insert(0, {**key, "t": 0})
+        else:
+            camera.append({**key, "ease": "cut"})
+        camera.sort(key=lambda k: k["t"])
     if not scene.get("key"):
         scene["key"] = {"t": t, "word": word, "pattern": None}
     return action
