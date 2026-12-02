@@ -38,24 +38,30 @@ const GARMENTS: Record<string, Garment> = {
   casual: {sleeve: "short", legs: "trousers", trousers: "denim", skirt: 0, flare: 0, belt: false},
 };
 
-type Face = {brow: number; raise: number; curve: number; open: number; eye: number};
+/**
+ * brow: tilt of the brow's inner (front) end, positive = down (angry); raise: lift of the brows; curve: mouth corners,
+ * positive = smile; open: mouth opening; eye: eye height (1 = rest, >1 wide, <1 narrow); lid: share of the eye's top
+ * covered by a flat lid (squint, hard stare); arc: eyes shut in happy ^ arcs; jaw: set jaw line.
+ */
+type Face = {brow: number; raise: number; curve: number; open: number; eye: number; lid: number; arc: number; jaw: number};
 const FACES: Record<string, Face> = {
-  neutral: {brow: 0, raise: 0, curve: 0, open: 0, eye: 1},
-  happy: {brow: 0, raise: 1, curve: 0.9, open: 0.15, eye: 0.8},
-  sad: {brow: -12, raise: 1, curve: -0.7, open: 0, eye: 0.75},
-  angry: {brow: 16, raise: -2, curve: -0.45, open: 0.1, eye: 0.9},
-  shock: {brow: 0, raise: 6, curve: 0, open: 0.9, eye: 1.3},
-  fear: {brow: -9, raise: 4, curve: -0.4, open: 0.45, eye: 1.25},
-  curious: {brow: -7, raise: 3, curve: 0.2, open: 0, eye: 1.08},
-  determined: {brow: 10, raise: -1, curve: -0.1, open: 0, eye: 0.85},
-  smug: {brow: 9, raise: -1, curve: 0.55, open: 0, eye: 0.55},
-  laughing: {brow: -5, raise: 2, curve: 1, open: 0.35, eye: 0.25},
+  neutral: {brow: 0, raise: 0, curve: 0.05, open: 0, eye: 1, lid: 0, arc: 0, jaw: 0},
+  happy: {brow: -4, raise: 2, curve: 1, open: 0.4, eye: 0.95, lid: 0, arc: 0, jaw: 0},
+  sad: {brow: -22, raise: 1, curve: -1, open: 0, eye: 0.85, lid: 0.35, arc: 0, jaw: 0},
+  angry: {brow: 26, raise: -3, curve: -0.8, open: 0.2, eye: 0.8, lid: 0.5, arc: 0, jaw: 0.4},
+  shock: {brow: -6, raise: 9, curve: 0, open: 1, eye: 1.55, lid: 0, arc: 0, jaw: 0},
+  fear: {brow: -18, raise: 6, curve: -0.5, open: 0.6, eye: 1.4, lid: 0, arc: 0, jaw: 0},
+  curious: {brow: -10, raise: 4, curve: 0.25, open: 0, eye: 1.12, lid: 0, arc: 0, jaw: 0},
+  determined: {brow: 20, raise: -3, curve: -0.3, open: 0, eye: 0.9, lid: 0.45, arc: 0, jaw: 1},
+  smug: {brow: 12, raise: -1, curve: 0.6, open: 0, eye: 0.62, lid: 0.7, arc: 0, jaw: 0},
+  laughing: {brow: -8, raise: 3, curve: 1, open: 0.85, eye: 0.2, lid: 0, arc: 1, jaw: 0},
 };
 
-const mixFace = (a: Face, b: Face, p: number): Face => ({
-  brow: a.brow + (b.brow - a.brow) * p, raise: a.raise + (b.raise - a.raise) * p,
-  curve: a.curve + (b.curve - a.curve) * p, open: a.open + (b.open - a.open) * p, eye: a.eye + (b.eye - a.eye) * p,
-});
+const mixFace = (a: Face, b: Face, p: number): Face => {
+  const m = (x: number, y: number) => x + (y - x) * p;
+  return {brow: m(a.brow, b.brow), raise: m(a.raise, b.raise), curve: m(a.curve, b.curve), open: m(a.open, b.open),
+    eye: m(a.eye, b.eye), lid: m(a.lid, b.lid), arc: m(a.arc, b.arc), jaw: m(a.jaw, b.jaw)};
+};
 
 const line = (a: Point, b: Point, c: Point) => `M${a.x} ${a.y} L${b.x} ${b.y} L${c.x} ${c.y}`;
 const seg = (a: Point, b: Point) => `M${a.x} ${a.y} L${b.x} ${b.y}`;
@@ -294,12 +300,74 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
   const eyeOpen = Math.max(0, face.eye * blink * (1 - state.eyesClosed));
   // Turning toward the camera slides the features across the face and brings the far eye into view.
   const u = state.turn;
-  const eye = {x: rx * (0.5 - 0.2 * u), y: -3};
-  const far = {x: rx * (0.5 - 0.78 * u), y: -3};
+  const k = rx / 25; // the faces were drawn for a 25 px head
+  const eye = {x: rx * (0.5 - 0.2 * u), y: -ry * 0.06};
+  const far = {x: rx * (0.5 - 0.78 * u), y: -ry * 0.06};
   const mouthX = rx * (0.72 - 0.32 * u);
   const mouthY = ry * 0.46;
   const open = Math.max(face.open, state.mouth);
   const sway = Math.sin(t * 2.3) * 3;
+  const browInk = look.beard || look.rig === "elder" ? hair : ink;
+  const sclera = Math.min(1, Math.max(0, (face.eye - 1.15) * 5)); // wide eyes show white around the pupil
+
+  /** One eye of radius r: a dot, a flat-lidded half dot, a wide eye with white, a ^ of laughter, or a shut line. */
+  const eyeAt = (x: number, y: number, r: number, alpha: number) => {
+    const w = rx * 0.08;
+    if (face.arc > 0.5) {
+      return <path d={`M${x - r * 1.1} ${y + r * 0.45} Q${x} ${y - r * 1.5} ${x + r * 1.1} ${y + r * 0.45}`} stroke={ink}
+        strokeWidth={w} fill="none" strokeLinecap="round" opacity={alpha} />;
+    }
+    if (eyeOpen < 0.15) {
+      return <path d={`M${x - r} ${y} Q${x} ${y + r * 0.5} ${x + r} ${y}`} stroke={ink} strokeWidth={w * 0.85} fill="none"
+        strokeLinecap="round" opacity={alpha} />;
+    }
+    const low = r * 1.2 * Math.min(1.5, eyeOpen), up = low * (1 - face.lid);
+    return (
+      <g opacity={alpha}>
+        {sclera > 0 && <ellipse cx={x} cy={y} rx={r * (1 + 0.45 * sclera)} ry={low * (1 + 0.1 * sclera)} fill={p.bone} />}
+        {sclera > 0
+          ? <circle cx={x + r * 0.25} cy={y} r={r * (0.9 - 0.35 * sclera)} fill={ink} />
+          : <path d={`M${x - r} ${y} A${r} ${low} 0 0 0 ${x + r} ${y} A${r} ${Math.max(0.01, up)} 0 0 0 ${x - r} ${y} Z`} fill={ink} />}
+      </g>
+    );
+  };
+  /** One brow centred on cx: the inner (front) end drops for anger and lifts for worry; thick, so it reads at a glance. */
+  const brow = (cx: number, hw: number, alpha: number) => {
+    const y = -ry * 0.34 - face.raise * k, tilt = face.brow * 0.42 * k;
+    return <path d={`M${cx - hw} ${y - tilt * 0.3} L${cx + hw} ${y + tilt}`} stroke={browInk} strokeWidth={rx * 0.15}
+      strokeLinecap="round" opacity={alpha} />;
+  };
+
+  // Mouth: a curve, a smirk, or an opening that is a round O when shocked and a wide D when laughing, with a tongue.
+  const lip = rx * 0.1;
+  let mouthEl: React.ReactNode;
+  if (open > 0.08) {
+    const hw = rx * (0.17 + 0.1 * Math.max(0, face.curve)) + 1.5 * u, h = rx * (0.03 + 0.25 * open);
+    const flat = Math.max(0, face.curve) * 0.85;
+    mouthEl = (
+      <g>
+        {look.beard && <ellipse cx={mouthX} cy={mouthY} rx={hw * 1.3} ry={h * 1.1 + 4} fill={mix(skin, p.shadow, 0.12)} />}
+        <path d={`M${mouthX - hw} ${mouthY - h * 0.3} A${hw} ${Math.max(0.01, h * (1 - flat) * 0.6)} 0 0 1 ${mouthX + hw} ${mouthY - h * 0.3}
+          A${hw} ${h} 0 0 1 ${mouthX - hw} ${mouthY - h * 0.3} Z`} fill={ink} />
+        {open > 0.35 && <ellipse cx={mouthX} cy={mouthY + h * 0.55} rx={hw * 0.6} ry={h * 0.36} fill={mix(cloth(p, "red"), ink, 0.1)} />}
+      </g>
+    );
+  } else {
+    const hw = rx * 0.25, smirk = state.emotion === "smug";
+    const d = smirk
+      ? `M${mouthX - hw} ${mouthY + 1} Q${mouthX} ${mouthY + 4 * k} ${mouthX + hw} ${mouthY - 6 * k}`
+      : `M${mouthX - hw} ${mouthY - face.curve * 2 * k} Q${mouthX} ${mouthY + face.curve * 7 * k} ${mouthX + hw} ${mouthY - face.curve * 3 * k}`;
+    mouthEl = (
+      <g>
+        {look.beard && <ellipse cx={mouthX} cy={mouthY} rx={hw * 1.25} ry={rx * 0.1} fill={mix(skin, p.shadow, 0.12)} />}
+        <path d={d} stroke={ink} strokeWidth={lip * (1 + 0.3 * face.jaw)} fill="none" strokeLinecap="round" />
+        {face.jaw > 0.05 && !look.beard && <g stroke={mix(skin, p.shadow, 0.45)} strokeWidth={lip * 0.6} fill="none" strokeLinecap="round" opacity={face.jaw}>
+          <path d={`M${mouthX + hw + 2} ${mouthY - rx * 0.12} q${rx * 0.07} ${rx * 0.12} 0 ${rx * 0.24}`} />
+          <path d={`M${-rx * 0.02} ${ry * 0.3} L${rx * 0.12} ${ry * 0.78} L${rx * 0.5} ${ry * 0.94}`} />
+        </g>}
+      </g>
+    );
+  }
 
   const cap = `M${rx * 0.62} ${-ry * 0.52} C${rx * 0.42} ${-ry * 1.28} ${-rx * 1.2} ${-ry * 1.08} ${-rx * 1.04} ${ry * 0.28}
     L${-rx * 0.62} ${ry * 0.46} C${-rx * 0.52} ${-ry * 0.08} ${-rx * 0.08} ${-ry * 0.44} ${rx * 0.62} ${-ry * 0.52} Z`;
@@ -387,39 +455,25 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
       <ellipse cx={-rx * (0.12 + 0.4 * u)} cy={ry * 0.04} rx={rx * 0.17 * (1 - 0.5 * u)} ry={ry * 0.2} fill={mix(skin, p.shadow, 0.18)} />
       {look.beard && <path fill={hair} d={`M${rx * 0.96} ${ry * 0.3} C${rx * 0.9} ${ry * 1.35} ${-rx * 0.2} ${ry * 1.15} ${-rx * 0.3} ${ry * 0.3}
         L${-rx * 0.05} ${ry * 0.25} C${rx * 0.2} ${ry * 0.6} ${rx * 0.6} ${ry * 0.6} ${rx * 0.96} ${ry * 0.3} Z`} />}
-      {/* Eye, brow and mouth: the emotion's shape, the voice's opening. */}
-      {eyeOpen < 0.15
-        ? <path d={`M${eye.x - 4} ${eye.y} Q${eye.x} ${eye.y + 2} ${eye.x + 4} ${eye.y}`} stroke={ink} strokeWidth={2} fill="none" strokeLinecap="round" />
-        : <ellipse cx={eye.x} cy={eye.y} rx={2.8} ry={3.3 * eyeOpen} fill={ink} />}
-      {u > 0.15 && (eyeOpen < 0.15
-        ? <path d={`M${far.x - 3.5} ${far.y} Q${far.x} ${far.y + 2} ${far.x + 3.5} ${far.y}`} stroke={ink} strokeWidth={2} fill="none" strokeLinecap="round" />
-        : <ellipse cx={far.x} cy={far.y} rx={2.5} ry={3 * eyeOpen} fill={ink} opacity={Math.min(1, (u - 0.15) * 4)} />)}
-      {u > 0.15 && <path d={`M${far.x + 5} ${-ry * 0.42 - face.raise + face.brow * 0.3} L${far.x - 5} ${-ry * 0.42 - face.raise}`}
-        stroke={look.beard || look.rig === "elder" ? hair : ink} strokeWidth={2.4} strokeLinecap="round" opacity={Math.min(1, (u - 0.15) * 4)} />}
+      {/* Eyes and mouth: the emotion's shape, the voice's opening. Brows are drawn over the hair, below. */}
+      {eyeAt(eye.x, eye.y, rx * 0.15, 1)}
+      {u > 0.15 && eyeAt(far.x, far.y, rx * 0.13, Math.min(1, (u - 0.15) * 4))}
       {look.attachments.includes("eye-patch") && <g>
-        <path d={`M${rx * 0.95} ${-ry * 0.5} L${-rx * 0.9} ${-ry * 0.2}`} stroke={ink} strokeWidth={2.2} />
-        <ellipse cx={eye.x} cy={eye.y} rx={7} ry={6} fill={ink} />
+        <path d={`M${rx * 0.95} ${-ry * 0.5} L${-rx * 0.9} ${-ry * 0.2}`} stroke={ink} strokeWidth={rx * 0.09} />
+        <ellipse cx={eye.x} cy={eye.y} rx={rx * 0.27} ry={rx * 0.23} fill={ink} />
       </g>}
-      {face.eye > 1.1 && eyeOpen > 0.15 && !look.attachments.includes("eye-patch") && <circle cx={eye.x} cy={eye.y} r={6} fill="none" stroke={ink} strokeOpacity={0.25} strokeWidth={1.5} />}
-      <path d={`M${rx * 0.22} ${-ry * 0.42 - face.raise} L${rx * 0.74} ${-ry * 0.42 - face.raise + face.brow * 0.3}`}
-        stroke={look.beard || look.rig === "elder" ? hair : ink} strokeWidth={2.6} strokeLinecap="round" />
-      {open > 0.08
-        ? <ellipse cx={mouthX} cy={mouthY + 1} rx={4 + face.curve * 1.5 + 3 * u} ry={1.5 + open * 7.5} fill={ink} />
-        : state.emotion === "smug"
-          // A smirk: one corner up.
-          ? <path d={`M${mouthX - rx * 0.22} ${mouthY + 1} Q${mouthX} ${mouthY + 3} ${mouthX + rx * 0.23} ${mouthY - 5}`}
-              stroke={ink} strokeWidth={2.3} fill="none" strokeLinecap="round" />
-          : <path d={`M${mouthX - rx * 0.22} ${mouthY - face.curve * 2} Q${mouthX} ${mouthY + face.curve * 6} ${mouthX + rx * 0.23} ${mouthY - face.curve * 3}`}
-              stroke={ink} strokeWidth={2.3} fill="none" strokeLinecap="round" />}
-      {look.glasses && <g fill="none" stroke={ink} strokeWidth={2}>
-        <circle cx={eye.x + 1} cy={eye.y} r={7} />
-        <path d={`M${eye.x - 6} ${eye.y - 1} L${-rx * 0.15} ${eye.y - 3}`} />
+      {mouthEl}
+      {look.glasses && <g fill="none" stroke={ink} strokeWidth={rx * 0.08}>
+        <circle cx={eye.x + 1} cy={eye.y} r={rx * 0.3} />
+        <path d={`M${eye.x - rx * 0.28} ${eye.y - 1} L${-rx * 0.15} ${eye.y - 3}`} />
       </g>}
       {!covered && front[look.hair]}
+      {brow(eye.x, rx * 0.3, 1)}
+      {u > 0.15 && brow(far.x, rx * 0.26, Math.min(1, (u - 0.15) * 4))}
       {look.headwear !== "hood" && hat}
       {look.attachments.includes("third-eye") && <g>
-        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - face.raise} rx={2.4} ry={5.5} fill={cloth(p, "red")} />
-        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - face.raise} rx={1.1} ry={2.8 * Math.max(0.2, eyeOpen)} fill={ink} />
+        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - face.raise * k} rx={rx * 0.1} ry={rx * 0.22} fill={cloth(p, "red")} />
+        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - face.raise * k} rx={rx * 0.045} ry={rx * 0.11 * Math.max(0.2, eyeOpen)} fill={ink} />
       </g>}
     </g>
   );

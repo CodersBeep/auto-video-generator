@@ -40,9 +40,9 @@ export function ElephantHead({rx, ry, skin, p, t, face}: {rx: number; ry: number
       {face.talk > 0.08 && <ellipse cx={rx * 0.32} cy={ry * 0.72} rx={rx * 0.16} ry={ry * (0.06 + face.talk * 0.12)} fill={p.night} />}
       {face.open < 0.15
         ? <path d={`M${rx * 0.28} ${-ry * 0.12} q${rx * 0.12} ${ry * 0.06} ${rx * 0.24} 0`} stroke={p.night} strokeWidth={2} fill="none" />
-        : <ellipse cx={rx * 0.4} cy={-ry * 0.12} rx={2.6} ry={3 * face.open} fill={p.night} />}
-      <path d={`M${rx * 0.18} ${-ry * 0.42 - face.raise} L${rx * 0.62} ${-ry * 0.4 - face.raise + face.brow * 0.3}`}
-        stroke={shade} strokeWidth={2.6} strokeLinecap="round" />
+        : <ellipse cx={rx * 0.4} cy={-ry * 0.12} rx={rx * 0.13} ry={rx * 0.16 * face.open} fill={p.night} />}
+      <path d={`M${rx * 0.18} ${-ry * 0.42 - face.raise} L${rx * 0.62} ${-ry * 0.4 - face.raise + face.brow * 0.42 * rx / 25}`}
+        stroke={shade} strokeWidth={rx * 0.14} strokeLinecap="round" />
     </g>
   );
 }
@@ -70,9 +70,9 @@ export function MonkeyHead({rx, ry, p, face}: {rx: number; ry: number; p: Palett
       <ellipse cx={rx * 1.12} cy={ry * 0.3} rx={3.5} ry={2.5} fill={ink} />
       {face.open < 0.15
         ? <path d={`M${rx * 0.4} ${-ry * 0.12} q${rx * 0.12} ${ry * 0.06} ${rx * 0.24} 0`} stroke={ink} strokeWidth={2} fill="none" />
-        : <ellipse cx={rx * 0.52} cy={-ry * 0.14} rx={2.8} ry={3.3 * face.open} fill={ink} />}
-      <path d={`M${rx * 0.25} ${-ry * 0.5 - face.raise} L${rx * 0.78} ${-ry * 0.48 - face.raise + face.brow * 0.3}`}
-        stroke={furShade} strokeWidth={3.2} strokeLinecap="round" />
+        : <ellipse cx={rx * 0.52} cy={-ry * 0.14} rx={rx * 0.14} ry={rx * 0.17 * face.open} fill={ink} />}
+      <path d={`M${rx * 0.25} ${-ry * 0.5 - face.raise} L${rx * 0.78} ${-ry * 0.48 - face.raise + face.brow * 0.42 * rx / 25}`}
+        stroke={furShade} strokeWidth={rx * 0.14} strokeLinecap="round" />
       {face.talk > 0.08
         ? <ellipse cx={rx * 0.95} cy={mouthY + 1} rx={5 + face.curve * 1.5} ry={1.5 + face.talk * 7} fill={ink} />
         : <path d={`M${rx * 0.6} ${mouthY - face.curve * 2} Q${rx * 0.9} ${mouthY + face.curve * 6} ${rx * 1.2} ${mouthY - face.curve * 3}`}

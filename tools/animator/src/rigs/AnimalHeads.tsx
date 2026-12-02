@@ -104,9 +104,9 @@ export function AnimalHead({kind, rx, ry, p, face}: {kind: string; rx: number; r
       {snout[kind]}
       {face.open < 0.15
         ? <path d={`M${eye.x - 4} ${eye.y} q4 ${ry * 0.06} 8 0`} stroke={ink} strokeWidth={2} fill="none" />
-        : <ellipse cx={eye.x} cy={eye.y} rx={2.8} ry={3.3 * face.open} fill={ink} />}
-      <path d={`M${eye.x - rx * 0.22} ${-ry * 0.5 - face.raise} L${eye.x + rx * 0.3} ${-ry * 0.47 - face.raise + face.brow * 0.3}`}
-        stroke={kind === "bird" ? cloth(p, "gold") : shade} strokeWidth={3.2} strokeLinecap="round" />
+        : <ellipse cx={eye.x} cy={eye.y} rx={rx * 0.14} ry={rx * 0.17 * face.open} fill={ink} />}
+      <path d={`M${eye.x - rx * 0.22} ${-ry * 0.5 - face.raise} L${eye.x + rx * 0.3} ${-ry * 0.47 - face.raise + face.brow * 0.42 * rx / 25}`}
+        stroke={kind === "bird" ? cloth(p, "gold") : shade} strokeWidth={rx * 0.14} strokeLinecap="round" />
       {kind !== "bird" && (face.talk > 0.08
         ? <ellipse cx={mouth.x - rx * 0.2} cy={mouth.y + 1} rx={4 + face.curve * 1.5} ry={1.5 + face.talk * 6} fill={ink} />
         : <path d={`M${mouth.x - rx * 0.5} ${mouth.y - face.curve * 2} Q${mouth.x - rx * 0.25} ${mouth.y + face.curve * 5}
