@@ -1,20 +1,24 @@
 import React from "react";
 import {light, outline} from "./finish";
+import {blinkAt, breathAt} from "../engine/life";
 import type {ActorState} from "../engine/timeline";
 import {mix, type Palette} from "../world/palette";
 
 export function Creatures({kind, state, p, t}: {
   kind: "wolf" | "wyvern" | "dog"; state: ActorState; p: Palette; t: number;
 }) {
-  return <g transform={`translate(${state.x} ${state.y}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale})`}>
-    {kind === "dog" ? <g transform="scale(0.8)"><Dog p={p} t={t} phase={state.gaitPhase} gait={state.gaitAmount} /></g>
-      : kind === "wolf" ? <Wolf p={p} stride={Math.sin(state.gaitPhase) * state.gaitAmount} />
-      : <Wyvern p={p} t={t} flying={state.mode === "fly"} />}
+  const blink = blinkAt(state.id, t) * (1 - state.eyesClosed);
+  const breath = breathAt(state.id, t);
+  const stretch = state.mode === "stand" ? 1 + breath * 0.009 : 1;
+  return <g transform={`translate(${state.x} ${state.y}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale * stretch})`}>
+    {kind === "dog" ? <g transform="scale(0.8)"><Dog p={p} t={t} phase={state.gaitPhase} gait={state.gaitAmount} blink={blink} /></g>
+      : kind === "wolf" ? <Wolf p={p} blink={blink} stride={Math.sin(state.gaitPhase) * state.gaitAmount} />
+      : <Wyvern p={p} blink={blink} t={t} flying={state.mode === "fly"} />}
   </g>;
 }
 
 /** A tan stray with a short muzzle, folded ear tips and a curled tail. */
-function Dog({p, t, phase, gait}: {p: Palette; t: number; phase: number; gait: number}) {
+function Dog({p, t, phase, gait, blink = 1}: {p: Palette; t: number; phase: number; gait: number; blink?: number}) {
   const fur = mix(p.clay, p.honey, 0.4);
   const shade = mix(fur, p.night, 0.25);
   const muzzle = mix(fur, "#ffffff", 0.25);
@@ -56,8 +60,8 @@ function Dog({p, t, phase, gait}: {p: Palette; t: number; phase: number; gait: n
       <path d="M80 -99 Q91 -100 103 -96 Q109 -90 101 -84 Q90 -79 78 -85Z" fill={muzzle} {...outline(muzzle)} />
       <path d="M55 -105 Q51 -119 61 -125 Q71 -132 77 -124 Q75 -118 70 -111 Q68 -100 62 -99Z" fill={shade} />
       <path d="M61 -125 Q70 -133 77 -124 L70 -117 Q66 -123 61 -125Z" fill={fur} {...outline(fur)} />
-      <circle cx={81} cy={-103} r={3.6} fill={p.night} />
-      <circle cx={80} cy={-104} r={1} fill={p.bone} />
+      <ellipse cx={81} cy={-103} rx={3.6} ry={Math.max(0.3, 3.6 * blink)} fill={p.night} />
+      <circle cx={80} cy={-104} r={blink} fill={p.bone} />
       <ellipse cx={104} cy={-94} rx={4.5} ry={3.7} fill={p.night} />
     </g>
     {leg(false, true)}
@@ -65,7 +69,7 @@ function Dog({p, t, phase, gait}: {p: Palette; t: number; phase: number; gait: n
   </>;
 }
 
-function Wolf({p, stride}: {p: Palette; stride: number}) {
+function Wolf({p, stride, blink}: {p: Palette; stride: number; blink: number}) {
   const fur = mix(p.stone, p.deep, 0.63);
   const shade = mix(fur, p.night, 0.5);
   return <>
@@ -84,13 +88,13 @@ function Wolf({p, stride}: {p: Palette; stride: number}) {
     <path d="M-78 -48 Q-20 -59 43 -62 Q26 -43 -4 -49Z" fill={shade} />
     <path d="M56 -103 L71 -97 71 -77 91 -76 105 -86 133 -93 130 -78 101 -75 82 -63 50 -58 Z" fill={shade} />
     <path d="M70 -144 L77 -127 72 -128 Z" fill={p.clay} />
-    <circle cx={95} cy={-105} r={3.7} fill={p.honey} />
-    <circle cx={94} cy={-106} r={1} fill={p.bone} />
+    <ellipse cx={95} cy={-105} rx={3.7} ry={Math.max(0.3, 3.7 * blink)} fill={p.honey} />
+    <circle cx={94} cy={-106} r={blink} fill={p.bone} />
     <path d="M123 -98 L133 -93 132 -88 125 -88 Z" fill={p.night} />
   </>;
 }
 
-function Wyvern({p, t, flying}: {p: Palette; t: number; flying: boolean}) {
+function Wyvern({p, t, flying, blink}: {p: Palette; t: number; flying: boolean; blink: number}) {
   const hide = mix(p.jade, p.deep, 0.4);
   const membrane = mix(p.cloth.red, p.shadow, 0.35);
   const flap = flying ? Math.sin(t * 10) : 0;
@@ -107,7 +111,7 @@ function Wyvern({p, t, flying}: {p: Palette; t: number; flying: boolean}) {
     <path d="M-77 14 Q-61 -12 -24 -13 L40 -10 Q56 -16 67 -52 Q78 -79 111 -73 L130 -59 151 -53
       155 -44 134 -35 100 -38 Q93 15 55 26 L-57 36 Z" fill={hide} />
     <path d="M80 -63 L74 -91 95 -73 107 -94 114 -72 Z" fill={p.honey} />
-    <circle cx={117} cy={-61} r={4} fill={p.honey} />
+    <ellipse cx={117} cy={-61} rx={4} ry={Math.max(0.3, 4 * blink)} fill={p.honey} />
     <path d={flying ? "M9 18 l17 18 19 -4 M33 21 l17 11 15 -6" : "M9 17 l-8 24 24 3 M40 20 l-1 24 h19"}
       stroke={hide} strokeWidth={9} strokeLinecap="round" fill="none" />
     <g transform={`rotate(${flying ? -6 + flap * 43 : -15}) scale(${flying ? 1 : 0.53} ${flying ? 1 : 0.44})`}>
@@ -117,6 +121,6 @@ function Wyvern({p, t, flying}: {p: Palette; t: number; flying: boolean}) {
 }
 
 export function Canine({kind, p, t}: {kind: "dog" | "wolf"; p: Palette; t: number}) {
-  return kind === "wolf" ? <Wolf p={p} stride={Math.sin(t * 7)} /> :
+  return kind === "wolf" ? <Wolf p={p} blink={1} stride={Math.sin(t * 7)} /> :
     <g transform="scale(0.8)"><Dog p={p} t={t} phase={t * 7} gait={1} /></g>;
 }

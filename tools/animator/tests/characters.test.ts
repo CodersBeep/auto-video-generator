@@ -1,6 +1,8 @@
 import {createElement, type ReactElement} from "react";
 import {createRequire} from "node:module";
 import {Person} from "../src/rigs/Person";
+import {actorSeed, blinkAt} from "../src/engine/life";
+
 import {palette} from "../src/world/palette";
 import {test} from "node:test";
 import assert from "node:assert/strict";
@@ -198,4 +200,36 @@ test("horned, tusked and animal rigs render soft contours", () => {
     assert.match(svg, /paint-order="stroke fill"/, rig);
     assert.doesNotMatch(svg, /NaN|<filter/, rig);
   }
+});
+
+test("blinks last 120 ms on deterministic, actor-specific 3–6 second cycles", () => {
+  const schedule = (id: string) => Array.from({length: 1440}, (_, frame) => frame)
+    .filter(frame => blinkAt(id, frame / 48) < 0.5);
+  const ann = schedule("ann");
+  assert.deepEqual(ann, schedule("ann"));
+  const ben = new Set(schedule("ben"));
+  assert.ok(ann.length && ben.size);
+  assert.ok(ann.some(frame => !ben.has(frame)));
+  const period = 3 + 3 * actorSeed("ann");
+  const onset = period * (1 - actorSeed("blink:ann"));
+  assert.ok(period >= 3 && period <= 6);
+  assert.ok(blinkAt("ann", onset + 0.06) < 1e-9);
+  assert.equal(blinkAt("ann", onset + 0.121), 1);
+  assert.ok(blinkAt("ann", onset + period + 0.06) < 1e-9);
+});
+
+test("idle rig markup changes deterministically and glints add at most one SVG node", () => {
+  const look = Look.parse({rig: "woman", headwear: "crown", outfit: "robe", hair: "long"});
+  const s = scene({actors: [{id: "ann", at: "left"}]});
+  const state = at(s, 0).actors[0];
+  const render = (t: number) => renderToStaticMarkup(createElement(Person, {look, state, p: palette("aegean"), t}));
+  const still = render(0);
+  assert.notEqual(still, render(0.32));
+  assert.equal(still, render(0));
+  const period = 7 + actorSeed("glint:ann") * 7;
+  const glint = render(period * (1 - actorSeed("ann")) + 0.14);
+  assert.match(glint, /data-detail="jewellery-glint"/);
+  assert.doesNotMatch(still, /data-face="mouth"/);
+  const nodes = (svg: string) => (svg.match(/<[a-z][a-zA-Z]*\b/g) ?? []).length;
+  assert.equal(nodes(glint) - nodes(still), 1);
 });

@@ -19,7 +19,7 @@ export function wingColours(p: Palette): WingColours {
  * A person flying face-down with feather wings, ported from IcarusScene.flyer().
  * The body faces +x; the caller flips, tilts and scales it.
  */
-export function Flyer({look, state, p, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
+export function Flyer({look, state, p, t, blink = 1, sway = 0}: {look: LookSpec; state: ActorState; p: Palette; t: number; blink?: number; sway?: number}) {
   const skin = look.head === "monkey" ? monkeyFur(p) : look.head !== "human" && look.head !== "elephant" ? furOf(look.head, p) : p.skin[look.skin];
   const body = cloth(p, look.colour);
   const accent = cloth(p, look.accent);
@@ -28,7 +28,7 @@ export function Flyer({look, state, p, t}: {look: LookSpec; state: ActorState; p
   const c = wingColours(p);
   const wings = look.attachments.includes("wings");
   const scared = state.emotion === "shock" || state.emotion === "fear";
-  const face = {open: 1, raise: scared ? 4 : 0, brow: 0, curve: 0, talk: state.mouth};
+  const face = {open: blink, raise: scared ? 4 : 0, brow: 0, curve: 0, talk: state.mouth};
   const line = (colour: string, width: number, d: string) => (
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
       <path d={d} stroke={contour(colour)} strokeWidth={width + 1.4} />
@@ -54,13 +54,13 @@ export function Flyer({look, state, p, t}: {look: LookSpec; state: ActorState; p
       <path d="M21 -34 Q27 -34 27 -28 L30 -25 Q26 -25 25 -31Z" fill={light(skin)} />
       <ellipse cx={15} cy={-37} rx={13} ry={8} fill={hair} {...outline(hair, 1.3)} />
       <ellipse cx={6} cy={-32} rx={6} ry={7} fill={hair} {...outline(hair, 1.3)} />
-      {look.hair === "long" && <path d="M4 -38 C-10 -34 -20 -26 -26 -16 C-14 -22 -4 -26 6 -27 Z" fill={hair} {...outline(hair, 1.3)} />}
+      {look.hair === "long" && <path d={`M4 -38 C-10 -34 -20 ${-26 + sway * 0.2} -26 ${-16 + sway * 0.4} C-14 -22 -4 -26 6 -27 Z`} fill={hair} {...outline(hair, 1.3)} />}
       {look.beard && <path d="M13 -23 L28 -23 L21 -10 L12 -15 Z" fill={hair} {...outline(hair, 1.3)} />}
-      <ellipse cx={24} cy={-30} rx={1.6} ry={state.emotion === "shock" || state.emotion === "fear" ? 2.6 : 1.8}
+      <ellipse cx={24} cy={-30} rx={1.6} ry={Math.max(0.15, blink) * (scared ? 2.6 : 1.8)}
         fill={p.night} />
       <path d="M21 -33 Q23 -35 26 -34" stroke={p.night} strokeWidth={0.9} fill="none" />
-      <circle cx={23.6} cy={-30.5} r={0.5} fill={p.bone} />
-      {(scared || state.mouth > 0.16) && <ellipse cx={26} cy={-21} rx={1.8} ry={scared ? 2.6 : 0.8 + state.mouth} fill={p.night} />}
+      <circle cx={23.6} cy={-30.5} r={0.5 * blink} fill={p.bone} />
+      {state.mouth > 0.16 && <ellipse cx={26} cy={-21} rx={1.8} ry={scared ? 2.6 : 0.8 + state.mouth} fill={p.night} />}
       </> : <g transform="translate(17 -28)">
         {look.head === "elephant"
           ? <ElephantHead rx={12} ry={15} skin={skin} p={p} t={t} face={face} />

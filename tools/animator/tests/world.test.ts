@@ -1,5 +1,5 @@
 import {headlineStart} from "../src/engine/Episode";
-import {Scene} from "../src/spec/schema";
+import {Episode, Scene} from "../src/spec/schema";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -11,14 +11,17 @@ import {propPoint} from "../src/engine/layout";
 import {createRequire} from "node:module";
 import {createElement, type ReactElement} from "react";
 import {Sky} from "../src/world/kit";
-import {cameraAt} from "../src/engine/camera";
+import {AMBIENT, Ambient} from "../src/world/ambient";
+import {Recipe} from "../src/world/recipe";
+
+import {cameraAt, episodeShots, layerCamera, layerTransform} from "../src/engine/camera";
 import {evaluate} from "../src/engine/timeline";
 import {propEra, propShape} from "../src/world/props";
 import {recolour} from "../src/world/icon";
 import {palette} from "../src/world/palette";
 import {setting} from "../src/world/settings";
 import {HeadlineGraphic} from "../src/engine/Headline";
-import {SceneFrame} from "../src/engine/Scene";
+import {SceneFrame, sceneGround} from "../src/engine/Scene";
 import {savedEpisode, savedScene} from "./saved-episode";
 
 const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
@@ -243,4 +246,80 @@ test("the saved reveal headline begins on the reveal line and the opening title 
   assert.match(markup, /top:37%;left:7%/);
   assert.match(markup, /linear-gradient.*opacity:1.*color:#fff/);
   assert.match(markup, /font-size:84px;font-weight:900/);
+});
+
+test("camera moves put sky, hills, actors and the near frame at increasing depths", () => {
+  const cam = {cx: 840, cy: 460, zoom: 2};
+  const depths = [0, 0.25, 0.5, 1, 1.5];
+  const layers = depths.map(depth => layerCamera(cam, depth));
+  assert.deepEqual(layers.map(layer => layer.cx), [680, 720, 760, 840, 920]);
+  assert.deepEqual(layers.map(layer => layer.zoom), [1.25, 1.4375, 1.625, 2, 2.375]);
+  assert.deepEqual(layers[3], cam);
+  const forest = setting("forest").Draw;
+  const markup = renderToStaticMarkup(createElement(forest, {p: palette("aegean"), time: "day", t: 0, cam, children: null}));
+  for (const depth of [0, 0.2, 0.5, 1, 1.5]) assert.ok(markup.includes(layerTransform(cam, depth)));
+  assert.match(markup, /fo-h1/);
+  assert.match(markup, /feGaussianBlur/);
+});
+
+test("ambient particles suit the setting, time and recipe terrain", () => {
+  const cam = {cx: 640, cy: 360, zoom: 1};
+  const draw = (setting: string, time = "day", recipe?: ReturnType<typeof Recipe.parse>, weather?: string) =>
+    renderToStaticMarkup(createElement(Ambient, {setting, time, recipe, weather, t: 1, p: palette("aegean"), cam}));
+  const kinds = (markup: string) => Array.from(markup.matchAll(/data-ambient="([^"]+)"/g), match => match[1]);
+  assert.deepEqual(kinds(draw("forest")), ["motes", "birds", "leaves"]);
+  assert.deepEqual(kinds(draw("forest", "night")), ["motes", "fireflies", "leaves"]);
+  assert.deepEqual(kinds(draw("forest", "day", undefined, "wind")), ["motes", "birds"]);
+  assert.deepEqual(kinds(draw("mountains")), ["snow", "birds"]);
+  assert.deepEqual(kinds(draw("desert")), ["sand"]);
+  assert.deepEqual(kinds(draw("norse-hall", "night")), ["embers", "motes"]);
+  assert.deepEqual(kinds(draw("plain")), []);
+  assert.deepEqual(kinds(draw("forest", "night", Recipe.parse({structure: "hall", fire: "hearth"}))), ["motes", "embers"]);
+  assert.deepEqual(kinds(draw("plain", "day", Recipe.parse({structure: "land", terrain: "snow"}))), ["birds", "snow"]);
+});
+
+test("ambient SVG stays within 65 nodes, and a campfire adds three animated nodes", test => {
+  const p = palette("aegean");
+  const cam = {cx: 640, cy: 360, zoom: 1};
+  const count = (markup: string) => (markup.match(/<[a-z][a-zA-Z]*\b/g) ?? []).length;
+  let peak = 0;
+  for (const setting of Object.keys(AMBIENT)) {
+    for (const time of ["day", "dusk", "night"]) {
+      for (const t of [0, 4, 16, 24]) {
+        const markup = renderToStaticMarkup(createElement(Ambient, {setting, time, t, cam, p}));
+        peak = Math.max(peak, count(markup));
+      }
+    }
+  }
+  const recipe = Recipe.parse({structure: "temple", fire: "hearth", terrain: "snow", features: ["trees"]});
+  const denseRecipe = renderToStaticMarkup(createElement(Ambient,
+    {setting: "plain", recipe, time: "dusk", t: 4, cam, p}));
+  peak = Math.max(peak, count(denseRecipe));
+  test.diagnostic(`Peak sampled ambient layer count: ${peak}`);
+  assert.ok(peak <= 65, `ambient layers emitted ${peak} nodes`);
+  const fire = propShape("campfire").Draw;
+  const render = (t: number) => renderToStaticMarkup(createElement(fire, {t, p, era: "ancient", open: () => 0}));
+  const before = render(0);
+  const after = render(0.3);
+  assert.equal(count(before), 17);
+  const light = (svg: string) => svg.match(/<ellipse data-detail="firelight"[^>]*>/)?.[0];
+  assert.ok(light(before));
+  assert.notEqual(light(before), light(after));
+  assert.equal((after.match(/data-detail="fire-smoke"/g) ?? []).length, 2);
+  assert.equal(before, render(0));
+});
+
+
+test("static SVG matches on both sides of a held-shot continue boundary", () => {
+  const held = {duration: 4, sequence: {id: "woods", purpose: "hold", cast: ["ann"]}, setting: {id: "forest", time: "night"}, actors: [{id: "ann", at: "center"}]};
+  const ep = Episode.parse({cast: {ann: {rig: "woman", hair: "long", headwear: "crown"}}, scenes: [
+    {id: "first", ...held}, {id: "next", ...held, transition_in: "continue"},
+  ]});
+  const contexts = episodeShots(ep, sceneGround);
+  const render = (index: number, frame: number) => renderToStaticMarkup(createElement(SceneFrame,
+    {episode: ep, scene: ep.scenes[index], context: contexts[index], fps: ep.fps, frame}));
+  const boundary = render(0, 4 * ep.fps);
+  assert.equal(render(1, 0), boundary);
+  assert.notEqual(render(1, 1), boundary);
+  assert.equal(render(1, 0), boundary);
 });

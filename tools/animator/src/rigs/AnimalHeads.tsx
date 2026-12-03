@@ -68,7 +68,7 @@ export function ProfileFace({rx, eye, mouth, face, ink}: {
 export function AnimalHead({kind, rx, ry, p, face}: {kind: string; rx: number; ry: number; p: Palette; face: FaceState | ProfileExpression}) {
   // Flyers still supply the original face input.
   const profile = "blink" in face ? face : {
-    blink: 1, eye: face.open, arc: 0, ring: 0, brow: face.brow * 0.01, raise: face.raise / rx,
+    blink: face.open, eye: 1, arc: 0, ring: 0, brow: face.brow * 0.01, raise: face.raise / rx,
     browOpacity: Math.min(1, Math.abs(face.brow) / 20), curve: face.curve, open: face.talk, mouthOpacity: face.talk,
   };
   const fur = furOf(kind, p);

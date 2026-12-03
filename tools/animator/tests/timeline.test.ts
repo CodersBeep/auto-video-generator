@@ -9,6 +9,8 @@ import {handWorld, POSES} from "../src/rigs/body";
 import {propPoint} from "../src/engine/layout";
 import {cameraAt, episodeShots} from "../src/engine/camera";
 import {pathPoint} from "../src/engine/paths";
+import {blinkAt, breathAt} from "../src/engine/life";
+
 import {savedEpisode, savedScene} from "./saved-episode";
 
 const scene = (extra: object) => Scene.parse({id: "s", duration: 6, setting: {id: "sea"}, ...extra});
@@ -734,4 +736,55 @@ test("chapter captions colour complete character names gold, including possessiv
   const names = captionNameWords(words, ["King Midas", "Thor"]);
   assert.deepEqual(words.map((_, i) => captionWordColour(names.has(i))),
     ["#ffd166", "#ffd166", "white", "#ffd166", "white", "white", "white", "white", "white"]);
+});
+
+test("idle poses and rendered life stay in phase across a continue boundary", () => {
+  const first = scene({duration: 4, actors: [{id: "ann", at: "left", pose: "sit"}]});
+  const second = scene({transition_in: "continue", actors: [{id: "ann", at: "left", pose: "sit"}]});
+  const uninterrupted = {...first, duration: 10};
+  const carry = carryAtEnd(first, 610);
+  for (const local of [0, 1 / 24, 0.19, 0.5]) {
+    const continued = evaluate(second, 610, local, {carry, sequenceTime: first.duration}).actors[0];
+    const expected = evaluate(uninterrupted, 610, first.duration + local).actors[0];
+    assert.deepEqual(continued.pose, expected.pose);
+    const time = first.duration + local;
+    assert.equal(blinkAt(continued.id, time), blinkAt(expected.id, time));
+    assert.equal(breathAt(continued.id, time), breathAt(expected.id, time));
+  }
+});
+
+test("loose cloth trails, rebounds and settles after motion across a continue", () => {
+  const first = scene({duration: 2, actors: [{id: "ann", at: "left"}],
+    timeline: [{do: "move", who: "ann", t: 1, duration: 1, ease: "linear", to: {x: 0.7, y: 610 / 720}}]});
+  const second = scene({transition_in: "continue", actors: [{id: "ann", at: "left"}]});
+  const carry = carryAtEnd(first, 610);
+  const frame = (t: number) => evaluate(second, 610, t, {carry, sequenceTime: 2}).actors[0];
+  assert.ok(frame(0).looseLag! < -5);
+  assert.ok(frame(1 / 24).looseLag! < -1);
+  assert.ok(frame(0.21).looseLag! > 1);
+  assert.ok(Math.abs(frame(0.5).looseLag!) < 0.5);
+});
+
+test("only a speaker opens a hand during a line, and authored strikes keep control", () => {
+  const actors = [{id: "ann", at: "left"}, {id: "ben", at: "right"}];
+  const line = {t: 1, duration: 2, do: "talk-to", who: "ann", target: "ben"};
+  const s = scene({actors, timeline: [line]});
+  for (const t of [0.9, 1, 1.5, 2.1, 3, 3.1]) {
+    const [speaker, listener] = evaluate(s, 610, t).actors;
+    assert.equal(!!speaker.gesture, t > 1 && t < 3);
+    assert.equal(speaker.mouth > 0, t > 1 && t < 3);
+    assert.equal(listener.gesture, undefined);
+    assert.equal(listener.mouth, 0);
+  }
+  const narration = scene({actors, speaker: "ann", speaker_from: 1,
+    captions: [{start: 1, end: 2.5, lines: ["Test line"]}]});
+  for (const t of [0.5, 1.3, 3]) {
+    const [speaker, listener] = evaluate(narration, 610, t).actors;
+    assert.equal(!!speaker.gesture, t === 1.3);
+    assert.equal(listener.gesture, undefined);
+  }
+  const withStrike = scene({actors, timeline: [line, {t: 1.3, duration: 1, do: "strike", who: "ann", target: "ben"}]});
+  const striker = evaluate(withStrike, 610, 1.7).actors[0];
+  assert.equal(striker.gesture, undefined);
+  assert.ok(striker.mouth > 0);
 });

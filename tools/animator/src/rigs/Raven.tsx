@@ -1,5 +1,6 @@
 import React from "react";
 import {light, outline, shade as contour} from "./finish";
+import {blinkAt, breathAt} from "../engine/life";
 import type {ActorState} from "../engine/timeline";
 import {mix, type Palette} from "../world/palette";
 
@@ -14,6 +15,8 @@ export function ravenGrip(actor: ActorState) {
 
 export function Raven({state, p, t}: {state: ActorState; p: Palette; t: number}) {
   const flying = state.mode === "fly";
+  const blink = blinkAt(state.id, t) * (1 - state.eyesClosed);
+  const breath = breathAt(state.id, t);
   const pitch = state.tilt * state.facing;
   const flap = Math.sin(t * 16);
   // A forward pitch folds the wings into a dive. A shallow nose-up pitch reads as a glide.
@@ -31,7 +34,7 @@ export function Raven({state, p, t}: {state: ActorState; p: Palette; t: number})
 
   return <g transform={`translate(${state.x} ${state.y}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale})`}>
     {!flying && <ellipse cx={-9} cy={1} rx={50} ry={6} fill={p.shadow} opacity={0.28} />}
-    <g transform={`translate(0 ${flying ? 0 : -39})`}>
+    <g transform={`translate(0 ${flying ? 0 : -39 + 0.95 * breath})`}>
       {flying && <g transform={`rotate(${-20 - stroke * 32 + dive * 14}) scale(0.86 ${0.82 - dive * 0.56})`}>
         {feathers(back)}
       </g>}
@@ -43,7 +46,7 @@ export function Raven({state, p, t}: {state: ActorState; p: Palette; t: number})
       </> : swan ? <>
         <path d="M38 7 Q73 -5 58 -40 Q45 -75 70 -77 Q85 -76 89 -66 L77 -57 Q60 -73 68 -48 Q91 0 49 14 Z" fill={ink} {...outline(ink)} />
         <path d="M85 -71 104 -63 85 -60 Z" fill={p.honey} />
-        <circle cx={82} cy={-70} r={2.5} fill={p.night} />
+        <ellipse cx={82} cy={-70} rx={2.5} ry={Math.max(0.2, 2.5 * blink)} fill={p.night} />
       </> : <>
         <path d="M57 -23 Q76 -26 90 -12 Q82 -4 58 -7 Z" fill={mix(ink, p.stone, 0.27)} />
         <path d="M60 -14 L86 -12" stroke={ink} strokeWidth={2} />
@@ -57,8 +60,8 @@ export function Raven({state, p, t}: {state: ActorState; p: Palette; t: number})
             <path d="M2 -3 Q-37 -33 -119 -49 M-17 4 Q-72 -21 -127 -30" fill="none" stroke={back} strokeWidth={3} />
           </g>
         : <path d="M24 -9 Q5 -23 -22 -12 L-77 15 Q-23 23 10 9 Z" fill={wing} {...outline(wing)} />}
-      {!swan && <circle cx={53} cy={-20} r={3.5} fill={p.bone} />}
-      {!swan && <circle cx={54} cy={-20} r={1.8} fill={p.night} />}
+      {!swan && <ellipse cx={53} cy={-20} rx={3.5} ry={Math.max(0.25, 3.5 * blink)} fill={p.bone} />}
+      {!swan && <ellipse cx={54} cy={-20} rx={1.8} ry={Math.max(0.15, 1.8 * blink)} fill={p.night} />}
     </g>
   </g>;
 }

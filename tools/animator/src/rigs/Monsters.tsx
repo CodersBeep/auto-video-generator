@@ -1,5 +1,6 @@
 import React from "react";
 import {light, outline, shade as contour} from "./finish";
+import {blinkAt, breathAt} from "../engine/life";
 import type {ActorState} from "../engine/timeline";
 import {mix, type Palette} from "../world/palette";
 import {joints, type Point} from "./body";
@@ -7,15 +8,18 @@ import {joints, type Point} from "./body";
 export type MonsterRig = "cyclops" | "stone-golem" | "giant-spider" | "griffin";
 
 export function Monster({rig, state, p, t}: {rig: MonsterRig; state: ActorState; p: Palette; t: number}) {
+  const blink = blinkAt(state.id, t) * (1 - state.eyesClosed);
+  const breath = breathAt(state.id, t);
+  const stretch = state.mode === "stand" ? 1 + 0.005 * breath : 1;
   const stride = Math.sin(state.gaitPhase) * state.gaitAmount;
-  return <g transform={`translate(${state.x} ${state.y}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale})`}>
-    {rig === "giant-spider" ? <Spider p={p} stride={stride} />
-      : rig === "griffin" ? <Griffin p={p} t={t} flying={state.mode === "fly"} stride={stride} />
-      : <Biped p={p} state={state} stone={rig === "stone-golem"} />}
+  return <g transform={`translate(${state.x} ${state.y}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale * stretch})`}>
+    {rig === "giant-spider" ? <Spider p={p} stride={stride} blink={blink} />
+      : rig === "griffin" ? <Griffin p={p} blink={blink} t={t} flying={state.mode === "fly"} stride={stride} />
+      : <Biped p={p} blink={blink} state={state} stone={rig === "stone-golem"} />}
   </g>;
 }
 
-function Biped({p, state, stone}: {p: Palette; state: ActorState; stone: boolean}) {
+function Biped({p, state, stone, blink}: {p: Palette; state: ActorState; stone: boolean; blink: number}) {
   const j = joints(state.body, state.pose);
   const body = stone ? mix(p.stone, p.deep, 0.4) : p.skin.tan;
   const shade = mix(body, p.night, 0.35);
@@ -47,15 +51,15 @@ function Biped({p, state, stone}: {p: Palette; state: ActorState; stone: boolean
       {stone ? <>
         <path d="M-26 -22 L-14 -36 22 -30 31 -12 23 25 -16 27 -29 8 Z" fill={body} stroke={shade} strokeWidth={4} />
         <path d="M-25 -23 L-14 -36 22 -30 30 -13 13 -18 Z" fill={edge} />
-        <path d="M-12 -6 h9 M9 -5 h9" stroke={p.honey} strokeWidth={4} strokeLinecap="round" />
+        <path d="M-12 -6 h9 M9 -5 h9" stroke={p.honey} strokeWidth={1 + 3 * blink} strokeLinecap="round" />
         <path d="M2 0 l-4 13 8 4" stroke={shade} strokeWidth={3} fill="none" />
       </> : <>
         <ellipse cy={-2} rx={35} ry={43} fill={body} {...outline(body)} />
         <path d="M-35 -13 Q-42 -47 -3 -50 Q25 -52 35 -27 Q16 -36 -5 -25 L-23 -13 Z" fill={shade} />
         <path d="M-26 -15 Q-10 -33 20 -28 Q1 -34 -20 -23Z" fill={light(body)} />
         <path d="M-27 9 q8 9 18 9 m-15 -4 q5 8 15 10" fill="none" stroke={contour(body)} strokeWidth={2.4} strokeLinecap="round" />
-        <ellipse cx={8} cy={-9} rx={17} ry={8 - state.eyesClosed * 7} fill={p.bone} />
-        <circle cx={11} cy={-9} r={5} fill={p.night} opacity={1 - state.eyesClosed} />
+        <ellipse cx={8} cy={-9} rx={17} ry={1 + 7 * blink} fill={p.bone} />
+        <circle cx={11} cy={-9} r={5} fill={p.night} opacity={blink} />
         <path d="M-9 -20 Q3 -25 24 -19" stroke={shade} strokeWidth={5} fill="none" />
         <path d="M20 0 l9 11 -11 3 M4 24 Q15 18 25 23" stroke={shade} strokeWidth={4} fill="none" />
       </>}
@@ -63,7 +67,7 @@ function Biped({p, state, stone}: {p: Palette; state: ActorState; stone: boolean
   </>;
 }
 
-function Spider({p, stride}: {p: Palette; stride: number}) {
+function Spider({p, stride, blink}: {p: Palette; stride: number; blink: number}) {
   const shell = mix(p.cloth.purple, p.night, 0.48);
   const shin = mix(shell, p.stone, 0.19);
   return <>
@@ -80,11 +84,11 @@ function Spider({p, stride}: {p: Palette; stride: number}) {
     <path d="M-68 -72 Q-47 -101 -12 -92" stroke={shin} strokeWidth={6} opacity={0.73} fill="none" />
     <ellipse cx={28} cy={-52} rx={35} ry={27} fill={mix(shell, p.night, 0.37)} />
     <path d="M47 -39 q20 14 4 25 M57 -43 q17 8 9 17" stroke={p.stone} strokeWidth={4} fill="none" />
-    {[33, 43, 53].map((x, i) => <circle key={x} cx={x} cy={-50 - (i % 2) * 7} r={i === 1 ? 4 : 3} fill={p.honey} />)}
+    {[33, 43, 53].map((x, i) => <ellipse key={x} cx={x} cy={-50 - (i % 2) * 7} rx={i === 1 ? 4 : 3} ry={0.3 + (i === 1 ? 3.7 : 2.7) * blink} fill={p.honey} />)}
   </>;
 }
 
-function Griffin({p, t, flying, stride}: {p: Palette; t: number; flying: boolean; stride: number}) {
+function Griffin({p, t, flying, stride, blink}: {p: Palette; t: number; flying: boolean; stride: number; blink: number}) {
   const fur = mix(p.honey, p.clay, 0.34);
   const feather = mix(p.stone, p.bone, 0.62);
   const flank = mix(fur, p.shadow, 0.43);
@@ -106,7 +110,7 @@ function Griffin({p, t, flying, stride}: {p: Palette; t: number; flying: boolean
     <path d="M32 -20 Q38 -56 55 -72 L58 -97 71 -77 83 -95 91 -72 Q109 -77 119 -56
       L107 -42 92 -39 81 -10 69 7 58 -2 49 11 Z" fill={feather} />
     <path d="M110 -61 Q142 -64 144 -47 Q143 -35 131 -33 L133 -45 108 -43 Z" fill={p.honey} />
-    <circle cx={105} cy={-60} r={4} fill={p.night} />
+    <ellipse cx={105} cy={-60} rx={4} ry={Math.max(0.3, 4 * blink)} fill={p.night} />
     <g transform={`rotate(${flying ? 5 + flap * 49 : 28}) scale(${flying ? 1 : 0.64} ${flying ? 1 : 0.42})`}>
       {wing(feather)}
     </g>

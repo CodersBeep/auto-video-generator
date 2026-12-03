@@ -1,5 +1,6 @@
 import React from "react";
 import type {PropShape} from "./props";
+import {flicker} from "./lighting";
 import {type Palette, mix} from "./palette";
 
 /**
@@ -22,15 +23,30 @@ const prop = (height: number, description: string, Draw: Draw, extra: Partial<Pr
   ({height, description, parts: {}, eras: ALL, Draw, ...extra});
 
 /** A flame that flickers; used by lamps, torches, candles and the campfire. */
-export function Flame({x, y, size, t, p}: {x: number; y: number; size: number; t: number; p: Palette}) {
-  const f = Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.06;
+export function Flame({x, y, size, t, p, glow = true}: {
+  x: number; y: number; size: number; t: number; p: Palette; glow?: boolean;
+}) {
+  const f = flicker(t, x * 0.1 + y * 0.07);
+  const lean = 4 * Math.sin(t * 6.3 + x);
   return (
-    <g transform={`translate(${x} ${y}) scale(${size * (1 + f)} ${size * (1 - f)})`}>
-      <path fill={p.cloth.orange} d="M0 0 C-14 -6 -12 -26 0 -44 C12 -26 14 -6 0 0 Z" />
-      <path fill={p.honey} d="M0 -2 C-8 -6 -7 -18 0 -30 C7 -18 8 -6 0 -2 Z" />
-      <path fill={p.bone} d="M0 -4 C-4 -6 -3 -12 0 -18 C3 -12 4 -6 0 -4 Z" />
+    <g transform={`translate(${x} ${y}) scale(${size})`}>
+      {glow && <ellipse data-detail="firelight" cy={-17} rx={47 * f} ry={37 * f} fill={p.honey} opacity={0.12 * f} />}
+      <path fill={p.cloth.orange} d={`M0 0 C-14 -6 -12 -26 ${lean} ${-48 * f} C12 -26 14 -6 0 0 Z`} />
+      <path fill={p.honey} d={`M0 -2 C-8 -6 -7 -18 ${lean * 0.65} ${-33 * f} C7 -18 8 -6 0 -2 Z`} />
+      <path fill={p.bone} d={`M0 -4 C-4 -6 -3 -12 0 ${-20 * f} C3 -12 4 -6 0 -4 Z`} />
     </g>
   );
+}
+
+function CampfireSmoke({t, colour}: {t: number; colour: string}) {
+  return <>{[0, 1].map(i => {
+    const life = (t / 2.8 + 0.5 * i) % 1;
+    const x = 22 * life * Math.sin(t * 1.8 + i) + 24 * life * life;
+    const y = -59 - 135 * life;
+    return <path key={i} data-detail="fire-smoke"
+      d={`M${x - 9} ${y} q-9 -10 7 -15 t3 -16`} fill="none" stroke={colour}
+      strokeLinecap="round" strokeWidth={3 + 6 * life} opacity={0.17 * Math.sin(Math.PI * life)} />;
+  })}</>;
 }
 
 export const LIBRARY: Record<string, PropShape> = {
@@ -122,8 +138,9 @@ export const LIBRARY: Record<string, PropShape> = {
   </g>, {parts: {flame: {x: 0, y: -42}}}),
   campfire: prop(70, "campfire with logs and flames", ({p, t}) => <g>
     <path d="M-40 0 L30 -14 M-30 -14 L40 0" stroke={wood(p)} strokeWidth={12} strokeLinecap="round" />
-    <Flame x={-12} y={-6} size={1.2} t={t} p={p} />
-    <Flame x={14} y={-4} size={0.9} t={t + 0.7} p={p} />
+    <CampfireSmoke t={t} colour={p.mist} />
+    <Flame glow={false} x={-12} y={-6} size={1.2} t={t} p={p} />
+    <Flame glow={false} x={14} y={-4} size={0.9} t={t + 0.7} p={p} />
     <Flame x={0} y={-8} size={1.5} t={t + 1.3} p={p} />
   </g>, {parts: {flame: {x: 0, y: -60}}}),
 
