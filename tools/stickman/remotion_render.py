@@ -56,12 +56,13 @@ def tts_python(binary):
     return parts[1] if Path(parts[0]).name == "env" and len(parts) > 1 else parts[0]
 
 
-def speak(binary, text, voice):
+def speak(binary, text, voice, ffmpeg="ffmpeg", reveal_word=None):
     """Narrate with word timings: [[start, end, word]], or None when the edge-tts library cannot be run."""
     timings = voice.with_suffix(".words.json")
     try:
-        subprocess.run([tts_python(binary), str(SPEAK), VOICE, RATE, text, str(voice), str(timings)], check=True,
-                       capture_output=True, timeout=180)
+        pacing = [ffmpeg, reveal_word] if reveal_word else [ffmpeg]
+        subprocess.run([tts_python(binary), str(SPEAK), VOICE, RATE, text, str(voice), str(timings), *pacing],
+                       check=True, capture_output=True, timeout=180)
         words = json.loads(timings.read_text(encoding="utf-8"))
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         print(f"Word timings unavailable ({type(error).__name__}); narrating without them", flush=True)
@@ -359,6 +360,33 @@ def mux_args(ffmpeg, picture, mixed, normalization, output):
             "-movflags", "+faststart", str(output)]
 
 
+def loudness_levels(ffmpeg, audio, target):
+    analysis = subprocess.run([ffmpeg, "-nostats", "-i", str(audio), "-vn", "-af",
+                               target + ":print_format=json", "-f", "null", "-"],
+                              capture_output=True, text=True, check=True)
+    levels, _ = json.JSONDecoder().raw_decode(analysis.stderr[analysis.stderr.rindex("{"):])
+    return levels
+
+
+def normalize_and_mux(ffmpeg, picture, mixed, rendered):
+    target = sound.LOUDNESS_TARGET
+    levels = loudness_levels(ffmpeg, mixed, target)
+    measured = {"I": "input_i", "TP": "input_tp", "LRA": "input_lra", "thresh": "input_thresh"}
+    # Encoding can create new intersample peaks. Check the delivered AAC and compensate for its overshoot.
+    ceiling = -1.0
+    for _ in range(4):
+        normalization = target.replace("TP=-1:", f"TP={ceiling:.2f}:")
+        if all(math.isfinite(float(levels[key])) for key in (*measured.values(), "target_offset")):
+            normalization += "".join(f":measured_{name}={levels[key]}" for name, key in measured.items())
+            normalization += f":offset={levels['target_offset']}:linear=true"
+        subprocess.run(mux_args(ffmpeg, picture, mixed, normalization, rendered), check=True)
+        peak = float(loudness_levels(ffmpeg, rendered, target)["input_tp"])
+        if peak <= -1:
+            return
+        ceiling = max(-9, ceiling - (peak + 1) - .15)
+    raise ValueError(f"Final AAC true peak is {peak:.2f} dBTP after normalization")
+
+
 def render_episode(source, work, output, args):
     from preview import caption_timeline  # imported here: preview imports this module lazily
 
@@ -373,11 +401,19 @@ def render_episode(source, work, output, args):
         raise ValueError("The animator cannot draw this episode:\n  " + "\n  ".join(found))
     scenes = episode["scenes"]
 
-    def narrate(text, voice):
+    def narrate(text, voice, scene=None):
         text = text.strip()
         if not text:
             return None
-        words = speak(args.edge_tts, text, voice)
+        reveal_word = None
+        if scene and (sound.reveal(scene) or scene.get("id") in headlines):
+            reveal_word = (scene.get("key") or {}).get("word") or next(
+                (word for word in text.split() if re.search(r"\b(?:reveal|appear|transform|admit|unmask)\w*", word, re.I)),
+                text.split()[0])
+        if reveal_word or args.ffmpeg != "ffmpeg":
+            words = speak(args.edge_tts, text, voice, args.ffmpeg, reveal_word)
+        else:
+            words = speak(args.edge_tts, text, voice)
         if words is None:
             subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
             subprocess.run([args.edge_tts, "--voice", VOICE, f"--rate={RATE}",
@@ -397,8 +433,9 @@ def render_episode(source, work, output, args):
     cta = (packaging.story_cta(episode.get("title"))
            if episode.get("format") == "story" and end.get("id") == "end"
            and (end.get("card") or {}).get("calm") and end.get("narration", "").strip() else None)
+    headlines = {scenes[i]["id"] for i in sound.headline_turns(scenes)} if episode.get("format") == "story" else set()
     with ThreadPoolExecutor(max_workers=3) as pool:
-        jobs = [pool.submit(narrate, scene.get("narration", ""), work / f"voice-{index}.mp3")
+        jobs = [pool.submit(narrate, scene.get("narration", ""), work / f"voice-{index}.mp3", scene)
                 for index, scene in enumerate(scenes)]
         cta_job = pool.submit(narrate, cta, work / "voice-cta.mp3") if cta else None
         narrated = [job.result() for job in jobs]
@@ -426,6 +463,8 @@ def render_episode(source, work, output, args):
                             "[question][1:a]concat=n=2:v=0:a=1[out]",
                             "-map", "[out]", "-c:a", "pcm_s16le", str(combined)], check=True)
             voices[index] = combined
+            if words and cta_words:
+                end["words"] = words + [[a + offset, b + offset, word] for a, b, word in cta_words]
             end["card"]["subscribe_at"] = offset + cta_length
             end["duration"] = max(packaging.END_LENGTH, end["card"]["subscribe_at"] + packaging.CTA_HOLD)
             end["captions"] = []
@@ -484,32 +523,51 @@ def render_episode(source, work, output, args):
     library = sound.render(args.ffmpeg, work) if sound.enabled() else None
     segments, elapsed = [], 0.0
     music_moods, piece_start = sound.moods(scenes), 0.0
-    for index, (scene, voice) in enumerate(zip(scenes, voices)):
-        start = round(elapsed * fps)
+    ambiences = sound.ambience_sequence(scenes)
+    starts = [0]
+    for scene in scenes:
         elapsed += scene["duration"]
-        length = (round(elapsed * fps) - start) / fps
+        starts.append(round(elapsed * fps))
+    lengths = [(b - a) / fps for a, b in zip(starts, starts[1:])]
+    music_beats = [(starts[i] / fps + t, reveal) for i, scene in enumerate(scenes)
+                   for t, reveal in sound.climaxes(scene, scene.get("id") in headlines) if 0 <= t < lengths[i]]
+    speech = []
+    for i, (scene, voice) in enumerate(zip(scenes, voices)):
+        if voice:
+            clock = starts[i] / fps
+            words = scene.get("words")
+            windows = [(a, b) for a, b, _ in words] if words else sound.detect_speech(args.ffmpeg, voice, lengths[i])
+            speech.extend((clock + a, clock + b) for a, b in windows)
+    speech = sound.merge_speech(speech)
+    for index, (scene, voice) in enumerate(zip(scenes, voices)):
+        start, length = starts[index] / fps, lengths[index]
         segment = work / f"audio-{index}.wav"
-        # Music in the scene's mood, played on the episode clock so it flows across cuts, with the place's ambience.
-        # A new mood starts its piece from the top; so does the end card, landing on the piece's opening chord.
         if index and (music_moods[index] != music_moods[index - 1] or scene.get("card")):
-            piece_start = start / fps
-        bed, music_mood = sound.bed(args.ffmpeg, work, index, len(scenes), start / fps, length, scene,
-                                    music_moods[index], start / fps - piece_start)
+            piece_start = start
+        previous = ambiences[index - 1] if index else ()
+        following = ambiences[index + 1] if index + 1 < len(scenes) else ()
+        fade_in = min(.4, length / 2, lengths[index - 1] / 2) if index else min(.4, length / 2)
+        fade_out = (min(.4, length / 2, lengths[index + 1] / 2)
+                    if index + 1 < len(scenes) else min(.4, length / 2))
+        bed, music_mood = sound.bed(
+            args.ffmpeg, work, index, len(scenes), start, length, scene, music_moods[index], start - piece_start,
+            speech=[(a - start, b - start) for a, b in speech if a - sound.DUCK_RAMP < start + length and b + sound.DUCK_RAMP > start],
+            beats=[(t - start, reveal) for t, reveal in music_beats if t - sound.SWELL_LEAD < start + length and t + sound.SWELL_TAIL > start],
+            surroundings=(previous, ambiences[index], following), fade_in=fade_in, fade_out=fade_out)
         cues = sound.cues(scene) if library else []
         if voice:
             inputs = ["-i", str(voice), "-i", str(bed)]
             extra, graph, sfx = sound.mix_inputs(cues, library, 2)
-            mixing = ("[0:a]aresample=48000,apad[voice];[voice]asplit[v][key];"
-                      "[1:a][key]sidechaincompress=threshold=0.018:ratio=5:attack=20:release=280[ducked];"
-                      + (f"{graph};[v][ducked]{sfx}amix=inputs=3:normalize=0[out]" if sfx else
-                         "[v][ducked]amix=inputs=2:normalize=0[out]"))
+            mixing = ("[0:a]aresample=48000,apad[v];"
+                      + (f"{graph};[v][1:a]{sfx}amix=inputs=3:normalize=0[out]" if sfx else
+                         "[v][1:a]amix=inputs=2:normalize=0[out]"))
         else:
             inputs = ["-i", str(bed)]
             extra, graph, sfx = sound.mix_inputs(cues, library, 1)
             mixing = f"{graph};[0:a]{sfx}amix=inputs=2:normalize=0[out]" if sfx else "[0:a]anull[out]"
         inputs += extra
         subprocess.run([args.ffmpeg, "-v", "error", "-y", *inputs, "-filter_complex", mixing, "-map", "[out]",
-                        "-t", f"{length:.6f}", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(segment)],
+                        "-t", f"{length:.6f}", "-ar", "48000", "-ac", "2", "-c:a", "pcm_f32le", str(segment)],
                        check=True)
         segments.append(segment)
         print(f"Mixed audio for scene {scene['id']}: {length:.2f}s, {music_mood} music"
@@ -521,15 +579,8 @@ def render_episode(source, work, output, args):
     subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "concat", "-i", str(manifest), "-c", "copy", str(mixed)],
                    check=True)
 
-    target = "loudnorm=I=-14:TP=-1.7:LRA=7"
-    analysis = subprocess.run([args.ffmpeg, "-nostats", "-i", str(mixed), "-af", target + ":print_format=json",
-                               "-f", "null", "-"], capture_output=True, text=True, check=True)
-    levels, _ = json.JSONDecoder().raw_decode(analysis.stderr[analysis.stderr.rindex("{"):])
-    normalization = (f"{target}:measured_I={levels['input_i']}:measured_TP={levels['input_tp']}"
-                     f":measured_LRA={levels['input_lra']}:measured_thresh={levels['input_thresh']}"
-                     f":offset={levels['target_offset']}:linear=true")
     rendered = work / "preview.mp4"
-    subprocess.run(mux_args(args.ffmpeg, picture, mixed, normalization, rendered), check=True)
+    normalize_and_mux(args.ffmpeg, picture, mixed, rendered)
     rendered.replace(output)
 
 

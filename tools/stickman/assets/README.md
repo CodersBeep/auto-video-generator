@@ -15,6 +15,17 @@ to -16 LUFS, with 1.5 s fades at both ends so loops do not click.
 | thunder (6.9-9.9 s, low-passed) | Thunder and rain on a v.ogg | Public domain | https://commons.wikimedia.org/wiki/File:Thunder_and_rain_on_a_v.ogg |
 | chew (1.85-3.05 s) | Chewing gum mouth close.ogg | Public domain | https://commons.wikimedia.org/wiki/File:Chewing_gum_mouth_close.ogg |
 
+Additional sound names expected under `sounds/` are `whoosh`, `boom`, `shimmer`, `wingbeats`,
+`hooves`, `wheels`, `crowd`, `crackle`, `water`, `rain`, `wind`, `conch`, `bell`, `horn`,
+`clang`, `creak`, `chime`, `swell`, `splash`, `roar`, `growl`, and `clink`. WAV, Ogg,
+MP3, and FLAC are supported, with optional numbered variants such as `wingbeats-1.ogg`.
+Every name has a synthesized fallback.
+
+For continuous ambience, use a loop of at least two seconds. Dedicated beds can be named
+`amb-fire`, `amb-wind`, `amb-sea`, `amb-stream`, `amb-crickets`, `amb-birds`, `amb-crowd`,
+or `amb-rain`. The mixer can also use sufficiently long `crackle`, `water`, `wind`, `crowd`,
+and `rain` recordings as beds.
+
 ## Music
 
 | Mood | Recording | Licence | Where |
