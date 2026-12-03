@@ -451,6 +451,19 @@ class QuotedRepairTests(unittest.TestCase):
         self.assertEqual(fixed, result)
         self.assertEqual((2,), repair.call_args.args[3].beats)
 
+class ExciseTests(unittest.TestCase):
+    def test_an_invented_clause_is_cut_and_a_wholly_invented_line_is_not(self):
+        import ai_episode
+        draft = [("w", "Ganesha walks three times around his parents, then bows low before them."),
+                 ("w", "Odin hangs on the tree for nine nights and then laughs aloud.")]
+        cut = ai_episode.excise_quoted("'then bows low before them' adds an action", draft)
+        self.assertEqual("Ganesha walks three times around his parents.", cut[0][1])
+        self.assertEqual(draft[1], cut[1])
+        self.assertIsNone(ai_episode.excise_quoted(
+            "'Ganesha walks three times around his parents, then bows low before them' is invented", draft))
+        self.assertEqual("Odin hangs on the tree for nine nights.",
+                         ai_episode.excise_quoted("'and then laughs aloud' is invented", draft)[1][1])
+
 
 if __name__ == "__main__":
     unittest.main()

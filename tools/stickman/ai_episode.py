@@ -970,6 +970,26 @@ def quoted_beats(reason, draft):
     return sorted(found)
 
 
+def excise_quoted(reason, draft):
+    """Cut an editor-quoted phrase (an invented clause) out of the line holding it, when the line still stands
+    without it. Returns the new draft, or None when no quoted phrase could be cut cleanly."""
+    changed, draft = False, list(draft)
+    for quote in re.findall(r"[\'\"\u2018\u201c]([^\'\"\u2019\u201d]{8,})[\'\"\u2019\u201d]", str(reason)):
+        pattern = re.compile(r"[,;]?\s*(?:and\s+|then\s+|, then\s+)?" + re.escape(quote.strip(" .,;")), re.I)
+        for number, (shot, line) in enumerate(draft):
+            if not pattern.search(line):
+                continue
+            kept = pattern.sub("", line, count=1).strip()
+            kept = re.sub(r"\s+([,.;!?])", r"\1", re.sub(r"[,;\s]+(and|then)?\s*([.!?])?$", r"\2", kept)).strip()
+            if kept and kept[-1] not in ".!?":
+                kept += "."
+            if len(kept.split()) >= 4:
+                draft[number] = (shot, kept[0].upper() + kept[1:])
+                changed = True
+            break
+    return draft if changed else None
+
+
 def canon_rejection(rejection):
     """A canon objection, whether the editor tagged it or only said so in its reason."""
     return rejection.issue in CANON_ISSUES or rejection.issue is None and bool(
@@ -1402,8 +1422,16 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         return
                     if named_chapters and (hard_rejection or isinstance(error, ReviewRejected)):
                         rejection = hard_rejection or error
-                        if blocking_rejection(rejection) or not getattr(rejection, "draft", None):
+                        if not getattr(rejection, "draft", None):
                             raise rejection
+                        if blocking_rejection(rejection):
+                            # An invented clause the editor quoted: cut it from its line instead of losing the video.
+                            cut = excise_quoted(getattr(rejection, "reason", reason), rejection.draft)
+                            if cut is None:
+                                raise rejection
+                            print(f"Cutting the editor's quoted invention from chapter {index + 1}: "
+                                  f"{str(getattr(rejection, 'reason', reason))[:160]}", flush=True)
+                            rejection.draft = cut
                         print(f"Keeping chapter {index + 1}'s last draft after review (style note): "
                               f"{reason[:200]}", flush=True)
                         beats[:] = beats[:len(beats) - written] + list(rejection.draft)  # the chapter's reviewed draft
