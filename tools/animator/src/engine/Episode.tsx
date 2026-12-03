@@ -7,6 +7,7 @@ import {Scene, sceneGround} from "./Scene";
 import {Card} from "./Card";
 import {episodeShots, type ShotContext} from "./camera";
 import {Headline} from "./Headline";
+import {MythInsert} from "../graphics/MythInsert";
 import {Counter} from "./Counter";
 import {cloth, palette} from "../world/palette";
 
@@ -163,7 +164,8 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         const heading = opening.sequence;
         const turn = headlineStart(episode.scenes, start, end);
         const title = turn >= 0 && i >= turn && heading?.id !== firstSequence ? heading?.headline : undefined;
-        if (scene.card || scene.replay || scene.graphic || (!title && !scene.counter)) return null;
+        const insert = scene.insert?.type === "intro" && title ? undefined : scene.insert;
+        if (scene.card || scene.replay || scene.graphic || (!title && !scene.counter && !insert)) return null;
         const colour = cloth(palette(episode.palette), scene.accent ?? opening.accent ?? "#ffd36a");
         const elapsed = (slots[i].from - slots[Math.max(start, turn)].from) / fps;
         const remaining = (slots[end].from + slots[end].frames - slots[i].from) / fps;
@@ -172,6 +174,11 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
             remaining={remaining} fadeOut={Math.min(0.5, (slots[end].from + slots[end].frames - slots[turn].from) / fps)} />}
           {scene.counter && <Counter counter={scene.counter}
             previous={i > start ? episode.scenes[i - 1].counter : undefined} colour={colour} />}
+          {insert && <Sequence from={Math.round(insert.start * fps)}
+            durationInFrames={Math.min(slots[i].frames - Math.round(insert.start * fps), Math.round(insert.duration * fps))}
+            name={insert.type === "intro" ? insert.name : insert.type}>
+            <MythInsert insert={insert} episode={episode} />
+          </Sequence>}
         </Sequence>;
       })}
       {episode.scenes.map((scene, i) => (

@@ -59,6 +59,8 @@ export const Costume = z.enum(["veil", "dress", "necklace", "cloak", "robe", "ar
 
 export const Look = z.object({
   rig: z.enum(RIGS),
+  name: z.string().min(1).max(48).optional(),
+  role: z.string().min(1).max(60).optional(),
   costume: z.array(Costume).optional(),
   /** Surround this character with a soft divine halo. */
   aura: z.boolean().optional(),
@@ -254,6 +256,27 @@ export const Graphic = z.object({
   countries: z.array(z.object({name: z.string(), highlight: z.boolean(), rings: z.array(z.array(z.array(z.number())))})).optional(),
 });
 
+const insertTiming = {start: seconds};
+const insertPlace = z.object({
+  label: overlayCopy(8, 48), x: z.number().min(0).max(1), y: z.number().min(0).max(1),
+});
+
+export const Insert = z.discriminatedUnion("type", [
+  z.object({...insertTiming, type: z.literal("journey"), duration: z.number().min(3).max(5),
+    world: z.enum(["norse", "greek", "indian", "indian-cosmic", "abstract"]), places: z.tuple([insertPlace, insertPlace]),
+    traveler: id.optional(), realms: z.array(insertPlace).max(9).optional(),
+    land: z.array(z.array(z.tuple([z.number(), z.number()])).min(3)).max(200).optional()}),
+  z.object({...insertTiming, type: z.literal("relationship"), duration: z.number().min(3).max(4),
+    people: z.array(id).min(2).max(6),
+    edges: z.array(z.object({from: id, to: id, label: overlayCopy(3, 24)})).max(6),
+    group: overlayCopy(3, 24).optional()}),
+  z.object({...insertTiming, type: z.literal("object"), duration: z.number().min(2).max(3),
+    kind: z.string(), label: overlayCopy(1, 32)}),
+  z.object({...insertTiming, type: z.literal("intro"), duration: z.literal(2.5),
+    person: id, name: z.string().min(1).max(48), role: z.string().min(1).max(60)}),
+]);
+export type InsertSpec = z.infer<typeof Insert>;
+
 export const Caption = z.object({
   start: seconds, end: seconds, lines: z.array(z.string()).min(1).max(2),
   /** Each word with its spoken start, so the word being said is highlighted. */
@@ -288,6 +311,8 @@ export const Scene = z.object({
   }).default({}),
   /** Draws this infographic full-frame instead of the setting and cast. */
   graphic: Graphic.optional(),
+  /** A timed picture overlay. The scene and narration continue underneath. */
+  insert: Insert.optional(),
   actors: z.array(Actor).max(10).default([]),
   /** Appearance changes for this scene only, by actor id: Thor in a bridal veil, a figure turned to stone. */
   looks: z.record(id, LookOverride).default({}),

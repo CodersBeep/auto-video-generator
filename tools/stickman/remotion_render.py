@@ -478,6 +478,9 @@ def render_episode(source, work, output, args):
         added = packaging.package(scenes, getattr(args, "title", None) or episode.get("title"))
         voices = [by_id.get(scene["id"]) for scene in scenes]
         print(f"Packaged the episode: {', '.join(added)}", flush=True)
+    from explainers import refit
+
+    refit(scenes)
     staged = work / "episode.json"
     staged.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
 
