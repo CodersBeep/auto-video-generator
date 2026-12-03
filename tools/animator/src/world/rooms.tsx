@@ -135,7 +135,7 @@ export function Flame({x, y, size, t, kind}: {x: number; y: number; size: number
   const [a, b, c] = FIRE[kind];
   return (
     <g transform={`translate(${x} ${y}) scale(${size})`}>
-      <ellipse cx={0} cy={-14} rx={70} ry={40} fill={b} opacity={0.14 * f} />
+      <ellipse cx={0} cy={-14} rx={70 * (0.65 + 0.4 * f)} ry={40 * (0.65 + 0.4 * f)} fill={b} opacity={0.14 * f} />
       <path fill={a} d={`M-26 0 C-30 -22 -14 -${40 * f} 0 -${64 * f} C14 -${40 * f} 30 -22 26 0 Z`} />
       <path fill={b} d={`M-14 0 C-16 -14 -5 -${25 * f} 0 -${40 * f} C5 -${25 * f} 16 -14 14 0 Z`} />
       <path fill={c} d={`M-6 0 C-7 -8 -2 -14 0 -${21 * f} C2 -14 7 -8 6 0 Z`} />
@@ -149,7 +149,7 @@ export const Lamp = ({x, y, s, t, i = 0}: {x: number; y: number; s: Style; t: nu
     <path d={`M${x - 22} ${y} Q${x} ${y + 30} ${x + 22} ${y} Z`} fill={s.metal} />
     <ellipse cx={x} cy={y - 6 - 2 * Math.sin(t * 11 + i)} rx={5} ry={9 + 2 * Math.sin(t * 13 + i)}
       fill={FIRE[s.fire][1]} />
-    <circle cx={x} cy={y - 6} r={34} fill={FIRE[s.fire][1]} opacity={0.12} />
+    <circle cx={x} cy={y - 6} r={36 * flicker(t, i)} fill={FIRE[s.fire][1]} opacity={0.14 * flicker(t, i)} />
   </g>
 );
 

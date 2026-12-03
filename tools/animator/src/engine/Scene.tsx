@@ -160,7 +160,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
       y, opacity: actor.opacity,
       node: <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
         <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}}
-          state={{...actor, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} />
+          state={{...actor, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} weather={scene.setting.weather} />
         {!!actor.shimmer && <BodyShimmer actor={{...actor, opacity: 1}} t={clock} />}
       </g>,
     });
@@ -226,7 +226,8 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
           <g style={{filter: `blur(${cam.blur}px)`}}><Place {...placeProps}>{null}</Place></g>
           <g transform={layerTransform(cam, 1)}>{foreground}</g>
         </> : <Place {...placeProps}>{foreground}</Place>}
-        <Ambient setting={room ?? scene.setting.id} time={scene.setting.time} t={clock} cam={cam} p={p} />
+        <Ambient setting={room ?? scene.setting.id} recipe={recipe} weather={scene.setting.weather}
+          time={scene.setting.time} t={clock} cam={cam} p={p} />
         {scene.setting.weather === "rain" && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20} fill="#9aa3ad" style={{mixBlendMode: "multiply"}} />
         )}
@@ -242,7 +243,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         </g>
         </>}
       </svg>
-      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} frame={frame} />}
+      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} frame={Math.round(clock * fps)} />}
       {!!titles && titles.length > 0 && <CharacterTitles titles={titles} duration={scene.duration} t={t} />}
       {flash && <AbsoluteFill style={{backgroundColor: flash.colour, opacity: flash.opacity}} />}
     </AbsoluteFill>

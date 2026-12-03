@@ -123,7 +123,7 @@ export function Flame({id, x, y, size, t, outer, mid, core, halo, seed = x}: {id
             <stop offset="1" stopColor={halo} stopOpacity={0} />
           </radialGradient>
         </defs>
-        <ellipse cx={0} cy={-26} rx={110 * f} ry={90 * f} fill={`url(#${id})`} />
+        <ellipse cx={0} cy={-26} rx={110 * f} ry={90 * f} opacity={Math.min(1, 0.92 * f)} fill={`url(#${id})`} />
       </g>
       <path fill={outer} d={`M-28 0 C-34 -22 -16 -${40 * f} ${lean} -${70 * f} C16 -${40 * f} 34 -22 28 0 Z`} />
       <path fill={mid} d={`M-16 0 C-18 -15 -6 -${26 * f} ${lean * 0.6} -${46 * f} C6 -${26 * f} 18 -15 16 0 Z`} />

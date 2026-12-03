@@ -5,7 +5,7 @@ export const HOOFED_RIGS = ["goat", "ram", "sheep", "ox", "horse", "deer", "boar
 export type HoofedRig = typeof HOOFED_RIGS[number];
 export const isHoofed = (rig: string): rig is HoofedRig => HOOFED_RIGS.some(kind => kind === rig);
 
-export function Hoofed({kind, stride = 0, brown = false}: {kind: HoofedRig; stride?: number; brown?: boolean}) {
+export function Hoofed({kind, stride = 0, brown = false, blink = 1, breath = 0}: {kind: HoofedRig; stride?: number; brown?: boolean; blink?: number; breath?: number}) {
   const wool = kind === "ram" || kind === "sheep";
   const goat = kind === "goat";
   const boar = kind === "boar";
@@ -13,7 +13,7 @@ export function Hoofed({kind, stride = 0, brown = false}: {kind: HoofedRig; stri
   const coat = brown || horse || boar || kind === "deer" ? "#997359" : "#e2ded1";
   const shadow = contour(coat), gleam = light(coat);
   const dark = "#594c43";
-  const shoulder = horse || kind === "deer" ? -86 : boar ? -49 : -64;
+  const shoulder = (horse || kind === "deer" ? -86 : boar ? -49 : -64) + breath * 1.2;
   const head = shoulder - (boar ? 4 : 24);
   return <g>
     {[-35, 28, -28, 35].map((x, i) => {
@@ -55,7 +55,7 @@ export function Hoofed({kind, stride = 0, brown = false}: {kind: HoofedRig; stri
       M55 ${head - 6} l7 -24 10 -12 m-10 12 -3 -15`} stroke={dark} strokeWidth={4} fill="none" />}
     {boar && <path d={`M63 ${head + 10} q8 2 12 -7 q0 14 -14 13Z`} fill="#f6e5cd" />}
     {horse && <path d={`M40 ${head - 11} Q31 ${head - 15} 22 ${shoulder + 4} L36 ${shoulder} 49 ${head - 10}Z`} fill={dark} />}
-    <circle cx={55} cy={head} r={2.7} fill="#30232f" />
-    <circle cx={54.3} cy={head - 0.8} r={0.8} fill="#fff5dd" />
+    <ellipse cx={55} cy={head} rx={2.7} ry={Math.max(0.25, 2.7 * blink)} fill="#30232f" />
+    <circle cx={54.3} cy={head - 0.8} r={0.8 * blink} fill="#fff5dd" />
   </g>;
 }

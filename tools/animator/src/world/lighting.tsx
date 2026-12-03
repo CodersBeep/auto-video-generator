@@ -1,5 +1,5 @@
 import React from "react";
-import {type Camera, layerTransform} from "../engine/camera";
+import {type Camera, layerCamera, layerTransform} from "../engine/camera";
 import {STAGE} from "../engine/layout";
 import {mix} from "./palette";
 
@@ -81,9 +81,7 @@ export function Vignette({id, colour = "#2a1608", strength = 0.5}: {id: string; 
 
 /** Where a screen position lands inside a camera layer, so foreground objects can hug the frame edges. */
 export function anchor(cam: Camera, depth: number) {
-  const z = 1 + (cam.zoom - 1) * (0.25 + 0.75 * depth);
-  const cx = STAGE.width / 2 + (cam.cx - STAGE.width / 2) * (0.2 + 0.8 * depth);
-  const cy = STAGE.height / 2 + (cam.cy - STAGE.height / 2) * (0.2 + 0.8 * depth);
+  const {cx, cy, zoom: z} = layerCamera(cam, depth);
   return {
     x: (sx: number) => cx + (sx - STAGE.width / 2) / z,
     y: (sy: number) => cy + (sy - STAGE.height / 2) / z,

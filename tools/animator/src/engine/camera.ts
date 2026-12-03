@@ -690,9 +690,14 @@ export function frameBlocker(scene: SceneSpec, state: SceneState, group: string[
 }
 
 /** SVG transform for a layer at a given depth: 0 is the far sky, 1 moves with the actors. */
-export function layerTransform(cam: Camera, depth: number): string {
+export function layerCamera(cam: Camera, depth: number): Camera {
   const zoom = 1 + (cam.zoom - 1) * (0.25 + 0.75 * depth);
   const cx = STAGE.width / 2 + (cam.cx - STAGE.width / 2) * (0.2 + 0.8 * depth);
   const cy = STAGE.height / 2 + (cam.cy - STAGE.height / 2) * (0.2 + 0.8 * depth);
+  return {cx, cy, zoom};
+}
+
+export function layerTransform(cam: Camera, depth: number): string {
+  const {cx, cy, zoom} = layerCamera(cam, depth);
   return `translate(${STAGE.width / 2} ${STAGE.height / 2}) scale(${zoom}) translate(${-cx} ${-cy})`;
 }
