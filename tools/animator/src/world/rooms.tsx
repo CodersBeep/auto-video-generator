@@ -1,4 +1,6 @@
 import React from "react";
+import type {Tradition} from "../spec/schema";
+import {ADDITIONAL_ROOMS, Furnishings, ROOM_TRADITIONS} from "./furnishings";
 import {random} from "remotion";
 import {Clouds, Layer, type SettingProps, Sky} from "./kit";
 import {Glints, Glow, LightPool, LightShaft, Reflect, TiledFloor, Valance, Vignette, daylight, flicker} from "./lighting";
@@ -27,6 +29,7 @@ export type Style = {
 
 /** Which style each place's rooms take. Places not listed get a plain clay-and-timber house. */
 const STYLE_OF: Record<string, string> = {
+  Indian: "indian", Greek: "greek", Norse: "norse",
   "indian-palace": "indian", "hindu-temple": "indian", ashram: "indian", svarga: "indian", lanka: "lanka",
   palace: "greek", "ancient-courtyard": "greek", olympus: "olympian", "norse-hall": "norse", asgard: "norse",
   "giant-hall": "giant", jotunheim: "giant", underworld: "underworld", cave: "underworld",
@@ -174,13 +177,13 @@ export const Banner = ({x, top, len, colour, trim, t, i = 0}: {x: number; top: n
  * (light pools, reflections, pillars) and `front` (the blurred near layer, see rich-room.NearDressing).
  */
 export function Interior({p, time, cam, s, children, back, onFloor, floor, front, overlay, lit, lights, dim = "#b3896a",
-  floorDim = "#b08a6c", vig = 0.55}: SettingProps & {s: Style; back: React.ReactNode; onFloor?: React.ReactNode;
+  floorDim = "#b08a6c", vig = 0.55, dressing}: SettingProps & {s: Style; back: React.ReactNode; onFloor?: React.ReactNode;
   /** Replaces the plain floor. */ floor?: React.ReactNode;
   /** Near layers drawn after the people (see lighting.Foreground). */ front?: React.ReactNode;
   /** Screen-space effects on top of everything (vignette). */ overlay?: React.ReactNode;
   lit?: boolean; /** Bright things drawn over the dimmed wall (only with `lit`). */ lights?: React.ReactNode;
   /** Multiply colours for the wall and the floor: warm for day, cool for night. */ dim?: string; floorDim?: string;
-  vig?: number}) {
+  vig?: number; dressing?: Dressing}) {
   const [top, horizon] = p.sky[time] ?? p.sky.day;
   return (
     <>
@@ -202,6 +205,7 @@ export function Interior({p, time, cam, s, children, back, onFloor, floor, front
         <rect x={-400} y={0} width={2080} height={26} fill={s.trim} />
         <rect x={-400} y={560} width={2080} height={14} fill={s.shade} />
         {back}
+        {dressing?.wall}
         {lit && <>
           {/* The wall fades into shadow toward the sides so the centre stays the brightest. */}
           <defs>
@@ -230,10 +234,12 @@ export function Interior({p, time, cam, s, children, back, onFloor, floor, front
                 <path key={i} stroke={s.floorLines} strokeWidth={2} opacity={0.35} d={`M${-300 + i * 110} 576 L${-560 + i * 150} 760`} />
               ))}
             </>)}
+        {dressing?.floor}
         {onFloor}
         {children}
       </Layer>
       {front}
+      {dressing?.front}
       {overlay ?? (lit && <Vignette id="rm-vig" strength={vig} />)}
     </>
   );
@@ -244,40 +250,42 @@ export function Interior({p, time, cam, s, children, back, onFloor, floor, front
  * look: the room's `lights` (sun shaft, glows) over its wall, a dimmed ground for the sun's pool to read on, a
  * `front` near layer and a light vignette.
  */
-function Outdoor({p, time, t, cam, s, children, far, back, ground, lit, lights, front, vig = 0.4}: SettingProps & {s: Style;
+function Outdoor({p, time, t, cam, s, children, far, back, ground, lit, lights, front, vig = 0.4, dressing}: SettingProps & {s: Style;
   far?: React.ReactNode; back: React.ReactNode; ground: string; lit?: boolean; lights?: React.ReactNode;
-  front?: React.ReactNode; vig?: number}) {
+  front?: React.ReactNode; vig?: number; dressing?: Dressing}) {
   return (
     <>
       <Layer cam={cam} depth={0}><Sky p={p} time={time} t={t} id="room-out" sunX={1080} /><Clouds p={p} t={t} /></Layer>
       {far && <Layer cam={cam} depth={0.25}>{far}</Layer>}
-      <Layer cam={cam} depth={0.5}>{back}{lit && lights}</Layer>
+      <Layer cam={cam} depth={0.5}>{back}{dressing?.wall}{lit && lights}</Layer>
       <Layer cam={cam} depth={1}>
         <rect x={-400} y={574} width={2080} height={700} fill={ground} />
         <rect x={-400} y={574} width={2080} height={8} fill={mix(ground, p.shadow, 0.2)} />
         {lit && <rect x={-400} y={574} width={2080} height={700} fill="#cfc2a8" style={{mixBlendMode: "multiply"}} />}
+        {dressing?.floor}
         {children}
       </Layer>
       {front}
+      {dressing?.front}
       {lit && <Vignette id="rm-out-vig" colour="#1d2616" strength={vig} />}
     </>
   );
 }
 
-type RoomProps = SettingProps & {s: Style; empty?: boolean};
+type Dressing = Record<"wall" | "floor" | "front", React.ReactNode>;
+type RoomProps = SettingProps & {s: Style; empty?: boolean; dressing: Dressing; seed: string; tradition: Tradition};
 
 const NIGHT_DIM = "#8f8aa8", NIGHT_FLOOR = "#8c88a2";
 
 // --- The rooms -------------------------------------------------------------------------------------------------
 
 function Throne(props: RoomProps) {
-  const {s, t, p, time, cam} = props;
+  const {s, t, p, time} = props;
   const day = daylight(time);
   const lampLight = day.lamp;
-  const gate = s.arch === "rough" ? "rough" : s.arch === "timber" ? "square" : s.arch;
   const fl = (i: number) => flicker(t, i);
   return (
-    <Interior {...props} lit back={<>
+    <Interior {...props} lit dim={time === "night" ? NIGHT_DIM : undefined} floorDim={time === "night" ? NIGHT_FLOOR : undefined} back={<>
       <WallCarving s={s} skip={[380, 900]} />
       <Opening s={s} x={640} top={110} bottom={470} w={240} fill={mix(s.cloth, "#000000", 0.25)} />
       {/* A drape behind the seat, falling in folds, each with a lit edge. */}
@@ -289,15 +297,16 @@ function Throne(props: RoomProps) {
       ))}
       <Banner x={345} top={96} len={250} colour={s.cloth} trim={s.metal} t={t} />
       <Banner x={935} top={96} len={250} colour={s.cloth} trim={s.metal} t={t} i={2} />
-      {/* The dais and the great seat on it. */}
       <rect x={430} y={500} width={420} height={60} fill={s.trim} />
       <rect x={430} y={500} width={420} height={6} fill={s.metal} opacity={0.8} />
       <rect x={470} y={460} width={340} height={44} fill={mix(s.trim, p.bone, 0.2)} />
-      <path d={arch(gate, 640, 210, 460, 150)} fill={s.metal} />
-      <path d={arch(gate, 640, 236, 420, 104)} fill={s.cloth} />
-      <rect x={555} y={400} width={170} height={30} rx={6} fill={s.metal} />
-      <rect x={550} y={420} width={20} height={42} fill={s.metal} />
-      <rect x={710} y={420} width={20} height={42} fill={s.metal} />
+      {props.tradition === "Indian"
+        ? <g data-detail="chhatra">
+          <path d="M640 117V181M640 204V348" stroke={s.metal} strokeWidth={6} />
+          <path d="M479 220Q513 125 640 141Q767 125 801 220Q640 252 479 220Z" fill={s.cloth} stroke={s.metal} strokeWidth={5} />
+          {[498, 546, 593, 640, 687, 734, 782].map(x => <path key={x} d={`M${x} 222v21`} stroke={s.metal} strokeWidth={5}/>)}
+        </g>
+        : <path d="M478 150H802V183Q640 234 478 183Z" fill={s.cloth} stroke={s.metal} strokeWidth={5} />}
       <Lamp x={430} y={300} s={s} t={t} />
       <Lamp x={850} y={300} s={s} t={t} i={1} />
       {/* Hanging cloth across the top. */}
@@ -325,9 +334,6 @@ function Throne(props: RoomProps) {
           <Glow id="th-rg1" x={430} y={296} r={120} colour={lampLight} opacity={0.5} />
           <Glow id="th-rg2" x={850} y={296} r={120} colour={lampLight} opacity={0.5} />
         </Reflect>
-        <path fill={s.cloth} opacity={0.95} d="M560 574 L720 574 L940 760 L340 760 Z" />
-        <path d="M560 574 L340 760 M720 574 L940 760" stroke={s.metal} strokeWidth={5} opacity={0.9} />
-        <path d="M575 574 L405 760 M705 574 L875 760" stroke={s.metal} strokeWidth={1.5} opacity={0.6} />
         <LightPool id="th-p1" x={410} y={612} rx={230} colour={lampLight} opacity={0.75 * fl(0)} />
         <LightPool id="th-p2" x={870} y={612} rx={230} colour={lampLight} opacity={0.75 * fl(1)} />
         <LightPool id="th-p3" x={330} y={650} rx={260} ry={60} colour={day.window} opacity={0.6 * day.window_strength} />
@@ -336,12 +342,12 @@ function Throne(props: RoomProps) {
         <Pillar id="th-p-r" x={1030} s={s} lit={1} />
         <Glints t={t} seed={3} spots={[[250, 110, 8], [250, 492, 7], [1030, 110, 8], [1030, 492, 7]]} />
       </>}
-      front={<NearDressing id="th-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-l", "drape-r", "brazier-l"]} />} />
+      front={<NearDressing id="th-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-l", "drape-r"]} />} />
   );
 }
 
 function FeastHall(props: RoomProps) {
-  const {s, t, p, empty, time} = props;
+  const {s, t, p, empty, time, seed, tradition} = props;
   const day = daylight(time), lamp = day.lamp;
   const fl = (i: number) => flicker(t, i);
   const food = [p.cloth.orange, p.cloth.green, p.cloth.red, p.honey, p.clay];
@@ -351,25 +357,29 @@ function FeastHall(props: RoomProps) {
       <WallCarving s={s} skip={[0, 0]} niches={false} />
       <Lamp x={420} y={230} s={s} t={t} />
       <Lamp x={860} y={230} s={s} t={t} i={1} />
-      {/* The long table along the back wall, laid for a feast or bare. */}
+      {/* The near side of the table opens onto the staging floor. */}
+      <g data-detail="feast-table" data-seating-line="225 620 1055 620">
       <rect x={60} y={452} width={1160} height={22} rx={4} fill={mix(s.trim, "#000000", 0.1)} />
       <rect x={60} y={448} width={1160} height={10} fill={mix(s.cloth, p.bone, 0.25)} />
       {[100, 1180].map((x) => <rect key={x} x={x} y={474} width={18} height={86} fill={s.trim} />)}
       {Array.from({length: 9}, (_, i) => {
         const x = 130 + i * 128;
         return (
-          <g key={i}>
+          <g key={i} transform={`translate(${Math.round((random(`${seed}/platter/${i}`) - .5) * 19)} 0)`}>
             <ellipse cx={x} cy={446} rx={44} ry={9} fill={s.metal} />
             {!empty && <>
               <circle cx={x - 14} cy={430} r={14} fill={food[i % 5]} />
               <circle cx={x + 10} cy={428} r={16} fill={food[(i + 2) % 5]} />
               <circle cx={x + 2} cy={414} r={11} fill={food[(i + 4) % 5]} />
             </>}
-            {i % 2 === 0 && <path d={`M${x + 50} 446 l-8 -34 l20 0 l-8 34 Z`} fill={s.metal} />}
+            {i % 2 === 0 && <path data-detail={tradition === "Norse" ? "horn" : "goblet"}
+              d={tradition === "Norse" ? `M${x + 34} 420q19 40 42 3q-6 14 -25 2l-7 -15Z`
+                : `M${x + 40} 413h20q-2 14 -8 16v14h7v3h-18v-3h7v-14q-6 -2 -8 -16Z`}
+              fill={s.metal} />}
           </g>
         );
       })}
-      <rect x={40} y={520} width={1200} height={16} rx={4} fill={s.trim} />
+      </g>
       <Valance x0={-80} x1={1360} top={80} drop={26} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
     </>}
       lights={<>
@@ -393,7 +403,7 @@ function FeastHall(props: RoomProps) {
         <LightPool id="fh-p4" x={900} y={680} rx={280} ry={60} colour={day.window} opacity={0.55 * day.window_strength} />
         <Glints t={t} seed={5} spots={[[330, 612, 6], [960, 640, 6], [640, 700, 7]]} />
       </>}
-      front={<NearDressing id="fh-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-r", "brazier-l"]} />} />
+      front={<NearDressing id="fh-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-r"]} />} />
   );
 }
 
@@ -480,19 +490,11 @@ function Treasury(props: RoomProps) {
           <LightPool id="tr-p2" x={640} y={670} rx={200} ry={40} colour="#fff0b8" opacity={0.3} />
         </>}
         {!empty && <>
-          {[[330, 600, 120], [960, 604, 140], [1210, 700, 160]].map(([x, y, w], i) => (
+          {[[75, 588, 120], [1190, 590, 140], [1210, 700, 136]].map(([x, y, w], i) => (
             <g key={`h${i}`}>
               <path d={`M${x - w / 2} ${y} Q${x} ${y - w * 0.5} ${x + w / 2} ${y} Z`} fill={gold} />
               {[0, 1, 2].map((k) => <ellipse key={k} cx={x - w / 3 + k * w / 3} cy={y + 4} rx={10} ry={4} fill={gold}
                 stroke={mix(gold, "#000000", 0.3)} strokeWidth={1} />)}
-            </g>
-          ))}
-          {[[150, 640], [1130, 650]].map(([x, y], i) => (
-            <g key={i}>
-              <rect x={x - 60} y={y - 60} width={120} height={64} rx={6} fill={mix(s.trim, p.clay, 0.3)} />
-              <path d={`M${x - 60} ${y - 60} Q${x} ${y - 100} ${x + 60} ${y - 60} Z`} fill={mix(s.trim, p.clay, 0.15)} />
-              <rect x={x - 60} y={y - 40} width={120} height={8} fill={gold} />
-              <rect x={x - 8} y={y - 48} width={16} height={20} fill={gold} />
             </g>
           ))}
           <Glints t={t} seed={4} colour="#fffadc" spots={[[330, 570, 10], [960, 570, 11], [1210, 660, 12], [150, 575, 8], [1130, 585, 8]]} />
@@ -509,7 +511,7 @@ function Kitchen(props: RoomProps) {
   const fire = FIRE_GLOW[s.fire];
   const hearth = {...s, arch: s.arch === "timber" ? "square" as const : s.arch};
   return (
-    <Interior {...props} lit dim="#a98466" floorDim="#a8856a" back={<>
+    <Interior {...props} lit dim={time === "night" ? NIGHT_DIM : "#a98466"} floorDim={time === "night" ? NIGHT_FLOOR : "#a8856a"} back={<>
       {/* The hearth: a big arched fireplace (its fire, pot and steam are drawn with the lights). */}
       <Opening s={hearth} x={420} top={250} bottom={560} w={300} fill={mix(s.shade, "#000000", 0.3)} />
       <path d="M300 556 Q420 520 540 556 Z" fill={mix(s.shade, "#000000", 0.45)} />
@@ -554,16 +556,6 @@ function Kitchen(props: RoomProps) {
       </>}
       onFloor={<>
         <LightPool id="ki-p1" x={430} y={630} rx={380} ry={80} colour={fire} opacity={0.75 * fl(0)} />
-        <rect x={760} y={600} width={300} height={22} rx={4} fill={mix(s.trim, p.bone, 0.15)} />
-        {[780, 1030].map((x) => <rect key={x} x={x} y={620} width={16} height={60} fill={s.trim} />)}
-        {!empty && <>
-          <circle cx={850} cy={590} r={16} fill={p.cloth.green} /><circle cx={880} cy={592} r={13} fill={p.cloth.orange} />
-          <path d="M940 600 l70 0 l-10 -16 l-50 0 Z" fill={p.honey} />
-          {[60, 140, 1200].map((x, i) => (
-            <path key={x} d={`M${x - 40} 700 Q${x - 46} 640 ${x - 20} 620 L${x + 20} 620 Q${x + 46} 640 ${x + 40} 700 Z`}
-              fill={mix(p.stone, p.clay, 0.3 + i * 0.1)} />
-          ))}
-        </>}
         <LightPool id="ki-p2" x={900} y={612} rx={200} ry={30} colour={fire} opacity={0.4 * fl(1)} />
       </>}
       front={<NearDressing id="ki-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-l", "pans-r"]} />} />
@@ -579,16 +571,10 @@ function Bedchamber(props: RoomProps) {
   return (
     <Interior {...props} lit dim={night ? NIGHT_DIM : "#b3896a"} floorDim={night ? NIGHT_FLOOR : "#b08a6c"} back={<>
       <WallCarving s={s} skip={[0, 0]} niches={false} />
-      {/* The bed with its canopy. */}
-      <rect x={720} y={150} width={14} height={410} fill={s.trim} />
-      <rect x={1150} y={150} width={14} height={410} fill={s.trim} />
-      <path d="M700 140 L1184 140 L1184 176 Q942 220 700 176 Z" fill={s.cloth} />
-      <path d={`M724 176 Q760 360 740 520 L760 520 Q786 360 750 180 Z`} fill={mix(s.cloth, p.bone, 0.3)} opacity={0.8} />
-      <rect x={740} y={330} width={60} height={230} rx={8} fill={s.trim} />
-      <rect x={760} y={420} width={410} height={90} rx={10} fill={mix(p.bone, s.cloth, 0.12)} />
-      <rect x={780} y={400} width={110} height={40} rx={18} fill={p.bone} />
-      <path d="M900 420 L1170 420 L1170 510 L900 510 Z" fill={mix(s.cloth, p.bone, 0.45)} />
-      <rect x={760} y={508} width={410} height={52} fill={s.trim} />
+      {/* Wall-mounted canopy and curtains leave the bed footprint open for a seat prop. */}
+      <path data-detail="bed-canopy" d="M700 140H1184V176Q942 220 700 176Z" fill={s.cloth} stroke={s.metal} strokeWidth={4}/>
+      <path d="M710 177Q745 300 705 378L759 378Q782 260 750 181ZM1134 181Q1102 260 1125 378H1179Q1139 300 1174 177Z"
+        fill={mix(s.cloth, p.bone, 0.24)} stroke={s.metal} strokeWidth={3} />
       <Lamp x={560} y={330} s={s} t={t} />
     </>}
       lights={<>
@@ -608,9 +594,7 @@ function Bedchamber(props: RoomProps) {
         <Dust t={t} x0={300} x1={640} y0={200} y1={540} n={9} seed="bm" colour={night ? "#cfe0ff" : "#fff2cc"} />
       </>}
       onFloor={<>
-        <ellipse cx={640} cy={680} rx={360} ry={50} fill={s.cloth} opacity={0.7} />
-        <ellipse cx={640} cy={680} rx={330} ry={42} fill="none" stroke={s.metal} strokeWidth={3} opacity={0.5} />
-        <LightPool id="bd-p1" x={560} y={640} rx={240} colour={lamp} opacity={0.6 * fl(0)} />
+          <LightPool id="bd-p1" x={560} y={640} rx={240} colour={lamp} opacity={0.6 * fl(0)} />
         <LightPool id="bd-p2" x={460} y={680} rx={260} ry={60} colour={day.window} opacity={0.6 * k} />
       </>}
       front={<NearDressing id="bd-fg" cam={props.cam} s={s} t={t} time={time} items={["drape-l", "post-r"]} />} />
@@ -662,17 +646,12 @@ function Shrine(props: RoomProps) {
         ))}
         <Glow id="sh-gw" x={640} y={470} r={380} squash={0.4} colour={lamp} opacity={0.22} />
         <Glints t={t} spots={[[640, 196, 9], [626, 238, 7], [670, 300, 7], [600, 390, 8], [700, 392, 7], [570, 188, 6]]} />
-        {/* Incense smoke curling up on both sides, and a haze it leaves in the air. */}
+        {/* Incense cups and the haze around the niche. */}
         <Glow id="sh-hz" x={640} y={330} r={560} squash={0.55} colour="#ffeccc" opacity={0.1} />
         {[300, 980].map((x, i) => (
           <g key={x}>
             <circle cx={x} cy={478} r={4} fill={lamp} opacity={0.9} />
             <Glow id={`sh-gi${i}`} x={x} y={476} r={46} colour={lamp} opacity={0.5} />
-            {Array.from({length: 7}, (_, k) => {
-              const life = (t * 0.25 + k / 7 + i * 0.1) % 1;
-              return <circle key={k} cx={x + 18 * Math.sin(t * 1.3 + k * 1.4) + life * 14 * (i ? -1 : 1)} cy={470 - life * 300}
-                r={6 + 22 * life} fill={p.bone} opacity={0.3 * (1 - life)} />;
-            })}
           </g>
         ))}
         {[180, 1100].map((x, i) => (
@@ -697,7 +676,7 @@ function Shrine(props: RoomProps) {
         <Pillar id="sh-p-r" x={1130} s={s} lit={-1} />
         <Glints t={t} seed={3} spots={[[150, 110, 8], [150, 492, 7], [1130, 110, 8], [1130, 492, 7]]} />
       </>}
-      front={<NearDressing id="sh-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-r", "brazier-r"]} />} />
+      front={<NearDressing id="sh-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-r"]} />} />
   );
 }
 
@@ -749,9 +728,13 @@ function Garden(props: RoomProps) {
       front={<NearDressing id="ga-fg" cam={props.cam} s={s} t={t} time={time} items={["leaves-l", "leaves-r"]} leaf={leaf} />}>
       {/* A pool in front: lotuses for an Indian garden, a fountain basin elsewhere. */}
       <LightPool id="ga-p1" x={500} y={650} rx={340} ry={70} colour={day.window} opacity={0.5 * day.window_strength} />
-      <ellipse cx={640} cy={690} rx={260} ry={40} fill={s.trim} />
+      <ellipse data-detail="garden-basin" cx={640} cy={690} rx={260} ry={40} fill={s.trim} />
       <ellipse cx={640} cy={688} rx={240} ry={32} fill={mix(p.deep, p.jade, 0.4)} />
       <ellipse cx={700} cy={684} rx={150} ry={14} fill={day.window} opacity={0.22} />
+      {!indian && <g data-detail="fountain" fill="none" stroke={p.mist} strokeWidth={3} opacity=".7">
+        <path d="M640 677V653M640 674Q634 647 613 674M640 674Q646 647 667 674"/>
+        <ellipse cx="640" cy="679" rx="39" ry="7"/>
+      </g>}
       {Array.from({length: 5}, (_, k) => {
         const x = 460 + k * 90 + 6 * Math.sin(t * 0.7 + k);
         return indian
@@ -794,7 +777,7 @@ function Gate(props: RoomProps) {
         <path d="M515 580 L765 580 L700 470 L580 470 Z" fill={mix(p.stone, p.honey, 0.3)} />
         <path d="M515 470 Q640 430 765 470 L765 480 L515 480 Z" fill={mix(p.jade, p.mist, 0.4)} />
         {[-1, 1].map((side) => (
-          <path key={side} d={`M${640 + side * 125} 250 L${640 + side * 190} 270 L${640 + side * 190} 580 L${640 + side * 125} 580 Z`}
+          <path data-detail="gate-door" key={side} d={`M${640 + side * 125} 250 L${640 + side * 190} 270 L${640 + side * 190} 580 L${640 + side * 125} 580 Z`}
             fill={mix(s.trim, "#000000", 0.3)} />
         ))}
         <Banner x={330} top={130} len={150} colour={s.cloth} trim={s.metal} t={t} />
@@ -810,32 +793,107 @@ function Gate(props: RoomProps) {
       front={<NearDressing id="gt-fg" cam={props.cam} s={s} t={t} time={time} items={["stone-l", "stone-r"]} />}>
       <path d="M520 574 L760 574 L1000 760 L280 760 Z" fill={mix(p.stone, p.honey, 0.35)} />
       <LightPool id="gt-p1" x={640} y={630} rx={320} ry={70} colour={day.window} opacity={0.6 * day.window_strength} />
-      <Brazier id="gt-b1" x={450} y={590} s={s} t={t} seed={0} />
-      <Brazier id="gt-b2" x={830} y={590} s={s} t={t} seed={1} />
+      <Brazier id="gt-b1" x={148} y={565} s={s} t={t} seed={0} />
+      <Brazier id="gt-b2" x={1132} y={565} s={s} t={t} seed={1} />
       {props.children}
     </Outdoor>
   );
 }
 
 
+const NEW_ROOM_IDS = Object.keys(ADDITIONAL_ROOMS) as (keyof typeof ADDITIONAL_ROOMS)[];
+
+function AdditionalRoom({kind, ...props}: RoomProps & {kind: keyof typeof ADDITIONAL_ROOMS}) {
+  const {s, p, time, tradition} = props;
+  const day = daylight(time);
+  const dark = mix(s.shade, p.night, 0.62);
+  const cave = kind === "cave-dwelling";
+  const cell = kind === "prison";
+  const ship = kind === "ship-cabin";
+  const rustic = kind === "cottage" || kind === "hermitage";
+  const enclosed = cave || kind === "forge";
+  const stone = cave || cell || kind === "forge";
+  const windowX = 640;
+  return <Interior {...props} lit dim={time === "night" ? NIGHT_DIM : undefined}
+    floorDim={time === "night" ? NIGHT_FLOOR : undefined} back={<>
+      {stone && [0, 1, 2, 3, 4, 5].map(row => <g key={row} opacity={.52}>
+        {Array.from({length: 9}, (_, column) => <rect key={column}
+          x={column * 175 - 165 + (row % 2) * 85} y={row * 90 + 20} width={168} height={84}
+          rx={cave ? 32 : 6} fill={mix(s.shade, s.wall, random(`${props.seed}/masonry/${row}/${column}`) * .72)}/>)}
+      </g>)}
+      {cave ? <path d="M0 0H1280V560L1110 512L1063 360L970 290L893 167L739 133L670 99L556 158L457 140L321 234L264 377L171 473L0 560Z"
+        fill={dark} opacity=".66" />
+        : ship ? <>
+          <path d="M0 160Q640 338 1280 160V562H0Z" fill={mix(s.trim,p.clay,.24)} />
+          {[0,1,2,3].map(i => <path key={i} d={`M0 ${220+i*69}Q640 ${398+i*52} 1280 ${220+i*69}`}
+            fill="none" stroke={dark} strokeWidth={i === 0 ? 12 : 4} />)}
+          {[210,1070].map(x => <path key={x} d={`M${x} 40Q${x+38} 253 ${x-25} 558`} stroke={s.metal} opacity=".62"
+            strokeWidth={9} strokeDasharray="4 4" fill="none" />)}
+        </> : rustic ? <>
+          <path d="M-80 77L640 -82L1360 77M-80 167L640 12L1360 167" stroke={dark} strokeWidth={21} fill="none"/>
+          {tradition === "Norse"
+            ? <path d="M205 560V147L640 42L1075 147V560M447 88V560M833 88V560" stroke={s.trim} strokeWidth={21} fill="none"/>
+            : <path d="M0 205H1280M0 235H1280" stroke={s.trim} strokeWidth={11} strokeDasharray={tradition === "Indian" ? "4 6" : undefined}/>}
+        </> : !stone && <>
+          <WallCarving s={s} skip={[360, 920]} />
+          {[280, 1000].map((x, i) => <Pillar key={x} id={`new-room-p${i}`} x={x} s={s} lit={i ? 1 : -1}/>)}
+        </>}
+      {kind === "library" && [375, 905].map(x => <g key={x}>
+        <rect x={x-80} y="236" width="160" height="281" fill={dark} stroke={s.trim} strokeWidth="9" />
+        {[310,400,490].map(y => <g key={y}>
+          <path d={`M${x-77} ${y}h154`} stroke={s.trim} strokeWidth="11"/>
+          {Array.from({length: 7}, (_, i) => <rect key={i} x={x-65+i*19} y={y-30-i%3*8} width="14" height={25+i%3*8}
+            rx="3" fill={i%2 ? s.metal : p.clay}/>)}
+        </g>)}
+      </g>)}
+    </>} lights={<>
+      {!enclosed && <>
+        <Window id="new-room-window" x={windowX} s={ship ? {...s, arch:"round"} : s} time={time}
+          top={ship ? 230 : 130} bottom={ship ? 374 : 343} w={ship ? 218 : 178} fill="url(#room-sky)"/>
+        {ship && <path d="M533 337Q553 326 573 337T613 337T653 337T693 337T733 337L747 342V369H533Z" fill={p.deep}/>}
+        {cell && [-58,-29,0,29,58].map(x => <path key={x} d={`M${windowX+x} 213V341`} stroke={dark} strokeWidth="8"/>)}
+        <WindowShaft id="new-room-sun" x={windowX} dir={1} colour={day.window} opacity={.23*day.window_strength} y1={185}/>
+      </>}
+      {enclosed && <Glow id="new-room-fire" x={cave ? 115 : 1160} y={500} r={290} colour={FIRE_GLOW[s.fire]} opacity={.36}/>}
+    </>} />;
+}
+
 export const ROOMS: Record<string, {description: string; outdoor?: boolean; Draw: (props: RoomProps) => React.ReactElement}> = {
-  throne: {description: "throne room: a dais and great seat, pillars and banners (a ruler giving orders, an audience)", Draw: Throne},
+  throne: {description: "throne room: a dais, canopy, pillars and banners (a ruler giving orders, an audience)", Draw: Throne},
   "feast-hall": {description: "feast hall: a long table laid with food, or bare when the food is gone", Draw: FeastHall},
   treasury: {description: "treasury or storehouse: a vault door open on heaped gold, shelves of coins and gems, or bare and dusty when empty", Draw: Treasury},
   kitchen: {description: "kitchen: a hearth with a steaming pot, hanging pans, jars, sacks of grain", Draw: Kitchen},
-  bedchamber: {description: "bedchamber: a canopied bed and a window on the sky (sleep, dreams, secrets at night)", Draw: Bedchamber},
+  bedchamber: {description: "bedchamber: a canopy, storage chest and a window on the sky (sleep, dreams, secrets at night)", Draw: Bedchamber},
   shrine: {description: "shrine: a god's image in a niche, lamps on the steps, incense (prayer, vows, offerings)", Draw: Shrine},
   garden: {description: "garden: flowering trees, a walled garden with a pool (walks, meetings, rest)", outdoor: true, Draw: Garden},
+  ...Object.fromEntries(NEW_ROOM_IDS.map(kind => [kind, {description: ADDITIONAL_ROOMS[kind],
+    Draw: (props: RoomProps) => <AdditionalRoom {...props} kind={kind} />}])),
   gate: {description: "city gate: walls and towers around a great open gate (arrivals, departures, sieges)", outdoor: true, Draw: Gate},
 };
 
 export const ROOM_IDS = Object.keys(ROOMS);
 
 /** A place drawn as one of its rooms, in the place's style. */
-export function RoomView({room, place, empty, ...props}: SettingProps & {room: string; place: string; empty?: boolean}) {
+export function RoomView({room, place, empty, tradition, seed = place, ...props}: SettingProps & {
+  room: string; place: string; empty?: boolean; tradition?: Tradition; seed?: string;
+}) {
   const r = ROOMS[room];
-  return <r.Draw {...props} s={styleFor(place, props.p)} empty={empty} />;
+  const inferred = STYLE_OF[place];
+  const localTradition: Tradition = tradition ?? (
+    inferred === "indian" || inferred === "lanka" ? "Indian"
+      : inferred === "greek" || inferred === "olympian" ? "Greek"
+      : inferred === "norse" || inferred === "giant" ? "Norse" : "other");
+  const s = styleFor(inferred ? place : localTradition, props.p);
+  const decor = {...props, s, room, tradition: localTradition, seed, empty};
+  const dressing = {
+    wall: <Furnishings {...decor} layer="wall" />,
+    floor: <Furnishings {...decor} layer="floor" />,
+    front: <Furnishings {...decor} layer="front" />,
+  };
+  return <r.Draw {...props} s={s} empty={empty} dressing={dressing} seed={seed} tradition={localTradition} />;
 }
+
+export {ROOM_TRADITIONS};
 
 // --- The riverbank ---------------------------------------------------------------------------------------------
 

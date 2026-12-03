@@ -113,7 +113,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
   const cam = cameraAt(scene, state, t, context);
   const flash = flashAt(scene, t, fps);
   const placeProps = {room, recipe, place: scene.setting.id, empty: scene.setting.empty, p,
-    time: scene.setting.time, t: clock, cam};
+    time: scene.setting.time, t: clock, cam, tradition, seed: scene.sequence?.id ?? scene.id};
   const forceColour = (id?: string) => {
     const accent = episode.format === "story" && id ? episode.cast[id]?.force_accent : undefined;
     return accent ? cloth(p, accent) : undefined;
