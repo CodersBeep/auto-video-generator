@@ -69,6 +69,8 @@ export type ActorState = {
   opacity: number;
   /** 0 side profile .. 1 facing the camera: reactions turn the head to the viewer (a 3/4 view at about 0.65). */
   turn: number;
+  shimmer?: number;
+  revealLight?: {glow: number; pillar: number; width: number; scale: number};
 };
 
 export type EffectState = {
@@ -101,7 +103,7 @@ const DEFAULT_DURATION: Record<string, number> = {
   shrug: 1.1, wave: 1.6, nod: 0.9, bow: 1.5, celebrate: 1.5, jump: 0.9, think: 2, pray: 2, recoil: 0.8,
   strike: 1.2, stagger: 0.8, embrace: 2, eat: 2,
   kneel: 0.6, "stand-up": 0.6, cower: 0.4, "fall-down": 0.55, "knock-back": 1, sleep: 1.2, wake: 0.5, sit: 0.7,
-  transform: 0.6, pour: 1.4, clasp: 1.6,
+  transform: 0.6, reveal: 3.2, pour: 1.4, clasp: 1.6,
   dip: 1, drink: 1.6, "look-into": 0.85, "hold-up": 0.75, "drop-into": 0.5,
   "pick-up": 0.9, carry: 0.9, give: 1.1, drop: 0.7, throw: 0.7, "put-down": 0.9,
 };
@@ -178,6 +180,39 @@ function envelope(p: number) {
 function standingHeight(actor: ActorState) {
   const b = actor.body;
   return (b.thigh + b.shin + b.torso + b.neck + 2 * b.headRy) * actor.scale;
+}
+
+/** Conservative bounds around the drawn joints, including the foot rotation during a fall. */
+function fallBounds(actor: ActorState) {
+  const {body, pose, scale, facing} = actor;
+  const j = joints(body, pose);
+  const lie = pose.lie;
+  const angle = -Math.PI / 2 * lie;
+  const tilt = actor.tilt * Math.PI / 180;
+  const squash = clamp(actor.squash, -0.5, 0.6);
+  const sx = facing * scale * (1 + 0.22 * squash);
+  const sy = scale * (1 - 0.24 * squash);
+  const points = [
+    [j.head, Math.max(body.headRx, body.headRy) * 1.8],
+    [j.shoulder, body.chest + body.arm],
+    [j.hip, body.hips * 1.6 + 12],
+    [j.kneeF, body.hips * 1.4], [j.kneeB, body.hips * 1.4],
+    [j.elbowF, body.arm], [j.elbowB, body.arm], [j.handF, body.arm], [j.handB, body.arm],
+    [j.ankleF, body.limb + 8], [j.ankleB, body.limb + 8],
+  ] as const;
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const [point, radius] of points) {
+    const x = sx * (point.x * Math.cos(angle) - point.y * Math.sin(angle) - 40 * lie);
+    const y = sy * (point.x * Math.sin(angle) + point.y * Math.cos(angle) - body.hips * lie);
+    const worldX = x * Math.cos(tilt) - y * Math.sin(tilt);
+    const worldY = x * Math.sin(tilt) + y * Math.cos(tilt);
+    const margin = radius * Math.max(Math.abs(sx), sy);
+    left = Math.min(left, worldX - margin);
+    right = Math.max(right, worldX + margin);
+    top = Math.min(top, actor.y + worldY - margin);
+    bottom = Math.max(bottom, actor.y + worldY + margin);
+  }
+  return {left, right, top, bottom};
 }
 
 /** Middle of an actor's body, which is what hands, cameras and emitters aim at. */
@@ -271,6 +306,15 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   });
   const actorById = (id: string) => actors.find((a) => a.id === id)!;
 
+  for (const action of scene.timeline) {
+    if (action.do !== "reveal") continue;
+    const source = actorById(action.who);
+    const target = actorById(action.target);
+    target.opacity = 0;
+    target.x = source.x;
+    target.y = source.y;
+  }
+
   const point = (ref: string): Point => {
     const [name, part] = ref.split(".");
     const prop = props.get(name);
@@ -336,10 +380,11 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const clasps: {actor: ActorState; partner: ActorState; amount: number}[] = [];
   const pours = new Map<string, {prop: string; amount: number; angle: number}>();
   const grapples = new Map<string, {creature: PlacedProp; boat: PlacedProp; progress: number}>();
+  const falls = new Map<ActorState, {direction: number; progress: number}>();
   const byTime = [...scene.timeline].sort((a, b) => a.t - b.t);
   for (const action of byTime) {
     if (action.t > t) break;
-    const dur = action.duration ?? DEFAULT_DURATION[action.do] ?? 0.5;
+    const dur = action.duration ?? (action.do === "shimmer" ? scene.duration - action.t : DEFAULT_DURATION[action.do] ?? 0.5);
     const p = progress(action, dur, t);
     const raw = rawProgress(action.t, dur, t);
 
@@ -433,6 +478,25 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         lean: withLean ? mixed.lean : actor.pose.lean};
     };
     switch (action.do) {
+      case "reveal": {
+        const next = actorById(action.target);
+        next.x = actor.x;
+        next.y = actor.y;
+        next.facing = actor.facing;
+        actor.opacity *= 1 - ease("inOut", clamp((raw - 0.38) / 0.2, 0, 1));
+        next.opacity = ease("inOut", clamp((raw - 0.52) / 0.22, 0, 1));
+        const release = ease("inOut", clamp((raw - 0.68) / 0.32, 0, 1));
+        actor.revealLight = {
+          glow: ease("inOut", clamp(raw / 0.42, 0, 1)) * (1 - release),
+          pillar: ease("inOut", clamp((raw - 0.22) / 0.23, 0, 1)) * (1 - release),
+          width: 1 - 0.86 * release,
+          scale: Math.max(actor.scale, next.scale),
+        };
+        break;
+      }
+      case "shimmer":
+        if (t < action.t + dur) actor.shimmer = 0.7 + 0.3 * ease("out", clamp((t - action.t) / 0.45, 0, 1));
+        break;
       case "walk-to":
       case "run-to": {
         const goal = point(action.target).x;
@@ -753,6 +817,16 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       case "fall-down": {
         // Staggers back, loses balance, drops fast, lands with a thump and a small bounce.
         const a = t - (action.t + dur);
+        const prior = action.t >= 1 / 240 ? earlier(action.t - 1 / 240).actors : actors;
+        const origin = prior.find(person => person.id === actor.id)!;
+        const nearest = prior.filter(person => person.id !== actor.id && person.opacity > 0 &&
+          person.mode === "stand" && person.pose.lie < 0.5)
+          .sort((a, b) => Math.abs(a.x - origin.x) - Math.abs(b.x - origin.x))[0];
+        const direction = nearest && nearest.x !== origin.x ? Math.sign(origin.x - nearest.x) : -actor.facing;
+        falls.set(actor, {direction, progress: raw});
+        actor.facing = direction > 0 ? -1 : 1;
+        actor.lookAt = null;
+        actor.gaitAmount = 0;
         toPose(POSES.stagger, ease("out", Math.min(1, raw / 0.3)));
         toPose(POSES.lie, ease("in", clamp((raw - 0.2) / 0.8, 0, 1)));
         actor.squash += raw < 1 ? -0.16 * Math.sin(raw * Math.PI) : spring(a, 0.34, 0.1, 18);
@@ -1029,6 +1103,22 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       actor.pose = {...actor.pose, head: actor.pose.head + Math.max(-20, Math.min(20, up * 0.5))};
     }
   }
+  for (const [actor, fall] of falls) {
+    if (actor.pose.lie <= 0 && fall.progress >= 1) continue;
+    const {direction} = fall;
+    actor.facing = direction > 0 ? -1 : 1;
+    actor.x += direction * 22 * actor.scale * fall.progress;
+    const bounds = fallBounds(actor);
+    const standing = actors.filter(other => other !== actor && other.opacity > 0 && other.mode === "stand"
+      && other.pose.lie < 0.5 && !falls.has(other)).sort((a, b) => direction * (a.x - b.x));
+    for (const other of standing) {
+      const neighbour = fallBounds(other);
+      if (bounds.bottom < neighbour.top || bounds.top > neighbour.bottom) continue;
+      const left = other.x + neighbour.left - bounds.right - 8;
+      const right = other.x + neighbour.right - bounds.left + 8;
+      if (actor.x > left && actor.x < right) actor.x = direction > 0 ? right : left;
+    }
+  }
   const grips = new Map<string, Grip>();
   for (const {creature, boat, progress} of grapples.values()) {
     const {tilt} = grappleAt(progress, boat, creature);
@@ -1061,6 +1151,9 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   for (const actor of actors) {
     if (!actor.holding) continue;
     const prop = props.get(actor.holding)!;
+    if (scene.timeline.some(action => action.do === "reveal" && action.who === actor.id)) {
+      prop.opacity *= actor.opacity;
+    }
     if (actor.body === BODIES.raven) {
       const grip = ravenGrip(actor);
       prop.x = grip.x;

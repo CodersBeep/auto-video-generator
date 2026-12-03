@@ -597,6 +597,13 @@ class StoryContinuityTests(unittest.TestCase):
         self.assertEqual([], scene["timeline"])
         self.assertEqual(["surasa"], scene["camera"][0]["frame"])
 
+    def test_explicit_reveals_stage_missing_forms_for_any_cast(self):
+        cast = {"wolf": {"rig": "wolf"}, "freyja": {"rig": "woman"}}
+        shot = director.normalise({}, "s1", "The wolf turns into Freyja.", 5, {}, cast, "ancient", director.manifest())
+        action, = [a for a in shot["timeline"] if a["do"] == "reveal"]
+        self.assertEqual(("wolf", "freyja"), (action["who"], action["target"]))
+        self.assertEqual(1, len(shot["camera"]))
+
     def test_titles_wait_for_a_named_figures_first_visible_appearance(self):
         import story
 
@@ -671,7 +678,17 @@ class EpisodeContinuityTests(unittest.TestCase):
         for sid, narration in lines.items():
             shot = director.normalise({"actors": [{"id": "dog"}, {"id": "dharma"}]}, sid, narration, 5,
                                       {"retired_forms": retired[sid]}, self.cast, "ancient", CATALOG)
-            self.assertNotIn("dog", {actor["id"] for actor in shot["actors"]}, sid)
+            actors = {actor["id"]: actor for actor in shot["actors"]}
+            if sid == "s22":
+                self.assertIn("dog", actors)
+                self.assertTrue(actors["dharma"]["hidden"])
+                self.assertEqual(1, len(shot["camera"]))
+                reveal, = [action for action in shot["timeline"] if action["do"] == "reveal"]
+                self.assertEqual(("dog", "dharma"), (reveal["who"], reveal["target"]))
+                self.assertTrue(any(a["do"] == "emote" and a["who"] == "yudhishthira" and a["emotion"] == "shock"
+                                    for a in shot["timeline"]))
+            else:
+                self.assertNotIn("dog", actors, sid)
         self.assertEqual({"dharma"}, retired["return"])
 
     def test_disguise_begins_to_fall_away(self):

@@ -65,17 +65,27 @@ def subject(index, words, numbers, actors, single):
 
 def cue(scene, words):
     """Adds timed emote actions and the scene's speaker from its narration's words. Returns what it added."""
-    actors = [a["id"] for a in scene.get("actors", [])]
+    actors = [a["id"] for a in scene.get("actors", []) if not a.get("hidden")]
     if not words or not actors:
         return []
     single = actors[0] if len(actors) == 1 else None
     numbers = sentences(words, scene.get("narration"))
     timeline, added = scene.setdefault("timeline", []), []
     duration = float(scene.get("duration", 0)) or float("inf")
+    staged_cues = set()
+    for action in timeline:
+        if action.get("do") != "emote" or not action.get("cue"):
+            continue
+        word, occurrence = action["cue"]
+        matches = [index for index, (_, _, token) in enumerate(words) if _token(token) == word]
+        if occurrence < len(matches):
+            index = matches[occurrence]
+            action["t"] = round(words[index][0], 2)
+            staged_cues.add(index)
     for index, (start, end, word) in enumerate(words):
         token = _token(word)
         emotion = next((name for name, rule in EMOTION_WORDS.items() if _matches(rule, token)), None)
-        if emotion:
+        if emotion and index not in staged_cues:
             who = subject(index, words, numbers, actors, single)
             already = any(a.get("do") == "emote" and a.get("who") == who and abs(a["t"] - start) < 0.6
                           for a in timeline)

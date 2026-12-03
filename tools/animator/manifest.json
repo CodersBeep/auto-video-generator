@@ -1,4 +1,35 @@
 {
+  "cloth_colours": {
+    "white": "#f4ead6",
+    "clay": "#b75d42",
+    "jade": "#539392",
+    "deep": "#21535e",
+    "honey": "#eaaa52",
+    "night": "#233344",
+    "rose": "#c97b84",
+    "plum": "#6b4a6b",
+    "red": "#b0413e",
+    "blue": "#3f6fa3",
+    "green": "#5c8a4a",
+    "purple": "#6b4a6b",
+    "gold": "#d9a441",
+    "steel": "#9aa7b0",
+    "bronze": "#b07a45",
+    "ink": "#2b3135",
+    "denim": "#4f6d8f",
+    "grey": "#9a9a96",
+    "brown": "#6b4a32",
+    "black": "#232629",
+    "blonde": "#e2c07a",
+    "ginger": "#b8612f",
+    "cream": "#efe0c0",
+    "orange": "#d9793a",
+    "yellow": "#e8c44a",
+    "pink": "#e3a0a8",
+    "teal": "#2f7f7a",
+    "olive": "#7d7a3e",
+    "saffron": "#e39b2d"
+  },
   "settings": {
     "riverbank": {
       "description": "riverbank: a flowing river between a far bank of trees and a sandy near bank with reeds (sacred rivers, washing, crossings, meetings by water)",
@@ -932,6 +963,16 @@
       "description": "round shield",
       "parts": [],
       "height": 90,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "staff": {
+      "description": "wooden walking staff with a rounded handle",
+      "parts": [],
+      "height": 215,
       "eras": [
         "ancient",
         "medieval"
@@ -2105,6 +2146,8 @@
     "look-at",
     "talk-to",
     "emote",
+    "reveal",
+    "shimmer",
     "shrug",
     "wave",
     "nod",

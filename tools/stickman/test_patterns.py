@@ -214,6 +214,30 @@ class HaloTests(unittest.TestCase):
         gods.halo(plain, "Indra sits beside the king and talks.", cast)
         self.assertFalse(any(a.get("aura") for a in plain["actors"]))
 
+    def test_canonical_halos_and_appearance_persist_on_quiet_lines(self):
+        cast = {cid: gods.apply(cid, {"rig": "man", "hair": "curly"}) for cid in ("indra", "dharma", "bhima", "yudhishthira")}
+        scene = {"actors": [{"id": cid, "at": "left"} for cid in cast], "props": [], "timeline": [],
+                 "looks": {"indra": {"beard": True}, "dharma": {"headwear": "crown"}}}
+        gods.halo(scene, "They wait in silence.", cast)
+        self.assertEqual([True, True, None, None], [a.get("aura") for a in scene["actors"]])
+        self.assertEqual({}, scene["looks"])
+        self.assertEqual(("mukut", "gold"), (cast["indra"]["headwear"], cast["indra"]["colour"]))
+        self.assertEqual(("elder", "robe", "none"), tuple(cast["dharma"][key] for key in ("rig", "outfit", "headwear")))
+        self.assertEqual(("large", 1.15), (cast["bhima"]["rig"], scene["actors"][2]["scale"]))
+        self.assertEqual(("robe", "white", "#78394c", True), tuple(
+            cast["yudhishthira"][key] for key in ("outfit", "colour", "accent", "beard")))
+        self.assertEqual("staff", scene["props"][0]["kind"])
+
+    def test_cast_distinctness_resolves_collisions_with_default_looks(self):
+        cast = {"ada": {}, "bela": {"rig": "man", "colour": "clay"}, "cleon": {"hair": "short"},
+                "daedalus": {"colour": "#426b87"}}
+        gods.distinct_looks(cast)
+        self.assertEqual(4, len({look.get("colour", "clay") for look in cast.values()}))
+        original = {name: dict(look) for name, look in cast.items()}
+        gods.distinct_looks(cast)
+        self.assertEqual(original, cast)
+
+
 
 class ProcessionTests(unittest.TestCase):
     def test_journey_preserves_order_and_spacing_through_the_walk(self):

@@ -6,35 +6,58 @@ export function Creatures({kind, state, p, t}: {
   kind: "wolf" | "wyvern" | "dog"; state: ActorState; p: Palette; t: number;
 }) {
   return <g transform={`translate(${state.x} ${state.y}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale})`}>
-    {kind === "dog" ? <g transform="scale(0.8)"><Dog p={p} t={t} stride={Math.sin(state.gaitPhase) * state.gaitAmount} /></g>
+    {kind === "dog" ? <g transform="scale(0.8)"><Dog p={p} t={t} phase={state.gaitPhase} gait={state.gaitAmount} /></g>
       : kind === "wolf" ? <Wolf p={p} stride={Math.sin(state.gaitPhase) * state.gaitAmount} />
       : <Wyvern p={p} t={t} flying={state.mode === "fly"} />}
   </g>;
 }
 
-/** A slim stray dog in flat colours: tall ears, long snout, one dark patch, a tail that wags. */
-function Dog({p, t, stride}: {p: Palette; t: number; stride: number}) {
+/** A tan stray with a short muzzle, folded ear tips and a curled tail. */
+function Dog({p, t, phase, gait}: {p: Palette; t: number; phase: number; gait: number}) {
   const fur = mix(p.clay, p.honey, 0.4);
-  const shade = mix(fur, p.night, 0.3);
-  const muzzle = mix(fur, "#ffffff", 0.22);
-  const wag = Math.sin(t * 7) * (stride === 0 ? 6 : 3);
+  const shade = mix(fur, p.night, 0.25);
+  const muzzle = mix(fur, "#ffffff", 0.25);
+  const wag = Math.sin(t * 6) * 7;
+  const bob = Math.cos(phase * 2) * gait * 2;
+  const leg = (front: boolean, near: boolean) => {
+    const cycle = phase + (front === near ? 0 : Math.PI);
+    const stride = Math.cos(cycle) * gait;
+    const lift = Math.max(0, Math.sin(cycle)) * gait;
+    const x = front ? 38 : -43;
+    const offset = near ? 0 : -7;
+    const bend = x + offset + (front ? 4 : 13) + 10 * stride;
+    const jointY = (front ? -26 : -23) - lift * 10;
+    const foot = x + offset + stride * 22 - (front ? 0 : 6);
+    const footY = -5 - lift * 19;
+    const fill = near ? fur : shade;
+    return <g fill={fill}>
+      <path d={`M${x + offset - 10} ${-56 + bob} L${x + offset + 9} ${-57 + bob}
+        Q${bend + 9} ${jointY - 7} ${bend + 4} ${jointY + 3} L${bend - 5} ${jointY + 3}Z`} />
+      <path d={`M${bend - 5} ${jointY - 2} L${bend + 4} ${jointY - 2}
+        L${foot + 4} ${footY} L${foot - 4} ${footY}Z`} />
+      <ellipse cx={foot + 3} cy={footY} rx={10} ry={5} />
+    </g>;
+  };
   return <>
-    <path d={`M-58 -64 Q-80 ${-70 + wag * 0.3} ${-86 + wag} -96`} stroke={fur} strokeWidth={8} strokeLinecap="round" fill="none" />
-    {[-2, 2, -1, 1].map((phase, i) => {
-      const x = i % 2 ? 36 : -44;
-      const foot = x + stride * phase * 15;
-      const footY = -Math.max(0, stride * phase * 7);
-      return <path key={phase} d={`M${x} -52 L${x + (i % 2 ? 2 : -6) + stride * phase * 6} -22 L${foot} ${footY} h6`}
-        stroke={i < 2 ? shade : fur} strokeWidth={i < 2 ? 8 : 9} strokeLinecap="round" strokeLinejoin="round" fill="none" />;
-    })}
-    <path d="M-62 -60 Q-60 -80 -26 -78 L32 -78 Q54 -80 60 -64 L56 -50 Q22 -44 -22 -46 Q-60 -46 -62 -60 Z" fill={fur} />
-    <ellipse cx={-26} cy={-66} rx={11} ry={7} fill={shade} />
-    <path d="M38 -74 L54 -100 Q62 -112 78 -108 L108 -99 Q114 -95 108 -90 L84 -86 Q70 -80 62 -60 Z" fill={fur} />
-    <path d="M84 -88 L108 -90 Q113 -95 108 -99 L90 -103 Z" fill={muzzle} />
-    <path d="M58 -103 L63 -134 L76 -108 Z" fill={fur} />
-    <path d="M62 -106 L64 -124 L71 -108 Z" fill={shade} />
-    <circle cx={80} cy={-100} r={3.4} fill={p.night} />
-    <circle cx={110} cy={-95} r={3.6} fill={p.night} />
+    <path d={`M-59 ${-68 + bob} C-83 -72 -101 ${-89 + wag} -93 ${-105 + wag}
+      C-86 ${-119 + wag} -67 ${-111 + wag} -73 ${-98 + wag}`}
+      stroke={fur} strokeWidth={11} strokeLinecap="round" fill="none" />
+    {leg(false, false)}
+    {leg(true, false)}
+    <g transform={`translate(0 ${bob})`}>
+      <path d="M-64 -64 C-65 -83 -44 -87 -22 -81 C-3 -76 22 -85 37 -86
+        C57 -89 68 -69 60 -52 C49 -37 21 -44 0 -43 C-30 -40 -64 -44 -64 -64Z" fill={fur} />
+      <path d="M-41 -77 C-30 -82 -15 -74 -15 -67 C-16 -57 -31 -52 -40 -57 C-50 -63 -49 -73 -41 -77Z"
+        fill={shade} />
+      <path d="M39 -80 Q48 -90 52 -104 Q55 -119 72 -117 Q91 -116 93 -95 Q83 -75 61 -62Z" fill={fur} />
+      <path d="M80 -99 Q91 -100 103 -96 Q109 -90 101 -84 Q90 -79 78 -85Z" fill={muzzle} />
+      <path d="M55 -105 Q51 -119 61 -125 Q71 -132 77 -124 Q75 -118 70 -111 Q68 -100 62 -99Z" fill={shade} />
+      <path d="M61 -125 Q70 -133 77 -124 L70 -117 Q66 -123 61 -125Z" fill={fur} />
+      <circle cx={81} cy={-103} r={3.6} fill={p.night} />
+      <ellipse cx={104} cy={-94} rx={4.5} ry={3.7} fill={p.night} />
+    </g>
+    {leg(false, true)}
+    {leg(true, true)}
   </>;
 }
 

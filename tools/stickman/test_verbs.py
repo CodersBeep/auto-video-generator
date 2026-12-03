@@ -14,6 +14,28 @@ def scene(narration_props, actors=None, timeline=None, duration=5):
 
 
 class VerbTests(unittest.TestCase):
+    def test_named_expressions_target_the_actor_and_land_on_the_spoken_word(self):
+        import performance
+
+        for phrase, expected in (("jaw drops", "shock"), ("eyes widen", "shock"), ("gasps", "shock"),
+                                 ("weeps", "sad"), ("tears", "sad"), ("smiles", "happy"), ("glares", "angry")):
+            with self.subTest(phrase=phrase):
+                line = "Hermes watches as Pandora " + phrase + "."
+                s = scene([], actors=[{"id": "hermes", "at": "left"}, {"id": "pandora", "at": "right"}])
+                s["narration"] = line
+                verbs.act_line(s, line, {}, CATALOG)
+                words = [[i * 0.3, i * 0.3 + 0.25, word] for i, word in enumerate(line.split())]
+                performance.cue(s, words)
+                action, = [action for action in s["timeline"] if action["do"] == "emote"]
+                self.assertEqual(("pandora", expected, round(words[-1][0], 2)),
+                                 (action["who"], action["emotion"], action["t"]))
+
+    def test_shimmer_starts_on_the_hounds_body_at_the_opening_frame(self):
+        s = scene([], actors=[{"id": "pandora", "at": "left"}, {"id": "dog", "at": "right"}])
+        verbs.act_line(s, "The hound's fur begins to shimmer with golden light.", {}, CATALOG)
+        self.assertIn({"t": 0, "do": "shimmer", "who": "dog"}, s["timeline"])
+        self.assertNotEqual("shimmer", verbs.act_line(s, "The sword glows.", {}, CATALOG))
+
     def test_adjectives_and_intransitives_do_not_act(self):
         for line in ("Pandora's story begins with a rule: a closed box stays closed.",
                      "She lives among columns, with a sealed box placed in her care.",

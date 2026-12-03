@@ -309,3 +309,56 @@ test("optional character titles fade in and out within 2.5 seconds or the scene 
   assert.ok(titleOpacity(1.8, 1, 2) < 1);
   assert.equal(titleOpacity(2, 1, 2), 0);
 });
+
+test("a held reveal swells, trades forms at the same feet, then clears to the new actor", () => {
+  const s = scene({
+    actors: [{id: "wolf", at: "left"}, {id: "freyja", at: "right"}],
+    timeline: [{t: 1, do: "reveal", who: "wolf", target: "freyja", duration: 3.2}],
+  });
+  const [before, hidden] = evaluate(s, 620, 0.9).actors;
+  assert.equal(before.opacity, 1);
+  assert.equal(hidden.opacity, 0);
+  const [swelling, waiting] = evaluate(s, 620, 1.8).actors;
+  assert.ok(swelling.revealLight!.glow > 0);
+  assert.equal(waiting.opacity, 0);
+  const [fading, emerging] = evaluate(s, 620, 2.76).actors;
+  assert.ok(fading.opacity > 0 && fading.opacity < 1);
+  assert.ok(emerging.opacity > 0 && emerging.opacity < 1);
+  assert.equal(fading.revealLight!.pillar, 1);
+  assert.deepEqual([emerging.x, emerging.y], [fading.x, fading.y]);
+  const [thinning] = evaluate(s, 620, 3.85).actors;
+  assert.ok(thinning.revealLight!.width < fading.revealLight!.width);
+  const [gone, revealed] = evaluate(s, 620, 4.3).actors;
+  assert.equal(gone.opacity, 0);
+  assert.equal(gone.revealLight!.glow, 0);
+  assert.equal(revealed.opacity, 1);
+});
+
+test("a shimmer stays on its actor for the entire line", () => {
+  const s = scene({
+    actors: [{id: "dog", at: "left"}, {id: "hunter", at: "right"}],
+    timeline: [{t: 0, do: "shimmer", who: "dog"}],
+  });
+  for (const time of [0, 2.3, 5.99]) {
+    const [dog, hunter] = evaluate(s, 620, time).actors;
+    assert.ok(dog.shimmer! > 0);
+    assert.equal(hunter.shimmer, undefined);
+  }
+  assert.equal(evaluate(s, 620, 6).actors[0].shimmer, undefined);
+});
+
+test("the fall clears a standing neighbour throughout the descent on either side", () => {
+  for (const side of [-1, 1]) {
+    const s = scene({
+      actors: [{id: "faller", at: {x: 0.5}}, {id: "walker", at: {x: 0.5 + side * 0.105}}],
+      timeline: [{t: 1, do: "fall-down", who: "faller", duration: 0.9}],
+    });
+    for (let frame = 60; frame <= 120; frame++) {
+      const [falling, standing] = evaluate(s, 620, frame / 60).actors;
+      assert.equal(falling.facing, side);
+      const rotation = falling.pose.lie * Math.PI / 2;
+      const footEdge = falling.x + side * (55 * Math.cos(rotation) + 40 * falling.pose.lie);
+      assert.ok(side * (standing.x - footEdge) > 65);
+    }
+  }
+});
