@@ -441,6 +441,27 @@ STORY_CLICHES = (
 )
 STORY_CLICHE = re.compile(
     r"\b(?:" + "|".join(r"\s+".join(phrase.split()) for phrase in STORY_CLICHES) + r")\b", re.I)
+LONG_FORM_FILLER = re.compile(rf"{STORY_CLICHE.pattern}|\b(?:embark(?:s|ed|ing)?|testament)\b", re.I)
+LONG_FORM_EXPLANATION = (
+    "Where the source supports it, a chapter may include one CONTEXT line grounding who, where or when in "
+    "the tradition, one MEANING line explaining what a symbol or choice signifies, and occasionally a VERSIONS "
+    "note naming a relevant telling. Speak these naturally without labels. Anchor each line in one drawable "
+    "person, object, action or image. Ground context in attested details, frame interpretation as interpretation, "
+    "and attribute variant details to their own telling without blending versions. Never invent facts, customs, "
+    "sources or sensory details. Skip these lines when the source offers no support."
+)
+LONG_FORM_VOICE = (
+    "Use a warm, spoken storyteller voice. Vary sentence lengths with short punch lines at turns and longer "
+    "flowing descriptions grounded in concrete sensory detail. On first mention, give each character's full "
+    "canonical name and a short accurate descriptor, respecting canonical disguises. Avoid semicolons and "
+    "filler such as 'little did they know', 'embark', 'tapestry' and 'testament'."
+)
+LONG_FORM_ENDING = (
+    "For long-form, reserve the penultimate narration line for a reflection that ties back to the hook over a "
+    "drawable image, followed on that line by a short aphorism. Show the canonical outcome before the reflection "
+    "or over the same image. Then use the existing closing viewer question. The spoken CTA is added after "
+    "the question during packaging. Keep it out of the narration beats."
+)
 HOOK_TYPES = ("curious_fact", "assumption", "imagine", "direct_question", "dilemma")
 STORY_HOOK = ("Choose the best hook for the myth: curious_fact, assumption (challenge a specific assumption), "
               "imagine (begin with Imagine and a striking situation), direct_question (ask about a precise "
@@ -481,9 +502,11 @@ STORY_SOURCE = ("When the myth has a canonical text, name the text naturally in 
                 "Do not invent a source or claim a detail the named text does not support.")
 
 
-def check_story_voice(beats, *, opening=True):
+def check_story_voice(beats, *, opening=True, long_form=False):
     if opening and beats and GENERIC_STORY_OPENER.search(beats[0][1]):
         raise ReviewRejected("Rewrite line 1 to replace the generic opener. " + STORY_HOOK, [1], "voice")
+    if long_form:
+        return  # Long-form filler and punctuation are style notes in the editorial review.
     flagged = []
     matches = []
     for number, (_, line) in enumerate(beats, 1):
@@ -515,9 +538,10 @@ def compound_story_line(line):
     return False
 
 
-def check_story_events(beats, finished, pack, abridged=False, *, opening=True):
-    check_story_voice(beats, opening=opening)
-    compound = [number for number, (_, line) in enumerate(beats, 1) if compound_story_line(line)]
+def check_story_events(beats, finished, pack, abridged=False, *, opening=True, long_form=False):
+    check_story_voice(beats, opening=opening, long_form=long_form)
+    compound = [number for number, (_, line) in enumerate(beats, 1)
+                if compound_story_line(line.replace(";", ".") if long_form else line)]
     if compound and not abridged:
         raise ReviewRejected(
             "Rewrite the flagged lines in outline order with one event per beat. "
@@ -612,8 +636,11 @@ def story_outline(settings, topic, title, target, metadata=None, *, minutes=None
             "Add chapters to the JSON as an ordered array of objects with name and beats (integer line count). "
             "Use four to six distinct, short chapter names without numbers. Chapter one includes two opening "
             "hook beats before its title card. Give the first two chapters together about one quarter of the "
-            "lines if the story permits. Keep each chapter a continuous part of the same telling. Use source-backed "
-            "cultural context and interpretation for short myths. Resolve the opening question or promise in the telling."
+            "lines if the story permits. Keep each chapter a continuous part of the same telling. "
+            "End each non-final chapter with a forward hook that opens a specific, truthful loop. Plan its payoff "
+            "in a later chapter. Near the midpoint, tease the canonical climax without giving away its outcome. "
+            "Pay off every loop and resolve the opening question or promise. Use existing line slots for these beats. "
+            + " ".join((LONG_FORM_EXPLANATION, LONG_FORM_VOICE, LONG_FORM_ENDING))
         )
     request = json.dumps({"topic": topic, "title": title, "target": target, "full_story_minimum": minimum})
     crowded = None
@@ -652,7 +679,7 @@ CANON_ISSUES = {"canon", "retired_character"}
 STYLE_ISSUES = {"style", "compound"}
 
 
-def story_findings(result, rulings, size, abridged, *, check_hook=False):
+def story_findings(result, rulings, size, abridged, *, check_hook=False, long_form=False):
     """Apply previous fact rulings and keep independent findings separate."""
     accepted = {canon_key(fact) for fact in rulings}
     findings = result.get("findings")
@@ -664,9 +691,10 @@ def story_findings(result, rulings, size, abridged, *, check_hook=False):
     if not findings:
         return None
     findings = [{**entry, "issue": "missing_beat"} if entry["issue"] in (None, *STYLE_ISSUES)
+                 and not (long_form and entry["issue"] == "style")
                  and missing_beat(entry["issue"], entry["reason"]) else entry for entry in findings]
     return [entry for entry in findings if not (
-        (abridged and entry["issue"] in STYLE_ISSUES)
+        (abridged and entry["issue"] in STYLE_ISSUES and not (long_form and entry["issue"] == "style"))
         or (entry["issue"] in CANON_ISSUES and isinstance(entry.get("fact"), str)
             and not (check_hook and entry["beat"] <= 2) and canon_key(entry["fact"]) in accepted)
     )]
@@ -675,10 +703,12 @@ def story_findings(result, rulings, size, abridged, *, check_hook=False):
 def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None):
     prompt = (pack or packs.get(packs.DEFAULT_PACK)).text("review")
     request = {"topic": topic, "narration": [line for _, line in beats]}
+    long_form = False
     if pack and pack.format == "story":
         abridged = bool(plan and plan.get("abridged"))
         chapter = plan.get("chapter") if plan else None
-        check_story_events(beats, finished, pack, abridged, opening=chapter in (None, 1))
+        long_form = chapter is not None
+        check_story_events(beats, finished, pack, abridged, opening=chapter in (None, 1), long_form=long_form)
         if plan is not None:
             request["story_plan"] = plan
         prompt += (" Check names, identities and events already narrated even in unfinished batches. "
@@ -713,8 +743,25 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
                 "Earlier narration in story_plan.context is for continuity only. Check the hook and source "
                 "attribution only in chapter one. Require a continuous handoff between chapters. "
                 "In chapter one, check that the selected hook is delivered in the opening two lines. "
-                "In the final chapter, check that the opening question or promise was answered in the story."
+                "In the final chapter, check that the opening question or promise was answered in the story. "
+                "Long-form style checklist: check warm spoken voice, rhythm, sensory detail, descriptors on "
+                "first mention, filler (little did they know, embark, tapestry, testament), and semicolons. "
+                "Check for a truthful forward hook at the end of each non-final chapter, a midpoint tease of "
+                "the climax, and payoffs that close the loops. Check that the ending reflects back on the hook "
+                "and gives an aphorism before the closing question. The CTA is handled during packaging. "
+                "These checklist concerns are non-blocking. Report them as issue style even when other findings "
+                "are present. Use missing_beat for missing canonical plot events. "
+                "Check each CONTEXT, MEANING and VERSIONS line for source support and a drawable anchor. "
+                "Flag invented or unsupported factual claims as canon, including customs, variant attributions, "
+                "details implied by a teaser, and interpretations presented as fact. Apply undrawable to a line "
+                "with no drawable anchor, and compound to distinct events sharing a line as usual."
             )
+            for number, (_, line) in enumerate(beats, 1):
+                filler = LONG_FORM_FILLER.search(line)
+                if filler:
+                    print(f"Beat {number} style note: avoid filler {filler[0]!r}", flush=True)
+                if ";" in line:
+                    print(f"Beat {number} style note: avoid semicolons", flush=True)
     if not finished:
         prompt += " This is an unfinished episode. Defer the ending check until the last batch."
     result = complete(settings, [{"role":"system","content":prompt},
@@ -723,7 +770,12 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
     if plan is not None and isinstance(result, dict):
         rulings = plan["canon_rulings"]
         check_hook = chapter in (None, 1) and plan.get("hook_type") == "curious_fact"
-        findings = story_findings(result, rulings, len(beats), abridged, check_hook=check_hook)
+        findings = story_findings(result, rulings, len(beats), abridged, check_hook=check_hook, long_form=long_form)
+        if long_form and findings is not None:
+            for entry in findings:
+                if entry["issue"] == "style":
+                    print(f"Beat {entry['beat']} style note: {entry['reason']}", flush=True)
+            findings = [entry for entry in findings if entry["issue"] != "style"]
         if findings:
             actionable = [entry for entry in findings if entry["issue"] not in STYLE_ISSUES] or findings
             issues = {entry["issue"] for entry in actionable}
@@ -744,6 +796,9 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
                 print("Keeping the story after applying the agreed plan and earlier canon rulings", flush=True)
             if rejection:
                 raise rejection
+            return
+        if long_form and result.get("issue") == "style":
+            print(f"Keeping chapter with a style note: {result.get('reason', '')}", flush=True)
             return
         if abridged and result.get("issue") in STYLE_ISSUES and not missing_beat(result.get("issue"), result.get("reason")):
             print(f"Keeping abridged story with a style note: {result.get('reason', '')}", flush=True)
@@ -782,7 +837,13 @@ def repair_beats(settings, topic, beats, rejection, pack, finished, plan=None):
                      "someone; pick up, hold up, give, throw, drop or carry a thing; open or shut a box, jar, chest "
                      "or door; eat, drink, climb; grow or shrink; fire, smoke, light, rain, lightning), naming who "
                      "does it; show a feeling or choice through one of them.")
-        if finished and len(beats) - 1 in flagged:
+        if plan and plan.get("chapter") is not None:
+            rules.extend((LONG_FORM_EXPLANATION, LONG_FORM_VOICE))
+            rules.append("Preserve chapter-end forward hooks, the midpoint tease, and the planned payoffs. "
+                         "Use promises the canonical telling delivers.")
+            if finished:
+                rules.append(LONG_FORM_ENDING)
+        elif finished and len(beats) - 1 in flagged:
             rules.append("Show the canonical outcome and end that beat with a brief moral aphorism over the same image.")
         if finished and len(beats) in flagged:
             rules.append("The final beat is solely a question addressed to the viewer about the story's choice.")
@@ -1166,14 +1227,24 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
             beat_instruction += (
                 " Expand only these ordered outline entries, one narration line per entry: "
                 + json.dumps(outline[len(beats):len(beats) + count], ensure_ascii=False)
-                + " End the canonical outcome beat with one short, memorable moral aphorism over its image."
-                " When the last entry is the viewer question, speak it verbatim, with no new action."
             )
+            if not named_chapters:
+                beat_instruction += " End the canonical outcome beat with one short, memorable moral aphorism over its image."
+            beat_instruction += " When the last entry is the viewer question, speak it verbatim, with no new action."
             if named_chapters:
                 beat_instruction += (
                     " Average 16–17 spoken words per beat across this chapter. Let punctuation create natural "
-                    "pauses. Pick up the previous chapter's action directly. No recap or standalone introduction."
+                    "pauses. Pick up the previous chapter's action directly. No recap or standalone introduction. "
+                    "Deliver the planned midpoint tease and payoffs in their assigned beats. "
+                    + " ".join((LONG_FORM_EXPLANATION, LONG_FORM_VOICE))
                 )
+                if index + 1 == len(purposes):
+                    beat_instruction += " " + LONG_FORM_ENDING
+                elif written + count == chapter_count:
+                    beat_instruction += (
+                        " End this chapter on a forward hook that opens a specific loop over one drawable image. "
+                        "Promise only what the later canonical beats pay off."
+                    )
             if not beats and plan.get("hook_type") in HOOK_TYPES:
                 beat_instruction += f" Deliver the selected {plan['hook_type']} hook. {STORY_HOOK}"
         else:
@@ -1201,6 +1272,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
         system = instructions
         if is_story:
             system += "\nAgreed story plan: " + json.dumps(plan)
+        if named_chapters:
+            system += "\nThe long-form chapter directions take precedence for pacing and the placement of the aphorism."
         if structured and structured["type"] == "json_schema":
             system = system.replace("a beats array", "a beats object").replace(
                 "a 'beats' array of objects", "a 'beats' object")

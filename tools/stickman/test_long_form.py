@@ -1,4 +1,6 @@
 import json
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import re
 import sys
@@ -37,6 +39,7 @@ class ChapterModel:
         system, user = (message["content"] for message in messages)
         if system.startswith("Plan a canonical story"):
             self.request = json.loads(user)
+            self.outline_prompt = system
             return {"outline": self.lines, "hook_type": "curious_fact", "chapters": CHAPTERS}
         if system.startswith("Review the entire"):
             self.reviews.append(json.loads(user))
@@ -109,6 +112,66 @@ class LongFormTests(unittest.TestCase):
             ai_episode.story_outline(SETTINGS, "A myth", None, 82, metadata, minutes=9)
         self.assertEqual("imagine", metadata["hook_type"])
         self.assertIn("If uncertain, choose another hook", complete.call_args.args[1][0]["content"])
+
+    def test_long_form_plans_visual_explanation_and_places_retention_beats(self):
+        model, _, _ = self.run_preview()
+        for rule in ("one CONTEXT line", "one MEANING line", "occasionally a VERSIONS",
+                     "one drawable", "Near the midpoint", "Pay off every loop", "existing line slots"):
+            self.assertIn(rule, model.outline_prompt)
+        self.assertEqual(4, sum("End this chapter on a forward hook" in prompt for prompt in model.writes))
+        self.assertIn("full canonical name and a short accurate descriptor", model.writes[0])
+        self.assertIn("reflection that ties back to the hook", model.writes[-1])
+        self.assertIn("followed on that line by a short aphorism", model.writes[-1])
+        self.assertIn("spoken CTA is added after the question", model.writes[-1])
+
+    def test_short_outline_and_review_omit_long_form_rules(self):
+        lines = outline()[:7] + [outline()[-1]]
+        beats = [("scene-wide", line) for line in lines]
+        with patch.object(ai_episode, "complete", side_effect=[{"outline": lines}, {"passed": True}]) as complete:
+            ai_episode.story_outline(SETTINGS, "A myth", None, 8)
+            ai_episode.review_explainer(SETTINGS, "A myth", beats, True, STORY)
+        for call in complete.call_args_list:
+            prompt = call.args[1][0]["content"]
+            for rule in ("CONTEXT", "midpoint tease", "Long-form style checklist", "reflection that ties back"):
+                self.assertNotIn(rule, prompt)
+
+    def test_editor_reports_banned_phrases_and_checklist_as_nonblocking(self):
+        beats = [
+            ("scene-wide", "Little did they know, Loki would speak."),
+            ("scene-wide", "Thor embarks on his journey."),
+            ("scene-wide", "A tapestry hangs above the door."),
+            ("scene-wide", "The hammer gleams; a testament to their bargain."),
+        ]
+        plan = {"chapter": 2, "outline": [line for _, line in beats], "canon_rulings": []}
+        finding = {"beat": 4, "issue": "style", "reason": "The closing forward hook is missing."}
+        output = StringIO()
+        with (patch.object(ai_episode, "complete", return_value={"passed": False, "findings": [finding]}) as complete,
+              redirect_stdout(output)):
+            self.assertEqual(beats, ai_episode.reviewed(SETTINGS, "A myth", beats, False, STORY, plan=plan))
+        complete.assert_called_once()
+        self.assertIn("Long-form style checklist", complete.call_args.args[1][0]["content"])
+        for note in ("Little did they know", "embarks", "tapestry", "testament", "semicolons", finding["reason"]):
+            self.assertIn(note, output.getvalue())
+
+    def test_invented_context_is_blocking_even_with_a_style_note(self):
+        invented = "In Vedic India, every guest wore a silver crown at the doorway."
+        beats = [("scene-wide", invented)]
+        plan = {"chapter": 2, "abridged": True, "outline": [invented], "canon_rulings": []}
+
+        def editor(settings, messages, *args, **kwargs):
+            self.assertIn("Check each CONTEXT, MEANING and VERSIONS line for source support", messages[0]["content"])
+            self.assertEqual([invented], json.loads(messages[1]["content"])["narration"])
+            return {"passed": False, "findings": [
+                {"beat": 1, "issue": "style", "reason": "Vary the sentence length."},
+                {"beat": 1, "issue": "canon", "reason": "The silver crown custom is invented.", "fact": invented},
+            ]}
+
+        with patch.object(ai_episode, "complete", side_effect=editor):
+            with self.assertRaises(ai_episode.ReviewRejected) as rejected:
+                ai_episode.review_explainer(SETTINGS, "A myth", beats, False, STORY, plan)
+        self.assertTrue(rejected.exception.hard)
+        self.assertEqual("canon", rejected.exception.issue)
+        self.assertEqual((1,), rejected.exception.beats)
 
     def test_editor_rejects_invented_fact_as_canon(self):
         invented = "Why do all crows bring gifts to every funeral?"
