@@ -10,7 +10,7 @@ type Props = {episode: unknown};
 const View = ({episode}: Props) => <EpisodeView episode={episode as EpisodeSpec} />;
 
 type ThumbnailProps = Props & {words: string; variant: number};
-const ThumbnailView = ({episode, ...props}: ThumbnailProps) => <Thumbnail episode={episode as EpisodeSpec} {...props} />;
+export const ThumbnailView = ({episode, ...props}: ThumbnailProps) => <Thumbnail episode={episode as EpisodeSpec} {...props} />;
 
 export const Root = () => (<>
   <Composition
