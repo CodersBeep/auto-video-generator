@@ -1,8 +1,10 @@
 import React from "react";
 import {useCurrentFrame, useVideoConfig} from "remotion";
 import {ease} from "./ease";
+import {OrnamentRule} from "../style/ornaments";
+import type {Tradition} from "../spec/schema";
 
-type HeadlineProps = {title: string; opening?: boolean; subline?: string; elapsed: number; remaining: number; fadeOut: number};
+type HeadlineProps = {title: string; tradition?: Tradition; opening?: boolean; subline?: string; elapsed: number; remaining: number; fadeOut: number};
 
 export function Headline(props: HeadlineProps) {
   const frame = useCurrentFrame();
@@ -10,7 +12,7 @@ export function Headline(props: HeadlineProps) {
   return <HeadlineGraphic {...props} t={frame / fps} height={height} />;
 }
 
-export function HeadlineGraphic({title, opening, subline, elapsed, remaining, fadeOut, t, height}: HeadlineProps & {
+export function HeadlineGraphic({title, tradition, opening, subline, elapsed, remaining, fadeOut, t, height}: HeadlineProps & {
   t: number; height: number;
 }) {
   const px = (size: number) => size * height / 1080;
@@ -23,8 +25,8 @@ export function HeadlineGraphic({title, opening, subline, elapsed, remaining, fa
     opacity: enter * exit, transform: `translateX(${-px(30) * (1 - enter)}px)`,
     color: "#fff", fontFamily: "'DejaVu Sans', Arial, sans-serif", textTransform: opening ? undefined : "uppercase",
     textShadow: "0 2px 5px rgba(12, 14, 20, .75)"}}>
-    <div style={{width: px(72), height: px(6), background: "#ffd36a", marginBottom: px(10)}} />
     <div style={{fontSize: px(opening ? 84 : 60), fontWeight: 900, lineHeight: 1.04, letterSpacing: px(1)}}>{title}</div>
+    <OrnamentRule tradition={tradition} scale={height / 1080} />
     {subline && <div style={{marginTop: px(7), fontSize: px(26), fontWeight: 800, letterSpacing: px(1.6)}}>{subline}</div>}
   </div>;
 }

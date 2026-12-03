@@ -422,6 +422,7 @@ class DirectTests(unittest.TestCase):
             episode = director.direct("Pandora", [("scene-wide~jar~jar~~~ancient", "Zeus hands Pandora a sealed jar.")],
                                       settings=("https://x", "k", "m"))
         scene = episode["scenes"][0]
+        self.assertEqual("Greek", episode["tradition"])
         self.assertEqual(("palace", "dusk"), (scene["setting"]["id"], scene["setting"]["time"]))
         self.assertIn("give", [a["do"] for a in scene["timeline"]])
         self.assertEqual([], director.check(episode))
@@ -436,6 +437,7 @@ class DirectTests(unittest.TestCase):
             episode = director.direct("Thor", [("scene-wide", "Thor swings his hammer at the giant.")],
                                       settings=("https://x", "k", "m"))
         scene = episode["scenes"][0]
+        self.assertEqual("Norse", episode["tradition"])
         self.assertEqual("mountains", scene["setting"]["id"])
         self.assertIn("strike", [a["do"] for a in scene["timeline"]])
         self.assertEqual("hammer", scene["props"][0]["kind"])
@@ -1062,6 +1064,7 @@ class RepairFallbackTests(unittest.TestCase):
             episode = director.direct("Yudhishthira", planner["beats"][:-1], packs.get("general").with_format("story"),
                                       saved=planner["director"], settings=("unused",))
         stage.assert_not_called()
+        self.assertEqual("Indian", episode["tradition"])
         self.assertEqual(14, len(episode["scenes"]))
         self.assertEqual("continue", episode["scenes"][4]["transition_in"])
         self.assertEqual([], director.check(episode))

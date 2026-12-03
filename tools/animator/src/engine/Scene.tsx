@@ -2,6 +2,7 @@ import React from "react";
 import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec, SceneSpec} from "../spec/schema";
 import {Person} from "../rigs/Person";
+import {PatternContext, PatternDefs} from "../style/patterns";
 import {Effect, LIGHT_EFFECTS} from "../world/effects";
 import {ActorHalo, BodyShimmer, ClimaxEffect, DivineHalo, HorizonMist, RevealLight} from "../world/cinematic";
 import {INDOOR} from "../world/indoor";
@@ -68,6 +69,8 @@ export function Scene(props: SceneProps) {
 export function SceneFrame({episode, scene, offset = 0, showTitles = true, context, frame, fps}: SceneProps & {
   frame: number; fps: number;
 }) {
+  const scope = `fabric-${React.useId()}`;
+  const tradition = episode.tradition;
   const t = frame / fps + offset;
   const sequenceTime = context?.options.sequenceTime ?? 0;
   const clock = sequenceTime + t;
@@ -93,6 +96,20 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     : room ? ROOMS[room].outdoor : !Object.hasOwn(INDOOR, scene.setting.id) && !NO_HORIZON.has(scene.setting.id);
   const mist = night && outdoors && scene.setting.haze !== 0;
   const state = evaluate(scene, place.ground, t, {cast: episode.cast, ...context?.options});
+  const swatches = tradition && !scene.graphic ? state.actors.flatMap(actor => {
+    const look = {...episode.cast[actor.id], ...scene.looks[actor.id]};
+    if (look.material !== "flesh" || actor.form || actor.opacity <= 0) return [];
+    const costume = actor.costume ?? look.costume ?? [];
+    const top = cloth(p, costume.includes("dress") ? "white" : look.colour);
+    const accent = cloth(p, look.accent);
+    return [
+      {role: look.role, part: "body" as const, baseColor: top},
+      {part: "skirt" as const, baseColor: top},
+      {part: "skirt" as const, baseColor: accent},
+      {part: "band" as const, baseColor: accent},
+      ...(costume.includes("cloak") ? [{role: look.role, part: "body" as const, baseColor: p.deep}] : []),
+    ];
+  }) : [];
   const cam = cameraAt(scene, state, t, context);
   const flash = flashAt(scene, t, fps);
   const placeProps = {room, recipe, place: scene.setting.id, empty: scene.setting.empty, p,
@@ -199,6 +216,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         preserveAspectRatio="xMidYMid slice">
         {/* Rim light: a pale edge on the side facing the light, so people stay readable against a dark set. */}
         <defs>
+          {tradition && !scene.graphic && <PatternDefs tradition={tradition} scope={scope} swatches={swatches} architecture={!outdoors && tradition !== "other"} />}
           {light && <filter id="subject-key" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
             <feDiffuseLighting in="SourceAlpha" surfaceScale={4} diffuseConstant={0.8}
               lightingColor={light === "warm" ? "#ffdb9a" : "#a8d9ff"} result="light">
@@ -221,7 +239,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
             <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="rim" /></feMerge>
           </filter>
         </defs>
-        {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <>
+        {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <PatternContext.Provider value={{tradition, scope}}>
         {cam.blur ? <>
           <g style={{filter: `blur(${cam.blur}px)`}}><Place {...placeProps}>{null}</Place></g>
           <g transform={layerTransform(cam, 1)}>{foreground}</g>
@@ -240,9 +258,9 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
           {state.effects.filter((effect) => climax(effect) && !effect.radial)
             .map((effect, i) => <ClimaxEffect key={i} effect={onClock(effect)} t={clock} />)}
         </g>
-        </>}
+        </PatternContext.Provider>}
       </svg>
-      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} frame={frame} />}
+      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} />}
       {!!titles && titles.length > 0 && <CharacterTitles titles={titles} duration={scene.duration} t={t} />}
       {flash && <AbsoluteFill style={{backgroundColor: flash.colour, opacity: flash.opacity}} />}
     </AbsoluteFill>

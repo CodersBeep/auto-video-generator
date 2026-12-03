@@ -1,4 +1,5 @@
 import React from "react";
+import {ArchitecturalBand} from "../style/patterns";
 import {random} from "remotion";
 import type {Setting} from "./settings";
 import {Clouds, Ground, Layer, Ridge, type SettingProps, Sky, Tree} from "./kit";
@@ -57,6 +58,7 @@ function NorseHall({p, time, t, cam, children}: SettingProps) {
           <g key={x}>
             <rect x={x - 22} y={120} width={44} height={460} fill={light} />
             <rect x={x + 4} y={120} width={18} height={460} fill={wood} />
+            <ArchitecturalBand x={0} y={0} width={424} height={24} transform={`translate(${x + 4} 142) rotate(90)`} tradition="Norse" />
             {[200, 300, 400].map((y) => <path key={y} d={`M${x - 22} ${y} l44 20 M${x - 22} ${y + 20} l44 -20`} stroke={wood} strokeWidth={3} />)}
             <path fill={light} d={`M${x - 24} 124 C${x - 20} 80 ${x + 10} 64 ${x + 44} 74 L${x + 60} 86 L${x + 36} 92 C${x + 20} 92 ${x + 10} 104 ${x + 22} 124 Z`} />
             <circle cx={x + 30} cy={80} r={3} fill={p.cloth.red} />

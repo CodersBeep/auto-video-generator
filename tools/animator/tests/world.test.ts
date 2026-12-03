@@ -195,7 +195,7 @@ test("saved chapter headlines use large white type and hold between their slide 
     assert.match(starting, /opacity:0;transform:translateX\(-30px\)/);
     assert.match(held, /opacity:1;transform:translateX\(0px\)/);
     assert.match(held, /radial-gradient.*color:#fff/);
-    assert.match(held, /background:#ffd36a/);
+    assert.match(held, /font-size:60px[^>]*>[^<]+<\/div><svg[^>]*color:#ffd36a/);
     assert.match(held, /font-size:60px;font-weight:900/);
     assert.match(held, /font-size:26px;font-weight:800/);
     assert.ok(held.includes(title));

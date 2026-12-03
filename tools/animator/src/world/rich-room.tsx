@@ -1,4 +1,5 @@
 import React from "react";
+import {ArchitecturalBand} from "../style/patterns";
 import {random} from "remotion";
 import type {Camera} from "../engine/camera";
 import {Foreground, Glow, LightPool, LightShaft, daylight, flicker} from "./lighting";
@@ -36,6 +37,7 @@ export function Pillar({id, x, s, lit}: {id: string; x: number; s: Style; lit: 1
           <path key={i} d={`M${x} ${220 + i * 44} l10 11 l-10 11 l-10 -11 Z`} fill={s.metal} opacity={0.55} />
         ))}
       </> : s.arch === "timber" ? <>
+        <ArchitecturalBand x={0} y={0} width={414} height={24} transform={`translate(${x + 12} 118) rotate(90)`} tradition="Norse" />
         {Array.from({length: 6}, (_, i) => (
           <path key={i} d={`M${x - 30} ${150 + i * 66} l60 0 M${x - 30} ${164 + i * 66} l30 14 l30 -14`} stroke={s.metal}
             strokeWidth={4} fill="none" opacity={0.6} />
@@ -94,6 +96,7 @@ export function WallCarving({s, skip, niches = true}: {s: Style; skip: [number, 
       {Array.from({length: 40}, (_, i) => (
         <path key={i} d={`M${-380 + i * 60} 42 l12 12 l-12 12 l-12 -12 Z`} fill={s.metal} opacity={0.7} />
       ))}
+      <ArchitecturalBand x={-400} y={84} width={2080} height={32} />
       <rect x={-400} y={74} width={2080} height={5} fill={s.metal} opacity={0.8} />
     </>
   );
