@@ -162,8 +162,8 @@ class ReviewRepairTests(unittest.TestCase):
         review = GENERAL.with_format("story").text("review")
         for requirement in ("Accept spoken storytelling", "short punch lines with a drawable image",
                             "clear pronouns referring to the previous line", "callbacks that add meaning",
-                            "Reject beats that simply retell an earlier event",
-                            "Reject any line with no drawable action or image"):
+                            "Reject only a beat that retells the same event",
+                            "Reject any line with no drawable action, reaction or image"):
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, review)
 
