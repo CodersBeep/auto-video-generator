@@ -251,6 +251,118 @@ class FormatPlanningTests(unittest.TestCase):
         self.assertNotIn("Format:", model.systems[0])
         self.assertEqual("explainer", saves[-1]["format"])
 
+class AbridgedStoryTests(unittest.TestCase):
+    topic = "Yudhishthira's final journey to heaven in the Mahabharata"
+    moral = "Loyalty outweighs even paradise."
+    refusal = "Yudhishthira refuses to board without the dog and then the dog reveals himself as Dharma."
+    ascent = "Yudhishthira ascends in Indra's chariot."
+    journey = [
+        "Imagine Yudhishthira climbing toward heaven with a dog beside him, as the Mahabharata tells it.",
+        "Draupadi falls on the mountain path.",
+        "Bhima asks why she fell.",
+        "Yudhishthira says she favoured Arjuna.",
+        "Sahadeva falls on the rocky path.",
+        "Yudhishthira speaks of Sahadeva's pride in his wisdom.",
+        "Nakula falls beside the trail.",
+        "Yudhishthira speaks of Nakula's pride in his beauty.",
+        "Arjuna falls on the slope.",
+        "Bhima collapses on the climb.",
+        "Indra arrives in his chariot and offers heaven to Yudhishthira alone.",
+    ]
+
+    def generate(self, outline, script, reviews=(), repair=None, saved=None):
+        model = FakeModel(planner_lines=script, repair=repair)
+        saves, requests = [], []
+        verdicts = iter(reviews)
+
+        def complete(settings, messages, *args, **kwargs):
+            system, user = (message["content"] for message in messages)
+            if system.startswith("Plan a canonical story outline"):
+                self.assertIn("canonical resting point", system)
+                self.assertEqual(len(outline), json.loads(user)["target"])
+                return {"outline": outline, "natural_length": 26, "abridged": True, "moral": self.moral}
+            if system.startswith("Review the entire"):
+                requests.append(json.loads(user))
+                return next(verdicts, {"passed": True})
+            return model(settings, messages, *args, **kwargs)
+
+        with patch("ai_episode.complete", complete), patch("ai_episode.provider_settings", return_value=SETTINGS), \
+                patch("time.sleep"):
+            beats = ai_episode.generate_episode(self.topic, len(outline), GENERAL, video_format="story",
+                                                saved=saved, checkpoint=saves.append)
+        self.assertTrue(all(3 <= len(text.split()) <= 20 for _, text in beats))
+        self.assertEqual(QUESTION, beats[-1][1])
+        return beats, saves, requests, model
+
+    def test_log_sequence_keeps_the_canon_ruling_and_retries_then_trims_the_repair(self):
+        fact = "The dog reveals himself as Dharma after Yudhishthira refuses to abandon him."
+        outline = self.journey + [self.refusal, self.ascent + " " + self.moral, QUESTION]
+        draft = outline[:12] + ["Yudhishthira ascends in a chariot built by his brothers.", QUESTION]
+        too_long = self.ascent[:-1] + (
+            ", while the clouds spread out far beneath him and the mountain disappears into the blue "
+            "distance below the rising light."
+        )
+        reviews = [
+            {"passed": True, "accepted_facts": [fact]},
+            {"passed": False, "findings": [
+                {"beat": 12, "issue": "compound", "reason": "Split the refusal and reveal."},
+                {"beat": 13, "issue": "canon", "reason": "The brothers did not build the chariot.",
+                 "fact": draft[12]},
+            ]},
+            {"passed": False, "findings": [
+                {"beat": 12, "issue": "canon", "reason": "The dog does not reveal himself as Dharma.", "fact": fact},
+                {"beat": 13, "issue": "style", "reason": "Expand the entire later heaven episode."},
+            ]},
+        ]
+        beats, saves, requests, model = self.generate(outline, draft, reviews, lambda _: {13: too_long})
+        self.assertEqual(self.refusal, beats[11][1])
+        self.assertEqual(self.ascent + " " + self.moral, beats[12][1])
+        self.assertEqual([[13], [13]], [request["rewrite"] for request in model.repairs])
+        self.assertEqual(len(too_long.split()), model.repairs[1]["previous_rewrites"][0]["word_count"])
+        self.assertIn("3-20", model.repairs[1]["word_limit"])
+        self.assertEqual(outline, requests[-1]["story_plan"]["outline"])
+        self.assertEqual([fact], requests[-1]["story_plan"]["canon_rulings"])
+        self.assertTrue(saves[-1]["story_plan"]["abridged"])
+
+    def test_ten_shots_stop_at_the_agreed_canonical_resting_point(self):
+        outline = self.journey[:2] + [self.journey[i] for i in (4, 6, 8, 9, 10)] + [
+            self.refusal, self.ascent + " " + self.moral, QUESTION,
+        ]
+        beats, saves, requests, model = self.generate(outline, outline)
+        self.assertEqual(outline, [line for _, line in beats])
+        self.assertEqual(outline, saves[0]["outline"])
+        self.assertTrue(requests[-1]["story_plan"]["abridged"])
+        self.assertIn("The agreed plan is abridged", model.prompts[0])
+
+    def test_partial_checkpoint_from_the_old_planner_is_replanned(self):
+        outline = self.journey + [self.refusal, self.ascent + " " + self.moral, QUESTION]
+        legacy = outline[:12] + ["His brothers are waiting for him at heaven's gates.", QUESTION]
+        shot = packs.format_beat("cast-demo", "box", "", "Idea", "")
+        saved = {"format": "story", "outline": legacy, "story_depth_checked": True,
+                 "beats": [(shot, text) for text in legacy[:7]]}
+        beats, saves, _, _ = self.generate(outline, outline, saved=saved)
+        self.assertEqual(outline, [line for _, line in beats])
+        self.assertEqual(outline, saves[0]["outline"])
+        self.assertTrue(saves[0]["story_plan"]["abridged"])
+
+    def test_late_canon_error_closes_the_good_prefix_and_resumes_as_complete(self):
+        outline = self.journey + [self.refusal, self.ascent + " " + self.moral, QUESTION]
+        shot = packs.format_beat("cast-demo", "box", "", "Idea", "")
+        saved = {"format": "story", "outline": outline, "story_depth_checked": True,
+                 "story_plan": {"abridged": True, "moral": self.moral},
+                 "beats": [(shot, text) for text in outline]}
+        wrong = "Yudhishthira flies away in a chariot built by his brothers."
+        saved["beats"][12] = (shot, wrong)
+        reject = {"passed": False, "issue": "canon", "beats": [13], "reason": "Invented chariot origin."}
+        beats, saves, _, _ = self.generate(outline, [], [reject, reject], lambda _: {13: wrong}, saved=saved)
+        self.assertEqual(13, len(beats))
+        self.assertTrue(beats[-2][1].endswith(self.moral))
+        self.assertTrue(saves[-1]["story_plan"]["closed"])
+        resumed, _, requests, _ = self.generate(outline, [], saved=saves[-1])
+        self.assertEqual(beats, resumed)
+        self.assertEqual([], requests)
+
+
 class OutlineCheckTests(unittest.TestCase):
     def outline(self, n):
         return [f"Event number {i} happens on the mountain." for i in range(n - 1)] + ["Would you leave a friend behind?"]
