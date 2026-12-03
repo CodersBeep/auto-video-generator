@@ -548,7 +548,7 @@ class EnsembleDirectorTests(unittest.TestCase):
         self.assertEqual(set(cast) - {"visitor"}, {a["id"] for a in shot["actors"]})
         xs = sorted(a["at"]["x"] for a in shot["actors"])
         self.assertEqual(1, len({round(b - a, 3) for a, b in zip(xs, xs[1:])}))
-        self.assertTrue(all(key["shot"] == "wide" and len(key["frame"]) == 7 for key in shot["camera"]))
+        self.assertTrue(shot["camera"][0]["shot"] == "wide" and len(shot["camera"][0]["frame"]) == 7)
 
     def test_fallen_members_stay_out_of_later_groups_until_revived(self):
         cast = {name: {"rig": "man", "groups": ["brothers"]} for name in ("thor", "loki", "baldr")}

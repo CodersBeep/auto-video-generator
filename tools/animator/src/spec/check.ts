@@ -105,7 +105,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : "", "target" in a ? a.target : "",
       "from" in a ? a.from : "", "to" in a ? a.to : ""]);
-    for (const ref of [...refs, ...scene.camera.flatMap((c) => [c.on ?? "", ...(c.frame ?? [])])]) {
+    for (const ref of [...refs, ...scene.camera.flatMap((c) => [c.on ?? "", c.over ?? "", ...(c.frame ?? [])])]) {
       if (typeof ref !== "string") continue;
       const [name, part] = ref.split(".");
       const kind = kinds.get(name);

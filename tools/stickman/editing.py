@@ -6,6 +6,8 @@ and looks for a different subject during long holds.
 import math
 import re
 
+from gods import DIVINE
+
 # A cut needs a reason: someone new, the action, a reaction, the thing the line names. Cutting on a timer zoomed
 # in and out on the same person every second, which read as a twitch, not as editing.
 MAX_SHOT = 3.0     # a shot with nothing new may hold this long before the editor looks for another subject
@@ -49,7 +51,10 @@ NEXT_SIZE = {"establishing": "medium", "wide": "close", "medium": "close", "clos
 REACTIONS = {"emote", "recoil", "cower", "shrug", "nod", "celebrate", "look-at", "think", "stagger"}
 ACTS = {"give", "open", "close", "pick-up", "throw", "drop", "drink", "hold-up", "strike", "embrace", "kneel",
         "point-at", "eat", "pray", "bow", "sit", "put-down", "push", "climb", "jump", "fall-down", "knock-back"}
-TRAVEL = {"walk-to", "run-to", "move"}
+TRAVEL = {"walk-to", "run-to", "move", "climb"}
+SPEECH = re.compile(r"\b(?:says?|said|asks?|asked|tells?|told|pleads?|pleaded|warns?|warned|answers?|answered|replies?|replied)\b")
+FEELING = re.compile(r"\b(?:grief|griev\w*|mourn\w*|weeps?|wept|shock\w*|stunned|decid\w*|decision|reali[sz]\w*)\b")
+EMOTIONAL = {"sad", "shock", "fear", "determined"}
 
 
 def _people(scene):
@@ -190,19 +195,6 @@ def _object(scene, narration, words):
     return prop, 0.25 + (duration - 0.6) * index / max(1, len(words))
 
 
-def _place_safe(scene):
-    """A shot of the sky, horizon or back wall shows no one when nobody stands tall or high in the frame."""
-    if (scene.get("setting") or {}).get("id") in ("space", "sky"):
-        return False
-    for a in scene.get("actors", []):
-        at = a.get("at")
-        if a.get("hidden"):
-            continue
-        if a.get("pose") == "fly" or (a.get("scale") or 1) > 1.5 or (isinstance(at, dict) and at.get("y", 1) < 0.62):
-            return False
-    return True
-
-
 def _blocked(moments):
     """Stretches where something happens that a cutaway would hide: actions and reactions."""
     spans = []
@@ -260,26 +252,150 @@ def _cutaways(scene, moments, keys, narration, words):
     return sorted(out, key=lambda c: c[0])
 
 
-def _angled(scene, keys):
-    """A low angle where it reads: a giant is always looked up at, and one person per scene at a forceful beat."""
-    scales = {a["id"]: a.get("scale") or 1 for a in scene.get("actors", [])}
+def establish(scene):
+    """Open a new location on the whole stage, then pick up the scene's coverage."""
+    keys = scene["camera"]
+    first = keys[0]
+    if first["shot"] in ("establishing", "extreme-wide"):  # a vast place already opens wider still
+        return
+    end = keys[1]["t"] if len(keys) > 1 else scene["duration"]
+    opening = {"t": 0, "shot": "establishing"}
+    if first.get("angle"):
+        opening["angle"] = first["angle"]
+    keys[0] = opening
+    if first["shot"] != "wide" and end >= 2 * MIN_SHOT and _subject(first):
+        keys.insert(1, {**first, "t": MIN_SHOT, "ease": "cut"})
+
+
+def _story_keys(scene, keys, people, narration):
+    """Plan coverage on the start of a journey, the speaker, and the response."""
+    duration = float(scene.get("duration", 5))
+    timeline = sorted(scene.get("timeline", []), key=lambda a: a.get("t", 0))
+    shown = {a.get("who") for a in timeline if a.get("do") == "show"}
+    cast = [a["id"] for a in scene.get("actors", []) if a["id"] in shown or not a.get("hidden")]
+    visible = set(cast)
+    journeys = []
+    for action in timeline:
+        if action.get("do") not in TRAVEL or action.get("who") not in visible:
+            continue
+        start = float(action.get("t", 0))
+        end = start + float(action.get("duration") or 1.5)
+        if journeys and start <= journeys[-1][1] + MIN_SHOT:
+            journeys[-1][1] = max(end, journeys[-1][1])
+        else:
+            journeys.append([start, end])
+
+    def portrait(who, listener=None, push=False):
+        key = {"shot": "close", "on": who, "portrait": "push" if push else "dialogue"}
+        if listener:
+            key["over"] = listener
+        return key
+
+    candidates = []
+    for start, _ in journeys:
+        # A fixed wide covers the whole crossing, including companions without their own walk cue.
+        candidates.append((start, 0, {"shot": "wide", "frame": cast} if len(cast) <= 5 else {"shot": "establishing"}))
+    speech = [a for a in timeline if a.get("do") == "talk-to" and a.get("who") in visible]
+    if not speech and SPEECH.search(narration) and cast:
+        who = scene.get("speaker") or next((a for a in people if re.search(
+            rf"\b{re.escape(a.replace('-', ' '))}\s+(?:\w+\s+)?{SPEECH.pattern}", narration)), None)
+        if who in visible:
+            speech = [{"who": who, "t": 0, "target": next((a for a in people if a != who), None)}]
+    spoken = []
+    for index, action in enumerate(speech):
+        start = float(action.get("t", 0))
+        who, listener = action["who"], action.get("target")
+        listener = listener if listener in visible and listener != who else None
+        end = max(start + MIN_SHOT, start + float(action.get("duration") or 2.2))
+        start = max([start] + [finish for begin, finish in journeys if begin <= start < finish])
+        if start >= end:
+            continue
+        spoken.append((start, end))
+        candidates.append((start, 1, portrait(who, listener)))
+        if listener:
+            end = max(start + MIN_SHOT, end)
+            next_speech = float(speech[index + 1].get("t", 0)) if index + 1 < len(speech) else duration
+            if end + MIN_SHOT <= next_speech:
+                candidates.append((end, 1, portrait(listener, who)))
+    for t, kind, who, action in _moments(scene):
+        if who in visible and kind == "react" and (action.get("emotion") in EMOTIONAL or action["do"] == "think") \
+                and not any(start <= t < end for start, end in spoken):
+            candidates.append((t, 2, portrait(who, push=True)))
+    if not speech and not any(key.get("portrait") == "push" for _, _, key in candidates) \
+            and FEELING.search(narration) and people:
+        who = next((who for who in people if re.search(rf"\b{re.escape(who.replace('-', ' '))}\b", narration)),
+                   keys[0].get("on") if keys[0].get("on") in people else people[0])
+        candidates.append((0, 2, portrait(who, push=True)))
+    if not candidates:
+        return None
+
+    for key in keys:
+        # Keep explicitly framed actions where they do not interrupt story coverage.
+        if key.get("frame"):
+            candidates.append((float(key["t"]), 3, key))
+    opening = keys[0]
+    if speech and opening.get("on") == speech[0]["who"] and any(
+            a.get("do") == "point-at" and a.get("who") == speech[0]["who"]
+            and a.get("target") == speech[0].get("target") and a["t"] < speech[0].get("t", 0) for a in timeline):
+        opening = {k: v for k, v in opening.items() if k != "on"}
+    out = [opening]
+    for time, priority, key in sorted(candidates, key=lambda item: (item[0], item[1])):
+        t = round(time, 2)
+        if priority and any(start <= t < end for start, end in journeys):
+            continue
+        if priority >= 2 and any(start <= t < end for start, end in spoken):
+            continue
+        if len(out) == 1 and out[0] is keys[0] and priority < 3 and not keys[0].get("frame"):
+            if t < MIN_SHOT or (key.get("portrait") and _subject(key) == _subject(keys[0])):
+                if priority == 0 and len(cast) == 1 and keys[0]["shot"] == "wide" and not keys[0].get("on"):
+                    continue  # the opening wide already covers the solo walk
+                out[0] = {**key, "t": 0}
+                continue
+        if round(t - out[-1]["t"], 2) < MIN_SHOT or t > duration - MIN_SHOT or _subject(key) == _subject(out[-1]):
+            continue
+        out.append({**key, "t": t, "ease": "cut"})
+    # Preserve staged inserts in gaps where there is room to cut away and
+    # return without interrupting the walk, the exchange or a timed action.
+    blocked = journeys + spoken + _blocked(_moments(scene))
+    for insert, back in zip(keys, keys[1:]):
+        start, end = insert["t"], back["t"]
+        if insert["shot"] != "insert" or not insert.get("on") or start < MIN_SHOT or end - start < MIN_SHOT:
+            continue
+        if any(start < b and a < end for a, b in blocked):
+            continue
+        index = next((i for i, shot in enumerate(out) if shot["t"] > start), len(out))
+        running = out[index - 1]
+        next_time = out[index]["t"] if index < len(out) else duration
+        if start - running["t"] >= MIN_SHOT and end + MIN_SHOT <= next_time:
+            out[index:index] = [{**insert, "ease": "cut"}, {**running, "t": end, "ease": "cut"}]
+    return out
+
+
+def _angled(scene, keys, *, pair_giants=True):
+    actors = {a["id"]: a for a in scene.get("actors", []) if not a.get("hidden")}
+    giants = {who for who, actor in actors.items() if (actor.get("scale") or 1) >= 1.4}
     forceful = {m[2] for m in _moments(scene) if m[3].get("do") in ("strike", "hold-up", "celebrate", "point-at", "pray")
                 or m[3].get("emotion") in ("angry", "proud", "smug", "determined")}
-    used = any(scales.get(k.get("on"), 1) >= 1.4 for k in keys)  # a giant already gives the scene its low angle
     for key in keys:
         who = key.get("on")
-        if key.get("angle") or key.get("shot") not in ("close", "medium") or who not in scales:
-            continue
-        if scales[who] >= 1.4 or (not used and who in forceful and key["shot"] == "close"):
+        subjects = key.get("frame") or ([who] if who else list(actors))
+        giant = next((ref for ref in subjects if ref in giants), None)
+        divine = who and who in actors and DIVINE.search(who)
+        if giant or divine or (who in forceful and key["shot"] == "close"):
             key["angle"] = "low"
-            used = used or scales[who] < 1.4
+        if pair_giants and giant and who == giant and not key.get("frame") and key["shot"] != "establishing":
+            smaller = [a for a in actors.values() if (a.get("scale") or 1) <= (actors[giant].get("scale") or 1) / 1.35]
+            if smaller:
+                companion = key.get("over") or min(smaller, key=lambda a: abs(
+                    _x(a.get("at")) - _x(actors[giant].get("at"))))["id"]
+                key.update(shot="medium", frame=[giant, companion])
+                key.pop("portrait", None)
+                key.pop("over", None)
     return keys
 
 
-def cut(scene):
-    """Rewrites the scene's camera so shots run about MIN_SHOT to MAX_SHOT seconds and change by cuts. Keeps the
-    staging's own keys (they frame the line's action), adds cutaways to what the line names, and cuts the long
-    stretches between."""
+def cut(scene, *, choreographed=False):
+    """Frame story beats and retain the staging's timed action coverage and motivated inserts."""
     if not isinstance(scene, dict) or scene.get("graphic"):
         return scene
     people = _people(scene)
@@ -288,13 +404,20 @@ def cut(scene):
     narration = scene.get("narration", "").lower()
     words = list(re.finditer(r"[a-z]+", narration))
     props = {p["id"]: p for p in scene.get("props", [])}
-    keys = [k for k in keys if k.get("shot") != "insert" or k.get("frame") or k.get("on") not in props
-            or props[k["on"]].get("text") or _named_object(props[k["on"]], narration, words) is not None]
+    keys = [k for k in keys if not k.get("at") and float(k["t"]) <= duration - END_GUARD
+            and (k.get("shot") != "insert" or k.get("frame") or k.get("on") not in props
+                 or props[k["on"]].get("text") or _named_object(props[k["on"]], narration, words) is not None)]
     if not keys or float(keys[0]["t"]) > 0:
         keys.insert(0, {"t": 0, "shot": "medium"})
     # The staging's eased drifts become cuts: a slow push over three seconds reads as nothing happening.
     for key in keys[1:]:
         key["ease"] = "cut"
+    choreographed = choreographed or any(k.get("shake") for k in keys)
+    story = None if choreographed else _story_keys(scene, keys, people, narration)
+    if story:
+        story[0].pop("ease", None)
+        scene["camera"] = _angled(scene, story)
+        return scene
     moments = _moments(scene)
     fixed = list(keys)
     keep = _protected(keys, moments)
@@ -328,8 +451,7 @@ def cut(scene):
                 out.append({"t": t, **shot, "ease": "cut"})
         if nxt.get("end"):
             break
-        if _subject(nxt) == _subject(out[-1]) and nxt.get("shot") == out[-1].get("shot") \
-                and nxt.get("angle") == out[-1].get("angle"):
+        if _subject(nxt) == _subject(out[-1]) and (not choreographed or nxt["shot"] == out[-1]["shot"]):
             continue  # the same shot again is no cut at all
         out.append(nxt)
     # Cuts too close together flicker: keep the staging's action keys and drop the editor's own in between.
@@ -348,5 +470,5 @@ def cut(scene):
             continue
         out.append(key)
     out[0].pop("ease", None)
-    scene["camera"] = _angled(scene, out)
+    scene["camera"] = _angled(scene, out, pair_giants=not choreographed)
     return scene

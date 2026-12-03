@@ -67,6 +67,53 @@ class CuttingTests(unittest.TestCase):
         s = editing.cut(scene(7.0, [{"t": 0, "shot": "medium"}]))
         self.assertTrue(all(k["t"] <= 7.0 - editing.END_GUARD for k in s["camera"]))
 
+    def test_dialogue_cuts_from_speaker_to_listener_on_the_response(self):
+        s = scene(6, [{"t": 0, "shot": "medium"}], [
+            {"t": 0.4, "do": "talk-to", "who": "kubera", "target": "ganesha", "duration": 2},
+            {"t": 1.6, "do": "emote", "who": "ganesha", "emotion": "shock"},
+        ])
+        keys = editing.cut(s)["camera"]
+        self.assertEqual([(0, "kubera", "ganesha"), (2.4, "ganesha", "kubera")],
+                         [(k["t"], k["on"], k["over"]) for k in keys])
+        self.assertTrue(all(k["portrait"] == "dialogue" for k in keys))
+
+    def test_narrated_realisation_keeps_one_subject_for_a_push(self):
+        s = scene(5, [{"t": 0, "shot": "medium", "on": "sif"}, {"t": 2, "shot": "close", "on": "sif"}],
+                  actors=("sif",), narration="Sif realises what happened.")
+        keys = editing.cut(s)["camera"]
+        self.assertEqual([(0, "sif", "push")], [(k["t"], k["on"], k["portrait"]) for k in keys])
+
+    def test_travel_holds_the_group_in_one_wide(self):
+        s = scene(6, [{"t": 0, "shot": "close", "on": "sif"}, {"t": 3, "shot": "close", "on": "idun"}],
+                  [{"t": 0.4, "do": "walk-to", "who": "sif", "to": "right", "duration": 4}],
+                  actors=("sif", "idun"))
+        self.assertEqual([{"t": 0, "shot": "wide", "frame": ["sif", "idun"]}], editing.cut(s)["camera"])
+
+    def test_a_giant_and_small_listener_share_a_low_angle(self):
+        s = scene(5, [{"t": 0, "shot": "medium", "on": "polyphemus"}], actors=("polyphemus", "sailor"))
+        s["actors"][0]["scale"] = 2
+        key = editing.cut(s)["camera"][0]
+        self.assertEqual("low", key["angle"])
+        self.assertEqual(["polyphemus", "sailor"], key["frame"])
+
+    def test_new_location_opens_wide_then_picks_up_the_subject(self):
+        s = scene(5, [{"t": 0, "shot": "close", "on": "sif", "portrait": "push"}])
+        editing.establish(s)
+        editing.establish(s)
+        self.assertEqual(["establishing", "close"], [k["shot"] for k in s["camera"]])
+        self.assertEqual(editing.MIN_SHOT, s["camera"][1]["t"])
+
+
+    def test_retiming_preserves_the_establishing_shot(self):
+        from remotion_render import retime
+
+        s = scene(5, [{"t": 0, "shot": "establishing"},
+                      {"t": 1.4, "shot": "close", "on": "sif"},
+                      {"t": 3.0, "shot": "medium", "on": "idun"}])
+        s["key"] = {"t": 2.0, "word": "arrives"}
+        self.assertTrue(retime(s, [(0.1, 0.3, "arrives")]))
+        self.assertEqual([(0, "establishing"), (1.2, "medium")], [(k["t"], k["shot"]) for k in s["camera"]])
+
 
 class CutawayTests(unittest.TestCase):
     def test_the_prop_the_line_names_gets_an_insert_as_it_is_named(self):

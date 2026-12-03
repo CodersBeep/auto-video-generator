@@ -182,8 +182,10 @@ def retime(scene, words):
     for camera_key in camera[1:]:
         camera_key["t"] = round(max(0.0, camera_key["t"] + delta), 2)
     opening = [k for k in camera if k["t"] <= 0.05]
-    if len(opening) > 1:  # keys moved to the start: the last one is the opening framing
-        camera[:] = [opening[-1]] + [k for k in camera if k["t"] > 0.05]
+    if len(opening) > 1:
+        # The location wide already covers action that was moved to the opening.
+        first = opening[0] if opening[0]["shot"] == "establishing" else opening[-1]
+        camera[:] = [first] + [k for k in camera if k["t"] > 0.05]
         camera[0]["t"] = 0
     key["t"] = round(spoken, 2)
     return True

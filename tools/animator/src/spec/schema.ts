@@ -203,6 +203,10 @@ export const CameraKey = z.object({
   /** Frames this actor or prop; the camera follows it while it moves. */
   on: target.optional(),
   frame: z.array(target).max(10).optional(),
+  /** Tighter upper-body coverage, with an optional slow push during the hold. */
+  portrait: z.enum(["dialogue", "push"]).optional(),
+  /** The listener whose side of the frame can carry a foreground shoulder. */
+  over: id.optional(),
   /** Frames a place instead of a subject: the view centres on this point of the frame (sky, horizon), at the shot's size. */
   at: Point.optional(),
   /** How the camera gets to this key: "travel" (default) drifts from the previous key; "cut" jumps at its time. */
