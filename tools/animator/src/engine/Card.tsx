@@ -2,9 +2,11 @@ import React from "react";
 import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
 import type {Palette} from "../world/palette";
 import {ease} from "./ease";
+import {OrnamentFrame} from "../style/ornaments";
+import type {Tradition} from "../spec/schema";
 
-export function Card({title, p, calm = false, overlay = false, subscribeAt}: {
-  title: string; p: Palette; calm?: boolean; overlay?: boolean; subscribeAt?: number;
+export function Card({title, p, calm = false, overlay = false, subscribeAt, tradition}: {
+  title: string; p: Palette; calm?: boolean; overlay?: boolean; subscribeAt?: number; tradition?: Tradition;
 }) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -22,6 +24,7 @@ export function Card({title, p, calm = false, overlay = false, subscribeAt}: {
             L${960 + Math.cos(a + 0.12) * 1400} ${480 + Math.sin(a + 0.12) * 1400} Z`} fill="#fff" opacity={0.12} />;
         })}
       </svg>}
+      <OrnamentFrame tradition={tradition} colour={overlay ? p.bone : p.shadow} />
       <AbsoluteFill style={{justifyContent: overlay ? "flex-start" : "center", alignItems: "center",
         padding: overlay ? "5% 10% 0" : "0 12%"}}>
         <div style={{position: "relative", fontFamily: "Georgia, 'DejaVu Serif', serif", fontWeight: 700, fontSize: overlay ? 72 : calm ? 76 : 96, lineHeight: 1.1,

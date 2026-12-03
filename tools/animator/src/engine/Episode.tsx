@@ -8,6 +8,7 @@ import {Card} from "./Card";
 import {episodeShots, type ShotContext} from "./camera";
 import {Headline} from "./Headline";
 import {Counter} from "./Counter";
+import {PaperFinish, textureOptions} from "../style/texture";
 import {cloth, palette} from "../world/palette";
 
 /** Frames each scene occupies; rounding is carried forward so the total matches the narration track. */
@@ -86,7 +87,7 @@ function Shot({episode, scene, context}: {
     </AbsoluteFill>
   );
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
-    subscribeAt={scene.card.subscribe_at} />;
+    subscribeAt={scene.card.subscribe_at} tradition={episode.tradition} />;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
   if (!scene.replay || !source) return <Scene episode={episode} scene={scene} context={context} showTitles={episode.format !== "story"} />;
   // The cold open pushes in on the climax as it plays: the first image of the video is already moving.
@@ -154,7 +155,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
       })}
       {episode.format === "story" && episode.title &&
         <Sequence durationInFrames={Math.min(slots[0].frames, Math.round(3 * fps))} name="Opening title">
-          <Headline title={episode.title} opening elapsed={0} fadeOut={0.35}
+          <Headline tradition={episode.tradition} title={episode.title} opening elapsed={0} fadeOut={0.35}
             remaining={Math.min(slots[0].frames / fps, 3)} />
         </Sequence>}
       {episode.format === "story" && episode.scenes.map((scene, i) => {
@@ -168,12 +169,13 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         const elapsed = (slots[i].from - slots[Math.max(start, turn)].from) / fps;
         const remaining = (slots[end].from + slots[end].frames - slots[i].from) / fps;
         return <Sequence key={`graphics-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
-          {title && <Headline title={title} subline={heading?.subline} elapsed={elapsed}
+          {title && <Headline tradition={episode.tradition} title={title} subline={heading?.subline} elapsed={elapsed}
             remaining={remaining} fadeOut={Math.min(0.5, (slots[end].from + slots[end].frames - slots[turn].from) / fps)} />}
           {scene.counter && <Counter counter={scene.counter}
             previous={i > start ? episode.scenes[i - 1].counter : undefined} colour={colour} />}
         </Sequence>;
       })}
+      <PaperFinish {...textureOptions(episode)} />
       {episode.scenes.map((scene, i) => (
         <Sequence key={`captions-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
           {(!scene.card?.calm || scene.card.subscribe_at !== undefined) && <Captions scene={scene} names={names} />}

@@ -1,4 +1,5 @@
 import React from "react";
+import {ArchitecturalBand} from "../style/patterns";
 import type {Setting} from "./settings";
 import {Layer, type SettingProps} from "./kit";
 import {type Palette, mix} from "./palette";
@@ -154,6 +155,7 @@ function Palace(props: SettingProps) {
           <Pillar id="pa-rp2" x={1010} s={s} lit={1} />
         </Reflect>
         <path fill={p.cloth.red} d="M560 574 L720 574 L940 760 L340 760 Z" opacity={0.9} />
+        <ArchitecturalBand x={428} y={704} width={424} height={24} tradition="Greek" />
         <path d="M560 574 L340 760 M720 574 L940 760" stroke={s.metal} strokeWidth={5} opacity={0.8} />
         <LightPool id="pa-p3" x={330} y={650} rx={260} ry={60} colour={day.window} opacity={0.6 * day.window_strength} />
         <LightPool id="pa-p4" x={950} y={650} rx={260} ry={60} colour={day.window} opacity={0.6 * day.window_strength} />

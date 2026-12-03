@@ -2940,12 +2940,11 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                  else plan_world(settings, topic, rows, cast, era, catalog, story_format=is_story,
                                  require_presence=is_story, **({"chapter_starts": chapter_starts}
                                                               if chapter_starts else {})))
+        tradition = myth_tradition(" ".join(filter(None, (topic, title))), cast, " ".join(lines), repr(world))
         if is_story:
             if "world" in saved or not all(world.get(row[0], {}).get("sequence") for row in rows if not row[4]):
                 places = {name for name, spec in catalog["settings"].items()
                           if era in spec["eras"] and name != "plain"}
-                tradition = myth_tradition(" ".join(filter(None, (topic, title))), cast,
-                                           " ".join(lines), repr(world))
                 world = resolve_world(world, rows, cast, tradition, places, catalog.get("rooms", {}))
         if world:
             print(f"Planned {len(world)} pictures across {len({w.get('setting') for w in world.values()})} places",
@@ -2970,6 +2969,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                 for sid, text, duration, hint, graphic in rows]
     else:
         world = {}
+        tradition = myth_tradition(" ".join(filter(None, (topic, title))), cast, " ".join(lines))
     rows = list(ensemble_rows(rows, cast))
     retired = story.form_exclusions(rows, cast)
     replaced = set()
@@ -3059,6 +3059,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             if force := gods.force_accent(name, look):
                 look["force_accent"] = force
     episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": drawn, "scenes": apply_rules(scenes, by_id, cast)}
+    if tradition != "other":
+        episode["tradition"] = tradition
     if is_story:
         episode["format"] = "story"
     if chapter_starts:

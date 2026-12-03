@@ -1,5 +1,6 @@
 import {Hoofed, isHoofed} from "./Hoofed";
 import React from "react";
+import {CostumeHem, PatternContext, patternFill} from "../style/patterns";
 import {EMOTIONS, type LookSpec} from "../spec/schema";
 import {hoverBody, type ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
@@ -217,6 +218,9 @@ function Standing({style, look, state, p, t}: {style: ReturnType<typeof wardrobe
   const skin = look.head === "monkey" ? monkeyFur(p) : look.head !== "human" && look.head !== "elephant" ? furOf(look.head, p) : p.skin[look.skin];
   const skinShade = mix(skin, p.shadow, 0.28);
   const top = cloth(p, look.colour);
+  const {tradition, scope} = React.useContext(PatternContext);
+  const fabric = look.material === "flesh" && look.outfit !== "armour" && look.outfit !== "spacesuit" ? tradition : undefined;
+  const fabricFill = (part: "body" | "skirt" | "band", colour: string) => patternFill(fabric, look.role, part, colour, scope);
   const topShade = mix(top, p.shadow, 0.3);
   const accent = cloth(p, look.accent);
   const metal = look.material === "flesh" ? cloth(p, "gold") : accent;
@@ -292,7 +296,7 @@ function Standing({style, look, state, p, t}: {style: ReturnType<typeof wardrobe
     const hemFront = {x: front.x + flare + trail, y: front.y}, hemBack = {x: back.x - flare + trail, y: back.y};
     skirt = (
       <g data-detail={dhoti ? "dhoti" : "hem"}>
-        <path fill={colour} {...outline(colour)} d={`M${waistB.x} ${waistB.y} L${waistF.x} ${waistF.y}
+        <path fill={fabricFill("skirt", colour)} {...outline(colour)} d={`M${waistB.x} ${waistB.y} L${waistF.x} ${waistF.y}
           Q${front.x + flare * 0.7} ${(waistF.y + front.y) / 2} ${hemFront.x} ${hemFront.y}
           L${hemBack.x} ${hemBack.y} Q${back.x - flare * 0.6} ${(waistB.y + back.y) / 2} ${waistB.x} ${waistB.y} Z`} />
         {look.outfit === "armour"
@@ -307,7 +311,8 @@ function Standing({style, look, state, p, t}: {style: ReturnType<typeof wardrobe
             <path d={seg(lerpP(waistB, waistF, 0.60), lerpP(hemBack, hemFront, 0.69))}
               stroke={light(colour)} strokeWidth={3.5} />
           </>}
-        <path d={seg(hemBack, hemFront)} stroke={shade(accent)} strokeWidth={3} strokeLinecap="round" />
+        {fabric ? <CostumeHem from={hemBack} to={hemFront} fill={fabricFill("band", accent)} />
+          : <path d={seg(hemBack, hemFront)} stroke={shade(accent)} strokeWidth={3} strokeLinecap="round" />}
       </g>
     );
   }
@@ -317,7 +322,7 @@ function Standing({style, look, state, p, t}: {style: ReturnType<typeof wardrobe
   const torsoColour = look.outfit === "armour" ? cloth(p, look.colour === "clay" ? "bronze" : look.colour) : top;
   const torso = (
     <g transform={`translate(${j.hip.x} ${j.hip.y + breathe * 0.3}) rotate(${j.lean})`}>
-      <path data-detail={style === "greek" && look.outfit === "robe" ? "chiton" : undefined} fill={torsoColour} {...outline(torsoColour)} d={`M${-H} 0 L${H + B * 0.3} 0 C${H + B} ${-T * 0.3} ${C + B * 0.5} ${-T * 0.62} ${C * 0.85} ${-T}
+      <path data-detail={style === "greek" && look.outfit === "robe" ? "chiton" : undefined} fill={fabricFill("body", torsoColour)} {...outline(torsoColour)} d={`M${-H} 0 L${H + B * 0.3} 0 C${H + B} ${-T * 0.3} ${C + B * 0.5} ${-T * 0.62} ${C * 0.85} ${-T}
         L${-C * 0.9} ${-T} C${-C * 1.02} ${-T * 0.6} ${-H} ${-T * 0.3} ${-H} 0 Z`} />
       <path fill={mix(torsoColour, p.shadow, 0.3)} opacity={0.45} d={`M${-H} 0 L${-H * 0.2} 0 L${-C * 0.3} ${-T}
         L${-C * 0.9} ${-T} C${-C * 1.02} ${-T * 0.6} ${-H} ${-T * 0.3} ${-H} 0 Z`} />
@@ -329,7 +334,7 @@ function Standing({style, look, state, p, t}: {style: ReturnType<typeof wardrobe
         <path d={`M${-C * 0.91} ${-T} Q${-C * 0.48} ${-T - 6} ${-C * 0.14} ${-T}
           Q${C * 0.12} ${-T * 0.48} ${H + B * 0.29} ${-T * 0.28}
           L${H * 0.8} ${-T * 0.11} Q${-C * 0.46} ${-T * 0.46} ${-C * 0.91} ${-T}Z`}
-          fill={accent} {...outline(accent)} />
+          fill={fabricFill("skirt", accent)} {...outline(accent)} />
         <path d={`M${-C * 0.64} ${-T + 4} Q${-C * 0.32} ${-T * 0.6} ${H * 0.8} ${-T * 0.24}`}
           stroke={light(accent)} strokeWidth={2.5} fill="none" />
         {style === "greek" && <path d={`M${C * 0.42} ${-T * 0.55} Q${C * 0.22} ${-T * 0.37} ${H * 0.3} ${-T * 0.25}`}
@@ -338,7 +343,7 @@ function Standing({style, look, state, p, t}: {style: ReturnType<typeof wardrobe
       </g>}
       {garment.belt && <g data-detail="buckle">
         <path d={`M${-H - 1} -6 L${H + B * 0.35 + 1} -6`} stroke={shade(accent)} strokeWidth={8} />
-        <path d={`M${-H - 1} -6 L${H + B * 0.35 + 1} -6`} stroke={look.outfit === "spacesuit" ? p.ink : accent}
+        <path d={`M${-H - 1} -6 L${H + B * 0.35 + 1} -6`} stroke={look.outfit === "spacesuit" ? p.ink : fabricFill("band", accent)}
           strokeWidth={5} />
         <rect x={H * 0.42} y={-10.5} width={9} height={9} rx={1.8} fill={metal} {...outline(metal)} />
         <path d={`M${H * 0.42 + 2} -6 h5`} stroke={shade(metal)} strokeWidth={2} />
@@ -373,7 +378,7 @@ function Standing({style, look, state, p, t}: {style: ReturnType<typeof wardrobe
           <Mantle kind="norse-cloak" colour={topShade} trim={accent} length={T * 1.38} trail={trail} />
         </g>}
       {state.costume?.includes("cloak") && <g transform={`translate(${j.shoulder.x} ${j.shoulder.y}) rotate(${j.lean})`}>
-        <path d="M7 -6 Q-24 -14 -35 9 L-55 123 -43 111 -40 131 -30 115 -24 129 -17 110 -7 118 7 12 Z" fill={p.deep} />
+        <path d="M7 -6 Q-24 -14 -35 9 L-55 123 -43 111 -40 131 -30 115 -24 129 -17 110 -7 118 7 12 Z" fill={fabricFill("body", p.deep)} />
         <path d="M-12 3 -40 111 M-4 9 -30 116 M3 13 -17 110" stroke={p.stone} opacity={0.7} strokeWidth={3} />
       </g>}
       {look.attachments.includes("wings") && (

@@ -59,6 +59,7 @@ export const Costume = z.enum(["veil", "dress", "necklace", "cloak", "robe", "ar
 
 export const Look = z.object({
   rig: z.enum(RIGS),
+  role: z.string().min(1).max(60).optional(),
   costume: z.array(Costume).optional(),
   /** Surround this character with a soft divine halo. */
   aura: z.boolean().optional(),
@@ -315,6 +316,9 @@ export const Scene = z.object({
   captions: z.array(Caption).default([]),
 });
 
+export const MythTradition = z.enum(["Indian", "Greek", "Norse", "other"]);
+export type Tradition = z.infer<typeof MythTradition>;
+
 export const Episode = z.object({
   version: z.literal(1).default(1),
   fps: z.number().int().min(12).max(60).default(24),
@@ -322,6 +326,10 @@ export const Episode = z.object({
   format: z.literal("story").optional(),
   title: z.string().optional(),
   caption_names: z.array(z.string()).optional(),
+  tradition: MythTradition.optional(),
+  /** Paper and vignette each default on for story episodes. */
+  paper_grain: z.boolean().optional(),
+  warm_vignette: z.boolean().optional(),
   /** The finishing layer over story scenes: soft grade, vignette, grain. */
   finish: z.boolean().default(true),
   cast: z.record(id, Look).default({}),
