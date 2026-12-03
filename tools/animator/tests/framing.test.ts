@@ -125,3 +125,29 @@ test("a group too wide for medium uses a wide shot and stays inside the stage du
     assert.ok(frame.right <= STAGE.width + 1e-9 && frame.bottom <= STAGE.height + 1e-9);
   }
 });
+
+test("a seven-member procession shares the ground, pace and wide frame", () => {
+  const ids = ["leader", "a", "b", "c", "d", "e", "dog"];
+  const starts = ids.map((_, i) => 0.72 - i * 0.105);
+  const cast = Object.fromEntries(ids.map(id => [id, Look.parse({rig: id === "dog" ? "dog" : "man"})]));
+  const scene = Scene.parse({
+    id: "procession", setting, duration: 4,
+    actors: ids.map((id, i) => ({id, at: {x: starts[i]}})),
+    timeline: ids.map((who, i) => ({t: 0.1, do: "move", who, to: {x: starts[i] + 0.17},
+      duration: 3, ease: "linear"})),
+    camera: [{t: 0, shot: "wide", frame: ids}],
+  });
+  for (const t of [0, 1, 2, 3.1]) {
+    const state = evaluate(scene, 585, t, {cast});
+    assert.equal(clipsFrame(scene, state, ids, t), false);
+    for (const [i, actor] of state.actors.entries()) {
+      assert.equal(actor.y, 585);
+      assert.ok(actor.scale < 1);
+      const follower = state.actors[i + 1];
+      if (follower) {
+        assert.ok(Math.abs(actor.x - follower.x - 0.105 * STAGE.width) < 0.01);
+        assert.ok(actor.x - follower.x > actor.body.headRx * actor.scale + follower.body.headRx * follower.scale);
+      }
+    }
+  }
+});

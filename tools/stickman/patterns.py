@@ -14,7 +14,7 @@ import icons
 
 PATTERNS = {
     "establish": "a place and who is there; someone looks around or greets (who: 1-2, object optional)",
-    "journey": "someone travels or flies across the place toward somewhere (who: 1, object: where they head, optional)",
+    "journey": "someone travels or flies across the place toward somewhere (who: 1-7 walkers in leader-first order, or one flyer; object: destination, optional)",
     "discover": "someone finds, opens or uncovers a thing (who: 1, object: the thing)",
     "handover": "one person gives a thing to another (who: [giver, receiver], object: the thing)",
     "use": "someone eats, drinks, holds up, wields or works with a thing (who: 1, object: the thing)",
@@ -210,6 +210,29 @@ def establish(beat, d, people, thing, mood):
     return actors, props, timeline, camera
 
 
+WALKING = re.compile(
+    r"\b(?:walk(?:s|ed|ing)?|march(?:es|ed|ing)?|cross(?:es|ed|ing)?|set(?:s|ting)? out|"
+    r"travel(?:s|led|ed|ling|ing)?|trudg(?:e|es|ed|ing)|climb(?:s|ed|ing)?|journey(?:s|ed|ing)?)\b", re.I)
+
+
+def procession(scene, people):
+    """A leader and followers take equal steps across the ground at the same time."""
+    if len(people) < 2:
+        return
+    duration = min(3.5, scene["duration"] * 0.8)
+    distance = min(0.18, duration * 0.065)
+    gap = min(0.15, 0.55 / (len(people) - 1))
+    ids = {a["id"] for a in people}
+    scene["timeline"][:] = [action for action in scene["timeline"]
+                         if action.get("who") not in ids or action["do"] not in ("move", "walk-to", "run-to", "climb")]
+    for i, actor in enumerate(people):
+        x = 0.10 + (len(people) - 1 - i) * gap
+        actor.update(at={"x": round(x, 4)}, facing="right")
+        scene["timeline"].append({"t": 0.1, "do": "move", "who": actor["id"], "path": "line",
+                                  "to": {"x": round(x + distance, 4)}, "duration": duration, "ease": "linear"})
+
+
+
 def journey(beat, d, people, thing, mood, flying=False):
     a = people[0]
     if flying:
@@ -218,6 +241,11 @@ def journey(beat, d, people, thing, mood, flying=False):
                      "duration": round(d * 0.8, 2)}]
         camera = [{"t": 0, "shot": "wide"}, {"t": _at(d, 0.5), "shot": "medium", "on": a}]
         props = []
+    elif len(people) > 1:
+        actors = [{"id": cid} for cid in people]
+        props, timeline = [], []
+        camera = [{"t": 0, "shot": "wide", "frame": people}]
+        procession({"timeline": timeline, "duration": d}, actors)
     else:
         actors = [{"id": a, "at": "far-left", "facing": "right"}]
         goal = {**thing[0], "at": "far-right"} if thing else {"id": "way", "kind": "signpost", "at": "far-right"}
@@ -569,7 +597,7 @@ def _signatures(name, actors, props, cast, catalog):
         if look.get("giant") and "scale" not in actor:
             actor["scale"] = gods.GIANT_SCALE
         item = look.get("item")
-        if (name in HOLDING and item in catalog["props"] and item not in kinds and not actor.get("holding")
+        if (len(props) < 12 and name in HOLDING and item in catalog["props"] and item not in kinds and not actor.get("holding")
                 and actor.get("pose") != "fly"):
             pid = f"{actor['id']}-{item}"
             props.append({"id": pid, "kind": item, "at": actor["at"]})
@@ -646,7 +674,7 @@ def expand(raw, duration, cast, catalog, hint=None):
     if not is_pattern(raw):
         return None
     name = raw["pattern"]
-    people = _who(raw, cast, 2)
+    people = _who(raw, cast, 7 if name == "journey" else 2)
     if not people:
         return None
     thing = _thing(raw, catalog)

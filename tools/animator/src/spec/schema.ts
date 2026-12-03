@@ -44,7 +44,7 @@ const seconds = z.number().min(0).max(600);
 
 /** A point in the frame: 0,0 is the top left, 1,1 the bottom right. */
 export const Point = z.object({x: z.number().min(-0.5).max(1.5), y: z.number().min(-0.5).max(1.5)});
-export const Place = z.union([z.enum(SLOTS), Point]);
+export const Place = z.union([z.enum(SLOTS), Point, Point.pick({x: true}).strict()]);
 /** Where something goes: a place, or an actor or prop (part). */
 export const Destination = z.union([Place, target]);
 
@@ -202,7 +202,7 @@ export const CameraKey = z.object({
   shot: z.enum(SHOTS),
   /** Frames this actor or prop; the camera follows it while it moves. */
   on: target.optional(),
-  frame: z.array(target).max(5).optional(),
+  frame: z.array(target).max(10).optional(),
   /** Frames a place instead of a subject: the view centres on this point of the frame (sky, horizon), at the shot's size. */
   at: Point.optional(),
   /** How the camera gets to this key: "travel" (default) drifts from the previous key; "cut" jumps at its time. */
