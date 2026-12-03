@@ -1,7 +1,7 @@
 import {Look, type SceneSpec} from "../spec/schema";
 import {ease, lerp} from "./ease";
 import {type PlacedProp, type Point, STAGE, propPoint, topOf} from "./layout";
-import {type ActorState, type SceneState, actorCentre, evaluate, faceOf, impactShake} from "./timeline";
+import {type ActorState, type SceneState, actorCentre, evaluate, faceOf, hoverBody, impactShake} from "./timeline";
 import {BODIES, joints} from "../rigs/body";
 import {FLYER_SCALE} from "../rigs/Flyer";
 import {propShape} from "../world/props";
@@ -78,8 +78,10 @@ function flyerBounds(actor: ActorState, faceOnly: boolean): Bounds {
   })));
 }
 
-function headBounds(actor: ActorState, j = joints(actor.body, actor.pose)): Bounds {
-  if (actor.mode === "fly") return flyerBounds(actor, true);
+function headBounds(actor: ActorState): Bounds {
+  if (actor.mode === "fly" && actor.flight === "fast") return flyerBounds(actor, true);
+  actor = hoverBody(actor);
+  const j = joints(actor.body, actor.pose);
   const {headRx: rx, headRy: ry} = actor.body;
   // The timeline exposes the head dimensions but not the look. Allow for the tallest headwear
   // (including the peacock feather and its lift on an animal head) and the longest muzzle.
@@ -89,10 +91,11 @@ function headBounds(actor: ActorState, j = joints(actor.body, actor.pose)): Boun
 type Portrait = "face" | "close";
 
 function personBounds(actor: ActorState, portrait?: Portrait): Bounds {
-  if (actor.mode === "fly") return flyerBounds(actor, portrait === "face");
-  const j = joints(actor.body, actor.pose);
-  const head = headBounds(actor, j);
+  if (actor.mode === "fly" && actor.flight === "fast") return flyerBounds(actor, portrait === "face");
+  const head = headBounds(actor);
   if (portrait === "face") return head;
+  actor = hoverBody(actor);
+  const j = joints(actor.body, actor.pose);
   const joint = (point: Point, radius: number) => bodyBounds(actor, -radius, -radius, radius, radius, point);
   const {arm, chest, limb, hips} = actor.body;
   const shoulders = joint(j.shoulder, chest + 5);
@@ -142,20 +145,22 @@ function groupBounds(state: SceneState, refs: string[], portrait?: Portrait, ful
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-function fitGroup(bounds: Bounds, preferred: Camera, safe: number): Camera {
-  const left = clamp(bounds.left - FRAME_MARGIN, 0, STAGE.width);
-  const right = clamp(bounds.right + FRAME_MARGIN, 0, STAGE.width);
-  const top = clamp(bounds.top - FRAME_MARGIN, 0, STAGE.height);
-  const bottom = clamp(bounds.bottom + FRAME_MARGIN, 0, STAGE.height);
-  const zoom = Math.max(1, Math.min(preferred.zoom, STAGE.width / (right - left),
+function fitGroup(bounds: Bounds, preferred: Camera, safe: number, portrait = false): Camera {
+  const stage = portrait ? {left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity}
+    : {left: 0, top: 0, right: STAGE.width, bottom: STAGE.height};
+  const left = Math.max(bounds.left - FRAME_MARGIN, stage.left);
+  const right = Math.min(bounds.right + FRAME_MARGIN, stage.right);
+  const top = Math.max(bounds.top - FRAME_MARGIN, stage.top);
+  const bottom = Math.min(bounds.bottom + FRAME_MARGIN, stage.bottom);
+  const zoom = Math.max(portrait ? 0 : 1, Math.min(preferred.zoom, STAGE.width / (right - left),
     STAGE.height * (1 - safe) / (bottom - top)));
   const halfW = STAGE.width / zoom / 2;
   const halfH = STAGE.height / zoom / 2;
-  const maxY = Math.min(top + halfH, STAGE.height - halfH);
+  const maxY = Math.min(top + halfH, stage.bottom - halfH);
   // When feet are near the painted edge, preserve the whole subject before reserving caption space.
   const safeY = Math.min(maxY, bottom - halfH + 2 * halfH * safe);
-  return {zoom, cx: clamp(preferred.cx, Math.max(halfW, right - halfW), Math.min(left + halfW, STAGE.width - halfW)),
-    cy: clamp(preferred.cy, Math.max(halfH, bottom - halfH, safeY), maxY)};
+  return {zoom, cx: clamp(preferred.cx, Math.max(stage.left + halfW, right - halfW), Math.min(left + halfW, stage.right - halfW)),
+    cy: clamp(preferred.cy, Math.max(stage.top + halfH, bottom - halfH, safeY), maxY)};
 }
 
 function keepTogether(state: SceneState, refs: string[], zoom: number, safe: number): Camera | undefined {
@@ -330,9 +335,9 @@ function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: num
       preferred.cx = (bounds.left + bounds.right) / 2;
       if (key.angle !== "low") preferred.cy = (bounds.top + bounds.bottom) / 2 + STAGE.height / preferred.zoom * safe / 2;
     }
-    const camera = fitGroup(bounds, preferred, safe);
+    const camera = fitGroup(bounds, preferred, safe, !!key.portrait);
     plan = {camera, bounds, portrait: portraits[shot], fullBody: full(shot), end};
-    if (camera.zoom >= STAGE.width / VIEW_WIDTH[shot] - 1e-7) break;
+    if (key.portrait || camera.zoom >= STAGE.width / VIEW_WIDTH[shot] - 1e-7) break;
   }
   cache.plans.set(i, plan);
   return plan;
@@ -390,7 +395,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
       && !state.props.get(key.on.split(".")[0])?.opacity && !live)) {
     return frameOn(state, undefined, "establishing", undefined, safe);
   }
-  return bounds ? fitGroup(bounds, moved, safe) : insideStage(moved);
+  return bounds ? fitGroup(bounds, moved, safe, !!key.portrait) : insideStage(moved);
 }
 
 /** Checks declared action subjects at a sampled point before rendering. */

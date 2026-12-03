@@ -389,13 +389,15 @@ export const LIBRARY: Record<string, PropShape> = {
       {era === "medieval" && <path fill={p.bone} d={`M-6 -250 Q${-80 + rock * 3} -180 -6 -110 Z`} />}
       {era === "ancient" && <path d="M-170 -60 Q-200 -90 -190 -110" stroke={wood(p)} strokeWidth={10} fill="none" />}
     </g>;
-  }, {carriesRiders: true, parts: {top: {x: -60, y: -60}, deck: {x: 60, y: -60}, wake: {x: -143, y: -14}}}),
+  }, {carriesRiders: true, parts: {top: {x: -60, y: -60}, deck: {x: 60, y: -60},
+    driver: {x: 60, y: -60}, seat: {x: -65, y: -98}, wake: {x: -143, y: -14}}}),
   cart: prop(110, "wooden cart on two wheels; actors can stand on its deck", ({p}) => <g>
     <rect x={-80} y={-90} width={160} height={50} fill={wood(p)} />
     <path d="M80 -60 L150 -40" stroke={wood(p)} strokeWidth={8} />
     <circle cx={0} cy={-36} r={36} fill="none" stroke={shade(p, wood(p))} strokeWidth={8} />
     <path d="M-36 -36 L36 -36 M0 -72 L0 0" stroke={shade(p, wood(p))} strokeWidth={4} />
-  </g>, {eras: ["ancient", "medieval", "modern"], carriesRiders: true, coversRiders: true, parts: {top: {x: 0, y: -45}, deck: {x: 0, y: -45}}}),
+  </g>, {eras: ["ancient", "medieval", "modern"], carriesRiders: true, coversRiders: true,
+    parts: {top: {x: 42, y: -45}, deck: {x: 42, y: -45}, seat: {x: -42, y: -82}}}),
   rocket: prop(360, "space rocket with exhaust part", ({p}) => <g>
     <path fill={p.bone} d="M-40 -40 L-40 -280 Q0 -380 40 -280 L40 -40 Z" />
     <path fill={p.cloth.red} d="M-40 -280 Q0 -380 40 -280 Z" />

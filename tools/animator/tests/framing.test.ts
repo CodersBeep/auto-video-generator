@@ -168,6 +168,32 @@ test("dialogue cuts between tight portraits with room on the listener's side", (
   assert.ok(first.cx + STAGE.width / (2 * first.zoom) > 790, "the listener reaches the edge");
 });
 
+test("edge dialogue portraits keep the tilted head and headwear inside the shot with margin", () => {
+  const cast = {speaker: Look.parse({rig: "large", headwear: "peacock-crown"})};
+  for (const x of [0.12, 0.88]) {
+    const scene = Scene.parse({id: "s", duration: 3, setting: {id: "svarga"},
+      actors: [{id: "speaker", at: {x, y: 0.8}, scale: 1.3, tilt: x < 0.5 ? -28 : 28},
+        {id: "listener", at: "center"}],
+      camera: [{t: 0, shot: "close", on: "speaker", over: "listener", portrait: "dialogue"}]});
+    const state = evaluate(scene, GROUND, 1, {cast});
+    const [actor] = state.actors;
+    const j = joints(actor.body, actor.pose);
+    const frame = view(cameraAt(scene, state, 1));
+    const tilt = actor.tilt * Math.PI / 180;
+    const headTilt = j.headTilt * Math.PI / 180;
+    for (const u of [-2.1, 2.1]) {
+      for (const v of [-2.8, 2.5]) {
+        const dx = u * actor.body.headRx, dy = v * actor.body.headRy;
+        const hx = j.head.x + dx * Math.cos(headTilt) - dy * Math.sin(headTilt);
+        const hy = j.head.y + dx * Math.sin(headTilt) + dy * Math.cos(headTilt);
+        includes({left: frame.left + 19, right: frame.right - 19, top: frame.top + 19, bottom: frame.bottom - 19},
+          {x: actor.x + (hx * Math.cos(tilt) - hy * Math.sin(tilt)) * actor.scale,
+            y: actor.y + (hx * Math.sin(tilt) + hy * Math.cos(tilt)) * actor.scale});
+      }
+    }
+  }
+});
+
 test("a reaction pushes in through one hold while retaining the face", () => {
   const scene = Scene.parse({id: "s", duration: 5, setting, actors: [{id: "odin", at: "center"}],
     camera: [{t: 0, shot: "close", on: "odin", portrait: "push"}]});

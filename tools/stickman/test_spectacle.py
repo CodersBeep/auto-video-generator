@@ -1,6 +1,7 @@
 import unittest
 
 import director
+import spectacle
 
 
 class SpectacleTests(unittest.TestCase):
@@ -47,3 +48,31 @@ class SpectacleTests(unittest.TestCase):
                               [{"id": "car", "kind": "chariot", "at": "right"}])
         self.assertEqual(ordinary["props"][0]["kind"], "chariot")
         self.assertNotEqual(ordinary["camera"][0]["shot"], "extreme-wide")
+
+    def test_rider_speaking_from_a_vehicle_stands_on_it(self):
+        for kind, word in [("celestial-chariot", "chariot"), ("cart", "cart"), ("boat", "boat")]:
+            with self.subTest(kind=kind):
+                scene = {
+                    "setting": {"id": "sky"}, "duration": 6, "camera": [{}],
+                    "props": [{"id": "vehicle", "kind": kind, "at": "right"}],
+                    "actors": [{"id": name, "pose": "fly"} for name in ("freyja", "thor")],
+                    "timeline": [{"who": "freyja", "do": "sit"}, {"who": "freyja", "do": "emote"}],
+                }
+                spectacle.stage(scene, f"Freyja calls from her golden {word}, challenging Thor.", {}, {})
+                rider, listener = scene["actors"]
+                self.assertEqual((rider["on"], rider["pose"]), ("vehicle", "stand"))
+                self.assertNotIn("on", listener)
+                self.assertEqual(scene["timeline"], [{"who": "freyja", "do": "emote"}])
+
+    def test_charioteer_drives_with_the_owner_seated(self):
+        scene = {
+            "setting": {"id": "sky"}, "duration": 6, "camera": [{}],
+            "props": [{"id": "car", "kind": "celestial-chariot", "at": "center"}],
+            "actors": [{"id": name, "pose": "fly"} for name in ("helios", "charioteer")],
+            "timeline": [{"who": "charioteer", "do": "pose", "pose": "fly"},
+                         {"who": "charioteer", "do": "move"}, {"who": "car", "do": "move"}],
+        }
+        spectacle.stage(scene, "Helios's charioteer whips the horses, and the chariot wheels away.", {}, {})
+        self.assertEqual([(actor["on"], actor["pose"]) for actor in scene["actors"]],
+                         [("car", "sit"), ("car", "stand")])
+        self.assertEqual(scene["timeline"], [{"who": "car", "do": "move"}])
