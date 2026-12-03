@@ -331,6 +331,9 @@ class ReviewRejected(ValueError):
 
 def review_explainer(settings, topic, beats, finished=True, pack=None):
     prompt = (pack or packs.get(packs.DEFAULT_PACK)).text("review")
+    if pack and pack.format == "story":
+        prompt += (" Check names, identities and events already narrated even in unfinished batches. "
+                   "A canonical disguise may conceal a name until the reveal.")
     if not finished:
         prompt += " This is an unfinished episode. Defer the ending check until the last batch."
     result = complete(settings, [{"role":"system","content":prompt},
@@ -355,6 +358,8 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
     if pack.format == "story":
         rules[-1] = ("Keep each rewritten beat in its place in the story. Aim for 8–20 spoken words, "
                      "with occasional shorter punch lines. Preserve clear callbacks without repeating events.")
+        rules.append("Restore canonical names and events from the specified or well-known version of the myth. "
+                     "Preserve canonical disguises and do not invent outcomes.")
         rules.append("Each rewritten beat is built around one action the animator can show (walk, run or fly to; "
                      "kneel, sit, bow, pray, cower, fall, jump; point at, look at, talk to, embrace, fight or strike "
                      "someone; pick up, hold up, give, throw, drop or carry a thing; open or shut a box, jar, chest "
@@ -420,7 +425,7 @@ def reviewed(settings, topic, beats, finished, pack, repairs=1, rewrite_ok=False
                 print(f"Rewriting the batch: the editor objects to {len(rejection.beats)} of {len(beats)} lines "
                       f"({rejection.reason})", flush=True)
                 raise
-            if ANIMATOR_ENGINE and (attempt == repairs or not rejection.beats):
+            if ANIMATOR_ENGINE and pack.format != "story" and (attempt == repairs or not rejection.beats):
                 print(f"Keeping the script after {repairs} repair round(s); the editor still objects: "
                       f"{rejection.reason}", flush=True)
                 return beats
@@ -517,7 +522,9 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
             beat_instruction = (
                 "Aim for 8–20 spoken words per beat, with occasional shorter punch lines of at least three words. "
                 "Continue the same story from the last beat, preserving names, stakes and unresolved events. "
-                "Use the outline to pace the arc and avoid restarting or repeating beats."
+                "Use the outline to pace the arc and avoid restarting or repeating beats. "
+                "Use canonical names in narration and carry the established version through to its actual outcome. "
+                "When a form changes or a disguise is revealed, state both forms and their connection in that beat."
             )
             if not beats:
                 beat_instruction += (

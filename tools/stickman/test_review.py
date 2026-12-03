@@ -168,5 +168,32 @@ class ReviewRepairTests(unittest.TestCase):
                 self.assertIn(requirement, review)
 
 
+class StoryFaithfulnessTests(unittest.TestCase):
+    def test_story_writer_and_reviewer_require_canonical_names_and_outcomes(self):
+        pack = GENERAL.with_format("story")
+        self.assertIn("canonical names in the spoken narration", pack.text("instructions"))
+        self.assertIn("Do not invent outcomes", pack.text("instructions"))
+        beats = [("scene", "A driver in gold armour steps down."), ("scene", "The fallen rise from the snow.")]
+        verdict = {"passed": False, "reason": "Name Indra and remove the invented revival.", "beats": [1, 2]}
+        with patch("ai_episode.complete", return_value=verdict) as complete:
+            with self.assertRaises(ai_episode.ReviewRejected) as rejected:
+                ai_episode.review_explainer(SETTINGS, "Yudhishthira and the dog", beats, False, pack)
+        self.assertEqual((1, 2), rejected.exception.beats)
+        prompt = complete.call_args.args[1][0]["content"]
+        self.assertIn("anonymised canonical figure", prompt)
+        self.assertIn("invented plot outcome", prompt)
+        self.assertIn("even in unfinished batches", prompt)
+
+
+    def test_animator_does_not_accept_a_story_that_still_fails_review(self):
+        pack = GENERAL.with_format("story")
+        rejection = ai_episode.ReviewRejected("The revival is invented.", [1])
+        with patch.object(ai_episode, "ANIMATOR_ENGINE", True), \
+                patch("ai_episode.review_explainer", side_effect=rejection):
+            with self.assertRaises(ai_episode.ReviewRejected):
+                ai_episode.reviewed(SETTINGS, "Yudhishthira and the dog", [("scene", "The fallen revive.")],
+                                    True, pack, repairs=0)
+
+
 if __name__ == "__main__":
     unittest.main()

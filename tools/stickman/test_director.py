@@ -374,10 +374,6 @@ class DirectTests(unittest.TestCase):
             self.assertEqual(kept, "attachments" in cast["perseus"], lines)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class RoomTests(unittest.TestCase):
     places = {"indian-palace": "", "cave": "", "riverbank": "", "ancient-courtyard": "", "underworld": ""}
     rooms = {r: "" for r in ("treasury", "kitchen", "feast-hall", "shrine", "garden", "gate", "throne", "bedchamber")}
@@ -569,3 +565,57 @@ class EnsembleDirectorTests(unittest.TestCase):
         self.assertEqual(("large", "mace"), (cast["bhima"]["rig"], cast["bhima"]["item"]))
         self.assertEqual(cast["nakula"]["rig"], cast["sahadeva"]["rig"])
         self.assertNotEqual(cast["nakula"]["colour"], cast["sahadeva"]["colour"])
+
+class StoryContinuityTests(unittest.TestCase):
+    def test_revealed_form_stays_retired_until_an_explicit_return(self):
+        import story
+
+        cast = {"hound": {}, "artemis": {}, "hunter": {}}
+        rows = [
+            ("s1", "The hound is revealed as Artemis."),
+            ("s2", "Artemis tells the hunter why the hound followed him."),
+            ("s3", "Artemis returns to hound form."),
+            ("s4", "The hound walks into the forest."),
+        ]
+        retired = story.form_exclusions(rows, cast)
+        self.assertEqual(set(), retired["s1"])
+        self.assertEqual({"hound"}, retired["s2"])
+        self.assertEqual({"artemis"}, retired["s4"])
+        catalog = director.manifest()
+        staged = director.normalise({"actors": [{"id": "hound", "at": "left"}]},
+                                    *rows[1], 5, {"retired_forms": retired["s2"]}, cast, "ancient", catalog)
+        self.assertNotIn("hound", {a["id"] for a in staged["actors"]})
+        self.assertIn("artemis", {a["id"] for a in staged["actors"]})
+
+    def test_visual_reveal_and_creature_prop_cleanup(self):
+        import story
+
+        cast = {"serpent": {"creature": "sea-serpent"}, "surasa": {}}
+        rows = [("s1", "The serpent's scales melt away, and Surasa stands tall."),
+                ("s2", "Surasa waves to the serpent's former opponent.")]
+        retired = story.form_exclusions(rows, cast)
+        scene = {"actors": [{"id": "surasa", "facing": "beast"}],
+                 "props": [{"id": "beast", "kind": "sea-serpent"}],
+                 "timeline": [{"do": "talk-to", "who": "surasa", "target": "beast"}],
+                 "camera": [{"t": 0, "shot": "wide", "frame": ["surasa", "beast"]}]}
+        story.remove_forms(scene, retired["s2"], cast)
+        self.assertEqual([], scene["props"])
+        self.assertEqual([], scene["timeline"])
+        self.assertEqual(["surasa"], scene["camera"][0]["frame"])
+
+    def test_titles_wait_for_a_named_figures_first_visible_appearance(self):
+        import story
+
+        cast = {"duryodhana": {"name": "Duryodhana", "role": "eldest Kaurava"}, "soldier": {}}
+        scenes = [{"duration": 5, "actors": [{"id": "duryodhana", "hidden": True}]},
+                  {"duration": 5, "actors": [{"id": "duryodhana", "hidden": True}, {"id": "soldier"}],
+                   "timeline": [{"do": "show", "who": "duryodhana", "t": 1}]},
+                  {"duration": 5, "actors": [{"id": "duryodhana"}]}]
+        story.add_titles(scenes, cast)
+        self.assertNotIn("character_titles", scenes[0])
+        self.assertEqual([{"name": "DURYODHANA", "role": "eldest Kaurava", "start": 1}],
+                         scenes[1]["character_titles"])
+        self.assertNotIn("character_titles", scenes[2])
+
+if __name__ == "__main__":
+    unittest.main()
