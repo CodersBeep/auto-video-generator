@@ -253,7 +253,7 @@ test("an object insert centers the prop and blurs the setting only during the cu
 
 
 test("the saved mountain procession keeps its carried walkers and falls inside the master", () => {
-  const progress = JSON.parse(readFileSync(new URL("../../../ref/yudhishthira-v4.mp4.progress.json", import.meta.url), "utf8"));
+  const progress = JSON.parse(readFileSync(new URL("../../stickman/fixtures/yudhishthira-v4.mp4.progress.json", import.meta.url), "utf8"));
   const {cast, scenes} = progress.planner.director;
   const {episode, problems} = check({version: 1, fps: 24, palette: "aegean", cast, scenes});
   assert.deepEqual(problems, []);

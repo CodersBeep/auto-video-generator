@@ -873,7 +873,7 @@ class SequenceTests(unittest.TestCase):
 class RepairFallbackTests(unittest.TestCase):
     @unittest.skipUnless(INSTALLED, "animator not installed")
     def test_saved_mountain_sequence_passes_without_restaging(self):
-        path = Path(__file__).parent / "../../ref/yudhishthira-v4.mp4.progress.json"
+        path = Path(__file__).parent / "fixtures/yudhishthira-v4.mp4.progress.json"
         planner = json.loads(path.read_text())["planner"]
         with patch("director.stage", side_effect=AssertionError("Unexpected model call")) as stage, \
                 patch("vision.improve", side_effect=lambda episode, *args, **kwargs: (episode, [])):

@@ -191,10 +191,10 @@ class FormatPlanningTests(unittest.TestCase):
 
     @staticmethod
     def saved_run():
-        return json.loads((HERE / "../../ref/yudhishthira-v4.mp4.progress.json").read_text())["planner"]
+        return json.loads((HERE / "fixtures/yudhishthira-v4.mp4.progress.json").read_text())["planner"]
 
     def test_real_compound_line_is_rewritten_before_review(self):
-        script = (HERE / "../../ref/yudhishthira-v4.shots").read_text().splitlines()
+        script = (HERE / "fixtures/yudhishthira-v4.shots").read_text().splitlines()
         compressed = script[4].split(" | ", 1)[1]
         moral = script[13].split(" | ", 1)[1]
         for narration in (compressed, compressed.split(";")[0], moral, "Indra arrives and then speaks.",
