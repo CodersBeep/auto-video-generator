@@ -215,21 +215,27 @@ WALKING = re.compile(
     r"travel(?:s|led|ed|ling|ing)?|trudg(?:e|es|ed|ing)|climb(?:s|ed|ing)?|journey(?:s|ed|ing)?)\b", re.I)
 
 
-def procession(scene, people):
+def procession(scene, people, *, continued=False, held=False):
     """A leader and followers take equal steps across the ground at the same time."""
-    if len(people) < 2:
+    if not people or (len(people) < 2 and not held):
         return
-    duration = min(3.5, scene["duration"] * 0.8)
+    duration = scene["duration"] if held else min(3.5, scene["duration"] * 0.8)
     distance = min(0.18, duration * 0.065)
-    gap = min(0.15, 0.55 / (len(people) - 1))
+    gap = min(0.15, (0.40 if held else 0.55) / max(1, len(people) - 1))
     ids = {a["id"] for a in people}
     scene["timeline"][:] = [action for action in scene["timeline"]
                          if action.get("who") not in ids or action["do"] not in ("move", "walk-to", "run-to", "climb")]
     for i, actor in enumerate(people):
         x = 0.10 + (len(people) - 1 - i) * gap
-        actor.update(at={"x": round(x, 4)}, facing="right")
-        scene["timeline"].append({"t": 0.1, "do": "move", "who": actor["id"], "path": "line",
-                                  "to": {"x": round(x + distance, 4)}, "duration": duration, "ease": "linear"})
+        if not continued:
+            actor.update(at={"x": round(x, 4)}, facing="right")
+        if held:
+            scene["timeline"].append({"t": 0, "do": "move", "who": actor["id"], "path": "line",
+                                      "to": {"x": round(x, 4)}, "stride": min(0.24, duration * 0.014),
+                                      "duration": duration, "ease": "linear"})
+        else:
+            scene["timeline"].append({"t": 0.1, "do": "move", "who": actor["id"], "path": "line",
+                                      "to": {"x": round(x + distance, 4)}, "duration": duration, "ease": "linear"})
 
 
 

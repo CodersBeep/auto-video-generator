@@ -38,6 +38,8 @@ export type ActorState = {
   gaitKind: "walk" | "run" | "climb";
   gaitAmount: number;
   gaitPhase: number;
+  /** The scripted pose before gait, speech and idle motion are applied. */
+  poseBase?: Pose;
   lookAt: Point | null;
   emotion: string;
   emotionFrom: string;
@@ -93,7 +95,22 @@ export type SceneState = {
   ground: number;
 };
 
-export type Options = {cast?: Record<string, LookSpec>; effects?: boolean; velocity?: boolean};
+export type Options = {
+  cast?: Record<string, LookSpec>; effects?: boolean; velocity?: boolean; carry?: SceneState; sequenceTime?: number; sequenceDuration?: number; retainPoseBase?: boolean;
+};
+
+/** The outgoing picture at the boundary, with its local clock translated to the next line. */
+export function carryAtEnd(scene: SceneSpec, ground: number, options: Options = {}): SceneState {
+  const end = evaluate(scene, ground, scene.duration, {...options, retainPoseBase: true});
+  return {
+    ...end,
+    actors: end.actors.map(actor => ({...actor, emotionAt: actor.emotionAt - scene.duration})),
+    effects: end.effects.filter(effect => !["leaves", "rain"].includes(effect.kind)).map(effect => ({
+      ...effect, start: effect.start - scene.duration,
+      originAt: time => effect.originAt(Math.min(scene.duration, time + scene.duration)),
+    })),
+  };
+}
 
 const DEFAULT_DURATION: Record<string, number> = {
   reach: 0.6, "point-at": 0.4, "lower-arm": 0.5, "look-at": 0.3, emote: 0.25, open: 0.7, close: 0.6, pose: 0.45,
@@ -215,6 +232,26 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const cast = options.cast ?? {};
   const withEffects = options.effects ?? true;
   const props = placeProps(scene, ground);
+  const carry = options.carry;
+  const clock = (options.sequenceTime ?? 0) + t;
+  const sequenceDuration = options.sequenceDuration ?? scene.duration;
+  const carriedActors = new Map(carry?.actors.map(actor => [actor.id, actor]));
+  for (const [id, prop] of props) {
+    const before = carry?.props.get(id);
+    if (before?.spec.kind === prop.spec.kind && before.spec.icon === prop.spec.icon && before.spec.text === prop.spec.text) {
+      props.set(id, {...before, spec: {...prop.spec, facing: before.spec.facing}});
+    }
+  }
+  const carriedHeld = new Set<string>();
+  for (const before of carriedActors.values()) {
+    if (before.holding && scene.actors.some(actor => actor.id === before.id)) {
+      const held = carry?.props.get(before.holding);
+      if (held) {
+        carriedHeld.add(before.holding);
+        if (!props.has(before.holding)) props.set(before.holding, {...held});
+      }
+    }
+  }
 
   const groupScale = ensembleScale(scene);
   const fastFlyers = new Set<string>();
@@ -235,6 +272,14 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (subject) fastFlyers.add(subject);
   }
   const actors: ActorState[] = scene.actors.map((a) => {
+    const before = carriedActors.get(a.id);
+    if (before) {
+      const settling = Math.max(0, 1 - t / 0.2);
+      return {...before, pose: before.poseBase ?? before.pose,
+        shake: before.shake * settling, squash: before.squash * settling, smear: before.smear * settling,
+        holding: before.holding && props.has(before.holding) ? before.holding : null,
+        seat: before.seat && props.has(before.seat) ? before.seat : null};
+    }
     const look = cast[a.id];
     const body = BODIES[look?.rig ?? "man"];
     const scale = a.scale * (a.on || a.pose === "fly" ? 1 : groupScale);
@@ -265,7 +310,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     return {
       id: a.id, x, y, mode, flight, body, pose, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
-      eyesClosed: 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: twoHands, seat: a.on ?? null,
+      eyesClosed: 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding && !carriedHeld.has(a.holding) ? a.holding : null, bothHands: twoHands, seat: a.on ?? null,
       wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: a.hidden ? 0 : 1, turn: 0,
     };
   });
@@ -283,10 +328,11 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (typeof to === "string" && !(SLOTS as readonly string[]).includes(to)) return point(to);
     return placePoint(to as never, ground);
   };
-  const earlier = (time: number) => remembered(scene, ground, time, cast);
+  const earlier = (time: number) => remembered(scene, ground, time, options);
 
   for (const spec of scene.actors) {
     const actor = actorById(spec.id);
+    if (carriedActors.has(spec.id)) continue;
     if (spec.facing === "left") actor.facing = -1;
     else if (spec.facing === "right") actor.facing = 1;
     else actor.facing = point(spec.facing).x < actor.x ? -1 : 1;
@@ -298,7 +344,46 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       parts.set(`${prop.id}.${part}`, value === "open" ? 1 : 0);
     }
   }
-  const effects: EffectState[] = [];
+  for (const [key, value] of carry?.parts ?? []) {
+    const id = key.split(".")[0];
+    if (props.has(id) && carry?.props.get(id)?.spec.kind === props.get(id)?.spec.kind) parts.set(key, value);
+  }
+  const effects: EffectState[] = withEffects ? [...(carry?.effects ?? [])].filter(effect => effect.start + effect.duration + 6 >= t) : [];
+  if (carry) {
+    for (const actor of actors) {
+      const before = carriedActors.get(actor.id);
+      const reveal = scene.timeline.find(action => action.do === "show" && action.who === actor.id);
+      if (reveal && (!before || before.opacity === 0)) {
+        actor.opacity = 0;
+        const suppliedEffect = scene.timeline.some(action => action.do === "effect"
+          && action.t <= reveal.t + (reveal.duration ?? 0.3)
+          && action.t + (action.duration ?? EFFECT_DURATION[action.kind]) >= reveal.t);
+        if (withEffects && !suppliedEffect) {
+          effects.push({kind: "glow", start: reveal.t, duration: 0.65, amount: 12,
+            originAt: time => actorCentre(earlier(time).actors.find(other => other.id === actor.id) ?? actor)});
+        }
+        continue;
+      }
+      if (before) continue;
+      if (actor.opacity > 0 && actor.mode === "stand" && !actor.seat && actor.pose.lie < 0.5) {
+        // Walk in from the nearer side. Ease into view at the edge of the stage.
+        const edge = actor.x < STAGE.width / 2 ? -45 : STAGE.width + 45;
+        const span = Math.max(0.25, Math.min(scene.duration * 0.7, Math.abs(actor.x - edge) / WALK_SPEED));
+        const entry = t / span;
+        if (entry < 1) {
+          actor.facing = edge < 0 ? 1 : -1;
+          actor.x = edge + (actor.x - edge) * ease("walk", entry);
+          actor.opacity = clamp(entry * 4, 0, 1);
+          actor.gaitPhase = Math.abs(actor.x - edge) / (70 * actor.scale) * Math.PI;
+          actor.gaitAmount = clamp(Math.min(t * 5, (span - t) * 4), 0, 1);
+        }
+      } else if (actor.opacity > 0) {
+        actor.opacity = ease("inOut", clamp(t / 0.65, 0, 1));
+        if (withEffects) effects.push({kind: "glow", start: 0, duration: 0.65, amount: 12,
+          originAt: () => actorCentre(actor)});
+      }
+    }
+  }
   /** `atFeet` puts the emitter where a thing meets the ground (dust) rather than at its middle. */
   const emitterAt = (ref: DestinationSpec, atFeet = false, headClearance = 0) => (time: number): Point => {
     if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref)) {
@@ -323,10 +408,10 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
 
   // Weather runs for the whole scene: rain falls everywhere, wind blows leaves across.
   if (withEffects && scene.setting.weather === "rain") {
-    effects.push({kind: "rain", start: 0, duration: scene.duration + 1, amount: 170, originAt: () => ({x: 640, y: 0})});
+    effects.push({kind: "rain", start: -(options.sequenceTime ?? 0), duration: sequenceDuration + 1, amount: 170, originAt: () => ({x: 640, y: 0})});
   }
   if (withEffects && scene.setting.weather === "wind") {
-    effects.push({kind: "leaves", start: -4, duration: scene.duration + 6, amount: 40,
+    effects.push({kind: "leaves", start: -4 - (options.sequenceTime ?? 0), duration: sequenceDuration + 6, amount: 40,
       originAt: () => ({x: -80, y: ground - 380})});
   }
 
@@ -425,6 +510,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     }
 
     const actor = actorById(action.who);
+    if ((carriedActors.get(actor.id)?.pose.lie ?? 0) >= 0.5 && actor.pose.lie >= 0.5
+        && ["walk-to", "run-to", "climb", "move"].includes(action.do)) continue;
     const toPose = (target: Pose, amount: number) => { actor.pose = blend(actor.pose, target, amount); };
     /** Gestures move the upper body only, so a seated or kneeling actor stays down. */
     const upper = (target: Pose, amount: number, withLean = false) => {
@@ -495,10 +582,13 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       case "ascend":
       case "move": {
         const from = {x: actor.x, y: actor.y};
-        const to = destination(action.to);
+        if (action.stride !== undefined && actor.pose.lie >= 0.5) break;
+        const to = action.stride === undefined ? destination(action.to) : {
+          x: clamp(from.x + action.stride * STAGE.width, 36, STAGE.width - 36), y: from.y,
+        };
         // A person moved along the ground walks there, at no more than a natural walking pace.
         const walking = action.do === "move" && actor.mode === "stand" && actor.pose.lie < 0.5 && Math.abs(to.y - from.y) < 40
-          && Math.abs(to.x - from.x) > 20 && (action.path === "line" || action.path === "curve");
+          && (action.stride !== undefined || Math.abs(to.x - from.x) > 20) && (action.path === "line" || action.path === "curve");
         const natural = walking ? Math.abs(to.x - from.x) / (WALK_SPEED * PACE_LIMIT * actor.scale) : 0;
         const duration = Math.max(action.duration ?? Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / 260), natural);
         const r = rawProgress(action.t, duration, t);
@@ -512,8 +602,15 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           // A person moved along the ground walks there instead of gliding; running is run-to's.
           const elapsed = t - action.t;
           actor.gaitKind = "walk";
-          actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25);
-          actor.gaitPhase = (Math.abs(at.x - from.x) / (70 * actor.scale)) * Math.PI;
+          if (action.stride !== undefined) {
+            const stops = action.t + duration < scene.duration - 0.01;
+            actor.gaitAmount = to.x === from.x ? 0
+              : Math.min(1, actor.gaitAmount + elapsed / 0.2, stops ? Math.max(0, (duration - elapsed) / 0.25) : 1);
+            actor.gaitPhase += Math.abs(at.x - from.x) / (70 * actor.scale) * Math.PI;
+          } else {
+            actor.gaitAmount = r >= 1 ? 0 : Math.min(1, elapsed / 0.2, (duration - elapsed) / 0.25);
+            actor.gaitPhase = Math.abs(at.x - from.x) / (70 * actor.scale) * Math.PI;
+          }
           actor.turn *= 1 - Math.min(1, elapsed / 0.2);
         }
         break;
@@ -997,6 +1094,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
 
   // After the replay: speech, gaits, gaze, then props follow the hands that hold them.
   for (const actor of actors) {
+    if (options.retainPoseBase) actor.poseBase = actor.pose;
     if (actor.mode !== "stand") continue;
     const speaking = scene.speaker === actor.id && t >= scene.speaker_from ? level(scene, t) : 0;
     const chatter = actor.talking * (0.35 + 0.35 * Math.abs(Math.sin(t * 13.1) * Math.sin(t * 7.3 + 1)));
@@ -1007,19 +1105,24 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         armF: [actor.pose.armF[0] + gesturing * (14 + 10 * Math.sin(t * 2.7)), actor.pose.armF[1] + gesturing * (30 + 22 * Math.sin(t * 3.9))],
         head: actor.pose.head + gesturing * 2 * Math.sin(t * 2.2)};
     }
+    const carried = carriedActors.get(actor.id);
+    if (carried && !scene.timeline.some(action => "who" in action && action.who === actor.id
+      && action.do === "move" && action.stride !== undefined)) {
+      actor.gaitAmount *= Math.max(0, 1 - t / 0.2);
+    }
     actor.pose = gait(actor.pose, actor.gaitKind, actor.gaitPhase, actor.gaitAmount);
     const seed = actor.id.length * 1.7 + actor.id.charCodeAt(0) * 0.13;
     if (actor.gaitAmount === 0 && actor.pose.lie < 0.3) {
       // Nobody stands perfectly still: a slow shift of weight and a drifting head.
-      actor.pose = {...actor.pose, lean: actor.pose.lean + 1.4 * Math.sin(t * 0.8 + seed),
-        head: actor.pose.head + 1.2 * Math.sin(t * 0.55 + seed * 2)};
+      actor.pose = {...actor.pose, lean: actor.pose.lean + 1.4 * Math.sin(clock * 0.8 + seed),
+        head: actor.pose.head + 1.2 * Math.sin(clock * 0.55 + seed * 2)};
     }
     if (actor.emotion === "laughing") {
       // Laughter shakes the head and rocks the body back.
       const settle = Math.min(1, Math.max(0, (t - actor.emotionAt) / 0.25));
-      actor.pose = {...actor.pose, lean: actor.pose.lean - settle * 4 * Math.abs(Math.sin(t * 6.5)),
-        head: actor.pose.head - settle * (6 + 5 * Math.sin(t * 13))};
-      actor.mouth = Math.max(actor.mouth, settle * (0.3 + 0.4 * Math.abs(Math.sin(t * 13))));
+      actor.pose = {...actor.pose, lean: actor.pose.lean - settle * 4 * Math.abs(Math.sin(clock * 6.5)),
+        head: actor.pose.head - settle * (6 + 5 * Math.sin(clock * 13))};
+      actor.mouth = Math.max(actor.mouth, settle * (0.3 + 0.4 * Math.abs(Math.sin(clock * 13))));
     }
     if (actor.lookAt && actor.gaitAmount === 0) {
       if (actor.pose.lie < 0.5) actor.facing = actor.lookAt.x < actor.x ? -1 : 1;
@@ -1047,14 +1150,17 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   }
   for (const prop of props.values()) {
     if (prop.spec.kind !== "celestial-chariot") continue;
-    const bob = 5 * Math.sin(t * 2.2);
+    const carried = carry?.props.has(prop.spec.id);
+    const bob = 5 * (Math.sin(clock * 2.2) - (carried ? Math.sin((clock - t) * 2.2) : 0));
     prop.base += bob;
     for (const rider of actors) {
       if (rider.seat !== prop.spec.id) continue;
-      const position = rockRider({...rider, y: rider.y + bob}, prop, prop.tilt);
+      const before = carriedActors.get(rider.id);
+      const tilt = prop.tilt - (before?.seat === rider.seat ? carry?.props.get(prop.spec.id)?.tilt ?? 0 : 0);
+      const position = rockRider({...rider, y: rider.y + bob}, prop, tilt);
       rider.x = position.x;
       rider.y = position.y;
-      rider.tilt += prop.tilt;
+      rider.tilt += tilt;
     }
   }
   for (const {actor, partner, amount} of clasps) claspHands(actor, partner, amount);
@@ -1106,7 +1212,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   if (options.velocity !== false && t > 0) {
     // How fast everyone is moving (from the previous 1/30 s): hair and cloth trail behind it, fast movers get speed
     // lines, and a flyer pitches into its climb or dive.
-    const before = remembered(scene, ground, Math.max(0, t - 1 / 30), cast);
+    const before = remembered(scene, ground, Math.max(0, t - 1 / 30), options);
     const dt = Math.max(1e-3, t - Math.round(Math.max(0, t - 1 / 30) * 240) / 240);
     for (const actor of actors) {
       const prev = before.actors.find((a) => a.id === actor.id);
@@ -1119,6 +1225,21 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       actor.blurDir = Math.abs(actor.vx) > 20 ? Math.sign(actor.vx) : 0;
       if (actor.mode === "fly" && actor.flight === "fast" && Math.abs(actor.vx) > 30) {
         actor.tilt += actor.facing * clamp((Math.atan2(actor.vy, Math.abs(actor.vx)) * 180) / Math.PI * 0.5, -24, 24);
+      }
+    }
+  }
+  if (t === 0 && carry) {
+    // Preserve the rendered boundary even when this line has a cue at time zero.
+    for (const actor of actors) {
+      const previous = carriedActors.get(actor.id);
+      if (previous) Object.assign(actor, previous);
+    }
+    for (const [id, prop] of props) {
+      const previous = carry.props.get(id);
+      if (previous?.spec.kind === prop.spec.kind && previous.spec.icon === prop.spec.icon && previous.spec.text === prop.spec.text) {
+        props.set(id, {...previous, spec: prop.spec});
+        const grip = carry.grips.get(id);
+        if (grip) grips.set(id, grip);
       }
     }
   }
@@ -1192,14 +1313,21 @@ function level(scene: SceneSpec, t: number): number {
 const memory = new WeakMap<SceneSpec, Map<number, SceneState>>();
 
 /** Emitters look up where they were at each particle's birth; frames share those lookups. */
-function remembered(scene: SceneSpec, ground: number, time: number, cast: Record<string, LookSpec>): SceneState {
-  let byTime = memory.get(scene);
-  if (!byTime) memory.set(scene, byTime = new Map());
+const carriedMemory = new WeakMap<SceneState, WeakMap<SceneSpec, Map<number, SceneState>>>();
+
+function remembered(scene: SceneSpec, ground: number, time: number, options: Options): SceneState {
+  let cache = memory;
+  if (options.carry) {
+    cache = carriedMemory.get(options.carry) ?? new WeakMap();
+    carriedMemory.set(options.carry, cache);
+  }
+  let byTime = cache.get(scene);
+  if (!byTime) cache.set(scene, byTime = new Map());
   const key = Math.round(time * 240);
   let state = byTime.get(key);
   if (!state) {
     if (byTime.size > 4000) byTime.clear();
-    state = evaluate(scene, ground, key / 240, {cast, effects: false, velocity: false});
+    state = evaluate(scene, ground, key / 240, {...options, effects: false, velocity: false});
     byTime.set(key, state);
   }
   return state;

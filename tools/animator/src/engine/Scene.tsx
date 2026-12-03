@@ -13,11 +13,11 @@ import {Ambient} from "../world/ambient";
 import {setting} from "../world/settings";
 import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
-import {cameraAt, layerTransform} from "./camera";
+import {cameraAt, layerTransform, type ShotContext} from "./camera";
 import {CharacterTitles} from "./CharacterTitles";
 import {Finish} from "./Finish";
 import {STAGE, type PlacedProp} from "./layout";
-import {evaluate, flashAt} from "./timeline";
+import {evaluate, flashAt, type EffectState} from "./timeline";
 
 /** Time-of-day light over the whole picture; the sky gradients already carry most of the change. */
 const SHADE: Record<string, {colour: string}> = {
@@ -30,6 +30,10 @@ const SHADE: Record<string, {colour: string}> = {
 // Settings outside the indoor library that are enclosed or have no landscape.
 const NO_HORIZON = new Set(["plain", "space", "norse-hall", "giant-hall", "mountain-forge",
   "smoke-hole-lodge", "cave", "underworld", "world-tree-well"]);
+
+export function sceneGround(scene: SceneSpec): number {
+  return scene.setting.room || scene.setting.recipe ? 620 : setting(scene.setting.id).ground;
+}
 
 function propTransform({x, base, tilt, scale, spec}: PlacedProp) {
   return `translate(${x} ${base}) rotate(${tilt}) scale(${spec.facing === "left" ? -scale : scale} ${scale})`;
@@ -53,12 +57,16 @@ function materialMatrix({gold, stone}: {gold: number; stone: number}) {
 }
 
 /** Draws one scene at the current frame. Frame 0 is the start of the scene. */
-export function Scene({episode, scene, offset = 0, showTitles = true}: {
-  episode: EpisodeSpec; scene: SceneSpec; offset?: number; showTitles?: boolean;
+export function Scene({episode, scene, offset = 0, showTitles = true, context}: {
+  episode: EpisodeSpec; scene: SceneSpec; offset?: number; showTitles?: boolean; context?: ShotContext;
 }) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps + offset;
+  const sequenceTime = context?.options.sequenceTime ?? 0;
+  const clock = sequenceTime + t;
+  const onClock = (effect: EffectState) => sequenceTime === 0 ? effect : {...effect,
+    start: Math.round((effect.start + sequenceTime) * 1e9) / 1e9, originAt: (time: number) => effect.originAt(time - sequenceTime)};
   const titles = showTitles && scene.character_titles?.filter((title, index, entries) => {
     const matches = (other: typeof title) => other.name.trim().toLowerCase() === title.name.trim().toLowerCase();
     return title.start < scene.duration && !entries.slice(0, index).some(other => other.start < scene.duration && matches(other))
@@ -77,8 +85,8 @@ export function Scene({episode, scene, offset = 0, showTitles = true}: {
   const outdoors = recipe ? ["land", "courtyard", "temple"].includes(recipe.structure)
     : room ? ROOMS[room].outdoor : !Object.hasOwn(INDOOR, scene.setting.id) && !NO_HORIZON.has(scene.setting.id);
   const mist = night && outdoors && scene.setting.haze !== 0;
-  const state = evaluate(scene, place.ground, t, {cast: episode.cast});
-  const cam = cameraAt(scene, state, t);
+  const state = evaluate(scene, place.ground, t, {cast: episode.cast, ...context?.options});
+  const cam = cameraAt(scene, state, t, context);
   const flash = flashAt(scene, t, fps);
 
   const zOf = new Map(scene.actors.map((a) => [a.id, a.z]));
@@ -99,8 +107,9 @@ export function Scene({episode, scene, offset = 0, showTitles = true}: {
       const material = prop.material;
       const filter = material && material.gold + material.stone > 0 ? `prop-material-${prop.spec.id}` : undefined;
       const open = (part: string) => state.parts.get(`${prop.spec.id}.${part}`) ?? 0;
+      const holderOpacity = context?.options.carry ? holders.get(prop.spec.id)?.opacity ?? 1 : 1;
       return (
-        <g opacity={prop.opacity} transform={propTransform(prop)}>
+        <g opacity={Math.min(prop.opacity, holderOpacity)} transform={propTransform(prop)}>
           {filter && material && <defs>
             <filter id={filter} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
               <feColorMatrix type="matrix" values={materialMatrix(material)} />
@@ -108,8 +117,8 @@ export function Scene({episode, scene, offset = 0, showTitles = true}: {
           </defs>}
           <g filter={filter ? `url(#${filter})` : undefined}>
           {prop.spec.kind === "icon"
-            ? <Icon svg={episode.icons[prop.spec.icon!]} p={p} size={80} t={t} />
-            : <shape.Draw p={p} era={propEra(prop.spec.kind, prop.spec.era, place.eras) ?? "modern"} open={open} t={t} grip={state.grips.get(prop.spec.id)} text={prop.spec.text} />}
+            ? <Icon svg={episode.icons[prop.spec.icon!]} p={p} size={80} t={clock} />
+            : <shape.Draw p={p} era={propEra(prop.spec.kind, prop.spec.era, place.eras) ?? "modern"} open={open} t={clock} grip={state.grips.get(prop.spec.id)} text={prop.spec.text} />}
           </g>
         </g>
       );
@@ -121,7 +130,7 @@ export function Scene({episode, scene, offset = 0, showTitles = true}: {
         return Math.max(actor.y, seat?.base ?? -Infinity) + 1;
       })(), node: (
       <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
-        <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}} state={actor} p={p} t={t} />
+        <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}} state={{...actor, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} />
       </g>
     )})),
   ].sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
@@ -159,26 +168,26 @@ export function Scene({episode, scene, offset = 0, showTitles = true}: {
           </filter>
         </defs>
         {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <>
-        <Place room={room} recipe={recipe} place={scene.setting.id} empty={scene.setting.empty} p={p} time={scene.setting.time} t={t} cam={cam}>
+        <Place room={room} recipe={recipe} place={scene.setting.id} empty={scene.setting.empty} p={p} time={scene.setting.time} t={clock} cam={cam}>
           {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
-          {mist && <HorizonMist ground={place.ground} night={scene.setting.time === "night"} t={t} />}
+          {mist && <HorizonMist ground={place.ground} night={scene.setting.time === "night"} t={clock} />}
           {haloProps.map((prop) => {
             const shape = propShape(prop.spec.kind);
             return <g key={prop.spec.id} opacity={prop.opacity} transform={propTransform(prop)}>
-              <DivineHalo y={-shape.height * 0.65} radius={Math.max(65, shape.height, (shape.width ?? 0) * 0.65)} t={t} />
+              <DivineHalo y={-shape.height * 0.65} radius={Math.max(65, shape.height, (shape.width ?? 0) * 0.65)} t={clock} />
             </g>;
           })}
           {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
             && !glowingChariots.has(actor.seat ?? ""))
-            .map((actor) => <ActorHalo key={actor.id} actor={actor} t={t} />)}
+            .map((actor) => <ActorHalo key={actor.id} actor={actor} t={clock} />)}
           {state.effects.filter((e) => e.personal)
-            .map((effect, i) => <Effect key={`personal-${i}`} effect={effect} t={t} p={p} />)}
+            .map((effect, i) => <Effect key={`personal-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
           {things.filter((thing) => !hidden.has(thing.key))
             .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
           {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind))
-            .map((effect, i) => <Effect key={i} effect={effect} t={t} p={p} />)}
+            .map((effect, i) => <Effect key={i} effect={onClock(effect)} t={clock} p={p} />)}
         </Place>
-        <Ambient setting={room ?? scene.setting.id} time={scene.setting.time} t={t} cam={cam} p={p} />
+        <Ambient setting={room ?? scene.setting.id} time={scene.setting.time} t={clock} cam={cam} p={p} />
         {scene.setting.weather === "rain" && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20} fill="#9aa3ad" style={{mixBlendMode: "multiply"}} />
         )}
@@ -188,7 +197,7 @@ export function Scene({episode, scene, offset = 0, showTitles = true}: {
         )}
         <g transform={layerTransform(cam, 1)}>
           {state.effects.filter((e) => LIGHT_EFFECTS.has(e.kind) && !e.personal)
-            .map((effect, i) => <Effect key={`l${i}`} effect={effect} t={t} p={p} />)}
+            .map((effect, i) => <Effect key={`l${i}`} effect={onClock(effect)} t={clock} p={p} />)}
         </g>
         </>}
       </svg>

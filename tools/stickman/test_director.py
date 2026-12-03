@@ -708,5 +708,87 @@ class EpisodeContinuityTests(unittest.TestCase):
         self.assertTrue(any(a.get("kind") == "glow" for a in shot["timeline"]))
 
 
+
+class SequenceTests(unittest.TestCase):
+    def setUp(self):
+        self.cast = {name: {"rig": "man"} for name in ("thor", "loki", "tyr")}
+        self.rows = [(f"s{i}", line, 6, {"story": True}, None) for i, line in enumerate(
+            ["Thor, Loki, and Tyr walk along the ridge.", "Loki falls.", "Tyr falls next.",
+             "Earlier, Thor waits in the hall.", "Back on the ridge, Thor looks ahead."], 1)]
+        self.reply = {"sequences": [
+            {"id": "ridge", "place": "mountains", "time": "night", "weather": "wind",
+             "cast": list(self.cast), "purpose": "the procession", "anchor": True},
+            {"id": "hall", "place": "norse-hall", "time": "day", "weather": "calm",
+             "cast": ["thor"], "purpose": "flashback to the hall"},
+            {"id": "return", "return_to": "ridge", "cast": ["thor"], "purpose": "return to the ridge"},
+        ], "lines": [{"id": row[0], "sequence": group, "place": "forest", "time": "dusk"}
+                     for row, group in zip(self.rows, ("ridge", "ridge", "ridge", "hall", "return"))]}
+
+    def plan(self):
+        with patch.object(director, "ask", return_value=self.reply):
+            return director.plan_world(None, "a myth", self.rows, self.cast, "ancient", CATALOG)
+
+    def test_sequence_settings_override_per_line_places_and_anchor_return(self):
+        plan = self.plan()
+        setting = ("setting", "time", "weather")
+        self.assertEqual([tuple(plan[row[0]][k] for k in setting) for row in self.rows],
+                         [("mountains", "night", "wind")] * 3 + [("norse-hall", "day", "calm"),
+                                                                ("mountains", "night", "wind")])
+        self.assertEqual([plan[row[0]]["continue"] for row in self.rows], [False, True, True, False, False])
+        self.assertEqual(plan["s5"]["sequence"]["anchor"], "ridge")
+
+    def test_sequence_ids_must_be_known_unique_and_contiguous(self):
+        import copy
+        original = self.reply
+        for label, mutate in (
+            ("unknown", lambda reply: reply["lines"][1].update(sequence="missing")),
+            ("duplicate", lambda reply: reply["sequences"].append(reply["sequences"][0])),
+            ("reopened", lambda reply: reply["lines"][1].update(sequence="hall")),
+            ("unknown cast", lambda reply: reply["sequences"][0]["cast"].append("unknown")),
+            ("invalid anchor", lambda reply: reply["sequences"][2].update(return_to="hall")),
+        ):
+            with self.subTest(label=label):
+                self.reply = copy.deepcopy(original)
+                mutate(self.reply)
+                self.assertTrue(all("sequence" not in entry for entry in self.plan().values()))
+
+    def test_consecutive_falls_keep_the_party_walking_and_keep_fallen_actors_on_set(self):
+        plan = self.plan()
+        rows = list(director.ensemble_rows([
+            (sid, line, duration, {**hint, **plan[sid]}, graphic)
+            for sid, line, duration, hint, graphic in self.rows
+        ], self.cast))
+        scenes = [director.normalise({"setting": {"id": "forest", "time": "day"}, "transition_in": "whip"},
+                                     *row[:4], self.cast, "ancient", CATALOG) for row in rows]
+        director.apply_rules(scenes, {row[0]: row for row in rows})
+        first, second, third = scenes[:3]
+        self.assertEqual([first["transition_in"], second["transition_in"], third["transition_in"]],
+                         ["dissolve", "continue", "continue"])
+        self.assertEqual(first["setting"], second["setting"])
+        self.assertEqual(second["setting"], third["setting"])
+        self.assertEqual([a["at"] for a in first["actors"]],
+                         [next(b["at"] for b in second["actors"] if a["id"] == b["id"]) for a in first["actors"]])
+        self.assertIn("loki", [a["id"] for a in third["actors"]])
+        self.assertEqual({a["who"] for a in third["timeline"] if "stride" in a}, {"thor", "tyr"})
+        for scene, who in [(second, "loki"), (third, "tyr")]:
+            fall = next(a for a in scene["timeline"] if a["do"] == "fall-down" and a["who"] == who)
+            walk = next(a for a in scene["timeline"] if "stride" in a and a["who"] == who)
+            self.assertLessEqual(walk["t"] + walk["duration"], fall["t"])
+            self.assertEqual([(key["t"], key["shot"]) for key in scene["camera"]], [(0, "establishing")])
+        self.assertEqual(scenes[-1]["setting"], first["setting"])
+        self.assertEqual(next(a["at"] for a in first["actors"] if a["id"] == "thor"),
+                         next(a["at"] for a in scenes[-1]["actors"] if a["id"] == "thor"))
+
+    @unittest.skipUnless(INSTALLED, "animator not installed")
+    def test_sequence_passes_the_animator_checker(self):
+        plan = self.plan()
+        rows = list(director.ensemble_rows([
+            (sid, text, duration, {**hint, **plan[sid]}, graphic)
+            for sid, text, duration, hint, graphic in self.rows
+        ], self.cast))
+        scenes = [director.normalise({}, *row[:4], self.cast, "ancient", CATALOG) for row in rows]
+        director.apply_rules(scenes, {row[0]: row for row in rows})
+        self.assertEqual(director.check({"scenes": scenes, "cast": self.cast}), [])
+
 if __name__ == "__main__":
     unittest.main()

@@ -472,3 +472,29 @@ def cut(scene, *, choreographed=False):
     out[0].pop("ease", None)
     scene["camera"] = _angled(scene, out, pair_giants=not choreographed)
     return scene
+
+
+def sequence_shot(scene, *, allow_cutaway=False):
+    """Master plus at most one motivated cutaway, returning to the moving master."""
+    keys = scene.get("camera", [])
+    frame = next((key["frame"] for key in keys if key.get("frame")), None)
+    scene["camera"] = [{"t": 0, "shot": "establishing", **({"frame": frame} if frame else {})}]
+    if not allow_cutaway:
+        return False
+    timeline = scene.get("timeline", [])
+    if any(cue["do"] in TRAVEL | {"fall-down", "effect", "show", "hide"} for cue in timeline):
+        return False
+    moments = _moments(scene)
+    narration = scene.get("narration", "").lower()
+    duration = scene["duration"]
+    for t, kind, who, cue in moments:
+        if kind == "react" and (cue.get("emotion") in EMOTIONAL or cue["do"] == "think") and FEELING.search(narration):
+            start = max(MIN_SHOT, t)
+            if start + MIN_SHOT + 0.8 <= duration:
+                scene["camera"].append({"t": round(start, 2), "shot": "close", "on": who, "ease": "cut"})
+                return True
+    inserts = _cutaways(scene, moments, scene["camera"], narration, list(re.finditer(r"[a-z]+", narration)))
+    if inserts:
+        scene["camera"].append(inserts[0][2])
+        return True
+    return False

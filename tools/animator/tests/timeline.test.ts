@@ -1,10 +1,11 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {Scene} from "../src/spec/schema";
-import {evaluate, faceOf} from "../src/engine/timeline";
+import {Episode, Scene} from "../src/spec/schema";
+import {carryAtEnd, evaluate, faceOf} from "../src/engine/timeline";
 import {titleOpacity} from "../src/engine/CharacterTitles";
 import {handWorld, POSES} from "../src/rigs/body";
 import {propPoint} from "../src/engine/layout";
+import {cameraAt, episodeShots} from "../src/engine/camera";
 import {pathPoint} from "../src/engine/paths";
 
 const scene = (extra: object) => Scene.parse({id: "s", duration: 6, setting: {id: "sea"}, ...extra});
@@ -308,4 +309,81 @@ test("optional character titles fade in and out within 2.5 seconds or the scene 
   assert.equal(titleOpacity(3.5, 1, 6), 0);
   assert.ok(titleOpacity(1.8, 1, 2) < 1);
   assert.equal(titleOpacity(2, 1, 2), 0);
+});
+
+test("carry preserves blocking, the fallen pose, held props and open parts", () => {
+  const first = scene({
+    actors: [{id: "hero", at: "left", holding: "sword", facing: "left"}, {id: "friend", at: "center"}],
+    props: [{id: "sword", kind: "sword", at: "left"}, {id: "chest", kind: "chest", at: "right"}],
+    timeline: [
+      {t: 0, do: "move", who: "hero", to: {x: 0.4, y: 0.76}, duration: 1},
+      {t: 1, do: "emote", who: "hero", emotion: "sad"},
+      {t: 1.5, do: "move", who: "chest", to: "center-right", duration: 1},
+      {t: 2, do: "fall-down", who: "friend"},
+      {t: 3, do: "open", who: "chest.lid"},
+    ],
+  });
+  const second = scene({
+    transition_in: "continue",
+    actors: [{id: "hero", at: "far-right", emotion: "angry", facing: "left"},
+      {id: "friend", at: "right"}, {id: "newcomer", at: "right"}],
+    props: [{id: "chest", kind: "chest", at: "far-left"}],
+    timeline: [{t: 0, do: "move", who: "hero", to: "right", stride: 0.1, duration: 6, ease: "linear"}],
+  });
+  const carry = carryAtEnd(first, 600);
+  const start = evaluate(second, 600, 0, {carry});
+  const end = evaluate(second, 600, 6, {carry});
+  assert.deepEqual(start.actors.slice(0, 2), carry.actors);
+  assert.equal(start.actors[0].holding, "sword");
+  assert.equal(start.actors[0].emotion, "sad");
+  assert.deepEqual(start.props.get("sword"), carry.props.get("sword"));
+  assert.equal(start.props.get("chest")!.x, carry.props.get("chest")!.x);
+  assert.equal(start.parts.get("chest.lid"), 1);
+  assert.equal(start.actors[2].opacity, 0);
+  assert.ok(evaluate(second, 600, 1, {carry}).actors[2].gaitAmount > 0);
+  assert.ok(end.actors[0].x > start.actors[0].x);
+  assert.equal(end.actors[1].x, start.actors[1].x);
+  assert.equal(end.actors[1].pose.lie, 1);
+});
+
+test("one master move spans the sequence, with one hard cutaway and the same master on an anchor return", () => {
+  const sequence = {id: "ridge", anchor: "ridge", purpose: "the ridge", cast: ["hero"]};
+  const picture = {duration: 6, setting: {id: "mountains"}, actors: [{id: "hero", at: "center"}]};
+  const coverage = [{t: 0, shot: "establishing"}, {t: 2, shot: "close", on: "hero", ease: "cut"}];
+  const episode = Episode.parse({cast: {hero: {rig: "man"}}, scenes: [
+    {...picture, id: "s1", sequence},
+    {...picture, id: "s2", sequence, transition_in: "continue", camera: coverage},
+    {...picture, id: "s3", sequence, transition_in: "continue", camera: coverage},
+    {...picture, id: "s4", sequence: {...sequence, id: "return"}, transition_in: "dissolve"},
+  ]});
+  const contexts = episodeShots(episode, () => 620);
+  const at = (index: number, time: number) => {
+    const scene = episode.scenes[index];
+    const context = contexts[index];
+    return cameraAt(scene, evaluate(scene, 620, time, context.options), time, context);
+  };
+  assert.equal(contexts[0].master, contexts[1].master);
+  assert.equal(contexts[1].master, contexts[2].master);
+  assert.equal(contexts[0].master?.duration, 18);
+  assert.deepEqual(at(0, 6), at(1, 0));
+  assert.deepEqual(at(1, 6), at(2, 0));
+  assert.equal(contexts.filter(context => context.cutaway).length, 1);
+  assert.ok(at(1, 2).zoom > at(1, 1.99).zoom);
+  assert.ok(Math.abs(at(1, 3.699).zoom - at(1, 3.7).zoom) < 0.001);
+  assert.ok(at(2, 4).zoom > at(1, 5).zoom);
+  assert.deepEqual(at(0, 0), at(3, 0));
+  assert.deepEqual(contexts[0].master?.end, contexts[3].master?.end);
+});
+
+test("a continued scene honours a timed magical arrival", () => {
+  const first = scene({actors: [{id: "hero", at: "left"}]});
+  const second = scene({
+    actors: [{id: "hero", at: "center"}, {id: "messenger", at: "right"}],
+    timeline: [{t: 2, do: "show", who: "messenger"}],
+  });
+  const carry = carryAtEnd(first, 600);
+  assert.equal(evaluate(second, 600, 1.99, {carry}).actors[1].opacity, 0);
+  const arrival = evaluate(second, 600, 2.2, {carry});
+  assert.ok(arrival.actors[1].opacity > 0);
+  assert.ok(arrival.effects.some(effect => effect.kind === "glow" && effect.start === 2));
 });

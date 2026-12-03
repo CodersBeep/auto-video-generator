@@ -1,5 +1,6 @@
-import {clipsFrame, frameBlocker} from "../engine/camera";
+import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engine/camera";
 import {evaluate} from "../engine/timeline";
+import {STAGE} from "../engine/layout";
 import {Recipe, RECIPE_OPTIONS} from "../world/recipe";
 import {Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, HAIR, HEADS, HEADWEAR, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
   TRANSITIONS} from "./schema";
@@ -16,14 +17,15 @@ import {SETTINGS} from "../world/settings";
 import {ROOMS} from "../world/rooms";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
-function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec): string | undefined {
+function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, context?: ShotContext): string | undefined {
   const keys = [...scene.camera].sort((a, b) => a.t - b.t);
   const actionTimes = scene.timeline.filter(action => !["effect", "flash"].includes(action.do)).flatMap(action =>
     [0, 0.25, 0.5, 0.75, 1].map(fraction => action.t + (action.duration ?? 0.6) * fraction));
   for (const [index, key] of keys.entries()) {
     if (!key.frame?.length) continue;
     const start = Math.ceil((index === 0 ? 0 : key.t) * episode.fps);
-    const end = Math.ceil(Math.min(scene.duration, keys[index + 1]?.t ?? scene.duration) * episode.fps) - 1;
+    const endTime = context?.master ? scene.duration : Math.min(scene.duration, keys[index + 1]?.t ?? scene.duration);
+    const end = Math.ceil(endTime * episode.fps) - 1;
     if (end < start) continue;
     const samples = new Set<number>([start, end]);
     for (let frame = start; frame <= end; frame += Math.ceil(episode.fps / 2)) samples.add(frame);
@@ -33,11 +35,18 @@ function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec): s
     }
     for (const frame of [...samples].sort((a, b) => a - b)) {
       const at = frame / episode.fps;
-      const state = evaluate(scene, ground, at, {cast: episode.cast, effects: false});
-      if (clipsFrame(scene, state, key.frame, at)) {
-        return `the action frame clips ${key.frame.join(", ")} at ${at.toFixed(2)}s; move the subjects inward`;
+      const cut = context?.cutaway;
+      if (cut && at >= cut.start && at < cut.end) continue;
+      const state = evaluate(scene, ground, at, {cast: episode.cast, ...context?.options, effects: false});
+      const group = context?.options.carry ? key.frame.filter(ref => {
+        const actor = state.actors.find(actor => actor.id === ref.split(".")[0]);
+        return !actor || context.options.carry!.actors.some(before => before.id === actor.id)
+          || (actor.x >= 55 && actor.x <= STAGE.width - 55);
+      }) : key.frame;
+      if (clipsFrame(scene, state, group, at, context)) {
+        return `the action frame clips ${group.join(", ")} at ${at.toFixed(2)}s; move the subjects inward`;
       }
-      const blocked = frameBlocker(scene, state, key.frame);
+      const blocked = frameBlocker(scene, state, group);
       if (blocked) {
         return `${blocked.by} blocks ${blocked.id} at ${at.toFixed(2)}s; move the prop aside or behind the action`;
       }
@@ -57,7 +66,8 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   const episode = parsed.data;
   const problems: string[] = [];
   if (!PALETTES[episode.palette]) problems.push(`palette ${episode.palette} does not exist`);
-  episode.scenes.forEach((scene) => {
+  let contexts: ShotContext[] | undefined;
+  episode.scenes.forEach((scene, index) => {
     const where = `scene ${scene.id}`;
     const existing = problems.length;
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
@@ -115,7 +125,12 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     }
     if (problems.length === existing && !scene.graphic && place && scene.camera.some(key => key.frame?.length)) {
       try {
-        const issue = framingIssue(scene, scene.setting.room || scene.setting.recipe ? 620 : place.ground, episode);
+        if (scene.sequence || scene.transition_in === "continue") {
+          contexts ??= episodeShots(episode, item => item.setting.room || item.setting.recipe ? 620
+            : SETTINGS[item.setting.id]?.ground ?? 620);
+        }
+        const issue = framingIssue(scene, scene.setting.room || scene.setting.recipe ? 620 : place.ground, episode,
+          contexts?.[index]);
         if (issue) problems.push(`${where}: ${issue}`);
       } catch (error) {
         problems.push(`${where}: could not check action framing (${error instanceof Error ? error.message : String(error)})`);

@@ -35,7 +35,7 @@ export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "th
 export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
   "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst"] as const;
-export const TRANSITIONS = ["cut", "dissolve", "fade-black", "fade-white", "whip", "wipe"] as const;
+export const TRANSITIONS = ["cut", "continue", "dissolve", "fade-black", "fade-white", "whip", "wipe"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
 /** An actor or prop id, optionally with a part: "jar" or "jar.lid". */
@@ -178,6 +178,8 @@ export const Action = z.discriminatedUnion("do", [
     path: z.enum(PATHS).default("line"),
     height: z.number().min(-1).max(1).default(0.15),
     via: z.array(Point).max(6).default([]),
+    /** Ground travel measured from the current position, as a fraction of stage width. */
+    stride: z.number().min(-1).max(1).optional(),
     /** Degrees turned over the move. */
     spin: z.number().min(-1440).max(1440).default(0),
   }),
@@ -273,6 +275,7 @@ export const Scene = z.object({
   /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),
+  sequence: z.object({id, purpose: z.string(), cast: z.array(id), anchor: id.optional()}).optional(),
   /** The beat the scene turns on, as the planner marks it; not used when drawing. */
   key: z.object({t: seconds, word: z.string().optional()}).optional(),
   captions: z.array(Caption).default([]),
@@ -293,6 +296,17 @@ export const Episode = z.object({
     const things = new Set([...scene.actors.map((a) => a.id), ...scene.props.map((p) => p.id)]);
     const props = new Set(scene.props.map((p) => p.id));
     const issue = (message: string) => ctx.addIssue({code: "custom", path: ["scenes", i], message});
+    const before = episode.scenes[i - 1];
+    if (scene.transition_in === "continue") {
+      if (!before || before.graphic || before.card || before.replay || scene.graphic || scene.card || scene.replay) {
+        issue("continue requires a staged scene on each side");
+      } else if (before.sequence?.id !== scene.sequence?.id ||
+          (["id", "room", "time", "weather"] as const).some(key => before.setting[key] !== scene.setting[key])) {
+        issue("continue requires the previous sequence and setting");
+      }
+    } else if (scene.sequence && scene.sequence.id === before?.sequence?.id) {
+      issue("lines within one sequence require a continue transition");
+    }
     for (const actor of scene.actors) {
       if (!episode.cast[actor.id]) issue(`actor ${actor.id} is not in the cast`);
       if (actor.on && !props.has(actor.on)) issue(`${actor.id} stands on unknown prop ${actor.on}`);

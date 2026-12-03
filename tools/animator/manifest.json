@@ -2286,6 +2286,7 @@
   ],
   "transitions": [
     "cut",
+    "continue",
     "dissolve",
     "fade-black",
     "fade-white",

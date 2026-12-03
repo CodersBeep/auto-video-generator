@@ -173,6 +173,8 @@ def retime(scene, words):
     lead = next((a for a in timeline if a["do"] == "strike" and abs(
         a["t"] + patterns.STRIKE_IMPACT * a.get("duration", patterns.STRIKE_LENGTH) - key["t"]) < 0.06), None)
     for action in timeline:
+        if "stride" in action:
+            continue  # the procession runs underneath the timed narration beat
         action["t"] = round(action["t"] + delta, 2)
         if action["t"] < 0:
             if action is lead:
@@ -214,6 +216,8 @@ def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, trav
         staged_end = max(staged_end, scene["key"]["t"] + frame_margin)
     actors = {actor["id"] for actor in scene.get("actors", [])}
     for action in scene.get("timeline", []):
+        if "stride" in action:
+            continue
         verb = action["do"]
         duration = action.get("duration", ACTION_DURATION.get(verb, 0.5))
         if verb == "effect":
@@ -235,13 +239,19 @@ def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, trav
     audio_end = audio_length + 1 / fps if audio_length is not None else 0.0
     scene["duration"] = round(max(0.5, spoken + TAIL, audio_end, staged_end,
                                   min(planned, spoken + max_gap)), 9)
+    falls = {cue["who"]: cue["t"] for cue in scene.get("timeline", []) if cue["do"] == "fall-down"}
+    for cue in scene.get("timeline", []):
+        if "stride" in cue:
+            walking = max(0.05, falls.get(cue["who"], scene["duration"]) - cue["t"])
+            cue["stride"] = round(min(1, cue["stride"] / cue["duration"] * walking), 6)
+            cue["duration"] = walking
 
 
 def animator(*args, capture=False):
     tsx = ANIMATOR / "node_modules" / ".bin" / "tsx"
     if not tsx.exists():
         raise ValueError(f"The Remotion engine is not installed. Run npm ci in {ANIMATOR}")
-    return subprocess.run([str(tsx), "render.ts", *map(str, args)], cwd=ANIMATOR, check=not capture,
+    return subprocess.run(["node", "--import", "tsx", "render.ts", *map(str, args)], cwd=ANIMATOR, check=not capture,
                           capture_output=capture, text=True)
 
 

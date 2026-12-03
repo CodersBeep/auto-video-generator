@@ -212,5 +212,23 @@ class CutawayTests(unittest.TestCase):
         self.assertTrue(any(k.get("angle") == "low" and k.get("on") == "ganesha" for k in s["camera"]))
 
 
+
+class SequenceEditingTests(unittest.TestCase):
+    def test_held_sequence_allows_one_reaction_cutaway_across_lines(self):
+        import director
+
+        master = {"t": 0, "shot": "establishing"}
+        scenes = [{"id": f"s{i}", "sequence": {"id": "hall"}, "duration": 6,
+                   "narration": "Athena is shocked.", "setting": {"id": "palace"},
+                   "actors": [{"id": "athena", "at": "left"}], "props": [],
+                   "timeline": [{"do": "emote", "who": "athena", "emotion": "shock", "t": 2}],
+                   "camera": [{"t": 0, "shot": "insert", "on": "athena"},
+                              {"t": 1, "shot": "close", "on": "athena", "ease": "cut"}]}
+                  for i in range(3)]
+        director.apply_rules(scenes)
+        self.assertEqual([scene["camera"][0] for scene in scenes], [master] * 3)
+        self.assertEqual([key for scene in scenes for key in scene["camera"] if key.get("ease") == "cut"],
+                         [{"t": 2, "shot": "close", "on": "athena", "ease": "cut"}])
+
 if __name__ == "__main__":
     unittest.main()

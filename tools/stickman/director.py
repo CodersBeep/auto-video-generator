@@ -479,10 +479,124 @@ def moves_place(narration):
     return any(not verbs.hypothetical(narration, m.start()) for m in PLACE_MOVE.finditer(narration))
 
 
-def plan_world(settings, topic, rows, cast, era, catalog):
+SEQUENCE_PLACE = ("setting", "time", "weather", "room", "site", "recipe", "light", "haze", "empty")
+WEATHER = ("calm", "wind", "rain")
+
+
+def sequence_plan(result, rows, cast, places, rooms, recipes):
+    """Validate a complete, contiguous assignment before applying shared settings."""
+    if not isinstance(result, dict) or not isinstance(result.get("sequences"), list):
+        return {}
+    definitions, anchors = {}, {}
+    for item in result["sequences"]:
+        if not isinstance(item, dict):
+            return {}
+        sid = item.get("id")
+        if not isinstance(sid, str) or ident(sid) != sid or sid in definitions:
+            return {}
+        purpose, present = item.get("purpose"), item.get("cast")
+        if not isinstance(purpose, str) or not purpose.strip() or not isinstance(present, list) or any(
+                not isinstance(who, str) or who not in cast for who in present):
+            return {}
+        anchor = item.get("return_to")
+        if anchor is not None:
+            if not isinstance(anchor, str) or anchor not in anchors or item.get("anchor"):
+                return {}
+            place_hint = anchors[anchor]
+        else:
+            recipe = clean_recipe(item.get("recipe"), recipes)
+            place_id = item.get("place")
+            if not isinstance(place_id, str) or (place_id not in places and not (recipe and place_id == "plain")):
+                return {}
+            time, weather = item.get("time"), item.get("weather")
+            if time not in TIMES or weather not in WEATHER:
+                return {}
+            place_hint = {"setting": place_id, "time": time, "weather": weather}
+            if recipe:
+                place_hint["recipe"] = recipe
+            elif isinstance(item.get("room"), str) and item["room"] in rooms:
+                place_hint["room"] = item["room"]
+            if site := ident(item.get("site")):
+                place_hint["site"] = site
+            if isinstance(item.get("landmarks"), list):
+                place_hint["landmarks"] = [kind for kind in item["landmarks"]
+                                           if isinstance(kind, str) and kind in requirements.LANDMARKS][:3]
+            if item.get("light") in ("warm", "cool"):
+                place_hint["light"] = item["light"]
+            if type(item.get("haze")) in (int, float):
+                place_hint["haze"] = min(0.45, max(0, item["haze"]))
+            if item.get("empty") is True:
+                place_hint["empty"] = True
+            if item.get("anchor") is True:
+                anchors[sid] = place_hint
+                anchor = sid
+        definitions[sid] = {**place_hint, "sequence": {"id": sid, "purpose": purpose.strip()[:160],
+                                                     "cast": list(dict.fromkeys(present)),
+                                                     **({"anchor": anchor} if anchor else {})}}
+
+    lines = result.get("lines")
+    if not isinstance(lines, list):
+        return {}
+    ids = [row[0] for row in rows if not row[4]]
+    if [item.get("id") for item in lines if isinstance(item, dict)] != ids or len(lines) != len(ids):
+        return {}
+    assigned = dict(zip(ids, (item.get("sequence") for item in lines)))
+    seen, plan, previous = set(), {}, None
+    for sid, _, _, _, graphic in rows:
+        if graphic:
+            previous = None
+            continue
+        group = assigned[sid]
+        if not isinstance(group, str) or group not in definitions:
+            return {}
+        opening = group != previous
+        if opening and group in seen:
+            return {}
+        anchor = definitions[group]["sequence"].get("anchor")
+        if opening and anchor and anchor != group and anchor not in seen:
+            return {}
+        seen.add(group)
+        plan[sid] = {**definitions[group], "continue": not opening}
+        previous = group
+    return plan if seen == definitions.keys() else {}
+
+
+def fallback_sequences(rows, world, cast, era, catalog):
+    """Keep story shots held when a saved or malformed world plan has no valid grouping."""
+    result, current, elapsed = dict(world), None, 0
+    default = next(name for name, spec in catalog["settings"].items()
+                   if era in spec["eras"] and name not in ("plain", "sea", "sky", "sea-from-above"))
+    for sid, narration, duration, hint, graphic in rows:
+        if graphic:
+            current = None
+            continue
+        entry = dict(world.get(sid, {}))
+        wanted = {key: entry.get(key, hint.get(key)) for key in SEQUENCE_PLACE}
+        wanted["setting"] = wanted["setting"] or default
+        wanted["time"] = wanted["time"] or "day"
+        wanted["weather"] = wanted["weather"] or "calm"
+        opening = current is None or (elapsed >= 20 and not DOWN.search(narration)) or (
+            moves_place(narration) and any(wanted[key] != current.get(key) for key in ("setting", "room", "site")))
+        if opening:
+            previous_place = current
+            current = {k: v for k, v in wanted.items() if v is not None}
+            if previous_place and not moves_place(narration):
+                current = {k: v for k, v in previous_place.items() if k in SEQUENCE_PLACE}
+            current["sequence"] = {"id": sid, "purpose": narration[:160], "cast": []}
+            elapsed = 0
+        for who in verbs.mentions(narration, cast):
+            if who not in current["sequence"]["cast"]:
+                current["sequence"]["cast"].append(who)
+        result[sid] = {**{k: v for k, v in entry.items() if k not in SEQUENCE_PLACE},
+                       **current, "continue": not opening}
+        elapsed += duration
+    return result
+
+
+def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True):
     """Where each line happens and what the viewer sees: {scene id: {"setting", "time", "picture"}}.
 
-    One call for the whole script, so places follow the story (stay while it stays, change when it moves) and each
+    One call for the whole script, so sequences follow the story and each
     line gets a concrete picture that staging acts out and the vision check judges against.
     """
     places = {name: spec["description"] for name, spec in catalog["settings"].items()
@@ -492,14 +606,25 @@ def plan_world(settings, topic, rows, cast, era, catalog):
     sign_rule = (
         "- sign (optional): up to four words the narration explicitly presents as written, such as words "
         "on a letter, tablet or carved inscription. Never turn dialogue, rules or place names into labels.\n"
-        if any(hint.get("story") for _, _, _, hint, _ in rows) else
+        if story_format else
         "- sign (optional): 1-4 UPPERCASE words for a key fact, rule, number, name or place. "
         "Only when those words clarify the line, about one line in three or four.\n"
     )
     system = (
-        "You plan the pictures of an animated story video. For each narration line, choose where it happens and "
-        "describe the one picture a viewer should see while it is spoken, then pick the pattern that stages it. "
-        "Return JSON {\"lines\": [{\"id\", \"place\", \"time\", \"picture\", \"pattern\", \"who\", \"object\", "
+        ("You plan the shots of an animated story video. Group consecutive narration lines into held sequences. "
+        "Aim for 15–25 seconds per sequence, about 8–12 sequences in three minutes. Keep a procession, its successive "
+        "falls, or a transformation together. The first line's picture names the cast already in view. "
+        "Later pictures name a new character when they arrive. Give each sequence a unique lowercase id, "
+        "one place, time and weather "
+        "(calm, wind or rain), cast ids present at any point in the shot, and a short purpose. Mark an anchor with "
+        "anchor: true and return to its exact place and composition using return_to: anchor id on a new sequence. "
+        "Only change place on actual travel or a flashback. Put room, site, recipe, landmarks, light and haze on the sequence. "
+        "Return JSON {\"sequences\": [{\"id\", \"place\", \"time\", \"weather\", \"cast\", \"purpose\"}], "
+        "\"lines\": [{\"id\", \"sequence\", "
+         if story_format else
+         "You plan the pictures of an animated video. For each narration line choose the place and describe "
+         "what a viewer sees. Return JSON {\"lines\": [{\"id\", \"place\", \"time\", ")
+        + "\"picture\", \"pattern\", \"who\", \"object\", "
         "\"mood\", \"verb\", \"sign\", \"looks\", \"holds\"}]} with every line, in order; include looks and holds only on lines "
         "where they change.\n"
         + sign_rule +
@@ -511,7 +636,7 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "its own places: the gods' hall is never the giants' or demons' hall, so a viewer always knows whose home "
         "a scene is in.\n"
         "- If the catalog has no fitting place, or the story needs another part of a place it already uses, supply site (a short stable name) and a recipe using the "
-        "options below. Reuse site on every line in the same physical place. For a fixed object this scene depends "
+        "options below. Reuse site for the same physical place. For a fixed object this scene depends "
         "on, use landmarks with one or more of " + ", ".join(requirements.LANDMARKS) + ". "
         "For an underlit location, choose light warm or cool and haze between 0 and 0.30 if it suits the place.\n"
         "- room (optional, inside a building): which part of the place the line happens in, from the rooms below. "
@@ -520,8 +645,9 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "out to show the place itself. Rooms take the place's look, so the gods' treasury and the demons' differ.\n"
         + kit_rules(" ".join([topic or "", *(r[1] for r in rows), json.dumps(cast)]), plan=True) +
         "- time: dawn, day, dusk or night, to suit the moment and stay continuous.\n"
-        "- The last line is a bright resolution in daylight or dawn: the hero's triumph, a reunion, or a calm "
-        "closing picture; never end on a dark frame.\n"
+        + ("- Stage the resolution in the place and light of its sequence.\n" if story_format else
+           "- The last line is a bright resolution in daylight or dawn: the hero's triumph, a reunion, or a calm "
+           "closing picture; never end on a dark frame.\n") +
         "- For a decisive interaction the kit can choreograph, supply interaction with who (cast id), action "
         "(climb, drop-into, dip, drink, look-into, hold-up), object (small prop kind for hold-up or drop-into, "
         "goblet or horn for drink or dip), and target (water-well for water actions, world-root, castle-stairs, "
@@ -546,20 +672,24 @@ def plan_world(settings, topic, rows, cast, era, catalog):
            f"Props: {json.dumps(sorted(k for k, v in catalog['props'].items() if era in v['eras'] and k != 'icon' and k not in signs.KINDS))}\n"
            if USE_PATTERNS else "")
         + f"Cast: {json.dumps(list(cast))}\nSettings: {json.dumps(places)}\nRooms: {json.dumps(rooms)}\nRecipe options: {json.dumps(recipes)}")
-    lines = [{"id": row[0], "narration": row[1]} for row in rows if not row[4]]
+    lines = [{"id": row[0], "narration": row[1], **({"duration": row[2]} if story_format else {})}
+             for row in rows if not row[4]]
     if not lines:
         return {}
     try:
-        result = ask(settings, system, json.dumps({"topic": topic, "lines": lines}), 340 * len(lines) + 900)
+        result = ask(settings, system, json.dumps({"topic": topic, "lines": lines}), 340 * len(lines) + 1800)
     except (ValueError, KeyError, TypeError, URLError, TimeoutError, OSError) as error:
         print(f"World plan failed ({type(error).__name__}: {error}); staging without it", flush=True)
         return {}
+    sequences = sequence_plan(result, rows, cast, places, rooms, recipes)
     plan, changes = {}, {}
-    for item in result.get("lines", []) if isinstance(result, dict) else []:
-        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+    items = result.get("lines") if isinstance(result, dict) else None
+    valid_ids = {row[0] for row in rows if not row[4]}
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or item["id"] not in valid_ids:
             continue
         entry = {}
-        if item.get("place") in places:
+        if isinstance(item.get("place"), str) and item["place"] in places:
             entry["setting"] = item["place"]
         if item.get("time") in TIMES:
             entry["time"] = item["time"]
@@ -575,7 +705,7 @@ def plan_world(settings, topic, rows, cast, era, catalog):
             entry["light"] = item["light"]
         if type(item.get("haze")) in (int, float):
             entry["haze"] = min(0.45, max(0, item["haze"]))
-        if item.get("room") in rooms:
+        if isinstance(item.get("room"), str) and item["room"] in rooms:
             entry["room"] = item["room"]
         if isinstance(item.get("picture"), str) and item["picture"].strip():
             entry["picture"] = item["picture"].strip()[:240]
@@ -657,6 +787,11 @@ def plan_world(settings, topic, rows, cast, era, catalog):
             plan.setdefault(row[0], {})["looks"] = {w: dict(v) for w, v in looks.items()}
         if holds:
             plan.setdefault(row[0], {})["holds"] = dict(holds)
+    for sid, sequence in sequences.items():
+        entry = plan.setdefault(sid, {})
+        for field in SEQUENCE_PLACE:
+            entry.pop(field, None)
+        entry.update(sequence)
     requirements.bind_sites(plan, rows)
     return plan
 
@@ -735,8 +870,14 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         + sign_rule +
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
-        "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
-        "cut otherwise.\n"
+        + ("- A sequence is one held shot. The first line stages its opening composition. On a line with continue "
+         "in its hint, list the actors and props referenced by the new cues using their established ids. "
+         "Cue only the new action, reaction or arrival. The director preserves placement, poses and held props. Use a timed show with an effect for a magical "
+         "arrival. Use hide for a departure. Add no camera changes or transitions.\n"
+         "- Between sequences, open on the wide master.\n"
+         if story_format else
+         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
+         "cut otherwise.\n") +
         "- Set \"speaker\" to a character's id only when the line is that character's own words.\n"
         "- A line's hint may give its setting, time and \"picture\": stage exactly that picture there.\n"
         + kit_rules(json.dumps(cast) if text is None else text + json.dumps(cast))
@@ -923,7 +1064,10 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     """A scene the animator can draw, built from whatever the model returned."""
     raw = raw if isinstance(raw, dict) else {}
     settings = catalog["settings"]
+    sequence = hint.get("sequence")
     setting = raw.get("setting") if isinstance(raw.get("setting"), dict) else {"id": raw.get("setting")}
+    if sequence:
+        setting = {**{field: hint[field] for field in SEQUENCE_PLACE if field in hint}, "id": hint["setting"]}
     place_id = setting.get("id") if setting.get("id") in settings else None
     if not place_id or era not in settings[place_id]["eras"]:
         place_id = hint.get("setting") if hint.get("setting") in settings else next(
@@ -933,7 +1077,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
              "setting": {"id": place_id,
                          "time": setting.get("time") if setting.get("time") in TIMES else hint.get("time", "day"),
                          "weather": setting.get("weather") if setting.get("weather") in ("calm", "wind", "rain") else "calm"}}
-    room = setting.get("room") if setting.get("room") in catalog.get("rooms", {}) else hint.get("room")
+    room = setting.get("room") if sequence or setting.get("room") in catalog.get("rooms", {}) else hint.get("room")
     if recipe := clean_recipe(hint.get("recipe") or setting.get("recipe"), catalog.get("recipe_options", {})):
         scene["setting"]["recipe"] = recipe
     for field in ("light", "haze"):
@@ -1043,7 +1187,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
 
     fallback_icon = None
     # The line's subject must be on screen: fall back to the script planner's icon for it.
-    if not actors and not props and (not wanted or hint.get("icon")):
+    if not hint.get("continue") and not actors and not props and (not wanted or hint.get("icon")):
         props.append({"id": "subject", "kind": "icon", "icon": hint.get("icon") or narration.split()[-1], "at": "center",
                       "scale": 2.2})
         fallback_icon = props[-1]
@@ -1132,7 +1276,10 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     looks = {ident(a): clean_override(v, catalog["rig_options"])
              for a, v in (raw.get("looks") if isinstance(raw.get("looks"), dict) else {}).items()}
     scene["looks"] = {a: v for a, v in looks.items() if v and a in actor_ids}
-    if raw.get("transition_in") in catalog["transitions"]:
+    if sequence:
+        scene["sequence"] = sequence
+        scene["transition_in"] = "continue" if hint.get("continue") else "dissolve"
+    elif raw.get("transition_in") in catalog["transitions"] and raw.get("transition_in") != "continue":
         scene["transition_in"] = raw["transition_in"]
     if ident(raw.get("speaker")) in actor_ids:
         scene["speaker"] = ident(raw["speaker"])
@@ -1148,6 +1295,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     if hint.get("required"):
         if hint.get("story"):
             signs.add(scene, raw.get("sign") or hint.get("sign"), narration, catalog, story=True)
+        if sequence:
+            editing.sequence_shot(scene)
         return scene
     active_cast = {cid: look for cid, look in cast.items() if cid not in retired} if retired else cast
     verbs.cast_line(scene, narration, active_cast, hint.get("party", ()), down)  # everyone the line names is on screen; tidy then spaces them
@@ -1175,17 +1324,28 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     else:
         verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
     verbs.pace(scene)  # every walk at a natural pace: no one hurries across the frame
-    editing.cut(scene, choreographed=isinstance(key, dict) and key.get("pattern") in patterns.ACTION)
+    if not sequence:
+        editing.cut(scene, choreographed=isinstance(key, dict) and key.get("pattern") in patterns.ACTION)
     party = hint.get("party") or (verbs.mentions(narration, cast) + added if walking_party(narration, cast) else ())
     members = {a["id"]: a for a in scene["actors"]
                if not a.get("hidden") and not a.get("on") and a.get("pose") != "fly"}
     walkers = [members[cid] for cid in dict.fromkeys(party)
                if cid in members and not patterns.can_fly(cast[cid])]
-    if len(walkers) > 1:
+    if walkers and sequence:
+        patterns.procession(scene, walkers, continued=hint.get("continue", False), held=True)
+    elif len(walkers) > 1:
         patterns.procession(scene, walkers)
     for cid in hint.get("falling", ()):
         if cid in members and not any(a["do"] == "fall-down" and a.get("who") == cid for a in scene["timeline"]):
             scene["timeline"].append({"t": round(duration * 0.45, 2), "do": "fall-down", "who": cid})
+    if sequence:
+        falls = {a["who"]: a["t"] for a in scene["timeline"] if a["do"] == "fall-down"}
+        for cue in scene["timeline"]:
+            if "stride" in cue and cue["who"] in falls:
+                duration_before_fall = max(0.05, falls[cue["who"]] - cue["t"])
+                if duration_before_fall < cue["duration"]:
+                    cue["stride"] *= duration_before_fall / cue["duration"]
+                    cue["duration"] = duration_before_fall
     scene["timeline"].sort(key=lambda a: a["t"])
     visible = [a["id"] for a in scene["actors"] if not a.get("hidden")]
     if len(walkers) > 1:  # a procession is held whole
@@ -1197,6 +1357,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         scene["camera"][0].pop("on", None)
     spectacle.stage(scene, narration, cast, catalog)
     gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
+    if sequence:
+        editing.sequence_shot(scene)
     return scene
 
 
@@ -1337,23 +1499,86 @@ def nearest_free(slot, taken):
 
 # --- Episode-wide rules ---------------------------------------------------------------------------------------
 
-def apply_rules(scenes):
+def continue_scene(scene, previous, hint):
+    """Keep the established set available to the next line's cues."""
+    retired = set(hint.get("retired_forms", ()))
+    actors, props = ({item["id"]: item for item in scene[key]} for key in ("actors", "props"))
+    refs = {a.get(field) for a in previous["actors"] for field in ("on", "holding")}
+    refs.update(a.get("target") for a in previous["timeline"] if a["do"] in ("pick-up", "carry"))
+    for prop in previous["props"]:
+        pid = prop["id"]
+        if pid in props or pid in retired or len(scene["props"]) >= 30:
+            continue
+        if pid not in refs and (prop.get("text") or prop["kind"] == "icon"):
+            continue
+        scene["props"].append(copy.deepcopy(prop))
+        props[pid] = scene["props"][-1]
+    for actor in previous["actors"]:
+        cid = actor["id"]
+        if cid in retired:
+            continue
+        if cid in actors:
+            actors[cid]["at"] = actor["at"]
+        elif len(scene["actors"]) < 10:
+            kept = {**actor}
+            for field in ("on", "holding"):
+                if field in kept and kept[field] not in props:
+                    kept.pop(field)
+            scene["actors"].append(kept)
+            actors[cid] = kept
+            looks = hint.get("looks", {}) if hint else previous.get("looks", {})
+            if cid in looks:
+                scene.setdefault("looks", {}).setdefault(cid, looks[cid])
+    for prop in scene["props"]:
+        if prop.get("on") and prop["on"] not in props:
+            prop.pop("on")
+    for actor in scene["actors"]:
+        if actor.get("facing") not in (None, "left", "right") and actor["facing"] not in actors.keys() | props.keys():
+            actor.pop("facing")
+
+
+def apply_rules(scenes, rows=None):
     """Staging rules that span scenes: continuity of held props and open lids, and establishing shots."""
     signs.thin(scenes)  # words in the picture stay rare: one scene in three at most
     holder, opened = {}, set()
     previous = last_staged = None
+    cutaway_used = False
+    anchors = {}
+    rows = rows or {}
     hours = ("dawn", "day", "dusk", "night")
     for scene in scenes:
-        if scene.get("graphic"):
+        if scene.get("graphic") or scene.get("card") or scene.get("replay"):
             previous = None
             continue
+        sequence = scene.get("sequence")
+        if sequence:
+            continued = previous and previous.get("sequence", {}).get("id") == sequence["id"]
+            scene["transition_in"] = "continue" if continued else "dissolve"
+            if continued:
+                scene["setting"] = copy.deepcopy(previous["setting"])
+                row = rows.get(scene["id"])
+                continue_scene(scene, previous, row[3] if row else {})
+            else:
+                cutaway_used = False
+                anchor = sequence.get("anchor")
+                if anchor == sequence["id"]:
+                    anchors[anchor] = scene
+                elif anchor in anchors:
+                    opening = anchors[anchor]
+                    scene["setting"] = copy.deepcopy(opening["setting"])
+                    for key in ("actors", "props"):
+                        places = {item["id"]: item["at"] for item in opening[key]}
+                        for item in scene[key]:
+                            if item["id"] in places:
+                                item["at"] = copy.deepcopy(places[item["id"]])
+            cutaway_used = editing.sequence_shot(scene, allow_cutaway=not cutaway_used) or cutaway_used
         actors = {a["id"]: a for a in scene["actors"]}
         props = {p["id"]: p for p in scene["props"]}
         same_place = previous is not None and (previous["setting"]["id"], previous["setting"].get("room")) == (
             scene["setting"]["id"], scene["setting"].get("room"))
         # In one place the clock only runs forward, even across a graphic: day, dusk, then day again reads as a
         # lighting glitch. A new place may start a new day.
-        if last_staged and last_staged["setting"]["id"] == scene["setting"]["id"]:
+        if not sequence and last_staged and last_staged["setting"]["id"] == scene["setting"]["id"]:
             before, now = (s["setting"].get("time", "day") for s in (last_staged, scene))
             if before in hours and now in hours and hours.index(now) < hours.index(before):
                 scene["setting"]["time"] = before
@@ -1387,11 +1612,12 @@ def apply_rules(scenes):
                 opened.discard(f"{name}.{part or 'lid'}")
         if not same_place:
             opened = {k for k in opened if k.split(".")[0] in props}
-            editing.establish(scene)
-        elif not scene["timeline"] and scene["camera"][0]["shot"] in ("wide", "establishing") \
+            if not sequence:
+                editing.establish(scene)
+        elif not sequence and not scene["timeline"] and scene["camera"][0]["shot"] in ("wide", "establishing") \
                 and not scene["camera"][0].get("frame"):
             scene["camera"][0]["shot"] = "medium"
-        if not scene["timeline"] and len(scene["camera"]) == 1:
+        if not sequence and not scene["timeline"] and len(scene["camera"]) == 1:
             subject = next((a["id"] for a in actors.values() if not a.get("hidden")), None) or next(iter(props), None)
             if subject:
                 scene["camera"].append({"t": round(scene["duration"] * 0.6, 2), "shot": "medium", "on": subject})
@@ -1548,7 +1774,12 @@ def active_subjects(text, cast, down):
 def ensemble_rows(rows, cast):
     """Read continuity in script order before any of the parallel staging requests."""
     down, party, last_named = set(), [], []
+    previous_sequence = None
     for sid, text, duration, hint, graphic in rows:
+        sequence = hint.get("sequence", {}).get("id")
+        if sequence and sequence != previous_sequence:
+            party = []
+        previous_sequence = sequence
         named = verbs.mentions(text, cast)
         falling = []
         recovered = set()
@@ -1589,6 +1820,11 @@ def ensemble_rows(rows, cast):
             companions = ()
         else:
             companions = ()
+        if sequence and party:
+            if not falling and re.search(r"\b(?:stops?|stopped|halts?|halted|pauses?|paused)\b", text, re.I):
+                party = []
+            elif falling or patterns.WALKING.search(text) or not verbs.find_verbs(text):
+                companions = party
         if named:
             last_named = named
         yield sid, text, duration, {**hint, "down": tuple(sorted(down - active_subjects(text, cast, down))), "falling": falling,
@@ -1620,7 +1856,10 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         era, cast = cast_for(settings, topic, title, lines, presenters, catalog)
         print(f"Cast the {era} episode: {', '.join(cast)}", flush=True)
     if USE_PATTERNS:
-        world = copy.deepcopy(saved["world"]) if "world" in saved else plan_world(settings, topic, rows, cast, era, catalog)
+        world = (copy.deepcopy(saved["world"]) if "world" in saved
+                 else plan_world(settings, topic, rows, cast, era, catalog, story_format=is_story))
+        if is_story and not any(entry.get("sequence") for entry in world.values()):
+            world = fallback_sequences(rows, world, cast, era, catalog)
         if world:
             print(f"Planned {len(world)} pictures across {len({w.get('setting') for w in world.values()})} places",
                   flush=True)
@@ -1643,7 +1882,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         if row and (required := requirements.choreograph(row[3], row[2])):
             scenes[i] = normalise(required, *row[:4], cast, era, catalog)
         elif row and not scene.get("graphic"):
-            if any(row[3].get(key) for key in ("down", "falling", "party")) or verbs.mentions(row[1], cast):
+            if any(row[3].get(key) for key in ("down", "falling", "party", "sequence")) or verbs.mentions(row[1], cast):
                 scenes[i] = scene = safe_normalise(copy.deepcopy(scene), row[:4], cast, era, catalog) or scene
             story.remove_forms(scene, retired.get(row[0], ()), cast)
             if is_story and not signs.story_carrier(row[1], scene, catalog):
@@ -1708,7 +1947,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
 
     # Creatures are drawn as props (Surasa as the sea serpent), so the animator's cast lists only the rigged.
     drawn = {name: look for name, look in cast.items() if "creature" not in look}
-    episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": drawn, "scenes": apply_rules(scenes)}
+    episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": drawn, "scenes": apply_rules(scenes, by_id)}
     rows_by_id = {row[0]: row for row in rows}
 
     locked = {sid for sid, entry in world.items()
@@ -1755,7 +1994,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             for repaired in pool.map(restage, groups):
                 for sid, scene in repaired:
                     episode["scenes"][index[sid]] = scene
-        apply_rules(episode["scenes"])
+        apply_rules(episode["scenes"], rows_by_id)
 
     repair(episode, restage_scenes, catalog)
     # Vision check: rendered stills of each scene are judged against its line; weak scenes are restaged.
@@ -1796,7 +2035,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     if vision_log is not None:
         vision_log.extend(log)
     if log:
-        apply_rules(episode["scenes"])
+        apply_rules(episode["scenes"], rows_by_id)
         repair(episode, restage_scenes, catalog)
     if is_story:
         story.add_titles(episode["scenes"], cast)

@@ -123,5 +123,26 @@ class RemotionEngineTests(unittest.TestCase):
             os.unlink(file.name)
 
 
+
+class SequenceTimingTests(unittest.TestCase):
+    def test_procession_keeps_walking_under_retimed_narration(self):
+        scene = {
+            "duration": 7,
+            "key": {"t": 2, "word": "falls"},
+            "timeline": [
+                {"t": 0, "do": "move", "who": "hero", "stride": 0.098, "duration": 7},
+                {"t": 0, "do": "move", "who": "friend", "stride": 0.028, "duration": 2},
+                {"t": 2, "do": "fall-down", "who": "friend"},
+            ],
+        }
+        remotion_render.retime(scene, [(3, 3.2, "falls")])
+        remotion_render.fit_duration(scene, 5, max_gap=0.5)
+        hero, friend, fall = scene["timeline"]
+        self.assertEqual(hero["t"], 0)
+        self.assertEqual(hero["duration"], scene["duration"])
+        self.assertLess(scene["duration"], 7)
+        self.assertEqual(friend["duration"], fall["t"])
+        self.assertAlmostEqual(friend["stride"] / friend["duration"], 0.014, places=5)
+
 if __name__ == "__main__":
     unittest.main()

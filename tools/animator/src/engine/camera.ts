@@ -1,7 +1,7 @@
-import {Look, type SceneSpec} from "../spec/schema";
+import {Look, type EpisodeSpec, type SceneSpec} from "../spec/schema";
 import {ease, lerp} from "./ease";
 import {type PlacedProp, type Point, STAGE, propPoint, topOf} from "./layout";
-import {type ActorState, type SceneState, actorCentre, evaluate, faceOf, hoverBody, impactShake} from "./timeline";
+import {type ActorState, type SceneState, actorCentre, carryAtEnd, evaluate, faceOf, hoverBody, impactShake, type Options} from "./timeline";
 import {BODIES, joints} from "../rigs/body";
 import {FLYER_SCALE} from "../rigs/Flyer";
 import {propShape} from "../world/props";
@@ -349,8 +349,122 @@ function activeKey(keys: CameraKey[], t: number): number {
   return i;
 }
 
+export type ShotContext = {
+  options: Options;
+  previousCamera?: Camera;
+  master?: {start: Camera; end: Camera; duration: number};
+  cutaway?: {start: number; end: number; camera: Camera};
+};
+
+const shotContexts = new WeakMap<EpisodeSpec, ShotContext[]>();
+
+/** Evaluate outgoing states once, in episode order, then plan one move for each contiguous master shot. */
+export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpec) => number): ShotContext[] {
+  const cached = shotContexts.get(episode);
+  if (cached) return cached;
+  const contexts: ShotContext[] = [];
+  const groups: {indices: number[]; duration: number; bounds?: Bounds}[] = [];
+  const {scenes, cast} = episode;
+  for (let i = 0; i < scenes.length; i++) {
+    const scene = scenes[i], previous = scenes[i - 1];
+    const continued = scene.transition_in === "continue" && previous && !previous.card && !previous.graphic && !previous.replay;
+    const before = contexts[i - 1];
+    const sequenceTime = continued ? (before.options.sequenceTime ?? 0) + previous.duration : 0;
+    const options: Options = {cast, sequenceTime};
+    if (continued) options.carry = carryAtEnd(previous, sceneGround(previous), before.options);
+    contexts.push({options});
+    if (!scene.sequence || scene.card || scene.graphic || scene.replay) continue;
+    if (!continued || previous.sequence?.id !== scene.sequence.id) groups.push({indices: [], duration: 0});
+    const group = groups[groups.length - 1];
+    group.indices.push(i);
+    group.duration += scene.duration;
+  }
+
+  // Combine the blocking of an anchor and its returns, so the same opening composition works for each visit.
+  const anchors = new Map<string, Bounds>();
+  for (const group of groups) {
+    for (const i of group.indices) {
+      const scene = scenes[i];
+      const context = contexts[i];
+      context.options.sequenceDuration = group.duration;
+      const times = new Set([0, scene.duration]);
+      for (let t = 0; t < scene.duration; t += 0.1) times.add(t);
+      for (const action of scene.timeline) {
+        if (action.do !== "effect" && action.do !== "flash") {
+          times.add(Math.min(scene.duration, action.t));
+          times.add(Math.min(scene.duration, action.t + (action.duration ?? 0.6)));
+        }
+      }
+      for (const t of times) {
+        const state = evaluate(scene, sceneGround(scene), t, {...context.options, effects: false, velocity: false});
+        // Ignore the offstage portion of an entrance when finding the master framing.
+        const refs = [...state.actors.filter(actor => actor.x > 55 && actor.x < STAGE.width - 55).map(actor => actor.id),
+          ...[...state.props.values()].map(prop => prop.spec.id)];
+        const bounds = groupBounds(state, refs, undefined, true);
+        if (bounds) group.bounds = group.bounds ? merge([group.bounds, bounds]) : bounds;
+      }
+    }
+    const anchor = scenes[group.indices[0]].sequence?.anchor;
+    if (anchor && group.bounds) {
+      const previous = anchors.get(anchor);
+      anchors.set(anchor, previous ? merge([previous, group.bounds]) : group.bounds);
+    }
+  }
+  for (const group of groups) {
+    const anchor = scenes[group.indices[0]].sequence?.anchor;
+    const bounds = (anchor && anchors.get(anchor)) || group.bounds;
+    const start = {cx: STAGE.width / 2, cy: STAGE.height / 2, zoom: 1};
+    const end = bounds
+      ? fitGroup(bounds, {cx: (bounds.left + bounds.right) / 2, cy: (bounds.top + bounds.bottom) / 2, zoom: 1.12}, CAPTION_ZONE)
+      : start;
+    const master = {start, end, duration: group.duration};
+    let used = false;
+    for (const i of group.indices) {
+      const scene = scenes[i], context = contexts[i];
+      context.master = master;
+      const key = scene.camera.find(key => key.t >= 0.8 && key.ease === "cut" && key.on
+        && (key.shot === "close" || key.shot === "insert"));
+      if (!used && key && key.t + 1.7 <= scene.duration) {
+        const state = evaluate(scene, sceneGround(scene), key.t, {...context.options, effects: false});
+        const target = groupBounds(state, [key.on!], key.shot === "close" ? "close" : "face");
+        if (target) {
+          const camera = fitGroup(target, frameOn(state, key.on, key.shot, key.angle, CAPTION_ZONE), CAPTION_ZONE, true);
+          context.cutaway = {start: key.t, end: key.t + 1.7, camera};
+          used = true;
+        }
+      }
+    }
+  }
+  // A hand-authored continue without sequence metadata still inherits the outgoing camera.
+  for (let i = 1; i < scenes.length; i++) {
+    if (!contexts[i].options.carry || contexts[i].master) continue;
+    const scene = scenes[i - 1], context = contexts[i - 1];
+    const state = evaluate(scene, sceneGround(scene), scene.duration, {...context.options, effects: false});
+    contexts[i].previousCamera = cameraAt(scene, state, scene.duration, context);
+  }
+  shotContexts.set(episode, contexts);
+  return contexts;
+}
+
+function interpolateCamera(from: Camera, to: Camera, progress: number): Camera {
+  return {cx: lerp(from.cx, to.cx, progress), cy: lerp(from.cy, to.cy, progress),
+    zoom: lerp(from.zoom, to.zoom, progress)};
+}
+
 /** Camera at time t, retaining the current shot's subjects until the next key takes over. */
-export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera {
+export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context?: ShotContext): Camera {
+  if (context?.master) {
+    const {start, end, duration} = context.master;
+    const progress = clamp(((context.options.sequenceTime ?? 0) + t) / duration, 0, 1);
+    const master = interpolateCamera(start, end, ease("inOut", progress));
+    const cut = context.cutaway;
+    if (!cut || t < cut.start || t >= cut.end) return master;
+    return interpolateCamera(cut.camera, master, ease("inOut", clamp((t - cut.end + 0.55) / 0.55, 0, 1)));
+  }
+  if (context?.previousCamera) {
+    return interpolateCamera(context.previousCamera, cameraAt(scene, state, t),
+      ease("inOut", clamp(t / Math.max(scene.duration, 0.01), 0, 1)));
+  }
   const keys = [...scene.camera].sort((a, b) => a.t - b.t);
   const i = activeKey(keys, t);
   const safe = scene.captions.length ? CAPTION_ZONE : 0;
@@ -399,13 +513,13 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
 }
 
 /** Checks declared action subjects at a sampled point before rendering. */
-export function clipsFrame(scene: SceneSpec, state: SceneState, group: string[], t: number): boolean {
+export function clipsFrame(scene: SceneSpec, state: SceneState, group: string[], t: number, context?: ShotContext): boolean {
   const keys = [...scene.camera].sort((a, b) => a.t - b.t);
   const i = activeKey(keys, t);
-  const plan = planShot(scene, state, keys, i, scene.captions.length ? CAPTION_ZONE : 0);
-  const bounds = groupBounds(state, group, plan?.portrait, plan?.fullBody);
+  const plan = context?.master ? undefined : planShot(scene, state, keys, i, scene.captions.length ? CAPTION_ZONE : 0);
+  const bounds = groupBounds(state, group, plan?.portrait, context?.master ? true : plan?.fullBody);
   if (!bounds) return false;
-  const {cx, cy, zoom} = cameraAt(scene, state, t);
+  const {cx, cy, zoom} = cameraAt(scene, state, t, context);
   const halfW = STAGE.width / zoom / 2;
   const halfH = STAGE.height / zoom / 2;
   return bounds.left < cx - halfW - 1 || bounds.right > cx + halfW + 1
