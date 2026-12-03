@@ -1586,7 +1586,112 @@
       "carriesRiders": true
     },
     "goat-drawn-chariot": {
-      "description": "A Norse chariot hitched to two horned goats",
+      "description": "A chariot harnessed to two goats",
+      "parts": [
+        "top",
+        "deck",
+        "seat"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "ram-drawn-chariot": {
+      "description": "A chariot harnessed to two rams",
+      "parts": [
+        "top",
+        "deck",
+        "seat"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "sheep-drawn-chariot": {
+      "description": "A chariot harnessed to two sheep",
+      "parts": [
+        "top",
+        "deck",
+        "seat"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "ox-drawn-chariot": {
+      "description": "A chariot harnessed to two oxs",
+      "parts": [
+        "top",
+        "deck",
+        "seat"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "deer-drawn-chariot": {
+      "description": "A chariot harnessed to two deers",
+      "parts": [
+        "top",
+        "deck",
+        "seat"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "boar-drawn-chariot": {
+      "description": "A chariot harnessed to two boars",
+      "parts": [
+        "top",
+        "deck",
+        "seat"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "wolf-drawn-chariot": {
+      "description": "A chariot harnessed to two wolfs",
+      "parts": [
+        "top",
+        "deck",
+        "seat"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "dog-drawn-chariot": {
+      "description": "A chariot harnessed to two dogs",
       "parts": [
         "top",
         "deck",
@@ -2345,7 +2450,14 @@
       "cyclops",
       "stone-golem",
       "giant-spider",
-      "griffin"
+      "griffin",
+      "goat",
+      "ram",
+      "sheep",
+      "ox",
+      "horse",
+      "deer",
+      "boar"
     ],
     "heads": [
       "human",

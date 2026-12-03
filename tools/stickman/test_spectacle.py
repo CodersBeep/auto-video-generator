@@ -137,6 +137,103 @@ class PlotContinuityTests(unittest.TestCase):
         self.assertEqual("shockwave", cues["effect"]["kind"])
         self.assertEqual([], scenes[7]["timeline"][-1]["costume"])
 
+    def test_thor_hammer_2_narrated_beats(self):
+        cast = {cid: {"rig": "man", "name": cid.title()} for cid in ("thor", "loki", "thrym", "giant")}
+        lines = [
+            "Imagine the thunder god hiding his rage beneath a bride's veil, waiting for the moment to strike.",
+            "Thor wakes to find his hammer Mjolnir gone, taken by the giant Thrym.",
+            "Loki flies to Jötunheimr in Freyja's falcon cloak. Thrym will return the hammer only if Freyja becomes his bride.",
+            "Thor is dressed in linen and jewels, and Loki takes the role of the bridesmaid beside him.",
+            "Thor and Loki ride to Jötunheimr in a chariot drawn by goats, the wheels rumbling over the rocky road.",
+            "At the feast, Thor devours an ox, eight salmon, and three barrels of drink.",
+            "Loki tells Thrym the bride has eaten nothing for eight nights, longing for his hall.",
+            "Thrym lifts the veil to kiss the bride, and recoils from the fire blazing in her eyes.",
+            "Loki explains the bride has not slept, so Thrym orders Mjolnir brought to bless the marriage.",
+            "Thor seizes Mjolnir from the bride's lap, rises, strikes Thrym and every giant. Humility wins back what pride cannot.",
+        ]
+        scenes = self.staged(lines, cast)
+        scenes[0]["actors"] = scenes[0]["actors"][:1]
+        scenes[0]["props"] = [{"id": "veil", "kind": "veil", "at": "left"}]
+        scenes[4]["actors"] = scenes[4]["actors"][:2]
+        scenes[4]["props"] = [{"id": "chariot", "kind": "chariot", "at": "left"},
+                              {"id": "goat-draft", "kind": "icon", "icon": "goat", "at": "right"}]
+        for i, scene in enumerate(scenes):
+            scene["sequence"]["id"] = "feast" if i in (5, 6) else f"beat-{i}"
+            scene["setting"] = {"id": "mountains" if i == 4 else "giant-hall"}
+        self.plot(scenes, cast)
+        def thor(scene):
+            return next(actor for actor in scene["actors"] if actor["id"] == "thor")
+
+        self.assertEqual(["veil"], thor(scenes[0])["costume"])
+        self.assertNotIn("costume", thor(scenes[1]))
+        self.assertTrue(any(cue.get("form") == "falcon" and cue["who"] == "loki" for cue in scenes[2]["timeline"]))
+        self.assertTrue(any(cue["do"] == "fly" and cue["who"] == "loki" for cue in scenes[2]["timeline"]))
+        self.assertEqual(["dress", "necklace", "veil"], next(
+            cue["costume"] for cue in scenes[3]["timeline"] if cue["do"] == "costume"))
+        self.assertTrue(all("veil" in thor(scene)["costume"] for scene in scenes[4:]))
+        self.assertEqual(["goat-drawn-chariot"], [p["kind"] for p in scenes[4]["props"]])
+        self.assertEqual("sit", thor(scenes[6])["pose"])
+        self.assertTrue(any(cue["do"] == "give" and cue["who"] == "giant" and cue["lap"]
+                            for cue in scenes[8]["timeline"]))
+        self.assertEqual("thor", next(p["lap"] for p in scenes[9]["props"] if p["kind"] == "hammer"))
+        cues = {cue["do"]: cue for cue in scenes[9]["timeline"]}
+        self.assertLess(cues["pick-up"]["t"], cues["hold-up"]["t"])
+        self.assertLess(cues["hold-up"]["t"], cues["strike"]["t"])
+        self.assertNotIn("veil", cues["costume"]["costume"])
+        director.counters.stage(scenes)
+        self.assertTrue(all("counter" not in scene for scene in scenes))
+
+    def test_costume_flight_team_and_wedding_across_myths(self):
+        examples = [
+            ("zeus", "hermes", "Zeus dons a bridal veil.", "Zeus flies as a swan.",
+             "Zeus rides in a horse-drawn chariot.", "horse", "thunderbolt", "swan"),
+            ("indra", "agni", "Indra is veiled in white linen.", "Indra flies in Agni's feather cloak.",
+             "Indra rides in a chariot pulled by oxen.", "ox", "vajra", "falcon"),
+        ]
+        for hero, helper, costume, flight, ride, animal, object_name, form in examples:
+            with self.subTest(hero=hero):
+                name = hero.title()
+                cast = {cid: {"rig": "man"} for cid in (hero, helper, "giant")}
+                scenes = self.staged([costume, flight, f"{name} lands and speaks.", ride,
+                                      f"{helper.title()} orders the {object_name} brought to bless the marriage.",
+                                      f"{name} grabs the {object_name} from the bride's lap.",
+                                      f"{name} tears off the veil."], cast)
+                for i, scene in enumerate(scenes):
+                    scene["sequence"]["id"] = f"beat-{i}"
+                    scene["setting"] = {"id": "palace"}
+                self.plot(scenes, cast)
+                self.assertIn("veil", scenes[1]["actors"][0]["costume"])
+                self.assertTrue(any(cue.get("form") == form for cue in scenes[1]["timeline"]))
+                self.assertTrue(any(cue["do"] == "change-form" and cue["form"] is None
+                                    for cue in scenes[2]["timeline"]))
+                self.assertTrue(any(p["kind"] == f"{animal}-drawn-chariot" for p in scenes[3]["props"]))
+                self.assertTrue(any(cue.get("lap") and cue.get("to") == hero for cue in scenes[4]["timeline"]))
+                self.assertTrue(any(p.get("lap") == hero for p in scenes[5]["props"]))
+                self.assertNotIn("veil", next(cue["costume"] for cue in scenes[6]["timeline"] if cue["do"] == "costume"))
+
+    def test_animal_cast_uses_species_rigs(self):
+        rigs = director.manifest()["rig_options"]["rigs"]
+        for words, rig in (("goat goats", "goat"), ("ram rams", "ram"), ("sheep", "sheep"),
+                           ("cows oxen", "ox"), ("horses", "horse"), ("deer", "deer"),
+                           ("wolves", "wolf"), ("dogs", "dog"), ("boars", "boar")):
+            for name in words.split():
+                look = {"rig": "ram"} if name == "ram" else None
+                self.assertEqual(rig, director.gods.creature(name, look, rigs)["rig"])
+        self.assertIsNone(director.gods.creature("ram", {"rig": "man"}, rigs))
+
+    def test_duration_and_progression_in_greek_and_indian_lines(self):
+        for lines, label in [
+            (["Demeter searches for nine days.", "On the first day she asks Hecate.",
+              "On the second day she asks Helios."], "DAY"),
+            (["Nachiketa waits three days without food.", "For the first boon he asks to return home.",
+              "For the second boon he asks about the fire.", "For the third boon he asks about death."], "BOON"),
+        ]:
+            scenes = self.staged(lines, {"demeter": {}, "nachiketa": {}})
+            director.counters.stage(scenes)
+            self.assertNotIn("counter", scenes[0])
+            self.assertEqual(list(range(1, len(lines))), [scene["counter"]["count"] for scene in scenes[1:]])
+            self.assertTrue(all(scene["counter"]["label"] == label for scene in scenes[1:]))
+
     def test_greek_and_indian_cues(self):
         examples = [
             ("zeus", "hermes", "typhon", "Zeus disguises himself as a pilgrim.",

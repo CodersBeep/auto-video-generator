@@ -207,6 +207,8 @@ def figure(name):
 
 def apply(name, look, rig_options=None):
     """The cast entry with the figure's defining look and signature item; others are returned unchanged."""
+    if name == "ram" and look.get("rig") == "ram":
+        return look
     found = figure(name)
     canonical, item = found or ({}, None)
     out = {**look, **canonical}
@@ -239,6 +241,12 @@ CREATURES = [
     ("snake", r"^python$|vasuki|shesha|sheshnag|ladon|takshak|naga\b|^naga|serpent|snake|cobra"),
 ]
 # Creatures with rigs: they act like people (walk, fly, react), so they stay in the cast with that rig.
+QUADRUPEDS = {word: rig for rig, words in {
+    "goat": "goat goats ibex", "ram": "ram rams", "sheep": "sheep ewe ewes lamb lambs",
+    "ox": "cow cows ox oxen bull bulls cattle buffalo yak yaks", "horse": "horse horses mare mares stallion stallions mule mules donkey donkeys",
+    "deer": "deer stag stags hind hinds antelope", "wolf": "wolf wolves", "dog": "dog dogs hound hounds",
+    "boar": "boar boars hog hogs pig pigs",
+}.items() for word in words.split()}
 CREATURE_RIGS = [("wolf", r"fenrir|fenris|skoll|hati|garm|wolf"), ("dog", r"(^|-)(dog|hound|puppy|stray)s?($|-)"), ("raven", r"huginn|muninn|raven|crow"),
                  ("wyvern", r"fafnir|nidhogg|dragon|wyvern"), ("cyclops", r"cyclop|polyphemus"),
                  ("griffin", r"griffin|gryphon"), ("giant-spider", r"spider|arachne-spider")]
@@ -247,12 +255,15 @@ CREATURE_RIGS = [("wolf", r"fenrir|fenris|skoll|hati|garm|wolf"), ("dog", r"(^|-
 def creature(name, look=None, rigs=()):
     """The cast entry for a creature: {"creature": prop kind} for a monster drawn as a prop, the creature's rig for one
     that acts, or None for a person. A named god or hero (gods.FIGURES) is never a creature."""
-    if figure(name):
+    if figure(name) and not (name == "ram" and (look or {}).get("rig") == "ram"):
         return None
     wanted = (look or {}).get("creature")
     for kind, pattern in CREATURES:
         if re.search(pattern, name, re.I) or wanted == kind:
             return {"creature": kind}
+    animal = next((QUADRUPEDS[word] for word in re.split(r"[- ]", name.lower()) if word in QUADRUPEDS), None)
+    if animal in rigs:
+        return {**(look or {}), "rig": animal, "attachments": []}
     for rig, pattern in CREATURE_RIGS:
         if rig in rigs and re.search(pattern, name, re.I):
             return {**(look or {}), "rig": rig, "attachments": []}

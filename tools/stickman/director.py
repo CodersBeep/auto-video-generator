@@ -216,6 +216,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
     for key, look in (result.get("cast") or {}).items() if isinstance(result, dict) else []:
         name = re.sub(r"[^a-z0-9-]", "", str(key).lower().replace(" ", "-"))
         if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 24:
+            if name == "ram" and any(re.search(r"\b(?:a|the|his|her) ram\b", line) for line in lines):
+                look = {**look, "rig": "ram"}
             beast = gods.creature(name, look, rig["rigs"])
             cast[name] = beast if beast and "creature" in beast else clean_look(beast or look, rig)
             if isinstance(look.get("groups"), list):

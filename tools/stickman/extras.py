@@ -19,6 +19,7 @@ in beside the target instead of being doubled.
 """
 import re
 
+import gods
 import patterns
 import story
 import verbs
@@ -56,6 +57,8 @@ ANIMALS = {"wolves": ("rig", "wolf"), "ravens": ("prop", "raven"), "crows": ("pr
            "birds": ("icon", "bird"), "bees": ("icon", "honeybee"),
            "locusts": ("icon", "fly"), "insects": ("icon", "fly"), "tigers": ("icon", "tiger"),
            "elephants": ("icon", "elephant"), "monkeys": ("icon", "monkey")}
+ANIMALS.update({word: ("rig", rig) for word, rig in gods.QUADRUPEDS.items()
+                if word.endswith("s") or word in {"deer", "sheep", "oxen", "cattle"}})
 FLYERS = {"raven", "bird", "honeybee", "fly", "bat"}
 SWARM = re.compile(r"\b(swarms?|flock|dark shapes|evils|horde)\b", re.I)
 DARK = re.compile(r"\b(evils?|dark|shadows?|plagues?|curses?|demons?)\b", re.I)
@@ -466,6 +469,8 @@ def add(scene, narration, cast, catalog, allow_empty=False):
     for word, (kind, what) in ANIMALS.items():
         m = re.search(rf"\b{word}\b", text, re.I)
         if m:
+            if what in gods.QUADRUPEDS.values() and verbs.DRAFT_TEAM.search(text):
+                continue
             if word == "monkeys" and verbs.group_members("vanaras", cast, text):
                 continue
             added += animals(scene, text, cast, kind, what, m)
