@@ -6,7 +6,9 @@ import {ease} from "./ease";
 import {Scene, sceneGround} from "./Scene";
 import {Card} from "./Card";
 import {episodeShots, type ShotContext} from "./camera";
-import {palette} from "../world/palette";
+import {Headline} from "./Headline";
+import {Counter} from "./Counter";
+import {cloth, palette} from "../world/palette";
 
 /** Frames each scene occupies; rounding is carried forward so the total matches the narration track. */
 export function sceneFrames(episode: EpisodeSpec): {from: number; frames: number}[] {
@@ -96,6 +98,16 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
   const {fps} = useVideoConfig();
   const slots = sceneFrames(episode);
   const contexts = episodeShots(episode, sceneGround);
+  const firstSequence = episode.scenes.find(scene => scene.sequence)?.sequence?.id;
+  const sequenceStarts: number[] = [];
+  const sequenceEnds: number[] = [];
+  for (const [i, scene] of episode.scenes.entries()) {
+    const held = i > 0 && scene.transition_in === "continue" && scene.sequence?.id === episode.scenes[i - 1].sequence?.id;
+    sequenceStarts[i] = held ? sequenceStarts[i - 1] : i;
+  }
+  for (let i = episode.scenes.length - 1; i >= 0; i--) {
+    sequenceEnds[i] = sequenceStarts[i + 1] === sequenceStarts[i] ? sequenceEnds[i + 1] : i;
+  }
   const frames = (kind: string) => Math.round(LENGTH[kind] * fps);
   return (
     <AbsoluteFill style={{background: "#000"}}>
@@ -119,6 +131,21 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         <Sequence durationInFrames={Math.min(slots[0].frames, Math.round(3 * fps))} name="Opening title">
           <Card title={episode.title} p={palette(episode.palette)} overlay />
         </Sequence>}
+      {episode.format === "story" && episode.scenes.map((scene, i) => {
+        const start = sequenceStarts[i], end = sequenceEnds[i];
+        const opening = episode.scenes[start];
+        const heading = opening.sequence;
+        const title = heading?.id !== firstSequence ? heading?.headline : undefined;
+        if (scene.card || scene.replay || scene.graphic || (!title && !scene.counter)) return null;
+        const colour = cloth(palette(episode.palette), scene.accent ?? opening.accent ?? "#ffd36a");
+        const elapsed = (slots[i].from - slots[start].from) / fps;
+        const remaining = (slots[end].from + slots[end].frames - slots[i].from) / fps;
+        return <Sequence key={`graphics-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
+          {title && <Headline title={title} subline={heading?.subline} colour={colour} elapsed={elapsed}
+            remaining={remaining} fadeOut={i === end ? Math.min(0.5, slots[i].frames / fps) : 0} />}
+          {scene.counter && <Counter counter={scene.counter} colour={colour} />}
+        </Sequence>;
+      })}
       {episode.scenes.map((scene, i) => (
         <Sequence key={`captions-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
           {!scene.card?.calm && <Captions scene={scene} />}

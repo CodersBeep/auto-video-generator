@@ -1,0 +1,108 @@
+"""Derive count badges from quantities and progression in the narration."""
+
+import re
+from itertools import groupby
+
+CARDINAL = dict(zip(
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(),
+    range(1, 21)))
+ORDINAL = dict(zip(
+    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth".split(),
+    range(1, 21)))
+NUMBER = r"(?:[1-9][0-9]{0,5}|" + "|".join(CARDINAL) + ")"
+UNIT = r"[a-z]+(?:-[a-z]+)*"
+FALL = re.compile(r"\b(?:fell|falls?|dropped dead|died|collapsed|collapses?)\b"
+                  r"(?!\s+(?:in love|asleep|silent|short|back|behind|away|in step)\b)", re.I)
+TIME = {"day", "night", "hour", "week", "month", "year"}
+FRACTION = re.compile(rf"\b({NUMBER})\s+of\s+(?:the\s+)?({NUMBER})\b(?:\s+({UNIT}))?")
+GROUP = re.compile(rf"\b(all\s+)?(?:the\s+)?({NUMBER})\s+({UNIT})\b")
+ORDER = re.compile(r"\b(?:(?:the|his|her|their|on)\s+|^)(?:" + "|".join(ORDINAL) + r")\b")
+SERIAL = re.compile(r"\b(?:one by one|one at a time|in turn)\b")
+SERIAL_ACTION = re.compile(r"\b(?:captur\w*|binds?|bound|chain\w*|collect\w*|gather\w*|"
+                           r"deliver\w*|claim\w*|seiz\w*|arriv\w*|vanish\w*|shatter\w*)\b")
+
+
+def _number(word):
+    return int(word) if word.isdigit() else CARDINAL[word]
+
+
+def _unit(word):
+    special = {"children": "child", "men": "man", "women": "woman"}
+    return special.get(word, word.removesuffix("s"))
+
+
+def _plural(word):
+    return bool(word and (word in {"children", "men", "women"} or word.endswith("s") and len(word) > 3))
+
+
+def stage(scenes):
+    """Annotate beats in a held sequence, using an explicit total anywhere in that sequence."""
+    for sequence, entries in groupby(scenes, lambda scene: scene.get("sequence", {}).get("id")):
+        if not sequence:
+            continue
+        beats = list(entries)
+        lines = [scene.get("narration", "").lower() for scene in beats]
+        serial = any(SERIAL.search(line) for line in lines)
+        fractions = [FRACTION.search(line) for line in lines]
+        fraction_totals = {_number(match[2]) for match in fractions if match}
+        totals = {}
+        groups = []
+        orders = [list(ORDER.finditer(line)) for line in lines]
+        ordered = [ORDINAL[match[0].split()[-1]] for matches in orders for match in matches]
+        progressing = len(set(ordered)) >= 2 and ordered == sorted(ordered)
+        for line, fraction in zip(lines, fractions):
+            entries = []
+            for match in GROUP.finditer(line):
+                all_, count, word = match.groups()
+                unit = _unit(word)
+                count = _number(count)
+                if unit in TIME or all_ or count > 1 and _plural(word) and (serial or progressing or count in fraction_totals):
+                    totals[unit] = (count, word)
+                    entries.append((unit, count, bool(all_)))
+            if fraction and _plural(fraction[3]):
+                totals[_unit(fraction[3])] = (_number(fraction[2]), fraction[3])
+            groups.append(entries)
+        current = None
+        for scene, line, entries, matches, fraction in zip(beats, lines, groups, orders, fractions):
+            scene.pop("counter", None)
+            fallen = bool(FALL.search(line))
+            unit = None
+            value = None
+            stated_total = None
+            if fraction:
+                count, total, word = fraction.groups()
+                value, stated_total = _number(count), _number(total)
+                if _plural(word):
+                    unit = _unit(word)
+                else:
+                    unit = next((name for name, (total, _) in totals.items() if total == stated_total),
+                                current[0] if current else "fallen" if fallen else "item")
+            elif explicit := next((entry for entry in entries if entry[2] or entry[0] in TIME), None):
+                unit, value, _ = explicit
+                stated_total = value
+            elif matches:
+                match = matches[-1]
+                word = re.match(r"\s+([a-z]+)", line[match.end():])
+                named_unit = _unit(word[1]) if word else None
+                if named_unit in totals:
+                    unit = named_unit
+                elif progressing or serial:
+                    unit = next(iter(totals)) if len(totals) == 1 else current and current[0]
+                    if unit is None and not totals:
+                        unit = "fallen" if fallen else "step"
+                value = ORDINAL[match[0].split()[-1]]
+            elif serial and (fallen or SERIAL_ACTION.search(line)):
+                unit = next(iter(totals)) if len(totals) == 1 else "fallen" if fallen else "item"
+                value = (current[1] if current and current[0] == unit else 0) + 1
+            if unit:
+                total, label = totals.get(unit, (None, unit + "s"))
+                if stated_total is not None:
+                    total = stated_total
+                if unit == "fallen" or fallen and unit not in TIME:
+                    label = "fallen"
+                if total is None or value <= total:
+                    current = (unit, value, total, label)
+            if current:
+                _, count, total, label = current
+                scene["counter"] = {"count": count, "label": label.upper()[:24],
+                                    **({"total": total} if total is not None else {})}

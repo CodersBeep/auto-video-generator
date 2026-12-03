@@ -754,6 +754,68 @@ class SequenceTests(unittest.TestCase):
         self.assertEqual([plan[row[0]]["continue"] for row in self.rows], [False, True, True, False, False])
         self.assertEqual(plan["s5"]["sequence"]["anchor"], "ridge")
 
+    def test_headlines_are_validated_and_reserved_for_later_turns(self):
+        opening, hall, returned = self.reply["sequences"]
+        for item in (opening, hall, returned):
+            item.update(headline="  a new   threat  ", subline="the watcher wakes")
+        plan = self.plan()
+        self.assertNotIn("headline", plan["s1"]["sequence"])
+        self.assertEqual(plan["s4"]["sequence"]["headline"], "A NEW THREAT")
+        self.assertEqual(plan["s4"]["sequence"]["subline"], "THE WATCHER WAKES")
+        self.assertNotIn("headline", plan["s5"]["sequence"])
+        hall["headline"] = "too many words for this title"
+        returned["subline"] = "one two three four five six seven eight"
+        plan = self.plan()
+        self.assertNotIn("headline", plan["s4"]["sequence"])
+        self.assertEqual(plan["s5"]["sequence"]["headline"], "A NEW THREAT")
+        self.assertNotIn("subline", plan["s5"]["sequence"])
+
+    def test_story_counters_follow_narrated_counts_and_reset_between_sequences(self):
+        def beat(sid, narration, group="journey"):
+            hint = {"story": True, "setting": "forest", "sequence": {"id": group, "purpose": "the ordeal", "cast": []}}
+            return scene({}, sid, narration, hint=hint)
+
+        staged = [
+            beat("s1", "They stumbled one by one."),
+            beat("s2", "The first brother fell."),
+            beat("s3", "The wind howled."),
+            beat("s4", "The second brother fell."),
+            beat("s5", "All five brothers fell."),
+            beat("s6", "The storm ended.", "later"),
+            beat("s7", "Four of the nine orbs remained.", "later"),
+            beat("s8", "Now seven of the nine were shining.", "later"),
+            beat("s9", "Seven days passed.", "waiting"),
+        ]
+        self.assertEqual(staged[4]["counter"], {"count": 5, "total": 5, "label": "FALLEN"})
+        director.apply_rules(staged)
+        self.assertEqual([item.get("counter") for item in staged], [
+            None, {"count": 1, "total": 5, "label": "FALLEN"}, {"count": 1, "total": 5, "label": "FALLEN"},
+            {"count": 2, "total": 5, "label": "FALLEN"}, {"count": 5, "total": 5, "label": "FALLEN"},
+            None, {"count": 4, "total": 9, "label": "ORBS"}, {"count": 7, "total": 9, "label": "ORBS"},
+            {"count": 7, "total": 7, "label": "DAYS"},
+        ])
+        self.assertNotIn("counter", scene({}, narration="Seven days passed."))
+
+    def test_climax_cues_use_the_acting_figures_fixed_colours(self):
+        cast = {name: gods.apply(name, {"rig": "man"}) for name in ("medusa", "perseus", "thor")}
+        hint = {"story": True, "setting": "forest", "sequence": {"id": "climax", "purpose": "the reversal", "cast": list(cast)}}
+        raw = {"actors": [{"id": name} for name in cast]}
+        for line, kind, source, target in (
+            ("Medusa's gaze struck Perseus.", "beam", "medusa.face", "perseus"),
+            ("Perseus was cursed by Medusa.", "beam", "medusa.hand", "perseus"),
+            ("Thor's hammer struck the ground.", "shockwave", "thor.feet", None),
+            ("Thor revealed his divine power.", "burst", "thor", None),
+        ):
+            with self.subTest(line=line):
+                shot = director.normalise(raw, "s1", line, 5, hint, cast, "ancient", CATALOG)
+                cue = next(cue for cue in shot["timeline"] if cue.get("kind") == kind)
+                self.assertEqual((cue["from"], cue.get("to")), (source, target))
+                self.assertEqual(cue["colour"], cast[source.split(".")[0]]["force_accent"])
+                self.assertEqual(shot["accent"], cue["colour"])
+                if kind == "burst":
+                    self.assertTrue(cue["radial"])
+        self.assertNotEqual(cast["thor"]["force_accent"], cast["medusa"]["force_accent"])
+
     def test_sequence_ids_must_be_known_unique_and_contiguous(self):
         import copy
         original = self.reply

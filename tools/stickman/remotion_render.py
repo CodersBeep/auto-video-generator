@@ -38,7 +38,7 @@ ACTION_DURATION = {
 EFFECT_DURATION = {
     "smoke": 1.8, "sparkle": 0.6, "dust": 0.8, "feathers": 2, "drips": 1.6, "splash": 0.15,
     "glow": 1.5, "rays": 4, "rain": 60, "leaves": 6, "sparks": 0.25, "bubbles": 3, "embers": 2, "stone-chips": 0.25,
-    "torch-smoke": 2, "boat-wake": 3, "burst": 0.35,
+    "torch-smoke": 2, "boat-wake": 3, "burst": 0.35, "beam": 0.7, "shockwave": 1.15,
 }
 
 
@@ -207,7 +207,7 @@ def narration_max_gap():
     return max(TAIL, gap) if math.isfinite(gap) else MAX_GAP
 
 
-def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, travel_shift=0.0):
+def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, travel_shift=0.0, held_next=False):
     """Trim the trailing hold after narration and keep the staged beats in view."""
     if max_gap is None:
         max_gap = narration_max_gap()
@@ -215,6 +215,10 @@ def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, trav
     # Cuts are rounded on the episode clock and the last visible frame precedes the cut.
     frame_margin = 2 / fps
     staged_end = max((key["t"] + frame_margin for key in scene.get("camera", [])), default=0.0)
+    if scene.get("sequence"):
+        for key in scene.get("camera", []):
+            if key["shot"] == "insert" and key.get("ease") == "cut" and key["t"] >= 0.8:
+                staged_end = max(staged_end, key["t"] + 1.7 + frame_margin)
     if scene.get("key"):
         staged_end = max(staged_end, scene["key"]["t"] + frame_margin)
     actors = {actor["id"] for actor in scene.get("actors", [])}
@@ -226,6 +230,8 @@ def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, trav
         if verb == "effect":
             kind = action.get("kind")
             duration = action.get("duration", EFFECT_DURATION.get(kind, 0.5))
+            if held_next and (kind in {"beam", "shockwave"} or kind == "burst" and action.get("radial")):
+                duration = min(duration, 0.18)  # the climax effect can finish during the next held line
             if kind in {"rain", "leaves"} and not action.get("key"):
                 duration = 0.0  # ambient particles can continue up to the cut
         elif verb == "throw":
@@ -390,7 +396,7 @@ def render_episode(source, work, output, args):
     fps = episode.get("fps", 24)
     max_gap = narration_max_gap()
     total_narration = silence_removed = 0.0
-    for scene, item in zip(scenes, narrated):
+    for index, (scene, item) in enumerate(zip(scenes, narrated)):
         if item is None:
             continue
         voice, words = item
@@ -412,7 +418,11 @@ def render_episode(source, work, output, args):
                 travel_shift = max(0.0, scene["key"]["t"] - original_key_time)
                 print(f"Timed {scene['id']}'s {scene['key'].get('pattern')} to \"{scene['key']['word']}\" "
                       f"at {scene['key']['t']:.2f}s", flush=True)
-        fit_duration(scene, spoken, audio_length=audio_length, fps=fps, max_gap=max_gap, travel_shift=travel_shift)
+        next_scene = scenes[index + 1] if index + 1 < len(scenes) else {}
+        held_next = bool(scene.get("sequence") and next_scene.get("transition_in") == "continue"
+                         and next_scene.get("sequence", {}).get("id") == scene["sequence"]["id"])
+        fit_duration(scene, spoken, audio_length=audio_length, fps=fps, max_gap=max_gap,
+                     travel_shift=travel_shift, held_next=held_next)
         if scene.get("card", {}).get("calm"):
             scene["duration"] = max(scene["duration"], packaging.END_LENGTH)
         if words:

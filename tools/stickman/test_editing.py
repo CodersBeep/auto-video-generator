@@ -22,6 +22,14 @@ def peopleless(s, key):
 
 
 class CuttingTests(unittest.TestCase):
+    def test_held_sequence_inserts_a_named_object_that_is_the_subject(self):
+        shot = scene(6, [{"t": 0, "shot": "wide"}], props=[
+            {"id": "rice-bowl", "kind": "bowl", "at": "center", "scale": 1.4},
+        ], narration="The bowl of rice stood untouched at the center of the feast.")
+        self.assertTrue(editing.sequence_shot(shot, allow_cutaway=True))
+        self.assertEqual(shot["camera"][0]["shot"], "establishing")
+        self.assertEqual((shot["camera"][1]["shot"], shot["camera"][1]["on"]), ("insert", "rice-bowl"))
+
     def test_shots_change_by_cuts_and_never_flicker(self):
         s = editing.cut(scene(8.0, [{"t": 0, "shot": "wide"}, {"t": 3.0, "shot": "medium", "on": "kubera"}]))
         self.assertTrue(all(k.get("ease") == "cut" for k in s["camera"][1:]), "shots change by cuts, not drifts")
