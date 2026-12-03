@@ -1,5 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {check} from "../src/spec/check";
+import {captionNameWords, captionWordColour} from "../src/engine/Captions";
 import {Episode, Scene} from "../src/spec/schema";
 import {carryAtEnd, evaluate, faceOf} from "../src/engine/timeline";
 import {titleOpacity} from "../src/engine/CharacterTitles";
@@ -715,4 +717,21 @@ test("a carried walker stays on their side when a later cue targets the far side
   const crossing = Scene.parse({...next, allow_crossing: true});
   const [a, b] = evaluate(crossing, 620, 5, {carry}).actors;
   assert.ok(a.x > b.x);
+});
+
+test("the checker accepts a silent chapter card between dissolving pictures", () => {
+  const result = check({format: "story", scenes: [
+    {id: "opening", duration: 6},
+    {id: "chapter-1", duration: 2.5, transition_in: "dissolve", card: {title: "1. The Theft", chapter: true}},
+    {id: "story", duration: 6, transition_in: "dissolve"},
+  ]});
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.episode?.scenes[1].card, {title: "1. The Theft", chapter: true});
+});
+
+test("chapter captions colour complete character names gold, including possessives", () => {
+  const words = ["King", "Midas,", "heard", "Thor’s", "warning", "in", "a", "thorny", "grove."];
+  const names = captionNameWords(words, ["King Midas", "Thor"]);
+  assert.deepEqual(words.map((_, i) => captionWordColour(names.has(i))),
+    ["#ffd166", "#ffd166", "white", "#ffd166", "white", "white", "white", "white", "white"]);
 });

@@ -23,6 +23,7 @@ ANIMATOR = Path(os.environ.get("ANIMATOR_DIR", Path(__file__).resolve().parents[
 TAIL = 0.45  # seconds of picture after the last word of each scene
 MAX_GAP = 0.6
 VOICE, RATE = "en-US-AvaMultilingualNeural", "-4%"
+CHAPTER_RATE = "-8%"
 SPEAK = Path(__file__).resolve().parent / "speak.py"
 # Implicit animation times from the animator's timeline.ts and grapple.ts.
 ACTION_DURATION = {
@@ -56,11 +57,11 @@ def tts_python(binary):
     return parts[1] if Path(parts[0]).name == "env" and len(parts) > 1 else parts[0]
 
 
-def speak(binary, text, voice):
+def speak(binary, text, voice, rate=RATE):
     """Narrate with word timings: [[start, end, word]], or None when the edge-tts library cannot be run."""
     timings = voice.with_suffix(".words.json")
     try:
-        subprocess.run([tts_python(binary), str(SPEAK), VOICE, RATE, text, str(voice), str(timings)], check=True,
+        subprocess.run([tts_python(binary), str(SPEAK), VOICE, rate, text, str(voice), str(timings)], check=True,
                        capture_output=True, timeout=180)
         words = json.loads(timings.read_text(encoding="utf-8"))
     except (OSError, subprocess.SubprocessError, ValueError) as error:
@@ -373,14 +374,16 @@ def render_episode(source, work, output, args):
         raise ValueError("The animator cannot draw this episode:\n  " + "\n  ".join(found))
     scenes = episode["scenes"]
 
+    chaptered = any(scene.get("card", {}).get("chapter") for scene in scenes)
+
     def narrate(text, voice):
         text = text.strip()
         if not text:
             return None
-        words = speak(args.edge_tts, text, voice)
+        words = speak(args.edge_tts, text, voice, CHAPTER_RATE) if chaptered else speak(args.edge_tts, text, voice)
         if words is None:
             subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
-            subprocess.run([args.edge_tts, "--voice", VOICE, f"--rate={RATE}",
+            subprocess.run([args.edge_tts, "--voice", VOICE, f"--rate={CHAPTER_RATE if chaptered else RATE}",
                             "--text", text, "--write-media", str(voice), *subtitles], check=True)
         elif args.subtitles:
             sentence_subtitles(words, text, voice.with_suffix(".srt"))
@@ -491,7 +494,8 @@ def render_episode(source, work, output, args):
         segment = work / f"audio-{index}.wav"
         # Music in the scene's mood, played on the episode clock so it flows across cuts, with the place's ambience.
         # A new mood starts its piece from the top; so does the end card, landing on the piece's opening chord.
-        if index and (music_moods[index] != music_moods[index - 1] or scene.get("card")):
+        card = scene.get("card", {})
+        if index and (music_moods[index] != music_moods[index - 1] or (card and not card.get("chapter"))):
             piece_start = start / fps
         bed, music_mood = sound.bed(args.ffmpeg, work, index, len(scenes), start / fps, length, scene,
                                     music_moods[index], start / fps - piece_start)

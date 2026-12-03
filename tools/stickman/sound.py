@@ -242,6 +242,9 @@ def moods(scenes):
     out = list(raw)
     for i in range(1, len(raw)):
         scene = scenes[i]
+        if scene.get("card", {}).get("chapter"):
+            out[i] = out[i - 1]
+            continue
         fixed = scene.get("id") == "hook" or scene.get("card") or scene.get("key", {}).get("pattern") in (
             "strike", "fight", "triumph")
         if not fixed and raw[i] != out[i - 1] and i + 1 < len(raw) and raw[i + 1] != raw[i]:

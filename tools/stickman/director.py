@@ -1028,7 +1028,7 @@ def anchor_hook(plan, rows, cast):
     return plan
 
 
-def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, require_presence=False):
+def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, require_presence=False, chapter_starts=()):
     """Where each line happens and what the viewer sees: {scene id: {"setting", "time", "picture"}}.
 
     One call for the whole script, so sequences follow the story and each
@@ -1137,6 +1137,14 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
     if not lines:
         return {}
     request = {"topic": topic, "lines": lines}
+    if chapter_starts:
+        request["chapter_starts"] = [rows[index][0] for index in chapter_starts if index < len(rows)]
+        system = system.replace("15–25 seconds per sequence, about 8–12 sequences in three minutes",
+                                "10–12 seconds per sequence, usually two narration lines")
+        system += (
+            "\nKeep longer action sequences intact where needed. Start a new sequence at each chapter_starts line. "
+            "Use compact picture descriptions and omit optional fields when they add no information."
+        )
     opening = lines[0]
     subject = hook_subject(opening["narration"], cast) if require_presence else None
     if subject:
@@ -2565,7 +2573,10 @@ def apply_rules(scenes, rows=None, cast=None):
                 held = {actor["holding"] for actor in scene["actors"]
                         if actor["id"] in offstage and actor.get("holding")}
                 story.remove_objects(scene, offstage | held)
-            cutaway_used = editing.sequence_shot(scene, allow_cutaway=not cutaway_used and sequence["id"] not in processions) or cutaway_used
+            chaptered = rows.get(scene["id"], (None, None, None, {}))[3].get("chaptered")
+            cutaway_used = editing.sequence_shot(
+                scene, allow_cutaway=not chaptered and not cutaway_used and sequence["id"] not in processions
+            ) or cutaway_used
         if root:
             locations[root] = scene["setting"]
         actors = {a["id"]: a for a in scene["actors"]}
@@ -2897,7 +2908,8 @@ def ensemble_rows(rows, cast):
 
 
 
-def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, settings=None, vision_log=None):
+def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, settings=None, vision_log=None,
+           *, chapter_starts=()):
     """The staged episode for a script, ready for remotion_render.render_episode.
 
     When a vision model is configured (see vision.py), staged scenes are also reviewed from rendered stills and
@@ -2910,7 +2922,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     rows = plan_lines(beats, pack)
     is_story = getattr(pack, "format", None) == "story"
     if is_story:
-        rows = [(sid, line, duration, {**hint, "story": True}, graphic)
+        rows = [(sid, line, duration, {**hint, "story": True, **({"chaptered": True} if chapter_starts else {})}, graphic)
                 for sid, line, duration, hint, graphic in rows]
     if saved.get("cast"):
         era, cast = saved["era"], copy.deepcopy(saved["cast"])
@@ -2926,7 +2938,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     if USE_PATTERNS or is_story:
         world = (copy.deepcopy(saved["world"]) if "world" in saved
                  else plan_world(settings, topic, rows, cast, era, catalog, story_format=is_story,
-                                 require_presence=is_story))
+                                 require_presence=is_story, **({"chapter_starts": chapter_starts}
+                                                              if chapter_starts else {})))
         if is_story:
             if "world" in saved or not all(world.get(row[0], {}).get("sequence") for row in rows if not row[4]):
                 places = {name for name, spec in catalog["settings"].items()
@@ -2937,6 +2950,20 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         if world:
             print(f"Planned {len(world)} pictures across {len({w.get('setting') for w in world.values()})} places",
                   flush=True)
+        # A card interrupts a held picture. Split a sequence the planner carried across that boundary.
+        for index in chapter_starts:
+            if not 0 < index < len(rows):
+                continue
+            before = world.get(rows[index - 1][0], {}).get("sequence", {}).get("id")
+            group = world.get(rows[index][0], {}).get("sequence", {}).get("id")
+            if not group or group != before:
+                continue
+            replacement = f"{group}-chapter-{index}"
+            for sid, *_ in rows[index:]:
+                sequence = world.get(sid, {}).get("sequence", {})
+                if sequence.get("id") != group:
+                    break
+                world[sid]["sequence"] = {**sequence, "id": replacement}
         # The plan wins: it picks from the whole library with the story in view, while the script's setting is a
         # coarse tag ("ancient" for every myth, which maps to the Greek courtyard). The tag stays as a fallback.
         rows = [(sid, text, duration, {**hint, **world.get(sid, {}), "planned": sid in world}, graphic)
@@ -3034,6 +3061,11 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": drawn, "scenes": apply_rules(scenes, by_id, cast)}
     if is_story:
         episode["format"] = "story"
+    if chapter_starts:
+        episode["caption_names"] = list(dict.fromkeys(
+            look.get("name") or cid.replace("-", " ")
+            for cid, look in cast.items() if look.get("name") or cid in gods.ENSEMBLE_FIGURES
+        ))
     rows_by_id = {row[0]: row for row in rows}
 
     locked = {sid for sid, entry in world.items()

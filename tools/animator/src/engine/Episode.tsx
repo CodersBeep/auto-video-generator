@@ -80,6 +80,11 @@ function Shot({episode, scene, context}: {
 }) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
+  if (scene.card?.chapter) return (
+    <AbsoluteFill style={{background: "radial-gradient(ellipse at center, #262a38, #10131b 78%)"}}>
+      <Headline title={scene.card.title} opening elapsed={0} remaining={scene.duration} fadeOut={0} />
+    </AbsoluteFill>
+  );
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
     subscribeAt={scene.card.subscribe_at} />;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
@@ -126,7 +131,9 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
   for (let i = episode.scenes.length - 1; i >= 0; i--) {
     sequenceEnds[i] = sequenceStarts[i + 1] === sequenceStarts[i] ? sequenceEnds[i + 1] : i;
   }
-  const frames = (kind: string) => Math.round(LENGTH[kind] * fps);
+  const chaptered = episode.scenes.some(scene => scene.card?.chapter);
+  const names = chaptered ? (episode.caption_names ?? []) : undefined;
+  const frames = (kind: string) => Math.round((kind === "dissolve" && chaptered ? 0.85 : LENGTH[kind]) * fps);
   return (
     <AbsoluteFill style={{background: "#000"}}>
       {episode.scenes.map((scene, i) => {
@@ -169,7 +176,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
       })}
       {episode.scenes.map((scene, i) => (
         <Sequence key={`captions-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
-          {(!scene.card?.calm || scene.card.subscribe_at !== undefined) && <Captions scene={scene} />}
+          {(!scene.card?.calm || scene.card.subscribe_at !== undefined) && <Captions scene={scene} names={names} />}
         </Sequence>
       ))}
     </AbsoluteFill>

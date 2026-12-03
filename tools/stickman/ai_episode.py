@@ -441,16 +441,48 @@ STORY_CLICHES = (
 )
 STORY_CLICHE = re.compile(
     r"\b(?:" + "|".join(r"\s+".join(phrase.split()) for phrase in STORY_CLICHES) + r")\b", re.I)
-STORY_HOOK = ("Choose one hook that fits the story: challenge a specific assumption, begin with Imagine and "
-              "a striking power or situation, ask a direct question with a precise detail, or state the "
-              "central dilemma in one line. Start with the hook itself.")
+HOOK_TYPES = ("curious_fact", "assumption", "imagine", "direct_question", "dilemma")
+STORY_HOOK = ("Choose the best hook for the myth: curious_fact, assumption (challenge a specific assumption), "
+              "imagine (begin with Imagine and a striking situation), direct_question (ask about a precise "
+              "detail), or dilemma (state the central dilemma). Start with the hook itself. For curious_fact, "
+              "use a true, familiar fact or custom the myth genuinely explains or reframes. Ask a question "
+              "about it and promise the myth's connection across the first two beats. If uncertain, choose "
+              "another hook. Never present a mythical explanation as a real-world cause.")
+LONG_FORM_WORDS_PER_MINUTE = 150
+LONG_FORM_WORDS_PER_BEAT = 16.5
+
+
+def long_form_target(minutes):
+    return round(minutes * LONG_FORM_WORDS_PER_MINUTE / LONG_FORM_WORDS_PER_BEAT)
+
+
+def chapter_plan_problem(result, target):
+    chapters = result.get("chapters")
+    if not isinstance(chapters, list) or not 4 <= len(chapters) <= 6:
+        return "Supply four to six named chapters."
+    for chapter in chapters:
+        if (not isinstance(chapter, dict) or not isinstance(chapter.get("name"), str)
+                or not 1 <= len(chapter["name"].strip()) <= 60 or not chapter["name"].isprintable()
+                or type(chapter.get("beats")) is not int or chapter["beats"] < 3):
+            return "Each chapter needs a short name and at least three beats."
+    if len({chapter["name"].strip().casefold() for chapter in chapters}) != len(chapters):
+        return "Each chapter needs a distinct name."
+    if sum(chapter["beats"] for chapter in chapters) != len(result["outline"]):
+        return "Chapter beat counts must add up to the number of outline entries."
+    if len(result["outline"]) != target:
+        return f"Use exactly {target} beats. If the myth is short, use source-backed context and interpretation."
+    if result.get("hook_type") not in HOOK_TYPES:
+        return "Choose one of the listed hook types in hook_type."
+    return None
+
+
 STORY_SOURCE = ("When the myth has a canonical text, name the text naturally in an early narration line "
                 "and tie it to what happens in that version. Use the established version requested by the topic. "
                 "Do not invent a source or claim a detail the named text does not support.")
 
 
-def check_story_voice(beats):
-    if beats and GENERIC_STORY_OPENER.search(beats[0][1]):
+def check_story_voice(beats, *, opening=True):
+    if opening and beats and GENERIC_STORY_OPENER.search(beats[0][1]):
         raise ReviewRejected("Rewrite line 1 to replace the generic opener. " + STORY_HOOK, [1], "voice")
     flagged = []
     matches = []
@@ -483,8 +515,8 @@ def compound_story_line(line):
     return False
 
 
-def check_story_events(beats, finished, pack, abridged=False):
-    check_story_voice(beats)
+def check_story_events(beats, finished, pack, abridged=False, *, opening=True):
+    check_story_voice(beats, opening=opening)
     compound = [number for number, (_, line) in enumerate(beats, 1) if compound_story_line(line)]
     if compound and not abridged:
         raise ReviewRejected(
@@ -549,7 +581,7 @@ def outline_problem(result, target, minimum):
     return None
 
 
-def story_outline(settings, topic, title, target, metadata=None):
+def story_outline(settings, topic, title, target, metadata=None, *, minutes=None):
     minimum = story_floor(target)
     system = (
         "Plan a canonical story outline before any narration is written. Follow the version named by the topic "
@@ -572,8 +604,17 @@ def story_outline(settings, topic, title, target, metadata=None):
         f"{STORY_HOOK} {STORY_SOURCE} "
         'Return only JSON: {"outline": ["establishing hook", "one event per entry", "viewer question?"], '
         '"exhausted": "", "brief": false, "natural_length": 0, "abridged": false, '
-        '"moral": "short aphorism grounded in the central choice"}.'
+        '"moral": "short aphorism grounded in the central choice", "hook_type": "one of the listed types"}.'
     )
+    if minutes is not None:
+        system += (
+            f" Plan exactly {target} lines for a {minutes:g}-minute explainer at roughly 150 words per minute. "
+            "Add chapters to the JSON as an ordered array of objects with name and beats (integer line count). "
+            "Use four to six distinct, short chapter names without numbers. Chapter one includes two opening "
+            "hook beats before its title card. Give the first two chapters together about one quarter of the "
+            "lines if the story permits. Keep each chapter a continuous part of the same telling. Use source-backed "
+            "cultural context and interpretation for short myths. Resolve the opening question or promise in the telling."
+        )
     request = json.dumps({"topic": topic, "title": title, "target": target, "full_story_minimum": minimum})
     crowded = None
     plan = None
@@ -581,6 +622,8 @@ def story_outline(settings, topic, title, target, metadata=None):
         result = complete(settings, [{"role": "system", "content": system}, {"role": "user", "content": request}],
                           4096, response_format={"type": "json_object"})
         problem = outline_problem(result, target, minimum)
+        if minutes is not None and (not problem or problem.startswith(CROWDED)):
+            problem = chapter_plan_problem(result, target) or problem
         if not problem:
             plan = result
             break
@@ -594,7 +637,10 @@ def story_outline(settings, topic, title, target, metadata=None):
         raise ValueError("Could not plan a complete story at the requested shot depth")
     if metadata is not None:
         metadata.update(abridged=is_abridged(plan, target), natural_length=plan.get("natural_length"),
-                        moral=plan.get("moral"))
+                        moral=plan.get("moral"), hook_type=plan.get("hook_type"))
+        if minutes is not None:
+            metadata["chapters"] = [{"name": chapter["name"].strip(), "beats": chapter["beats"]}
+                                    for chapter in plan["chapters"]]
     return plan["outline"]
 
 
@@ -606,7 +652,7 @@ CANON_ISSUES = {"canon", "retired_character"}
 STYLE_ISSUES = {"style", "compound"}
 
 
-def story_findings(result, rulings, size, abridged):
+def story_findings(result, rulings, size, abridged, *, check_hook=False):
     """Apply previous fact rulings and keep independent findings separate."""
     accepted = {canon_key(fact) for fact in rulings}
     findings = result.get("findings")
@@ -622,7 +668,7 @@ def story_findings(result, rulings, size, abridged):
     return [entry for entry in findings if not (
         (abridged and entry["issue"] in STYLE_ISSUES)
         or (entry["issue"] in CANON_ISSUES and isinstance(entry.get("fact"), str)
-            and canon_key(entry["fact"]) in accepted)
+            and not (check_hook and entry["beat"] <= 2) and canon_key(entry["fact"]) in accepted)
     )]
 
 
@@ -631,7 +677,8 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
     request = {"topic": topic, "narration": [line for _, line in beats]}
     if pack and pack.format == "story":
         abridged = bool(plan and plan.get("abridged"))
-        check_story_events(beats, finished, pack, abridged)
+        chapter = plan.get("chapter") if plan else None
+        check_story_events(beats, finished, pack, abridged, opening=chapter in (None, 1))
         if plan is not None:
             request["story_plan"] = plan
         prompt += (" Check names, identities and events already narrated even in unfinished batches. "
@@ -655,7 +702,19 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
                    "as accepted. Return findings as one object per objection with beat, issue, reason and, for canon, "
                    "fact (reuse the exact earlier wording if addressing a fact already in canon_rulings). "
                    "Use issue undrawable for lines without a drawable main image. "
-                   "An absent or weak moral on a drawable outcome beat is a style note.")
+                   "An absent or weak moral on a drawable outcome beat is a style note. "
+                   "Check real-world claims and assumptions implied by questions, especially in a curious-fact hook. "
+                   "A curious-fact question and its promise may run across two opening lines. "
+                   "Flag an invented, false, unsupported or unrelated fact or custom as canon, with the offending "
+                   "beat and claim. Check the myth's connection separately from the truth of the real-world fact.")
+        if chapter:
+            prompt += (
+                " Review only the current chapter. Number findings from the first line of this chapter. "
+                "Earlier narration in story_plan.context is for continuity only. Check the hook and source "
+                "attribution only in chapter one. Require a continuous handoff between chapters. "
+                "In chapter one, check that the selected hook is delivered in the opening two lines. "
+                "In the final chapter, check that the opening question or promise was answered in the story."
+            )
     if not finished:
         prompt += " This is an unfinished episode. Defer the ending check until the last batch."
     result = complete(settings, [{"role":"system","content":prompt},
@@ -663,7 +722,8 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
                       1024, response_format={"type":"json_object"})
     if plan is not None and isinstance(result, dict):
         rulings = plan["canon_rulings"]
-        findings = story_findings(result, rulings, len(beats), abridged)
+        check_hook = chapter in (None, 1) and plan.get("hook_type") == "curious_fact"
+        findings = story_findings(result, rulings, len(beats), abridged, check_hook=check_hook)
         if findings:
             actionable = [entry for entry in findings if entry["issue"] not in STYLE_ISSUES] or findings
             issues = {entry["issue"] for entry in actionable}
@@ -726,7 +786,8 @@ def repair_beats(settings, topic, beats, rejection, pack, finished, plan=None):
             rules.append("Show the canonical outcome and end that beat with a brief moral aphorism over the same image.")
         if finished and len(beats) in flagged:
             rules.append("The final beat is solely a question addressed to the viewer about the story's choice.")
-        if 1 in flagged:
+        hook_beats = {1, 2} if plan and plan.get("hook_type") == "curious_fact" else {1}
+        if hook_beats.intersection(flagged) and (not plan or plan.get("chapter", 1) == 1):
             rules.append(STORY_HOOK + " Open with a spoken hook over a clean establishing image of the hero and any companion. "
                          "The opening image has no fall, fight or death.")
     if missing_beat(rejection.issue, rejection.reason):
@@ -967,10 +1028,15 @@ def choose_format(settings, topic, title, pack):
     return choice if choice in formats else default
 
 
-def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, title=None, video_format=None):
+def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, title=None, video_format=None,
+                     *, minutes=None, chapters=None):
     pack = pack or packs.detect([topic])
     if pack.kind not in packs.PLANNABLE:
         raise ValueError(f"The {pack.id} pack cannot be planned automatically")
+    if minutes is not None:
+        if "story" not in pack.formats:
+            raise ValueError(f"The {pack.id} pack does not support long-form stories")
+        video_format = "story"
     general = pack.kind == "cast"
     saved = saved or {}
     beats = [tuple(beat) for beat in saved.get("beats", [])]
@@ -1025,13 +1091,19 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
         return beats
     settings = provider_settings()
     if is_story and not isinstance(outline, list) and len(beats) < shot_count:
-        outline = story_outline(settings, topic, title, shot_count, metadata=plan)
+        if minutes is None:
+            outline = story_outline(settings, topic, title, shot_count, metadata=plan)
+        else:
+            outline = story_outline(settings, topic, title, shot_count, metadata=plan, minutes=minutes)
         if checkpoint:
             checkpoint({"outline": outline, "beats": beats})
     if is_story:
         plan["outline"] = outline
     planned_count = len(outline) if is_story and isinstance(outline, list) else shot_count
-    if len(beats) >= planned_count:
+    named_chapters = plan.get("chapters", []) if minutes is not None else []
+    if minutes is not None and (not named_chapters or (chapters and chapters > len(named_chapters))):
+        raise ValueError(f"The outline has {len(named_chapters)} chapters. Choose a chapter limit within that range.")
+    if len(beats) >= planned_count and not named_chapters:
         beats = beats[:planned_count]
         original = beats
         if general:
@@ -1051,7 +1123,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
         if checkpoint and (is_story or beats != original):
             checkpoint({"outline": outline, "beats": beats})
         return beats
-    purposes = tuple(pack.planner["chapters"])
+    purposes = tuple(chapter["name"] for chapter in named_chapters) or tuple(pack.planner["chapters"])
     quotient, extra = divmod(planned_count, len(purposes))
     catalog = pack.shot_catalog()
     strict_groq = urlsplit(settings[0]).hostname == "api.groq.com" and settings[2] in (
@@ -1069,6 +1141,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
         if is_story and plan.get("closed"):
             return
         previous = "\n".join(f"{shot} | {line}" for shot, line in (beats[-context_beats:] if context_beats else beats))
+        if named_chapters:
+            previous = "\n".join(line for _, line in beats[-8:])
         prior_shot = beats[-1][0].partition("~")[0] if beats else None
         opening = "Open on movement with a spoken hook in the first three seconds.\n" if not beats else ""
         if pack.format == "story":
@@ -1095,6 +1169,13 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 + " End the canonical outcome beat with one short, memorable moral aphorism over its image."
                 " When the last entry is the viewer question, speak it verbatim, with no new action."
             )
+            if named_chapters:
+                beat_instruction += (
+                    " Average 16–17 spoken words per beat across this chapter. Let punctuation create natural "
+                    "pauses. Pick up the previous chapter's action directly. No recap or standalone introduction."
+                )
+            if not beats and plan.get("hook_type") in HOOK_TYPES:
+                beat_instruction += f" Deliver the selected {plan['hook_type']} hook. {STORY_HOOK}"
         else:
             beat_instruction = (
                 "aim for 10–15 spoken words each, 3–19 per beat; "
@@ -1146,7 +1227,22 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         check_copy([line for _, line in candidate], hook=pack.hook_question,
                                    ending=pack.answer_ending and finished, pack=pack)
                     try:
-                        candidate = reviewed(settings, topic, candidate, finished, pack, rewrite_ok=attempt < 2, plan=plan)
+                        if named_chapters:
+                            start = len(beats) - written
+                            if written + count == chapter_count:
+                                context = candidate[:start] if finished else (
+                                    candidate[:2] + candidate[max(2, start - 4):start] if start else []
+                                )
+                                chapter_review = {
+                                    "chapter": index + 1, "name": purpose, "abridged": plan["abridged"],
+                                    "canon_rulings": plan["canon_rulings"], "outline": outline[start:start + chapter_count],
+                                    "hook_type": plan["hook_type"],
+                                    "context": [line for _, line in context],
+                                }
+                                candidate = candidate[:start] + reviewed(
+                                    settings, topic, candidate[start:], finished, pack, plan=chapter_review)
+                        else:
+                            candidate = reviewed(settings, topic, candidate, finished, pack, rewrite_ok=attempt < 2, plan=plan)
                     except ValueError as error:
                         if is_story and isinstance(error, ReviewRejected) and error.hard:
                             hard_rejection = error
@@ -1220,6 +1316,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         generate_batch(index, purpose, first, chapter_count, written)
                         generate_batch(index, purpose, count - first, chapter_count, written + first)
                         return
+                    if named_chapters and (hard_rejection or isinstance(error, ReviewRejected)):
+                        raise (hard_rejection or error)
                     if is_story and (hard_rejection or isinstance(error, ReviewRejected)):
                         rejection = hard_rejection or error
                         if not getattr(rejection, "draft", None):
@@ -1244,13 +1342,13 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 time.sleep(2 ** attempt)
 
     single = pack.planner.get("single_batch_purpose")
-    if single and (is_story or planned_count <= MAX_SHOTS_PER_REQUEST):
+    if not named_chapters and single and (is_story or planned_count <= MAX_SHOTS_PER_REQUEST):
         purposes = (single,)
         quotient, extra = planned_count, 0
     batch_limit = 6 if strict_groq and (is_story or len(purposes) > 1) else MAX_SHOTS_PER_REQUEST
     chapter_start = 0
-    for index, purpose in enumerate(purposes):
-        count = quotient + (index < extra)
+    for index, purpose in enumerate(purposes[:chapters] if named_chapters else purposes):
+        count = named_chapters[index]["beats"] if named_chapters else quotient + (index < extra)
         written = min(count, max(0, len(beats) - chapter_start))
         if written < count:
             while written < count:

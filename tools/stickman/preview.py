@@ -3,6 +3,7 @@
 import argparse
 import html
 import json
+import math
 from difflib import SequenceMatcher
 import re
 import os
@@ -11,7 +12,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 import packs
-from ai_episode import discover_topic, generate_episode
+from ai_episode import discover_topic, generate_episode, long_form_target
 
 
 
@@ -120,7 +121,10 @@ def main():
                         help="stage and render a ready-made script: 'shot | narration' lines (shot names are hints)")
     inputs.add_argument("--episode", type=Path, help="render a staged episode.json (tools/animator)")
     parser.add_argument("--api-url", help="running main app API base for --auto-topic")
-    parser.add_argument("--shots", type=int, default=24, help="AI shot target, 8–120 (24 is about 2.5 minutes)")
+    length = parser.add_mutually_exclusive_group()
+    length.add_argument("--shots", type=int, default=24, help="AI shot target, 8–120 (24 is about 2.5 minutes)")
+    length.add_argument("--minutes", type=float, help="target narration length for a chaptered myth")
+    parser.add_argument("--chapters", type=int, help="write and render just the first N chapters with --minutes")
     parser.add_argument("--plan-only", action="store_true", help="stop after staging, without voice or render")
     parser.add_argument("--title", help="video title for --topic; the planner picks a format that delivers on it")
     parser.add_argument("--format", dest="video_format",
@@ -132,6 +136,15 @@ def main():
         parser.error("--plan-only stages a script; an --episode is already staged")
     if (args.pack or args.video_format or args.title) and not (args.topic or args.auto_topic):
         parser.error("--pack, --format and --title require --topic or --auto-topic")
+    if args.chapters is not None and (args.minutes is None or not 1 <= args.chapters <= 6):
+        parser.error("--chapters requires --minutes and a limit between 1 and 6")
+    if args.minutes is not None:
+        if not (args.topic or args.auto_topic) or args.video_format not in (None, "story"):
+            parser.error("--minutes requires --topic or --auto-topic and uses the story format")
+        if not math.isfinite(args.minutes) or not 2 <= args.minutes <= 13.2:
+            parser.error("--minutes must be between 2 and 13.2")
+        args.shots = long_form_target(args.minutes)
+        args.video_format = "story"
     if not 8 <= args.shots <= 120:
         parser.error("--shots must be between 8 and 120")
     if os.environ.get("ILLUSTRATED_ENGINE", "remotion") != "remotion":
@@ -144,22 +157,27 @@ def main():
     RUN_OUTPUT = output
     from remotion_render import render_episode
 
-    def stage_and_render(topic, beats, pack, staged, **direct_options):
+    def stage_and_render(topic, beats, pack, staged, *, chapters=None, preview=False, **direct_options):
         """Stage a script with the director, save it, then voice and render it unless --plan-only."""
         from director import direct
         vision_log = []
         is_story = pack.format == "story"
-        scene_beats = beats[:-1] if is_story else beats
-        if is_story and not beats[-1][1].endswith("?"):
+        scene_beats = beats[:-1] if is_story and not preview else beats
+        if is_story and not preview and not beats[-1][1].endswith("?"):
             raise ValueError("The final story beat must be a question addressed to the viewer")
         saved_director = direct_options.get("saved") or {}
         if is_story and len(saved_director.get("scenes", [])) > len(scene_beats):
             direct_options.pop("saved")
+        if chapters:
+            from packaging import chapter_starts
+
+            direct_options["chapter_starts"] = tuple(chapter_starts(chapters))
         episode = direct(topic, scene_beats, pack, vision_log=vision_log, **direct_options)
         if is_story:
             from packaging import package_story
 
-            package_story(episode, direct_options.get("title") or topic, beats[-1][1])
+            package_story(episode, direct_options.get("title") or topic, None if preview else beats[-1][1],
+                          chapters=chapters)
         staged.write_text(json.dumps(episode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"Saved the staged episode to {staged}", flush=True)
         save_vision_log(vision_log, staged.with_name(staged.name.replace(".episode.json", ".vision.json")))
@@ -197,6 +215,8 @@ def main():
         storage = Path(__file__).resolve().parents[2] / "storage"
         history = storage / "cache" / "illustrated-topic-history.json"
         options = {"general": args.auto_topic, "topic": args.topic, "shots": args.shots}
+        if args.minutes is not None:
+            options.update(minutes=args.minutes, chapters=args.chapters)
         if args.pack:
             options["pack"] = args.pack
         if args.video_format:
@@ -244,15 +264,19 @@ def main():
         if args.video_format and args.video_format not in pack.formats:
             raise ValueError(f"The {pack.id} pack has no {args.video_format!r} format. "
                              f"Available: {', '.join(pack.formats) or 'none'}")
+        length_options = {"minutes": args.minutes, "chapters": args.chapters} if args.minutes is not None else {}
         beats = generate_episode(topic, args.shots, pack=pack, saved=saved, checkpoint=persist,
-                                 title=args.title, video_format=args.video_format)
+                                 title=args.title, video_format=args.video_format, **length_options)
         if latest.get("format"):
             pack = pack.with_format(latest["format"])
         plan = output.with_suffix(".shots")
         plan.write_text("".join(f"{shot} | {line}\n" for shot, line in beats), encoding="utf-8")
         print(f"Saved {len(beats)} shots to {plan}", flush=True)
         planned = dict(latest)
+        chapters = planned.get("story_plan", {}).get("chapters", []) if args.minutes is not None else []
         stage_and_render(topic, beats, pack, plan.with_suffix(".episode.json"), title=args.title,
+                         chapters=chapters[:args.chapters],
+                         preview=args.chapters is not None and args.chapters < len(chapters),
                          saved=planned.get("director"),
                          checkpoint=lambda director_state: persist({**planned, "director": director_state}))
     except ValueError as error:

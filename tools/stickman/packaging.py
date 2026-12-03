@@ -14,6 +14,8 @@ HOOK_LENGTH = 2.6   # seconds: long enough to read the image, short enough to le
 HOOK_LEAD = 1.4     # the hook starts this long before the key moment, so the blow lands inside it
 HOOK_PUSH = 1.25    # the hook pushes in to this zoom over its length
 END_LENGTH = 3.2
+CHAPTER_LENGTH = 2.5
+HOOK_BEATS = 2
 CTA_PAUSE = 0.7
 CTA_HOLD = 0.9
 STORY_CTAS = (
@@ -77,7 +79,17 @@ def package(scenes, title=None):
     return added
 
 
-def package_story(episode, title, question):
+def chapter_starts(chapters):
+    """Map each card's insertion point to its numbered title. The spoken hook leads chapter one."""
+    offset = 0
+    starts = {}
+    for number, chapter in enumerate(chapters, 1):
+        starts[HOOK_BEATS if number == 1 else offset] = f'{number}. {chapter["name"]}'
+        offset += chapter["beats"]
+    return starts
+
+
+def package_story(episode, title, question, *, chapters=None):
     """Keep the opening scene under the title and voice the closing card as a normal scene."""
     episode["format"] = "story"
     episode["title"] = str(title or "").strip()
@@ -92,7 +104,23 @@ def package_story(episode, title, question):
     for actor in opening.get("actors", []):
         if actor.get("pose") == "lie":
             actor["pose"] = "stand"
-    episode["scenes"].append({
-        "id": "end", "narration": question, "duration": END_LENGTH, "transition_in": "cut",
-        "card": {"title": question, "calm": True},
-    })
+    if chapters:
+        starts = chapter_starts(chapters)
+        scenes = []
+        for index, scene in enumerate(episode["scenes"]):
+            if index in starts:
+                scenes.append({
+                    "id": f"chapter-{starts[index].partition('.')[0]}", "narration": "", "duration": CHAPTER_LENGTH,
+                    "transition_in": "dissolve", "card": {"title": starts[index], "chapter": True},
+                })
+                scene["transition_in"] = "dissolve"
+            elif scene["transition_in"] != "continue":
+                scene["transition_in"] = "dissolve"
+            scenes.append(scene)
+        episode["scenes"] = scenes
+    if question is not None:
+        episode["scenes"].append({
+            "id": "end", "narration": question, "duration": END_LENGTH,
+            "transition_in": "dissolve" if chapters else "cut",
+            "card": {"title": question, "calm": True},
+        })
