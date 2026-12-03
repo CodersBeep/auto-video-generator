@@ -250,5 +250,20 @@ class FormatPlanningTests(unittest.TestCase):
         self.assertNotIn("Format:", model.systems[0])
         self.assertEqual("explainer", saves[-1]["format"])
 
+class OutlineCheckTests(unittest.TestCase):
+    def outline(self, n):
+        return [f"Event number {i} happens on the mountain." for i in range(n - 1)] + ["Would you leave a friend behind?"]
+
+    def test_an_outline_between_the_minimum_and_the_target_passes_without_an_explanation(self):
+        import ai_episode
+        self.assertIsNone(ai_episode.outline_problem({"outline": self.outline(37), "exhausted": ""}, 40, 28))
+
+    def test_a_short_outline_is_told_exactly_what_to_fix(self):
+        import ai_episode
+        problem = ai_episode.outline_problem({"outline": self.outline(15)}, 40, 28)
+        self.assertIn("at least 28", problem)
+        self.assertIsNone(ai_episode.outline_problem({"outline": self.outline(15), "brief": True,
+                                                       "exhausted": "The fable has only fifteen events."}, 40, 28))
+
 if __name__ == "__main__":
     unittest.main()

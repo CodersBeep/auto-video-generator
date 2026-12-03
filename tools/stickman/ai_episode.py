@@ -456,6 +456,31 @@ def story_floor(target):
     return (7 * target + 9) // 10
 
 
+def outline_problem(result, target, minimum):
+    """What is wrong with a story outline, in words the writer can act on, or None when it is usable. An outline
+    between the full-story minimum and the target passes; a shorter one needs a brief tale and a reason."""
+    outline = result.get("outline") if isinstance(result, dict) else None
+    if not isinstance(outline, list) or not all(isinstance(entry, str) and entry.strip() for entry in outline):
+        return "'outline' must be a list of non-empty strings."
+    if not 3 <= len(outline) <= target:
+        return f"It has {len(outline)} entries; it must have between {minimum} and {target}."
+    if len(outline) < minimum and not (result.get("brief") is True and str(result.get("exhausted") or "").strip()):
+        return (f"It has only {len(outline)} entries; a full narrative needs at least {minimum}. Expand compressed "
+                "events into separate beats, or set 'brief' true and explain in 'exhausted' why the tale is shorter.")
+    bad = [entry for entry in outline if not entry.isprintable()]
+    if bad:
+        return f"Entries contain unprintable characters: {bad[0][:80]!r}."
+    compound = [entry for entry in outline if compound_story_line(entry)]
+    if compound:
+        return f"These entries hold several events; split each into one event per entry: {compound[:3]}."
+    if len({entry.strip().casefold() for entry in outline}) != len(outline):
+        return "Some entries repeat; every entry must be a different event."
+    last = outline[-1]
+    if not (3 <= len(last.split()) <= 20 and last.endswith("?") and "|" not in last):
+        return "The last entry must be a 3–20 word question to the viewer, ending with '?'."
+    return None
+
+
 def story_outline(settings, topic, title, target):
     minimum = story_floor(target)
     system = (
@@ -479,17 +504,10 @@ def story_outline(settings, topic, title, target):
     for _ in range(3):
         result = complete(settings, [{"role": "system", "content": system}, {"role": "user", "content": request}],
                           4096, response_format={"type": "json_object"})
-        outline = result.get("outline") if isinstance(result, dict) else None
-        exhausted = result.get("exhausted") if isinstance(result, dict) else None
-        if (isinstance(outline, list) and 3 <= len(outline) <= target
-                and (len(outline) == target or isinstance(exhausted, str) and exhausted.strip())
-                and (len(outline) >= minimum or result.get("brief") is True)
-                and all(isinstance(entry, str) and entry.isprintable() and entry.strip()
-                        and not compound_story_line(entry) for entry in outline)
-                and len({entry.strip().casefold() for entry in outline}) == len(outline)
-                and 3 <= len(outline[-1].split()) <= 20 and outline[-1].endswith("?") and "|" not in outline[-1]):
-            return outline
-        request += "\nExpand compressed events into separate beats and aim for the target. End with a 3–20 word viewer question."
+        problem = outline_problem(result, target, minimum)
+        if not problem:
+            return result["outline"]
+        request += f"\nYour last outline was rejected: {problem} Fix that and return the whole outline again."
     raise ValueError("Could not plan a complete story at the requested shot depth")
 
 
