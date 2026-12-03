@@ -1,0 +1,22 @@
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import narration
+
+
+class NarrationTests(unittest.TestCase):
+    def test_sentence_and_reveal_pauses_have_distinct_delivery(self):
+        self.assertEqual(
+            [("The door opened.", 0, False), ("Inside stood", .55, False), ("Thor himself.", .9, True)],
+            narration.phrases("The door opened. Inside stood Thor himself.", "Thor"))
+        self.assertEqual([("Thor returns.", .9, True)], narration.phrases("Thor returns.", "Thor"))
+
+    def test_stitch_offsets_include_pause_and_cap_long_inserts(self):
+        clips = [(Path(f"{i}.mp3"), [[.2, .6, f"word{i}"]], pause)
+                 for i, pause in enumerate((0, .55, .9, 8))]
+        with patch.object(narration.subprocess, "run") as ffmpeg:
+            words = narration.assemble("ffmpeg", clips, Path("voice.mp3"))
+        starts = [round(start - previous[1], 3) for previous, (start, _, _) in zip(words, words[1:])]
+        self.assertEqual([.55, .9, 1.2], starts)
+        self.assertIn("concat=n=4:v=0:a=1", " ".join(ffmpeg.call_args.args[0]))

@@ -10,10 +10,72 @@ import sound
 
 class CueTests(unittest.TestCase):
     def test_a_strike_whooshes_then_lands(self):
-        scene = {"duration": 5, "timeline": [{"t": 1.0, "do": "strike", "who": "thor"}],
+        scene = {"duration": 5, "timeline": [{"t": 1.0, "do": "strike", "who": "hero"}],
                  "camera": [{"t": 0, "shot": "wide"}, {"t": 1.7, "shot": "close", "shake": 0.7}]}
         self.assertEqual([(1.504, "whoosh"), (1.696, "impact")], sound.cues(scene),
                          "the impact's camera shake is not a second rumble")
+
+    def test_action_layers_match_the_choreography(self):
+        cases = [
+            ({"do": "strike", "who": "thor", "duration": 1}, [(1.42, "whoosh"), (1.58, "impact"), (1.58, "thunder")]),
+            ({"do": "strike", "target": "sword", "duration": 1}, [(1.42, "whoosh"), (1.58, "clang"), (1.58, "impact")]),
+            ({"do": "effect", "kind": "shockwave"}, [(1, "boom"), (1, "whoosh")]),
+            ({"do": "effect", "kind": "burst"}, [(1, "boom"), (1, "shimmer")]),
+            ({"do": "effect", "kind": "beam"}, [(1, "shimmer"), (1, "whoosh")]),
+            ({"do": "change-form", "form": "falcon"}, [(1, "shimmer"), (1, "wingbeats")]),
+            ({"do": "transform"}, [(1, "shimmer")]),
+            ({"do": "shimmer"}, [(1, "shimmer")]),
+            ({"do": "costume"}, [(1, "whoosh")]),
+            ({"do": "pose", "pose": "fly"}, [(1, "wingbeats")]),
+            ({"do": "ride"}, [(1, "hooves"), (1, "wheels")]),
+            ({"do": "move", "who": "chariot", "duration": 3}, [(1, "wheels"), (3, "wheels")]),
+            ({"do": "move", "who": "goat"}, [(1, "hooves")]),
+            ({"do": "open", "who": "gatehouse.gate"}, [(1, "creak")]),
+            ({"do": "reveal"}, [(1, "chime"), (1, "swell")]),
+            ({"do": "give", "who": "a", "to": "b", "lap": True, "duration": 1}, [(1.4, "swell"), (2, "clink")]),
+            ({"do": "eat", "duration": .5}, [(1, "clink"), (1.25, "chew")]),
+            ({"do": "knock-back"}, [(1, "impact"), (1.7, "thud")]),
+            ({"do": "fall-down"}, [(1.495, "thud")]),
+        ]
+        for action, expected in cases:
+            with self.subTest(action=action):
+                scene = {"duration": 5, "actors": [{"id": "a", "holding": "mjolnir"}],
+                         "timeline": [dict(action, t=1)]}
+                self.assertEqual(expected, sound.cues(scene))
+
+    def test_content_cues_land_on_spoken_words(self):
+        scene = {"narration": "Shankh, bell and horn. Blades clash.", "words": [
+            [.1, .3, "Shankh,"], [.5, .6, "bell"], [.7, .8, "and"], [.9, 1.1, "horn."],
+            [1.3, 1.5, "Blades"], [1.6, 1.8, "clash."]]}
+        self.assertEqual([(.1, "conch"), (.5, "bell"), (.9, "horn"), (1.6, "clang")], sound.cues(scene))
+
+    def test_ambience_matches_the_setting_and_holds_through_continue(self):
+        for place, options, expected in [
+            ("mountains", {}, "wind"), ("forest", {}, "birds"), ("forest", {"time": "night"}, "crickets"),
+            ("norse-hall", {}, "fire"), ("riverbank", {}, "stream"), ("sea", {}, "sea"),
+            ("plain", {"room": "throne"}, "crowd"), ("plain", {"room": "feast-hall"}, "crowd"),
+            ("plain", {"weather": "rain"}, "rain"),
+        ]:
+            with self.subTest(place=place, options=options):
+                self.assertIn(expected, sound.ambience({"setting": {"id": place, **options}}))
+        forest = {"setting": {"id": "forest"}, "sequence": {"id": "grove"}}
+        sea = {"setting": {"id": "sea"}, "sequence": {"id": "grove"}, "transition_in": "continue"}
+        self.assertEqual([("birds",), ("birds",), ("sea",)],
+                         sound.ambience_sequence([forest, sea, dict(sea, transition_in="cut")]))
+
+    def test_music_filters_duck_swell_and_drop_before_the_reveal(self):
+        scene = {"timeline": [{"do": "reveal", "t": 4.5}]}
+        beats = sound.climaxes(scene)
+        self.assertEqual([(4.5, True)], beats)
+        with (unittest.mock.patch.object(sound, "music_track", return_value=None),
+              unittest.mock.patch.object(sound.subprocess, "run") as ffmpeg):
+            sound.bed("ffmpeg", Path("."), 0, 1, 0, 5, scene, speech=[(1, 2)], beats=beats)
+        graph = ffmpeg.call_args.args[0]
+        filtergraph = graph[graph.index("-filter_complex") + 1]
+        self.assertIn("1-0.683772*min(clip((t-(0.700000))/0.300000", filtergraph)
+        self.assertIn("1+1.2*clip(min(clip((t-(0.900000))/2.850000", filtergraph)
+        self.assertIn("1-.97*clip", filtergraph)
+        self.assertEqual("loudnorm=I=-14:TP=-1:LRA=7", sound.LOUDNESS_TARGET)
 
     def test_grapple_splash_lands_at_hull_contact(self):
         scene = {"duration": 6, "timeline": [{"t": 1, "do": "grapple", "who": "kraken",
@@ -106,7 +168,8 @@ class RenderTests(unittest.TestCase):
 
     def test_every_sound_renders_and_is_audible(self):
         with tempfile.TemporaryDirectory() as folder:
-            library = sound.render("ffmpeg", Path(folder))
+            with unittest.mock.patch.object(sound, "SOUND_DIR", Path(folder)):
+                library = sound.render("ffmpeg", Path(folder))
             self.assertEqual(set(sound.SOUNDS), set(library))
             for name, (paths, _) in library.items():
                 path = paths[0]

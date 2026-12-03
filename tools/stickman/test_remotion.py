@@ -60,6 +60,16 @@ class RemotionEngineTests(unittest.TestCase):
         self.assertAlmostEqual(5.3, end["card"]["subscribe_at"])
         self.assertGreater(end["duration"], end["card"]["subscribe_at"] + 0.45)
 
+    def test_final_aac_peak_is_measured_and_compensated(self):
+        original = dict(input_i="-20", input_tp="-2", input_lra="4", input_thresh="-30", target_offset="0")
+        with (patch.object(remotion_render, "loudness_levels",
+                           side_effect=[original, {"input_tp": ".25"}, {"input_tp": "-1.08"}]),
+              patch.object(remotion_render.subprocess, "run") as ffmpeg):
+            remotion_render.normalize_and_mux("ffmpeg", Path("video"), Path("mix"), Path("output"))
+        first, retry = [call.args[0] for call in ffmpeg.call_args_list]
+        self.assertIn("loudnorm=I=-14:TP=-1.00", first[first.index("-af") + 1])
+        self.assertIn("loudnorm=I=-14:TP=-2.40", retry[retry.index("-af") + 1])
+
     def test_an_input_is_required(self):
         result = preview("out.mp4")
         self.assertNotEqual(0, result.returncode)
