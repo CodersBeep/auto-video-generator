@@ -130,7 +130,8 @@ export const Prop = z.object({
   id,
   /** Surround this prop with a soft divine halo (e.g. a celestial chariot). */
   aura: z.boolean().optional(),
-  kind: z.string(),
+  // Preserve the kind used by early staged episodes when loading them.
+  kind: z.string().transform(kind => kind === "govardhan-hill" ? "mountain-ridge" : kind),
   /** This line explicitly supplies the prop's initial placement, even in a continued shot. */
   scripted: z.boolean().optional(),
   /** Starts on this actor's lap. */

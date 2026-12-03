@@ -3108,6 +3108,964 @@
       ],
       "floats": false
     },
+    "mountain-ridge": {
+      "description": "broad, low mountain ridge with a grassy crest and a targetable underside",
+      "parts": [
+        "underside"
+      ],
+      "height": 285,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "seal": {
+      "description": "gray seal with a tapered body and flippers, swimming or resting by the shore",
+      "parts": [],
+      "height": 58,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "cow": {
+      "description": "a spotted domestic cow with short horns, a swinging tail and a broad muzzle",
+      "parts": [
+        "head"
+      ],
+      "height": 100,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "driftwood": {
+      "description": "a weathered forked log washed ashore, with exposed wood grain",
+      "parts": [],
+      "height": 55,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "reed-bed": {
+      "description": "a cluster of tall reeds and cattails swaying along shallow water",
+      "parts": [],
+      "height": 115,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "bucket": {
+      "description": "tapered bucket with a swing handle, wooden staves or sheet metal by era",
+      "parts": [
+        "handle",
+        "mouth"
+      ],
+      "height": 80,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "lantern": {
+      "description": "portable caged lantern with a carry handle and a flickering flame",
+      "parts": [
+        "handle"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "teapot": {
+      "description": "round teapot with a handle, lid and pouring spout",
+      "parts": [
+        "handle",
+        "mouth"
+      ],
+      "height": 69,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "cooking-pot": {
+      "description": "covered cooking pot with two side handles and a removable lid",
+      "parts": [
+        "lid",
+        "mouth"
+      ],
+      "height": 74,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "hand-mirror": {
+      "description": "oval handheld mirror with a framed reflective face",
+      "parts": [
+        "face",
+        "handle"
+      ],
+      "height": 108,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "suitcase": {
+      "description": "rectangular travel suitcase with a carry handle and an openable lid",
+      "parts": [
+        "handle",
+        "lid"
+      ],
+      "height": 75,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "toolbox": {
+      "description": "latching toolbox with a carry handle and an openable lid",
+      "parts": [
+        "handle",
+        "lid"
+      ],
+      "height": 75,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "umbrella": {
+      "description": "open umbrella or parasol with a curved handle",
+      "parts": [
+        "handle",
+        "canopy"
+      ],
+      "height": 141,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "camera": {
+      "description": "handheld still camera with a lens, viewfinder and shutter button",
+      "parts": [
+        "lens",
+        "shutter"
+      ],
+      "height": 74,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "watering-can": {
+      "description": "watering can with a loop handle and a perforated spout",
+      "parts": [
+        "handle",
+        "mouth"
+      ],
+      "height": 85,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "fishing-rod": {
+      "description": "slender fishing rod with a hanging line, float and hook",
+      "parts": [
+        "handle",
+        "tip"
+      ],
+      "height": 164,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "hay-bale": {
+      "description": "rectangular straw bale bound with two lengths of twine",
+      "parts": [
+        "top"
+      ],
+      "height": 87,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "market-stall": {
+      "description": "market vendor's counter with posts and a striped canopy",
+      "parts": [
+        "top",
+        "canopy"
+      ],
+      "height": 243,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "bookshelf": {
+      "description": "tall wooden bookcase with shelves of upright books",
+      "parts": [],
+      "height": 226,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "wardrobe": {
+      "description": "tall two-door wardrobe with inset panels and paired knobs",
+      "parts": [],
+      "height": 222,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "sofa": {
+      "description": "upholstered sofa with two cushions and rolled arms",
+      "parts": [
+        "seat"
+      ],
+      "height": 120,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "desk": {
+      "description": "writing desk with drawers and a clear work surface",
+      "parts": [
+        "top"
+      ],
+      "height": 114,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "fireplace": {
+      "description": "brick hearth with a mantel, dark opening and stacked logs",
+      "parts": [],
+      "height": 198,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "floor-rug": {
+      "description": "woven floor rug with a patterned border and fringe",
+      "parts": [],
+      "height": 43,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "blackboard": {
+      "description": "schoolroom chalkboard on a wooden stand with a chalk tray",
+      "parts": [
+        "board"
+      ],
+      "height": 220,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "washbasin": {
+      "description": "shallow washbasin with a wide lip",
+      "parts": [
+        "mouth"
+      ],
+      "height": 52,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "bicycle": {
+      "description": "pedal bicycle with two spoked wheels and a diamond frame",
+      "parts": [],
+      "height": 128,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "scooter": {
+      "description": "kick scooter with a low deck and upright handlebar",
+      "parts": [],
+      "height": 110,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "car": {
+      "description": "compact passenger car with side windows, bumpers and headlamps",
+      "parts": [],
+      "height": 112,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "bus": {
+      "description": "city bus with a front windshield, passenger windows and two doors",
+      "parts": [],
+      "height": 153,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "canoe": {
+      "description": "narrow open canoe with curved ends and two cross seats",
+      "parts": [
+        "seat"
+      ],
+      "height": 45,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true,
+      "carriesRiders": true
+    },
+    "wheelbarrow": {
+      "description": "single-wheel garden cart with a shallow tray and long handles",
+      "parts": [],
+      "height": 88,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "backpack": {
+      "description": "travel backpack with shoulder straps, flap and front pocket",
+      "parts": [
+        "handle"
+      ],
+      "height": 117,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "tent": {
+      "description": "pitched canvas tent with guy lines and an open entrance",
+      "parts": [],
+      "height": 182,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "compass": {
+      "description": "round pocket compass with an upright two-tone needle",
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "anvil": {
+      "description": "blacksmith's anvil with a flat face, tapered horn and heavy foot",
+      "parts": [
+        "top"
+      ],
+      "height": 94,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "saw": {
+      "description": "hand saw with a wooden grip and a toothed blade",
+      "parts": [
+        "handle"
+      ],
+      "height": 65,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "shovel": {
+      "description": "spade with a wooden shaft and a steel digging blade",
+      "parts": [
+        "handle"
+      ],
+      "height": 164,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "rake": {
+      "description": "garden rake with a long handle and a row of short teeth",
+      "parts": [
+        "handle"
+      ],
+      "height": 156,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "broom": {
+      "description": "long-handled straw broom with bound bristles",
+      "parts": [
+        "handle"
+      ],
+      "height": 153,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "ladder": {
+      "description": "straight ladder with two rails and six rungs",
+      "parts": [
+        "top"
+      ],
+      "height": 239,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "workbench": {
+      "description": "sturdy workshop bench with a lower shelf and front vise",
+      "parts": [
+        "top",
+        "vise"
+      ],
+      "height": 115,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "paintbrush": {
+      "description": "flat paintbrush with a wooden handle, metal ferrule and bristles",
+      "parts": [
+        "handle",
+        "tip"
+      ],
+      "height": 117,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "scissors": {
+      "description": "open scissors with two handles and crossed steel blades",
+      "parts": [],
+      "height": 100,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "garden-fork": {
+      "description": "long-handled garden fork with four tines",
+      "parts": [
+        "handle"
+      ],
+      "height": 161,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "monitor": {
+      "description": "desktop monitor with a stand and a flat screen",
+      "parts": [
+        "screen"
+      ],
+      "height": 119,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "keyboard": {
+      "description": "desktop keyboard with three rows of keys and a space bar",
+      "parts": [],
+      "height": 33,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "headphones": {
+      "description": "over-ear headphones with a padded band and ear cups",
+      "parts": [],
+      "height": 96,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "microphone": {
+      "description": "handheld microphone with a mesh grille and a switch",
+      "parts": [
+        "grille"
+      ],
+      "height": 97,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "radio": {
+      "description": "portable radio with a tuning dial, speaker grille and antenna",
+      "parts": [],
+      "height": 110,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "television": {
+      "description": "box television with a glass picture tube and two dials",
+      "parts": [
+        "screen"
+      ],
+      "height": 113,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "traffic-light": {
+      "description": "traffic signal post showing red, amber and green lenses",
+      "parts": [],
+      "height": 247,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "street-lamp": {
+      "description": "street lamp with a tall post and a curved arm supporting a light",
+      "parts": [
+        "light"
+      ],
+      "height": 249,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "guitar": {
+      "description": "acoustic guitar with a waisted wooden body, strings and tuning pegs",
+      "parts": [
+        "neck",
+        "strings"
+      ],
+      "height": 165,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "drum": {
+      "description": "cylindrical drum with a taut head and laced sides",
+      "parts": [
+        "head"
+      ],
+      "height": 83,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "violin": {
+      "description": "wooden violin with a narrow waist, strings and f-holes",
+      "parts": [
+        "neck",
+        "strings"
+      ],
+      "height": 150,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "tambourine": {
+      "description": "circular tambourine with a wooden rim and metal jingles",
+      "parts": [],
+      "height": 79,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "clipboard": {
+      "description": "clipboard with a paper checklist and spring clip",
+      "parts": [],
+      "height": 102,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "notebook": {
+      "description": "open notebook with ruled pages and a central binding",
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "pencil": {
+      "description": "sharpened pencil with an eraser and exposed graphite tip",
+      "parts": [
+        "tip"
+      ],
+      "height": 109,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "magnifying-glass": {
+      "description": "handheld magnifying glass with a circular lens",
+      "parts": [
+        "lens"
+      ],
+      "height": 103,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "spectacles": {
+      "description": "pair of round spectacles with a curved metal bridge",
+      "parts": [],
+      "height": 36,
+      "eras": [
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "first-aid-kit": {
+      "description": "portable first aid case with a handle and a white cross",
+      "parts": [
+        "handle"
+      ],
+      "height": 83,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "bandage": {
+      "description": "roll of cloth bandage with an unwrapped end",
+      "parts": [],
+      "height": 47,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "stethoscope": {
+      "description": "stethoscope with two earpieces and a round chest piece",
+      "parts": [],
+      "height": 107,
+      "eras": [
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "cheese": {
+      "description": "wedge of yellow cheese with a few round holes",
+      "parts": [],
+      "height": 58,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "pumpkin": {
+      "description": "round ribbed pumpkin with a short curved stem",
+      "parts": [],
+      "height": 76,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "carrot": {
+      "description": "carrot with a tapered orange root and leafy green top",
+      "parts": [],
+      "height": 104,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "pear": {
+      "description": "green pear with a curved stem and leaf",
+      "parts": [],
+      "height": 72,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "banana": {
+      "description": "curved yellow banana with a short dark stem",
+      "parts": [],
+      "height": 67,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "mushroom": {
+      "description": "woodland mushroom with a rounded cap and pale stem",
+      "parts": [],
+      "height": 63,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "sandwich": {
+      "description": "stacked sandwich with bread, greens and a visible filling",
+      "parts": [],
+      "height": 45,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "pitcher": {
+      "description": "drinking-water pitcher with a rim, pouring lip and loop handle",
+      "parts": [
+        "handle",
+        "mouth"
+      ],
+      "height": 95,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "frying-pan": {
+      "description": "shallow frying pan with a long heat-resistant handle",
+      "parts": [
+        "handle"
+      ],
+      "height": 32,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "wooden-spoon": {
+      "description": "wooden stirring spoon with a long grip and oval bowl",
+      "parts": [
+        "handle"
+      ],
+      "height": 115,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
     "icon": {
       "description": "an icon from the library, for any thing no prop covers (name it in icon)",
       "parts": [],
