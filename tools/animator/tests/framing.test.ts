@@ -125,3 +125,56 @@ test("a group too wide for medium uses a wide shot and stays inside the stage du
     assert.ok(frame.right <= STAGE.width + 1e-9 && frame.bottom <= STAGE.height + 1e-9);
   }
 });
+
+test("dialogue cuts between tight portraits with room on the listener's side", () => {
+  const scene = Scene.parse({id: "s", duration: 5, setting, actors: [
+    {id: "odin", at: "center-left", facing: "mimir"}, {id: "mimir", at: "center-right", facing: "odin"},
+  ], camera: [
+    {t: 0, shot: "close", on: "odin", over: "mimir", portrait: "dialogue"},
+    {t: 2.5, shot: "close", on: "mimir", over: "odin", portrait: "dialogue", ease: "cut"},
+  ]});
+  const first = cameraAt(scene, evaluate(scene, GROUND, 0), 0);
+  const beforeCut = cameraAt(scene, evaluate(scene, GROUND, 2.49), 2.49);
+  const reverse = cameraAt(scene, evaluate(scene, GROUND, 2.5), 2.5);
+  assert.deepEqual(first, beforeCut);
+  assert.ok(first.zoom > 3 && reverse.zoom > 3);
+  assert.ok(first.cx > 470 && reverse.cx < 810 && first.cx < reverse.cx);
+  assert.ok(first.cx + STAGE.width / (2 * first.zoom) > 790, "the listener reaches the edge");
+});
+
+test("a reaction pushes in through one hold while retaining the face", () => {
+  const scene = Scene.parse({id: "s", duration: 5, setting, actors: [{id: "odin", at: "center"}],
+    camera: [{t: 0, shot: "close", on: "odin", portrait: "push"}]});
+  const zooms = [0, 1, 2.5, 4].map(t => {
+    const state = evaluate(scene, GROUND, t);
+    assert.equal(clipsFrame(scene, state, ["odin.face"], t), false);
+    return cameraAt(scene, state, t).zoom;
+  });
+  assert.ok(zooms.every((zoom, i) => i === 0 || zoom > zooms[i - 1]));
+});
+
+test("a journey wide stays fixed as the group crosses the stage", () => {
+  const group = ["odin", "mimir"];
+  const scene = Scene.parse({id: "s", duration: 5, setting, actors: [
+    {id: "odin", at: "left"}, {id: "mimir", at: "center-left"},
+  ], timeline: [
+    {t: 0, do: "move", who: "odin", to: "center-right", duration: 4},
+    {t: 0, do: "move", who: "mimir", to: "right", duration: 4},
+  ], camera: [{t: 0, shot: "wide", frame: group}]});
+  const initial = cameraAt(scene, evaluate(scene, GROUND, 0), 0);
+  for (const t of [0.5, 1, 2, 3, 4.5]) {
+    const state = evaluate(scene, GROUND, t);
+    assert.deepEqual(cameraAt(scene, state, t), initial);
+    assert.equal(clipsFrame(scene, state, group, t), false);
+  }
+});
+
+test("a portrait whose subject has yet to appear falls back to the whole stage", () => {
+  const scene = Scene.parse({id: "s", duration: 4, setting,
+    actors: [{id: "odin", at: "left", hidden: true}, {id: "mimir", at: "far-right"}],
+    timeline: [{t: 2, do: "show", who: "odin"}],
+    camera: [{t: 0, shot: "close", on: "odin", portrait: "dialogue"}]});
+  const before = cameraAt(scene, evaluate(scene, GROUND, 1), 1);
+  assert.equal(before.zoom, 1);
+  assert.ok(cameraAt(scene, evaluate(scene, GROUND, 3), 3).zoom > 2);
+});

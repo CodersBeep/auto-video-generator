@@ -1082,7 +1082,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     requirements.install_landmarks(scene, hint)
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
     verbs.pace(scene)  # every walk at a natural pace: no one hurries across the frame
-    editing.cut(scene)  # and the camera cuts every two or three seconds, to what is happening
+    editing.cut(scene, choreographed=isinstance(key, dict) and key.get("pattern") in patterns.ACTION)
     gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
     return scene
 
@@ -1217,12 +1217,8 @@ def nearest_free(slot, taken):
 
 # --- Episode-wide rules ---------------------------------------------------------------------------------------
 
-def shot_of(scene):
-    return scene["camera"][0]["shot"] if scene.get("camera") else None
-
-
 def apply_rules(scenes):
-    """Staging rules that span scenes: continuity of held props and open lids, motion, varied framing."""
+    """Staging rules that span scenes: continuity of held props and open lids, and establishing shots."""
     signs.thin(scenes)  # words in the picture stay rare: one scene in three at most
     holder, opened = {}, set()
     previous = last_staged = None
@@ -1271,25 +1267,15 @@ def apply_rules(scenes):
                 opened.discard(f"{name}.{part or 'lid'}")
         if not same_place:
             opened = {k for k in opened if k.split(".")[0] in props}
-        # A wide shot establishes a place; once there, scenes open closer so people fill the frame.
-        if same_place and scene["camera"] and scene["camera"][0]["shot"] in ("wide", "establishing") and actors \
+            editing.establish(scene)
+        elif not scene["timeline"] and scene["camera"][0]["shot"] in ("wide", "establishing") \
                 and not scene["camera"][0].get("frame"):
             scene["camera"][0]["shot"] = "medium"
-        scene["_same_place"] = same_place
-        # Every scene moves: a scene with no action or camera move gets a slow push-in on its subject.
-        if not scene["timeline"] and len(scene["camera"]) < 2:
-            subject = next(iter(actors), None) or next(iter(props), None)
-            scene["camera"].append({"t": round(scene["duration"] * 0.6, 2), "shot": "medium",
-                                    **({"on": subject} if subject else {})})
+        if not scene["timeline"] and len(scene["camera"]) == 1:
+            subject = next((a["id"] for a in actors.values() if not a.get("hidden")), None) or next(iter(props), None)
+            if subject:
+                scene["camera"].append({"t": round(scene["duration"] * 0.6, 2), "shot": "medium", "on": subject})
         previous = scene
-    # No three scenes in a row open on the same shot size.
-    for i in range(2, len(scenes)):
-        a, b, c = (shot_of(s) for s in scenes[i - 2:i + 1])
-        if a and a == b == c and not scenes[i]["camera"][0].get("frame"):
-            ladder = ["medium", "close"] if scenes[i].get("_same_place") else ["wide", "medium", "close"]
-            scenes[i]["camera"][0]["shot"] = ladder[(ladder.index(c) + 1) % len(ladder)] if c in ladder else "medium"
-    for scene in scenes:
-        scene.pop("_same_place", None)
     return scenes
 
 
@@ -1351,6 +1337,11 @@ def fix_by_removal(scene, problems, catalog):
 
     scene["timeline"] = [a for a in scene["timeline"] if all(alive(a.get(f)) for f in ("who", "target", "to", "from", "on"))]
     scene["camera"] = [k for k in scene["camera"] if alive(k.get("on"))] or [{"t": 0, "shot": "wide"}]
+    for key in scene["camera"]:
+        if not alive(key.get("over")):
+            key.pop("over")
+        if key.get("frame"):
+            key["frame"] = [ref for ref in key["frame"] if alive(ref)]
     return scene
 
 

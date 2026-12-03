@@ -236,7 +236,7 @@ function insideStage({cx, cy, zoom}: Camera): Camera {
 }
 
 type CameraKey = SceneSpec["camera"][number];
-type ShotPlan = {camera: Camera; bounds: Bounds; portrait?: Portrait; fullBody: boolean};
+type ShotPlan = {camera: Camera; bounds: Bounds; portrait?: Portrait; fullBody: boolean; end: number};
 const shotPlans = new WeakMap<SceneSpec, {ground: number; rigs: string; plans: Map<number, ShotPlan | undefined>}>();
 const rigNames = new Map(Object.entries(BODIES).map(([name, body]) => [body, name]));
 
@@ -306,12 +306,29 @@ function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: num
     const bounds = envelopes.get(shot);
     if (!bounds) continue;
     const preferred = frameOn(initial, key.on, shot, key.angle, safe, undefined, key.at);
+    const subject = initial.actors.find(actor => actor.id === key.on);
+    if (key.portrait && subject && shot === "close") {
+      preferred.zoom = key.portrait === "push" ? 3.8 : 3.2;
+      const face = faceOf(subject);
+      const height = STAGE.height / preferred.zoom;
+      preferred.cx = face.x;
+      preferred.cy = face.y + height * (key.angle === "low" ? 0.31 : 0.22);
+      const listener = initial.actors.find(actor => actor.id === key.over && actor.opacity > 0);
+      if (listener) {
+        const direction = Math.sign(listener.x - face.x);
+        const halfWidth = STAGE.width / (2 * preferred.zoom);
+        // Put the listener at the near edge where the blocking permits it. The
+        // speaker's pose bounds still take priority when people stand far apart.
+        preferred.cx += direction * clamp(Math.abs(listener.x - face.x) - halfWidth,
+          -halfWidth * 0.55, halfWidth * 0.85);
+      }
+    }
     if (key.frame?.length || !portraits[shot]) {
       preferred.cx = (bounds.left + bounds.right) / 2;
       if (key.angle !== "low") preferred.cy = (bounds.top + bounds.bottom) / 2 + STAGE.height / preferred.zoom * safe / 2;
     }
     const camera = fitGroup(bounds, preferred, safe);
-    plan = {camera, bounds, portrait: portraits[shot], fullBody: full(shot)};
+    plan = {camera, bounds, portrait: portraits[shot], fullBody: full(shot), end};
     if (camera.zoom >= STAGE.width / VIEW_WIDTH[shot] - 1e-7) break;
   }
   cache.plans.set(i, plan);
@@ -333,6 +350,10 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
   const plan = planShot(scene, state, keys, i, safe);
   const current = plan?.camera ?? frameOn(state, key.on, key.shot, key.angle, safe, key.frame, key.at);
   let cam = current;
+  if (key.portrait === "push" && plan) {
+    const progress = clamp((t - key.t) / Math.max(0.01, plan.end - key.t), 0, 1);
+    cam = {...current, zoom: current.zoom * lerp(0.78, 1, ease("inOut", progress))};
+  }
   let shake = key.shake;
   const next = keys[i + 1];
   // A cut jumps at the key's own time instead of drifting toward it.
@@ -351,15 +372,21 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
   const sign = key.on && key.shot !== "establishing" ? state.props.get(key.on.split(".")[0]) : undefined;
   const refs = plan || key.frame?.length ? references(key)
     : sign && SIGN_KINDS.includes(sign.spec.kind as never) ? [sign.spec.id] : [];
-  const fixed = refs.length > 0;
+  const fixed = refs.length > 0 || key.shot === "establishing";
   const moved = {
     cx: cam.cx + kick * Math.sin(t * 37) * Math.sin(t * 11) + (fixed ? 0 : 4 * Math.sin(t * 0.7)),
     cy: cam.cy + kick * Math.sin(t * 29 + 1) + (fixed ? 0 : 3 * Math.sin(t * 0.53 + 1.3)),
     zoom: cam.zoom * (fixed ? 1 : 1 + 0.035 * Math.min(1, t / Math.max(scene.duration, 1))),
   };
-  const live = fixed ? groupBounds(state, refs, plan?.portrait, plan?.fullBody) : undefined;
+  const live = refs.length ? groupBounds(state, refs, plan?.portrait, plan?.fullBody) : undefined;
   // Check the actual pose too, covering off-grid frames and velocity-dependent tilt.
   const bounds = plan && live ? merge([plan.bounds, live]) : plan?.bounds ?? live;
+  // If a cue points to someone who has not entered or has already disappeared,
+  // keep the visible cast (or props) in view in the meantime.
+  if ((refs.length && !live) || (key.on && !state.actors.some(actor => actor.id === key.on?.split(".")[0] && actor.opacity > 0)
+      && !state.props.get(key.on.split(".")[0])?.opacity && !live)) {
+    return frameOn(state, undefined, "establishing", undefined, safe);
+  }
   return bounds ? fitGroup(bounds, moved, safe) : insideStage(moved);
 }
 
