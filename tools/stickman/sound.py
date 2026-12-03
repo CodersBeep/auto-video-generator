@@ -62,7 +62,12 @@ SOUNDS.update({
     "water": (noise(8, "pink", 875, 1400, "0.65+0.3*cos(PI*t/2)"), .5),
     "rain": (noise(8, "white", 1800, 2800, "0.85+0.14*cos(PI*t/2)"), .42),
     "wind": (noise(8, "pink", 390, 750, "0.65+0.3*cos(PI*t/4)"), .5),
-    "conch": (tone("0.28*(sin(2*PI*(156+4*t)*t)+0.5*sin(2*PI*320*t))*sin(PI*t/2)^2", 2), .52),
+    "conch": (tone(
+        "st(0,2*PI*(185*t+4*t*t)+0.11*sin(2*PI*5*t));"
+        "(0.27*sin(ld(0))+0.20*sin(2*ld(0))+0.13*sin(3*ld(0))+0.06*sin(5*ld(0))"
+        "+(0.10+0.13*exp(-6*t))*(2*random(1)-1))"
+        "*(1-exp(-8*t))*clip((2.4-t)/0.45,0,1)*(0.93+0.07*sin(2*PI*9*t))", 2.4)
+        + ",lowpass=f=2600", .52),
     "horn": (tone("0.33*(sin(2*PI*98*t)+0.4*sin(2*PI*294*t)+0.2*sin(2*PI*490*t))*sin(PI*t/2)", 2), .55),
     "bell": (tone("0.26*(sin(2*PI*440*t)+sin(2*PI*1056*t)+0.5*sin(2*PI*1737*t))*exp(-2.2*t)", 2.3), .58),
     "clang": (tone("0.31*(sin(2*PI*720*t)+sin(2*PI*1720*t)+sin(2*PI*2730*t))*exp(-8*t)", .75), .55),
@@ -79,7 +84,14 @@ BIRD = re.compile(r"\b(?:falcons?|eagles?|birds?|swans?|fly|flies|flew|flying)\b
 MOUNT = re.compile(r"\b(?:horses?|goats?|steeds?)\b", re.I)
 WHEELED = re.compile(r"\b(?:chariots?|wagons?|carts?|carriages?)\b", re.I)
 REVEALS = {"reveal", "lift-veil", "change-form", "transform", "divine-appearance"}
-REVEAL_PATTERNS = {"reveal", "discover", "transform", "handover"}
+WONDER_ACTIONS = REVEALS | {"revelation", "boon", "grant-boon", "cosmic", "cosmic-scene"}
+WONDER_PATTERNS = WONDER_ACTIONS | {"discover"}
+REVEAL_PATTERNS = WONDER_PATTERNS | {"handover"}
+COMBAT = {"battle", "fight", "strike", "sword-clash", "clash"}
+BATTLE_TEXT = re.compile(r"\b(?:battles?|armies clash|at war)\b", re.I)
+WONDER_TEXT = re.compile(
+    r"\b(?:boons?|revelations?|cosmic|universes?|creation of the world|"
+    r"(?:god|goddess|deity) (?:appears?|manifest(?:s|ed)))\b", re.I)
 DIRECT_SOUND = {
     "change-form": ("shimmer",), "transform": ("shimmer",), "shimmer": ("shimmer",),
     "costume": ("whoosh",), "lift-veil": ("chime",), "reveal": ("swell", "chime"),
@@ -304,8 +316,9 @@ def recordings(folder, name):
     if not folder.is_dir():
         return []
     audio = (".wav", ".ogg", ".mp3", ".flac")
-    return sorted(f for f in folder.iterdir() if f.suffix in audio and (
-        f.stem == name or (f.stem.startswith(name + "-") and f.stem[len(name) + 1:].isdigit())))
+    variants = (f for f in folder.iterdir() if f.suffix in audio and (
+        f.stem == name or (f.stem.startswith(name + "-") and f.stem[len(name) + 1:].isdecimal())))
+    return sorted(variants, key=lambda f: (0 if f.stem == name else int(f.stem[len(name) + 1:]), f.name))
 
 
 def recording(folder, name):
@@ -345,17 +358,31 @@ MOODS = {
     "triumph": ((1, 1.25, 1.5, 2), 0.7, 0.018, False),
     "sad": ((1, 1.2, 1.5), 2.2, 0.012, False),
     "mystery": ((1, 1.189, 1.414), 2.0, 0.012, True),
+    "epic": ((1, 1.2, 1.5, 2), 0.6, 0.018, True),
+    "wonder": ((1, 1.25, 1.5, 2), 1.8, 0.014, False),
 }
 SAD = {"sad"}
-MUSIC_GAIN = 0.16  # tracks are stored at about -16 LUFS; this keeps music well under the voice before ducking
+MUSIC_GAIN = 0.16  # keep recordings under the voice before ducking
 WORDLESS_LIFT = 3.0  # about +10 dB
 
 
 def mood(scene):
-    """The music a scene wants, from what happens in it: the hook is tense, the end card triumphant."""
+    """Choose the score mood for a scene’s action, setting and narration."""
+    pattern = (scene.get("key") or {}).get("pattern")
+    if scene.get("card"):
+        return "triumph"
+    actions = {a.get("do") for a in scene.get("cue_timeline", scene.get("timeline", []))}
+    narration = scene.get("narration", "")
+    setting = (scene.get("setting") or {}).get("id", "")
+    if (pattern in COMBAT or actions & COMBAT or setting in ("battlefield", "chariot-battlefield")
+            or BATTLE_TEXT.search(narration)):
+        return "epic"
+    if (pattern in WONDER_PATTERNS or actions & WONDER_ACTIONS
+            or setting in ("cosmic", "cosmos", "space") or WONDER_TEXT.search(narration)):
+        return "wonder"
     if scene.get("id") == "hook" or tense(scene):
         return "tense"
-    if scene.get("card") or scene.get("key", {}).get("pattern") in ("triumph", "embrace"):
+    if pattern in ("triumph", "embrace"):
         return "triumph"
     emotions = [a.get("emotion") for a in scene.get("timeline", []) if a.get("do") == "emote"]
     if sum(e in SAD for e in emotions) >= 1 and not any(e in ("happy", "laughing") for e in emotions):
@@ -376,19 +403,36 @@ def moods(scenes):
         if scene.get("card", {}).get("chapter"):
             out[i] = out[i - 1]
             continue
-        fixed = scene.get("id") == "hook" or scene.get("card") or scene.get("key", {}).get("pattern") in (
-            "strike", "fight", "triumph")
+        fixed = (raw[i] in ("epic", "wonder") or scene.get("id") == "hook" or scene.get("card")
+                 or (scene.get("key") or {}).get("pattern") == "triumph")
         if not fixed and raw[i] != out[i - 1] and i + 1 < len(raw) and raw[i + 1] != raw[i]:
             out[i] = out[i - 1]
     return out
 
 
-def music_track(name):
-    """The CC0 track for a mood in MUSIC_DIR/<mood>/, or None for the synthesized bed."""
-    folder = MUSIC_DIR / name
-    tracks = sorted(p for p in folder.glob("*") if p.suffix in (".wav", ".ogg", ".mp3", ".flac")) \
-        if folder.is_dir() else []
-    return tracks[0] if tracks else None
+def music_track(name, tradition="", rng=None, previous=None):
+    """Choose a recording for a new score cue, excluding the previous piece when possible."""
+    tracks = sorted(p for p in (MUSIC_DIR / name).glob("*")
+                    if p.is_file() and p.suffix in (".wav", ".ogg", ".mp3", ".flac"))
+    if not tracks:
+        return None
+
+    def piece(track):
+        return track.stem.removesuffix("-climax")
+
+    if previous:
+        tracks = [track for track in tracks if piece(track) != piece(previous)] or tracks
+    tradition = (tradition or "").strip().lower()
+    nordic = ("grieg-", "wagner-", "nordic-")
+    preferred = []
+    if tradition == "indian":
+        preferred = [track for track in tracks if track.name.startswith("indian-")]
+    elif tradition == "norse" and name in ("tense", "epic"):
+        preferred = [track for track in tracks if track.name.startswith(nordic)]
+    general = [track for track in tracks if not track.name.startswith("indian-")
+               and not (name in ("tense", "epic") and track.name.startswith(nordic))]
+    choices = preferred or general or tracks
+    return rng.choice(choices) if rng is not None else choices[0]
 
 
 def ambience(scene):
@@ -440,7 +484,8 @@ def ambience_sequence(scenes):
 
 def reveal(scene):
     key = scene.get("key") or {}
-    return key.get("pattern") in REVEAL_PATTERNS or any(a.get("do") in REVEALS for a in scene.get("timeline", []))
+    return key.get("pattern") in REVEAL_PATTERNS or any(
+        a.get("do") in WONDER_ACTIONS for a in scene.get("timeline", []))
 
 
 def headline_turns(scenes):
@@ -470,19 +515,27 @@ def headline_turns(scenes):
 
 def climaxes(scene, headline=False):
     key = scene.get("key") or {}
-    beats = {0.0: False} if headline else {}
-    if key.get("pattern") in REVEAL_PATTERNS | {"strike", "fight", "triumph"} and "t" in key:
+    beats = {}
+    if key.get("pattern") in REVEAL_PATTERNS | COMBAT | {"triumph"} and "t" in key:
         beats[float(key["t"])] = key["pattern"] in REVEAL_PATTERNS
     for action in scene.get("cue_timeline", scene.get("timeline", [])):
         t = float(action.get("t", 0))
-        if action.get("do") in REVEALS:
+        if action.get("do") in WONDER_ACTIONS:
             beats[t] = True
         elif action.get("do") == "strike":
             beats[t + STRIKE_IMPACT * float(action.get("duration") or DEFAULT["strike"])] = False
+        elif action.get("do") in COMBAT:
+            beats[t] = False
     if not beats and scene.get("id") == "hook":
         hit = next((t for t, name in cues(scene) if name == "impact"), None)
         if hit is not None:
             beats[hit] = False
+    if not beats:
+        name = mood(scene)
+        if name in ("epic", "wonder"):
+            beats[float(key.get("t", float(scene.get("duration", 0)) / 2))] = name == "wonder"
+    if headline:
+        beats.setdefault(0.0, False)
     return sorted(beats.items())
 
 
@@ -544,16 +597,40 @@ def score_dynamics(beats):
     return gain
 
 
+def crossfade_loop(ffmpeg, source, path, baked_fade=0):
+    """Trim baked fades and overlap the tail with the head to make a repeatable WAV."""
+    length = wave_length(source)
+    if length < 2 * baked_fade + .5:
+        baked_fade = 0
+    fade = min(.5, (length - 2 * baked_fade) / 4)
+    end = length - baked_fade
+    graph = (
+        f"[0:a]asplit=3[body][tail][head];"
+        f"[body]atrim=start={baked_fade + fade:.6f}:end={end - fade:.6f},asetpts=PTS-STARTPTS[mid];"
+        f"[tail]atrim=start={end - fade:.6f}:end={end:.6f},asetpts=PTS-STARTPTS[last];"
+        f"[head]atrim=start={baked_fade:.6f}:end={baked_fade + fade:.6f},asetpts=PTS-STARTPTS[first];"
+        f"[last][first]acrossfade=d={fade:.6f}:c1=qsin:c2=qsin[join];[mid][join]concat=n=2:v=0:a=1[out]"
+    )
+    _convert(ffmpeg, ["-i", str(source), "-filter_complex", graph, "-map", "[out]"], path)
+
+
 def loop_input(ffmpeg, folder, ambience_name, start):
     path = folder / f"amb-{ambience_name}.wav"
     if not path.exists():
         real = (recording(SOUND_DIR, f"amb-{ambience_name}")
                 or recording(SOUND_DIR, AMBIENCE_ASSET.get(ambience_name, ambience_name)))
-        # Extremely short spot effects make poor beds. Use the continuous fallback for these.
-        if real:
-            _convert(ffmpeg, ["-i", str(real)], path)
-        if not real or wave_length(path) < 2:
-            _convert(ffmpeg, ["-f", "lavfi", "-i", AMBIENCES[ambience_name]], path)
+        source = path.with_suffix(".source.wav")
+        try:
+            if real:
+                _convert(ffmpeg, ["-i", str(real)], source)
+            if not real or wave_length(source) < 2:
+                _convert(ffmpeg, ["-f", "lavfi", "-i", AMBIENCES[ambience_name]], source)
+                real = None
+            bundled_bed = real and real.parent == ASSETS / "sounds" and not real.stem.startswith("amb-")
+            baked_fade = 1.5 if bundled_bed else 0
+            crossfade_loop(ffmpeg, source, path, baked_fade)
+        finally:
+            source.unlink(missing_ok=True)
     return ["-stream_loop", "-1", "-ss", f"{start % wave_length(path):.6f}", "-i", str(path)]
 
 
@@ -563,16 +640,22 @@ def wave_length(path):
 
 
 def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=None, *,
-        speech=(), beats=(), surroundings=None, fade_in=.4, fade_out=.4):
+        speech=(), beats=(), surroundings=None, fade_in=.4, fade_out=.4, track=None):
     """Render a scene's score and ambience against the episode clock."""
     name = name or mood(scene)
     offset = start if offset is None else offset
-    track = music_track(name)
+    track = track or music_track(name)
     new_piece = index == 0 or offset < .01
     if track:
-        loop = folder / f"music-{name}.wav"
+        loop = folder / f"music-{name}-{track.name}.wav"
         if not loop.exists():
-            _convert(ffmpeg, ["-i", str(track)], loop)
+            source = loop.with_suffix(".source.wav")
+            try:
+                _convert(ffmpeg, ["-i", str(track)], source)
+                baked_fade = 1.5 if track.parent.parent == ASSETS / "music" else 0
+                crossfade_loop(ffmpeg, source, loop, baked_fade)
+            finally:
+                source.unlink(missing_ok=True)
         inputs = ["-stream_loop", "-1", "-ss", f"{offset % wave_length(loop):.6f}", "-i", str(loop)]
         gain = MUSIC_GAIN * WORDLESS_LIFT
     else:
@@ -616,11 +699,12 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
     return path, name
 
 
-def mix_inputs(scene_cues, library, first_input):
+def mix_inputs(scene_cues, library, first_input, turn=None):
     """FFmpeg inputs and a filter graph fragment that lays the cues on one track labelled [sfx]."""
     if not scene_cues:
         return [], "", None
-    inputs, parts, turn = [], [], {}
+    inputs, parts = [], []
+    turn = {} if turn is None else turn
     for i, (t, sound) in enumerate(scene_cues):
         paths, gain = library[sound]
         turn[sound] = turn.get(sound, -1) + 1
