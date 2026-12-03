@@ -1689,6 +1689,8 @@ def check(episode):
 
 def fix_by_removal(scene, problems, catalog):
     """Last resort: change or remove whatever the checker objects to, so the scene renders."""
+    if scene.get("graphic"):
+        return scene
     for problem in problems:
         text = problem.split(": ", 1)[-1]
         if m := re.match(r"(\S+) would stand on water", text):
@@ -2090,13 +2092,36 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     return episode
 
 
+def hold_establishing(scene, cast, catalog):
+    """Keep the narrated place and cast in a static composition."""
+    setting = scene.get("setting", {})
+    place = catalog["settings"].get(setting.get("id"), {})
+    scene["setting"] = {"id": setting["id"] if place else "plain"}
+    if setting.get("room") in catalog.get("rooms", {}):
+        scene["setting"]["room"] = setting["room"]
+    if setting.get("time") in ("dawn", "day", "dusk", "night"):
+        scene["setting"]["time"] = setting["time"]
+    visible = [actor for actor in scene.get("actors", []) if actor["id"] in cast and not actor.get("hidden")]
+    actors = []
+    for i, actor in enumerate(visible):
+        at = {"x": round(0.18 + 0.64 * (i + 0.5) / len(visible), 4)}
+        if place.get("water") and not scene["setting"].get("room"):
+            at["y"] = 0.58
+        actors.append({"id": actor["id"], "at": at, "facing": "right",
+                       **({"pose": "lie"} if actor.get("pose") == "lie" else {})})
+    for key in ("sequence", "graphic", "card", "replay", "key", "looks", "counter", "character_titles"):
+        scene.pop(key, None)
+    scene.update(actors=actors, props=[], timeline=[], transition_in="dissolve",
+                 camera=[{"t": 0, "shot": "establishing"}])
+
+
 def repair(episode, restage_scenes, catalog):
-    """Stage failing scenes again with the checker's words, then remove what is still wrong."""
+    """Restage with checker feedback, then simplify individual scenes that still fail."""
     for round_ in range(3):
         problems = check(episode)
         if not problems:
             break
-        print(f"Checker found {len(problems)} problems" + (" ; repairing" if round_ < 2 else "; removing them"), flush=True)
+        print(f"Checker found {len(problems)} problems" + (" ; repairing" if round_ < 2 else "; simplifying"), flush=True)
         by_scene = {}
         for sid, problem in problems:
             by_scene.setdefault(sid, []).append(problem)
@@ -2118,5 +2143,17 @@ def repair(episode, restage_scenes, catalog):
                 if sid in index:
                     fix_by_removal(episode["scenes"][index[sid]], found, catalog)
     remaining = check(episode)
+    for _ in range(len(episode["scenes"])):
+        failing = {sid for sid, _ in remaining if sid is not None}
+        if not failing:
+            break
+        for scene in episode["scenes"]:
+            if scene["id"] in failing:
+                print(f"Holding an establishing composition for scene {scene['id']}", flush=True)
+                hold_establishing(scene, episode["cast"], catalog)
+        updated = check(episode)
+        if updated == remaining:
+            break
+        remaining = updated
     if remaining:
         raise ValueError("The director could not stage a drawable episode:\n  " + "\n  ".join(p for _, p in remaining))

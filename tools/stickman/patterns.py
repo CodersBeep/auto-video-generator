@@ -220,13 +220,17 @@ def procession(scene, people, *, continued=False, held=False):
     if not people or (len(people) < 2 and not held):
         return
     duration = scene["duration"] if held else min(3.5, scene["duration"] * 0.8)
-    distance = min(0.18, duration * 0.065)
-    gap = min(0.15, (0.40 if held else 0.55) / max(1, len(people) - 1))
+    # Leave room around the line for walking drift, held objects and a body tipping over.
+    large_group = len(people) >= 5
+    distance = min(0.14 if large_group else 0.18, duration * 0.065)
+    span = 0.43 if large_group else (0.40 if held else 0.55)
+    gap = min(0.15, span / max(1, len(people) - 1))
+    tail = 0.16 if large_group else 0.10
     ids = {a["id"] for a in people}
     scene["timeline"][:] = [action for action in scene["timeline"]
                          if action.get("who") not in ids or action["do"] not in ("move", "walk-to", "run-to", "climb")]
     for i, actor in enumerate(people):
-        x = 0.10 + (len(people) - 1 - i) * gap
+        x = tail + (len(people) - 1 - i) * gap
         if not continued:
             actor.update(at={"x": round(x, 4)}, facing="right")
         if held:

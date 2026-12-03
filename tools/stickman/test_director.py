@@ -1,5 +1,6 @@
 import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import director
@@ -868,6 +869,44 @@ class SequenceTests(unittest.TestCase):
         scenes = [director.normalise({}, *row[:4], self.cast, "ancient", CATALOG) for row in rows]
         director.apply_rules(scenes, {row[0]: row for row in rows})
         self.assertEqual(director.check({"scenes": scenes, "cast": self.cast}), [])
+
+class RepairFallbackTests(unittest.TestCase):
+    @unittest.skipUnless(INSTALLED, "animator not installed")
+    def test_saved_mountain_sequence_passes_without_restaging(self):
+        path = Path(__file__).parent / "../../ref/yudhishthira-v4.mp4.progress.json"
+        planner = json.loads(path.read_text())["planner"]
+        with patch("director.stage", side_effect=AssertionError("Unexpected model call")) as stage, \
+                patch("vision.improve", side_effect=lambda episode, *args, **kwargs: (episode, [])):
+            episode = director.direct("Yudhishthira", planner["beats"][:-1], packs.get("general").with_format("story"),
+                                      saved=planner["director"], settings=("unused",))
+        stage.assert_not_called()
+        self.assertEqual(14, len(episode["scenes"]))
+        self.assertEqual("continue", episode["scenes"][4]["transition_in"])
+        self.assertEqual([], director.check(episode))
+
+    @unittest.skipUnless(INSTALLED, "animator not installed")
+    def test_local_staging_failure_preserves_the_episode(self):
+        first = scene({"actors": [{"id": "pandora", "at": "center"}]})
+        broken = scene({"actors": [{"id": "pandora", "at": "center"}]}, sid="s2")
+        third = scene({"actors": [{"id": "pandora", "at": "center"}]}, sid="s3")
+        broken["timeline"].append({"t": 1, "do": "unsupported-movement", "who": "pandora"})
+        setting = broken["setting"]["id"]
+        episode = {"scenes": [first, broken, third], "cast": CAST}
+        self.assertTrue(any(sid == "s2" for sid, _ in director.check(episode)))
+
+        attempts = []
+        director.repair(episode, attempts.append, CATALOG)
+
+        self.assertEqual(2, len(attempts))
+        self.assertTrue(all(set(attempt) == {"s2"} for attempt in attempts))
+        self.assertEqual(["s1", "s2", "s3"], [item["id"] for item in episode["scenes"]])
+        self.assertEqual((setting, ["pandora"], [], [{"t": 0, "shot": "establishing"}]),
+                         (broken["setting"]["id"], [actor["id"] for actor in broken["actors"]],
+                          broken["timeline"], broken["camera"]))
+        self.assertIs(episode["scenes"][0], first)
+        self.assertIs(episode["scenes"][2], third)
+        self.assertEqual([], director.check(episode))
+
 
 if __name__ == "__main__":
     unittest.main()

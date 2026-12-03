@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import {cameraAt, clipsFrame, episodeShots} from "../src/engine/camera";
 import {evaluate} from "../src/engine/timeline";
 import {check} from "../src/spec/check";
 import {STAGE, type Point} from "../src/engine/layout";
 import {joints} from "../src/rigs/body";
-import {Episode, Look, Scene} from "../src/spec/schema";
+import {SETTINGS} from "../src/world/settings";
+import {Episode, Look, Scene, type SceneSpec} from "../src/spec/schema";
 
 const GROUND = 620;
 const setting = {id: "world-tree-well"};
@@ -247,4 +249,30 @@ test("an object insert centers the prop and blurs the setting only during the cu
   assert.ok(insert.blur && insert.blur > 0);
   assert.equal(clipsFrame(scene, evaluate(scene, GROUND, 1.6, context.options), ["bowl"], 1.6, context), false);
   assert.equal(at(3.3).blur, undefined);
+});
+
+
+test("the saved mountain procession keeps its carried walkers and falls inside the master", () => {
+  const progress = JSON.parse(readFileSync(new URL("../../../ref/yudhishthira-v4.mp4.progress.json", import.meta.url), "utf8"));
+  const {cast, scenes} = progress.planner.director;
+  const {episode, problems} = check({version: 1, fps: 24, palette: "aegean", cast, scenes});
+  assert.deepEqual(problems, []);
+  assert.ok(episode);
+  const ground = (scene: SceneSpec) => scene.setting.room ? 620 : SETTINGS[scene.setting.id].ground;
+  const index = episode.scenes.findIndex(scene => scene.id === "s5");
+  const scene = episode.scenes[index];
+  const context = episodeShots(episode, ground)[index];
+  assert.ok(context.options.carry);
+  const frame = scene.camera[0].frame!;
+  for (let n = 0; n < scene.duration * episode.fps; n++) {
+    const t: number = n / episode.fps;
+    const state = evaluate(scene, ground(scene), t, context.options);
+    assert.equal(clipsFrame(scene, state, frame, t, context), false, `s5 at ${t}s`);
+  }
+  const before = evaluate(scene, ground(scene), 0, context.options);
+  const after = evaluate(scene, ground(scene), scene.duration, context.options);
+  const actor = (state: typeof before, id: string) => state.actors.find(a => a.id === id)!;
+  assert.ok(actor(context.options.carry, "draupadi").pose.lie > 0.9);
+  assert.ok(actor(after, "bhima").pose.lie > 0.9);
+  assert.ok(actor(after, "yudhishthira").x > actor(before, "yudhishthira").x);
 });

@@ -26,7 +26,7 @@ def plan(model, saved=None, title=None, video_format=None, shots=8, outline_coun
     def complete(settings, messages, *args, **kwargs):
         if messages[0]["content"].startswith("Plan a canonical story outline"):
             outline_requests.append(json.loads(messages[1]["content"]))
-            return {"outline": outline}
+            return {"outline": outline, "exhausted": "Every source event has a separate entry."}
         return model(settings, messages, *args, **kwargs)
 
     model.outline_requests = outline_requests
@@ -66,7 +66,7 @@ class FormatPackTests(unittest.TestCase):
     def test_story_prompt_pairs_a_spoken_arc_with_drawable_beats(self):
         story = GENERAL.with_format("story")
         instruction = story.text("instructions")
-        for requirement in ("shot count as a maximum", "clean establishing image", "central question or dilemma",
+        for requirement in ("requested shot count", "clean establishing image", "central question or dilemma",
                             "establish who is involved", "raising the stakes", "its own line with a strong verb",
                             "reveal a twist if the myth has one", "spoken over a calm card",
                             "8–20 words", "shorter punch line", "consistent present or past",
@@ -124,10 +124,10 @@ class FormatPlanningTests(unittest.TestCase):
 
     def test_long_story_requests_keep_the_outline_and_preceding_lines(self):
         model = FakeModel()
-        beats, saves = plan(model, video_format="story", shots=40, outline_count=26)
+        beats, saves = plan(model, video_format="story", shots=40, outline_count=35)
 
-        self.assertEqual(26, len(beats))
-        self.assertEqual(40, model.outline_requests[0]["maximum"])
+        self.assertEqual(35, len(beats))
+        self.assertEqual(40, model.outline_requests[0]["target"])
         self.assertEqual(QUESTION, beats[-1][1])
         self.assertIn("clean establishing image", model.prompts[0])
         self.assertIn("one short, memorable moral aphorism", model.prompts[-1])
@@ -142,38 +142,71 @@ class FormatPlanningTests(unittest.TestCase):
                 for shot, narration in beats[written - 2:written]:
                     self.assertIn(f"{shot} | {narration}", prompt)
             written += batch_size
-        self.assertEqual(26, written)
+        self.assertEqual(35, written)
         resumed = FakeModel()
         self.assertEqual(beats, plan(resumed, saved=saves[-1], shots=40)[0])
         self.assertEqual([], resumed.prompts)
         self.assertEqual([], resumed.outline_requests)
 
-    def test_an_unrepaired_repeat_cuts_the_current_batch_and_stops(self):
+    def test_an_unrepaired_repeat_cannot_truncate_below_the_story_floor(self):
         shot = packs.format_beat("cast-demo", "box", "", "Idea", "")
-        saved = {"format": "story", "outline": ["Event"] * 25 + [QUESTION],
+        saved = {"format": "story", "outline": [f"Event {i}" for i in range(39)] + [QUESTION],
                  "beats": [(shot, "Yudhishthira enters the golden gates beside Dharma.")]}
         duplicate = "The king walks through the radiant gates again."
-        bad_batch = [duplicate] + [line(i) for i in range(8)]
+        bad_batch = [duplicate] + [line(i) for i in range(12)]
         model = FakeModel(planner_lines=bad_batch * 3, repair=lambda flagged: {2: duplicate})
         with patch.object(ai_episode, "ANIMATOR_ENGINE", True):
-            beats, checkpoints = plan(model, saved=saved, shots=40)
-
-        self.assertEqual([saved["beats"][0][1], QUESTION], [text for _, text in beats])
-        self.assertTrue(checkpoints[-1]["truncated"])
+            with self.assertRaisesRegex(ValueError, "repeats the event"):
+                plan(model, saved=saved, shots=40)
         self.assertEqual(3, len(model.prompts))
 
-    def test_saved_story_drops_rejected_inventions_when_repair_fails(self):
+    def test_saved_story_rejects_inventions_when_repair_would_end_it_early(self):
         opening = "Yudhishthira stands on the ridge beside his dog."
         invented = ["Indra calls him a fool.", "Indra drives off.", "His offer is refused forever."]
         script = [opening, *invented, QUESTION]
         shot = packs.format_beat("cast-demo", "box", "", "Idea", "")
-        saved = {"format": "story", "outline": script, "beats": [(shot, text) for text in script]}
+        saved = {"format": "story", "outline": script, "story_depth_checked": True,
+                 "beats": [(shot, text) for text in script]}
         reject = {"passed": False, "issue": "canon", "beats": [2, 3, 4],
                   "reason": f"Invented speech, action and outcome. {CANONICAL_END}"}
         model = FakeModel(verdicts=[reject, reject])
-        beats, _ = plan(model, saved=saved, shots=40)
-        self.assertEqual([opening, QUESTION], [text for _, text in beats])
+        with self.assertRaisesRegex(ValueError, "Invented speech"):
+            plan(model, saved=saved, shots=40)
         self.assertEqual([2, 3, 4], model.repairs[0]["rewrite"])
+
+    def test_saved_run_replans_the_compressed_outline(self):
+        saved = self.saved_run()
+        beats, _ = plan(FakeModel(), saved=saved, shots=40, outline_count=35)
+        self.assertEqual(35, len(beats))
+        self.assertNotEqual(saved["beats"][0][1], beats[0][1])
+
+    def test_outline_retries_when_a_full_story_is_below_the_floor(self):
+        short = [f"Distinct event {i}" for i in range(14)] + [QUESTION]
+        full = [f"Distinct event {i}" for i in range(39)] + [QUESTION]
+        with patch("ai_episode.complete", side_effect=[
+            {"outline": short, "exhausted": "All events covered."}, {"outline": full},
+        ]) as complete:
+            self.assertEqual(full, ai_episode.story_outline(SETTINGS, "A myth", None, 40))
+        self.assertEqual(2, complete.call_count)
+
+    @staticmethod
+    def saved_run():
+        return json.loads((HERE / "../../ref/yudhishthira-v4.mp4.progress.json").read_text())["planner"]
+
+    def test_real_compound_line_is_rewritten_before_review(self):
+        script = (HERE / "../../ref/yudhishthira-v4.shots").read_text().splitlines()
+        compressed = script[4].split(" | ", 1)[1]
+        moral = script[13].split(" | ", 1)[1]
+        for narration in (compressed, compressed.split(";")[0], moral, "Indra arrives and then speaks.",
+                          "The king, the prince and the dog fall."):
+            with self.subTest(narration=narration):
+                self.assertTrue(ai_episode.compound_story_line(narration))
+        self.assertFalse(ai_episode.compound_story_line("The king gives Apollo, Hermes and Zeus a gift."))
+        rewritten = "Sahadeva falls onto the snow."
+        model = FakeModel(planner_lines=[compressed], repair=lambda flagged: {1: rewritten})
+        beats, _ = plan(model, video_format="story")
+        self.assertEqual(rewritten, beats[0][1])
+        self.assertEqual([1], model.repairs[0]["rewrite"])
 
     def test_a_story_keeps_its_last_draft_when_only_the_editor_objects(self):
         no = {"passed": False, "reason": "beat 2 is close to beat 1", "beats": [2]}

@@ -145,14 +145,14 @@ function groupBounds(state: SceneState, refs: string[], portrait?: Portrait, ful
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-function fitGroup(bounds: Bounds, preferred: Camera, safe: number, portrait = false): Camera {
-  const stage = portrait ? {left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity}
+function fitGroup(bounds: Bounds, preferred: Camera, safe: number, allowOverscan = false): Camera {
+  const stage = allowOverscan ? {left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity}
     : {left: 0, top: 0, right: STAGE.width, bottom: STAGE.height};
   const left = Math.max(bounds.left - FRAME_MARGIN, stage.left);
   const right = Math.min(bounds.right + FRAME_MARGIN, stage.right);
   const top = Math.max(bounds.top - FRAME_MARGIN, stage.top);
   const bottom = Math.min(bounds.bottom + FRAME_MARGIN, stage.bottom);
-  const zoom = Math.max(portrait ? 0 : 1, Math.min(preferred.zoom, STAGE.width / (right - left),
+  const zoom = Math.max(allowOverscan ? 0 : 1, Math.min(preferred.zoom, STAGE.width / (right - left),
     STAGE.height * (1 - safe) / (bottom - top)));
   const halfW = STAGE.width / zoom / 2;
   const halfH = STAGE.height / zoom / 2;
@@ -404,10 +404,11 @@ export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpe
           times.add(Math.min(scene.duration, action.t + (action.duration ?? 0.6)));
         }
       }
+      const framed = new Set(scene.camera.flatMap(key => key.frame ?? []));
       for (const t of times) {
         const state = evaluate(scene, sceneGround(scene), t, {...context.options, effects: false, velocity: false});
         // Ignore the offstage portion of an entrance when finding the master framing.
-        const refs = [...state.actors.filter(actor => actor.x > 55 && actor.x < STAGE.width - 55).map(actor => actor.id),
+        const refs = [...state.actors.filter(actor => framed.has(actor.id) || (actor.x > 55 && actor.x < STAGE.width - 55)).map(actor => actor.id),
           ...[...state.props.values()].map(prop => prop.spec.id)];
         const bounds = groupBounds(state, refs, undefined, true);
         if (bounds) group.bounds = group.bounds ? merge([group.bounds, bounds]) : bounds;
@@ -420,11 +421,17 @@ export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpe
     }
   }
   for (const group of groups) {
+    const procession = group.indices.some(i => scenes[i].timeline.some(cue =>
+      cue.do === "move" && cue.stride !== undefined));
     const anchor = scenes[group.indices[0]].sequence?.anchor;
     const bounds = (anchor && anchors.get(anchor)) || group.bounds;
-    const start = {cx: STAGE.width / 2, cy: STAGE.height / 2, zoom: 1};
+    const fullStage = {cx: STAGE.width / 2, cy: STAGE.height / 2, zoom: 1};
+    // Carried walking positions and falling silhouettes can reach past the painted stage edges.
+    // Fit both ends of the master to the full motion envelope so the opening cannot clip either.
+    const start = procession && bounds ? fitGroup(bounds, fullStage, CAPTION_ZONE, true) : fullStage;
     const end = bounds
-      ? fitGroup(bounds, {cx: (bounds.left + bounds.right) / 2, cy: (bounds.top + bounds.bottom) / 2, zoom: 1.12}, CAPTION_ZONE)
+      ? fitGroup(bounds, {cx: (bounds.left + bounds.right) / 2, cy: (bounds.top + bounds.bottom) / 2, zoom: 1.12},
+        CAPTION_ZONE, procession)
       : start;
     const master = {start, end, duration: group.duration};
     let used = false;
@@ -466,7 +473,9 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
   if (context?.master) {
     const {start, end, duration} = context.master;
     const progress = clamp(((context.options.sequenceTime ?? 0) + t) / duration, 0, 1);
-    const master = interpolateCamera(start, end, ease("inOut", progress));
+    const travel = ease("inOut", progress);
+    // Interpolate the visible rectangle linearly so it contains the envelope throughout the move.
+    const master = {...interpolateCamera(start, end, travel), zoom: 1 / lerp(1 / start.zoom, 1 / end.zoom, travel)};
     const cut = context.cutaway;
     if (!cut || t < cut.start || t >= cut.end) return master;
     return interpolateCamera(cut.camera, master, ease("inOut", clamp((t - cut.end + 0.55) / 0.55, 0, 1)));
