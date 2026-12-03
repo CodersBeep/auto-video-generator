@@ -208,6 +208,30 @@ export function armShoulder(joint: Joints, front: boolean): Point {
   return add(joint.shoulder, rot({x: front ? 4 : -6, y: 4}, joint.lean));
 }
 
+/** Fan the extra limbs from the moving shoulders while retaining the main elbow and wrist motion. */
+export function extraArm(j: Joints, index: number) {
+  const front = index % 2 === 0;
+  const row = Math.floor(index / 2);
+  const root = armShoulder(j, front);
+  const shoulder = add(root, rot({x: front ? 4 : -4, y: 8 + row * 7}, j.lean));
+  const sourceElbow = front ? j.elbowF : j.elbowB;
+  const sourceHand = front ? j.handF : j.handB;
+  const upper = {x: sourceElbow.x - root.x, y: sourceElbow.y - root.y};
+  const fore = {x: sourceHand.x - sourceElbow.x, y: sourceHand.y - sourceElbow.y};
+  const angle = (v: Point) => Math.atan2(v.x, v.y) * 180 / Math.PI;
+  // Carry the animated swing and flex into each arm's own resting angle.
+  const delta = (v: Point, rest: number) => {
+    const degrees = ((angle(v) - rest + j.lean + 540) % 360) - 180;
+    return 34 * Math.sin(degrees * Math.PI / 180);
+  };
+  const side = front ? 1 : -1;
+  const elbow = add(shoulder, rot(dir(side * (117 - row * 34) + delta(upper, front ? 24 : -8),
+    Math.hypot(upper.x, upper.y) * 0.94), j.lean));
+  const hand = add(elbow, rot(dir(side * (159 - row * 44) + delta(fore, front ? 83 : 2),
+    Math.hypot(fore.x, fore.y) * 0.94), j.lean));
+  return {shoulder, elbow, hand};
+}
+
 /**
  * Arm angles that put the hand on `target` (local coordinates), keeping the elbow below the line from
  * shoulder to hand as a real arm would. Unreachable targets get a straight arm pointing at them.

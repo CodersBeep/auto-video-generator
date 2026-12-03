@@ -254,6 +254,15 @@ def mentions(narration, cast):
 
     positions = {cid: start for cid, look in cast.items()
                  if not look.get("extra") and (start := _named(narration, cid)) >= 0}
+    import gods
+    for cid, look in cast.items():
+        entry = gods.ICONOGRAPHY.get(look.get("iconography"))
+        if not entry or look.get("extra") or cid in positions:
+            continue
+        names = [look["iconography"].replace("-", " "), *entry["aliases"]]
+        aliases = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
+        if match := re.search(rf"\b(?:{aliases})\b", narration or "", re.I):
+            positions[cid] = match.start()
     for title in ("king", "queen"):
         if (match := re.search(rf"\bthe {title}\b", narration or "", re.I)) and (cid := title_holder(title, cast)):
             positions.setdefault(cid, match.start())

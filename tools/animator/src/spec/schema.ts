@@ -21,8 +21,8 @@ export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jac
   "casual"] as const;
 export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as const;
 export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf", "turban", "hood", "cap", "mukut",
-  "peacock-crown", "snakes", "winged-helmet", "jata", "veil"] as const;
-export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue"] as const;
+  "peacock-crown", "snakes", "winged-helmet", "jata", "veil", "diadem", "crescent"] as const;
+export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue", "blue-grey", "blue-green", "blue-black"] as const;
 /** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
 /** Animal heads (rigs/AnimalHeads): Jambavan the bear, Garuda the bird, Nandi and the Minotaur, Narasimha, Varaha, Hayagriva. */
 export const HEADS = ["human", "elephant", "monkey", "bear", "bird", "bull", "lion", "boar", "horse"] as const;
@@ -61,6 +61,12 @@ export const Look = z.object({
   rig: z.enum(RIGS),
   name: z.string().min(1).max(48).optional(),
   role: z.string().min(1).max(60).optional(),
+  tradition: z.enum(["indian", "greek", "norse"]).optional(),
+  extra_arms: z.number().int().min(0).max(6).default(0),
+  heads: z.number().int().min(1).max(10).default(1),
+  insignia: z.array(z.enum(["tiger-skin", "rudraksha", "quiver", "skull-garland", "sun-disc", "flame-crown",
+    "earrings", "winged-sandals", "lion-skin", "shackles", "megingjord", "loki-brooch",
+    "brisingamen", "one-hand", "fenrir"])).default([]),
   costume: z.array(Costume).optional(),
   /** Surround this character with a soft divine halo. */
   aura: z.boolean().optional(),
@@ -82,6 +88,7 @@ export const Look = z.object({
 
 /** What can change mid-story for one scene: a disguise, a transformation. Body, head and skin tone cannot. */
 export const LookOverride = z.object({
+  disguised: z.boolean().optional(),
   outfit: z.enum(OUTFITS).optional(), colour: colour.optional(), accent: colour.optional(), hair: z.enum(HAIR).optional(),
   hair_colour: colour.optional(), headwear: z.enum(HEADWEAR).optional(), beard: z.boolean().optional(),
   glasses: z.boolean().optional(), eye_patch: z.boolean().optional(), material: z.enum(MATERIALS).optional(),
@@ -110,6 +117,8 @@ export const Actor = z.object({
   hidden: z.boolean().default(false),
   /** A prop in this actor's hand from the start of the scene. */
   holding: id.optional(),
+  /** Off hand first, then the extra arms in rig order. */
+  extra_holding: z.array(id.nullable()).max(7).default([]),
   /** Initial overlays and animal form supplied by story continuity. */
   costume: z.array(Costume).optional(),
   form: AnimalForm.nullable().optional(),
@@ -380,7 +389,9 @@ export const Episode = z.object({
     for (const actor of scene.actors) {
       if (!episode.cast[actor.id]) issue(`actor ${actor.id} is not in the cast`);
       if (actor.on && !props.has(actor.on)) issue(`${actor.id} stands on unknown prop ${actor.on}`);
-      if (actor.holding && !props.has(actor.holding)) issue(`${actor.id} holds unknown prop ${actor.holding}`);
+      for (const held of [actor.holding, ...actor.extra_holding]) {
+        if (held && !props.has(held)) issue(`${actor.id} holds unknown prop ${held}`);
+      }
     }
     for (const prop of scene.props) {
       if (prop.lap && !scene.actors.some(a => a.id === prop.lap)) issue(`${prop.id} rests on unknown lap ${prop.lap}`);

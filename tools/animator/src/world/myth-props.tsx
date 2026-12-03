@@ -3,6 +3,7 @@ import {Canine} from "../rigs/Creatures";
 import React from "react";
 import type {PropShape} from "./props";
 import {type Palette, mix} from "./palette";
+import {CatChariotTeam} from "./iconography-props";
 import {Flame} from "./library";
 
 /**
@@ -210,6 +211,9 @@ export const MYTH_PROPS: Record<string, PropShape> = {
   }),
 
   chariot,
+  "cat-drawn-chariot": {...chariot, width: 420, description: "Freyja's chariot drawn by two cats",
+    Draw: props => <g><CatChariotTeam {...props} /><chariot.Draw {...props} /></g>},
+
   ...Object.fromEntries(([...HOOFED_RIGS, "wolf", "dog"] as const).filter(kind => kind !== "horse").map(kind => [
     `${kind}-drawn-chariot`, {
       ...chariot, height: 130, width: 590,

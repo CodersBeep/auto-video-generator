@@ -376,7 +376,7 @@ class RuleTests(unittest.TestCase):
             _, out = director.cast_for(("https://x", "k", "m"), "Myth", "", ["Thor's hammer is stolen."], [], CATALOG)
         self.assertNotIn("item", out["thor"], "a plot item is not costume")
         self.assertIn("eye-patch", out["odin"]["attachments"])
-        self.assertEqual(("blue", "jata", "trident"), tuple(out["shiva"][k] for k in ("skin", "headwear", "item")))
+        self.assertEqual(("blue-grey", "jata", "trishul"), tuple(out["shiva"][k] for k in ("skin", "headwear", "item")))
         self.assertTrue(out["thrym"]["giant"])
         self.assertEqual({"rig": "man", "colour": "olive"}, out["farmer"], "ordinary people are left alone")
 

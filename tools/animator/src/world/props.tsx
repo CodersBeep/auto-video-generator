@@ -11,6 +11,7 @@ import {SUN_BOX} from "./raven-components";
 import {CelestialChariot} from "./celestial-chariot";
 import {SIGN_PROPS} from "./signs";
 import {BATTLE_PROPS} from "./battle-props";
+import {ICONIC_CREATURE_PROPS, ICONIC_ITEMS} from "./iconography-props";
 import {MYTH_FLOATS, MYTH_PROPS} from "./myth-props";
 
 /** Local coordinates: (0, 0) is the middle of the prop's base, y grows downward, so the top is -height. */
@@ -141,7 +142,7 @@ const LooseFeather: PropShape = {
 };
 
 export const PROPS: Record<string, PropShape> = {
-  jar: {...Jar, eras: ["ancient", "medieval"]}, pedestal: Pedestal, "celestial-chariot": CelestialChariot, cliff: Cliff, "temple-cliff": TempleCliff, feather: LooseFeather, ...LIBRARY, ...MYTH_PROPS,
+  jar: {...Jar, eras: ["ancient", "medieval"]}, pedestal: Pedestal, "celestial-chariot": CelestialChariot, cliff: Cliff, "temple-cliff": TempleCliff, feather: LooseFeather, ...LIBRARY, ...MYTH_PROPS, ...ICONIC_ITEMS, ...ICONIC_CREATURE_PROPS,
   "sun-box": SUN_BOX,
   ...FORTIFICATION_PROPS,
   ...ADVENTURE_PROPS,
@@ -163,7 +164,7 @@ export function propShape(kind: string): PropShape {
 const PERIODS = ["ancient", "medieval", "modern", "future"];
 
 /** Things that may rest on water. */
-export const FLOATS = new Set(["boat", "longship", "rock", "cliff", "temple-cliff", "feather", "sea-serpent", "kraken", "hydra", ...MYTH_FLOATS]);
+export const FLOATS = new Set(["boat", "longship", "rock", "cliff", "temple-cliff", "feather", "swan", "sea-serpent", "kraken", "hydra", ...MYTH_FLOATS]);
 
 /**
  * The period a prop is drawn in: its own era if given, otherwise the first period the setting and the prop

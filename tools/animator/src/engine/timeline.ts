@@ -1,7 +1,7 @@
 import {isHoofed} from "../rigs/Hoofed";
 import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/schema";
 import {SLOTS} from "../spec/schema";
-import {type Body, BODIES, type Pose, POSES, armShoulder, blend, gait, handWorld, joints, reachAngles} from "../rigs/body";
+import {type Body, BODIES, type Pose, POSES, armShoulder, blend, extraArm, gait, handWorld, joints, reachAngles} from "../rigs/body";
 import {propShape} from "../world/props";
 import {ravenGrip} from "../rigs/Raven";
 import {ensembleScale, ICON_LIFT, type PlacedProp, floats, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
@@ -118,6 +118,7 @@ export type SceneState = {
   departing?: Set<string>;
   /** Samples a short negative offset from a carried scene boundary. */
   motionBefore?: (time: number) => ActorState[];
+  extraHolders?: Map<string, ActorState>;
 };
 
 export type Options = {
@@ -295,6 +296,22 @@ export function hoverBody(actor: ActorState): ActorState {
   return {...actor, y: actor.y - (hip.y + shoulder.y) / 2 * actor.scale};
 }
 
+/** The foot-rooted transform shared by the standing rig and its held decorations. */
+export function standingFrame(actor: ActorState, t: number) {
+  const squash = clamp(actor.squash, -0.5, 0.6);
+  const lie = actor.pose.lie;
+  return {
+    x: actor.x + actor.shake * 9 * Math.sin(t * 61),
+    y: actor.y + actor.shake * 9 * Math.sin(t * 47 + 1),
+    sx: actor.facing * actor.scale * (1 + 0.22 * squash),
+    sy: actor.scale * (1 - 0.24 * squash),
+    tilt: actor.tilt,
+    fall: -90 * lie,
+    fallX: -40 * lie,
+    fallY: -actor.body.hips * lie,
+  };
+}
+
 const toLocal = (actor: ActorState, pt: Point): Point => ({
   x: ((pt.x - actor.x) * actor.facing) / actor.scale,
   y: (pt.y - actor.y) / actor.scale,
@@ -374,9 +391,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const scale = a.scale * (a.on || a.pose === "fly" ? 1 : groupScale);
     const mount = a.on ? props.get(a.on) : undefined;
     const mode = (birdForm(a.form) || a.pose === "fly") && (!mount || !propShape(mount.spec.kind).carriesRiders) ? "fly" : "stand";
-    const flight = CREATURE_RIGS.has(look?.rig) || fastFlyers.has(a.id) ? "fast" : "hover";
+    const articulated = look && (look.heads > 1 || look.extra_arms > 0 || look.attachments.includes("extra-arms"));
+    const flight = !articulated && (CREATURE_RIGS.has(look?.rig) || fastFlyers.has(a.id)) ? "fast" : "hover";
     const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, scale);
-    const pose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
+    const basePose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
+    const pose = a.extra_holding[0] && !twoHands && (a.pose === "stand" || a.pose === "fly")
+      ? {...basePose, armB: [-26, 103] as [number, number]} : basePose;
     let {x, y} = placePoint(a.at, ground);
     // A flyer at a named spot hovers in the frame above the ground, never at or below it (the sky's ground is off-frame).
     if (mode === "fly" && typeof a.at === "string") y = Math.min(y - 140, 470);
@@ -1641,7 +1661,36 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (actor.opacity === 0) absentActors.set(actor.id, "hidden");
     else absentActors.delete(actor.id);
   }
-  return {actors, props, parts, effects, grips, ground, absentActors, departing};
+  const extraHolders = new Map<string, ActorState>();
+  const occupied = new Set(actors.map(actor => actor.holding));
+  const authoredTargets = new Set(scene.timeline.flatMap(action => "target" in action && typeof action.target === "string"
+    ? [action.target.split(".")[0]] : []));
+  for (const spec of scene.actors) {
+    const actor = actorById(spec.id);
+    if (!actor || !spec.extra_holding.length || scene.looks[spec.id]?.disguised) continue;
+    const rig = hoverBody(actor);
+    const j = joints(rig.body, rig.pose);
+    const frame = standingFrame(rig, t + (options.sequenceTime ?? 0));
+    const turn = frame.tilt * Math.PI / 180;
+    const fall = frame.fall * Math.PI / 180;
+    for (const [index, id] of spec.extra_holding.entries()) {
+      if (!id || occupied.has(id) || extraHolders.has(id) || authoredTargets.has(id)) continue;
+      const prop = props.get(id);
+      if (!prop) continue;
+      extraHolders.set(id, actor);
+      if (actor.form || (actor.mode === "fly" && actor.flight === "fast") || (!index && actor.bothHands)) {
+        prop.opacity = 0;
+        continue;
+      }
+      const hand = index ? extraArm(j, index - 1).hand : j.handB;
+      const x = (hand.x * Math.cos(fall) - hand.y * Math.sin(fall) + frame.fallX) * frame.sx;
+      const y = (hand.x * Math.sin(fall) + hand.y * Math.cos(fall) + frame.fallY) * frame.sy;
+      prop.x = frame.x + x * Math.cos(turn) - y * Math.sin(turn);
+      prop.base = frame.y + x * Math.sin(turn) + y * Math.cos(turn)
+        + propShape(prop.spec.kind).height * prop.scale / 2;
+    }
+  }
+  return {actors, props, parts, effects, grips, ground, absentActors, departing, extraHolders};
 }
 
 /** Draw-space arm targeting, including the scale and tilt applied around the feet in Person. */

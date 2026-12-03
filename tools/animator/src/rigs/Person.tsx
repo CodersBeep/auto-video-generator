@@ -3,19 +3,22 @@ import React from "react";
 import {CostumeHem, PatternContext, patternFill} from "../style/patterns";
 import {EMOTIONS, type LookSpec} from "../spec/schema";
 import {blinkAt, breathAt, glintAt, swayAt} from "../engine/life";
-import {hoverBody, type ActorState} from "../engine/timeline";
+import {hoverBody, standingFrame, type ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
-import {type Body, type Joints, type Point, blend, joints} from "./body";
+import {type Body, type Joints, type Point, armShoulder, blend, extraArm, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
 import {propShape} from "../world/props";
 import {Raven} from "./Raven";
 import {AnimalHead, ProfileElephantHead, ProfileFace, ProfileMonkeyHead, furOf, type ProfileExpression} from "./AnimalHeads";
 import {Creatures} from "./Creatures";
 import {Monster} from "./Monsters";
-import {ExtraArms, Serpent, Tail, monkeyFur, mythHeadwear} from "./Myth";
+import {Flame} from "../world/library";
+import {Serpent, Tail, monkeyFur, mythHeadwear} from "./Myth";
 
 import {light, outline, shade} from "./finish";
 import {Braid, Mantle, wardrobe} from "./DressDetails";
+
+import {Insignia} from "./Insignia";
 
 type Garment = {
   sleeve: "none" | "short" | "long";
@@ -97,10 +100,10 @@ function Streak({points, width, colour, opacity}: {points: Point[]; width: numbe
   return <path d={`${d} Z`} fill={colour} opacity={opacity} />;
 }
 
-function Limb({path, colour, width, arm}: {path: string; colour: string; width: number; arm?: "front" | "back"}) {
+function Limb({path, colour, width, arm, paint = colour}: {path: string; colour: string; width: number; paint?: string; arm?: "front" | "back"}) {
   return <g fill="none" strokeLinecap="round" strokeLinejoin="round">
     <path d={path} stroke={shade(colour)} strokeWidth={width + 2} />
-    <path data-arm={arm} d={path} stroke={colour} strokeWidth={width} />
+    <path data-arm={arm} d={path} stroke={paint} strokeWidth={width} />
     <path d={path} stroke={light(colour)} strokeWidth={width * 0.24} transform="translate(1 -1)" />
   </g>;
 }
@@ -182,7 +185,7 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
     return <Monster rig={look.rig} state={state} p={p} t={t} />;
   }
   if (look.rig === "wolf" || look.rig === "wyvern" || look.rig === "dog") {
-    return <Creatures kind={look.rig} state={state} p={p} t={t} />;
+    return <Creatures kind={look.rig} state={state} p={p} t={t} fenrir={look.insignia.includes("fenrir")} />;
   }
   const shake = state.shake * 9;
   const dx = shake * Math.sin(t * 61), dy = shake * Math.sin(t * 47 + 1);
@@ -198,15 +201,13 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
   const hovering = state.mode === "fly";
   state = hoverBody(state);
   const lie = state.pose.lie;
-  // Squash and stretch about the feet: a landing flattens and widens the body, a launch stretches it.
-  const sq = Math.max(-0.5, Math.min(0.6, state.squash));
-  const sx = 1 + 0.22 * sq, sy = 1 - 0.24 * sq;
+  const frame = standingFrame(state, t);
   const height = state.body.thigh + state.body.shin + state.body.torso;
   return (
-    <g transform={`translate(${state.x + dx} ${state.y + dy}) rotate(${state.tilt}) scale(${state.facing * state.scale * sx} ${state.scale * sy})`}>
+    <g transform={`translate(${frame.x} ${frame.y}) rotate(${frame.tilt}) scale(${frame.sx} ${frame.sy})`}>
       {state.blur > 0.05 && <SpeedLines state={state} p={p} height={height} fly={false} />}
       {!hovering && <ellipse cx={0} cy={2} rx={46 + 60 * lie} ry={8} fill={p.shadow} opacity={0.25} />}
-      <g transform={`translate(${-40 * lie} ${-state.body.hips * lie}) rotate(${-90 * lie})`}>
+      <g transform={`translate(${frame.fallX} ${frame.fallY}) rotate(${frame.fall})`}>
         <Standing style={style} look={look} state={state} p={p} t={t} blink={blink} breath={breath} trail={sway} />
       </g>
     </g>
@@ -242,32 +243,56 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
 
   const breathe = breath * (1.55 - 0.8 * state.gaitAmount);
   const glint = regalia || garment.belt || state.costume?.includes("necklace") ? glintAt(state.id, t) : 0;
-  const shoulderF = {x: j.shoulder.x + 4, y: j.shoulder.y + 4 + breathe};
-  const shoulderB = {x: j.shoulder.x - 6, y: j.shoulder.y + 4 + breathe};
-
-  const arm = (front: boolean) => {
-    const s = front ? shoulderF : shoulderB, e = front ? j.elbowF : j.elbowB, h = front ? j.handF : j.handB;
-    const bare = front ? skin : skinShade;
-    const sleeveColour = front ? top : topShade;
-    const w = body.arm;
+  const head = {...j.head, y: j.head.y + breathe};
+  const neck = {...j.neck, y: j.neck.y + breathe};
+  const heads = Array.from({length: look.heads - 1}, (_, index) => {
+    const side = index % 2 === 0 ? -1 : 1;
+    const rank = Math.floor(index / 2);
+    const many = look.heads > 3;
+    const size = many ? 0.68 - rank * 0.065 : 0.73;
+    const offset = many ? 1.38 + rank * 1.20 - rank * rank * 0.06 : 1.3;
+    const at = {x: head.x + side * offset * body.headRx,
+      y: head.y + body.headRy * (many ? 0.10 + rank * 0.13 + rank * rank * 0.037 : -0.57)};
+    return {index, side, size, at};
+  }).reverse();
+  const breathingShoulder = (shoulder: Point) => ({...shoulder, y: shoulder.y + breathe});
+  const arm = (front: boolean, index?: number) => {
+    const extra = index === undefined ? undefined : extraArm(j, index);
+    const s = breathingShoulder(extra?.shoulder ?? armShoulder(j, front));
+    const e = extra?.elbow ?? (front ? j.elbowF : j.elbowB);
+    const h = extra?.hand ?? (front ? j.handF : j.handB);
+    const bare = front && !extra ? skin : skinShade;
+    const sleeveColour = front || extra ? top : topShade;
+    const w = body.arm * (extra ? 0.83 : 1);
     const opening = state.gesture?.arm === (front ? "armF" : "armB") ? state.gesture.amount : 0;
+    if (!extra && !front && look.insignia.includes("one-hand")) {
+      const stump = lerpP(e, h, 0.72);
+      return <g data-detail="missing-hand">
+        <Limb arm="back" path={line(s, e, stump)} colour={bare} width={w} />
+        <Limb path={seg(lerpP(e, stump, 0.68), stump)} colour={accent} width={w + 2} />
+      </g>;
+    }
     const sleeveEnd = lerpP(s, e, 0.6);
     const cuffStart = lerpP(e, h, 0.35), cuffEnd = lerpP(e, h, 0.85);
     return (
-      <g>
-        <Limb arm={front ? "front" : "back"} path={line(s, e, h)}
-          colour={garment.sleeve === "long" ? sleeveColour : bare} width={w} />
-        {garment.sleeve === "short" && <Limb path={seg(s, sleeveEnd)} colour={sleeveColour} width={w + 3} />}
+      <g data-extra-arm={index}>
+        <Limb arm={extra ? undefined : front ? "front" : "back"} path={line(s, e, h)}
+          colour={garment.sleeve === "long" ? sleeveColour : bare}
+          paint={garment.sleeve === "long" ? fabricFill("body", sleeveColour) : undefined} width={w} />
+        {garment.sleeve === "short" && <Limb path={seg(s, sleeveEnd)} colour={sleeveColour} paint={fabricFill("body", sleeveColour)} width={w + 3} />}
         {garment.sleeve !== "none" && <path d={garment.sleeve === "short"
           ? armBand(s, e, 0.62, w + 2) : armBand(e, h, 0.88, w - 1)}
-          fill="none" stroke={front ? accent : shade(accent)} strokeWidth={2.8} strokeLinecap="round" />}
+          fill="none" stroke={fabricFill("band", accent)} strokeWidth={2.8} strokeLinecap="round" />}
+        {extra && <path d={armBand(e, h, 0.83, w)} stroke={metal} strokeWidth={3} />}
         {look.outfit === "armour" && <Limb path={seg(cuffStart, cuffEnd)}
           colour={front ? accent : shade(accent)} width={w + 2} />}
-        {front && regalia && garment.sleeve !== "long" && <path data-detail="armlet"
+        {(front || extra) && regalia && garment.sleeve !== "long" && <path data-detail="armlet"
           d={armBand(s, e, 0.81, w + 1)} fill="none" stroke={metal} strokeWidth={3.7} strokeLinecap="round" />}
         {front && look.rig === "large" && garment.sleeve !== "long" && look.outfit !== "armour" &&
           <path data-detail="skin-bands" d={`${armBand(e, h, 0.24, w * 0.7)} ${armBand(e, h, 0.34, w * 0.55)}`}
             stroke={shade(bare)} strokeWidth={1.7} strokeLinecap="round" fill="none" />}
+        {!extra && front && look.insignia.includes("shackles") &&
+          <circle data-detail="shackles" cx={h.x} cy={h.y} r={w * 0.85} fill="none" stroke={p.cloth.steel} strokeWidth={3} />}
         <ellipse cx={h.x} cy={h.y} rx={w * (0.62 + 0.44 * opening)} ry={w * (0.62 - 0.15 * opening)}
           transform={opening > 0 ? `rotate(${Math.atan2(h.y - e.y, h.x - e.x) * 180 / Math.PI} ${h.x} ${h.y})` : undefined}
           fill={bare} {...outline(bare)} />
@@ -387,11 +412,14 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
     <g>
       {style === "norse" && !bridal && !state.costume?.includes("cloak") &&
         <g transform={`translate(${j.shoulder.x} ${j.shoulder.y}) rotate(${j.lean})`}>
-          <Mantle kind="norse-cloak" colour={topShade} trim={accent} length={T * 1.38} trail={trail} />
+          <Mantle kind="norse-cloak" colour={topShade} paint={fabricFill("body", topShade)} trim={accent} length={T * 1.38} trail={trail} />
         </g>}
       {state.costume?.includes("cloak") && <g transform={`translate(${j.shoulder.x} ${j.shoulder.y}) rotate(${j.lean})`}>
         <path d={`M7 -6 Q-24 -14 -35 9 L${-55 + trail} 123 ${-43 + trail} 111 ${-40 + trail} 131 ${-30 + trail} 115 ${-24 + trail} 129 ${-17 + trail} 110 ${-7 + trail} 118 7 12 Z`} fill={fabricFill("body", p.deep)} />
         <path d={`M-12 3 ${-40 + trail} 111 M-4 9 ${-30 + trail} 116 M3 13 ${-17 + trail} 110`} stroke={p.stone} opacity={0.7} strokeWidth={3} />
+        {look.insignia.includes("brisingamen") && <g data-detail="falcon-cloak" transform={`skewX(${Math.atan(trail / 123) * 180 / Math.PI})`} fill="none" stroke={p.cloth.steel} strokeWidth={2}>
+          <path d="M-32 32 l7 8 8 -5 m-18 18 l7 8 8 -5 m-19 18 l7 8 8 -5 m-23 18 l7 8 8 -5 M-15 30 l7 8 8 -5 m-18 20 l7 8 8 -5 m-20 20 l7 8 8 -5 m-20 20 l7 8 8 -5" />
+        </g>}
       </g>}
       {look.attachments.includes("wings") && (
         <g transform={`translate(${j.shoulder.x + 4} ${j.shoulder.y + 182})`}><FoldedWing p={p} loss={state.wingLoss} /></g>
@@ -400,16 +428,39 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
         <Tail from={{x: j.hip.x - body.hips * 0.8, y: j.hip.y - 10}} size={body.thigh + body.shin}
           colour={look.head === "monkey" ? monkeyFur(p) : hairColour} t={t} />
       )}
-      {look.attachments.includes("extra-arms") && (
-        <ExtraArms shoulder={j.shoulder} width={body.arm} skin={skin} shade={skinShade} t={t} />
-      )}
+      <g transform={`translate(${j.shoulder.x} ${j.shoulder.y}) rotate(${j.lean})`}>
+        <Insignia marks={look.insignia} p={p} back />
+      </g>
+      {Array.from({length: look.extra_arms || (look.attachments.includes("extra-arms") ? 2 : 0)}, (_, index) =>
+        <React.Fragment key={index}>{arm(index % 2 === 0, index)}</React.Fragment>)}
       {arm(false)}
       {leg(false)}
       {leg(true)}
       {skirt}
+      {heads.map(({index, side, at, size}) => (
+        <Limb key={index} path={`M${j.shoulder.x + side * body.chest * 0.8} ${j.shoulder.y + breathe + 6}
+          Q${at.x} ${at.y + body.headRy * (size + 0.25)} ${at.x} ${at.y + body.headRy * size * 0.68}`}
+          colour={skinShade} width={body.headRx * size * 0.59} />
+      ))}
       {torso}
-      <Limb path={seg({x: j.shoulder.x + 2, y: j.shoulder.y + 6}, j.neck)} colour={skin} width={body.headRx * 0.55} />
-      <Head style={style} look={look} state={state} p={p} t={t} at={j.head} tilt={j.headTilt} blink={blink} sway={trail * 1.7} skin={skin} hair={hairColour} />
+      <g transform={`translate(${j.shoulder.x} ${j.shoulder.y}) rotate(${j.lean}) scale(${body.torso / 74})`}>
+        <Insignia marks={look.insignia} p={p} />
+      </g>
+      {look.insignia.includes("winged-sandals") && <g transform={`translate(${j.ankleF.x} ${j.ankleF.y})`}>
+        <path data-detail="winged-sandal" d="M-2 -1 Q-17 -1 -20 -21 Q-9 -15 -7 -12 L-8 -21 Q2 -14 3 -4Z"
+          fill={p.bone} {...outline(p.bone)} />
+      </g>}
+      {look.insignia.includes("sun-disc") && <g data-detail="sun-disc" transform={`translate(${head.x - 6} ${head.y - 5})`}>
+        <circle r={body.headRy * 1.45} fill={p.cloth.gold} opacity={0.35} />
+        <circle r={body.headRy * 1.57} fill="none" stroke={p.cloth.gold} strokeWidth={2} />
+      </g>}
+      {heads.map(({index, side, at, size}) => <g key={index} data-extra-head={index}
+        transform={`translate(${at.x} ${at.y}) scale(${side * size} ${size})`}>
+        <Head style={style} look={look} state={{...state, talking: 0, mouth: 0}} p={p} t={t}
+          at={{x: 0, y: 0}} tilt={j.headTilt * side} skin={skinShade} hair={hairColour} blink={blink} sway={trail * side * 1.7} />
+      </g>)}
+      <Limb path={seg({x: j.shoulder.x + 2, y: j.shoulder.y + 6 + breathe}, neck)} colour={skin} width={body.headRx * 0.55} />
+      <Head style={style} look={look} state={state} p={p} t={t} at={head} tilt={j.headTilt} blink={blink} sway={trail * 1.7} skin={skin} hair={hairColour} />
       {look.attachments.includes("serpent") && <Serpent shoulder={j.shoulder} p={p} t={t} />}
       {arm(true)}
       {state.smear > 0 && state.smearFrom && <Smear state={state} p={p} />}
@@ -569,7 +620,7 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
       {look.beard && profile.mouthOpacity > 0 && <ellipse cx={mouth.x} cy={mouth.y} rx={rx * 0.18}
         ry={rx * (0.08 + 0.10 * profile.open)} fill={skin} opacity={profile.mouthOpacity} />}
       <ProfileFace rx={rx} eye={eye} mouth={mouth} face={profile} ink={ink} />
-      {look.attachments.includes("eye-patch") && <g>
+      {look.attachments.includes("eye-patch") && <g data-detail="eye-patch">
         <path d={`M${rx * 0.95} ${-ry * 0.5} L${-rx * 0.9} ${-ry * 0.2}`} stroke={ink} strokeWidth={rx * 0.09} />
         <ellipse cx={eye.x} cy={eye.y} rx={rx * 0.27} ry={rx * 0.23} fill={ink} />
       </g>}
@@ -582,7 +633,7 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
         <ellipse cx={-rx * 0.35} cy={ry * 0.12} rx={rx * 0.2} ry={ry * 0.22} fill={skin} {...outline(skin)} />
         <path d={`M${-rx * 0.44} ${ry * 0.1} q${rx * 0.13} ${-ry * 0.18} ${rx * 0.15} ${ry * 0.05}`}
           fill="none" stroke={shade(skin)} strokeWidth={rx * 0.062} strokeLinecap="round" />
-        {(style === "indian" || look.aura || look.headwear === "crown") &&
+        {(style === "indian" || look.aura || look.headwear === "crown" || look.insignia.includes("earrings")) &&
           <circle cx={-rx * 0.36} cy={ry * 0.36} r={rx * 0.12} fill="none" stroke={gold} strokeWidth={rx * 0.083} />}
       </g>}
       {style === "indian" && !look.attachments.includes("third-eye") &&
@@ -601,6 +652,11 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
           fill="#fffdf8" fillOpacity={0.88} stroke="#fffaf1" strokeWidth={2.4} strokeLinejoin="round" />
         <path d={`M${rx * 0.75} ${-ry * 0.7} Q0 ${-ry * 1.2} ${-rx * 0.9} ${-ry * 0.58}`}
           fill="none" stroke="#d89887" strokeWidth={4} />
+      </g>}
+      {look.insignia.includes("flame-crown") && <g data-detail="flame-crown">
+        {[-0.64, -0.32, 0, 0.32, 0.64].map((offset, i) =>
+          <Flame key={offset} x={offset * rx + sway * 0.07} y={-ry * (1.1 + (2 - Math.abs(i - 2)) * 0.26)}
+            size={ry / 55 * (1 - Math.abs(offset) * 0.5)} p={p} t={t} glow={false} />)}
       </g>}
       {look.headwear !== "hood" && hat}
       {look.attachments.includes("third-eye") && <g>

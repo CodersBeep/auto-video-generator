@@ -119,6 +119,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     if (scene.graphic?.type === "map" && !scene.graphic.countries?.some((c) => c.highlight)) {
       problems.push(`${where}: a map graphic needs countries with at least one highlighted`);
     }
+    const initiallyHeld = new Set(scene.actors.flatMap(actor => [actor.holding, ...actor.extra_holding]));
     for (const prop of scene.props) {
       if (prop.kind === "icon") {
         if ((!prop.icon || !episode.icons[prop.icon]) && !revealStandIn(scene, prop)) problems.push(`${where}: icon prop ${prop.id} needs an icon from the episode's icons`);
@@ -137,7 +138,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
       } else if (!propEra(prop.kind, prop.era, place.eras)) {
         problems.push(`${where}: ${prop.kind} does not exist in the time of ${scene.setting.id} (${place.eras.join(", ")})`);
       }
-      if (place.water && typeof prop.at === "string" && !prop.on && !FLOATS.has(prop.kind)) {
+      if (place.water && typeof prop.at === "string" && !prop.on && !initiallyHeld.has(prop.id) && !FLOATS.has(prop.kind)) {
         problems.push(`${where}: ${prop.id} would sink in ${scene.setting.id}; put it on a boat or rock (on), or place it in the air`);
       }
     }

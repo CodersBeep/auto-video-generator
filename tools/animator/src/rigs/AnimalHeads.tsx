@@ -164,7 +164,7 @@ export function ProfileElephantHead({rx, ry, skin, p, t, face}: {rx: number; ry:
   const inner = mix(hide, "#e7a6a0", 0.45);
   const sway = Math.sin(t * 1.7) * 4 + face.open * 6 * Math.sin(t * 9);
   const R = rx * 1.18, Ry = ry * 1.12;
-  const tipX = rx * 1.05 + sway * 0.6, tipY = ry * 2.25;
+  const tipX = rx * 1.55 + sway * 0.6, tipY = ry * 1.97;
   return (
     <g>
       <g transform={`rotate(${Math.sin(t * 1.3) * 3} ${-rx * 0.25} ${-ry * 0.2})`}>
@@ -175,7 +175,7 @@ export function ProfileElephantHead({rx, ry, skin, p, t, face}: {rx: number; ry:
       </g>
       <ellipse cx={-rx * 0.05} cy={-ry * 0.05} rx={R} ry={Ry} fill={hide} {...outline(hide)} />
       <ellipse cx={rx * 0.35} cy={-ry * 0.72} rx={rx * 0.55} ry={ry * 0.32} fill={mix(hide, "#ffffff", 0.12)} />
-      <path fill={hide} d={`M${rx * 0.55} ${ry * 0.05} C${rx * 1.25} ${ry * 0.35} ${rx * 1.05 + sway * 0.3} ${ry * 1.3}
+      <path data-detail="trunk" fill={hide} {...outline(hide, 1.4)} d={`M${rx * 0.55} ${ry * 0.05} C${rx * 1.25} ${ry * 0.35} ${rx * 1.05 + sway * 0.3} ${ry * 1.3}
         ${tipX} ${tipY} C${tipX + rx * 0.25} ${tipY + ry * 0.15} ${tipX + rx * 0.35} ${tipY - ry * 0.2} ${tipX + rx * 0.12} ${tipY - ry * 0.3}
         C${rx * 0.75 + sway * 0.4} ${ry * 1.35} ${rx * 0.7} ${ry * 0.75} ${rx * 0.12} ${ry * 0.6} Z`} />
       {[0.55, 0.85, 1.15, 1.45].map((k, i) => (
@@ -184,6 +184,7 @@ export function ProfileElephantHead({rx, ry, skin, p, t, face}: {rx: number; ry:
       ))}
       <path fill="#f3ead6" d={`M${rx * 0.5} ${ry * 0.55} C${rx * 0.85} ${ry * 0.95} ${rx * 1.25} ${ry * 0.95} ${rx * 1.35} ${ry * 0.7}
         C${rx * 1.1} ${ry * 0.8} ${rx * 0.85} ${ry * 0.7} ${rx * 0.65} ${ry * 0.42} Z`} />
+      <path data-detail="broken-tusk" d={`M${rx * 0.68} ${ry * 0.52} l${rx * 0.28} 2 -2 4 -6 -1Z`} fill={p.bone} {...outline(p.bone)} />
       <ProfileFace rx={rx} eye={{x: rx * 0.4, y: -ry * 0.12}} mouth={{x: rx * 0.32, y: ry * 0.72}}
         face={face} ink={p.night} />
     </g>

@@ -1264,7 +1264,9 @@
     },
     "pegasus": {
       "description": "Pegasus, a white winged horse",
-      "parts": [],
+      "parts": [
+        "seat"
+      ],
       "height": 170,
       "eras": [
         "ancient",
@@ -1272,7 +1274,8 @@
         "modern",
         "future"
       ],
-      "floats": false
+      "floats": false,
+      "carriesRiders": true
     },
     "raven": {
       "description": "black raven (Odin's ravens Huginn and Muninn)",
@@ -1758,6 +1761,21 @@
       "floats": false,
       "carriesRiders": true
     },
+    "cat-drawn-chariot": {
+      "description": "Freyja's chariot drawn by two cats",
+      "parts": [
+        "top",
+        "deck",
+        "seat"
+      ],
+      "height": 130,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
     "goat-drawn-chariot": {
       "description": "A chariot harnessed to two goats",
       "parts": [
@@ -1972,6 +1990,390 @@
         "future"
       ],
       "floats": true
+    },
+    "trishul": {
+      "description": "Shiva's trishul with its tied hourglass damaru",
+      "parts": [],
+      "height": 240,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "gandiva": {
+      "description": "Arjuna's Gandiva bow with gold tips and grip",
+      "parts": [],
+      "height": 170,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "shankha": {
+      "description": "Vishnu's spiral conch shell",
+      "parts": [],
+      "height": 45,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "pasha": {
+      "description": "looped pasha noose",
+      "parts": [],
+      "height": 65,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "parashu": {
+      "description": "Ganesha’s short hafted axe",
+      "parts": [],
+      "height": 90,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "veena": {
+      "description": "long-necked veena with two resonators",
+      "parts": [],
+      "height": 105,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "water-pot": {
+      "description": "small ritual water pot",
+      "parts": [],
+      "height": 40,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "vajra": {
+      "description": "double-ended many-pronged vajra thunderbolt",
+      "parts": [],
+      "height": 90,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "sacred-flame": {
+      "description": "ritual flame in a shallow bowl",
+      "parts": [],
+      "height": 55,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "coin-stream": {
+      "description": "Lakshmi's cascade of gold coins",
+      "parts": [],
+      "height": 72,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "aegis": {
+      "description": "Athena's fringed aegis with a gorgon emblem",
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "caduceus": {
+      "description": "Hermes's winged staff entwined with two snakes",
+      "parts": [],
+      "height": 115,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "shell": {
+      "description": "Aphrodite's scallop shell",
+      "parts": [],
+      "height": 44,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "forge-hammer": {
+      "description": "smith's square-faced forge hammer",
+      "parts": [],
+      "height": 78,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "tongs": {
+      "description": "blacksmith's hinged tongs",
+      "parts": [],
+      "height": 84,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "thyrsus": {
+      "description": "Dionysus's ivy-wrapped pinecone staff",
+      "parts": [],
+      "height": 151,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "grapes": {
+      "description": "bunch of grapes with a vine leaf",
+      "parts": [],
+      "height": 46,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "wheat": {
+      "description": "Demeter's sheaf of wheat",
+      "parts": [],
+      "height": 75,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "pomegranate": {
+      "description": "Persephone's crimson pomegranate",
+      "parts": [],
+      "height": 35,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "club": {
+      "description": "Heracles's knotted olive-wood club",
+      "parts": [],
+      "height": 94,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "spindle": {
+      "description": "Frigg's spindle with fibre wound around it",
+      "parts": [],
+      "height": 53,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "agni-ram": {
+      "description": "Agni's ram with curled horns and a copper collar",
+      "parts": [
+        "seat"
+      ],
+      "height": 123,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "nandi": {
+      "description": "Nandi, Shiva's white bull with a gold neck bell",
+      "parts": [
+        "seat"
+      ],
+      "height": 176,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "buffalo": {
+      "description": "Yama's dark water buffalo",
+      "parts": [
+        "seat"
+      ],
+      "height": 195,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "airavata": {
+      "description": "Indra's white elephant Airavata",
+      "parts": [
+        "seat"
+      ],
+      "height": 139,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "garuda-mount": {
+      "description": "garuda mount",
+      "parts": [
+        "seat"
+      ],
+      "height": 170,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "swan": {
+      "description": "swan",
+      "parts": [],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": true
+    },
+    "eagle": {
+      "description": "eagle",
+      "parts": [],
+      "height": 60,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "owl": {
+      "description": "owl",
+      "parts": [],
+      "height": 77,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "peacock": {
+      "description": "peacock",
+      "parts": [],
+      "height": 100,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "mouse": {
+      "description": "Ganesha's small long-tailed mouse",
+      "parts": [],
+      "height": 31,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "durga-lion": {
+      "description": "Durga's golden lion",
+      "parts": [
+        "seat"
+      ],
+      "height": 142,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "durga-tiger": {
+      "description": "Durga's striped tiger",
+      "parts": [
+        "seat"
+      ],
+      "height": 128,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "sleipnir": {
+      "description": "Odin's eight-legged grey horse Sleipnir",
+      "parts": [
+        "seat"
+      ],
+      "height": 144,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
+    "cerberus": {
+      "description": "Cerberus, the three-headed guardian hound",
+      "parts": [],
+      "height": 150,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "bifrost": {
+      "description": "Bifröst, the rainbow bridge",
+      "parts": [],
+      "height": 112,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
     },
     "sun-box": {
       "description": "hand-sized carved wooden sun box that releases a bright rising sun when its lid opens; use for a box containing daylight",
@@ -2599,7 +3001,9 @@
       "snakes",
       "winged-helmet",
       "jata",
-      "veil"
+      "veil",
+      "diadem",
+      "crescent"
     ],
     "skins": [
       "light",
@@ -2607,7 +3011,10 @@
       "tan",
       "brown",
       "dark",
-      "blue"
+      "blue",
+      "blue-grey",
+      "blue-green",
+      "blue-black"
     ],
     "rigs": [
       "man",
