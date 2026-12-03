@@ -597,34 +597,79 @@ SEQUENCE_PLACE = ("setting", "time", "weather", "room", "site", "recipe", "light
 WEATHER = ("calm", "wind", "rain")
 
 
-def sequence_plan(result, rows, cast, places, rooms, recipes, *, require_presence=False):
-    """Validate a complete, contiguous assignment before applying shared settings."""
-    if not isinstance(result, dict) or not isinstance(result.get("sequences"), list):
+def sequence_plan(result, rows, cast, places, rooms, recipes, *, require_presence=False, problems=None):
+    """Return the validated plan, or append up to eight diagnostics and return {}."""
+    errors = []
+    plan = _sequence_plan(result, rows, cast, places, rooms, recipes, require_presence, errors)
+    if problems is not None:
+        problems.extend(errors[:8])
+    return plan if not errors else {}
+
+
+def _sequence_plan(result, rows, cast, places, rooms, recipes, require_presence, errors):
+    if not isinstance(result, dict):
+        errors.append("world plan: expected a JSON object with sequences and lines lists")
         return {}
-    definitions, anchors = {}, {}
-    for item in result["sequences"]:
+    definitions, anchors, sequence_ids = {}, {}, set()
+    sequences = result.get("sequences")
+    if not isinstance(sequences, list):
+        errors.append("world plan: sequences must be a list of sequence objects")
+        sequences = []
+    for index, item in enumerate(sequences):
         if not isinstance(item, dict):
-            return {}
+            errors.append(f"sequences[{index}]: expected a sequence object, got {item!r}")
+            continue
+        start = len(errors)
         sid = item.get("id")
-        if not isinstance(sid, str) or ident(sid) != sid or sid in definitions:
-            return {}
+        label = f"sequence {sid!r}"
+        valid_id = isinstance(sid, str) and ident(sid) == sid
+        if not valid_id:
+            errors.append(f"{label}: sequences[{index}].id must start with a lowercase letter and contain "
+                          "only lowercase letters, digits or hyphens")
+        elif sid in sequence_ids:
+            errors.append(f"{label}: duplicate id at sequences[{index}]; use a unique sequence id")
+        if valid_id:
+            sequence_ids.add(sid)
+
         purpose, present = item.get("purpose"), item.get("cast")
-        if not isinstance(purpose, str) or not purpose.strip() or not isinstance(present, list) or any(
-                not isinstance(who, str) or who not in cast for who in present):
-            return {}
+        if not isinstance(purpose, str) or not purpose.strip():
+            errors.append(f"{label}: purpose must be a non-empty string")
+        if not isinstance(present, list):
+            errors.append(f"{label}: cast must be a list of cast IDs (or []); allowed: {', '.join(sorted(cast)) or 'none'}")
+        else:
+            for who in present:
+                if not isinstance(who, str) or who not in cast:
+                    errors.append(f"{label}: cast contains unknown ID {who!r}; allowed: {', '.join(sorted(cast)) or 'none'}")
         anchor = item.get("return_to")
         if anchor is not None:
-            if not isinstance(anchor, str) or anchor not in anchors or item.get("anchor"):
-                return {}
+            if not isinstance(anchor, str) or anchor not in anchors:
+                errors.append(f"{label}: return_to {anchor!r} must name an earlier sequence with anchor: true; "
+                              f"allowed: {', '.join(anchors) or 'none (omit return_to)'}")
+            if item.get("anchor"):
+                errors.append(f"{label}: anchor must be omitted or false when return_to is set")
+            if len(errors) != start:
+                continue
             place_hint = anchors[anchor]
         else:
             recipe = clean_recipe(item.get("recipe"), recipes)
             place_id = item.get("place")
             if not isinstance(place_id, str) or (place_id not in places and not (recipe and place_id == "plain")):
-                return {}
+                allowed = sorted(places)
+                if recipe and "plain" not in places:
+                    allowed.append("plain")
+                repair = ""
+                if place_id == "plain" and not recipe:
+                    structures = ", ".join(recipes.get("structure", ())) or "none"
+                    repair = f"; plain requires a recipe with a valid structure: {structures}"
+                errors.append(f"{label}: place {place_id!r} is not a known place; "
+                              f"use one of: {', '.join(allowed) or 'none'}{repair}")
             time, weather = item.get("time"), item.get("weather")
-            if time not in TIMES or weather not in WEATHER:
-                return {}
+            if time not in TIMES:
+                errors.append(f"{label}: time {time!r} must be one of: {', '.join(TIMES)}")
+            if weather not in WEATHER:
+                errors.append(f"{label}: weather {weather!r} must be one of: {', '.join(WEATHER)}")
+            if len(errors) != start:
+                continue
             place_hint = {"setting": place_id, "time": time, "weather": weather}
             if recipe:
                 place_hint["recipe"] = recipe
@@ -662,29 +707,51 @@ def sequence_plan(result, rows, cast, places, rooms, recipes, *, require_presenc
 
     lines = result.get("lines")
     if not isinstance(lines, list):
+        errors.append("world plan: lines must be a list of line objects")
         return {}
     ids = [row[0] for row in rows if not row[4]]
-    if [item.get("id") for item in lines if isinstance(item, dict)] != ids or len(lines) != len(ids):
-        return {}
-    assigned = dict(zip(ids, (item.get("sequence") for item in lines)))
-    has_presence = require_presence or any(item.get("presence") is not None for item in lines)
-    events = dict(zip(ids, lines))
+    events = {}
+    for index, item in enumerate(lines):
+        expected = ids[index] if index < len(ids) else None
+        if expected is None:
+            extra = item.get("id") if isinstance(item, dict) else item
+            errors.append(f"lines[{index}]: unexpected extra entry {extra!r}; allowed line IDs in order: {', '.join(ids)}")
+        elif not isinstance(item, dict):
+            errors.append(f"line {expected}: lines[{index}] must be a line object with id {expected!r}")
+        elif item.get("id") != expected:
+            errors.append(f"line {expected}: lines[{index}].id is {item.get('id')!r}; expected {expected!r} in narration order")
+        else:
+            events[expected] = item
+    for sid in ids[len(lines):]:
+        errors.append(f"line {sid}: missing line object in lines; include id {sid!r} in narration order")
+
+    assigned = {sid: item.get("sequence") for sid, item in events.items()}
+    has_presence = require_presence or any(item.get("presence") is not None for item in events.values())
     seen, plan, previous = set(), {}, None
-    present = []
+    present = None
     headlines_left = len(definitions) // 2
     for sid, narration, _, _, graphic in rows:
         if graphic:
             previous = None
             continue
-        group = assigned[sid]
-        if not isinstance(group, str) or group not in definitions:
-            return {}
+        item = events.get(sid, {}).get("presence")
+        if has_presence and sid in events and not isinstance(item, dict):
+            errors.append(f"line {sid}: missing presence object; supply a JSON object (use {{}} if no events)")
+        group = assigned.get(sid)
+        if sid not in events or not isinstance(group, str) or group not in definitions:
+            if sid in events and (not isinstance(group, str) or group not in sequence_ids):
+                errors.append(f"line {sid}: sequence {group!r} must name a defined sequence; "
+                              f"allowed: {', '.join(sorted(sequence_ids)) or 'none'}")
+            present = None
+            continue
         opening = group != previous
         if opening and group in seen:
-            return {}
+            errors.append(f"line {sid}: sequence {group!r} resumes after a break; assign it to one contiguous "
+                          "block of narration without graphics, or use a new sequence id")
         anchor = definitions[group]["sequence"].get("anchor")
         if opening and anchor and anchor != group and anchor not in seen:
-            return {}
+            errors.append(f"line {sid}: sequence {group!r} uses return_to {anchor!r} before that anchor appears; "
+                          f"assign earlier lines to {anchor!r} or remove return_to from {group!r}")
         if opening:
             sequence = definitions[group]["sequence"]
             lines_in_group = [line_id for line_id in ids if assigned[line_id] == group]
@@ -701,15 +768,20 @@ def sequence_plan(result, rows, cast, places, rooms, recipes, *, require_presenc
         if has_presence:
             if opening:
                 present = definitions[group]["sequence"]["cast"]
-            item = events[sid].get("presence")
             if not isinstance(item, dict):
-                raise ValueError(f"{sid}: missing presence object")
-            try:
-                plan[sid]["presence"], present = blocking.clean_events(item, present, cast, narration)
-            except ValueError as error:
-                raise ValueError(f"{sid}: {error}") from error
+                present = None
+            elif present is not None:
+                try:
+                    plan[sid]["presence"], present = blocking.clean_events(item, present, cast, narration)
+                except ValueError as error:
+                    errors.append(f"line {sid}, sequence {group!r}: {error}")
+                    present = None
         previous = group
-    return plan if seen == definitions.keys() else {}
+    if events.keys() == set(ids):
+        for group in sorted(definitions.keys() - seen):
+            errors.append(f"sequence {group!r}: no line uses this id in its sequence field; "
+                          "assign it a contiguous block of lines or remove the sequence")
+    return plan
 
 
 TEASER = re.compile(r"^\s*(?:imagine|what if|picture this|suppose|would you)\b", re.I)
@@ -1009,7 +1081,8 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
             "actors who physically travel, dialogue as ordered [speaker, listener] pairs, and facing as pairs of "
             "actors who face each other in a physical interaction. Omit empty fields "
             "but supply the presence object on every line. Initial cast plus entrances and transformation "
-            "targets are the only visible cast. A departure and an old form remain until the event plays. "
+            "targets determine presence.present. Supply the cast and events that put each actor on screen. "
+            "A departure and an old form remain until the event plays. "
             "Fallen characters stay down and must be left behind when the story moves on. "
             "Include every physical actor and face-to-face listener. References to absent people, destinations, "
             "comparisons, memories, promises, and hypothetical actions never add people. Resolve names, titles "
@@ -1029,11 +1102,22 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
     for _ in range(3 if story_format else 1):
         try:
             result = ask(settings, system, json.dumps(request), 480 * len(lines) + 1800)
-            sequences = sequence_plan(result, rows, cast, places, rooms, recipes, require_presence=require_presence)
-            if require_presence and not sequences:
-                raise ValueError("invalid sequence assignment or starting cast")
+            problems = []
+            sequences = sequence_plan(result, rows, cast, places, rooms, recipes,
+                                      require_presence=require_presence, problems=problems)
+            has_presence = isinstance(result, dict) and isinstance(result.get("lines"), list) and any(
+                isinstance(item, dict) and item.get("presence") is not None for item in result["lines"])
+            if problems and (require_presence or (story_format and has_presence)):
+                request["fix_these_problems"] = problems
+                request["previous_plan"] = result
+                continue
             if subject and subject not in sequences[opening["id"]]["presence"]["present"]:
-                raise ValueError(f"{opening['id']}: the descriptive hook must show {subject}")
+                request["fix_these_problems"] = [
+                    f"line {opening['id']}: presence.present must include {subject!r} for the descriptive hook; "
+                    "include that ID in the sequence cast or presence.enters"
+                ]
+                request["previous_plan"] = result
+                continue
         except (ValueError, KeyError, TypeError, URLError, TimeoutError, OSError) as error:
             if require_presence or (story_format and isinstance(error, ValueError) and result is not None):
                 request["fix_these_problems"] = str(error)

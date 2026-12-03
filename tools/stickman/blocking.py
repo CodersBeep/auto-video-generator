@@ -53,15 +53,29 @@ def action_subjects(line, cast):
 
 def clean_events(item, present, cast, line):
     """Return validated per-line state. Present includes actors who leave during this line."""
-    def ids(value):
-        return isinstance(value, list) and all(isinstance(cid, str) and cid in cast for cid in value) \
-            and len(value) == len(set(value))
+    allowed_cast = ", ".join(sorted(cast)) or "none"
+
+    def ids(value, field):
+        if not isinstance(value, list):
+            raise ValueError(f"{field} must be a list of cast IDs; allowed: {allowed_cast}")
+        seen = set()
+        for cid in value:
+            if not isinstance(cid, str) or cid not in cast:
+                raise ValueError(f"{field} contains unknown cast ID {cid!r}; allowed: {allowed_cast}")
+            if cid in seen:
+                raise ValueError(f"{field} repeats cast ID {cid!r}; each ID may appear once")
+            seen.add(cid)
 
     def directions(key):
         value = item.get(key, {})
-        if not isinstance(value, dict) or any(cid not in cast or side not in ("left", "right", "auto")
-                                             for cid, side in value.items()):
-            raise ValueError(f"{key} must map cast IDs to left, right or auto")
+        field = f"presence.{key}"
+        if not isinstance(value, dict):
+            raise ValueError(f"{field} must map cast IDs ({allowed_cast}) to left, right or auto")
+        for cid, side in value.items():
+            if cid not in cast:
+                raise ValueError(f"{field} contains unknown cast ID {cid!r}; allowed: {allowed_cast}")
+            if side not in ("left", "right", "auto"):
+                raise ValueError(f"{field}[{cid!r}] is {side!r}; use left, right or auto")
         return value
 
     enters, leaves = directions("enters"), directions("leaves")
@@ -69,28 +83,52 @@ def clean_events(item, present, cast, line):
     forms = item.get("transforms", {})
     dialogue = item.get("dialogue", [])
     facing = item.get("facing", [])
-    if not ids(falls) or not ids(moves) or not isinstance(forms, dict) or not ids(list(forms.values())):
-        raise ValueError("invalid falls, moves or transforms")
+    ids(falls, "presence.falls")
+    ids(moves, "presence.moves")
+    if not isinstance(forms, dict):
+        raise ValueError(f"presence.transforms must map old cast IDs to new cast IDs; allowed: {allowed_cast}")
+    ids(list(forms.values()), "presence.transforms targets")
     before = set(present)
-    during = before | enters.keys() | set(forms.values())
-    if (before & enters.keys() or not forms.keys() <= before | enters.keys()
-            or set(forms.values()) & (before | enters.keys())
-            or not (leaves.keys() | set(falls) | set(moves)) <= during
-            or leaves.keys() & (forms.keys() | set(falls))):
-        raise ValueError("entrance, departure, fall, motion or transformation conflicts with presence")
+    starting = before | enters.keys()
+    during = starting | set(forms.values())
+    if repeated := before & enters.keys():
+        raise ValueError(f"presence.enters includes already present cast: {', '.join(sorted(repeated))}; "
+                         "only offstage cast may enter")
+    if missing := forms.keys() - starting:
+        raise ValueError(f"presence.transforms sources are not present or entering: {', '.join(sorted(missing))}; "
+                         f"allowed: {', '.join(sorted(starting)) or 'none'}")
+    if repeated := set(forms.values()) & starting:
+        raise ValueError(f"presence.transforms targets already present or entering: {', '.join(sorted(repeated))}; "
+                         "use offstage cast IDs as targets")
+    allowed_present = ", ".join(sorted(during)) or "none"
+    for key, actors in (("leaves", leaves), ("falls", falls), ("moves", moves)):
+        if missing := set(actors) - during:
+            raise ValueError(f"presence.{key} includes cast not on screen: {', '.join(sorted(missing))}; "
+                             f"allowed: {allowed_present}")
+    if conflict := leaves.keys() & (forms.keys() | set(falls)):
+        raise ValueError(f"presence.leaves conflicts with presence.transforms or presence.falls for "
+                         f"{', '.join(sorted(conflict))}; a transforming or falling actor cannot leave on the same line")
     if len(during) > verbs.STAGE_CAPACITY:
-        raise ValueError(f"more than {verbs.STAGE_CAPACITY} cast members on screen")
-    for pairs in (dialogue, facing):
-        if not isinstance(pairs, list) or any(
-                not ids(pair) or len(pair) != 2 or not set(pair) <= during for pair in pairs):
-            raise ValueError("dialogue and facing pairs must identify two present cast members")
+        raise ValueError(f"presence.present would have {len(during)} actors ({allowed_present}); "
+                         f"maximum {verbs.STAGE_CAPACITY}, including entering, leaving and transforming cast")
+    for key, pairs in (("dialogue", dialogue), ("facing", facing)):
+        field = f"presence.{key}"
+        if not isinstance(pairs, list):
+            raise ValueError(f"{field} must be a list of pairs of present cast IDs; allowed: {allowed_present}")
+        for index, pair in enumerate(pairs):
+            ids(pair, f"{field}[{index}]")
+            if len(pair) != 2 or not set(pair) <= during:
+                raise ValueError(f"{field}[{index}] is {pair!r}; use two distinct present cast IDs "
+                                 f"from: {allowed_present}")
     physical, movers, speakers, addressed = action_subjects(line, cast)
     if missing := (physical | speakers | {listener for _, listener in addressed}) - during:
-        raise ValueError("acting or speaking cast missing from the plan: " + ", ".join(sorted(missing)))
+        raise ValueError(f"presence.present is missing cast required by narration: {', '.join(sorted(missing))}; "
+                         "include them in the sequence cast or add their entrance or transformation on time")
     if absent := during & verbs.offstage(line, cast):
-        raise ValueError("line explicitly puts cast offstage: " + ", ".join(sorted(absent)))
+        raise ValueError(f"presence.present includes cast explicitly offstage: {', '.join(sorted(absent))}; "
+                         "keep those IDs off screen on this line")
     if moves and not travel_words(line):
-        raise ValueError("moves require physical travel in the line")
+        raise ValueError(f"presence.moves lists {', '.join(moves)} but the line has no physical travel; omit moves")
     order = list(dict.fromkeys([*present, *enters, *forms.values()]))
     dialogue = [*dialogue, *(list(pair) for pair in sorted(addressed) if list(pair) not in dialogue)]
     return {"present": order, "enters": enters, "leaves": leaves, "falls": falls, "transforms": forms,

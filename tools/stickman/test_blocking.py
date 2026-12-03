@@ -84,6 +84,40 @@ class BlockingTests(unittest.TestCase):
             with self.subTest(events=events), self.assertRaises(ValueError):
                 presence("", ["hero"], **events)
 
+    def test_event_errors_name_the_field_and_repair(self):
+        cases = (
+            ({"enters": []}, "presence.enters must map cast IDs (guest, hero, oracle) to left, right or auto"),
+            ({"enters": {"stranger": "left"}}, "presence.enters contains unknown cast ID 'stranger'"),
+            ({"leaves": {"hero": "east"}}, "presence.leaves['hero'] is 'east'; use left, right or auto"),
+            ({"falls": {}}, "presence.falls must be a list of cast IDs"),
+            ({"moves": ["hero", "hero"]}, "presence.moves repeats cast ID 'hero'"),
+            ({"transforms": []}, "presence.transforms must map old cast IDs to new cast IDs"),
+            ({"transforms": {"hero": "stranger"}}, "presence.transforms targets contains unknown cast ID 'stranger'"),
+            ({"enters": {"hero": "left"}}, "presence.enters includes already present cast: hero"),
+            ({"transforms": {"guest": "oracle"}}, "presence.transforms sources are not present or entering: guest"),
+            ({"transforms": {"hero": "hero"}}, "presence.transforms targets already present or entering: hero"),
+            ({"leaves": {"guest": "right"}}, "presence.leaves includes cast not on screen: guest; allowed: hero"),
+            ({"falls": ["guest"]}, "presence.falls includes cast not on screen: guest; allowed: hero"),
+            ({"moves": ["guest"]}, "presence.moves includes cast not on screen: guest; allowed: hero"),
+            ({"leaves": {"hero": "left"}, "falls": ["hero"]}, "presence.leaves conflicts with presence.transforms or presence.falls for hero"),
+            ({"dialogue": {}}, "presence.dialogue must be a list of pairs of present cast IDs; allowed: hero"),
+            ({"facing": [["hero", "guest"]]}, "presence.facing[0] is ['hero', 'guest']; use two distinct present cast IDs from: hero"),
+            ({"moves": ["hero"]}, "presence.moves lists hero but the line has no physical travel; omit moves"),
+        )
+        for events, expected in cases:
+            with self.subTest(events=events), self.assertRaises(ValueError) as caught:
+                presence("", ["hero"], **events)
+            self.assertIn(expected, str(caught.exception))
+
+    def test_presence_errors_explain_narration_and_stage_capacity(self):
+        with self.assertRaisesRegex(ValueError, "presence.present is missing cast required by narration: guest"):
+            presence("Hero asks Guest.", ["hero"])
+        with self.assertRaisesRegex(ValueError, "presence.present includes cast explicitly offstage: hero"):
+            presence("Hero is away.", ["hero"])
+        cast = {f"actor-{i}": {} for i in range(verbs.STAGE_CAPACITY + 1)}
+        with self.assertRaisesRegex(ValueError, f"maximum {verbs.STAGE_CAPACITY}"):
+            presence("", list(cast), cast)
+
     def test_preflight_flags_and_repairs_facing_swap_absence_and_motion(self):
         first = make_scene("Hero asks Guest.", {"hero": "left", "guest": "right"})
         second = make_scene("Guest answers Hero.", {"hero": "right", "guest": "left", "oracle": "center"},

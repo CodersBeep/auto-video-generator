@@ -20,6 +20,102 @@ def scene(raw, sid="s1", narration="Pandora opened the jar.", duration=5.0, hint
     return director.normalise(raw, sid, narration, duration, hint or {}, CAST, era, CATALOG)
 
 
+class SequencePlanDiagnosticsTests(unittest.TestCase):
+    def setUp(self):
+        self.rows = [(sid, "The hall is quiet.", 6, {}, None) for sid in ("s1", "s2", "s3")]
+        self.hall = dict(id="hall", place="norse-hall", time="day", weather="calm", cast=["pandora"],
+                         purpose="Opening")
+        self.result = {
+            "sequences": [self.hall],
+            "lines": [dict(id=row[0], sequence="hall", presence={}) for row in self.rows],
+        }
+
+    def reject(self, *fragments):
+        problems = []
+        args = self.result, self.rows, CAST, {"norse-hall": "", "asgard": ""}, {}, {}
+        self.assertEqual({}, director.sequence_plan(*args, require_presence=True, problems=problems))
+        self.assertEqual({}, director.sequence_plan(*args, require_presence=True))
+        for fragment in fragments:
+            self.assertTrue(any(fragment in problem for problem in problems), problems)
+        return problems
+
+    def test_sequence_fields_report_independent_errors(self):
+        self.hall.update(id="Bad ID", place="mead-hall", purpose="", cast=["thor"], time="midday", weather="fog")
+        self.reject("id must start with a lowercase letter", "place 'mead-hall' is not a known place",
+                    "use one of: asgard, norse-hall", "purpose must be a non-empty string",
+                    "cast contains unknown ID 'thor'; allowed: hermes, pandora",
+                    "time 'midday' must be one of: dawn, day, dusk, night",
+                    "weather 'fog' must be one of: calm, wind, rain",
+                    "line s1: sequence 'hall' must name a defined sequence")
+
+    def test_diagnostics_are_capped(self):
+        self.hall["cast"] = ["unknown"] * 12
+        self.assertEqual(8, len(self.reject("cast contains unknown ID 'unknown'")))
+
+    def test_sequence_shape_duplicate_and_cast_type(self):
+        self.result["sequences"] += [None, dict(self.hall, cast="pandora")]
+        self.reject("sequences[1]: expected a sequence object", "duplicate id", "cast must be a list")
+
+    def test_world_plan_shape(self):
+        self.result = {"sequences": {}, "lines": {}}
+        self.reject("sequences must be a list", "lines must be a list")
+        self.result = None
+        self.reject("expected a JSON object with sequences and lines lists")
+
+    def test_return_to_must_name_an_earlier_anchor(self):
+        self.hall.update(return_to="palace", anchor=True)
+        self.reject("return_to 'palace' must name an earlier sequence", "anchor must be omitted or false")
+
+    def test_return_to_anchor_must_appear_earlier_in_narration(self):
+        self.hall["anchor"] = True
+        self.result["sequences"].append(dict(self.hall, id="return", return_to="hall", anchor=False))
+        self.result["lines"][0]["sequence"] = "return"
+        self.reject("line s1: sequence 'return' uses return_to 'hall' before that anchor appears")
+
+    def test_lines_must_match_narration_ids_and_order(self):
+        self.result["lines"] = [None, {"id": "s3"}]
+        self.reject("line s1: lines[0] must be a line object",
+                    "line s2: lines[1].id is 's3'; expected 's2'", "line s3: missing line object")
+        self.result["lines"].extend([{"id": "s3"}, {"id": "extra"}])
+        self.reject("lines[3]: unexpected extra entry 'extra'")
+
+    def test_contiguity_and_unused_sequence(self):
+        self.result["sequences"].extend(dict(self.hall, id=group) for group in ("other", "unused"))
+        self.result["lines"][1]["sequence"] = "other"
+        self.reject("line s3: sequence 'hall' resumes after a break", "sequence 'unused': no line uses this id")
+
+    def test_presence_errors_include_line_and_sequence(self):
+        self.result["lines"][0]["presence"] = {"facing": [["pandora", "hermes"]]}
+        del self.result["lines"][1]["presence"]
+        self.reject("line s1, sequence 'hall': presence.facing[0]", "use two distinct present cast IDs from: pandora",
+                    "line s2: missing presence object")
+
+    def test_model_repairs_multiple_reported_problems_on_retry(self):
+        self.hall.update(place="mead-hall", weather="fog")
+        del self.result["lines"][1]["presence"]
+
+        def reply(settings, system, payload, tokens):
+            request = json.loads(payload)
+            if "fix_these_problems" not in request:
+                return self.result
+            place, weather, presence = request["fix_these_problems"]
+            self.assertIn("sequence 'hall'", place)
+            self.assertIn("place 'mead-hall'", place)
+            self.assertIn("norse-hall", place)
+            self.assertIn("weather 'fog' must be one of: calm, wind, rain", weather)
+            self.assertIn("line s2: missing presence object", presence)
+            repaired = request["previous_plan"]
+            repaired["sequences"][0].update(place="norse-hall", weather="calm")
+            repaired["lines"][1]["presence"] = {}
+            return repaired
+
+        with patch.object(director, "ask", side_effect=reply) as ask:
+            plan = director.plan_world(None, "Thor", self.rows, CAST, "ancient", CATALOG, require_presence=True)
+        self.assertEqual(2, ask.call_count)
+        self.assertEqual(["pandora"], plan["s2"]["presence"]["present"])
+        self.assertEqual("norse-hall", plan["s2"]["setting"])
+
+
 class MythStoryStagingTests(unittest.TestCase):
     def setUp(self):
         self.cast = {
