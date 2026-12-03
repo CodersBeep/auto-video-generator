@@ -397,5 +397,23 @@ class CrowdedOutlineTests(unittest.TestCase):
                 ai_episode.story_outline({}, "topic", "title", 14)
 
 
+
+
+class QuotedCanonTests(unittest.TestCase):
+    def test_a_canon_rejection_that_quotes_a_line_closes_the_story_before_it(self):
+        import ai_episode
+        draft = [("s", "Imagine a king who walks north with a dog at his heels.")] + [
+            ("s", f"The brothers climb the mountain path on day {i}.") for i in range(2, 13)] + [
+            ("s", "Gods reveal the trial; loyalty lifts them to heaven."),
+            ("s", "Would you keep faith with a loyal friend?")]
+        rejection = ai_episode.ReviewRejected(
+            "Text 'Gods reveal the trial; loyalty lifts them to heaven' misstates the canonical event.")
+        rejection.draft = draft
+        closed = ai_episode.close_story_prefix(rejection, {})
+        self.assertEqual(len(closed), 13)
+        self.assertEqual(closed[-1][1], "Would you keep faith with a loyal friend?")
+        self.assertNotIn("Gods reveal the trial", " ".join(line for _, line in closed))
+
+
 if __name__ == "__main__":
     unittest.main()

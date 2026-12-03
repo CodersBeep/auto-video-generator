@@ -761,9 +761,31 @@ def add_story_moral(line, moral):
     return line.rstrip(" ,;:.!?") + ". " + moral
 
 
+def quoted_beats(reason, draft):
+    """The 1-based beats an editor's reason quotes, for a verdict that quotes lines instead of numbering them."""
+    import difflib
+    found = set()
+    for quote in re.findall(r"[\'\"\u2018\u201c]([^\'\"\u2019\u201d]{12,})[\'\"\u2019\u201d]", str(reason)):
+        quote = quote.casefold().strip(" .,;")
+        for number, (_, line) in enumerate(draft, 1):
+            text = line.casefold()
+            if quote in text or difflib.SequenceMatcher(None, quote, text).ratio() > 0.75:
+                found.add(number)
+                break
+    return sorted(found)
+
+
+def canon_rejection(rejection):
+    """A canon objection, whether the editor tagged it or only said so in its reason."""
+    return rejection.issue in CANON_ISSUES or rejection.issue is None and bool(
+        re.search(r"canon|misstat|contradict|invent", str(rejection.reason), re.I))
+
+
 def close_story_prefix(rejection, plan):
     draft = rejection.draft
-    if rejection.issue not in CANON_ISSUES or not rejection.beats:
+    if not rejection.beats:
+        rejection.beats = tuple(quoted_beats(rejection.reason, draft))
+    if not canon_rejection(rejection) or not rejection.beats:
         raise rejection
     cut = min(rejection.beats) - 1
     if cut < 2:
@@ -1094,7 +1116,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         return
                     if is_story and (hard_rejection or isinstance(error, ReviewRejected)):
                         rejection = hard_rejection or error
-                        if (rejection.issue in CANON_ISSUES and len(rejection.draft) == planned_count):
+                        if canon_rejection(rejection) and len(rejection.draft) == planned_count:
                             beats[:] = close_story_prefix(rejection, plan)
                             plan.update(closed=True, abridged=True)
                         elif rejection.voice or rejection.hard:
