@@ -261,7 +261,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         </g>
         </PatternContext.Provider>}
       </svg>
-      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} frame={Math.round(clock * fps)} />}
+      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} />}
       {!!titles && titles.length > 0 && <CharacterTitles titles={titles} duration={scene.duration} t={t} />}
       {flash && <AbsoluteFill style={{backgroundColor: flash.colour, opacity: flash.opacity}} />}
     </AbsoluteFill>
