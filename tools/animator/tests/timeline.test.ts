@@ -7,6 +7,7 @@ import {handWorld, POSES} from "../src/rigs/body";
 import {propPoint} from "../src/engine/layout";
 import {cameraAt, episodeShots} from "../src/engine/camera";
 import {pathPoint} from "../src/engine/paths";
+import {savedEpisode, savedScene} from "./saved-episode";
 
 const scene = (extra: object) => Scene.parse({id: "s", duration: 6, setting: {id: "sea"}, ...extra});
 
@@ -477,4 +478,126 @@ test("story overlays validate their copy and counts", () => {
   assert.deepEqual(s.counter, counter);
   assert.throws(() => scene({sequence: {...sequence, headline: "ONE TWO THREE FOUR FIVE"}}));
   assert.throws(() => scene({counter: {...counter, count: 10}}));
+});
+
+test("both riders stay anchored as the saved chariot takes off and exits above the frame", () => {
+  const {scene, context, at} = savedScene("s28");
+  assert.match(scene.narration, /chariot carries Yudhishthira up/);
+  assert.equal(context.options.carry?.actors.find(actor => actor.id === "yudhishthira")?.seat, null);
+  let previous = Infinity;
+  for (let frame = 0; frame <= Math.floor(3.12 * savedEpisode.fps); frame++) {
+    const state = at(frame / savedEpisode.fps);
+    const chariot = state.props.get("celestial-chariot")!;
+    const driver = state.actors.find(actor => actor.id === "indra")!;
+    const passenger = state.actors.find(actor => actor.id === "yudhishthira")!;
+    assert.ok(chariot.base <= previous);
+    assert.ok(frame === 0 || previous - chariot.base < 32);
+    previous = chariot.base;
+    assert.equal(driver.opacity, 1);
+    assert.equal(passenger.opacity, 1);
+    assert.deepEqual({x: driver.x, y: driver.y}, propPoint(chariot, "deck"));
+    assert.equal(passenger.x, propPoint(chariot, "seat").x);
+    assert.ok(passenger.y - chariot.base < 0);
+  }
+  const end = at(3.12);
+  const camera = cameraAt(scene, end, 3.12, context);
+  const frameTop = camera.cy - 360 / camera.zoom;
+  assert.ok(end.props.get("celestial-chariot")!.base < frameTop);
+  assert.ok(end.actors.filter(actor => actor.seat).every(actor => actor.y < frameTop));
+});
+
+test("the saved reveal's old form stays invisible through omitted and reintroduced cast entries", () => {
+  const {scene, context, ground, at} = savedScene("s26");
+  const cue = scene.timeline.find(action => action.do === "reveal")!;
+  assert.equal(at(cue.t + 0.1).actors.find(actor => actor.id === cue.who)!.opacity, 1);
+  const exchange = at(cue.t + 0.56 * cue.duration!);
+  assert.ok(exchange.actors.find(actor => actor.id === cue.who)!.opacity < 0.1);
+  for (const t of [cue.t + cue.duration!, scene.duration]) {
+    const end = at(t);
+    const oldForm = end.actors.find(actor => actor.id === cue.who)!;
+    const newForm = end.actors.find(actor => actor.id === cue.target)!;
+    assert.equal(oldForm.opacity, 0);
+    assert.equal(oldForm.revealLight!.pillar, 0);
+    assert.equal(newForm.opacity, 1);
+    assert.equal(oldForm.x, newForm.x);
+  }
+  const following = savedScene("s27");
+  const old = scene.actors.find(actor => actor.id === cue.who)!;
+  const continued = Scene.parse({...following.scene, actors: [...following.scene.actors, old]});
+  const omitted = carryAtEnd(following.scene, ground, following.context.options);
+  for (const carry of [carryAtEnd(scene, ground, context.options), omitted]) {
+    for (const t of [0, 0.5, 3]) {
+      assert.equal(evaluate(continued, ground, t, {...following.context.options, carry})
+        .actors.find(actor => actor.id === cue.who)!.opacity, 0);
+    }
+  }
+
+  const hide = Scene.parse({...scene, timeline: [{t: 0.5, do: "hide", who: cue.who}]});
+  const hidden = carryAtEnd(hide, ground, context.options);
+  const omittedHidden = carryAtEnd(following.scene, ground, {...following.context.options, carry: hidden});
+  assert.equal(evaluate(continued, ground, 2, {carry: omittedHidden}).actors.find(actor => actor.id === cue.who)!.opacity, 0);
+});
+
+test("the saved answer uses a free-arm speech beat and the listener nods", () => {
+  const {scene, context, ground, at} = savedScene("s25");
+  const cue = scene.timeline.find(action => action.do === "talk-to")!;
+  const silent = {...scene, timeline: scene.timeline.filter(action => action !== cue)};
+  const beat = cue.t + 0.25 * cue.duration!;
+  const response = cue.t + 0.58 * cue.duration!;
+  const speaker = at(beat).actors.find(actor => actor.id === cue.who)!;
+  const still = evaluate(silent, ground, beat, context.options).actors.find(actor => actor.id === cue.who)!;
+  assert.ok(speaker.holding && speaker.mouth > 0);
+  assert.equal(speaker.pose.armF[0], still.pose.armF[0]);
+  assert.ok(speaker.pose.armB[0] - still.pose.armB[0] > 25);
+  const listener = at(response).actors.find(actor => actor.id === cue.target)!;
+  const silentListener = evaluate(silent, ground, response, context.options).actors.find(actor => actor.id === cue.target)!;
+  assert.ok(listener.pose.head - silentListener.pose.head > 8);
+  assert.equal(listener.y, silentListener.y);
+});
+
+test("saved point, kneel, bow and embrace cues ease into the pose across half a second", () => {
+  for (const [id, verb, measure] of [
+    ["s25", "point-at", (pose: typeof POSES.idle) => pose.armF[0]],
+    ["s19", "kneel", (pose: typeof POSES.idle) => pose.legF[1]],
+    ["s27", "pose", (pose: typeof POSES.idle) => pose.lean],
+    ["s36", "embrace", (pose: typeof POSES.idle) => pose.armF[0]],
+  ] as const) {
+    const {scene, context, ground, at} = savedScene(id);
+    const cue = scene.timeline.find(action => action.do === verb)!;
+    assert.ok("who" in cue);
+    const still = {...scene, timeline: scene.timeline.filter(action => action !== cue)};
+    const offset = (elapsed: number) => {
+      const t = cue.t + elapsed;
+      const actor = at(t).actors.find(actor => actor.id === cue.who)!;
+      const base = evaluate(still, ground, t, context.options).actors.find(actor => actor.id === cue.who)!;
+      return Math.abs(measure(actor.pose) - measure(base.pose));
+    };
+    assert.ok(offset(0.02) < 4, verb);
+    assert.ok(offset(0.25) > offset(0.02) + 3, verb);
+    assert.ok(offset(0.51) > offset(0.02) + 12, verb);
+  }
+  const idle = savedScene("s27");
+  const a = idle.at(4.3).actors[0], b = idle.at(4.9).actors[0];
+  assert.equal(a.y, b.y);
+  assert.notEqual(a.pose.lean, b.pose.lean);
+});
+
+test("the saved descent and the same chariot flying on an arc keep the rider planted", () => {
+  const {scene, context, ground, at} = savedScene("s21");
+  const descent = scene.timeline.find(action => action.do === "descend");
+  assert.ok(descent && "who" in descent);
+  const flying = Scene.parse({...scene, timeline: [{...descent,
+    do: "fly", path: "arc", to: {x: 0.6, y: 0.35}, height: 0.18}]});
+  const flyAt = (t: number) => evaluate(flying, ground, t, context.options);
+  for (const sample of [at, flyAt]) {
+    for (const t of [0, 0.4, 1.1, 2.7, 3.38]) {
+      const state = sample(t);
+      const rider = state.actors.find(actor => actor.id === "indra")!;
+      assert.equal(rider.mode, "stand");
+      const deck = propPoint(state.props.get(descent.who)!, "deck");
+      assert.ok(Math.hypot(rider.x - deck.x, rider.y - deck.y) < 1e-8);
+    }
+  }
+  assert.ok(flyAt(1.69).props.get(descent.who)!.base < flyAt(3.38).props.get(descent.who)!.base);
+  assert.ok(at(3.38).props.get(descent.who)!.base > at(0).props.get(descent.who)!.base);
 });

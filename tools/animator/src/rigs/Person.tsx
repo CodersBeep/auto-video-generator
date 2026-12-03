@@ -189,7 +189,7 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
   const shoe = look.outfit === "spacesuit" ? mix(top, p.ink, 0.2) : p.ink;
   const hairColour = cloth(p, look.rig === "elder" && look.hair_colour === "night" ? "grey" : look.hair_colour);
 
-  const breathe = Math.sin(t * 2.1) * 1.2;
+  const breathe = Math.sin(t * 2.1 + state.id.length * 0.73) * (2.1 - state.gaitAmount);
   // Hair and cloth lag behind the body: they trail opposite to its local velocity and swing on when it stops.
   const forward = (state.vx * state.facing) / state.scale;
   const trail = Math.max(-14, Math.min(14, -forward * 0.04));

@@ -1,5 +1,5 @@
 import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engine/camera";
-import {evaluate} from "../engine/timeline";
+import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
 import {Recipe, RECIPE_OPTIONS} from "../world/recipe";
 import {Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, HAIR, HEADS, HEADWEAR, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
@@ -38,11 +38,14 @@ function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, co
       const cut = context?.cutaway;
       if (cut && at >= cut.start && at < cut.end) continue;
       const state = evaluate(scene, ground, at, {cast: episode.cast, ...context?.options, effects: false});
-      const group = context?.options.carry ? key.frame.filter(ref => {
-        const actor = state.actors.find(actor => actor.id === ref.split(".")[0]);
-        return !actor || context.options.carry!.actors.some(before => before.id === actor.id)
+      const group = key.frame.filter(ref => {
+        const id = ref.split(".")[0];
+        const actor = state.actors.find(person => person.id === id);
+        if (state.departing?.has(actor?.seat ?? id)) return false;
+        const carry = context?.options.carry;
+        return !actor || !carry || carry.actors.some(before => before.id === actor.id)
           || (actor.x >= 55 && actor.x <= STAGE.width - 55);
-      }) : key.frame;
+      });
       if (clipsFrame(scene, state, group, at, context)) {
         return `the action frame clips ${group.join(", ")} at ${at.toFixed(2)}s; move the subjects inward`;
       }
@@ -86,7 +89,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     }
     for (const prop of scene.props) {
       if (prop.kind === "icon") {
-        if (!prop.icon || !episode.icons[prop.icon]) problems.push(`${where}: icon prop ${prop.id} needs an icon from the episode's icons`);
+        if ((!prop.icon || !episode.icons[prop.icon]) && !revealStandIn(scene, prop)) problems.push(`${where}: icon prop ${prop.id} needs an icon from the episode's icons`);
         continue;
       }
       if (SIGN_KINDS.includes(prop.kind as never) && !prop.text?.trim()) problems.push(`${where}: sign ${prop.id} needs its words in text`);

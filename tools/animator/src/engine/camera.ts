@@ -163,6 +163,46 @@ function fitGroup(bounds: Bounds, preferred: Camera, safe: number, allowOverscan
     cy: clamp(preferred.cy, Math.max(stage.top + halfH, bottom - halfH, safeY), maxY)};
 }
 
+/** Keep neighboring heads clear of a portrait's edges. Prefer moving the frame off a
+ * bystander if the subject still fits, otherwise widen to include their head and shoulders. */
+type Neighbor = {head: Bounds; upper: Bounds};
+
+function portraitNeighbors(state: SceneState, refs: string[], neighbors = new Map<string, Neighbor>()) {
+  const subjects = new Set(refs.map(ref => ref.split(".")[0]));
+  for (const actor of state.actors) {
+    if (actor.opacity <= 0 || subjects.has(actor.id)) continue;
+    const prior = neighbors.get(actor.id);
+    const head = headBounds(actor), upper = personBounds(actor, "close");
+    neighbors.set(actor.id, prior ? {head: merge([prior.head, head]), upper: merge([prior.upper, upper])} : {head, upper});
+  }
+  return neighbors;
+}
+
+function protectPortrait(neighbors: Iterable<Neighbor>, subject: Bounds, camera: Camera,
+                         safe: number, overscan: boolean): Camera {
+  let bounds = subject;
+  for (const {head, upper} of neighbors) {
+    const halfW = STAGE.width / camera.zoom / 2;
+    const halfH = STAGE.height / camera.zoom / 2;
+    const left = camera.cx - halfW, right = camera.cx + halfW;
+    if (head.right <= left || head.left >= right || head.bottom <= camera.cy - halfH
+        || head.top >= camera.cy + halfH) continue;
+    if (head.left >= left + FRAME_MARGIN && head.right <= right - FRAME_MARGIN
+        && head.top >= camera.cy - halfH + FRAME_MARGIN && head.bottom <= camera.cy + halfH - FRAME_MARGIN) continue;
+    const moveAway = (head.left + head.right) / 2 < camera.cx ? head.right + halfW + FRAME_MARGIN : head.left - halfW - FRAME_MARGIN;
+    const moved = fitGroup(bounds, {...camera, cx: moveAway}, safe, overscan);
+    const movedHalf = STAGE.width / moved.zoom / 2;
+    if (Math.abs(moved.cx - camera.cx) < halfW * 0.55 &&
+        (head.right <= moved.cx - movedHalf || head.left >= moved.cx + movedHalf)) {
+      camera = moved;
+    } else {
+      bounds = merge([bounds, upper]);
+      camera = fitGroup(bounds, camera, safe, true);
+    }
+  }
+  return camera;
+}
+
 function keepTogether(state: SceneState, refs: string[], zoom: number, safe: number): Camera | undefined {
   const bounds = groupBounds(state, refs);
   if (!bounds) return undefined;
@@ -296,8 +336,10 @@ function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: num
   const sizes: CameraKey["shot"][] = [];
   for (let shot: CameraKey["shot"] | undefined = key.shot; shot; shot = fallbacks[shot]) sizes.push(shot);
   const full = (shot: CameraKey["shot"]) => shot !== "insert" && shot !== "close";
+  const neighbors = new Map<string, Neighbor>();
   for (const time of samples) {
     const sample = time === start ? initial : evaluate(scene, state.ground, time, options);
+    if (key.shot === "close" || key.shot === "medium") portraitNeighbors(sample, refs, neighbors);
     for (const shot of sizes) {
       let bounds = groupBounds(sample, refs, portraits[shot], full(shot));
       // Retain the vertical framing of nearby people already in a single-subject medium or wide.
@@ -344,7 +386,8 @@ function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: num
       preferred.cx = (bounds.left + bounds.right) / 2;
       if (key.angle !== "low") preferred.cy = (bounds.top + bounds.bottom) / 2 + STAGE.height / preferred.zoom * safe / 2;
     }
-    const camera = fitGroup(bounds, preferred, safe, !!key.portrait);
+    const fitted = fitGroup(bounds, preferred, safe, !!key.portrait);
+    const camera = protectPortrait(neighbors.values(), bounds, fitted, safe, !!key.portrait);
     plan = {camera, bounds, portrait: portraits[shot], fullBody: full(shot), end};
     if (key.portrait || camera.zoom >= STAGE.width / VIEW_WIDTH[shot] - 1e-7) break;
   }
@@ -362,7 +405,7 @@ export type ShotContext = {
   options: Options;
   previousCamera?: Camera;
   master?: {start: Camera; end: Camera; duration: number};
-  cutaway?: {start: number; end: number; camera: Camera};
+  cutaway?: {start: number; end: number; camera: Camera; key: CameraKey};
 };
 
 const shotContexts = new WeakMap<EpisodeSpec, ShotContext[]>();
@@ -380,6 +423,11 @@ export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpe
     const before = contexts[i - 1];
     const sequenceTime = continued ? (before.options.sequenceTime ?? 0) + previous.duration : 0;
     const options: Options = {cast, sequenceTime};
+    const next = scenes[i + 1];
+    if (next && next.transition_in !== "continue"
+        && (next.setting.id !== scene.setting.id || next.setting.room !== scene.setting.room)) {
+      options.exitOnAscent = true;
+    }
     if (continued) options.carry = carryAtEnd(previous, sceneGround(previous), before.options);
     contexts.push({options});
     if (!scene.sequence || scene.card || scene.graphic || scene.replay) continue;
@@ -438,14 +486,28 @@ export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpe
     for (const i of group.indices) {
       const scene = scenes[i], context = contexts[i];
       context.master = master;
-      const key = scene.camera.find(key => key.t >= 0.8 && key.ease === "cut" && key.on
+      const key = scene.camera.find(key => key.t >= 0.8 && key.ease === "cut" && references(key).length
         && (key.shot === "close" || key.shot === "insert"));
       if (!used && key && key.t + 1.7 <= scene.duration) {
-        const state = evaluate(scene, sceneGround(scene), key.t, {...context.options, effects: false});
-        const target = groupBounds(state, [key.on!], key.shot === "close" ? "close" : "face");
+        const ground = sceneGround(scene);
+        const options = {...context.options, effects: false, velocity: false};
+        const state = evaluate(scene, ground, key.t, options);
+        const refs = references(key);
+        const portrait = key.shot === "close" ? "close" : key.frame ? undefined : "face";
+        let target = groupBounds(state, refs, portrait);
         if (target) {
-          const camera = fitGroup(target, frameOn(state, key.on, key.shot, key.angle, CAPTION_ZONE), CAPTION_ZONE, true);
-          context.cutaway = {start: key.t, end: key.t + 1.7, camera};
+          const end = key.t + 1.7;
+          const neighbors = new Map<string, Neighbor>();
+          for (let time = key.t; time < end; time += 1 / 60) {
+            const sample = time === key.t ? state : evaluate(scene, ground, time, options);
+            const bounds = groupBounds(sample, refs, portrait);
+            if (bounds) target = merge([target, bounds]);
+            if (key.shot === "close") portraitNeighbors(sample, refs, neighbors);
+          }
+          const preferred = frameOn(state, key.on, key.shot, key.angle, CAPTION_ZONE, key.frame);
+          const fitted = fitGroup(target, preferred, CAPTION_ZONE, true);
+          const camera = protectPortrait(neighbors.values(), target, fitted, CAPTION_ZONE, true);
+          context.cutaway = {start: key.t, end, camera, key};
           used = true;
         }
       }
@@ -478,11 +540,21 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
     const master = {...interpolateCamera(start, end, travel), zoom: 1 / lerp(1 / start.zoom, 1 / end.zoom, travel)};
     const cut = context.cutaway;
     if (!cut || t < cut.start || t >= cut.end) return master;
-    return interpolateCamera(cut.camera, master, ease("inOut", clamp((t - cut.end + 0.55) / 0.55, 0, 1)));
+    const camera = interpolateCamera(cut.camera, master, ease("inOut", clamp((t - cut.end + 0.55) / 0.55, 0, 1)));
+    const refs = references(cut.key);
+    const target = groupBounds(state, refs, cut.key.shot === "close" ? "close" : cut.key.frame ? undefined : "face");
+    if (!target) return master;
+    const fitted = fitGroup(target, camera, CAPTION_ZONE, true);
+    return cut.key.shot === "close" ? protectPortrait(portraitNeighbors(state, refs).values(),
+      target, fitted, CAPTION_ZONE, true) : fitted;
   }
-  if (context?.previousCamera) {
-    return interpolateCamera(context.previousCamera, cameraAt(scene, state, t),
-      ease("inOut", clamp(t / Math.max(scene.duration, 0.01), 0, 1)));
+  if (state.departing?.size) {
+    const launch = scene.timeline.find(action => action.do === "ascend" && state.departing?.has(action.who) && action.t < t);
+    if (launch) {
+      const before = Math.max(0, launch.t - 1e-7);
+      const starting = evaluate(scene, state.ground, before, {...context?.options, effects: false, velocity: false});
+      return cameraAt(scene, {...starting, departing: undefined}, before, context);
+    }
   }
   const keys = [...scene.camera].sort((a, b) => a.t - b.t);
   const i = activeKey(keys, t);
@@ -490,7 +562,8 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
   const key = keys[i];
   const plan = planShot(scene, state, keys, i, safe);
   const current = plan?.camera ?? frameOn(state, key.on, key.shot, key.angle, safe, key.frame, key.at);
-  let cam = current;
+  let cam = context?.previousCamera
+    ? interpolateCamera(context.previousCamera, current, ease("inOut", clamp(t / scene.duration, 0, 1))) : current;
   if (key.portrait === "push" && plan) {
     const progress = clamp((t - key.t) / Math.max(0.01, plan.end - key.t), 0, 1);
     cam = {...current, zoom: current.zoom * lerp(0.78, 1, ease("inOut", progress))};
@@ -529,7 +602,11 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
       && !state.props.get(key.on.split(".")[0])?.opacity && !live)) {
     return frameOn(state, undefined, "establishing", undefined, safe);
   }
-  return bounds ? fitGroup(bounds, moved, safe, !!key.portrait) : insideStage(moved);
+  if (!bounds) return insideStage(moved);
+  const fitted = fitGroup(bounds, moved, safe, !!key.portrait);
+  return key.shot === "close" || key.shot === "medium"
+    ? protectPortrait(portraitNeighbors(state, refs).values(),
+      bounds, fitted, safe, !!key.portrait) : fitted;
 }
 
 /** Checks declared action subjects at a sampled point before rendering. */

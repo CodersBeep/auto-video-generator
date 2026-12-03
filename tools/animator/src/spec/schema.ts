@@ -179,7 +179,7 @@ export const Action = z.discriminatedUnion("do", [
   /** Moves an actor or prop along a path. `height` bends arcs (fraction of the frame; negative dips down). */
   z.object({
     ...base,
-    do: z.enum(["move", "descend", "ascend"]),
+    do: z.enum(["move", "descend", "ascend", "fly"]),
     who: id,
     to: Destination,
     path: z.enum(PATHS).default("line"),

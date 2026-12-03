@@ -2196,6 +2196,7 @@
     "move",
     "descend",
     "ascend",
+    "fly",
     "tilt",
     "scale",
     "shake",

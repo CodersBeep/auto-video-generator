@@ -1,5 +1,5 @@
 import React from "react";
-import {AbsoluteFill, useCurrentFrame} from "remotion";
+import {AbsoluteFill} from "remotion";
 import type {SceneSpec} from "../spec/schema";
 
 /**
@@ -22,8 +22,7 @@ export function gradeForTime(time: SceneTime) {
   return GRADES[time];
 }
 
-export function Finish({time}: {time: SceneTime}) {
-  const frame = useCurrentFrame();
+export function Finish({time, frame}: {time: SceneTime; frame: number}) {
   const grade = gradeForTime(time);
   const night = time === "night";
   return (

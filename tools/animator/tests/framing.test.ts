@@ -8,6 +8,7 @@ import {STAGE, type Point} from "../src/engine/layout";
 import {joints} from "../src/rigs/body";
 import {SETTINGS} from "../src/world/settings";
 import {Episode, Look, Scene, type SceneSpec} from "../src/spec/schema";
+import {savedEpisode, savedScene} from "./saved-episode";
 
 const GROUND = 620;
 const setting = {id: "world-tree-well"};
@@ -167,7 +168,7 @@ test("dialogue cuts between tight portraits with room on the listener's side", (
   assert.deepEqual(first, beforeCut);
   assert.ok(first.zoom > 3 && reverse.zoom > 3);
   assert.ok(first.cx > 470 && reverse.cx < 810 && first.cx < reverse.cx);
-  assert.ok(first.cx + STAGE.width / (2 * first.zoom) > 790, "the listener reaches the edge");
+  assert.ok(first.cx + STAGE.width / (2 * first.zoom) < 790, "the listener stays out of the tight portrait");
 });
 
 test("edge dialogue portraits keep the tilted head and headwear inside the shot with margin", () => {
@@ -275,4 +276,49 @@ test("the saved mountain procession keeps its carried walkers and falls inside t
   assert.ok(actor(context.options.carry, "draupadi").pose.lie > 0.9);
   assert.ok(actor(after, "bhima").pose.lie > 0.9);
   assert.ok(actor(after, "yudhishthira").x > actor(before, "yudhishthira").x);
+});
+
+test("the saved grief cutaway frames the speaker and keeps neighboring heads clear of the edges", () => {
+  const {scene, context, at} = savedScene("s17");
+  assert.match(scene.narration, /looks grieved at Arjuna/);
+  const cut = context.cutaway!;
+  assert.ok(cut);
+  for (let frame = Math.ceil(cut.start * savedEpisode.fps); frame < cut.end * savedEpisode.fps; frame++) {
+    const t = frame / savedEpisode.fps;
+    const state = at(t);
+    const cam = cameraAt(scene, state, t, context);
+    const window = view(cam);
+    for (const actor of state.actors) {
+      const j = joints(actor.body, actor.pose);
+      const transform = (point: Point) => actor.pose.lie > 0.99
+        ? {x: actor.x + (point.y - 40) * actor.facing * actor.scale,
+          y: actor.y + (-point.x - actor.body.hips) * actor.scale}
+        : {x: actor.x + point.x * actor.facing * actor.scale, y: actor.y + point.y * actor.scale};
+      const head = transform(j.head);
+      const margin = 1.35 * actor.body.headRy * actor.scale;
+      const outside = head.x + margin < window.left || head.x - margin > window.right ||
+        head.y + margin < window.top || head.y - margin > window.bottom;
+      if (actor.id !== "yudhishthira" && outside) continue;
+      includes(window, {x: head.x - margin, y: head.y - margin});
+      includes(window, {x: head.x + margin, y: head.y + margin});
+      if (actor.id === "yudhishthira") {
+        const shoulder = transform(j.shoulder);
+        includes(window, {x: shoulder.x - actor.body.chest * actor.scale, y: shoulder.y});
+        includes(window, {x: shoulder.x + actor.body.chest * actor.scale, y: shoulder.y});
+      }
+    }
+  }
+  assert.ok(cameraAt(scene, at(cut.start), cut.start, context).zoom > 1.6);
+});
+
+test("a two-shot made from the saved argument keeps both heads in a close or medium frame", () => {
+  const {scene, context, ground} = savedScene("s25");
+  const frame = ["yudhishthira", "indra"];
+  for (const shot of ["close", "medium"] as const) {
+    const dialogue = {...scene, camera: [{...scene.camera[0], shot, frame}]};
+    for (const t of [1, 2.6, 3.4, 4.8]) {
+      const state = evaluate(dialogue, ground, t, context.options);
+      assert.equal(clipsFrame(dialogue, state, frame, t), false);
+    }
+  }
 });
