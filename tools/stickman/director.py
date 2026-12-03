@@ -197,8 +197,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         "If a creature becomes human, cast that human form separately. Draw gods as their myths do: Ganesha "
         "has head elephant; Hanuman has head monkey and a tail; Jambavan has head bear; Garuda and Jatayu head bird with "
         "wings; Nandi and the Minotaur head bull; Narasimha head lion; Varaha head boar; Krishna, Vishnu, Rama and Shiva have skin blue; Hindu "
-        "gods and kings wear the mukut, Krishna the peacock-crown; Medusa has headwear snakes; Norse gods such as Thor "
-        "and Odin wear the winged-helmet. Everyone else has head human. Dress characters for their period and "
+        "gods and kings wear the mukut, Krishna the peacock-crown; Medusa has headwear snakes; Thor has a red beard and tunic, "
+        "and Odin wears a hat and an eye patch. Everyone else has head human. Dress characters for their period and "
         "role. Give characters different colours so they are easy to tell apart. Cast the people the narration "
         "is about, including every named member of an ensemble, even if mentioned only once. Put the leader first. "
         "Resolve named collectives such as the Pandavas into their individual members. "
@@ -2141,6 +2141,8 @@ def apply_rules(scenes, rows=None, cast=None):
         staging_preflight(scenes, cast, rows=rows, repair=True)
     falls = {sid: hint["falling"] for sid, _, _, hint, _ in scene_ensemble_rows(scenes, cast or {})}
     counters.stage(scenes, falls)
+    if cast is not None:
+        story.plot_continuity(scenes, cast, manifest()["props"])
     return scenes
 
 

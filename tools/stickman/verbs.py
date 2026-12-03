@@ -770,3 +770,51 @@ def pace(scene):
         where[who] = stop
     scene.get("timeline", []).sort(key=lambda a: float(a.get("t", 0)))
     return scene
+
+
+# Plot objects use their own drawable shape regardless of how the draft labelled them.
+PLOT_OBJECTS = {
+    "mjolnir": ("hammer", r"mj[oö]lnir|(?:stolen |thunder )?hammer"),
+    "brisingamen": ("necklace", r"br[ií]singamen|(?:gold(?:en)? )?necklace"),
+    "falcon-cloak": ("cloak", r"(?:falcon|feathered) cloak|cloak"),
+    "gungnir": ("spear", r"gungnir|spear"),
+    "vajra": ("lightning", r"vajra|thunderbolt"),
+}
+COSTUME_ON = re.compile(
+    r"\b(?:pulls? on|puts? on|dons?|wears?|fastens?|veiled (?:as|in)|"
+    r"dress(?:es|ed) as|disguis(?:es|ed) (?:himself |herself )?as)\s+([^,.!?;]+)", re.I)
+COSTUME_OFF = re.compile(
+    r"\b(?:throws? off|takes? off|removes?|casts? off|drops?)\s+(?:his |her |the |a )?"
+    r"(veil|dress|necklace|cloak|robe|armou?r|disguise)\b|\breveals? (?:himself|herself|themselves)\b", re.I)
+LIFT_VEIL = re.compile(r"\blifts? (?:up )?(?:(?:the|his|her|a) )?veil\b", re.I)
+ANIMAL_NAMES = dict(bird="bird", falcon="falcon", eagle="eagle", swan="swan", wolf="wolf",
+                    mare="horse", horse="horse", serpent="snake", snake="snake", deer="deer", stag="deer")
+_ANIMALS = "|".join(ANIMAL_NAMES)
+ANIMAL_CHANGE = re.compile(
+    rf"\b(?:(?:{_ANIMALS})\s+(?:form|shape)\b|"
+    rf"(?:becomes?|became|turns? into|changes? into|transforms? into|"
+    rf"(?:takes?|took|assumes?|assumed) (?:on )?(?:the )?form of)\s+(?:an? |the )?(?:{_ANIMALS})\b)", re.I)
+ANIMAL_RETURN = re.compile(
+    r"\b(?:lands?|alights?)\b|\b(?:returns? to|reverts? to|resumes?|regains?|changes? back (?:into|to))"
+    r"\s+(?:his|her|their|its|the)\s+(?:own|human|divine|original|true|natural)\s+(?:form|shape)\b", re.I)
+HAND_OVER = re.compile(r"\b(?:gives?|gave|hands?|handed|passes?|passed|offers?|offered)\b", re.I)
+LAY_IN_LAP = re.compile(r"\b(?:laid|lays?|placed|places?|sets?|set)\b[^.!?]*?\bin\s+(?:(?:his|her|their|the) |[\w-]+['’]s )?lap\b", re.I)
+TAKE_OBJECT = re.compile(r"\b(?:seizes?|seized|grabs?|grabbed|takes?|took|snatches?|snatched|picks? up)\b", re.I)
+STRIKE_DOWN = re.compile(r"\b(?:strikes? down|struck down|knocks? down|knocked down|fells?|felled)\b", re.I)
+
+
+def costume_pieces(description):
+    """Map garments in a dressing cue to rig overlays."""
+    pieces = set()
+    if re.search(r"\bbrid(?:e|al)\b", description, re.I):
+        pieces.update(("veil", "dress"))
+    for piece in ("veil", "dress", "necklace", "cloak", "robe", "armour"):
+        if re.search(rf"\b{piece if piece != 'armour' else 'armou?r'}\b", description, re.I):
+            pieces.add(piece)
+    if re.search(r"\bbr[ií]singamen\b", description, re.I):
+        pieces.add("necklace")
+    if not pieces and re.search(r"\b(?:beggar|pilgrim|hermit|monk|ascetic|travell?er|old (?:man|woman))\b", description, re.I):
+        pieces.update(("robe", "cloak"))
+    if not pieces and re.search(r"\b(?:warrior|soldier|guard)\b", description, re.I):
+        pieces.add("armour")
+    return pieces or {"cloak"}

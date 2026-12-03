@@ -23,7 +23,16 @@ const PERSONAL_GAP = 120; // and from another person
 const CREATURE_RIGS = new Set(["raven", "wyvern", "dog", "wolf", "cyclops", "stone-golem", "giant-spider", "griffin"]);
 const FAST_FLIGHT = /\b(?:swoop\w*|div(?:e\w*|ing)|dove|soar\w*\s+(?:very\s+)?(?:fast|swiftly|rapidly|at (?:full |great )?speed))\b/i;
 
+type AnimalForm = SceneSpec["actors"][number]["form"];
+type Costume = NonNullable<SceneSpec["actors"][number]["costume"]>;
+const birdForm = (form: AnimalForm) => form === "bird" || form === "falcon" || form === "eagle" || form === "swan";
+const formBody = (form: AnimalForm, look?: LookSpec) =>
+  BODIES[birdForm(form) ? "raven" : form === "wolf" ? "wolf" : form ? "dog" : look?.rig ?? "man"];
+
 export type ActorState = {
+  costume?: Costume;
+  form?: AnimalForm;
+  veilLift?: number;
   id: string;
   /** Standing: feet. Flying: middle of the body. */
   x: number;
@@ -291,7 +300,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const departing = new Set<string>();
   for (const [id, prop] of props) {
     const before = carry?.props.get(id);
-    if (before?.spec.kind === prop.spec.kind && before.spec.icon === prop.spec.icon && before.spec.text === prop.spec.text) {
+    if (!prop.spec.scripted && before?.spec.kind === prop.spec.kind && before.spec.icon === prop.spec.icon && before.spec.text === prop.spec.text) {
       props.set(id, {...before, spec: {...prop.spec, facing: before.spec.facing}});
     }
   }
@@ -299,7 +308,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   for (const before of carriedActors.values()) {
     if (before.holding && scene.actors.some(actor => actor.id === before.id)) {
       const held = carry?.props.get(before.holding);
-      if (held) {
+      if (held && !held.spec.scripted && !props.get(before.holding)?.spec.scripted) {
         carriedHeld.add(before.holding);
         if (!props.has(before.holding)) props.set(before.holding, {...held});
       }
@@ -324,21 +333,29 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (!subject && flyers.length === 1) subject = flyers[0].id;
     if (subject) fastFlyers.add(subject);
   }
+  const lapSeats = new Set([
+    ...scene.props.flatMap(prop => prop.lap ? [prop.lap] : []),
+    ...scene.timeline.flatMap(action => action.do === "give" && action.lap ? [action.to] : []),
+  ]);
   const actors: ActorState[] = scene.actors.map((a) => {
     const before = carriedActors.get(a.id);
     const seatChanged = before && before.seat !== (a.on ?? null);
     if (before && !seatChanged) {
       const settling = Math.max(0, 1 - t / 0.2);
-      return {...before, pose: before.poseBase ?? before.pose, talking: 0, mouth: 0, revealLight: undefined,
+      return {...before, costume: a.costume ?? before.costume,
+        form: a.form === undefined ? before.form : a.form,
+        body: a.form === undefined ? before.body : formBody(a.form, cast[a.id]),
+        pose: a.pose === "sit" && lapSeats.has(a.id) ? POSES.sit : before.poseBase ?? before.pose, talking: 0, mouth: 0, revealLight: undefined,
         shake: before.shake * settling, squash: before.squash * settling, smear: before.smear * settling,
-        holding: before.holding && props.has(before.holding) ? before.holding : null,
+        holding: a.holding && props.get(a.holding)?.spec.scripted ? a.holding :
+          before.holding && props.has(before.holding) && !props.get(before.holding)?.spec.scripted ? before.holding : null,
         seat: before.seat && props.has(before.seat) ? before.seat : null};
     }
     const look = cast[a.id];
-    const body = BODIES[look?.rig ?? "man"];
+    const body = formBody(a.form, look);
     const scale = a.scale * (a.on || a.pose === "fly" ? 1 : groupScale);
     const mount = a.on ? props.get(a.on) : undefined;
-    const mode = a.pose === "fly" && (!mount || !propShape(mount.spec.kind).carriesRiders) ? "fly" : "stand";
+    const mode = (birdForm(a.form) || a.pose === "fly") && (!mount || !propShape(mount.spec.kind).carriesRiders) ? "fly" : "stand";
     const flight = CREATURE_RIGS.has(look?.rig) || fastFlyers.has(a.id) ? "fast" : "hover";
     const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, scale);
     const pose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
@@ -363,7 +380,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       }
     }
     return {
-      id: a.id, x, y, mode, flight, body, pose, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
+      id: a.id, x, y, mode, flight, body, pose, costume: a.costume, form: a.form, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
       eyesClosed: 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding && (!carriedHeld.has(a.holding) || seatChanged) ? a.holding : null, bothHands: twoHands, seat: a.on ?? null,
       wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: before?.opacity ?? (a.hidden || absentActors.has(a.id) ? 0 : 1), turn: 0,
@@ -387,13 +404,24 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     target.y = source.y;
   }
 
+  const laps = new Map(scene.props.filter(prop => prop.lap).map(prop => [prop.id, prop.lap!]));
+  const lapPoint = (actor: ActorState) => {
+    const {hip, kneeF} = joints(actor.body, actor.pose);
+    return {x: actor.x + (hip.x + kneeF.x) / 2 * actor.facing * actor.scale,
+      y: actor.y + ((hip.y + kneeF.y) / 2 - 9) * actor.scale};
+  };
+  const placeOnLap = (prop: PlacedProp, actor: ActorState) => {
+    const lap = lapPoint(actor);
+    prop.x = lap.x;
+    prop.base = lap.y + propShape(prop.spec.kind).height * prop.scale * 0.28;
+  };
   const point = (ref: string): Point => {
     const [name, part] = ref.split(".");
     const prop = props.get(name);
     if (prop) return propPoint(prop, part);
     const actor = actors.find((a) => a.id === name);
     if (!actor) throw new Error(`${ref} is not in scene ${scene.id}`);
-    return part === "face" ? faceOf(actor) : actorCentre(actor);
+    return part === "lap" ? lapPoint(actor) : part === "face" ? faceOf(actor) : actorCentre(actor);
   };
   const destination = (to: DestinationSpec): Point => {
     if (typeof to === "string" && !(SLOTS as readonly string[]).includes(to)) return point(to);
@@ -404,7 +432,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   for (const spec of scene.actors) {
     const actor = actorById(spec.id);
     const before = carriedActors.get(spec.id);
-    if (before && before.seat === actor.seat) continue;
+    if (before && before.seat === actor.seat && !props.get(spec.holding ?? "")?.spec.scripted) continue;
     if (spec.facing === "left") actor.facing = -1;
     else if (spec.facing === "right") actor.facing = 1;
     else actor.facing = point(spec.facing).x < actor.x ? -1 : 1;
@@ -515,7 +543,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   }
 
   /** Props being handed over: drawn between the two hands until the receiver has it. */
-  const handovers: {prop: string; from: string; to: string; p: number}[] = [];
+  const handovers: {prop: string; from: string; to: string; p: number; lap?: boolean}[] = [];
 
   const speech = new Map<ActorState, number>();
   const listening = new Map<ActorState, {speaker: ActorState; amount: number; nod: number}>();
@@ -634,6 +662,41 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         lean: withLean ? mixed.lean : actor.pose.lean};
     };
     switch (action.do) {
+      case "costume":
+        actor.costume = action.costume;
+        break;
+      case "lift-veil": {
+        const amount = Math.min(1, raw * 5, (1 - raw) * 4);
+        actor.veilLift = amount;
+        if (action.from) {
+          const lifter = actorById(action.from);
+          const goal = faceOf(actor);
+          lifter.facing = goal.x < lifter.x ? -1 : 1;
+          lifter.pose = blend(lifter.pose, {...lifter.pose,
+            armF: reachAngles(lifter.body, lifter.pose, toLocal(lifter, goal))}, amount);
+        }
+        break;
+      }
+      case "change-form": {
+        if (raw >= 0.5) {
+          const previous = actor.form;
+          actor.form = action.form;
+          actor.body = formBody(action.form, cast[actor.id]);
+          if (birdForm(action.form)) {
+            if (!birdForm(previous)) {
+              actor.y = Math.min(actor.y - 145, 425);
+              actor.x += actor.facing * 310 * ease("inOut", (raw - 0.5) * 2);
+            }
+            actor.mode = "fly";
+            actor.flight = "fast";
+          } else {
+            if (birdForm(previous)) actor.y += (ground - actor.y) * ease("out", (raw - 0.5) * 2);
+            actor.mode = "stand";
+          }
+        }
+        actor.shimmer = raw < 1 ? Math.sin(Math.PI * raw) : 0;
+        break;
+      }
       case "reveal": {
         if (absentActors.get(actor.id) === "revealed") break;
         const next = actorById(action.target);
@@ -1073,6 +1136,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       case "pick-up":
       case "carry": {
         const target = props.get(action.target)!;
+        const lap = laps.get(action.target);
+        if (lap) placeOnLap(target, actorById(lap));
         const grab = propPoint(target);
         const local = toLocal(actor, grab);
         const reachPhase = Math.min(1, raw / 0.55);
@@ -1083,6 +1148,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose, armF: angles}, ease("inOut", reachPhase)).armF};
           actor.lookAt = grab;
         } else {
+          laps.delete(action.target);
+          for (const holder of actors) if (holder.holding === action.target) holder.holding = null;
           actor.holding = target.spec.id;
           actor.bothHands = action.do === "carry" || bulky(target, actor.body, actor.scale);
           toPose(POSES[actor.bothHands ? "carry" : "hold"], ease("inOut", (raw - 0.55) / 0.45));
@@ -1107,11 +1174,16 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           armF: reachAngles(receiver.body, receiver.pose, toLocal(receiver, meet))}, takeArms).armF};
         if (raw >= 1) {
           actor.holding = null;
-          receiver.holding = held;
-          receiver.bothHands = actor.bothHands;
-          receiver.pose = blend(receiver.pose, POSES[receiver.bothHands ? "carry" : "hold"], 1);
+          if (action.lap) {
+            laps.set(held, receiver.id);
+          } else {
+            receiver.holding = held;
+            receiver.bothHands = actor.bothHands;
+            const grip = POSES[receiver.bothHands ? "carry" : "hold"];
+            receiver.pose = {...receiver.pose, armF: grip.armF, armB: grip.armB};
+          }
         } else if (raw > 0.4) {
-          handovers.push({prop: held, from: actor.id, to: receiver.id, p: ease("inOut", (raw - 0.4) / 0.6)});
+          handovers.push({prop: held, from: actor.id, to: receiver.id, p: ease("inOut", (raw - 0.4) / 0.6), lap: action.lap});
         }
         break;
       }
@@ -1396,6 +1468,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     }
     if (!actor.bothHands) actor.smearTip = (height * 0.5) / actor.scale;
   }
+  for (const [id, owner] of laps) placeOnLap(props.get(id)!, actorById(owner));
   for (const handover of handovers) {
     const prop = props.get(handover.prop)!;
     const from = actorById(handover.from), to = actorById(handover.to);
@@ -1405,7 +1478,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       const grip = bird ? ravenGrip(actor) : handWorld(actor.body, actor.pose, actor);
       return {x: grip.x, y: grip.y + height * (bird ? 1 : 0.5)};
     };
-    const a = baseAt(from), b = baseAt(to);
+    const a = baseAt(from), b = handover.lap ? lapPoint(to) : baseAt(to);
+    if (handover.lap) b.y += height * 0.28;
     prop.x = a.x + (b.x - a.x) * handover.p;
     prop.base = a.y + (b.y - a.y) * handover.p;
   }
@@ -1432,7 +1506,9 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     // Preserve the rendered boundary even when this line has a cue at time zero.
     for (const actor of actors) {
       const previous = carriedActors.get(actor.id);
-      if (previous && previous.seat === actor.seat) {
+      if (previous && previous.seat === actor.seat && !scene.actors.find(a => a.id === actor.id)?.costume &&
+          !props.get(actor.holding ?? "")?.spec.scripted &&
+          (!previous.holding || props.has(previous.holding) && !props.get(previous.holding)?.spec.scripted)) {
         delete actor.revealLight;
         Object.assign(actor, previous);
       }

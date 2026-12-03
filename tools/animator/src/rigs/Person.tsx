@@ -4,6 +4,7 @@ import {hoverBody, type ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
 import {type Body, type Joints, type Point, blend, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
+import {propShape} from "../world/props";
 import {Raven} from "./Raven";
 import {AnimalHead, ProfileElephantHead, ProfileFace, ProfileMonkeyHead, furOf, type ProfileExpression} from "./AnimalHeads";
 import {Creatures} from "./Creatures";
@@ -137,7 +138,23 @@ export function Person({look: given, state, p: palette, t}: {look: LookSpec; sta
   const attachments = patch === undefined ? given.attachments : [
     ...given.attachments.filter(item => item !== "eye-patch"), ...(patch ? ["eye-patch" as const] : []),
   ];
-  const {look, p} = materialised({...given, attachments}, palette);
+  const costume = state.costume ?? given.costume ?? [];
+  const outfit = costume.includes("dress") ? "dress" : costume.includes("robe") ? "robe"
+    : costume.includes("armour") ? "armour" : given.outfit;
+  const {look, p} = materialised({...given, attachments, outfit,
+    colour: costume.includes("dress") ? "white" : given.colour,
+    headwear: costume.includes("veil") ? "none" : given.headwear}, palette);
+  state = {...state, costume};
+  if (state.form === "wolf") return <Creatures kind="wolf" state={state} p={p} t={t} />;
+  if (state.form === "falcon" || state.form === "eagle" || state.form === "bird" || state.form === "swan") {
+    return <Raven state={state} p={p} t={t} />;
+  }
+  if (state.form) {
+    const shape = propShape(state.form === "horse" ? "horse-form" : state.form);
+    return <g transform={`translate(${state.x} ${state.y}) scale(${state.facing * state.scale} ${state.scale})`}>
+      <shape.Draw p={p} t={t} open={() => 0} era="ancient" />
+    </g>;
+  }
   if (look.rig === "raven") return <Raven state={state} p={p} t={t} />;
   if (look.rig === "cyclops" || look.rig === "stone-golem" || look.rig === "giant-spider" || look.rig === "griffin") {
     return <Monster rig={look.rig} state={state} p={p} t={t} />;
@@ -280,6 +297,10 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
       )}
       {look.outfit === "uniform" && [0.3, 0.5, 0.7].map((f) => <circle key={f} cx={C * 0.72} cy={-T * f} r={2.6} fill={accent} />)}
       {look.outfit === "spacesuit" && <rect x={-C * 0.2} y={-T * 0.7} width={C * 0.8} height={T * 0.3} rx={4} fill={accent} />}
+      {state.costume?.includes("necklace") && <g transform={`translate(${C * 0.2} ${-T}) scale(${C / 22})`}>
+        <path d="M-17 4 Q1 36 17 4" fill="none" stroke="#dda63d" strokeWidth={4} />
+        <path d="M0 18 6 24 0 33 -6 24 Z" fill="#ffce64" stroke="#b87823" strokeWidth={2} />
+      </g>}
       {look.outfit === "armour" && <path d={`M${-C * 0.6} ${-T * 0.62} Q${C * 0.3} ${-T * 0.52} ${C + B * 0.3} ${-T * 0.66}`}
         stroke={mix(torsoColour, p.shadow, 0.35)} strokeWidth={3} fill="none" />}
     </g>
@@ -287,6 +308,10 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
 
   return (
     <g>
+      {state.costume?.includes("cloak") && <g transform={`translate(${j.shoulder.x} ${j.shoulder.y}) rotate(${j.lean})`}>
+        <path d="M7 -6 Q-24 -14 -35 9 L-55 123 -43 111 -40 131 -30 115 -24 129 -17 110 -7 118 7 12 Z" fill={p.deep} />
+        <path d="M-12 3 -40 111 M-4 9 -30 116 M3 13 -17 110" stroke={p.stone} opacity={0.7} strokeWidth={3} />
+      </g>}
       {look.attachments.includes("wings") && (
         <g transform={`translate(${j.shoulder.x + 4} ${j.shoulder.y + 182})`}><FoldedWing p={p} loss={state.wingLoss} /></g>
       )}
@@ -439,6 +464,13 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
         <path d={`M${eye.x - rx * 0.28} ${eye.y - 1} L${-rx * 0.15} ${eye.y - 3}`} />
       </g>}
       {!covered && front[look.hair]}
+      {state.costume?.includes("veil") && <g transform={`translate(0 ${-(state.veilLift ?? 0) * ry * 1.4}) scale(1 ${1 - (state.veilLift ?? 0) * 0.48})`}>
+        <path d={`M${-rx * 1.08} ${-ry * 0.55} Q0 ${-ry * 1.85} ${rx * 0.86} ${-ry * 0.72}
+          L${rx * 1.53} ${ry * 1.28} Q0 ${ry * 1.63} ${-rx * 1.6} ${ry * 1.2} Z`}
+          fill="#fff4eb" fillOpacity={0.61} stroke="#fff9ef" strokeWidth={2.2} />
+        <path d={`M${rx * 0.75} ${-ry * 0.7} Q0 ${-ry * 1.2} ${-rx * 0.9} ${-ry * 0.58}`}
+          fill="none" stroke="#d89887" strokeWidth={4} />
+      </g>}
       {look.headwear !== "hood" && hat}
       {look.attachments.includes("third-eye") && <g>
         <ellipse cx={rx * 0.5} cy={-ry * 0.36 - face.raise * rx} rx={rx * 0.1} ry={rx * 0.22} fill={cloth(p, "red")} />

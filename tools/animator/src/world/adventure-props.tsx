@@ -4,16 +4,17 @@ import type {PropShape} from "./props";
 
 const PERIODS = ["ancient", "medieval", "modern"];
 
-const horse: PropShape = {
-  carriesRiders: true,
+const horseShape = (form: "saddle-horse" | "horse-form" | "deer"): PropShape => ({
+  carriesRiders: form === "saddle-horse",
   height: 144, eras: PERIODS, parts: {top: {x: 0, y: -144}, stride: {x: 0, y: -55}},
-  description: "Saddled horse. Seat a rider with on and pose sit; move the horse to carry the rider. Open stride to cycle the legs during travel and close it at the stop.",
+  description: form === "saddle-horse" ? "Saddled horse. Seat a rider with on and pose sit; move the horse to carry the rider. Open stride to cycle the legs during travel and close it at the stop."
+    : form === "deer" ? "An antlered deer" : "An unsaddled horse",
   Draw: ({p, open, t}) => {
-    const coat = mix(p.clay, p.shadow, 0.43);
+    const coat = mix(p.clay, p.shadow, form === "deer" ? 0.25 : 0.43);
     const dark = mix(coat, p.night, 0.52);
     const stride = Math.sin(t * 13) * open("stride");
     return <g>
-      <path d="M-101 -114 Q-153 -113 -149 -31 Q-144 -38 -128 -57 Q-119 -106 -95 -94 Z" fill={dark} />
+      {form !== "deer" && <path d="M-101 -114 Q-153 -113 -149 -31 Q-144 -38 -128 -57 Q-119 -106 -95 -94 Z" fill={dark} />}
       {[-2, 2, -1, 1].map((phase, i) => {
         const x = i % 2 ? 61 : -74;
         const foot = x + stride * phase * 23;
@@ -26,16 +27,19 @@ const horse: PropShape = {
       })}
       <path d="M-111 -106 Q-99 -148 -54 -143 Q2 -133 42 -145 L69 -183 89 -183 93 -205 105 -186
         124 -174 145 -165 140 -147 115 -143 92 -153 85 -115 61 -87 Q-23 -54 -89 -74 Z" fill={coat} />
-      <path d="M58 -150 Q64 -193 102 -188 L99 -177 Q81 -173 75 -137 L61 -113 Z" fill={dark} />
-      <path d="M109 -176 Q118 -154 139 -153 M122 -172 L126 -146 M126 -148 Q92 -120 63 -133"
-        stroke={p.night} strokeWidth={4} fill="none" />
+      {form === "deer" && <path d="M89 -183 76 -217 77 -239 M76 -218 62 -230 M88 -188 99 -224 112 -235 M96 -216 90 -234" fill="none" stroke={dark} strokeWidth={5} />}
+      {form !== "deer" && <path d="M58 -150 Q64 -193 102 -188 L99 -177 Q81 -173 75 -137 L61 -113 Z" fill={dark} />}
+      {form === "saddle-horse" && <path d="M109 -176 Q118 -154 139 -153 M122 -172 L126 -146 M126 -148 Q92 -120 63 -133"
+        stroke={p.night} strokeWidth={4} fill="none" />}
       <circle cx={117} cy={-169} r={3} fill={p.bone} />
+      {form === "saddle-horse" && <>
       <path d="M-46 -143 Q-17 -136 18 -143 L36 -99 Q2 -88 -43 -101 Z" fill={p.cloth.blue} />
       <path d="M-40 -144 Q-8 -155 27 -145 L25 -137 H-43 Z" fill={dark} />
       <path d="M-15 -142 L-12 -104 H3 V-111" stroke={p.honey} strokeWidth={3} fill="none" />
+      </>}
     </g>;
   },
-};
+});
 
 const lockedDoor: PropShape = {
   height: 223, eras: PERIODS, parts: {door: {x: 49, y: -105}, lock: {x: 49, y: -105}},
@@ -104,5 +108,5 @@ const breakableVase: PropShape = {
 };
 
 export const ADVENTURE_PROPS: Record<string, PropShape> = {
-  "saddle-horse": horse, "locked-door": lockedDoor, "iron-key": ironKey, "hemp-rope": rope, "breakable-vase": breakableVase,
+  "saddle-horse": horseShape("saddle-horse"), "horse-form": horseShape("horse-form"), deer: horseShape("deer"), "locked-door": lockedDoor, "iron-key": ironKey, "hemp-rope": rope, "breakable-vase": breakableVase,
 };

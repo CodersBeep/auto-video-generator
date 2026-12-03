@@ -156,7 +156,7 @@ def remove_objects(scene, removed):
         return isinstance(ref, str) and ref.split(".")[0] in removed
 
     for thing in scene["actors"] + scene["props"]:
-        for key in ("on", "holding", "facing"):
+        for key in ("on", "holding", "facing", "lap"):
             if missing(thing.get(key)):
                 thing.pop(key)
     scene["timeline"] = [a for a in scene["timeline"]
@@ -294,3 +294,233 @@ def add_titles(scenes, cast):
             if start < scene["duration"]:
                 scene.setdefault("character_titles", []).append({**titles[cid], "start": start})
                 seen.add(cid)
+
+
+def plot_continuity(scenes, cast, prop_kinds):
+    """Stage ordered costume, animal and named-prop beats after scene continuity repair."""
+    import spectacle
+    import verbs
+
+    wardrobe = {cid: set(look["costume"]) for cid, look in cast.items() if look.get("costume")}
+    forms, owners = {}, {}
+    last_subject = None
+    previous_group = split_group = previous_scene = None
+    defeated = set()
+    names = {cid.replace("-", " "): cid for cid in cast}
+    names.update({look["name"].lower(): cid for cid, look in cast.items() if look.get("name")})
+    if not names:
+        return
+    actor_name = re.compile(r"\b(?:" + "|".join(map(re.escape, sorted(names, key=len, reverse=True))) + r")\b", re.I)
+
+    for scene in scenes:
+        if any(scene.get(key) for key in ("graphic", "card", "replay")):
+            continue
+        line = scene["narration"]
+        gods.lock_norse_looks(scene, cast)
+        group = scene.get("sequence", {}).get("id")
+        if group != previous_group:
+            forms.clear()
+            split_group = None
+        if split_group:
+            scene["sequence"] = {**scene["sequence"], "id": split_group}
+        previous_group = group
+        actors = {a["id"]: a for a in scene["actors"]}
+        matches = list(actor_name.finditer(line))
+        bride = next((cid for cid, pieces in wardrobe.items() if "dress" in pieces and cid in actors), None)
+        pronoun = re.compile(r"\b(?:he|she|they)\b", re.I)
+
+        def subject(index):
+            start = max(line.rfind(mark, 0, index) for mark in ".!?;") + 1
+            named = [names[m[0].lower()] for m in matches if start <= m.start() < index]
+            if named:
+                return named[-1]
+            if bride and re.search(r"\b(?:bride|veiled figure)\b", line[start:index], re.I):
+                return bride
+            return last_subject if last_subject in actors and pronoun.search(line[start:index]) else (
+                next(iter(actors)) if len(actors) == 1 else None)
+
+        if re.search(r"\b(?:ride|rides|rode|return|returns|returned) home\b", line, re.I):
+            participants = {names[m[0].lower()] for m in matches}
+            if defeated and participants:
+                remove_objects(scene, actors.keys() - participants)
+                actors = {a["id"]: a for a in scene["actors"]}
+
+        def actor_for(cid):
+            if cid not in cast:
+                return None
+            if cid not in actors:
+                if len(actors) >= 10 or cast[cid].get("creature"):
+                    return None
+                actors[cid] = {"id": cid, "at": "center-left" if not actors else "left"}
+                scene["actors"].append(actors[cid])
+            return actors[cid]
+
+        for cid, actor in actors.items():
+            if cid in wardrobe:
+                actor["costume"] = sorted(wardrobe[cid])
+                scene.get("looks", {}).pop(cid, None)
+            if cid == "loki" and actor.get("emotion", "neutral") == "neutral":
+                actor["emotion"] = "smug"
+            if cid in forms:
+                actor.update(form=forms[cid], pose="fly" if forms[cid] in {"falcon", "bird", "swan", "eagle"} else "stand")
+                actor.pop("on", None)
+            elif "form" in actor:
+                actor.pop("form")
+
+        initial_costumes = {cid: sorted(pieces) for cid, pieces in wardrobe.items()}
+        worked = set()
+        for event in verbs.COSTUME_ON.finditer(line):
+            prefix = line[:event.start()]
+            if line.rstrip().endswith("?") or scene.get("hook"):
+                continue
+            if proposal := re.search(r"\b(?:proposes?|suggests?)\b[^.!?;]*\b(?:be|should)\s*$", prefix, re.I):
+                proposer, recipient = subject(proposal.start()), subject(event.start())
+                if proposer != recipient and actor_for(proposer) and actor_for(recipient):
+                    if any(a["at"] == actors[recipient]["at"] for a in actors.values() if a["id"] != recipient):
+                        actors[recipient]["at"] = "right"
+                    spectacle.clear_plot_motion(scene, proposer)
+                    spectacle.plot_cue(scene, "point-at", proposer, 0.22, span=0.32, target=recipient)
+                continue
+            cid = subject(event.start())
+            actor = actor_for(cid)
+            if actor is None:
+                continue
+            pieces = verbs.costume_pieces(event[1])
+            old = wardrobe.get(cid, set())
+            wardrobe[cid] = old | pieces
+            if old != wardrobe[cid]:
+                actor["costume"] = initial_costumes.get(cid, [])
+                scene.get("looks", {}).pop(cid, None)
+                spectacle.plot_cue(scene, "costume", cid, 0.16 + (0.18 if "necklace" in pieces else 0),
+                                   costume=sorted(wardrobe[cid]))
+            worked.update(pieces)
+            if "dress" in pieces:
+                bride = cid
+            if "necklace" in pieces:
+                for pid, (kind, words) in verbs.PLOT_OBJECTS.items():
+                    if kind == "necklace" and re.search(words, event[1], re.I):
+                        former = next((other for other, costume in wardrobe.items()
+                                       if other != cid and "necklace" in costume), None)
+                        if former:
+                            wardrobe[former].discard("necklace")
+                            if former in actors:
+                                actors[former]["costume"] = sorted(wardrobe[former])
+                        owners[pid] = ("worn", cid)
+
+        if bride and re.search(r"\b(?:devours?|eats?|feasts?)\b", line, re.I):
+            old_mounts = {p["id"] for p in (previous_scene or {}).get("props", []) if p["kind"] in spectacle.CRAFT}
+            if scene.get("transition_in") == "continue" and group and any(
+                    a["id"] == bride and a.get("on") in old_mounts for a in previous_scene["actors"]):
+                split_group = f"{group}-{scene['id']}"
+                scene["transition_in"] = "dissolve"
+                scene["sequence"] = {k: v for k, v in scene["sequence"].items()
+                                     if k not in {"anchor", "headline", "headline_at", "subline"}}
+                scene["sequence"]["id"] = split_group
+                remove_objects(scene, {p["id"] for p in scene["props"] if p["kind"] in spectacle.CRAFT})
+            spectacle.plot_seat(scene, actors[bride], prop_kinds)
+            spectacle.plot_cue(scene, "lift-veil", bride, 0.12, span=0.68)
+        for event in verbs.COSTUME_OFF.finditer(line):
+            cid = subject(event.start()) or bride
+            actor = actor_for(cid)
+            if actor is None or cid not in wardrobe:
+                continue
+            old = wardrobe[cid]
+            removed = {event[1].lower().replace("armor", "armour")} if event[1] else old
+            if removed == {"disguise"}:
+                removed = old
+            wardrobe[cid] = old - removed
+            actor["costume"] = sorted(old)
+            spectacle.plot_cue(scene, "costume", cid, 0.25, costume=sorted(wardrobe[cid]))
+        if event := verbs.LIFT_VEIL.search(line):
+            lifter = subject(event.start())
+            wearer = lifter if "veil" in wardrobe.get(lifter, ()) else bride
+            if not wearer:
+                wearer = next((cid for cid in actors if "veil" in wardrobe.get(cid, ())), None)
+            if wearer and actor_for(wearer):
+                spectacle.plot_seat(scene, actors[wearer], prop_kinds)
+                args = {"from": lifter} if lifter != wearer and lifter in actors else {}
+                spectacle.plot_cue(scene, "lift-veil", wearer, 0.22, span=0.45, **args)
+                if lifter and lifter != wearer:
+                    spectacle.plot_cue(scene, "recoil", lifter, 0.6, span=0.20)
+                if explains := re.search(r"\bexplains?\b", line, re.I):
+                    speaker = subject(explains.start())
+                    if speaker in actors and lifter and speaker != lifter:
+                        spectacle.plot_cue(scene, "talk-to", speaker, 0.58, span=0.37, target=lifter)
+                spectacle.plot_frame(scene, wearer, lifter, *(names[m[0].lower()] for m in matches))
+        if bride and "veil" in wardrobe.get(bride, ()) and not verbs.COSTUME_OFF.search(line):
+            worked.add("veil")
+        if worked and bride and verbs.COSTUME_ON.search(line) and "dress" in worked:
+            named = {names[m[0].lower()] for m in matches}
+            overlaps = {cid for cid, actor in actors.items() if cid != bride and cid not in named
+                        and actor["at"] == actors[bride]["at"]}
+            remove_objects(scene, overlaps)
+            for cid in overlaps:
+                actors.pop(cid)
+            spectacle.plot_frame(scene, bride, wide=True)
+        if worked:
+            remove_objects(scene, {p["id"] for p in scene["props"]
+                                   if p.get("kind") in worked or p.get("icon") in worked})
+            for cid in actors:
+                override = scene.get("looks", {}).get(cid, {})
+                if override.get("headwear") == "veil":
+                    override.pop("headwear")
+
+        for event in verbs.ANIMAL_CHANGE.finditer(line):
+            flight = list(re.finditer(r"\b(?:flies|flew|flying|soars?|soared)\b", line[:event.start()], re.I))
+            cid = subject(flight[-1].start() if flight and "shape" in event[0].lower() else event.start())
+            actor = actor_for(cid)
+            if actor is None:
+                continue
+            animal = next(verbs.ANIMAL_NAMES[w] for w in event[0].lower().split() if w in verbs.ANIMAL_NAMES)
+            stand_ins = {a["id"] for a in scene["actors"] if a["id"] != cid and
+                         re.sub(r"-\d+$", "", a["id"]) in verbs.ANIMAL_NAMES and not cast.get(a["id"], {}).get("name")
+                         and verbs.ANIMAL_NAMES[re.sub(r"-\d+$", "", a["id"])] == animal}
+            stand_ins.update(p["id"] for p in scene["props"] if
+                             verbs.ANIMAL_NAMES.get(p.get("icon", p["kind"])) == animal)
+            remove_objects(scene, stand_ins)
+            for other in stand_ins:
+                actors.pop(other, None)
+            spectacle.clear_plot_motion(scene, cid)
+            actor.pop("on", None)
+            actor.update(pose="stand", hidden=False)
+            if animal in {"bird", "falcon", "eagle", "swan"}:
+                actor["at"] = "center-left"
+                actor["facing"] = "right"
+                remove_objects(scene, {p["id"] for p in scene["props"] if p["kind"] == "signpost"})
+            elif isinstance(actor["at"], dict) and "y" in actor["at"]:
+                actor["at"] = {"x": actor["at"]["x"]}
+            target = next((names[m[0].lower()] for m in matches if m.start() > event.start()
+                           and names[m[0].lower()] != cid), None)
+            if not target:
+                target = next((names[m[0].lower()] for m in matches if names[m[0].lower()] != cid), None)
+            if target in actors:
+                actor["facing"] = target
+                if animal in {"bird", "falcon", "eagle", "swan"}:
+                    actors[target].update(facing=cid, pose="stand")
+            spectacle.plot_cue(scene, "change-form", cid, 0.1, span=0.48, form=animal)
+            forms[cid] = animal
+            for pid, (mode, owner) in list(owners.items()):
+                if mode == "hand" and owner == cid and verbs.PLOT_OBJECTS[pid][0] == "cloak":
+                    owners.pop(pid)
+                    remove_objects(scene, {pid})
+            if target in actors:
+                actors[target]["facing"] = cid
+                if actors[target].get("scale", 1) > 1.7:
+                    actors[target]["scale"] = 1.7
+            spectacle.plot_frame(scene, cid, target, wide=True)
+        for event in verbs.ANIMAL_RETURN.finditer(line):
+            cid = subject(event.start())
+            if cid in forms and cid in actors:
+                forms.pop(cid)
+                spectacle.plot_cue(scene, "change-form", cid, 0.22, span=0.48, form=None)
+
+        if re.search(r"\bgoat[- ]drawn (?:chariot|cart)\b", line, re.I):
+            spectacle.draft_ride(scene, "goat-drawn-chariot", actors, prop_kinds)
+        elif defeated and re.search(r"\b(?:ride|rides|rode) home\b", line, re.I):
+            spectacle.draft_ride(scene, "horse-drawn-chariot", actors, prop_kinds)
+        spectacle.plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches, names, bride, wardrobe, last_subject)
+        defeated.update(cue["who"] for cue in scene["timeline"] if cue["do"] == "knock-back")
+        if matches:
+            last_subject = names[matches[0][0].lower()]
+        scene["timeline"].sort(key=lambda action: action["t"])
+        previous_scene = scene

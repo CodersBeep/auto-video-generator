@@ -54,8 +54,11 @@ export const Destination = z.union([Place, target]);
 /** A palette colour name ("clay", "jade") or a hex colour. */
 const colour = z.string().regex(/^([a-z]+|#[0-9a-fA-F]{6})$/);
 
+export const Costume = z.enum(["veil", "dress", "necklace", "cloak", "robe", "armour"]);
+
 export const Look = z.object({
   rig: z.enum(RIGS),
+  costume: z.array(Costume).optional(),
   /** Surround this character with a soft divine halo. */
   aura: z.boolean().optional(),
   force_accent: colour.optional(),
@@ -81,6 +84,8 @@ export const LookOverride = z.object({
   glasses: z.boolean().optional(), eye_patch: z.boolean().optional(), material: z.enum(MATERIALS).optional(),
 });
 
+export const AnimalForm = z.enum(["falcon", "eagle", "bird", "swan", "wolf", "horse", "snake", "deer"]);
+
 export const Actor = z.object({
   id,
   at: Place,
@@ -101,6 +106,9 @@ export const Actor = z.object({
   hidden: z.boolean().default(false),
   /** A prop in this actor's hand from the start of the scene. */
   holding: id.optional(),
+  /** Initial overlays and animal form supplied by story continuity. */
+  costume: z.array(Costume).optional(),
+  form: AnimalForm.nullable().optional(),
   eye_patch: z.boolean().optional(),
 });
 
@@ -109,6 +117,10 @@ export const Prop = z.object({
   /** Surround this prop with a soft divine halo (e.g. a celestial chariot). */
   aura: z.boolean().optional(),
   kind: z.string(),
+  /** This line explicitly supplies the prop's initial placement, even in a continued shot. */
+  scripted: z.boolean().optional(),
+  /** Starts on this actor's lap. */
+  lap: id.optional(),
   at: Place,
   on: id.optional(),
   /** Which period's version to draw; left out, the setting's period picks it. */
@@ -140,6 +152,9 @@ export const Action = z.discriminatedUnion("do", [
   z.object({...base, do: z.literal("talk-to"), who: id, target}),
   z.object({...base, do: z.literal("emote"), who: id, emotion: z.enum(EMOTIONS),
     cue: z.tuple([z.string(), z.number().int().nonnegative()]).optional()}),
+  z.object({...base, do: z.literal("costume"), who: id, costume: z.array(Costume)}),
+  z.object({...base, do: z.literal("lift-veil"), who: id, from: id.optional()}),
+  z.object({...base, do: z.literal("change-form"), who: id, form: AnimalForm.nullable()}),
   z.object({...base, do: z.literal("reveal"), who: id, target: id}),
   z.object({...base, do: z.literal("shimmer"), who: id}),
   z.object({...base, do: z.enum(GESTURES), who: id}),
@@ -152,7 +167,7 @@ export const Action = z.discriminatedUnion("do", [
   z.object({...base, do: z.literal("sit"), who: id, on: id.optional()}),
   /** Props in hands: pick up or carry (both arms) a prop, give it to another actor, drop it, throw it. */
   z.object({...base, do: z.enum(["pick-up", "carry"]), who: id, target: id}),
-  z.object({...base, do: z.literal("give"), who: id, to: id}),
+  z.object({...base, do: z.literal("give"), who: id, to: id, lap: z.boolean().optional()}),
   /** Pour from the actor's held container. */
   z.object({...base, do: z.literal("pour"), who: id, colour: z.string().optional()}),
   /** Two actors reach for and hold each other's hands. */
@@ -330,6 +345,7 @@ export const Episode = z.object({
       if (actor.holding && !props.has(actor.holding)) issue(`${actor.id} holds unknown prop ${actor.holding}`);
     }
     for (const prop of scene.props) {
+      if (prop.lap && !scene.actors.some(a => a.id === prop.lap)) issue(`${prop.id} rests on unknown lap ${prop.lap}`);
       if (prop.on && !props.has(prop.on)) issue(`${prop.id} stands on unknown prop ${prop.on}`);
     }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : undefined,

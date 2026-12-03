@@ -601,3 +601,77 @@ test("the saved descent and the same chariot flying on an arc keep the rider pla
   assert.ok(flyAt(1.69).props.get(descent.who)!.base < flyAt(3.38).props.get(descent.who)!.base);
   assert.ok(at(3.38).props.get(descent.who)!.base > at(0).props.get(descent.who)!.base);
 });
+
+test("a disguise changes the rig overlay, and lifting the veil is temporary", () => {
+  const s = scene({
+    actors: [{id: "thor", at: "center", costume: []}, {id: "thrym", at: "right"}],
+    timeline: [
+      {t: 0.5, do: "costume", who: "thor", costume: ["veil", "dress", "necklace"]},
+      {t: 2, do: "lift-veil", who: "thor", from: "thrym", duration: 1},
+      {t: 4, do: "costume", who: "thor", costume: []},
+    ],
+  });
+  const thor = (t: number) => evaluate(s, 620, t).actors[0];
+  assert.deepEqual(thor(1).costume, ["veil", "dress", "necklace"]);
+  assert.equal(thor(2.5).veilLift, 1);
+  assert.equal(thor(3.5).veilLift, 0);
+  assert.deepEqual(thor(4.5).costume, []);
+  assert.equal(thor(0).body, thor(3).body);
+});
+
+test("Loki keeps his actor id while becoming a flying falcon and returning to ground", () => {
+  const s = scene({
+    actors: [{id: "loki", at: "left"}],
+    timeline: [
+      {t: 0.5, do: "change-form", who: "loki", form: "falcon", duration: 2},
+      {t: 3, do: "change-form", who: "loki", form: null, duration: 2},
+    ],
+  });
+  const loki = (t: number) => evaluate(s, 620, t).actors[0];
+  assert.equal(loki(1.5).id, "loki");
+  assert.equal(loki(1.5).form, "falcon");
+  assert.equal(loki(1.5).shimmer, 1);
+  assert.equal(loki(2.5).mode, "fly");
+  assert.ok(loki(2.5).x > loki(1.5).x && loki(2.5).y < 620);
+  assert.equal(loki(5).mode, "stand");
+  assert.equal(loki(5).y, 620);
+  assert.equal(loki(5).body, loki(0).body);
+});
+
+test("Mjolnir moves from the giant's hand to Thor's lap, then Thor swings it", () => {
+  const s = scene({
+    actors: [{id: "giant", at: "left", holding: "mjolnir"},
+      {id: "thor", at: "center", pose: "sit", costume: ["veil"]},
+      {id: "thrym", at: "right", facing: "thor"}],
+    props: [{id: "mjolnir", kind: "hammer", at: "left", scripted: true}],
+    timeline: [
+      {t: 0.5, do: "give", who: "giant", to: "thor", lap: true, duration: 1.4},
+      {t: 2.5, do: "pick-up", who: "thor", target: "mjolnir", duration: 0.8},
+      {t: 3.4, do: "stand-up", who: "thor", duration: 0.4},
+      {t: 4, do: "strike", who: "thor", duration: 1},
+      {t: 4.58, do: "knock-back", who: "thrym", duration: 1},
+      {t: 4.58, do: "effect", from: "thrym", kind: "shockwave"},
+    ],
+  });
+  const at = (t: number) => evaluate(s, 620, t);
+  assert.equal(at(0).actors[0].holding, "mjolnir");
+  assert.ok(at(1.6).props.get("mjolnir")!.x > at(0).props.get("mjolnir")!.x);
+  const inLap = at(2.4);
+  assert.ok(inLap.actors.every(a => a.holding === null));
+  assert.ok(Math.abs(inLap.props.get("mjolnir")!.x - inLap.actors[1].x) < 60);
+  assert.equal(at(4.58).actors[1].holding, "mjolnir");
+  assert.ok(at(5.6).actors[2].pose.lie > 0.9);
+  assert.ok(at(4.6).effects.some(effect => effect.kind === "shockwave"));
+});
+
+test("a missing scripted prop does not reappear in a continued shot", () => {
+  const withHammer = scene({actors: [{id: "thor", at: "center", holding: "mjolnir"}],
+    props: [{id: "mjolnir", kind: "hammer", at: "center", scripted: true}]});
+  const withoutHammer = scene({actors: [{id: "thor", at: "center"}]});
+  const carry = carryAtEnd(withHammer, 620);
+  for (const t of [0, 0.5]) {
+    const state = evaluate(withoutHammer, 620, t, {carry});
+    assert.equal(state.actors[0].holding, null);
+    assert.ok(!state.props.has("mjolnir"));
+  }
+});

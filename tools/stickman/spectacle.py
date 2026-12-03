@@ -23,7 +23,7 @@ UP = re.compile(r"\b(ascend\w*|rise\w* (?:into|toward|to)|"
                 r"(?:carr(?:y|ies|ied|ying)|tak(?:e|es|ing)|took|lift\w*)[^.!?;]*?"
                 r"\b(?:up(?:ward)?s?|(?:to|into|towards?) (?:the )?(?:heavens?|svarga|olympus|asgard)))\b", re.I)
 DRIVER = re.compile(r"\b(driver|charioteer)\b")
-CHARIOTS = {"chariot", "horse-drawn-chariot", "vimana", "ratha", "celestial-chariot"}
+CHARIOTS = {"goat-drawn-chariot", "chariot", "horse-drawn-chariot", "vimana", "ratha", "celestial-chariot"}
 VEHICLE_WORDS = re.compile(r"\b(chariots?|vimanas?|rathas?|carts?|boats?|ships?|longships?|horses?)\b", re.I)
 BOARDING = re.compile(r"\b(?:in|on|from|aboard|sail\w*|rid(?:e|es|ing)|rode|driv(?:e|es|ing)|drove)\b", re.I)
 CRAFT = CHARIOTS | {"cart", "boat", "longship", "saddle-horse"}
@@ -374,3 +374,261 @@ def stage(scene, narration, cast, catalog, *, hook=False):
     free_vehicles(scene)
     if vast and (JOURNEY.search(narration) or vehicle_line):
         scene["camera"][0] = {"t": 0, "shot": "extreme-wide"}
+
+
+def plot_cue(scene, action, actor, at, *, span=None, **fields):
+    duration = scene["duration"]
+    cue = {"do": action, "who": actor, "t": round(duration * at, 3), **fields}
+    if span is not None:
+        cue["duration"] = round(duration * span, 3)
+    if cue not in scene["timeline"]:
+        scene["timeline"].append(cue)
+
+
+def plot_frame(scene, *ids, wide=False):
+    staged = {a["id"] for a in scene["actors"]} | {p["id"] for p in scene["props"]}
+    frame = list(dict.fromkeys(cid for cid in ids if cid in staged))
+    if frame:
+        scene["camera"] = [{"t": 0, "shot": "wide" if wide else "medium", "frame": frame}]
+
+
+def clear_plot_motion(scene, cid):
+    scene["timeline"] = [cue for cue in scene["timeline"] if cue.get("who") != cid or cue["do"] in {
+        "costume", "lift-veil", "change-form", "emote", "talk-to", "reach", "look-at", "point-at", "eat",
+    }]
+
+
+def draft_ride(scene, kind, actors, prop_kinds):
+    """Attach the narrated team to a single prop so they travel together."""
+    import story
+
+    if kind not in prop_kinds or not actors:
+        return
+    vehicle = next((p for p in scene["props"] if p["kind"] in CHARIOTS | {"cart"}), None)
+    if not vehicle:
+        return
+    story.remove_objects(scene, {p["id"] for p in scene["props"]
+                                 if p["id"] != vehicle["id"] and
+                                 (p["kind"] in CHARIOTS | {"cart"} or p.get("icon") in {"goat", "horse"})})
+    vehicle.update(kind=kind, at={"x": 0.30}, scale=0.9)
+    scene["timeline"] = [cue for cue in scene["timeline"] if cue.get("who") != vehicle["id"]]
+    riders = [a for a in actors.values() if a.get("on") == vehicle["id"]] or [next(iter(actors.values()))]
+    for actor in riders:
+        actor.update(on=vehicle["id"], pose="stand")
+        clear_plot_motion(scene, actor["id"])
+    plot_cue(scene, "move", vehicle["id"], 0.10, span=0.80, to={"x": 0.57})
+    if kind == "horse-drawn-chariot" and "saddle-horse" in prop_kinds:
+        passenger = next((a for a in actors.values() if a not in riders), None)
+        if passenger:
+            horse = f"{passenger['id']}-horse"
+            if not any(p["id"] == horse for p in scene["props"]):
+                scene["props"].append({"id": horse, "kind": "saddle-horse", "at": {"x": 0.14}, "scale": 0.8})
+            passenger.update(on=horse, pose="sit")
+            clear_plot_motion(scene, passenger["id"])
+            plot_cue(scene, "move", horse, 0.10, span=0.80, to={"x": 0.41}, stride=1)
+            riders.append(passenger)
+    plot_frame(scene, vehicle["id"], *(a["id"] for a in riders), wide=True)
+
+
+def plot_seat(scene, actor, prop_kinds):
+    actor["pose"] = "sit"
+    if actor.get("on") in {p["id"] for p in scene["props"] if p["kind"] in {"chair", "bench", "bed"}}:
+        return
+    actor.pop("on", None)
+    if "chair" in prop_kinds and len(scene["props"]) < 30:
+        seat = f"{actor['id']}-seat"
+        if not any(prop["id"] == seat for prop in scene["props"]):
+            scene["props"].append({"id": seat, "kind": "chair", "at": actor["at"], "scale": 0.85})
+        actor["on"] = seat
+
+
+def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches, names, bride, wardrobe, last_subject):
+    """Block a prop at its source, then move that same prop through the handoff."""
+    import story
+    import verbs
+    from patterns import STRIKE_IMPACT
+
+    line = scene["narration"]
+    objects = dict(verbs.PLOT_OBJECTS)
+    if verbs.HAND_OVER.search(line) or verbs.TAKE_OBJECT.search(line) or verbs.LAY_IN_LAP.search(line):
+        for prop in scene["props"]:
+            kind = prop["kind"]
+            if kind == "icon" or any(kind == shape for shape, _ in objects.values()):
+                continue
+            label = re.escape(prop["id"].replace("-", " "))
+            shape = re.escape(kind.replace("-", " "))
+            objects[prop["id"]] = (kind, shape if prop["id"] == "thing" else f"{label}|{shape}")
+    for pid, (kind, words) in objects.items():
+        if kind not in prop_kinds:
+            continue
+        mention = re.search(rf"\b(?:{words})\b", line, re.I)
+        existing = [p for p in scene["props"] if p["id"] == pid or
+                    (p.get("kind") == kind and (mention or pid in owners)) or
+                    any(re.fullmatch(words, str(p.get(key, "")).replace("-", " "), re.I)
+                        for key in ("id", "icon", "kind"))]
+        mode, owner = owners.get(pid, (None, None))
+        give_cue = verbs.HAND_OVER.search(line)
+        implicit_gift = give_cue and mode == "hand" and subject(give_cue.start()) == owner and re.search(
+            r"\bit\b", line[give_cue.end():], re.I) and sum(
+                status == ("hand", owner) for status in owners.values()) == 1
+        give = give_cue if mention or implicit_gift else None
+        lay = verbs.LAY_IN_LAP.search(line) if mention else None
+        take = verbs.TAKE_OBJECT.search(line) if mention else None
+        if take and mention.start() < take.end():
+            take = None
+
+        if not mention and mode not in {"hand", "lap", "absent", "worn", "hidden"}:
+            continue
+        if not mention and not existing and (mode not in {"hand", "lap"} or owner not in actors):
+            continue
+        if not mention and mode == "hand" and kind == "cloak" and owner in actors and actors[owner].get("form"):
+            story.remove_objects(scene, {p["id"] for p in existing})
+            continue
+
+        def install(at, *, scale=1):
+            old = next(iter(existing), {})
+            story.remove_objects(scene, {p["id"] for p in existing})
+            prop = {"id": pid, "kind": kind, "at": at, "scale": old.get("scale", scale), "scripted": True}
+            if len(scene["props"]) >= 30:
+                expendable = next((p for p in reversed(scene["props"]) if p["kind"] == "icon" and
+                                   not any(a.get("holding") == p["id"] for a in actors.values())), None)
+                if expendable:
+                    story.remove_objects(scene, {expendable["id"]})
+            scene["props"].append(prop)
+            return prop
+
+        gone = mention and re.search(r"\b(?:gone|missing|vanished)\b", line[mention.end():], re.I)
+        if gone:
+            story.remove_objects(scene, {p["id"] for p in existing})
+            owners[pid] = ("absent", None)
+            finder = subject(mention.start())
+            bed = next((p for p in scene["props"] if p["kind"] == "bed"), None)
+            if finder in actors:
+                actor = actors[finder]
+                clear_plot_motion(scene, finder)
+                actor.update(pose="sit", at=bed["at"] if bed else actor["at"], emotion="shock")
+                if bed:
+                    actor["on"] = bed["id"]
+                else:
+                    actor.pop("on", None)
+                actor["facing"] = "right"
+                plot_frame(scene, finder, bed and bed["id"], wide=True)
+            continue
+
+        if mention and re.search(r"\bbursts?(?: apart)?\b|\b(?:breaks?|shatters?) apart\b", line[mention.end():], re.I):
+            cid = subject(mention.start())
+            if actor := actor_for(cid):
+                actor.update(emotion="angry", holding=pid)
+                wardrobe.setdefault(cid, set()).discard(kind)
+                actor["costume"] = sorted(wardrobe[cid])
+                install(actor["at"])
+                actor["holding"] = pid
+                effect = {"do": "effect", "t": round(scene["duration"] * 0.42, 3), "kind": "sparks", "from": pid}
+                if effect not in scene["timeline"]:
+                    scene["timeline"].append(effect)
+                plot_cue(scene, "hide", pid, 0.43, span=0.06)
+                plot_frame(scene, cid)
+                owners[pid] = ("absent", None)
+            continue
+
+        if lay:
+            after = [names[m[0].lower()] for m in matches if lay.start() < m.start() < lay.end()]
+            receiver = next(iter(after), bride)
+            if receiver is None and mention:
+                receiver = next((names[m[0].lower()] for m in matches if mention.end() <= m.start() < lay.start()), None)
+            giver = subject(lay.start())
+            if re.match(r"(?:laid|placed|set)\b", lay[0], re.I):
+                giver = owner if mode == "hand" else next((cid for cid in actors if cid != receiver and
+                            not any(names[m[0].lower()] == cid for m in matches)), giver)
+            if giver != receiver and actor_for(giver) and actor_for(receiver):
+                clear_plot_motion(scene, giver)
+                clear_plot_motion(scene, receiver)
+                plot_seat(scene, actors[receiver], prop_kinds)
+                install(actors[giver]["at"])
+                actors[giver].update(holding=pid, facing=receiver)
+                plot_cue(scene, "give", giver, 0.18, span=0.5, to=receiver, lap=True)
+                owners[pid] = ("lap", receiver)
+                plot_frame(scene, giver, receiver, *[names[m[0].lower()] for m in matches], wide=True)
+                continue
+
+        if give and not lay:
+            giver = subject(give.start())
+            recipients = [names[m[0].lower()] for m in matches if m.start() >= give.end() and names[m[0].lower()] != giver]
+            receiver = next(iter(recipients), None)
+            if not receiver and re.search(r"\b(?:him|her|them)\b", line[give.end():], re.I):
+                others = [cid for cid in actors if cid != giver]
+                receiver = last_subject if last_subject in others else next(iter(others)) if len(others) == 1 else None
+            if giver != receiver and actor_for(giver) and actor_for(receiver):
+                install(actors[giver]["at"])
+                for cid in (giver, receiver):
+                    clear_plot_motion(scene, cid)
+                actors[giver].update(holding=pid, facing=receiver)
+                actors[receiver]["facing"] = giver
+                if kind in wardrobe.get(giver, ()):
+                    wardrobe[giver].discard(kind)
+                    actors[giver]["costume"] = sorted(wardrobe[giver])
+                plot_cue(scene, "give", giver, 0.16, span=0.55, to=receiver)
+                owners[pid] = ("hand", receiver)
+                plot_frame(scene, giver, receiver)
+                continue
+
+        if take and (cid := subject(take.start())) and (actor := actor_for(cid)):
+            clear_plot_motion(scene, cid)
+            prop = install(actor["at"])
+            from_lap = re.search(r"\bfrom\b[^.!?]*?\blap\b", line[mention.end():], re.I)
+            source = owner if owner in actors else bride or cid
+            if from_lap or mode == "lap":
+                prop["lap"] = source
+                plot_seat(scene, actors[source], prop_kinds)
+            elif mode == "hand" and owner in actors and owner != cid:
+                actors[owner]["holding"] = pid
+            elif existing and not existing[0].get("scripted"):
+                prop["at"] = existing[0]["at"]
+                if existing[0].get("on") in {p["id"] for p in scene["props"]}:
+                    prop["on"] = existing[0]["on"]
+            plot_cue(scene, "pick-up", cid, 0.08, span=0.23, target=pid)
+            owners[pid] = ("hand", cid)
+            if strike := verbs.STRIKE_DOWN.search(line):
+                victim = next((names[m[0].lower()] for m in matches if m.start() >= strike.end()), None)
+                if victim != cid and actor_for(victim):
+                    clear_plot_motion(scene, victim)
+                    scene["timeline"] = [cue for cue in scene["timeline"] if not (
+                        cue.get("who") in {cid, victim} and cue["do"] in {"strike", "fall-down", "knock-back", "stand-up"})]
+                    actors[victim].update(facing=cid, pose="stand", hidden=False)
+                    actor["facing"] = victim
+                    if prop.get("lap") == cid:
+                        plot_cue(scene, "stand-up", cid, 0.28, span=0.13)
+                    plot_cue(scene, "walk-to", cid, 0.40, span=0.13, target=victim)
+                    plot_cue(scene, "strike", cid, 0.54, span=0.23)
+                    impact = 0.54 + 0.23 * STRIKE_IMPACT
+                    plot_cue(scene, "knock-back", victim, impact, span=0.29)
+                    effect = {"do": "effect", "kind": "shockwave", "from": victim,
+                              "t": round(scene["duration"] * impact, 3)}
+                    if effect not in scene["timeline"]:
+                        scene["timeline"].append(effect)
+                    plot_frame(scene, cid, victim, wide=True)
+            else:
+                plot_frame(scene, cid, source)
+            continue
+
+        if mention and re.search(r"\bhides?\b", line, re.I):
+            owners[pid] = ("hidden", None)
+            story.remove_objects(scene, {p["id"] for p in existing})
+        elif kind in ("necklace", "cloak") and any(kind in wardrobe.get(cid, ()) for cid in actors) and (
+                mode == "worn" or not mention):
+            story.remove_objects(scene, {p["id"] for p in existing})
+        elif mode in {"hand", "lap"} and owner in actors:
+            actor = actors[owner]
+            prop = install(actor["at"])
+            if mode == "lap":
+                prop["lap"] = owner
+                actor["pose"] = "sit"
+            else:
+                actor["holding"] = pid
+                if mention and re.search(r"\b(?:recovered|ride home|rides home)\b", line, re.I):
+                    plot_cue(scene, "hold-up", owner, 0.24, span=0.25)
+        elif mode in {"absent", "hidden", "worn"} and not (mention and re.search(r"\bsearch(?:es|ing)?\b", line, re.I)):
+            story.remove_objects(scene, {p["id"] for p in existing})
+        elif mention and existing:
+            old = existing[0]
+            install(old["at"])
