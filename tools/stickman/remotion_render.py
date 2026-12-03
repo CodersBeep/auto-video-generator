@@ -7,6 +7,7 @@ adds word-timed captions, and mixes voice, music and loudness with FFmpeg, as th
 import json
 import math
 import os
+import random
 import re
 import shutil
 import sys
@@ -532,7 +533,10 @@ def render_episode(source, work, output, args):
 
     library = sound.render(args.ffmpeg, work) if sound.enabled() else None
     segments, elapsed = [], 0.0
-    music_moods, piece_start = sound.moods(scenes), 0.0
+    music_moods = sound.moods(scenes)
+    music_rng = random.Random(episode.get("title") or getattr(args, "title", None) or "")
+    track, piece_start = None, 0.0
+    effect_turns = {}
     ambiences = sound.ambience_sequence(scenes)
     starts = [0]
     for scene in scenes:
@@ -555,8 +559,9 @@ def render_episode(source, work, output, args):
         # Music in the scene's mood, played on the episode clock so it flows across cuts, with the place's ambience.
         # A new mood starts its piece from the top; so does the end card (chapter cards keep the music flowing).
         card = scene.get("card", {})
-        if index and (music_moods[index] != music_moods[index - 1] or (card and not card.get("chapter"))):
+        if index == 0 or music_moods[index] != music_moods[index - 1] or (card and not card.get("chapter")):
             piece_start = start
+            track = sound.music_track(music_moods[index], episode.get("tradition"), music_rng, track)
         previous = ambiences[index - 1] if index else ()
         following = ambiences[index + 1] if index + 1 < len(scenes) else ()
         fade_in = min(.4, length / 2, lengths[index - 1] / 2) if index else min(.4, length / 2)
@@ -566,17 +571,17 @@ def render_episode(source, work, output, args):
             args.ffmpeg, work, index, len(scenes), start, length, scene, music_moods[index], start - piece_start,
             speech=[(a - start, b - start) for a, b in speech if a - sound.DUCK_RAMP < start + length and b + sound.DUCK_RAMP > start],
             beats=[(t - start, reveal) for t, reveal in music_beats if t - sound.SWELL_LEAD < start + length and t + sound.SWELL_TAIL > start],
-            surroundings=(previous, ambiences[index], following), fade_in=fade_in, fade_out=fade_out)
+            surroundings=(previous, ambiences[index], following), fade_in=fade_in, fade_out=fade_out, track=track)
         cues = sound.cues(scene) if library else []
         if voice:
             inputs = ["-i", str(voice), "-i", str(bed)]
-            extra, graph, sfx = sound.mix_inputs(cues, library, 2)
+            extra, graph, sfx = sound.mix_inputs(cues, library, 2, effect_turns)
             mixing = ("[0:a]aresample=48000,apad[v];"
                       + (f"{graph};[v][1:a]{sfx}amix=inputs=3:normalize=0[out]" if sfx else
                          "[v][1:a]amix=inputs=2:normalize=0[out]"))
         else:
             inputs = ["-i", str(bed)]
-            extra, graph, sfx = sound.mix_inputs(cues, library, 1)
+            extra, graph, sfx = sound.mix_inputs(cues, library, 1, effect_turns)
             mixing = f"{graph};[0:a]{sfx}amix=inputs=2:normalize=0[out]" if sfx else "[0:a]anull[out]"
         inputs += extra
         subprocess.run([args.ffmpeg, "-v", "error", "-y", *inputs, "-filter_complex", mixing, "-map", "[out]",
