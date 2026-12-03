@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 import graphics
 import packs
+import verbs
 from editorial import check_copy, check_figures
 
 
@@ -323,17 +324,126 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
 class ReviewRejected(ValueError):
     """The editor's verdict, with the 1-based beats it wants changed (empty when it named none)."""
 
-    def __init__(self, reason, beats=()):
+    def __init__(self, reason, beats=(), issue=None):
         super().__init__(f"Editorial review rejected the script: {reason}")
         self.reason = reason
         self.beats = tuple(beats)
+        self.hard = issue in ("repetition", "canon", "retired_character", "ending", "bookend") or bool(
+            re.search(r"repeat|duplicat|retell|same event|canon|invent|contradict|wrong (?:name|ending)|"
+                      r"ending|after .* (?:death|reveal|left|died|over)|reappear|retired|unsupported (?:speech|action)",
+                      str(reason), re.I))
+        self.draft = None
+
+
+# Canonicalise common variations before comparing the main action and its object.
+EVENT_VERBS = re.compile(
+    r"\b(?P<enter>enters?|entered|(?:steps?|stepped|walks?|walked|passes?|passed|crosses?|crossed) "
+    r"(?:through|into))\b|\b(?P<melt>melts?|melted|dissolves?|dissolved)\s+into\b|"
+    r"\b(?P<reveal>reveals?|revealed)\b", re.I)
+OBJECT_PREFIX = re.compile(
+    r"^(?:(?:into|through|to|at|on|upon|with|in|the|a|an|his|her|its|their)\s+)*", re.I)
+
+
+def event_signature(line):
+    special = EVENT_VERBS.search(line)
+    main = verbs.find_verb(line)
+    if special and (not main or special.start() <= main[2]):
+        action, start, end = special.lastgroup, special.start(), special.end()
+    elif main:
+        action, word, start = main
+        if action in {"talk-to", "look-at", "move", "run"}:
+            return None  # These broad animation categories are not equivalent story events.
+        end = start + len(word)
+    else:
+        return None
+    subject = re.split(r"[,;:.]", line[:start])[-1].strip().lower()
+    phrase = re.split(r"[,;:.!?]|\b(?:and|as|while|then|after|before|amid|beside|at|in|of|to|with|that|again|once|now)\b",
+                      OBJECT_PREFIX.sub("", line[end:].strip()), maxsplit=1)[0]
+    words = re.findall(r"[\w'-]+", phrase.lower())
+    if not words:
+        return None
+    obj = words[-1].removesuffix("s")
+    if action == "reveal" and obj in {"himself", "herself", "itself", "themselves"}:
+        obj = subject
+    if action == "fall-down":  # Several different people can fall at the same place.
+        obj = f"{subject}:{obj}"
+    return action, obj
+
+
+def check_story_events(beats, finished, pack):
+    try:
+        check_copy([line for _, line in beats], pack=pack)
+    except ValueError as error:
+        match = re.match(r"Beat (\d+) repeats beat ", str(error))
+        if not match:
+            raise
+        raise ReviewRejected(str(error), [int(match[1])], "repetition") from None
+    previous = {}
+    for number, (_, line) in enumerate(beats, 1):
+        if line.endswith("?") and (number == 1 or (finished and number == len(beats))):
+            continue
+        event = event_signature(line)
+        if event and event in previous:
+            raise ReviewRejected(f"Beat {number} repeats the event in beat {previous[event]}", [number], "repetition")
+        if event:
+            previous[event] = number
+    if finished and not beats[-1][1].endswith("?"):
+        raise ReviewRejected("The ending needs a question addressed to the viewer", [len(beats)], "bookend")
+
+
+def story_outline(settings, topic, title, maximum):
+    system = (
+        "Plan a canonical story outline before any narration is written. Follow the version named by the topic "
+        "or the well-known version if none is specified. List only distinct beats the story actually supports. "
+        "The maximum includes a clean establishing hook showing the hero and companion if present, the canonical "
+        "events through the actual ending, and one final narrator question addressed to the viewer. "
+        "Compress related events if needed to fit the maximum, and finish as soon as the canonical outcome occurs. "
+        'Return only JSON: {"outline": ["establishing hook", "one canonical event per entry", "viewer question?"]}.'
+    )
+    request = json.dumps({"topic": topic, "title": title, "maximum": maximum})
+    for _ in range(3):
+        result = complete(settings, [{"role": "system", "content": system}, {"role": "user", "content": request}],
+                          4096, response_format={"type": "json_object"})
+        outline = result.get("outline") if isinstance(result, dict) else None
+        if (isinstance(outline, list) and 3 <= len(outline) <= maximum
+                and all(isinstance(entry, str) and entry.isprintable() and entry.strip() for entry in outline)
+                and 3 <= len(outline[-1].split()) <= 20 and outline[-1].endswith("?") and "|" not in outline[-1]):
+            return outline
+        request += "\nReturn the complete outline within the maximum, ending with a 3–20 word viewer question."
+    raise ValueError("Could not plan a story outline within the requested shot maximum")
+
+
+def cut_story(settings, topic, pack, rejection, outline):
+    # A deterministic duplicate can be found before the editor has seen the prefix.
+    question = outline[-1] if isinstance(outline, list) else None
+    if (question and len(rejection.draft) in rejection.beats
+            and rejection.draft[-1][1] == question):
+        question = None
+    while True:
+        if not rejection.beats or min(rejection.beats) == 1:
+            raise rejection
+        prefix = rejection.draft[:min(rejection.beats) - 1]
+        print(f"Ending the story before beat {len(prefix) + 1}: {rejection.reason}", flush=True)
+        try:
+            prefix = reviewed(settings, topic, prefix, False, pack)
+        except ReviewRejected as earlier:
+            if earlier.hard:
+                rejection = earlier
+                continue
+            prefix = earlier.draft
+        break
+    return [*prefix, (prefix[-1][0], question or "What would you have done in their place?")]
 
 
 def review_explainer(settings, topic, beats, finished=True, pack=None):
     prompt = (pack or packs.get(packs.DEFAULT_PACK)).text("review")
     if pack and pack.format == "story":
+        check_story_events(beats, finished, pack)
         prompt += (" Check names, identities and events already narrated even in unfinished batches. "
-                   "A canonical disguise may conceal a name until the reveal.")
+                   "A canonical disguise may conceal a name until the reveal. "
+                   "For hard rejections, set issue to repetition, canon, retired_character, ending, or bookend. "
+                   "Name the earliest offending beat and all other offending beat numbers. For a missing canonical "
+                   "ending, flag the beat where the true outcome should be shown. Mark minor notes as style.")
     if not finished:
         prompt += " This is an unfinished episode. Defer the ending check until the last batch."
     result = complete(settings, [{"role":"system","content":prompt},
@@ -343,7 +453,7 @@ def review_explainer(settings, topic, beats, finished=True, pack=None):
         reason = result.get("reason", "missing verdict") if isinstance(result, dict) else "invalid verdict"
         flagged = result.get("beats", []) if isinstance(result, dict) else []
         flagged = sorted({n for n in flagged if type(n) is int and 1 <= n <= len(beats)}) if isinstance(flagged, list) else []
-        raise ReviewRejected(reason, flagged)
+        raise ReviewRejected(reason, flagged, result.get("issue") if isinstance(result, dict) else None)
 
 
 def repair_beats(settings, topic, beats, rejection, pack, finished):
@@ -359,14 +469,17 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
         rules[-1] = ("Keep each rewritten beat in its place in the story. Aim for 8–20 spoken words, "
                      "with occasional shorter punch lines. Preserve clear callbacks without repeating events.")
         rules.append("Restore canonical names and events from the specified or well-known version of the myth. "
-                     "Preserve canonical disguises and do not invent outcomes.")
+                     "Preserve canonical disguises, speech, actions and outcomes. Use faithful indirect speech.")
         rules.append("Each rewritten beat is built around one action the animator can show (walk, run or fly to; "
                      "kneel, sit, bow, pray, cower, fall, jump; point at, look at, talk to, embrace, fight or strike "
                      "someone; pick up, hold up, give, throw, drop or carry a thing; open or shut a box, jar, chest "
                      "or door; eat, drink, climb; grow or shrink; fire, smoke, light, rain, lightning), naming who "
                      "does it; show a feeling or choice through one of them.")
         if finished and len(beats) in flagged:
-            rules.append("End with a reflection spoken over a drawable image.")
+            rules.append("The final beat is solely a question addressed to the viewer about the story's choice.")
+        if 1 in flagged:
+            rules.append("Open with a spoken hook over a clean establishing image of the hero and any companion. "
+                         "The opening image has no fall, fight or death.")
     if 1 in flagged and pack.hook_question:
         rules.append("Beat 1 must remain a question that the last beat answers.")
     if finished and len(beats) in flagged and pack.answer_ending:
@@ -405,7 +518,7 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
         repaired[number - 1] = (action, narration)
     lines = [line for _, line in repaired]
     check_figures(lines)
-    if pack.kind == "cast":
+    if pack.kind == "cast" and pack.format != "story":
         check_copy(lines, hook=pack.hook_question, ending=pack.answer_ending and finished, pack=pack)
     return repaired
 
@@ -421,7 +534,10 @@ def reviewed(settings, topic, beats, finished, pack, repairs=1, rewrite_ok=False
             review_explainer(settings, topic, beats, finished, pack)
             return beats
         except ReviewRejected as rejection:
-            if ANIMATOR_ENGINE and rewrite_ok and attempt == 0 and len(rejection.beats) * 2 >= len(beats):
+            rejection.draft = beats
+            if pack.format == "story" and rejection.hard and not rejection.beats and attempt < repairs:
+                rejection.beats = tuple(range(1, len(beats) + 1))
+            if pack.format != "story" and ANIMATOR_ENGINE and rewrite_ok and attempt == 0 and len(rejection.beats) * 2 >= len(beats):
                 print(f"Rewriting the batch: the editor objects to {len(rejection.beats)} of {len(beats)} lines "
                       f"({rejection.reason})", flush=True)
                 raise
@@ -479,7 +595,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
         checkpoint = lambda state: save({**state, "format": pack.format} if pack.format else state)
     if len(beats) > shot_count:
         raise ValueError("The saved plan has more shots than requested")
-    if general and beats:
+    is_story = pack.format == "story"
+    if general and beats and not is_story:
         for end in range(1,len(beats)+1):
             try:
                 check_copy([line for _,line in beats[:end]], hook=pack.hook_question,
@@ -490,25 +607,43 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 if not beats:
                     outline = ""
                 if checkpoint:
-                    checkpoint({"outline": outline, "beats": beats})
+                    checkpoint({"outline": outline, "beats": list(beats)})
                 break
-    if len(beats) == shot_count:
-        if general:
-            try:
-                repaired = reviewed(provider_settings(), topic, beats, True, pack)
-            except ValueError as error:
-                if pack.format != "story" or "Editorial review" not in str(error):
-                    raise
-                # As in a fresh run, a finished story is not thrown away over the editor's taste.
-                print(f"Keeping the saved story after review: {str(error)[:200]}", flush=True)
-                repaired = beats
-            if repaired != beats and checkpoint:
-                checkpoint({"outline": outline, "beats": repaired})
-            beats = repaired
+    if is_story and saved.get("truncated"):
+        return beats
+    if not general and len(beats) == shot_count:
         return beats
     settings = provider_settings()
+    if is_story and not isinstance(outline, list) and len(beats) < shot_count:
+        outline = story_outline(settings, topic, title, shot_count)
+        if checkpoint:
+            checkpoint({"outline": outline, "beats": beats})
+    planned_count = len(outline) if is_story and isinstance(outline, list) else shot_count
+    if len(beats) >= planned_count:
+        beats = beats[:planned_count]
+        original = beats
+        truncated = False
+        if general:
+            try:
+                beats = reviewed(settings, topic, beats, True, pack)
+            except ReviewRejected as error:
+                if not is_story:
+                    raise
+                beats = error.draft
+                if error.hard:
+                    beats = cut_story(settings, topic, pack, error, outline)
+                    truncated = True
+                else:
+                    print(f"Keeping the saved story after review: {error.reason}", flush=True)
+        if checkpoint and (is_story or beats != original):
+            state = {"outline": outline, "beats": beats}
+            if is_story:
+                state["truncated"] = truncated
+            checkpoint(state)
+        return beats
     purposes = tuple(pack.planner["chapters"])
-    quotient, extra = divmod(shot_count, len(purposes))
+    quotient, extra = divmod(planned_count, len(purposes))
+    stopped = False
     catalog = pack.shot_catalog()
     strict_groq = urlsplit(settings[0]).hostname == "api.groq.com" and settings[2] in (
         "openai/gpt-oss-20b", "openai/gpt-oss-120b")
@@ -521,7 +656,9 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
     context_beats = pack.planner.get("context_beats")
 
     def generate_batch(index, purpose, count, chapter_count, written):
-        nonlocal outline
+        nonlocal outline, stopped
+        if stopped:
+            return
         previous = "\n".join(f"{shot} | {line}" for shot, line in (beats[-context_beats:] if context_beats else beats))
         prior_shot = beats[-1][0].partition("~")[0] if beats else None
         opening = "Open on movement with a spoken hook in the first three seconds.\n" if not beats else ""
@@ -533,11 +670,13 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 "Use canonical names in narration and carry the established version through to its actual outcome. "
                 "When a form changes or a disguise is revealed, state both forms and their connection in that beat."
             )
-            if not beats:
-                beat_instruction += (
-                    f" Before writing beats, outline the full {shot_count}-line story in at most 1200 characters. "
-                    "Include the setup, escalating events, decisive test, any reveal and closing reflection."
-                )
+            opening = ("Speak the hook over a clean establishing image of the hero and any companion. "
+                       "Show them standing or walking together without a fall, fight or death.\n") if not beats else ""
+            beat_instruction += (
+                " Expand only these ordered outline entries, one narration line per entry: "
+                + json.dumps(outline[len(beats):len(beats) + count], ensure_ascii=False)
+                + " When the last entry is the viewer question, speak it verbatim, with no new action."
+            )
         else:
             beat_instruction = (
                 "aim for 10–15 spoken words each, 3–19 per beat; "
@@ -566,7 +705,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 "a 'beats' array of objects", "a 'beats' object")
             system += (" Use the response schema keys beat_1, beat_2, and so on, in numeric order. "
                        "These keys restart at beat_1 on every request. They are local to the batch.")
-        drafted = None  # a story batch that passed every check but the editor's review
+        hard_rejection = None
         for attempt in range(3):
             try:
                 messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
@@ -579,15 +718,18 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 chapter = validate_chapter(result, count, prior_shot, pack, downgrade=attempt == 2)
                 check_figures([line for _, line in chapter], first=len(beats) + 1)
                 candidate = beats + chapter
+                if is_story and len(candidate) == planned_count:
+                    candidate[-1] = (candidate[-1][0], outline[-1])
                 if general:
-                    finished = len(candidate) == shot_count
-                    check_copy([line for _, line in candidate], hook=pack.hook_question,
-                               ending=pack.answer_ending and finished, pack=pack)
-                    if pack.format == "story":
-                        drafted = (candidate, result.get("outline"))
+                    finished = len(candidate) == planned_count
+                    if not is_story:
+                        check_copy([line for _, line in candidate], hook=pack.hook_question,
+                                   ending=pack.answer_ending and finished, pack=pack)
                     try:
                         candidate = reviewed(settings, topic, candidate, finished, pack, rewrite_ok=attempt < 2)
                     except ValueError as error:
+                        if is_story and isinstance(error, ReviewRejected) and error.hard:
+                            hard_rejection = error
                         prompt += f"\nRevise this rejected batch ({error}): " + json.dumps(chapter)
                         raise
                 if not outline:
@@ -602,7 +744,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 # The review may have repaired earlier, already-saved beats as well as this batch.
                 beats[:] = candidate
                 if checkpoint is not None:
-                    checkpoint({"outline": outline, "beats": beats})
+                    checkpoint({"outline": outline, "beats": list(beats)})
                 return
             except OutputLimitError:
                 if attempt >= 1 and count > 1:
@@ -658,16 +800,17 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         generate_batch(index, purpose, first, chapter_count, written)
                         generate_batch(index, purpose, count - first, chapter_count, written + first)
                         return
-                    if drafted and "Editorial review" in reason:
-                        # A long story is not thrown away over an editor's taste: the last draft passed every hard check.
-                        print(f"Keeping chapter {index + 1}'s last draft after review: {reason[:200]}", flush=True)
-                        candidate, proposed = drafted
-                        if not outline:
-                            outline = (proposed if isinstance(proposed, str) and proposed.strip() and len(proposed) <= 1200
-                                       else " ".join(line for _, line in candidate[len(beats):])[:1200])
+                    if is_story and (hard_rejection or isinstance(error, ReviewRejected)):
+                        rejection = error if isinstance(error, ReviewRejected) else hard_rejection
+                        candidate = rejection.draft
+                        if rejection.hard:
+                            candidate = cut_story(settings, topic, pack, rejection, outline)
+                            stopped = True
+                        else:
+                            print(f"Keeping chapter {index + 1}'s last draft after review: {reason[:200]}", flush=True)
                         beats[:] = candidate
                         if checkpoint is not None:
-                            checkpoint({"outline": outline, "beats": beats})
+                            checkpoint({"outline": outline, "beats": list(beats), "truncated": stopped})
                         return
                     raise ValueError(f"Could not generate a valid chapter {index + 1}: {reason}") from None
                 print(f"Retrying chapter {index + 1}: {reason}", flush=True)
@@ -675,10 +818,10 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 time.sleep(2 ** attempt)
 
     single = pack.planner.get("single_batch_purpose")
-    if single and shot_count <= MAX_SHOTS_PER_REQUEST:
+    if single and (is_story or planned_count <= MAX_SHOTS_PER_REQUEST):
         purposes = (single,)
-        quotient, extra = shot_count, 0
-    batch_limit = 6 if strict_groq and len(purposes)>1 else MAX_SHOTS_PER_REQUEST
+        quotient, extra = planned_count, 0
+    batch_limit = 6 if strict_groq and (is_story or len(purposes) > 1) else MAX_SHOTS_PER_REQUEST
     chapter_start = 0
     for index, purpose in enumerate(purposes):
         count = quotient + (index < extra)
@@ -689,6 +832,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 requests = (remaining + batch_limit - 1) // batch_limit
                 batch_count = (remaining + requests - 1) // requests
                 generate_batch(index, purpose, batch_count, count, written)
+                if stopped:
+                    return beats
                 written += batch_count
             print(f"Validated AI chapter {index + 1}/{len(purposes)} with {count} shots", flush=True)
         chapter_start += count

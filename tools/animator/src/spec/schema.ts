@@ -268,8 +268,7 @@ export const Scene = z.object({
   speaker_from: z.number().min(0).default(0),
   /** A cold open: replays another scene's frames from `from` seconds, pushing in to `push` zoom. */
   replay: z.object({scene: id, from: z.number().min(0), push: z.number().min(1).max(2).default(1.25)}).optional(),
-  /** A title card (the end card): no setting, just the title on a bright ground. */
-  card: z.object({title: z.string().max(80).default("")}).optional(),
+  card: z.object({title: z.string().default(""), calm: z.boolean().optional()}).optional(),
   /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),
@@ -282,6 +281,8 @@ export const Episode = z.object({
   version: z.literal(1).default(1),
   fps: z.number().int().min(12).max(60).default(24),
   palette: z.string().default("aegean"),
+  format: z.literal("story").optional(),
+  title: z.string().optional(),
   /** The finishing layer over story scenes: soft grade, vignette, grain. */
   finish: z.boolean().default(true),
   cast: z.record(id, Look).default({}),

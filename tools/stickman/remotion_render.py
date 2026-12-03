@@ -241,7 +241,7 @@ def animator(*args, capture=False):
     tsx = ANIMATOR / "node_modules" / ".bin" / "tsx"
     if not tsx.exists():
         raise ValueError(f"The Remotion engine is not installed. Run npm ci in {ANIMATOR}")
-    return subprocess.run([str(tsx), "render.ts", *map(str, args)], cwd=ANIMATOR, check=not capture,
+    return subprocess.run(["node", "--import", "tsx", "render.ts", *map(str, args)], cwd=ANIMATOR, check=not capture,
                           capture_output=capture, text=True)
 
 
@@ -258,6 +258,8 @@ def prepare(episode):
     found = []
     used = set()
     for scene in episode.get("scenes", []):
+        if episode.get("format") == "story":
+            scene.pop("character_titles", None)
         where = f"scene {scene.get('id', '?')}"
         graphic = scene.get("graphic")
         if isinstance(graphic, dict) and "data" in graphic:
@@ -331,6 +333,13 @@ def two_lines(lines):
     return [" ".join(words)]
 
 
+def mux_args(ffmpeg, picture, mixed, normalization, output):
+    return [ffmpeg, "-v", "error", "-y", "-i", str(picture), "-i", str(mixed),
+            "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", normalization,
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest",
+            "-movflags", "+faststart", str(output)]
+
+
 def render_episode(source, work, output, args):
     from preview import caption_timeline  # imported here: preview imports this module lazily
 
@@ -378,7 +387,7 @@ def render_episode(source, work, output, args):
         spoken = words[-1][1] if words else audio_length
         planned = scene["duration"]
         travel_shift = 0.0
-        if args.subtitles:
+        if args.subtitles and not scene.get("card", {}).get("calm"):
             scene["captions"] = word_captions(words, scene.get("narration")) if words \
                 else captions(voice.with_suffix(".tsv"))
             if not words and scene["captions"]:
@@ -391,6 +400,8 @@ def render_episode(source, work, output, args):
                 print(f"Timed {scene['id']}'s {scene['key'].get('pattern')} to \"{scene['key']['word']}\" "
                       f"at {scene['key']['t']:.2f}s", flush=True)
         fit_duration(scene, spoken, audio_length=audio_length, fps=fps, max_gap=max_gap, travel_shift=travel_shift)
+        if scene.get("card", {}).get("calm"):
+            scene["duration"] = max(scene["duration"], packaging.END_LENGTH)
         if words:
             # After the retime, which moves the choreography: these cues are already on their words.
             acted = performance.cue(scene, words)
@@ -401,7 +412,7 @@ def render_episode(source, work, output, args):
         total_narration += spoken
         silence_removed += max(0.0, planned - scene["duration"])
     print(f"Total narration: {total_narration:.2f}s, total silence removed: {silence_removed:.2f}s", flush=True)
-    if os.environ.get("PACKAGING", "1") != "0":
+    if episode.get("format") != "story" and os.environ.get("PACKAGING", "1") != "0":
         # A cold open on the climax and a bright end card; both are silent under the music bed.
         by_id = {scene["id"]: voice for scene, voice in zip(scenes, voices)}
         added = packaging.package(scenes, getattr(args, "title", None) or episode.get("title"))
@@ -461,10 +472,7 @@ def render_episode(source, work, output, args):
                      f":measured_LRA={levels['input_lra']}:measured_thresh={levels['input_thresh']}"
                      f":offset={levels['target_offset']}:linear=true")
     rendered = work / "preview.mp4"
-    subprocess.run([args.ffmpeg, "-v", "error", "-y", "-i", str(picture), "-i", str(mixed),
-                    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", normalization,
-                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest",
-                    "-movflags", "+faststart", str(rendered)], check=True)
+    subprocess.run(mux_args(args.ffmpeg, picture, mixed, normalization, rendered), check=True)
     rendered.replace(output)
 
 

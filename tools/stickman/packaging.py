@@ -59,3 +59,24 @@ def package(scenes, title=None):
     scenes.append(end_card(title))
     added.append("end card")
     return added
+
+
+def package_story(episode, title, question):
+    """Keep the opening scene under the title and voice the closing card as a normal scene."""
+    episode["format"] = "story"
+    episode["title"] = str(title or "").strip()
+    for scene in episode["scenes"]:
+        scene.pop("character_titles", None)
+    opening = episode["scenes"][0]
+    prohibited = {"fall-down", "knock-back", "strike", "stagger", "grapple", "sleep"}
+    opening["timeline"] = [action for action in opening.get("timeline", [])
+                           if action["do"] not in prohibited
+                           and action.get("pose") != "lie" and action.get("path") != "fall"]
+    opening.pop("key", None)
+    for actor in opening.get("actors", []):
+        if actor.get("pose") == "lie":
+            actor["pose"] = "stand"
+    episode["scenes"].append({
+        "id": "end", "narration": question, "duration": END_LENGTH, "transition_in": "cut",
+        "card": {"title": question, "calm": True},
+    })

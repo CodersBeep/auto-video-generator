@@ -75,9 +75,9 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
 function Shot({episode, scene}: {episode: EpisodeSpec; scene: EpisodeSpec["scenes"][number]}) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} />;
+  if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm} />;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
-  if (!scene.replay || !source) return <Scene episode={episode} scene={scene} />;
+  if (!scene.replay || !source) return <Scene episode={episode} scene={scene} showTitles={episode.format !== "story"} />;
   // The cold open pushes in on the climax as it plays: the first image of the video is already moving.
   const push = 1 + (scene.replay.push - 1) * ease("inOut", Math.min(1, frame / (scene.duration * fps)));
   return (
@@ -110,9 +110,13 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
           </Sequence>
         );
       })}
+      {episode.format === "story" && episode.title &&
+        <Sequence durationInFrames={Math.min(slots[0].frames, Math.round(3 * fps))} name="Opening title">
+          <Card title={episode.title} p={palette(episode.palette)} overlay />
+        </Sequence>}
       {episode.scenes.map((scene, i) => (
         <Sequence key={`captions-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
-          <Captions scene={scene} />
+          {!scene.card?.calm && <Captions scene={scene} />}
         </Sequence>
       ))}
     </AbsoluteFill>

@@ -156,14 +156,14 @@ class ReviewRepairTests(unittest.TestCase):
     def test_story_endings_need_not_restate_the_opening_question(self):
         story = GENERAL.with_format("story")
         self.assertFalse(story.answer_ending)
-        self.assertIn("The ending need not restate an answer", story.text("review"))
+        self.assertIn("final narrator question addressed to the viewer", story.text("review"))
 
     def test_story_reviewer_accepts_spoken_context_and_requires_a_picture(self):
         review = GENERAL.with_format("story").text("review")
         for requirement in ("Accept spoken storytelling", "short punch lines with a drawable image",
                             "clear pronouns referring to the previous line", "callbacks that add meaning",
                             "Reject only a beat that retells the same event",
-                            "Reject any line with no drawable action, reaction or image"):
+                            "reject any line with no drawable action, reaction or image"):
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, review)
 
@@ -181,9 +181,39 @@ class StoryFaithfulnessTests(unittest.TestCase):
         self.assertEqual((1, 2), rejected.exception.beats)
         prompt = complete.call_args.args[1][0]["content"]
         self.assertIn("anonymised canonical figure", prompt)
-        self.assertIn("invented plot outcome", prompt)
+        self.assertIn("invented speech or action", prompt)
         self.assertIn("even in unfinished batches", prompt)
 
+
+    def test_story_duplicate_event_checks_run_before_model_review(self):
+        story = GENERAL.with_format("story")
+        pairs = [
+            ("Yudhishthira enters the golden gates with Dharma.", "The king walks through the radiant gates again."),
+            ("The dog melts into golden light.", "Beside the king, the hound dissolves into brilliant light."),
+            ("Dharma reveals himself amid the snow.", "Dharma reveals himself before the astonished king."),
+        ]
+        for first, second in pairs:
+            with self.subTest(first=first), patch("ai_episode.complete") as complete:
+                with self.assertRaises(ai_episode.ReviewRejected) as rejected:
+                    ai_episode.review_explainer(SETTINGS, "Yudhishthira and the dog",
+                                               [("scene", first), ("scene", second)], False, story)
+                self.assertEqual((2,), rejected.exception.beats)
+                self.assertTrue(rejected.exception.hard)
+                complete.assert_not_called()
+
+    def test_repair_restores_the_canonical_ending_before_the_viewer_question(self):
+        story = GENERAL.with_format("story")
+        topic = "Yudhishthira and the dog in the Mahaprasthanika Parva"
+        question = "If heaven asked you to abandon someone who trusted you, what would you do?"
+        ending = "After Dharma reveals himself, Yudhishthira ascends to heaven in Indra's chariot."
+        shot = packs.format_beat("cast-demo", "box", "", "Idea", "")
+        beats = [(shot, text) for text in ("Yudhishthira stands beside his dog.", "Indra drives off.", question)]
+        reject = {"passed": False, "issue": "ending", "beats": [2], "reason": f"Indra driving off is invented. {ending}"}
+        model = FakeModel(verdicts=[reject], repair=lambda flagged: {2: ending})
+        with patch("ai_episode.complete", model):
+            repaired = ai_episode.reviewed(SETTINGS, topic, beats, True, story)
+        self.assertEqual([beats[0][1], ending, question], [text for _, text in repaired])
+        self.assertEqual([2], model.repairs[0]["rewrite"])
 
     def test_animator_does_not_accept_a_story_that_still_fails_review(self):
         pack = GENERAL.with_format("story")
