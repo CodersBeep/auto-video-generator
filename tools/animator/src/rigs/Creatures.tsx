@@ -1,4 +1,5 @@
 import React from "react";
+import {light, outline} from "./finish";
 import type {ActorState} from "../engine/timeline";
 import {mix, type Palette} from "../world/palette";
 
@@ -30,7 +31,7 @@ function Dog({p, t, phase, gait}: {p: Palette; t: number; phase: number; gait: n
     const foot = x + offset + stride * 22 - (front ? 0 : 6);
     const footY = -5 - lift * 19;
     const fill = near ? fur : shade;
-    return <g fill={fill}>
+    return <g fill={fill} {...outline(fill)}>
       <path d={`M${x + offset - 10} ${-56 + bob} L${x + offset + 9} ${-57 + bob}
         Q${bend + 9} ${jointY - 7} ${bend + 4} ${jointY + 3} L${bend - 5} ${jointY + 3}Z`} />
       <path d={`M${bend - 5} ${jointY - 2} L${bend + 4} ${jointY - 2}
@@ -46,14 +47,17 @@ function Dog({p, t, phase, gait}: {p: Palette; t: number; phase: number; gait: n
     {leg(true, false)}
     <g transform={`translate(0 ${bob})`}>
       <path d="M-64 -64 C-65 -83 -44 -87 -22 -81 C-3 -76 22 -85 37 -86
-        C57 -89 68 -69 60 -52 C49 -37 21 -44 0 -43 C-30 -40 -64 -44 -64 -64Z" fill={fur} />
+        C57 -89 68 -69 60 -52 C49 -37 21 -44 0 -43 C-30 -40 -64 -44 -64 -64Z" fill={fur} {...outline(fur)} />
+      <path d="M-51 -72 Q-34 -85 -12 -75 Q17 -76 38 -81 Q25 -69 -9 -69 Q-29 -75 -51 -72Z" fill={light(fur)} />
+      <path d="M-51 -51 Q-8 -47 38 -57 Q28 -45 1 -45 Q-33 -41 -51 -51Z" fill={shade} />
       <path d="M-41 -77 C-30 -82 -15 -74 -15 -67 C-16 -57 -31 -52 -40 -57 C-50 -63 -49 -73 -41 -77Z"
         fill={shade} />
-      <path d="M39 -80 Q48 -90 52 -104 Q55 -119 72 -117 Q91 -116 93 -95 Q83 -75 61 -62Z" fill={fur} />
-      <path d="M80 -99 Q91 -100 103 -96 Q109 -90 101 -84 Q90 -79 78 -85Z" fill={muzzle} />
+      <path d="M39 -80 Q48 -90 52 -104 Q55 -119 72 -117 Q91 -116 93 -95 Q83 -75 61 -62Z" fill={fur} {...outline(fur)} />
+      <path d="M80 -99 Q91 -100 103 -96 Q109 -90 101 -84 Q90 -79 78 -85Z" fill={muzzle} {...outline(muzzle)} />
       <path d="M55 -105 Q51 -119 61 -125 Q71 -132 77 -124 Q75 -118 70 -111 Q68 -100 62 -99Z" fill={shade} />
-      <path d="M61 -125 Q70 -133 77 -124 L70 -117 Q66 -123 61 -125Z" fill={fur} />
+      <path d="M61 -125 Q70 -133 77 -124 L70 -117 Q66 -123 61 -125Z" fill={fur} {...outline(fur)} />
       <circle cx={81} cy={-103} r={3.6} fill={p.night} />
+      <circle cx={80} cy={-104} r={1} fill={p.bone} />
       <ellipse cx={104} cy={-94} rx={4.5} ry={3.7} fill={p.night} />
     </g>
     {leg(false, true)}
@@ -75,10 +79,13 @@ function Wolf({p, stride}: {p: Palette; stride: number}) {
         strokeLinecap="round" fill="none" />;
     })}
     <path d="M-91 -68 Q-66 -101 21 -89 L48 -103 65 -124 69 -151 82 -125 98 -122 114 -101
-      133 -93 130 -78 101 -75 82 -63 53 -59 Q27 -39 -4 -48 L-79 -44 Z" fill={fur} />
+      133 -93 130 -78 101 -75 82 -63 53 -59 Q27 -39 -4 -48 L-79 -44 Z" fill={fur} {...outline(fur)} />
+    <path d="M-79 -68 Q-45 -96 24 -84 L61 -107 46 -81 26 -74 Q-39 -87 -79 -68Z" fill={light(fur)} />
+    <path d="M-78 -48 Q-20 -59 43 -62 Q26 -43 -4 -49Z" fill={shade} />
     <path d="M56 -103 L71 -97 71 -77 91 -76 105 -86 133 -93 130 -78 101 -75 82 -63 50 -58 Z" fill={shade} />
     <path d="M70 -144 L77 -127 72 -128 Z" fill={p.clay} />
     <circle cx={95} cy={-105} r={3.7} fill={p.honey} />
+    <circle cx={94} cy={-106} r={1} fill={p.bone} />
     <path d="M123 -98 L133 -93 132 -88 125 -88 Z" fill={p.night} />
   </>;
 }

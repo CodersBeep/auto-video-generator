@@ -1,4 +1,5 @@
 import React from "react";
+import {light, outline, shade as contour} from "./finish";
 import type {ActorState} from "../engine/timeline";
 import {mix, type Palette} from "../world/palette";
 import {joints, type Point} from "./body";
@@ -37,7 +38,7 @@ function Biped({p, state, stone}: {p: Palette; state: ActorState; stone: boolean
           <path d="M-51 -75 L-34 -94 46 -87 23 -72 Z" fill={edge} />
           <path d="M-10 -83 L8 -64 -2 -54 19 -43 6 -26" stroke={p.honey} opacity={0.74} strokeWidth={4} fill="none" />
           <path d="M-45 -38 L-22 -28 -31 -11 M42 -54 L25 -49 24 -33" stroke={shade} strokeWidth={4} fill="none" /></>
-        : <><path d="M-37 -73 Q-40 -97 -8 -97 H20 Q51 -92 46 -65 L28 -25 H-29 Z" fill={body} />
+        : <><path d="M-37 -73 Q-40 -97 -8 -97 H20 Q51 -92 46 -65 L28 -25 H-29 Z" fill={body} {...outline(body)} />
           <path d="M-30 -39 Q5 -27 38 -42 L27 22 10 11 -11 24 -33 14 Z" fill={p.cloth.olive} />
           <path d="M-30 -36 Q5 -22 36 -38" stroke={shade} strokeWidth={8} fill="none" /></>}
     </g>
@@ -49,8 +50,10 @@ function Biped({p, state, stone}: {p: Palette; state: ActorState; stone: boolean
         <path d="M-12 -6 h9 M9 -5 h9" stroke={p.honey} strokeWidth={4} strokeLinecap="round" />
         <path d="M2 0 l-4 13 8 4" stroke={shade} strokeWidth={3} fill="none" />
       </> : <>
-        <ellipse cy={-2} rx={35} ry={43} fill={body} />
+        <ellipse cy={-2} rx={35} ry={43} fill={body} {...outline(body)} />
         <path d="M-35 -13 Q-42 -47 -3 -50 Q25 -52 35 -27 Q16 -36 -5 -25 L-23 -13 Z" fill={shade} />
+        <path d="M-26 -15 Q-10 -33 20 -28 Q1 -34 -20 -23Z" fill={light(body)} />
+        <path d="M-27 9 q8 9 18 9 m-15 -4 q5 8 15 10" fill="none" stroke={contour(body)} strokeWidth={2.4} strokeLinecap="round" />
         <ellipse cx={8} cy={-9} rx={17} ry={8 - state.eyesClosed * 7} fill={p.bone} />
         <circle cx={11} cy={-9} r={5} fill={p.night} opacity={1 - state.eyesClosed} />
         <path d="M-9 -20 Q3 -25 24 -19" stroke={shade} strokeWidth={5} fill="none" />
