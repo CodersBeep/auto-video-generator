@@ -916,10 +916,17 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const a = t - (action.t + dur);
         const prior = action.t >= 1 / 240 ? earlier(action.t - 1 / 240).actors : actors;
         const origin = prior.find(person => person.id === actor.id)!;
-        const nearest = prior.filter(person => person.id !== actor.id && person.opacity > 0 &&
-          person.mode === "stand" && person.pose.lie < 0.5)
-          .sort((a, b) => Math.abs(a.x - origin.x) - Math.abs(b.x - origin.x))[0];
-        const direction = nearest && nearest.x !== origin.x ? Math.sign(origin.x - nearest.x) : -actor.facing;
+        const neighbours = prior.filter(person => person.id !== actor.id && person.opacity > 0 &&
+          person.mode === "stand" && person.pose.lie < 0.5);
+        const leftGap = Math.min(Infinity, ...neighbours.filter(person => person.x < origin.x).map(person => origin.x - person.x));
+        const rightGap = Math.min(Infinity, ...neighbours.filter(person => person.x > origin.x).map(person => person.x - origin.x));
+        let direction = -actor.facing;
+        if (Math.abs(leftGap - rightGap) <= 1) {
+          // In a balanced formation, fall toward the side with more room beyond the neighbours.
+          direction = origin.x < STAGE.width / 2 ? 1 : -1;
+        } else if (leftGap !== rightGap) {
+          direction = leftGap > rightGap ? -1 : 1;
+        }
         falls.set(actor, {direction, progress: raw});
         actor.facing = direction > 0 ? -1 : 1;
         actor.lookAt = null;
