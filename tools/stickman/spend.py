@@ -45,11 +45,15 @@ def budget():
     return _budget
 
 
-def cost_of(model, input_tokens, output_tokens):
+def cost_of(model, input_tokens, output_tokens, cache_written=0, cache_read=0):
+    """Dollars for one call. input_tokens counts the whole prompt; of it, cache_written tokens bill at 1.25x the
+    input price and cache_read tokens at 0.1x."""
     price_in, price_out = PRICES.get(model, (0.0, 0.0))
     if model in LONG_PROMPT and input_tokens > LONG_PROMPT[model][0]:
         price_in, price_out = LONG_PROMPT[model][1]
-    return (input_tokens * price_in + output_tokens * price_out) / 1_000_000
+    plain = input_tokens - cache_written - cache_read
+    prompt = plain * price_in + cache_written * price_in * 1.25 + cache_read * price_in * 0.1
+    return (prompt + output_tokens * price_out) / 1_000_000
 
 
 def check():
@@ -59,9 +63,9 @@ def check():
                              f"(VIDEO_BUDGET_USD in .env). Stopped to avoid further spend.")
 
 
-def record(model, input_tokens, output_tokens, purpose=""):
+def record(model, input_tokens, output_tokens, purpose="", cache_written=0, cache_read=0):
     """Add one call's tokens to this run and the ledger; returns its cost."""
-    cost = cost_of(model, input_tokens, output_tokens)
+    cost = cost_of(model, input_tokens, output_tokens, cache_written, cache_read)
     entry = {"time": datetime.now().isoformat(timespec="seconds"), "model": model, "input": input_tokens,
              "output": output_tokens, "cost": round(cost, 6), **({"purpose": purpose} if purpose else {})}
     with _lock:

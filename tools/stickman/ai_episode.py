@@ -83,15 +83,19 @@ def claude_call(key, model, system, content, max_tokens):
     try:
         # Thinking counts toward max_tokens, so leave room for it on top of the answer.
         reply = client.messages.create(model=model, max_tokens=min(max_tokens + 6000, 16000),
-                                       **({"system": system} if system else {}),
+                                       # The long staging and review instructions repeat on every call of a
+                                       # video, so they are cached: repeats bill at a tenth of the input price.
+                                       **({"system": [{"type": "text", "text": system,
+                                                       "cache_control": {"type": "ephemeral"}}]} if system else {}),
                                        messages=[{"role": "user", "content": content}])
     except (anthropic.APITimeoutError, anthropic.APIConnectionError) as error:
         raise TimeoutError(f"Claude did not answer ({type(error).__name__})") from None
     except anthropic.APIStatusError as error:
         raise ValueError(f"Claude returned HTTP {error.status_code}: {error.message}") from None
     usage = reply.usage
-    prompt = usage.input_tokens + (usage.cache_creation_input_tokens or 0) + (usage.cache_read_input_tokens or 0)
-    cost = spend.record(model, prompt, usage.output_tokens)
+    written, read = usage.cache_creation_input_tokens or 0, usage.cache_read_input_tokens or 0
+    cost = spend.record(model, usage.input_tokens + written + read, usage.output_tokens,
+                        cache_written=written, cache_read=read)
     print(f"Model call: {time.monotonic() - started:.0f}s, {usage.output_tokens} tokens out ({model}), "
           f"${cost:.4f}, finish {reply.stop_reason}", flush=True)
     if reply.stop_reason == "refusal":

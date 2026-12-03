@@ -120,7 +120,7 @@ def main():
                         help="stage and render a ready-made script: 'shot | narration' lines (shot names are hints)")
     inputs.add_argument("--episode", type=Path, help="render a staged episode.json (tools/animator)")
     parser.add_argument("--api-url", help="running main app API base for --auto-topic")
-    parser.add_argument("--shots", type=int, default=48, help="AI shot target, 8–120")
+    parser.add_argument("--shots", type=int, default=24, help="AI shot target, 8–120 (24 is about 2.5 minutes)")
     parser.add_argument("--plan-only", action="store_true", help="stop after staging, without voice or render")
     parser.add_argument("--title", help="video title for --topic; the planner picks a format that delivers on it")
     parser.add_argument("--format", dest="video_format",

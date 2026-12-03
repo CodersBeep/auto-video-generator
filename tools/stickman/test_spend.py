@@ -63,5 +63,15 @@ class SpendTests(unittest.TestCase):
         self.assertAlmostEqual(0.70, totals["all time"]["claude-haiku-5-5"][1])
 
 
+
+
+class CacheCostTests(unittest.TestCase):
+    def test_cached_prompt_tokens_bill_at_a_tenth_and_writes_at_a_quarter_more(self):
+        import spend
+        full = spend.cost_of("claude-sonnet-5-5", 10_000, 0)
+        self.assertAlmostEqual(spend.cost_of("claude-sonnet-5-5", 10_000, 0, cache_read=10_000), full * 0.1)
+        self.assertAlmostEqual(spend.cost_of("claude-sonnet-5-5", 10_000, 0, cache_written=10_000), full * 1.25)
+
+
 if __name__ == "__main__":
     unittest.main()
