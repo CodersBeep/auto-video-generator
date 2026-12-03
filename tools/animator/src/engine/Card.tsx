@@ -41,3 +41,12 @@ export function Card({title, p, calm = false, overlay = false, subscribeAt, trad
     </AbsoluteFill>
   );
 }
+
+export function ChapterCard({title, p, tradition}: {title: string; p: Palette; tradition?: Tradition}) {
+  return <AbsoluteFill style={{justifyContent: "center", alignItems: "center",
+    background: "radial-gradient(ellipse at center, #2118254f, #211825a6)"}}>
+    <OrnamentFrame tradition={tradition} colour={p.bone} />
+    <div style={{maxWidth: "78%", textAlign: "center", color: "#fff4d8", font: "bold 94px Georgia, serif",
+      textShadow: "0 3px 14px #211825", padding: "0.28em 0.65em"}}>{title}</div>
+  </AbsoluteFill>;
+}

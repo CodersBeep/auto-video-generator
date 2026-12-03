@@ -2268,53 +2268,68 @@
     },
     "swan": {
       "description": "swan",
-      "parts": [],
+      "parts": [
+        "seat"
+      ],
       "height": 70,
       "eras": [
         "ancient",
         "medieval"
       ],
-      "floats": true
+      "floats": true,
+      "carriesRiders": true
     },
     "eagle": {
       "description": "eagle",
-      "parts": [],
+      "parts": [
+        "seat"
+      ],
       "height": 60,
       "eras": [
         "ancient",
         "medieval"
       ],
-      "floats": false
+      "floats": false,
+      "carriesRiders": true
     },
     "owl": {
       "description": "owl",
-      "parts": [],
+      "parts": [
+        "seat"
+      ],
       "height": 77,
       "eras": [
         "ancient",
         "medieval"
       ],
-      "floats": false
+      "floats": false,
+      "carriesRiders": true
     },
     "peacock": {
       "description": "peacock",
-      "parts": [],
+      "parts": [
+        "seat"
+      ],
       "height": 100,
       "eras": [
         "ancient",
         "medieval"
       ],
-      "floats": false
+      "floats": false,
+      "carriesRiders": true
     },
     "mouse": {
       "description": "Ganesha's small long-tailed mouse",
-      "parts": [],
+      "parts": [
+        "seat"
+      ],
       "height": 31,
       "eras": [
         "ancient",
         "medieval"
       ],
-      "floats": false
+      "floats": false,
+      "carriesRiders": true
     },
     "durga-lion": {
       "description": "Durga's golden lion",
@@ -3368,6 +3383,8 @@
     "aegean"
   ],
   "actions": [
+    "orbit",
+    "mount",
     "walk-to",
     "run-to",
     "climb",

@@ -128,7 +128,6 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
   }
   const haloProps = [...state.props.values()].filter(prop =>
     (prop.spec.aura || auraIds.has(prop.spec.id)) && prop.opacity > 0);
-  const glowingChariots = new Set(haloProps.filter(prop => prop.spec.kind === "celestial-chariot").map(prop => prop.spec.id));
   const holders = new Map(state.extraHolders);
   for (const actor of state.actors) if (actor.holding) holders.set(actor.holding, actor);
   const mountOf = (id: string | null | undefined) => id ? state.props.get(id) : undefined;
@@ -155,7 +154,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         node: <g transform={transform} filter={filter ? `url(#${filter})` : undefined}><DrawBack t={clock} /></g>});
     }
     things.push({key: `prop-${prop.spec.id}`, z: mount?.spec.z ?? prop.spec.z, air: holder?.mode === "fly",
-      y: mount ? mount.base - 0.75 : holder ? holder.y + 2 : prop.base - 0.5, opacity,
+      y: mount ? mount.base - 0.75 : holder ? holder.y + 2 + 180 * (holder.orbitDepth ?? 0) : prop.base - 0.5, opacity,
       node: <g transform={transform}>
         {filter && material && <defs>
           <filter id={filter} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
@@ -166,7 +165,8 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
           {prop.spec.kind === "icon"
             ? <Icon svg={episode.icons[prop.spec.icon!]} p={p} size={80} t={clock} />
             : <shape.Draw p={p} era={propEra(prop.spec.kind, prop.spec.era, place.eras) ?? "modern"}
-                open={open} t={clock} grip={state.grips.get(prop.spec.id)} text={prop.spec.text} />}
+                open={open} t={clock} grip={state.grips.get(prop.spec.id)} text={prop.spec.text}
+                airborne={shape.carriesRiders && prop.base < place.ground - 45} />}
         </g>
       </g>,
     });
@@ -182,8 +182,11 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         costume: [], eye_patch: false});
     }
     things.push({key: `actor-${actor.id}`, z: mount?.spec.z ?? zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
-      y, opacity: actor.opacity,
+      y: y + 180 * (actor.orbitDepth ?? 0), opacity: actor.opacity,
       node: <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
+        {!override?.disguised && scene.actors.some(spec => spec.id === actor.id && spec.aura)
+          && (look.aura || /\b(?:god(?:dess)?|deity)\b/i.test(look.role ?? ""))
+          && <ActorHalo actor={actor} tradition={tradition} />}
         <Person look={look}
           state={{...actor, eyePatch: override?.disguised ? false : actor.eyePatch, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} weather={scene.setting.weather} />
         {!!actor.shimmer && <BodyShimmer actor={{...actor, opacity: 1}} t={clock} />}
@@ -205,9 +208,6 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     })}
     {state.effects.filter(effect => effect.radial)
       .map((effect, i) => <ClimaxEffect key={i} effect={onClock(effect)} t={clock} />)}
-    {state.actors.filter((actor) => !scene.looks[actor.id]?.disguised && (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
-      && (episode.cast[actor.id].aura || !glowingChariots.has(actor.seat ?? "")))
-      .map((actor) => <ActorHalo key={actor.id} actor={actor} t={clock} colour={forceColour(actor.id)} />)}
     {state.effects.filter((e) => e.personal)
       .map((effect, i) => <Effect key={`personal-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
     {things.filter(thing => thing.opacity > 0)

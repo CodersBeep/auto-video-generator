@@ -5,7 +5,7 @@ import {captionNameWords, captionWordColour} from "../src/engine/Captions";
 import {Episode, Scene} from "../src/spec/schema";
 import {carryAtEnd, evaluate, faceOf} from "../src/engine/timeline";
 import {titleOpacity} from "../src/engine/CharacterTitles";
-import {handWorld, POSES} from "../src/rigs/body";
+import {handWorld, joints, POSES} from "../src/rigs/body";
 import {propPoint} from "../src/engine/layout";
 import {cameraAt, episodeShots} from "../src/engine/camera";
 import {pathPoint} from "../src/engine/paths";
@@ -810,4 +810,69 @@ test("a seated speaker carries into the next shot and stands before walking", ()
   assert.deepEqual(sample(0.6).pose.legF, POSES.idle.legF);
   assert.equal(sample(0.6).seat, null);
   assert.ok(sample(1.3).x > sample(0.6).x);
+});
+
+test("an orbit grounds the walker behind and in front of a seated pair", () => {
+  const s = scene({
+    actors: [{id: "walker", at: "left"}, {id: "parent", at: "center", pose: "sit-ground", meditating: true},
+      {id: "other", at: "center-right", pose: "sit-ground"}],
+    timeline: [{t: 0, do: "orbit", who: "walker", around: ["parent", "other"], duration: 5.8}],
+  });
+  const samples = [0, 1.45, 2.9, 4.35, 5.8].map(t => evaluate(s, 620, t));
+  const [start, behind, side, front, finish] = samples.map(value => value.actors[0]);
+  assert.equal(behind.mode, "stand");
+  assert.ok(behind.y < start.y && behind.y > 550 && behind.scale < start.scale && behind.gaitAmount > 0);
+  assert.ok(side.x > samples[0].actors[2].x);
+  assert.ok(front.y > start.y && front.orbitDepth! > 0 && behind.orbitDepth! < 0);
+  assert.ok(finish.x < samples[0].actors[1].x && finish.gaitAmount === 0);
+  assert.ok(samples.every(value => value.actors[1].y === 620 && value.actors[1].eyesClosed === 1));
+});
+
+test("boarding and travel preserve saddle contact on peacock, Pegasus and Sleipnir", () => {
+  for (const kind of ["peacock", "pegasus", "sleipnir"]) {
+    const s = scene({
+      actors: [{id: "rider", at: "left"}],
+      props: [{id: "mount", kind, at: "center-left", scale: 2}],
+      timeline: [{t: 0, do: "mount", who: "rider", target: "mount", duration: 1.5},
+        {t: 1.5, do: kind === "sleipnir" ? "move" : "fly", who: "mount", duration: 4,
+          to: kind === "sleipnir" ? "right" : {x: 0.82, y: 0.34}}],
+    });
+    assert.equal(evaluate(s, 620, 0.5).actors[0].seat, null);
+    const [boarded, traveling] = [1.5, 4].map(t => evaluate(s, 620, t));
+    assert.ok(traveling.actors[0].x > boarded.actors[0].x);
+    for (const value of [boarded, traveling]) {
+      const actor = value.actors[0];
+      const seat = propPoint(value.props.get("mount")!, "seat");
+      assert.equal(actor.seat, "mount");
+      assert.ok(Math.abs(actor.x - seat.x) < 1e-6);
+      assert.ok(Math.abs(actor.y + joints(actor.body, actor.pose).hip.y * actor.scale - seat.y) < 1e-6);
+    }
+  }
+});
+
+test("ground poses fold their legs and every seat supports its occupant", () => {
+  const furniture = ["rest-rock", "rest-log", "indian-cushion", "indian-throne", "greek-bench", "norse-stool",
+    "plain-bed", "greek-kline"];
+  for (const kind of [null, ...furniture]) {
+    const pose = !kind || kind.endsWith("cushion") ? "sit-ground" : kind.endsWith("bed") ? "lie" : "sit";
+    const s = scene({actors: [{id: "actor", at: "center", pose, on: kind ? "seat" : undefined}],
+      props: kind ? [{id: "seat", kind, at: "center"}] : []});
+    const state = evaluate(s, 620, 0);
+    const actor = state.actors[0];
+    const j = joints(actor.body, actor.pose);
+    if (pose === "sit-ground") {
+      assert.ok(j.kneeF.x > j.ankleF.x && j.kneeB.x < j.ankleB.x && j.kneeF.x > j.kneeB.x);
+      assert.ok(Math.abs(j.shoulder.x) < 10 && Math.abs(Math.max(j.kneeF.y, j.kneeB.y, j.ankleF.y, j.ankleB.y)) < 1e-6);
+    }
+    if (kind) {
+      const support = propPoint(state.props.get("seat")!, "seat");
+      assert.ok(support.y < 620, kind);
+      const root = actor.y + (pose === "sit" ? j.hip.y * actor.scale : 0);
+      assert.ok(Math.abs(root - support.y) < 1e-6, kind);
+    }
+  }
+  const kneeling = evaluate(scene({actors: [{id: "actor", at: "center", pose: "kneel"}]}), 620, 0).actors[0];
+  const j = joints(kneeling.body, kneeling.pose);
+  assert.ok(j.kneeF.x > j.ankleF.x && j.kneeB.x > j.ankleB.x);
+  assert.equal(Math.max(j.kneeF.y, j.kneeB.y), 0);
 });

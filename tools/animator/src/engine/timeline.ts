@@ -40,6 +40,7 @@ export type ActorState = {
   /** Standing: feet. Flying: middle of the body. */
   x: number;
   y: number;
+  orbitDepth?: number;
   mode: "stand" | "fly";
   flight: "hover" | "fast";
   body: Body;
@@ -323,10 +324,16 @@ export function revealStandIn(scene: SceneSpec, prop: SceneSpec["props"][number]
 }
 
 /** Works out where everything is at time t by replaying the scene's actions in order. */
+function mountMovesAtStart(scene: SceneSpec, seat?: string) {
+  return seat !== undefined && scene.props.some(prop => prop.id === seat && prop.scripted)
+    && scene.timeline.some(cue => (cue.do === "fly" || cue.do === "move") && cue.who === seat && cue.t === 0);
+}
+
 export function evaluate(scene: SceneSpec, ground: number, t: number, options: Options = {}): SceneState {
   const cast = options.cast ?? {};
   const withEffects = options.effects ?? true;
   const props = placeProps(scene, ground);
+  const orbitScales = new Map<string, number>();
   const carry = options.carry;
   const clock = (options.sequenceTime ?? 0) + t;
   const sequenceDuration = options.sequenceDuration ?? scene.duration;
@@ -375,9 +382,11 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const actors: ActorState[] = scene.actors.map((a) => {
     const before = carriedActors.get(a.id);
     const seatChanged = before && before.seat !== (a.on ?? null);
-    if (before && !seatChanged && !(birdForm(before.form) && a.form === null)) {
+    const startsMounted = mountMovesAtStart(scene, a.on);
+    if (before && !seatChanged && !startsMounted && !(birdForm(before.form) && a.form === null)) {
       const settling = Math.max(0, 1 - t / 0.2);
-      return {...before, ...(before.veilToss === undefined ? {} : {veilToss: undefined}), costume: a.costume ?? before.costume,
+      const {orbitDepth: _depth, ...held} = before;
+      return {...held, eyesClosed: a.meditating ? 1 : held.eyesClosed, ...(before.veilToss === undefined ? {} : {veilToss: undefined}), costume: a.costume ?? before.costume,
         form: a.form === undefined ? before.form : a.form,
         body: a.form === undefined ? before.body : formBody(a.form, cast[a.id]),
         pose: a.pose === "sit" && lapSeats.has(a.id) ? POSES.sit : before.poseBase ?? before.pose, talking: 0, mouth: 0, gesture: undefined, looseLag: undefined, revealLight: undefined,
@@ -394,7 +403,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const articulated = look && (look.heads > 1 || look.extra_arms > 0 || look.attachments.includes("extra-arms"));
     const flight = !articulated && (CREATURE_RIGS.has(look?.rig) || fastFlyers.has(a.id)) ? "fast" : "hover";
     const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, scale);
-    const basePose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
+    const restingPose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
+    const basePose = startsMounted && a.pose === "sit" ? {...restingPose, lean: 12} : restingPose;
     const pose = a.extra_holding[0] && !twoHands && (a.pose === "stand" || a.pose === "fly")
       ? {...basePose, armB: [-26, 103] as [number, number]} : basePose;
     let {x, y} = placePoint(a.at, ground);
@@ -422,7 +432,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     return {
       id: a.id, x, y, mode, flight, body, pose, costume: a.costume, form: a.form, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
-      eyesClosed: a.pose === "lie" && mount?.spec.kind.endsWith("-bed") ? 1 : 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding && (!carriedHeld.has(a.holding) || seatChanged) ? a.holding : null, bothHands: twoHands, seat: a.on ?? null,
+      eyesClosed: (a.meditating || (a.pose === "lie" && mount?.spec.kind.endsWith("-bed"))) ? 1 : 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding && (!carriedHeld.has(a.holding) || seatChanged) ? a.holding : null, bothHands: twoHands, seat: a.on ?? null,
       wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: before?.opacity ?? (a.hidden || absentActors.has(a.id) ? 0 : 1), turn: 0,
     };
   });
@@ -734,6 +744,47 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         lean: withLean ? mixed.lean : actor.pose.lean};
     };
     switch (action.do) {
+      case "orbit": {
+        const targets = action.around.map(actorById);
+        const left = Math.min(...targets.map(target => target.x));
+        const right = Math.max(...targets.map(target => target.x));
+        const centre = (left + right) / 2;
+        const radius = Math.min((right - left) / 2 + 160 * actor.scale, centre - 55, STAGE.width - centre - 55);
+        const side = actor.x < centre ? -1 : 1;
+        const angle = 2 * Math.PI * raw;
+        const depth = -Math.sin(angle);
+        const x = centre + side * Math.max(45, radius) * Math.cos(angle);
+        const y = Math.max(...targets.map(target => target.y)) + 47 * depth;
+        const entry = ease("inOut", Math.min(1, raw * 9));
+        const scale = orbitScales.get(actor.id) ?? actor.scale;
+        orbitScales.set(actor.id, scale);
+        actor.x += (x - actor.x) * entry;
+        actor.y += (y - actor.y) * entry;
+        actor.orbitDepth = depth * entry;
+        actor.scale = scale * (1 + 0.14 * depth * entry);
+        actor.seat = null;
+        actor.mode = "stand";
+        actor.pose = POSES.idle;
+        actor.facing = side * depth >= 0 ? 1 : -1;
+        actor.gaitAmount = raw < 1 ? 0.76 : 0;
+        actor.gaitPhase = (t - action.t) * 9;
+        break;
+      }
+      case "mount": {
+        const mount = props.get(action.target)!;
+        const seat = propPoint(mount, "seat");
+        const scale = Math.min(actor.scale, mount.scale * (mount.spec.kind === "mouse" ? 0.14 : 0.48));
+        const pose = {...POSES.sit, lean: 12};
+        actor.scale += (scale - actor.scale) * p;
+        actor.pose = blend(actor.pose, pose, p);
+        actor.x += (seat.x - actor.x) * p;
+        actor.y += (seat.y - joints(actor.body, pose).hip.y * scale - actor.y) * p
+          - Math.sin(Math.PI * p) * 42;
+        actor.mode = "stand";
+        actor.gaitAmount = 0;
+        if (raw >= 1) actor.seat = action.target;
+        break;
+      }
       case "costume": {
         const hadVeil = (actor.costume ?? cast[actor.id]?.costume)?.includes("veil");
         actor.costume = action.costume;
@@ -1495,7 +1546,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     }
     const carried = carriedActors.get(actor.id);
     if (carried && !scene.timeline.some(action => "who" in action && action.who === actor.id
-      && action.do === "move" && action.stride !== undefined)) {
+      && (action.do === "orbit" || (action.do === "move" && action.stride !== undefined)))) {
       actor.gaitAmount *= Math.max(0, 1 - t / 0.2);
     }
     actor.pose = gait(actor.pose, actor.gaitKind, actor.gaitPhase, actor.gaitAmount);

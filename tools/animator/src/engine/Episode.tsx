@@ -3,8 +3,8 @@ import {AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig} from "remotion"
 import type {EpisodeSpec} from "../spec/schema";
 import {Captions} from "./Captions";
 import {ease} from "./ease";
-import {Scene, sceneGround} from "./Scene";
-import {Card} from "./Card";
+import {Scene, SceneFrame, sceneGround} from "./Scene";
+import {Card, ChapterCard} from "./Card";
 import {episodeShots, type ShotContext} from "./camera";
 import {Headline} from "./Headline";
 import {MythInsert} from "../graphics/MythInsert";
@@ -77,14 +77,18 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
 }
 
 /** A scene's picture: the scene itself, a replay of another scene (the cold open), or the end card. */
-function Shot({episode, scene, context}: {
+function Shot({episode, scene, context, nextScene, nextContext}: {
   episode: EpisodeSpec; scene: EpisodeSpec["scenes"][number]; context: ShotContext;
+  nextScene?: EpisodeSpec["scenes"][number]; nextContext?: ShotContext;
 }) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   if (scene.card?.chapter) return (
-    <AbsoluteFill style={{background: "radial-gradient(ellipse at center, #262a38, #10131b 78%)"}}>
-      <Headline title={scene.card.title} opening elapsed={0} remaining={scene.duration} fadeOut={0} />
+    <AbsoluteFill style={{background: "#39323b"}}>
+      {nextScene && <AbsoluteFill style={{filter: "blur(14px) brightness(0.66)", transform: "scale(1.04)"}}>
+        <SceneFrame episode={episode} scene={nextScene} frame={0} fps={fps} context={nextContext} showTitles={false} />
+      </AbsoluteFill>}
+      <ChapterCard title={scene.card.title} p={palette(episode.palette)} tradition={episode.tradition} />
     </AbsoluteFill>
   );
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
@@ -149,7 +153,8 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
           <Sequence key={scene.id} from={slots[i].from} durationInFrames={length} name={scene.id}>
             <Transition enter={{kind: into, frames: frames(into)}}
               exit={{kind: next, frames: next === "whip" ? tail : fadeOut}} length={length}>
-              <Shot episode={episode} scene={scene} context={contexts[i]} />
+              <Shot episode={episode} scene={scene} context={contexts[i]}
+                nextScene={episode.scenes[i + 1]} nextContext={contexts[i + 1]} />
             </Transition>
           </Sequence>
         );
@@ -165,8 +170,9 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         const heading = opening.sequence;
         const turn = headlineStart(episode.scenes, start, end);
         const title = turn >= 0 && i >= turn && heading?.id !== firstSequence ? heading?.headline : undefined;
-        const insert = scene.insert?.type === "intro" && title ? undefined : scene.insert;
-        if (scene.card || scene.replay || scene.graphic || (!title && !scene.counter && !insert)) return null;
+        const insert = scene.insert;
+        const intros = scene.intros ?? [];
+        if (scene.card || scene.replay || scene.graphic || (!title && !scene.counter && !insert && !intros.length)) return null;
         const colour = cloth(palette(episode.palette), scene.accent ?? opening.accent ?? "#ffd36a");
         const elapsed = (slots[i].from - slots[Math.max(start, turn)].from) / fps;
         const remaining = (slots[end].from + slots[end].frames - slots[i].from) / fps;
@@ -180,6 +186,11 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
             name={insert.type === "intro" ? insert.name : insert.type}>
             <MythInsert insert={insert} episode={episode} />
           </Sequence>}
+          {intros.map((intro, row) => <Sequence key={intro.person} from={Math.round(intro.start * fps)}
+            durationInFrames={Math.min(slots[i].frames - Math.round(intro.start * fps), Math.round(intro.duration * fps))}
+            name={intro.name}>
+            <MythInsert insert={intro} episode={episode} introRow={row} />
+          </Sequence>)}
         </Sequence>;
       })}
       <PaperFinish {...textureOptions(episode)} />

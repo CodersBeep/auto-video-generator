@@ -68,7 +68,7 @@ export const Look = z.object({
     "earrings", "winged-sandals", "lion-skin", "shackles", "megingjord", "loki-brooch",
     "brisingamen", "one-hand", "fenrir"])).default([]),
   costume: z.array(Costume).optional(),
-  /** Surround this character with a soft divine halo. */
+  /** Canonical divine regalia. Scene cues control the halo. */
   aura: z.boolean().optional(),
   force_accent: colour.optional(),
   outfit: z.enum(OUTFITS).default("tunic"),
@@ -102,6 +102,7 @@ export const Actor = z.object({
   /** A soft divine halo behind this actor in this scene only (a god appearing, blessing, descending). */
   aura: z.boolean().optional(),
   on: id.optional(),
+  meditating: z.boolean().optional(),
   pose: z.enum(POSES).default("stand"),
   facing: z.union([z.enum(["left", "right"]), target]).default("right"),
   entry: z.enum(["left", "right"]).optional(),
@@ -156,6 +157,8 @@ export const Prop = z.object({
 const base = {t: seconds, duration: z.number().min(0.05).max(60).optional(), ease: z.enum(EASES).default("inOut")};
 
 export const Action = z.discriminatedUnion("do", [
+  z.object({...base, do: z.literal("orbit"), who: id, around: z.array(id).min(1), duration: z.number().positive()}),
+  z.object({...base, do: z.literal("mount"), who: id, target: id, duration: z.number().positive()}),
   /** Walk, run or climb to an actor or prop; walkers stop within arm's reach, climbers end on top. */
   z.object({...base, do: z.enum(["walk-to", "run-to", "climb"]), who: id, target}),
   /** Arm actions toward a target; a reach keeps the hand there until lower-arm. */
@@ -322,6 +325,7 @@ export const Scene = z.object({
   graphic: Graphic.optional(),
   /** A timed picture overlay. The scene and narration continue underneath. */
   insert: Insert.optional(),
+  intros: z.array(Insert.options[3]).optional(),
   actors: z.array(Actor).max(10).default([]),
   /** Appearance changes for this scene only, by actor id: Thor in a bridal veil, a figure turned to stone. */
   looks: z.record(id, LookOverride).default({}),
@@ -399,7 +403,7 @@ export const Episode = z.object({
     }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : undefined,
       "target" in a ? a.target : undefined, "from" in a ? a.from : undefined, "to" in a ? a.to : undefined,
-      "on" in a ? a.on : undefined]);
+      "on" in a ? a.on : undefined, ...("around" in a ? a.around : [])]);
     for (const ref of [...refs, ...scene.camera.flatMap((c) => [c.on, ...(c.frame ?? [])])]) {
       if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref) && !things.has(ref.split(".")[0])) {
         issue(`${ref} is not in scene ${scene.id}`);
@@ -407,6 +411,10 @@ export const Episode = z.object({
     }
     if (scene.speaker && !scene.actors.some((a) => a.id === scene.speaker)) issue(`speaker ${scene.speaker} is not in the scene`);
     for (const action of scene.timeline) {
+      if (action.do === "orbit" && action.around.some(id => id === action.who
+          || !scene.actors.some(actor => actor.id === id))) issue("orbit requires other actors as targets");
+      if (action.do === "mount" && (!props.has(action.target) || !scene.actors.some(actor => actor.id === action.who)))
+        issue("mount requires a rider and a prop");
       if (action.do === "effect" && action.kind === "beam") {
         const source = typeof action.from === "string" ? action.from.split(".")[0] : undefined;
         const target = action.to?.split(".")[0];

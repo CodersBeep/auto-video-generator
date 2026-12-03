@@ -1,9 +1,11 @@
 """Script-driven inserts, timed independently of camera cues and narration."""
 import re
 import unicodedata
+from collections import Counter
 from functools import lru_cache
 
 import graphics
+from myth_actions import WORLD
 import verbs
 
 # Geographic positions are approximate; the cosmology uses positions in the illustration.
@@ -135,18 +137,40 @@ def display(cid, cast):
 
 
 def relationships(line, cast):
-    for clause in re.split(r"[.!?;]|,?\s+and\s+(?=\w+\s+was\b)", line):
+    for clause in re.split(r"[.!?;]|,?\s+and\s+(?=\w+\s+(?:is|was)\b)", line):
         if match := RELATION.search(clause):
             left = verbs.mentions(clause[:match.start()], cast)
-            right = verbs.mentions(clause[match.end():], cast)
-            if left and right and left[-1] != right[0]:
-                yield left[-1], right[0], match[1] + " of" if match[1] else "married to"
+            after = clause[match.end():].split(",")[0]
+            right = verbs.mentions(after, cast)
+            if not left:
+                continue
+            subject = left[0] if re.search(r"[’']s\s+(?:consort|wife|husband)\b", clause[:match.start()]) else left[-1]
+            for relative in right[:2 if re.search(r"\band\b", after, re.I) else 1]:
+                if subject != relative:
+                    yield subject, relative, match[1].lower() + " of" if match[1] else "married to"
 
 
 def relationship(line, cast):
-    edges = list(dict.fromkeys(relationships(line, cast)))[:3]
+    edges = list(dict.fromkeys(relationships(line, cast)))[:6]
+    family = re.search(r"([\w’'-]+)[’']s consort and (mother|father) of both (sons|daughters)", line, re.I)
+    if family:
+        parents = verbs.mentions(line[:family.start()], cast)
+        partners = verbs.mentions(family[1], cast)
+        roles = "son" if family[3].lower() == "sons" else "daughter"
+        children = [cid for cid, look in cast.items() if cid not in parents + partners
+                    and (family[3].lower() in look.get("groups", []) or re.search(
+                        rf"\b{roles}\b", look.get("role", ""), re.I))]
+        if len(children) != 2:
+            children = [cid for cid, look in cast.items() if cid not in parents + partners
+                        and re.search(r"\b(?:brother|sister|sibling)\b", look.get("role", ""), re.I)][:2]
+        if parents and partners and len(children) == 2:
+            first, second = parents[0], partners[0]
+            relation = family[2].lower()
+            other = "father" if relation == "mother" else "mother"
+            edges = [(first, second, "consort of"), *[(first, c, relation + " of") for c in children],
+                     *[(second, c, other + " of") for c in children]]
     people = list(dict.fromkeys(cid for edge in edges for cid in edge[:2]))
-    if not edges and re.search(r"\b(?:the (?:five )?pandavas|the (?:two|three|four|five|six) brothers)\b", line, re.I):
+    if not edges and re.search(r"\b(?:are|were|known as|called) (?:the (?:five )?pandavas|the (?:two|three|four|five|six) brothers)\b", line, re.I):
         group = "pandavas" if re.search(r"\bpandavas\b", line, re.I) else "brothers"
         people = verbs.group_members(group, cast, line)[:6]
         if len(people) >= 2:
@@ -190,19 +214,20 @@ def timing(scene, insert, start):
 
 
 def schedule(scenes, cast, tradition, world):
-    """Use the final staged cast and world plan. The opening beat consumes first appearances."""
+    """Use the final staged cast and world plan for overlays and full-frame inserts."""
     places = registry(tradition)
     people = {cid: look for cid, look in cast.items() if not look.get("extra")}
+    named_beats = Counter(cid for scene in scenes for cid in set(verbs.mentions(scene.get("narration", ""), people)))
     seen = set()
     location = None
     hook = True
     elapsed = 0
     full_frames = []
-    intros = []
     for scene in scenes:
         start = elapsed
         elapsed += scene["duration"]
         scene.pop("insert", None)
+        scene.pop("intros", None)
         if any(scene.get(key) for key in ("card", "graphic", "replay")):
             location = None
             continue
@@ -231,41 +256,49 @@ def schedule(scenes, cast, tradition, world):
         presence = scene.get("presence")
         if presence is not None:
             visible = {cid: start for cid, start in visible.items() if cid in presence["present"]}
-        arrivals = [cid for cid in people if cid in visible and cid not in seen]
-        seen.update(visible)
+        for cid, first in visible.items():
+            if cid not in people or cid in seen:
+                continue
+            look = people[cid]
+            if (look.get("major", bool(look.get("name"))) or named_beats[cid] >= 2) and not scene.get("looks", {}).get(cid, {}).get("disguised"):
+                start_at = first
+                scene.setdefault("intros", []).append({
+                    "type": "intro", "person": cid, "name": display(cid, people)[:48],
+                    "role": (look.get("role") or "Character")[:60], "start": start_at,
+                    "duration": LENGTHS["intro"],
+                })
+                seen.add(cid)
         if hook:
             hook = False
             continue
         speaker = next((cid for cid in verbs.mentions(line, people) if cid in visible), None)
-        insert = route(tradition, *trip, speaker or next((cid for cid in visible if cid in people), None)) \
-            if trip and trip[0][0] != trip[1][0] else relationship(line, people) or closeup(scene, people)
-        if insert and (fitted := timing(scene, insert, 0.15)):
+        if WORLD.search(line):
+            insert = route(tradition, location or ("Departure", None), ("World circuit", None), speaker)
+        elif trip and trip[0][0] != trip[1][0]:
+            insert = route(tradition, *trip, speaker or next((cid for cid in visible if cid in people), None))
+        else:
+            insert = relationship(line, people) or closeup(scene, people)
+        if not insert:
+            continue
+        start_at = 0.15
+        if scene.get("intros"):
+            after_intros = max(inside["start"] + inside["duration"] for inside in scene["intros"])
+            if timing(scene, insert, after_intros):
+                start_at = after_intros
+        if fitted := timing(scene, insert, start_at):
             at = start + fitted["start"]
-            if not full_frames or at - full_frames[-1] >= SPACING - 1e-6:
+            if insert["type"] != "object" or not full_frames or at - full_frames[-1] >= SPACING - 1e-6:
                 scene["insert"] = fitted
                 full_frames.append(at)
-        if "insert" not in scene and not scene.get("sequence", {}).get("headline"):
-            for cid in arrivals:
-                look = people[cid]
-                if look.get("major", True) and look.get("name") and look.get("role") and (fitted := timing(
-                        scene, {"type": "intro", "person": cid, "name": display(cid, people), "role": look["role"]},
-                        visible[cid])):
-                    intros.append((start + fitted["start"], scene, fitted))
-                    break
-    last_intro = float("-inf")
-    for start, scene, intro in intros:
-        if start - last_intro >= SPACING - 1e-6 and all(abs(start - at) >= SPACING - 1e-6 for at in full_frames):
-            scene["insert"] = intro
-            last_intro = start
 
 
 def refit(scenes):
-    """Enforce spacing again after narration retiming or chapter packaging."""
+    """Refit full-frame inserts after narration retiming or chapter packaging."""
     elapsed, last = 0, float("-inf")
     for scene in scenes:
         if (insert := scene.pop("insert", None)) and (fitted := timing(scene, insert, insert["start"])):
             start = elapsed + fitted["start"]
-            if start - last >= SPACING - 1e-6:
+            if insert["type"] != "object" or start - last >= SPACING - 1e-6:
                 scene["insert"] = fitted
                 last = start
         elapsed += scene["duration"]

@@ -49,7 +49,7 @@ class ExplainerTests(unittest.TestCase):
         for line, people, edges in [
             ("Yudhishthira was the eldest son of Kunti.", ["yudhishthira", "kunti"],
              [{"from": "yudhishthira", "to": "kunti", "label": "son of"}]),
-            ("Kunti watched the five Pandavas cross the courtyard.", list(cast)[1:], []),
+            ("The sons are known as the five Pandavas.", list(cast)[1:], []),
         ]:
             with self.subTest(line=line):
                 scenes = [scene("s1", "Imagine a crown too heavy to wear."), scene("s2", line)]
@@ -74,12 +74,12 @@ class ExplainerTests(unittest.TestCase):
             scene("s5", "Athena watched the city.", "athena", duration=40),
         ]
         explainers.schedule(scenes, cast, "Greek", {})
-        self.assertEqual([3], [i for i, item in enumerate(scenes) if item.get("insert")])
+        self.assertEqual([3], [i for i, item in enumerate(scenes) if item.get("intros")])
         self.assertEqual({"type": "intro", "person": "athena", "name": "Athena", "role": "goddess of wisdom",
-                          "start": 0.15, "duration": 2.5}, scenes[3]["insert"])
+                          "start": 0.15, "duration": 2.5}, scenes[3]["intros"][0])
         scenes[3]["sequence"] = {"headline": "ATHENA ARRIVES"}
         explainers.schedule(scenes, cast, "Greek", {})
-        self.assertFalse(any(item.get("insert") for item in scenes))
+        self.assertEqual(["athena"], [intro["person"] for item in scenes for intro in item.get("intros", [])])
 
     def test_object_closeups_and_rate_limit_after_audio_retiming(self):
         scenes = [

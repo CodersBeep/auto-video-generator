@@ -1,7 +1,9 @@
 import React, {useId} from "react";
 import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
 import {ease} from "../engine/ease";
-import type {EpisodeSpec, InsertSpec} from "../spec/schema";
+import {Scene as SceneSpec, type EpisodeSpec, type InsertSpec} from "../spec/schema";
+import {Person} from "../rigs/Person";
+import {evaluate, faceOf} from "../engine/timeline";
 import {cloth, palette, type Palette} from "../world/palette";
 import {propShape} from "../world/props";
 
@@ -15,13 +17,22 @@ const name = (cast: Cast, id: string) => cast[id]?.name ?? id.replace(/(^|-)([a-
 
 function Portrait({cast, id, p, radius}: {cast: Cast; id?: string; p: Palette; radius: number}) {
   const look = id ? cast[id] : undefined;
-  const label = id ? name(cast, id) : "";
+  const clip = useId();
+  const actor = look && id ? evaluate(SceneSpec.parse({
+    id: "portrait", narration: "", duration: 1, setting: {id: "plain"},
+    actors: [{id, at: "center", facing: "right"}],
+  }), 620, 0, {cast, effects: false, velocity: false}).actors[0] : undefined;
+  const face = actor && faceOf(actor);
+  const zoom = actor ? radius / (Math.max(actor.body.headRx, actor.body.headRy) * 1.85) : 1;
   return <g>
-    <circle r={radius} fill={look ? cloth(p, look.colour) : "#573629"} stroke={gold} strokeWidth={3} />
-    {label
-      ? <text x={0} y={radius * 0.34} fill="#fff3d8" stroke="#231b18" strokeWidth={2} paintOrder="stroke"
-          fontFamily={font} fontWeight={700} fontSize={radius * 0.95} textAnchor="middle">{label[0]}</text>
+    <defs><clipPath id={clip}><circle r={radius} /></clipPath></defs>
+    <circle r={radius} fill={look ? cloth(p, look.colour) : "#573629"} />
+    {actor && look && face
+      ? <g clipPath={`url(#${clip})`}><g transform={`scale(${zoom}) translate(${-face.x - 4} ${-face.y + 6})`}>
+        <Person look={look} state={{...actor, turn: 0.4}} p={p} t={0} />
+      </g></g>
       : <path d="M0 -9 L7 0 L0 9 L-7 0 Z" fill={gold} />}
+    <circle r={radius} fill="none" stroke={gold} strokeWidth={3} />
   </g>;
 }
 
@@ -46,8 +57,12 @@ function Journey({insert, cast, p, progress}: {insert: Extract<InsertSpec, {type
   progress: number}) {
   const [a, b] = insert.places.map(place => mapPoint(place.x, place.y));
   const control: Point = [(a[0] + b[0]) / 2 + 32, (a[1] + b[1]) / 2 - 80];
-  const at = (t: number, axis: 0 | 1) => (1 - t) ** 2 * a[axis] + 2 * (1 - t) * t * control[axis] + t ** 2 * b[axis];
-  const curve = `M${a.join(" ")} Q${control.join(" ")} ${b.join(" ")}`;
+  const circuit = insert.places[1].label === "World circuit";
+  const at = (t: number, axis: 0 | 1) => circuit
+    ? axis === 0 ? 640 - 244 * Math.cos(2 * Math.PI * t) : 315 - 110 * Math.sin(2 * Math.PI * t)
+    : (1 - t) ** 2 * a[axis] + 2 * (1 - t) * t * control[axis] + t ** 2 * b[axis];
+  const curve = circuit ? "M396 315a244 110 0 1 1 488 0a244 110 0 1 1 -488 0"
+    : `M${a.join(" ")} Q${control.join(" ")} ${b.join(" ")}`;
   const clip = useId();
   return <g>
     <defs><clipPath id={clip}><rect x={60} y={35} width={1160} height={570} rx={12} /></clipPath></defs>
@@ -64,6 +79,12 @@ function Journey({insert, cast, p, progress}: {insert: Extract<InsertSpec, {type
         <path d="M369 224 L458 157 L534 220 L487 211 L466 227 L443 207 L416 226 Z" fill="#fff0d5" />
         <path d="M331 122 Q585 59 954 121 M659 348 Q923 295 1110 362 M261 468 Q616 543 1002 467"
           fill="none" stroke="#896443" strokeWidth={2} strokeDasharray="3 10" />
+      </g>}
+      {circuit && <g fill="none" stroke="#8a694f" opacity={0.45}>
+        <circle cx={640} cy={315} r={202} fill="#b6bda1" strokeWidth={3} />
+        <ellipse cx={640} cy={315} rx={94} ry={202} />
+        <ellipse cx={640} cy={315} rx={202} ry={78} />
+        <path d="M439 315H841 M640 113V517" />
       </g>}
       {insert.world === "norse" && <>
         <ellipse cx={640} cy={308} rx={510} ry={245} fill="none" stroke="#99734e" strokeDasharray="3 10" />
@@ -87,7 +108,7 @@ function Journey({insert, cast, p, progress}: {insert: Extract<InsertSpec, {type
       <circle key={t} cx={at(t, 0)} cy={at(t, 1)} r={3.7} fill="#853b31" />
     ))}
     {insert.places.map(({label}, i) => {
-      const [x, y] = i ? b : a;
+      const [x, y] = circuit ? (i ? [884, 315] : [396, 315]) : i ? b : a;
       const preferred = (a[0] <= b[0]) === (i === 0) ? -1 : 1;
       const side = x < 295 ? 1 : x > 985 ? -1 : preferred;
       const available = side < 0 ? x - 70 : 1210 - x;
@@ -113,13 +134,22 @@ function Relationship({insert, cast, p}: {insert: Extract<InsertSpec, {type: "re
     const width = Math.min(cols, n - row * cols);
     return [person, [640 + (i % cols - (width - 1) / 2) * step, n === cols ? 293 : 150 + row * 286] as Point];
   }));
+  const parentEdge = (label: string) => /^(mother|father) of$/.test(label);
+  const familyTree = n === 4 && insert.edges.filter(edge => parentEdge(edge.label)).length === 4;
   return <g fontFamily={font} textAnchor="middle" fill={ink}>
     {insert.group && <>
       <path d={`M${points.get(insert.people[0])![0]} 298 H${points.get(insert.people[n - 1])![0]}`}
         fill="none" stroke="#94714f" strokeWidth={3} />
       <text x={640} y={155} fontSize={42}>{insert.group}</text>
     </>}
-    {insert.edges.map((edge, i) => {
+    {familyTree && <>
+      <path d="M477.5 245V318H802.5V245 M477.5 318V389 M802.5 318V389" fill="none" stroke="#94714f" strokeWidth={3} />
+      {insert.people.slice(0, 2).map(person => <text key={person} x={points.get(person)![0]} y={280}
+        fontSize={24} stroke="#efd6af" strokeWidth={8} paintOrder="stroke">
+        {insert.edges.find(edge => edge.from === person && /^(mother|father) of$/.test(edge.label))?.label}
+      </text>)}
+    </>}
+    {insert.edges.filter(edge => !familyTree || !parentEdge(edge.label)).map((edge, i) => {
       const [x1, y1] = points.get(edge.from)!;
       const [x2, y2] = points.get(edge.to)!;
       return <g key={i}>
@@ -158,9 +188,15 @@ function ObjectView({insert, p, t}: {insert: Extract<InsertSpec, {type: "object"
   </g>;
 }
 
-export function MythInsert({insert, episode}: {insert: InsertSpec; episode: EpisodeSpec}) {
+export function MythInsert({insert, episode, introRow}: {insert: InsertSpec; episode: EpisodeSpec; introRow?: number}) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
+  return <MythInsertFrame insert={insert} episode={episode} introRow={introRow} frame={frame} fps={fps} />;
+}
+
+export function MythInsertFrame({insert, episode, introRow, frame, fps}: {
+  insert: InsertSpec; episode: EpisodeSpec; introRow?: number; frame: number; fps: number;
+}) {
   const t = frame / fps;
   const fade = Math.min(0.4, insert.duration / 4);
   const opacity = ease("inOut", Math.min(t, Math.max(0, insert.duration - t - 1 / fps)) / fade);
@@ -169,7 +205,7 @@ export function MythInsert({insert, episode}: {insert: InsertSpec; episode: Epis
     const width = Math.max(258, Math.min(620, Math.max(insert.role.length * 12, insert.name.length * 20) + 65));
     return <AbsoluteFill style={{opacity}}>
       <svg viewBox="0 0 1280 720" width="100%" height="100%">
-        <g transform="translate(68 476)" fontFamily={font}>
+        <g transform={introRow === undefined ? "translate(68 476)" : `translate(${introRow < 3 ? 1212 - width : 68} ${440 - (introRow % 3) * 117})`} fontFamily={font}>
           <rect width={width} height={111} rx={6} fill="#211a22" fillOpacity={0.94} />
           <path d="M18 17 V94 M18 47 L25 55 L18 63 L11 55 Z" stroke={gold} strokeWidth={2} fill={gold} />
           <text x={41} y={48} fontSize={Math.min(37, (width - 65) / (0.63 * insert.name.length))} fill={gold}>{insert.name}</text>

@@ -87,7 +87,7 @@ export const POSES: Record<string, Pose> = {
   shrug: P({armF: [18, 84], armB: [10, 88], head: 9}),
   surprised: P({armF: [30, 125], armB: [24, 130], lean: -6, head: -6}),
   sit: P({legF: [86, 88], legB: [80, 86], armF: [36, 44], armB: [30, 48], lean: 4}),
-  kneel: P({legF: [82, 84], legB: [8, 98], armF: [20, 30], armB: [10, 20]}),
+  kneel: P({legF: [34, 123], legB: [14, 112], armF: [14, 38], armB: [-8, 18]}),
   cower: P({legF: [44, 84], legB: [36, 88], lean: 26, head: 16, armF: [150, 118], armB: [140, 124]}),
   bow: P({lean: 30, head: 14, armF: [12, 70], armB: [-6, 10]}),
   pray: P({armF: [58, 84], armB: [52, 90], head: 12}),
@@ -111,7 +111,7 @@ export const POSES: Record<string, Pose> = {
   listen: P({head: 7, armF: [6, 20], armB: [-6, 16]}),
   determined: P({lean: 6, armF: [14, 60], armB: [6, 62], head: -2}),
   lie: P({lie: 1, armF: [20, 20], armB: [-20, 12], legF: [6, 4], legB: [-2, 6], head: -6}),
-  "sit-ground": P({legF: [84, 12], legB: [78, 20], armF: [-30, 10], armB: [-38, 12], lean: -6}),
+  "sit-ground": P({legF: [66, 158], legB: [-70, -158], armF: [10, 26], armB: [-10, -26]}),
 };
 
 const mixN = (a: number, b: number, p: number) => a + (b - a) * p;

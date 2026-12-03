@@ -31,6 +31,7 @@ import counters
 import editing
 import effects
 import explainers
+import myth_actions
 import extras
 import gods
 import spectacle
@@ -3276,8 +3277,14 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             if not scene.get("sequence", {}).get("id"):
                 scene["sequence"] = {"id": scene["id"], "purpose": scene["narration"][:160], "cast": []}
         tradition = myth_tradition(" ".join(filter(None, (topic, title))), drawn, " ".join(lines))
-        explainers.schedule(episode["scenes"], drawn, tradition, world)
+        finish_myth_staging(episode, world, tradition)
     return episode
+
+
+def finish_myth_staging(episode, world=None, tradition=None):
+    """Install script-driven actions and inserts on a staged story, including offline replays."""
+    myth_actions.stage(episode["scenes"], episode["cast"], manifest()["props"])
+    explainers.schedule(episode["scenes"], episode["cast"], tradition or episode.get("tradition"), world or {})
 
 
 def hold_establishing(scene, cast, catalog):

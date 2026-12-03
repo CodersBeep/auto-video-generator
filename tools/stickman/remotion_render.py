@@ -221,6 +221,8 @@ def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, trav
         for key in scene.get("camera", []):
             if key["shot"] == "insert" and key.get("ease") == "cut" and key["t"] >= 0.8:
                 staged_end = max(staged_end, key["t"] + 1.7 + frame_margin)
+    for intro in scene.get("intros", []):
+        staged_end = max(staged_end, intro["start"] + intro["duration"])
     if scene.get("key"):
         staged_end = max(staged_end, scene["key"]["t"] + frame_margin)
     actors = {actor["id"] for actor in scene.get("actors", [])}
@@ -392,6 +394,7 @@ def render_episode(source, work, output, args):
     from preview import caption_timeline  # imported here: preview imports this module lazily
 
     episode = json.loads(Path(source).read_text(encoding="utf-8"))
+    packaging.silence_story_titles(episode)
     found = prepare(episode)
     if found:
         raise ValueError("The episode needs fixing:\n  " + "\n  ".join(found))

@@ -505,6 +505,11 @@ STORY_SOURCE = ("When the myth has a canonical text, name the text naturally in 
 def check_story_voice(beats, *, opening=True, long_form=False):
     if opening and beats and GENERIC_STORY_OPENER.search(beats[0][1]):
         raise ReviewRejected("Rewrite line 1 to replace the generic opener. " + STORY_HOOK, [1], "voice")
+    from packaging import SPOKEN_TITLE
+    title_beats = [number for number, (_, line) in enumerate(beats, 1) if SPOKEN_TITLE.search(line)]
+    if title_beats:
+        raise ReviewRejected("Replace spoken title announcements with a drawable story beat. Packaging shows the title.",
+                             title_beats, "voice")
     if long_form:
         return  # Long-form filler and punctuation are style notes in the editorial review.
     flagged = []
@@ -712,6 +717,8 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
         if plan is not None:
             request["story_plan"] = plan
         prompt += (" Check names, identities and events already narrated even in unfinished batches. "
+                   "Check both opening hook lines for canon, whatever the hook type. Verify the stated and implied "
+                   "actor, recipient, sequence and outcome against the specified telling. Flag invented teaser details as canon. "
                    "A canonical disguise may conceal a name until the reveal. "
                    "For an incorrect source, set issue to canon and flag the attribution line. "
                    "For a missing attribution in a finished story, add a style note. "
@@ -769,7 +776,7 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
                       1024, response_format={"type":"json_object"})
     if plan is not None and isinstance(result, dict):
         rulings = plan["canon_rulings"]
-        check_hook = chapter in (None, 1) and plan.get("hook_type") == "curious_fact"
+        check_hook = chapter in (None, 1)
         findings = story_findings(result, rulings, len(beats), abridged, check_hook=check_hook, long_form=long_form)
         if long_form and findings is not None:
             for entry in findings:
@@ -847,7 +854,7 @@ def repair_beats(settings, topic, beats, rejection, pack, finished, plan=None):
             rules.append("Show the canonical outcome and end that beat with a brief moral aphorism over the same image.")
         if finished and len(beats) in flagged:
             rules.append("The final beat is solely a question addressed to the viewer about the story's choice.")
-        hook_beats = {1, 2} if plan and plan.get("hook_type") == "curious_fact" else {1}
+        hook_beats = {1, 2}
         if hook_beats.intersection(flagged) and (not plan or plan.get("chapter", 1) == 1):
             rules.append(STORY_HOOK + " Open with a spoken hook over a clean establishing image of the hero and any companion. "
                          "The opening image has no fall, fight or death.")
@@ -1216,6 +1223,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 "Continue the same story from the last beat, preserving names, stakes and unresolved events. "
                 "Use the outline to pace the arc and avoid restarting or repeating beats. "
                 "Use canonical names in narration and carry the established version through to the planned resting point. "
+                "Name the hook subject on first mention so the director can stage them. Leave the title to the silent graphic. "
                 "When a form changes or a disguise is revealed, state both forms and their connection in that beat."
             )
             if plan["abridged"]:

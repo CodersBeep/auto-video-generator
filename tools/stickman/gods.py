@@ -470,8 +470,22 @@ def accent(name, look):
     return force_accent(name, look) or "#ffd36a"
 
 
-MOMENT = re.compile(r"\b(appear\w*|descend\w*|reveal\w*|manifest\w*|bless\w*|boons?|grant\w*|heaven\w*|celestial|"
-                    r"divine|glow\w*|radian\w*|shin(e|es|ing)|true form|arriv\w*|emerg\w*|vision)\b", re.I)
+POWER = re.compile(r"\b(?:bless\w*|manifest\w*|reveal\w* (?:his|her|their) true form|grant\w* (?:a |the )?boon|unleash\w*|summon\w*|descend\w* (?:from (?:heaven|the sky)|in a golden chariot)|appears? in (?:a |an )?(?:flash|light|glory)|appears? in the (?:night )?sky)\b", re.I)
+
+def stage_halos(scene, narration, cast):
+    import verbs
+
+    actors = scene.get("actors", [])
+    cue = POWER.search(narration)
+    eligible = {actor["id"]: cast.get(actor["id"], {}) for actor in actors}
+    named = verbs.mentions(narration[:cue.start()], eligible) if cue else []
+    for actor in actors:
+        cid = actor["id"]
+        actor.pop("aura", None)
+        if (cue and (cid == (named[-1] if named else None) or not named and len(actors) == 1)
+                and is_divine(cid, cast.get(cid, {})) and not actor.get("hidden")
+                and not scene.get("looks", {}).get(cid, {}).get("disguised")):
+            actor["aura"] = True
 
 
 def halo(scene, narration, cast):
@@ -479,7 +493,7 @@ def halo(scene, narration, cast):
     from story import hold_reveal
 
     hold_reveal(scene)
-    divine_moment = MOMENT.search(narration or "")
+    stage_halos(scene, narration or "", cast)
     props = {p["id"]: p for p in scene.get("props", [])}
     empty_hands = re.search(r"\b(?:empty|bare) hands\b|\b(?:unarmed|empty-handed)\b", narration or "", re.I)
     looks = scene.get("looks", {})
@@ -525,9 +539,7 @@ def halo(scene, narration, cast):
                 props[pid] = {"id": pid, "kind": item, "at": actor["at"]}
                 scene["props"].append(props[pid])
             actor["holding"] = pid
-        if look.get("aura") or (divine_moment and DIVINE.search(actor["id"]) and not look.get("giant")
-                               and not actor.get("hidden")):
-            actor["aura"] = True
+
 
     if looks:
         effective = {a["id"]: {**cast[a["id"]], **looks.get(a["id"], {})}

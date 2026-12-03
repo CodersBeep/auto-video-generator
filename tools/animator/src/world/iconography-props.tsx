@@ -147,9 +147,10 @@ function Cat({p, t, kind}: {p: Palette; t: number; kind: "lion" | "tiger" | "cat
   </g>;
 }
 
-function Bird({p, t, kind}: {p: Palette; t: number; kind: string}) {
+function Bird({p, t, kind, airborne = false}: {p: Palette; t: number; kind: string; airborne?: boolean}) {
   const white = kind === "swan", peacock = kind === "peacock", owl = kind === "owl";
-  const large = kind === "garuda-mount", feather = white ? p.bone : peacock ? p.cloth.blue : p.cloth.brown;
+  const large = kind === "garuda-mount", spreading = large || peacock && airborne;
+  const feather = white ? p.bone : peacock ? p.cloth.blue : p.cloth.brown;
   const wing = white ? p.cloth.white : peacock ? p.cloth.green : p.cloth.bronze;
   return <g>
     {peacock && <g transform="translate(-18 -20)">
@@ -164,10 +165,10 @@ function Bird({p, t, kind}: {p: Palette; t: number; kind: string}) {
       : <path d={owl ? "M-8 -40 L-10 -76 1 -69 Q13 -77 27 -69 L32 -76 33 -47 24 -36Z"
         : "M-3 -38 Q4 -51 13 -57 Q25 -61 36 -51 L35 -37 18 -25Z"} fill={owl ? p.cloth.honey : peacock ? feather : p.bone} {...outline(feather)} />}
     <path d={white ? "M44 -62 L59 -58 45 -54Z" : "M29 -50 L49 -45 42 -36 39 -41 30 -41Z"} fill={gold(p)} {...outline(gold(p))} />
-    <g transform={`rotate(${(large ? -15 : 0) + Math.sin(t * 3) * (large ? 16 : 2)} -6 -33)`}>
-      <path d={large ? "M-1 -30 Q-23 -69 -74 -88 L-66 -66 -100 -85 -89 -58 -105 -65 -92 -45 -105 -49 Q-63 -11 -18 -16Z"
+    <g transform={`rotate(${(spreading ? -15 : 0) + Math.sin(t * (airborne ? 12 : 3)) * (spreading ? 25 : 2)} -6 -33)`}>
+      <path d={spreading ? "M-1 -30 Q-23 -69 -74 -88 L-66 -66 -100 -85 -89 -58 -105 -65 -92 -45 -105 -49 Q-63 -11 -18 -16Z"
         : "M7 -32 Q-13 -47 -36 -28 Q-28 -13 -13 -16Z"} fill={wing} {...outline(wing)} />
-      <path d={large ? "M-20 -30 Q-48 -53 -77 -63 M-25 -24 Q-64 -42 -83 -48" : "M0 -31 Q-16 -35 -25 -26"} fill="none" stroke={shade(wing)} strokeWidth={2} />
+      <path d={spreading ? "M-20 -30 Q-48 -53 -77 -63 M-25 -24 Q-64 -42 -83 -48" : "M0 -31 Q-16 -35 -25 -26"} fill="none" stroke={shade(wing)} strokeWidth={2} />
     </g>
     <Eye x={white ? 43 : 28} y={white ? -62 : -49} p={p} />
     {!white && <path d="M-12 -12 L-15 -2 H-6 M3 -10 L1 -2 H10" stroke={gold(p)} strokeWidth={3} fill="none" />}
@@ -197,7 +198,8 @@ function Elephant({p, t}: {p: Palette; t: number}) {
 const rider = (y: number, x = 0): Partial<PropShape> => ({carriesRiders: true, parts: {seat: {x, y}}});
 const bird = (kind: string, height: number, size = 1) => prop(height, kind.replaceAll("-", " "), props =>
   <g transform={`scale(${size})`}><Bird {...props} kind={kind} /></g>,
-  kind === "garuda-mount" ? {...rider(-105), width: 290} : {width: height * 1.5});
+  kind === "garuda-mount" ? {...rider(-105), width: 290}
+    : {...rider(-43, -8), width: height * 1.5});
 
 export const ICONIC_CREATURE_PROPS: Record<string, PropShape> = {
   "agni-ram": prop(123, "Agni's ram with curled horns and a copper collar", ({p,t}) => <g>
@@ -224,7 +226,7 @@ export const ICONIC_CREATURE_PROPS: Record<string, PropShape> = {
     <circle cx={10} cy={-22} r={7} fill={p.cloth.rose} {...outline(p.cloth.steel)} />
     <path d="M4 -19 Q15 -22 27 -10 Q16 -5 8 -6Z" fill={p.cloth.steel} {...outline(p.cloth.steel)} />
     <Eye x={17} y={-14} p={p} />
-  </g>, {width: 72}),
+  </g>, {...rider(-20, -6), width: 72}),
   "durga-lion": prop(142, "Durga's golden lion", ({p,t}) => <g transform="scale(1.55)"><Cat p={p} t={t} kind="lion" /></g>,
     {...rider(-91), width: 255}),
   "durga-tiger": prop(128, "Durga's striped tiger", ({p,t}) => <g transform="scale(1.55)"><Cat p={p} t={t} kind="tiger" /></g>,

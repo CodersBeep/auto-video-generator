@@ -30,7 +30,7 @@ export type PropShape = {
   eras?: string[];
   /** Named parts actions can target, with the point a hand reaches for. */
   parts: Record<string, {x: number; y: number}>;
-  Draw: (props: {p: Palette; era: string; open: (part: string) => number; t: number; grip?: Grip; text?: string}) => React.ReactElement;
+  Draw: (props: {p: Palette; era: string; open: (part: string) => number; t: number; grip?: Grip; text?: string; airborne?: boolean}) => React.ReactElement;
 };
 
 const Jar: PropShape = {

@@ -214,12 +214,12 @@ class HaloTests(unittest.TestCase):
         gods.halo(plain, "Indra sits beside the king and talks.", cast)
         self.assertFalse(any(a.get("aura") for a in plain["actors"]))
 
-    def test_canonical_halos_and_appearance_persist_on_quiet_lines(self):
+    def test_canonical_appearance_persists_without_halos_on_quiet_lines(self):
         cast = {cid: gods.apply(cid, {"rig": "man", "hair": "curly"}) for cid in ("indra", "dharma", "bhima", "yudhishthira")}
         scene = {"actors": [{"id": cid, "at": "left"} for cid in cast], "props": [], "timeline": [],
                  "looks": {"indra": {"beard": True}, "dharma": {"headwear": "crown"}}}
         gods.halo(scene, "They wait in silence.", cast)
-        self.assertEqual([True, True, None, None], [a.get("aura") for a in scene["actors"]])
+        self.assertEqual([None, None, None, None], [a.get("aura") for a in scene["actors"]])
         self.assertEqual({}, scene["looks"])
         self.assertEqual(("mukut", "gold"), (cast["indra"]["headwear"], cast["indra"]["colour"]))
         self.assertEqual(("elder", "robe", "none"), tuple(cast["dharma"][key] for key in ("rig", "outfit", "headwear")))

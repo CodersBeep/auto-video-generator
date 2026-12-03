@@ -78,13 +78,19 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   episode.scenes.forEach((scene, index) => {
     const where = `scene ${scene.id}`;
     const existing = problems.length;
+    for (const intro of scene.intros ?? []) {
+      if (scene.card || scene.replay || scene.graphic || !Object.hasOwn(episode.cast, intro.person)
+          || !scene.actors.some(actor => actor.id === intro.person) || intro.start >= scene.duration) {
+        problems.push(`${where}: intro character must be staged on this line`);
+      }
+    }
     const insert = scene.insert;
     if (insert) {
       const problem = (message: string) => problems.push(`${where}: ${message}`);
       if (scene === hook || scene.card || scene.replay || scene.graphic) problem("insert needs a staged scene after the hook");
       if (insert.start + insert.duration > scene.duration + 1e-6) problem("insert extends past the scene");
       const start = elapsed + insert.start;
-      if (start - lastInsert < 30 - 1e-6) problem("inserts need 30 seconds between starts");
+      if (insert.type === "object" && start - lastInsert < 30 - 1e-6) problem("inserts need 30 seconds between starts");
       lastInsert = start;
       if (insert.type === "journey") {
         if (insert.traveler && !Object.hasOwn(episode.cast, insert.traveler)) problem("unknown journey traveler");

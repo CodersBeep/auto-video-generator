@@ -1,5 +1,6 @@
 import React, {useId} from "react";
 import {hoverBody, type ActorState, type EffectState} from "../engine/timeline";
+import type {Tradition} from "../spec/schema";
 import {BODIES, joints} from "../rigs/body";
 
 export function DivineHalo({x = 0, y, radius, t, colour}: {x?: number; y: number; radius: number; t: number; colour?: string}) {
@@ -23,22 +24,17 @@ export function DivineHalo({x = 0, y, radius, t, colour}: {x?: number; y: number
   );
 }
 
-export function ActorHalo({actor, t, colour}: {actor: ActorState; t: number; colour?: string}) {
-  const {body, pose, scale, facing, tilt, x, y, opacity} = actor;
+export function ActorHalo({actor, tradition}: {actor: ActorState; tradition?: Tradition}) {
+  const upright = hoverBody(actor);
+  const {body, pose, scale, facing, x, y} = upright;
   const {head} = joints(body, pose);
-  const flying = actor.mode === "fly";
-  const lie = flying ? 0 : pose.lie;
-  const shake = actor.shake * 9;
-  const squash = flying ? 0 : Math.max(-0.5, Math.min(0.6, actor.squash));
-  return (
-    <g opacity={opacity} transform={`translate(${x + shake * Math.sin(t * 61)} ${y + shake * Math.sin(t * 47 + 1)})
-      rotate(${tilt}) scale(${facing * scale * (1 + 0.22 * squash)} ${scale * (1 - 0.24 * squash)})`}>
-      <g transform={`translate(${-40 * lie} ${-body.hips * lie}) rotate(${-90 * lie})`}>
-        <DivineHalo x={0} y={flying ? -24 : head.y * 0.66}
-          radius={flying ? 160 : Math.max(110, Math.abs(head.y) * 0.92)} t={t} colour={colour} />
-      </g>
-    </g>
-  );
+  const centreX = x + head.x * scale * facing;
+  const centreY = y + head.y * scale;
+  const radius = Math.max(body.headRx, body.headRy) * scale * 1.65;
+  const colour = tradition === "Norse" ? "#d9e8f4" : tradition === "Greek" ? "#fff1ce" : "#ffda89";
+  return <circle data-detail="divine-halo" cx={centreX} cy={centreY} r={radius} fill="none" stroke={colour}
+    strokeWidth={tradition === "Indian" ? 3 : 2} strokeDasharray={tradition === "Norse" ? "5 4" : undefined}
+    opacity={0.62} pointerEvents="none" />;
 }
 
 export function RevealLight({actor, colour}: {actor: ActorState; colour?: string}) {

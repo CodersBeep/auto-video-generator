@@ -427,7 +427,7 @@ test("human disguise removes deity adornments in the actual scene renderer", () 
   const disguised = renderToStaticMarkup(createElement(SceneFrame, {episode: episode!, scene: episode!.scenes[0], frame: 24, fps: 24}));
   const revealed = renderToStaticMarkup(createElement(SceneFrame, {episode: episode!,
     scene: {...episode!.scenes[0], looks: {}}, frame: 24, fps: 24}));
-  for (const feature of ['data-detail="eye-patch"', 'stop-color="#fff1bd"']) {
+  for (const feature of ['data-detail="eye-patch"', 'data-detail="divine-halo"']) {
     assert.ok(revealed.includes(feature));
     assert.ok(!disguised.includes(feature));
   }

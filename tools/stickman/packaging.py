@@ -6,6 +6,7 @@ scenes' key actions, not from the topic.
 """
 
 from hashlib import sha256
+import re
 
 # How dramatic each kind of key moment is, for picking the cold open.
 DRAMA = {"strike": 6, "fight": 6, "fall": 5, "transform": 5, "grow": 5, "tower-over": 4, "chase": 4, "discover": 3,
@@ -89,6 +90,22 @@ def chapter_starts(chapters):
     return starts
 
 
+SPOKEN_TITLE = re.compile(r"^\s*(?:our|this|the) (?:story|tale|episode) (?:is called|is titled|is entitled)\b", re.I)
+
+
+def silence_story_titles(episode):
+    """Drop standalone title announcements when the story already has an onscreen title."""
+    if episode.get("format") != "story" or not episode.get("title"):
+        return
+    scenes = episode["scenes"]
+    for index in reversed(range(len(scenes))):
+        if not SPOKEN_TITLE.search(scenes[index].get("narration", "")):
+            continue
+        if index + 1 < len(scenes):
+            scenes[index + 1]["transition_in"] = "dissolve"
+        scenes.pop(index)
+
+
 def package_story(episode, title, question, *, chapters=None):
     """Keep the opening scene under the title and voice the closing card as a normal scene."""
     episode["format"] = "story"
@@ -118,6 +135,7 @@ def package_story(episode, title, question, *, chapters=None):
                 scene["transition_in"] = "dissolve"
             scenes.append(scene)
         episode["scenes"] = scenes
+    silence_story_titles(episode)
     if question is not None:
         episode["scenes"].append({
             "id": "end", "narration": question, "duration": END_LENGTH,

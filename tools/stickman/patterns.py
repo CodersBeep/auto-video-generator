@@ -258,9 +258,9 @@ def journey(beat, d, people, thing, mood, flying=False):
         procession({"timeline": timeline, "duration": d}, actors)
     else:
         actors = [{"id": a, "at": "far-left", "facing": "right"}]
-        goal = {**thing[0], "at": "far-right"} if thing else {"id": "way", "kind": "signpost", "at": "far-right"}
-        props = [goal]
-        timeline = [{"t": 0.2, "do": "walk-to", "who": a, "target": goal["id"], "duration": round(d * 0.7, 2)}]
+        props = [{**thing[0], "at": "far-right"}] if thing else []
+        travel = {"do": "walk-to", "target": props[0]["id"]} if props else {"do": "move", "to": "far-right"}
+        timeline = [{"t": 0.2, **travel, "who": a, "duration": round(d * 0.7, 2)}]
         camera = [{"t": 0, "shot": "wide", "on": a}, {"t": _at(d, 0.8), "shot": "medium", "on": a}]
     timeline.append({"t": _at(d, 0.85), "do": "emote", "who": a, "emotion": mood})
     return actors, props, timeline, camera
