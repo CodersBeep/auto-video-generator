@@ -1,0 +1,1221 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "thor": {
+      "rig": "large",
+      "outfit": "armour",
+      "hair": "long",
+      "headwear": "winged-helmet",
+      "skin": "light",
+      "colour": "red",
+      "accent": "steel",
+      "hair_colour": "ginger",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "name": "Thor",
+      "role": "Norse thunder god",
+      "force_accent": "#86c7ff"
+    },
+    "loki": {
+      "rig": "slim",
+      "outfit": "tunic",
+      "hair": "long",
+      "headwear": "none",
+      "skin": "light",
+      "colour": "green",
+      "accent": "gold",
+      "hair_colour": "night",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "name": "Loki",
+      "role": "Norse trickster god",
+      "force_accent": "#af8bff"
+    },
+    "thrym": {
+      "rig": "large",
+      "outfit": "tunic",
+      "hair": "bald",
+      "headwear": "crown",
+      "skin": "light",
+      "colour": "night",
+      "accent": "grey",
+      "hair_colour": "grey",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "name": "Thrym",
+      "role": "Giant lord of Jötunheim",
+      "giant": true
+    },
+    "freyja": {
+      "rig": "woman",
+      "outfit": "dress",
+      "hair": "long",
+      "headwear": "none",
+      "skin": "light",
+      "colour": "gold",
+      "accent": "white",
+      "hair_colour": "blonde",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "name": "Freyja",
+      "role": "Norse goddess of love",
+      "force_accent": "#ffd36a"
+    },
+    "heimdall": {
+      "rig": "man",
+      "outfit": "armour",
+      "hair": "short",
+      "headwear": "helmet",
+      "skin": "light",
+      "colour": "white",
+      "accent": "gold",
+      "hair_colour": "blonde",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "name": "Heimdall",
+      "role": "Watchman of the gods",
+      "force_accent": "#ffd36a",
+      "item": "horn"
+    },
+    "giant": {
+      "rig": "large",
+      "outfit": "tunic",
+      "hair": "bald",
+      "headwear": "hood",
+      "skin": "light",
+      "colour": "night",
+      "accent": "grey",
+      "hair_colour": "brown",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "giant": true
+    }
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "narration": "Would the strongest god in Asgard wear a bride's veil to win back his stolen hammer?",
+      "duration": 7.2,
+      "setting": {
+        "id": "ancient-courtyard",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": "center-left",
+          "facing": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "thing",
+          "at": "right",
+          "kind": "veil"
+        },
+        {
+          "id": "hammer",
+          "kind": "hammer",
+          "at": "center"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "look-at",
+          "who": "thor",
+          "target": "thing"
+        },
+        {
+          "t": 2.88,
+          "do": "walk-to",
+          "who": "thor",
+          "target": "thing",
+          "duration": 2.04
+        },
+        {
+          "t": 5.4,
+          "do": "emote",
+          "who": "thor",
+          "emotion": "curious"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {
+        "thor": {
+          "outfit": "dress",
+          "headwear": "veil"
+        }
+      },
+      "sequence": {
+        "id": "s1",
+        "purpose": "Would the strongest god in Asgard wear a bride's veil to win back his stolen hammer?",
+        "cast": [
+          "thor",
+          "freyja",
+          "loki"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#86c7ff"
+    },
+    {
+      "id": "s2",
+      "narration": "In the Poetic Edda's Thrymskviða, Thor wakes in Asgard to find Mjolnir gone from beside him.",
+      "duration": 7.2,
+      "setting": {
+        "id": "ancient-courtyard",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": "center-left",
+          "facing": "thing"
+        }
+      ],
+      "props": [
+        {
+          "id": "thing",
+          "at": "center-right",
+          "kind": "bed"
+        },
+        {
+          "id": "hammer",
+          "kind": "hammer",
+          "at": "center-left"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "walk-to",
+          "who": "thor",
+          "target": "thing",
+          "duration": 2.04
+        },
+        {
+          "t": 3.24,
+          "do": "reach",
+          "who": "thor",
+          "target": "thing"
+        },
+        {
+          "t": 4.18,
+          "do": "effect",
+          "kind": "glow",
+          "from": "thing",
+          "amount": 20
+        },
+        {
+          "t": 4.68,
+          "do": "emote",
+          "who": "thor",
+          "emotion": "shock"
+        },
+        {
+          "t": 5.04,
+          "do": "lower-arm",
+          "who": "thor"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s1",
+        "purpose": "Would the strongest god in Asgard wear a bride's veil to win back his stolen hammer?",
+        "cast": [
+          "thor",
+          "freyja",
+          "loki"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 3.24,
+        "word": "find",
+        "pattern": "discover"
+      },
+      "accent": "#86c7ff"
+    },
+    {
+      "id": "s3",
+      "narration": "Freyja gives Loki her falcon cloak for the flight north.",
+      "duration": 4.8,
+      "setting": {
+        "id": "ancient-courtyard",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "freyja",
+          "at": "center-left",
+          "facing": "loki"
+        },
+        {
+          "id": "loki",
+          "at": "center-right",
+          "facing": "freyja"
+        },
+        {
+          "id": "thor",
+          "at": "center-left",
+          "facing": "thing"
+        }
+      ],
+      "props": [
+        {
+          "id": "thing",
+          "at": "center-right",
+          "kind": "bed"
+        },
+        {
+          "id": "hammer",
+          "kind": "hammer",
+          "at": "center-left"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 2.4,
+          "do": "reach",
+          "who": "freyja",
+          "target": "loki"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "freyja",
+            "loki"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s1",
+        "purpose": "Would the strongest god in Asgard wear a bride's veil to win back his stolen hammer?",
+        "cast": [
+          "thor",
+          "freyja",
+          "loki"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 2.4,
+        "word": "gives",
+        "pattern": "handover"
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s4",
+      "narration": "Loki flies to Thrym in falcon shape, searching for the stolen hammer.",
+      "duration": 5.6,
+      "setting": {
+        "id": "mountains",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "loki",
+          "at": "far-left",
+          "facing": "right"
+        },
+        {
+          "id": "thrym",
+          "at": "center-right",
+          "facing": "loki",
+          "scale": 2.0
+        }
+      ],
+      "props": [
+        {
+          "id": "way",
+          "at": "far-right",
+          "kind": "signpost"
+        },
+        {
+          "id": "hammer",
+          "kind": "hammer",
+          "at": "center"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "walk-to",
+          "who": "loki",
+          "target": "way",
+          "duration": 4.47
+        },
+        {
+          "t": 4.76,
+          "do": "emote",
+          "who": "loki",
+          "emotion": "determined"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s4",
+        "purpose": "Loki flies to Thrym in falcon shape, searching for the stolen hammer.",
+        "cast": [
+          "loki",
+          "thrym",
+          "freyja",
+          "heimdall",
+          "thor"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#af8bff"
+    },
+    {
+      "id": "s5",
+      "narration": "Freyja's anger is so great that her necklace Brisingamen bursts.",
+      "duration": 4.8,
+      "setting": {
+        "id": "mountains",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "freyja",
+          "at": "center",
+          "facing": "right"
+        },
+        {
+          "id": "loki",
+          "at": "far-left",
+          "facing": "right"
+        },
+        {
+          "id": "thrym",
+          "at": "center-right",
+          "facing": "loki",
+          "scale": 2.0
+        }
+      ],
+      "props": [
+        {
+          "id": "way",
+          "at": "far-right",
+          "kind": "signpost"
+        },
+        {
+          "id": "hammer",
+          "kind": "hammer",
+          "at": "center"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "emote",
+          "who": "freyja",
+          "emotion": "angry"
+        },
+        {
+          "t": 1.92,
+          "do": "shake",
+          "who": "freyja"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s4",
+        "purpose": "Loki flies to Thrym in falcon shape, searching for the stolen hammer.",
+        "cast": [
+          "loki",
+          "thrym",
+          "freyja",
+          "heimdall",
+          "thor"
+        ]
+      },
+      "transition_in": "continue",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s6",
+      "narration": "The gods gather in council, and Heimdall proposes that Thor be dressed as the bride.",
+      "duration": 6.8,
+      "setting": {
+        "id": "mountains",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "freyja",
+          "at": "center",
+          "facing": "right"
+        },
+        {
+          "id": "heimdall",
+          "at": "center-left",
+          "facing": "right"
+        },
+        {
+          "id": "thor",
+          "at": "center-right",
+          "facing": "left"
+        },
+        {
+          "id": "loki",
+          "at": "far-left",
+          "facing": "left"
+        },
+        {
+          "id": "thrym",
+          "at": "center-right",
+          "facing": "left",
+          "scale": 2.0
+        }
+      ],
+      "props": [
+        {
+          "id": "mjolnir",
+          "at": "center-right",
+          "kind": "hammer",
+          "scale": 0.5
+        },
+        {
+          "id": "way",
+          "at": "far-right",
+          "kind": "signpost"
+        },
+        {
+          "id": "hammer",
+          "kind": "hammer",
+          "at": "center"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.5,
+          "do": "talk-to",
+          "who": "heimdall",
+          "target": "thor",
+          "duration": 2.0
+        },
+        {
+          "t": 2.5,
+          "do": "point-at",
+          "who": "heimdall",
+          "target": "thor"
+        },
+        {
+          "t": 3.2,
+          "do": "emote",
+          "who": "thor",
+          "emotion": "shock"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {
+        "thor": {
+          "outfit": "dress",
+          "headwear": "veil"
+        }
+      },
+      "sequence": {
+        "id": "s4",
+        "purpose": "Loki flies to Thrym in falcon shape, searching for the stolen hammer.",
+        "cast": [
+          "loki",
+          "thrym",
+          "freyja",
+          "heimdall",
+          "thor"
+        ]
+      },
+      "transition_in": "continue",
+      "accent": "#af8bff"
+    },
+    {
+      "id": "s7",
+      "narration": "Thor pulls on a bridal veil and fastens the necklace Brisingamen.",
+      "duration": 5.2,
+      "setting": {
+        "id": "mountains",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": "center-right",
+          "facing": "right"
+        },
+        {
+          "id": "heimdall",
+          "at": "center-left",
+          "emotion": "determined",
+          "facing": "thor",
+          "holding": "heimdall-horn"
+        },
+        {
+          "id": "loki",
+          "at": "far-left",
+          "facing": "heimdall"
+        },
+        {
+          "id": "freyja",
+          "at": "center",
+          "facing": "heimdall"
+        },
+        {
+          "id": "thrym",
+          "at": "center-right",
+          "facing": "loki",
+          "scale": 2.0
+        }
+      ],
+      "props": [
+        {
+          "id": "thing",
+          "at": "center-right",
+          "kind": "veil"
+        },
+        {
+          "id": "heimdall-horn",
+          "at": "center-left",
+          "kind": "horn"
+        },
+        {
+          "id": "way",
+          "at": "far-right",
+          "kind": "signpost"
+        },
+        {
+          "id": "hammer",
+          "kind": "hammer",
+          "at": "center"
+        },
+        {
+          "id": "mjolnir",
+          "at": "center-right",
+          "kind": "hammer",
+          "scale": 0.5
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "look-at",
+          "who": "thor",
+          "target": "thing"
+        },
+        {
+          "t": 1.82,
+          "do": "effect",
+          "kind": "sparkle",
+          "from": "thing",
+          "amount": 40
+        },
+        {
+          "t": 2.08,
+          "do": "shake",
+          "who": "thing",
+          "duration": 1.04
+        },
+        {
+          "t": 2.86,
+          "do": "effect",
+          "kind": "glow",
+          "from": "thing",
+          "amount": 25
+        },
+        {
+          "t": 3.38,
+          "do": "emote",
+          "who": "thor",
+          "emotion": "angry"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {
+        "thor": {
+          "outfit": "dress",
+          "headwear": "veil",
+          "colour": "white"
+        }
+      },
+      "sequence": {
+        "id": "s4",
+        "purpose": "Loki flies to Thrym in falcon shape, searching for the stolen hammer.",
+        "cast": [
+          "loki",
+          "thrym",
+          "freyja",
+          "heimdall",
+          "thor"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 1.82,
+        "word": "pulls",
+        "pattern": "transform"
+      },
+      "accent": "#86c7ff"
+    },
+    {
+      "id": "s8",
+      "narration": "Thor, veiled as a bride, drives a goat-drawn chariot toward Jötunheim, where Thrym hides Mjolnir eight leagues deep.",
+      "duration": 8.0,
+      "setting": {
+        "id": "mountains",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": "center-left",
+          "pose": "stand",
+          "facing": "right",
+          "on": "cart"
+        },
+        {
+          "id": "loki",
+          "at": "left",
+          "facing": "right"
+        },
+        {
+          "id": "thrym",
+          "at": "center-right",
+          "facing": "thor",
+          "scale": 2.0
+        }
+      ],
+      "props": [
+        {
+          "id": "cart",
+          "at": "center-left",
+          "kind": "chariot",
+          "scale": 1.0,
+          "facing": "right",
+          "z": -1
+        },
+        {
+          "id": "goat",
+          "at": "center",
+          "kind": "icon",
+          "icon": "goat",
+          "scale": 0.9
+        },
+        {
+          "id": "veil",
+          "kind": "veil",
+          "at": "far-left"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.4,
+          "do": "emote",
+          "who": "thor",
+          "emotion": "determined"
+        },
+        {
+          "t": 0.8,
+          "do": "move",
+          "who": "goat",
+          "to": "center-right",
+          "duration": 6.0,
+          "path": "line"
+        },
+        {
+          "t": 0.8,
+          "do": "move",
+          "who": "cart",
+          "to": "center",
+          "duration": 6.0,
+          "path": "line"
+        },
+        {
+          "t": 0.8,
+          "do": "move",
+          "who": "thor",
+          "to": "center",
+          "duration": 6.0,
+          "path": "line"
+        },
+        {
+          "t": 2.67,
+          "who": "cart",
+          "do": "move",
+          "to": "far-right",
+          "duration": 3.2
+        },
+        {
+          "t": 2.67,
+          "who": "thor",
+          "do": "move",
+          "to": "far-right",
+          "duration": 3.2
+        },
+        {
+          "t": 3.0,
+          "do": "effect",
+          "kind": "dust",
+          "from": "cart",
+          "amount": 4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {
+        "thor": {
+          "outfit": "dress",
+          "headwear": "veil",
+          "colour": "white"
+        },
+        "loki": {
+          "outfit": "dress",
+          "headwear": "headscarf"
+        }
+      },
+      "sequence": {
+        "id": "s8",
+        "purpose": "Thor, veiled as a bride, drives a goat-drawn chariot toward Jötunheim, where Thrym hides Mjolnir eight leagues deep.",
+        "cast": [
+          "thor",
+          "thrym",
+          "loki"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#86c7ff"
+    },
+    {
+      "id": "s9",
+      "narration": "The disguised Thor devours an ox at the giants' feast.",
+      "duration": 4.8,
+      "setting": {
+        "id": "mountains",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": "center-left",
+          "facing": "right",
+          "holding": "thing",
+          "on": "cart",
+          "pose": "stand"
+        },
+        {
+          "id": "loki",
+          "at": "left",
+          "facing": "right"
+        },
+        {
+          "id": "thrym",
+          "at": "center-right",
+          "facing": "thor",
+          "scale": 2.0
+        }
+      ],
+      "props": [
+        {
+          "id": "thing",
+          "at": "center",
+          "kind": "roast"
+        },
+        {
+          "id": "chariot",
+          "kind": "chariot",
+          "at": "center",
+          "facing": "right",
+          "z": -1
+        },
+        {
+          "id": "veil",
+          "kind": "veil",
+          "at": "center-left"
+        },
+        {
+          "id": "cart",
+          "at": "center-left",
+          "kind": "chariot",
+          "scale": 1.0,
+          "facing": "right",
+          "z": -1
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "look-at",
+          "who": "thor",
+          "target": "thing"
+        },
+        {
+          "t": 1.2,
+          "do": "eat",
+          "who": "thor",
+          "duration": 2.4
+        },
+        {
+          "t": 3.84,
+          "do": "emote",
+          "who": "thor",
+          "emotion": "determined"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {
+        "thor": {
+          "outfit": "dress",
+          "headwear": "veil",
+          "colour": "white"
+        },
+        "loki": {
+          "outfit": "dress",
+          "headwear": "headscarf"
+        }
+      },
+      "sequence": {
+        "id": "s8",
+        "purpose": "Thor, veiled as a bride, drives a goat-drawn chariot toward Jötunheim, where Thrym hides Mjolnir eight leagues deep.",
+        "cast": [
+          "thor",
+          "thrym",
+          "loki"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 1.2,
+        "word": "devours",
+        "pattern": "eat"
+      },
+      "accent": "#86c7ff"
+    },
+    {
+      "id": "s10",
+      "narration": "Thrym lifts the veil to kiss the bride, but Loki explains her fiery eyes are sleeplessness.",
+      "duration": 7.2,
+      "setting": {
+        "id": "mountains",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.2867
+          },
+          "facing": "right",
+          "on": "cart",
+          "pose": "stand"
+        },
+        {
+          "id": "thrym",
+          "at": {
+            "x": 0.5
+          },
+          "facing": "right"
+        },
+        {
+          "id": "loki",
+          "at": {
+            "x": 0.7133
+          },
+          "facing": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "cart",
+          "at": "center-left",
+          "kind": "chariot",
+          "scale": 1.0,
+          "facing": "right",
+          "z": -1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium"
+        },
+        {
+          "t": 4.32,
+          "shot": "medium",
+          "on": "thor"
+        }
+      ],
+      "transition_in": "dissolve",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s11",
+      "narration": "Thrym orders Mjolnir brought in to bless the bride, and it is laid in her lap.",
+      "duration": 7.2,
+      "setting": {
+        "id": "mountains",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "giant",
+          "at": {
+            "x": 0.2867
+          },
+          "facing": "right"
+        },
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.5
+          },
+          "facing": "right",
+          "on": "cart",
+          "pose": "stand"
+        },
+        {
+          "id": "thrym",
+          "at": {
+            "x": 0.7133
+          },
+          "facing": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "cart",
+          "at": "center-left",
+          "kind": "chariot",
+          "scale": 1.0,
+          "facing": "right",
+          "z": -1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium"
+        },
+        {
+          "t": 4.32,
+          "shot": "medium",
+          "on": "giant"
+        }
+      ],
+      "transition_in": "dissolve",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s12",
+      "narration": "Thor seizes Mjolnir from the bride's lap and strikes down Thrym.",
+      "duration": 5.2,
+      "setting": {
+        "id": "mountains",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.2867
+          },
+          "facing": "right",
+          "on": "cart",
+          "pose": "stand"
+        },
+        {
+          "id": "thrym",
+          "at": {
+            "x": 0.5
+          },
+          "facing": "right"
+        },
+        {
+          "id": "giant",
+          "at": {
+            "x": 0.7133
+          },
+          "facing": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "cart",
+          "at": "center-left",
+          "kind": "chariot",
+          "scale": 1.0,
+          "facing": "right",
+          "z": -1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium"
+        },
+        {
+          "t": 3.12,
+          "shot": "medium",
+          "on": "thor"
+        }
+      ],
+      "transition_in": "dissolve",
+      "accent": "#86c7ff"
+    },
+    {
+      "id": "s13",
+      "narration": "Thor and Loki ride home with Mjolnir recovered. A hero who swallows pride wins back what strength cannot.",
+      "duration": 8.0,
+      "setting": {
+        "id": "mountains",
+        "time": "day"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.26
+          },
+          "facing": "right",
+          "on": "cart",
+          "pose": "stand"
+        },
+        {
+          "id": "loki",
+          "at": {
+            "x": 0.42
+          },
+          "facing": "right"
+        },
+        {
+          "id": "thrym",
+          "at": {
+            "x": 0.58
+          },
+          "facing": "right"
+        },
+        {
+          "id": "giant",
+          "at": {
+            "x": 0.74
+          },
+          "facing": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "cart",
+          "at": "center-left",
+          "kind": "chariot",
+          "scale": 1.0,
+          "facing": "right",
+          "z": -1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium"
+        },
+        {
+          "t": 4.8,
+          "shot": "medium",
+          "on": "thor"
+        }
+      ],
+      "transition_in": "dissolve",
+      "accent": "#86c7ff"
+    },
+    {
+      "id": "end",
+      "narration": "Would you put on a veil to win back what was stolen from you?",
+      "duration": 3.2,
+      "transition_in": "cut",
+      "card": {
+        "title": "Would you put on a veil to win back what was stolen from you?",
+        "calm": true
+      }
+    }
+  ],
+  "format": "story",
+  "title": "The God Who Wore a Wedding Veil"
+}

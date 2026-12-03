@@ -1,0 +1,1727 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "yudhishthira": {
+      "rig": "man",
+      "outfit": "robe",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "medium",
+      "colour": "white",
+      "accent": "#78394c",
+      "hair_colour": "night",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Yudhishthira",
+      "role": "Calm bearded Pandava king",
+      "item": "staff"
+    },
+    "dog": {
+      "rig": "dog",
+      "outfit": "casual",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "medium",
+      "colour": "clay",
+      "accent": "grey",
+      "hair_colour": "brown",
+      "beard": false,
+      "glasses": false,
+      "head": "human"
+    },
+    "draupadi": {
+      "rig": "woman",
+      "outfit": "sari",
+      "hair": "long",
+      "headwear": "none",
+      "skin": "brown",
+      "colour": "red",
+      "accent": "gold",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "husbands"
+      ],
+      "name": "Draupadi",
+      "role": "Pandava queen and wife"
+    },
+    "bhima": {
+      "rig": "large",
+      "outfit": "tunic",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "tan",
+      "colour": "saffron",
+      "accent": "white",
+      "hair_colour": "black",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Bhima",
+      "role": "Mighty mace-wielding Pandava",
+      "scale": 1.15,
+      "item": "mace"
+    },
+    "arjuna": {
+      "rig": "man",
+      "outfit": "armour",
+      "hair": "long",
+      "headwear": "mukut",
+      "skin": "medium",
+      "colour": "white",
+      "accent": "gold",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Arjuna",
+      "role": "Pandava archer and bowman",
+      "item": "bow"
+    },
+    "nakula": {
+      "rig": "man",
+      "outfit": "tunic",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "medium",
+      "colour": "teal",
+      "accent": "white",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Nakula",
+      "role": "Handsome young Pandava twin"
+    },
+    "sahadeva": {
+      "rig": "man",
+      "outfit": "tunic",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "medium",
+      "colour": "blue",
+      "accent": "white",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Sahadeva",
+      "role": "Wise young Pandava twin"
+    },
+    "indra": {
+      "rig": "man",
+      "outfit": "armour",
+      "hair": "bun",
+      "headwear": "mukut",
+      "skin": "light",
+      "colour": "gold",
+      "accent": "white",
+      "hair_colour": "night",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "name": "Indra",
+      "role": "King of the gods",
+      "force_accent": "#ffd36a",
+      "aura": true,
+      "attachments": [],
+      "item": "lightning"
+    },
+    "dharma": {
+      "rig": "elder",
+      "outfit": "robe",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "tan",
+      "colour": "#f2e4c7",
+      "accent": "#b5a080",
+      "hair_colour": "#98745b",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "name": "Dharma",
+      "role": "God of righteousness, Yudhishthira's father",
+      "aura": true,
+      "attachments": [],
+      "force_accent": "#ffd36a"
+    },
+    "duryodhana": {
+      "rig": "large",
+      "outfit": "armour",
+      "hair": "short",
+      "headwear": "mukut",
+      "skin": "medium",
+      "colour": "purple",
+      "accent": "gold",
+      "hair_colour": "black",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "kauravas"
+      ],
+      "name": "Duryodhana",
+      "role": "Kaurava king in heaven",
+      "item": "mace"
+    }
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "narration": "Heaven had a door no dog could pass, and a king who would not go in without his dog.",
+      "duration": 8.4,
+      "setting": {
+        "id": "svarga",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "yudhishthira",
+          "at": "center-left",
+          "facing": "right",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "dog",
+          "at": "right",
+          "facing": "yudhishthira"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "at": "center-left",
+          "kind": "staff"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "look-at",
+          "who": "yudhishthira",
+          "target": "dog"
+        },
+        {
+          "t": 2.94,
+          "do": "wave",
+          "who": "dog"
+        },
+        {
+          "t": 4.62,
+          "do": "walk-to",
+          "who": "yudhishthira",
+          "target": "dog",
+          "duration": 1.81
+        },
+        {
+          "t": 6.3,
+          "do": "emote",
+          "who": "yudhishthira",
+          "emotion": "determined"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "heaven-gate",
+        "purpose": "Hook: the king and his dog before heaven's closed gate",
+        "cast": [
+          "yudhishthira",
+          "dog"
+        ],
+        "anchor": "heaven-gate"
+      },
+      "transition_in": "dissolve",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s2",
+      "narration": "The Mahabharata's Mahaprasthanika Parva shows Yudhishthira walking north over sand, stones and snow, a dog at his heels.",
+      "duration": 8.0,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "yudhishthira",
+          "at": {
+            "x": 0.59
+          },
+          "facing": "right",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "draupadi",
+          "at": {
+            "x": 0.5183
+          },
+          "facing": "right"
+        },
+        {
+          "id": "bhima",
+          "at": {
+            "x": 0.4467
+          },
+          "facing": "right",
+          "holding": "bhima-mace",
+          "scale": 1.15
+        },
+        {
+          "id": "arjuna",
+          "at": {
+            "x": 0.375
+          },
+          "facing": "right",
+          "holding": "arjuna-bow"
+        },
+        {
+          "id": "nakula",
+          "at": {
+            "x": 0.3033
+          },
+          "facing": "right"
+        },
+        {
+          "id": "sahadeva",
+          "at": {
+            "x": 0.2317
+          },
+          "facing": "right"
+        },
+        {
+          "id": "dog",
+          "at": {
+            "x": 0.16
+          },
+          "facing": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "at": {
+            "x": 0.59
+          },
+          "kind": "staff"
+        },
+        {
+          "id": "bhima-mace",
+          "at": {
+            "x": 0.4467
+          },
+          "kind": "mace"
+        },
+        {
+          "id": "arjuna-bow",
+          "at": {
+            "x": 0.375
+          },
+          "kind": "bow"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.1,
+          "do": "move",
+          "who": "yudhishthira",
+          "to": {
+            "x": 0.73
+          },
+          "duration": 3.5,
+          "path": "line"
+        },
+        {
+          "t": 0.1,
+          "do": "move",
+          "who": "draupadi",
+          "to": {
+            "x": 0.6583
+          },
+          "duration": 3.5,
+          "path": "line"
+        },
+        {
+          "t": 0.1,
+          "do": "move",
+          "who": "bhima",
+          "to": {
+            "x": 0.5867
+          },
+          "duration": 3.5,
+          "path": "line"
+        },
+        {
+          "t": 0.1,
+          "do": "move",
+          "who": "arjuna",
+          "to": {
+            "x": 0.515
+          },
+          "duration": 3.5,
+          "path": "line"
+        },
+        {
+          "t": 0.1,
+          "do": "move",
+          "who": "nakula",
+          "to": {
+            "x": 0.4433
+          },
+          "duration": 3.5,
+          "path": "line"
+        },
+        {
+          "t": 0.1,
+          "do": "move",
+          "who": "sahadeva",
+          "to": {
+            "x": 0.3717
+          },
+          "duration": 3.5,
+          "path": "line"
+        },
+        {
+          "t": 0.1,
+          "do": "move",
+          "who": "dog",
+          "to": {
+            "x": 0.3
+          },
+          "duration": 3.5,
+          "path": "line"
+        },
+        {
+          "t": 6.8,
+          "do": "emote",
+          "who": "yudhishthira",
+          "emotion": "determined"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "yudhishthira",
+            "draupadi",
+            "bhima",
+            "arjuna",
+            "nakula",
+            "sahadeva",
+            "dog"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "walk-north",
+        "purpose": "The pilgrimage north begins and Draupadi and Sahadeva fall",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "draupadi",
+          "bhima",
+          "arjuna",
+          "nakula",
+          "sahadeva"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s3",
+      "narration": "Draupadi falls on the climb. Bhima asks why; Yudhishthira says she loved Arjuna more than the others.",
+      "duration": 7.6,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "draupadi",
+          "at": {
+            "x": 0.5183
+          },
+          "facing": "right"
+        },
+        {
+          "id": "bhima",
+          "at": {
+            "x": 0.4467
+          },
+          "facing": "draupadi",
+          "scale": 1.15,
+          "holding": "bhima-mace"
+        },
+        {
+          "id": "yudhishthira",
+          "at": {
+            "x": 0.59
+          },
+          "facing": "draupadi",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "arjuna",
+          "at": {
+            "x": 0.375
+          },
+          "facing": "draupadi",
+          "holding": "arjuna-bow"
+        },
+        {
+          "id": "nakula",
+          "at": {
+            "x": 0.3033
+          },
+          "facing": "right"
+        },
+        {
+          "id": "sahadeva",
+          "at": {
+            "x": 0.2317
+          },
+          "facing": "right"
+        },
+        {
+          "id": "dog",
+          "at": {
+            "x": 0.16
+          },
+          "facing": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "kind": "staff",
+          "at": "center-left"
+        },
+        {
+          "id": "bhima-mace",
+          "at": {
+            "x": 0.4467
+          },
+          "kind": "mace"
+        },
+        {
+          "id": "arjuna-bow",
+          "at": {
+            "x": 0.375
+          },
+          "kind": "bow"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "emote",
+          "who": "draupadi",
+          "emotion": "shock"
+        },
+        {
+          "t": 1.9,
+          "do": "shake",
+          "who": "draupadi"
+        },
+        {
+          "t": 2.0,
+          "do": "move",
+          "who": "draupadi",
+          "to": "left",
+          "duration": 1.6
+        },
+        {
+          "t": 3.04,
+          "do": "recoil",
+          "who": "draupadi"
+        },
+        {
+          "t": 4.18,
+          "do": "fall-down",
+          "who": "draupadi"
+        },
+        {
+          "t": 4.71,
+          "do": "effect",
+          "kind": "dust",
+          "from": "draupadi",
+          "amount": 25
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "walk-north",
+        "purpose": "The pilgrimage north begins and Draupadi and Sahadeva fall",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "draupadi",
+          "bhima",
+          "arjuna",
+          "nakula",
+          "sahadeva"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 4.18,
+        "word": "falls",
+        "pattern": "fall"
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s4",
+      "narration": "Sahadeva falls next. Yudhishthira says he thought himself the wisest, and wisdom without humility left him.",
+      "duration": 7.2,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "sahadeva",
+          "at": {
+            "x": 0.2317
+          },
+          "facing": "right"
+        },
+        {
+          "id": "yudhishthira",
+          "at": {
+            "x": 0.59
+          },
+          "facing": "sahadeva",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "draupadi",
+          "at": {
+            "x": 0.5183
+          },
+          "facing": "right",
+          "pose": "lie"
+        },
+        {
+          "id": "bhima",
+          "at": {
+            "x": 0.4467
+          },
+          "facing": "draupadi",
+          "scale": 1.15,
+          "holding": "bhima-mace"
+        },
+        {
+          "id": "arjuna",
+          "at": {
+            "x": 0.375
+          },
+          "facing": "draupadi",
+          "holding": "arjuna-bow"
+        },
+        {
+          "id": "nakula",
+          "at": {
+            "x": 0.3033
+          },
+          "facing": "right"
+        },
+        {
+          "id": "dog",
+          "at": {
+            "x": 0.16
+          },
+          "facing": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "kind": "staff",
+          "at": "center-right"
+        },
+        {
+          "id": "bhima-mace",
+          "at": {
+            "x": 0.4467
+          },
+          "kind": "mace"
+        },
+        {
+          "id": "arjuna-bow",
+          "at": {
+            "x": 0.375
+          },
+          "kind": "bow"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "emote",
+          "who": "sahadeva",
+          "emotion": "shock"
+        },
+        {
+          "t": 1.8,
+          "do": "shake",
+          "who": "sahadeva"
+        },
+        {
+          "t": 2.68,
+          "do": "talk-to",
+          "who": "yudhishthira",
+          "target": "sahadeva",
+          "duration": 2.2
+        },
+        {
+          "t": 2.88,
+          "do": "recoil",
+          "who": "sahadeva"
+        },
+        {
+          "t": 3.96,
+          "do": "fall-down",
+          "who": "sahadeva"
+        },
+        {
+          "t": 4.46,
+          "do": "effect",
+          "kind": "dust",
+          "from": "sahadeva",
+          "amount": 25
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "yudhishthira",
+            "sahadeva"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "walk-north",
+        "purpose": "The pilgrimage north begins and Draupadi and Sahadeva fall",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "draupadi",
+          "bhima",
+          "arjuna",
+          "nakula",
+          "sahadeva"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 3.96,
+        "word": "falls",
+        "pattern": "fall"
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s5",
+      "narration": "Nakula falls, and Yudhishthira says he was too proud of his beauty.",
+      "duration": 5.6,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "nakula",
+          "at": "center",
+          "facing": "right"
+        },
+        {
+          "id": "yudhishthira",
+          "at": "center-right",
+          "facing": "nakula",
+          "holding": "yudhishthira-staff"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "kind": "staff",
+          "at": "center-right"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "emote",
+          "who": "nakula",
+          "emotion": "shock"
+        },
+        {
+          "t": 1.4,
+          "do": "shake",
+          "who": "nakula"
+        },
+        {
+          "t": 2.24,
+          "do": "recoil",
+          "who": "nakula"
+        },
+        {
+          "t": 2.65,
+          "do": "talk-to",
+          "who": "yudhishthira",
+          "target": "nakula",
+          "duration": 2.2
+        },
+        {
+          "t": 3.08,
+          "do": "fall-down",
+          "who": "nakula"
+        },
+        {
+          "t": 3.47,
+          "do": "effect",
+          "kind": "dust",
+          "from": "nakula",
+          "amount": 25
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "yudhishthira",
+            "nakula"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "falls",
+        "purpose": "Nakula, Arjuna and Bhima fall in turn as the king walks on",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "nakula",
+          "arjuna",
+          "bhima"
+        ]
+      },
+      "transition_in": "dissolve",
+      "key": {
+        "t": 3.08,
+        "word": "falls",
+        "pattern": "fall"
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s6",
+      "narration": "Arjuna falls. Yudhishthira says he boasted of defeating all enemies in a day, and broke that promise.",
+      "duration": 7.6,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "arjuna",
+          "at": "center",
+          "facing": "right"
+        },
+        {
+          "id": "yudhishthira",
+          "at": "center-right",
+          "facing": "arjuna",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "nakula",
+          "at": "center",
+          "facing": "right",
+          "pose": "lie"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "kind": "staff",
+          "at": "center-right"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "emote",
+          "who": "arjuna",
+          "emotion": "shock"
+        },
+        {
+          "t": 1.9,
+          "do": "shake",
+          "who": "arjuna"
+        },
+        {
+          "t": 2.56,
+          "do": "talk-to",
+          "who": "yudhishthira",
+          "target": "arjuna",
+          "duration": 2.2
+        },
+        {
+          "t": 3.04,
+          "do": "recoil",
+          "who": "arjuna"
+        },
+        {
+          "t": 4.18,
+          "do": "fall-down",
+          "who": "arjuna"
+        },
+        {
+          "t": 4.71,
+          "do": "effect",
+          "kind": "dust",
+          "from": "arjuna",
+          "amount": 25
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "yudhishthira",
+            "arjuna"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "falls",
+        "purpose": "Nakula, Arjuna and Bhima fall in turn as the king walks on",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "nakula",
+          "arjuna",
+          "bhima"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 4.18,
+        "word": "falls",
+        "pattern": "fall"
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s7",
+      "narration": "Bhima falls. Yudhishthira names his gluttony and his pride in his strength, then walks on without looking back.",
+      "duration": 8.0,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "bhima",
+          "at": "center",
+          "facing": "right",
+          "scale": 1.15
+        },
+        {
+          "id": "yudhishthira",
+          "at": "center-right",
+          "facing": "bhima",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "arjuna",
+          "at": "center",
+          "facing": "right",
+          "pose": "lie"
+        },
+        {
+          "id": "nakula",
+          "at": "center",
+          "facing": "right",
+          "pose": "lie"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "kind": "staff",
+          "at": "center-right"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "emote",
+          "who": "bhima",
+          "emotion": "shock"
+        },
+        {
+          "t": 2.0,
+          "do": "shake",
+          "who": "bhima"
+        },
+        {
+          "t": 3.2,
+          "do": "recoil",
+          "who": "bhima"
+        },
+        {
+          "t": 4.4,
+          "do": "fall-down",
+          "who": "bhima"
+        },
+        {
+          "t": 4.96,
+          "do": "effect",
+          "kind": "dust",
+          "from": "bhima",
+          "amount": 25
+        },
+        {
+          "t": 4.99,
+          "do": "move",
+          "who": "bhima",
+          "to": "left",
+          "duration": 1.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "falls",
+        "purpose": "Nakula, Arjuna and Bhima fall in turn as the king walks on",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "nakula",
+          "arjuna",
+          "bhima"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 4.4,
+        "word": "falls",
+        "pattern": "fall"
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s8",
+      "narration": "Alone now, Yudhishthira climbs the mountain, and the scruffy dog keeps pace through the silent cold.",
+      "duration": 7.2,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "yudhishthira",
+          "at": {
+            "x": 0.25
+          },
+          "facing": "right",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "dog",
+          "at": {
+            "x": 0.1
+          },
+          "facing": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "at": {
+            "x": 0.25
+          },
+          "kind": "staff"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.1,
+          "do": "move",
+          "who": "yudhishthira",
+          "to": {
+            "x": 0.43
+          },
+          "duration": 3.5,
+          "path": "line"
+        },
+        {
+          "t": 0.1,
+          "do": "move",
+          "who": "dog",
+          "to": {
+            "x": 0.28
+          },
+          "duration": 3.5,
+          "path": "line"
+        },
+        {
+          "t": 1.99,
+          "do": "move",
+          "who": "yudhishthira",
+          "to": "right",
+          "duration": 3.02
+        },
+        {
+          "t": 6.12,
+          "do": "emote",
+          "who": "yudhishthira",
+          "emotion": "determined"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "yudhishthira",
+            "dog"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "mountain",
+        "purpose": "Alone with the dog, he refuses heaven and the dog is revealed as Dharma",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "indra",
+          "dharma"
+        ],
+        "headline": "DHARMA REVEALED",
+        "headline_at": "s11",
+        "subline": "THE DOG WAS HIS FATHER"
+      },
+      "transition_in": "dissolve",
+      "key": {
+        "t": 2.29,
+        "word": "climbs",
+        "pattern": null
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s9",
+      "narration": "Indra arrives in a radiant chariot, offering heaven, but the dog must stay behind.",
+      "duration": 6.4,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "indra",
+          "at": "center-left",
+          "facing": "right",
+          "holding": "indra-lightning",
+          "aura": true
+        },
+        {
+          "id": "yudhishthira",
+          "at": {
+            "x": 0.25
+          },
+          "facing": "indra",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "dog",
+          "at": {
+            "x": 0.1
+          },
+          "facing": "indra"
+        }
+      ],
+      "props": [
+        {
+          "id": "indra-lightning",
+          "at": "center-left",
+          "kind": "lightning"
+        },
+        {
+          "id": "yudhishthira-staff",
+          "at": "right",
+          "kind": "staff"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "look-at",
+          "who": "indra",
+          "target": "yudhishthira"
+        },
+        {
+          "t": 2.24,
+          "do": "wave",
+          "who": "yudhishthira"
+        },
+        {
+          "t": 3.52,
+          "do": "walk-to",
+          "who": "indra",
+          "target": "yudhishthira",
+          "duration": 1.81
+        },
+        {
+          "t": 4.8,
+          "do": "emote",
+          "who": "indra",
+          "emotion": "neutral"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "mountain",
+        "purpose": "Alone with the dog, he refuses heaven and the dog is revealed as Dharma",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "indra",
+          "dharma"
+        ],
+        "headline": "DHARMA REVEALED",
+        "headline_at": "s11",
+        "subline": "THE DOG WAS HIS FATHER"
+      },
+      "transition_in": "continue",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s10",
+      "narration": "Yudhishthira refuses to enter heaven without the dog: abandoning a faithful companion is not righteous.",
+      "duration": 6.8,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "yudhishthira",
+          "at": {
+            "x": 0.25
+          },
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "dog",
+          "at": {
+            "x": 0.1
+          }
+        },
+        {
+          "id": "indra",
+          "at": "center-left",
+          "aura": true,
+          "holding": "indra-lightning"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "kind": "staff",
+          "at": "center"
+        },
+        {
+          "id": "indra-lightning",
+          "at": "center-left",
+          "kind": "lightning"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.5,
+          "do": "walk-to",
+          "who": "dog",
+          "target": "yudhishthira",
+          "duration": 1.2
+        },
+        {
+          "t": 1.5,
+          "do": "talk-to",
+          "who": "indra",
+          "target": "yudhishthira",
+          "duration": 1.2
+        },
+        {
+          "t": 2.0,
+          "do": "reach",
+          "who": "yudhishthira",
+          "target": "dog"
+        },
+        {
+          "t": 2.8,
+          "do": "shake",
+          "who": "yudhishthira",
+          "duration": 1.5
+        },
+        {
+          "t": 3.2,
+          "do": "emote",
+          "who": "yudhishthira",
+          "emotion": "determined"
+        },
+        {
+          "t": 4.5,
+          "do": "talk-to",
+          "who": "yudhishthira",
+          "target": "indra",
+          "duration": 2.0
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "mountain",
+        "purpose": "Alone with the dog, he refuses heaven and the dog is revealed as Dharma",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "indra",
+          "dharma"
+        ],
+        "headline": "DHARMA REVEALED",
+        "headline_at": "s11",
+        "subline": "THE DOG WAS HIS FATHER"
+      },
+      "transition_in": "continue",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s11",
+      "narration": "The scruffy dog transforms into Dharma, god of righteousness and Yudhishthira's father, praising his loyalty.",
+      "duration": 6.8,
+      "setting": {
+        "id": "snowy-mountain-path",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "dharma",
+          "at": {
+            "x": 0.1
+          },
+          "facing": "right",
+          "hidden": true,
+          "pose": "stand",
+          "emotion": "neutral",
+          "aura": true
+        },
+        {
+          "id": "dog",
+          "at": {
+            "x": 0.1
+          },
+          "pose": "stand"
+        },
+        {
+          "id": "yudhishthira",
+          "at": {
+            "x": 0.25
+          },
+          "facing": "dharma",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "indra",
+          "at": "center-left",
+          "facing": "yudhishthira",
+          "holding": "indra-lightning",
+          "aura": true
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "kind": "staff",
+          "at": "center-left"
+        },
+        {
+          "id": "indra-lightning",
+          "at": "center-right",
+          "kind": "lightning"
+        }
+      ],
+      "timeline": [
+        {
+          "do": "reveal",
+          "who": "dog",
+          "target": "dharma",
+          "t": 1.37,
+          "duration": 3.2
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium",
+          "frame": [
+            "dog",
+            "dharma"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "mountain",
+        "purpose": "Alone with the dog, he refuses heaven and the dog is revealed as Dharma",
+        "cast": [
+          "yudhishthira",
+          "dog",
+          "indra",
+          "dharma"
+        ],
+        "headline": "DHARMA REVEALED",
+        "headline_at": "s11",
+        "subline": "THE DOG WAS HIS FATHER"
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 2.38,
+        "word": "transforms",
+        "pattern": "transform"
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s12",
+      "narration": "In heaven, Yudhishthira sees Duryodhana enjoying glory, and asks to be taken where his brothers are.",
+      "duration": 7.2,
+      "setting": {
+        "id": "svarga",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "yudhishthira",
+          "at": "center-left",
+          "emotion": "determined",
+          "facing": "indra",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "indra",
+          "at": "center-right",
+          "facing": "yudhishthira",
+          "holding": "indra-lightning",
+          "aura": true
+        },
+        {
+          "id": "duryodhana",
+          "at": "right",
+          "facing": "yudhishthira"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "at": "center-left",
+          "kind": "staff"
+        },
+        {
+          "id": "indra-lightning",
+          "at": "center-right",
+          "kind": "lightning"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "point-at",
+          "who": "yudhishthira",
+          "target": "indra"
+        },
+        {
+          "t": 2.29,
+          "do": "look-at",
+          "who": "yudhishthira",
+          "target": "duryodhana",
+          "duration": 0.6
+        },
+        {
+          "t": 5.04,
+          "do": "emote",
+          "who": "indra",
+          "emotion": "determined"
+        },
+        {
+          "t": 5.62,
+          "do": "shrug",
+          "who": "indra"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "yudhishthira",
+            "duryodhana"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "in-heaven",
+        "purpose": "In heaven the test is revealed and the family reunited",
+        "cast": [
+          "yudhishthira",
+          "duryodhana",
+          "indra",
+          "dharma",
+          "draupadi",
+          "bhima",
+          "arjuna",
+          "nakula",
+          "sahadeva"
+        ],
+        "anchor": "heaven-gate"
+      },
+      "transition_in": "dissolve",
+      "key": {
+        "t": 2.29,
+        "word": "sees",
+        "pattern": null
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s13",
+      "narration": "His face crumples at the cries. Gods reveal the test; he embraces Draupadi and brothers. Faithfulness outlasts reward.",
+      "duration": 8.0,
+      "setting": {
+        "id": "svarga",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "yudhishthira",
+          "at": "center-left",
+          "facing": "indra",
+          "holding": "yudhishthira-staff"
+        },
+        {
+          "id": "indra",
+          "at": "center-right",
+          "facing": "dharma",
+          "aura": true,
+          "holding": "indra-lightning"
+        },
+        {
+          "id": "dharma",
+          "at": {
+            "x": 0.52
+          },
+          "facing": "indra",
+          "emotion": "neutral",
+          "aura": true
+        },
+        {
+          "id": "duryodhana",
+          "at": "right",
+          "facing": "yudhishthira"
+        }
+      ],
+      "props": [
+        {
+          "id": "yudhishthira-staff",
+          "at": "center-left",
+          "kind": "staff"
+        },
+        {
+          "id": "indra-lightning",
+          "at": "center-right",
+          "kind": "lightning"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.96,
+          "do": "walk-to",
+          "who": "indra",
+          "target": "dharma",
+          "duration": 1.8
+        },
+        {
+          "t": 1.63,
+          "do": "fall-down",
+          "who": "yudhishthira",
+          "duration": 0.9
+        },
+        {
+          "t": 2.76,
+          "do": "embrace",
+          "who": "indra",
+          "duration": 2
+        },
+        {
+          "t": 2.76,
+          "do": "embrace",
+          "who": "dharma",
+          "duration": 2
+        },
+        {
+          "t": 2.76,
+          "do": "embrace",
+          "who": "yudhishthira",
+          "duration": 2
+        },
+        {
+          "t": 4.0,
+          "do": "emote",
+          "who": "yudhishthira",
+          "emotion": "happy"
+        },
+        {
+          "t": 4.8,
+          "do": "effect",
+          "kind": "sparkle",
+          "from": "yudhishthira",
+          "amount": 12,
+          "colour": "#ffd36a"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "indra",
+            "dharma",
+            "yudhishthira"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "in-heaven",
+        "purpose": "In heaven the test is revealed and the family reunited",
+        "cast": [
+          "yudhishthira",
+          "duryodhana",
+          "indra",
+          "dharma",
+          "draupadi",
+          "bhima",
+          "arjuna",
+          "nakula",
+          "sahadeva"
+        ],
+        "anchor": "heaven-gate"
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 3.6,
+        "word": "embraces",
+        "pattern": "embrace"
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "end",
+      "narration": "Would you refuse paradise itself to keep faith with a creature that has no reward to offer you?",
+      "duration": 3.2,
+      "transition_in": "cut",
+      "card": {
+        "title": "Would you refuse paradise itself to keep faith with a creature that has no reward to offer you?",
+        "calm": true
+      }
+    }
+  ],
+  "format": "story",
+  "title": "He Chose a Dog Over Paradise"
+}

@@ -10,7 +10,7 @@ import packs
 import verbs
 
 
-REF = Path(__file__).resolve().parents[2] / "ref"
+REF = Path(__file__).resolve().parent / "fixtures"
 CATALOG = json.loads(director.MANIFEST.read_text())
 CAST = {cid: {"rig": "man"} for cid in ("hero", "guest", "oracle")}
 
