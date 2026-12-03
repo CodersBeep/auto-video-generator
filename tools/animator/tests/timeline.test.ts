@@ -115,7 +115,7 @@ test("a giant keeps his head in a medium on the hero beside him, and in a low cl
 });
 
 test("vehicle moves carry riders through the whole path, with feet on the cart and chariot decks", () => {
-  for (const kind of ["chariot", "cart", "boat", "saddle-horse"]) {
+  for (const kind of ["chariot", "cart", "boat", "saddle-horse", "goat-drawn-chariot", "horse-drawn-chariot", "ox-drawn-chariot"]) {
     const s = scene({
       props: [{id: "ride", kind, at: "left", facing: "left", scale: 1.5}],
       actors: [{id: "a", at: "left", on: "ride", pose: kind === "saddle-horse" ? "sit" : "stand"}],
@@ -130,7 +130,7 @@ test("vehicle moves carry riders through the whole path, with feet on the cart a
       assert.equal(vehicle.x, first.x + (896 - first.x) * fraction);
       assert.equal(state.actors[0].x, rider.x + vehicle.x - first.x);
       assert.ok(Math.abs(state.actors[0].y - (rider.y + vehicle.base - first.base)) < 1e-8);
-      if (kind === "cart" || kind === "chariot") {
+      if (kind === "cart" || kind.endsWith("chariot")) {
         assert.deepEqual({x: state.actors[0].x, y: state.actors[0].y}, propPoint(vehicle, "deck"));
       }
     }
@@ -615,7 +615,10 @@ test("a disguise changes the rig overlay, and lifting the veil is temporary", ()
   assert.deepEqual(thor(1).costume, ["veil", "dress", "necklace"]);
   assert.equal(thor(2.5).veilLift, 1);
   assert.equal(thor(3.5).veilLift, 0);
+  assert.deepEqual(thor(4.25).costume, []);
+  assert.equal(thor(4.25).veilToss, 0.5);
   assert.deepEqual(thor(4.5).costume, []);
+  assert.equal(thor(4.5).veilToss, undefined);
   assert.equal(thor(0).body, thor(3).body);
 });
 

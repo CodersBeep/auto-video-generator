@@ -400,7 +400,7 @@ def clear_plot_motion(scene, cid):
     }]
 
 
-def draft_ride(scene, kind, actors, prop_kinds, *, animal=None):
+def draft_ride(scene, kind, actors, prop_kinds, *, animal=None, cast=None):
     """Attach the narrated team to a single prop so they travel together."""
     import story
 
@@ -411,19 +411,42 @@ def draft_ride(scene, kind, actors, prop_kinds, *, animal=None):
         vehicle = {"id": "chariot", "kind": kind, "at": "left"}
         scene["props"].append(vehicle)
     words = {word for word, rig in QUADRUPEDS.items() if rig == animal}
-    story.remove_objects(scene, {p["id"] for p in scene["props"]
-                                 if p["id"] != vehicle["id"] and
-                                 (p["kind"] in CHARIOTS | {"cart", kind} or p.get("icon") in words)})
+    animals = {cid for cid in actors if animal and (
+        re.sub(r"-\d+$", "", cid) in words or story.creature_kind((cast or {}).get(cid, {})) == animal)}
+    story.remove_objects(scene, animals | {p["id"] for p in scene["props"]
+                         if p["id"] != vehicle["id"] and
+                         (p["kind"] in CHARIOTS | {"cart"} | words or p.get("icon") in words)})
+    for cid in animals:
+        actors.pop(cid)
+    if animals and (presence := scene.get("presence")):
+        presence = scene["presence"] = dict(presence)
+        for key in ("present", "falls", "moves"):
+            if key in presence:
+                presence[key] = [cid for cid in presence[key] if cid not in animals]
+        for key in ("enters", "leaves", "transforms"):
+            if key in presence:
+                presence[key] = {cid: value for cid, value in presence[key].items() if cid not in animals}
+        for key in ("dialogue", "facing"):
+            if key in presence:
+                presence[key] = [pair for pair in presence[key] if not animals.intersection(pair)]
     vehicle.update(kind=kind, at={"x": 0.30}, scale=0.9, facing="right", scripted=True)
     scene["timeline"] = [cue for cue in scene["timeline"] if cue.get("who") != vehicle["id"]]
-    riders = [a for a in actors.values() if a.get("on") == vehicle["id"]]
+    riders = [a for a in scene["actors"] if a.get("on") == vehicle["id"]]
+    line = scene["narration"]
+    from verbs import DRAFT_TEAM
+
+    draft = DRAFT_TEAM.search(line) if animal else None
     if not riders:
-        riders = [a for a in actors.values() if re.search(
-            rf"\b{re.escape(a['id'].replace('-', ' '))}\b", scene["narration"], re.I)]
-    if not riders:
-        riders = [next(iter(actors.values()))]
-    for actor in riders:
-        actor.update(on=vehicle["id"], pose="stand")
+        rider_text = line[:draft.start()] if draft else line.split(",")[0]
+        riders = [actor for actor in scene["actors"] if _named(actor, rider_text)]
+    if draft:
+        companion = re.search(r"\b(?:with|alongside|accompanied by|carrying)\b[^.!?;]*", line[draft.end():], re.I)
+        if companion:
+            riders.extend(actor for actor in scene["actors"] if actor not in riders and _named(actor, companion[0]))
+    if not riders and scene["actors"]:
+        riders = scene["actors"][:1]
+    for index, actor in enumerate(riders):
+        actor.update(on=vehicle["id"], pose="sit" if index else "stand", facing="right")
         clear_plot_motion(scene, actor["id"])
     plot_cue(scene, "move", vehicle["id"], 0.10, span=0.80, to={"x": 0.57})
     if animal is None and kind == "horse-drawn-chariot" and "saddle-horse" in prop_kinds:
@@ -451,7 +474,7 @@ def plot_seat(scene, actor, prop_kinds):
         actor["on"] = seat
 
 
-def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches, names, bride, wardrobe, last_subject):
+def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches, names, bride, wardrobe, last_subject, *, loss_only=False):
     """Block a prop at its source, then move that same prop through the handoff."""
     import story
     import verbs
@@ -459,10 +482,17 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
 
     line = scene["narration"]
     objects = dict(verbs.PLOT_OBJECTS)
-    if verbs.HAND_OVER.search(line) or verbs.TAKE_OBJECT.search(line) or verbs.LAY_IN_LAP.search(line):
+    recovered = {}
+    if re.search(rf"\b(?:{verbs.OBJECT_LOSS})\b", line, re.I) or any(mode == "absent" for mode, _ in owners.values()) or (
+            verbs.HAND_OVER.search(line) or verbs.TAKE_OBJECT.search(line) or verbs.LAY_IN_LAP.search(line)):
+        for kind in prop_kinds:
+            if kind not in CRAFT | {"icon"} and kind not in objects and not any(kind == shape for shape, _ in objects.values()):
+                words = re.escape(kind.replace("-", " "))
+                if re.search(rf"\b{words}\b", line, re.I) or kind in owners:
+                    objects[kind] = (kind, words)
         for prop in scene["props"]:
             kind = prop["kind"]
-            if kind == "icon" or any(kind == shape for shape, _ in objects.values()):
+            if kind in CRAFT | {"icon"} or any(kind == shape for shape, _ in objects.values()):
                 continue
             label = re.escape(prop["id"].replace("-", " "))
             shape = re.escape(kind.replace("-", " "))
@@ -509,13 +539,28 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
             scene["props"].append(prop)
             return prop
 
-        gone = mention and re.search(r"\b(?:gone|missing|vanished)\b", line[mention.end():], re.I)
+        gone = mention and (
+            re.search(rf"\b(?:{verbs.OBJECT_LOSS})\s+$", line[:mention.start()], re.I) or
+            re.match(rf"(?:\s+(?:is|was|had|has|been|now|lay|went))*\s+(?:{verbs.OBJECT_LOSS})\b", line[mention.end():], re.I) or
+            re.search(rf"\b(?:steals?|stole|stolen)\s+(?:(?:the|his|her|their|a)\s+)?$",
+                      line[:mention.start()], re.I) or
+            re.match(r"stolen\b", mention[0], re.I))
+        back = mention and next((cue for cue in verbs.OBJECT_BACK.finditer(line)
+                                 if not verbs.hypothetical(line, cue.start()) and
+                                 (re.fullmatch(r"(?:\s+(?:his|her|their|the|own|lost|stolen|missing))*\s*",
+                                               line[cue.end():mention.start()], re.I) if cue.end() <= mention.start()
+                                  else cue.start() >= mention.end() and
+                                  re.fullmatch(r"(?:\s+(?:is|was|has|had|been|finally))*\s*",
+                                                   line[mention.end():cue.start()], re.I))), None)
+        if back:
+            gone = False
         if gone:
             story.remove_objects(scene, {p["id"] for p in existing})
-            owners[pid] = ("absent", None)
+            owners[pid] = ("absent", owner)
             finder = subject(mention.start())
             bed = next((p for p in scene["props"] if p["kind"] == "bed"), None)
-            if finder in actors:
+            if finder in actors and re.search(r"\b(?:wakes?|awakes?|finds?|found|discovers?|notices?)\b",
+                                              line[:mention.start()], re.I):
                 actor = actors[finder]
                 clear_plot_motion(scene, finder)
                 actor.update(pose="sit", at=bed["at"] if bed else actor["at"], emotion="shock")
@@ -525,6 +570,18 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
                     actor.pop("on", None)
                 actor["facing"] = "right"
                 plot_frame(scene, finder, bed and bed["id"], wide=True)
+            continue
+
+        if loss_only:
+            continue
+
+        if back and mode == "absent":
+            cid = subject(back.start()) if back.end() <= mention.start() else None
+            actor = actors.get(cid)
+            install(actor["at"] if actor else existing[0]["at"] if existing else "center")
+            if actor:
+                actor["holding"] = pid
+            owners[pid] = ("hand", cid) if actor else ("ground", None)
             continue
 
         if mention and re.search(r"\bbursts?(?: apart)?\b|\b(?:breaks?|shatters?) apart\b", line[mention.end():], re.I):
@@ -622,6 +679,9 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
                 if existing[0].get("on") in {p["id"] for p in scene["props"]}:
                     prop["on"] = existing[0]["on"]
             plot_cue(scene, "pick-up", cid, 0.08, span=0.23, target=pid)
+            if (owner == cid or
+                    re.search(r"\b(?:his|her|their) (?:own )?$", line[take.end():mention.start()], re.I)):
+                recovered[cid] = 0.31
             owners[pid] = ("hand", cid)
             if strike := verbs.STRIKE_DOWN.search(line):
                 victim = next((names[m[0].lower()] for m in matches if m.start() >= strike.end()), None)
@@ -673,8 +733,9 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
                 actor["holding"] = pid
                 if mention and re.search(r"\b(?:recovered|ride home|rides home)\b", line, re.I):
                     plot_cue(scene, "hold-up", owner, 0.24, span=0.25)
-        elif mode in {"absent", "hidden", "worn"} and not (mention and re.search(r"\bsearch(?:es|ing)?\b", line, re.I)):
+        elif mode in {"absent", "hidden", "worn"}:
             story.remove_objects(scene, {p["id"] for p in existing})
         elif mention and existing:
             old = existing[0]
             install(old["at"])
+    return recovered

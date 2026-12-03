@@ -211,6 +211,107 @@ class PlotContinuityTests(unittest.TestCase):
                 self.assertTrue(any(p.get("lap") == hero for p in scenes[5]["props"]))
                 self.assertNotIn("veil", next(cue["costume"] for cue in scenes[6]["timeline"] if cue["do"] == "costume"))
 
+    def test_saved_third_run_lines(self):
+        cast = {cid: {"rig": "man", "name": cid.title()} for cid in
+                ("thor", "loki", "freyja", "heimdall", "thrym", "giant", "goat")}
+        cast["goat"]["rig"] = "goat"
+        scenes = self.staged([
+            "Imagine Thor, who wakes to find his hammer gone and the sky's thunder silent.",
+            "In the Poetic Edda's Thrymskviða, Thor, guardian of Midgard, sends Loki to search for his missing hammer.",
+            "Loki borrows Freyja's falcon-feather cloak and flies to Jötunheim to learn where the hammer went.",
+            "Thrym the giant admits Mjolnir lies eight leagues beneath the earth, returned only if Freyja becomes his bride.",
+            "In Asgard, Freyja's fury shakes the hall of the gods, and her necklace breaks loose.",
+            "Heimdall proposes the gods dress Thor, the thunder god, in the bride's veil and keys.",
+            "Thor rides to Jötunheim in his goat-drawn chariot, veiled and jeweled, with Loki beside him as the maid.",
+            "Thor eats an ox and eight salmon, and drinks three casks of mead, while Thrym marvels at the bride's appetite.",
+            "Loki explains that Freyja has eaten nothing for eight nights, longing for Jötunheim.",
+            "Thrym lifts the veil, sees fiery eyes, and Loki explains she has not slept for eight nights.",
+            "Thrym calls for Mjolnir to be brought in, to bless the wedding and lie in the bride's lap.",
+            "Thor seizes Mjolnir and kills Thrym and his giant kin.",
+            "Thor carries Mjolnir home to Asgard. Pride guards a hammer poorly; a veiled god keeps his power.",
+        ], cast)
+        groups = ("hammer-gone", "hammer-gone", "thrym-demand", "thrym-demand", "bride-plan", "bride-plan",
+                  "ride-to-wedding", "wedding-feast", "wedding-feast-s9", "hammer-returns", "hammer-returns",
+                  "hammer-returns", "home-again")
+        actors = ("thor", "thor loki", "loki", "thrym loki", "freyja heimdall thor loki", "heimdall thor",
+                  "thor loki goat", "thor loki thrym giant", "loki thrym thor giant", "thrym thor loki giant",
+                  "giant thor loki thrym", "thor thrym loki giant", "thor")
+        for i, (scene, group, participants) in enumerate(zip(scenes, groups, actors), 1):
+            scene.update(id=f"s{i}", sequence={"id": group, "purpose": group, "cast": participants.split()},
+                         setting={"id": "jotunheim" if i in (3, 4) else "giant-hall" if i in (8, 10, 11, 12)
+                                  else "asgard" if i == 13 else "norse-hall"})
+            scene["actors"] = [{"id": cid, "at": slot} for cid, slot in
+                               zip(participants.split(), ("left", "center", "right", "far-right"))]
+        for scene in scenes[:4]:
+            scene["props"].append({"id": "hammer", "kind": "hammer", "at": "left"})
+        director.apply_rules(scenes, cast=cast)
+        hook, search, flight, arrival = scenes[:4]
+        self.assertTrue(all(not any(p["kind"] == "hammer" for p in s["props"])
+                            for s in (hook, search, flight, arrival)))
+        self.assertTrue(any(c.get("form") == "falcon" and c["who"] == "loki" for c in flight["timeline"]))
+        self.assertIsNone(next(a for a in arrival["actors"] if a["id"] == "loki").get("form"))
+        ride = scenes[6]
+        self.assertNotIn(ride["setting"]["id"], director.INDOOR_PLACES)
+        self.assertEqual({"thor", "loki"}, {a["id"] for a in ride["actors"] if a.get("on") == "chariot"})
+        self.assertEqual(["goat-drawn-chariot"], [p["kind"] for p in ride["props"]])
+        self.assertEqual({"giant-hall"}, {s["setting"]["id"] for s in scenes[7:12]})
+        delivery, attack, home = scenes[10:]
+        self.assertTrue(any(c["do"] == "give" and c.get("lap") for c in delivery["timeline"]))
+        self.assertTrue(any(c["do"] == "strike" and c["who"] == "thor" for c in attack["timeline"]))
+        self.assertTrue(any(c["do"] == "costume" and c["costume"] == [] for c in attack["timeline"]))
+        self.assertEqual([], home["actors"][0]["costume"])
+        self.assertEqual("asgard", home["setting"]["id"])
+
+    def test_costume_loss_flight_and_travel_across_traditions(self):
+        examples = [
+            ("Greek", "Perseus", "Hermes", "sword", "palace", "horse", "Perseus flew as a bird.",
+             "Perseus attacks Hermes.", "Perseus sails to Seriphos."),
+            ("Indian", "Arjuna", "Krishna", "bow", "indian-palace", "ox", "Arjuna takes falcon shape.",
+             "Arjuna seizes his own bow.", "Arjuna journeys to Kurukshetra."),
+        ]
+        catalog = director.manifest()
+        for tradition, hero, helper, weapon, hall, animal, flight, attack, travel in examples:
+            with self.subTest(tradition=tradition):
+                cid, other = hero.lower(), helper.lower()
+                cast = {cid: {"rig": "man"}, other: {"rig": "man"}}
+                lines = [
+                    f"{hero} dons a veil and a dress as a disguise.",
+                    f"{hero} finds his {weapon} stolen.",
+                    f"{helper} searches for the missing {weapon}.",
+                    flight,
+                    f"{hero} landed and spoke to {helper}.",
+                    f"{hero} rides to the gate in a {animal}-drawn chariot with {helper} beside him.",
+                    f"{hero} sits in the hall.",
+                    f"{helper} replies that the feast is ready.",
+                    f"{hero} recovers the {weapon}.",
+                    attack,
+                    travel,
+                ]
+                scenes = self.staged(lines, cast)
+                for i, scene in enumerate(scenes):
+                    scene["setting"] = {"id": hall}
+                    scene["sequence"]["id"] = f"beat-{i}"
+                scenes[7]["setting"]["id"] = "forest"
+                scenes[7]["sequence"]["id"] = "beat-6-s7"
+                for scene in scenes[1:3]:
+                    scene["props"] = [{"id": weapon, "kind": weapon, "at": "center"},
+                                      {"id": "rack", "kind": "weapon-rack", "at": "center"}]
+                plan = {s["id"]: {"setting": s["setting"]["id"], "sequence": dict(s["sequence"])} for s in scenes}
+                rows = [(s["id"], s["narration"], 6, {}, False) for s in scenes]
+                director.resolve_world(plan, rows, cast, tradition, catalog["settings"], catalog["rooms"])
+                self.assertEqual(hall, plan["s7"]["setting"])
+                self.assertNotIn(plan["s10"]["setting"], director.INDOOR_PLACES)
+                self.plot(scenes, cast)
+                for scene in scenes[1:3]:
+                    self.assertEqual(["rack"], [p["id"] for p in scene["props"]])
+                self.assertTrue(any(c.get("form") in {"bird", "falcon"} for c in scenes[3]["timeline"]))
+                self.assertTrue(any(c["do"] == "change-form" and c["form"] is None for c in scenes[4]["timeline"]))
+                self.assertEqual({cid, other}, {a["id"] for a in scenes[5]["actors"] if a.get("on") == "chariot"})
+                self.assertEqual([f"{animal}-drawn-chariot"], [p["kind"] for p in scenes[5]["props"]])
+                self.assertTrue(any(p["kind"] == weapon for p in scenes[8]["props"]))
+                self.assertTrue(any(c["do"] == "costume" and c["costume"] == [] for c in scenes[9]["timeline"]))
+                self.assertEqual([], scenes[10]["actors"][0]["costume"])
+
     def test_animal_cast_uses_species_rigs(self):
         rigs = director.manifest()["rig_options"]["rigs"]
         for words, rig in (("goat goats", "goat"), ("ram rams", "ram"), ("sheep", "sheep"),

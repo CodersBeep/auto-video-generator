@@ -471,7 +471,11 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
         <path d={`M${eye.x - rx * 0.28} ${eye.y - 1} L${-rx * 0.15} ${eye.y - 3}`} />
       </g>}
       {!covered && front[look.hair]}
-      {state.costume?.includes("veil") && <g transform={`translate(0 ${-(state.veilLift ?? 0) * ry * 1.4}) scale(1 ${1 - (state.veilLift ?? 0) * 0.48})`}>
+      {(state.costume?.includes("veil") || state.veilToss !== undefined) &&
+        <g opacity={state.veilToss === undefined ? 1 : 1 - state.veilToss ** 3}
+          transform={state.veilToss === undefined
+            ? `translate(0 ${-(state.veilLift ?? 0) * ry * 1.4}) scale(1 ${1 - (state.veilLift ?? 0) * 0.48})`
+            : `translate(${-rx * 7 * state.veilToss} ${-ry * 5 * Math.sin(state.veilToss * 2.2)}) rotate(${-120 * state.veilToss})`}>
         <path d={`M${-rx * 1.08} ${-ry * 0.55} Q0 ${-ry * 1.85} ${rx * 0.86} ${-ry * 0.72}
           Q${rx * 1.25} ${-ry * 0.1} ${rx * 1.04} ${ry * 0.55}
           Q${rx * 0.2} ${ry * 0.87} ${-rx * 0.38} ${ry * 0.64}

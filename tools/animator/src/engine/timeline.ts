@@ -34,6 +34,7 @@ export type ActorState = {
   costume?: Costume;
   form?: AnimalForm;
   veilLift?: number;
+  veilToss?: number;
   id: string;
   /** Standing: feet. Flying: middle of the body. */
   x: number;
@@ -343,7 +344,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const seatChanged = before && before.seat !== (a.on ?? null);
     if (before && !seatChanged && !(birdForm(before.form) && a.form === null)) {
       const settling = Math.max(0, 1 - t / 0.2);
-      return {...before, costume: a.costume ?? before.costume,
+      return {...before, ...(before.veilToss === undefined ? {} : {veilToss: undefined}), costume: a.costume ?? before.costume,
         form: a.form === undefined ? before.form : a.form,
         body: a.form === undefined ? before.body : formBody(a.form, cast[a.id]),
         pose: a.pose === "sit" && lapSeats.has(a.id) ? POSES.sit : before.poseBase ?? before.pose, talking: 0, mouth: 0, revealLight: undefined,
@@ -685,9 +686,13 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         lean: withLean ? mixed.lean : actor.pose.lean};
     };
     switch (action.do) {
-      case "costume":
+      case "costume": {
+        const hadVeil = (actor.costume ?? cast[actor.id]?.costume)?.includes("veil");
         actor.costume = action.costume;
+        if (hadVeil && !action.costume.includes("veil") && raw < 1) actor.veilToss = raw;
+        else delete actor.veilToss;
         break;
+      }
       case "lift-veil": {
         const amount = Math.min(1, raw * 5, (1 - raw) * 4);
         actor.veilLift = amount;
@@ -1541,7 +1546,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     // Preserve the rendered boundary even when this line has a cue at time zero.
     for (const actor of actors) {
       const previous = carriedActors.get(actor.id);
-      if (previous && previous.seat === actor.seat && !scene.actors.find(a => a.id === actor.id)?.costume &&
+      const authored = scene.actors.find(a => a.id === actor.id);
+      if (previous && previous.seat === actor.seat && authored?.costume === undefined && authored?.form === undefined &&
           !props.get(actor.holding ?? "")?.spec.scripted &&
           (!previous.holding || props.has(previous.holding) && !props.get(previous.holding)?.spec.scripted)) {
         delete actor.revealLight;

@@ -303,11 +303,11 @@ def plot_continuity(scenes, cast, prop_kinds):
 
     wardrobe = {cid: set(look["costume"]) for cid, look in cast.items() if look.get("costume")}
     forms, owners = {}, {}
+    disguised = set()
     last_subject = None
     previous_group = split_group = previous_scene = None
     defeated = set()
     seated_bride = None
-    feast_place = None
     names = {cid.replace("-", " "): cid for cid in cast}
     names.update({look["name"].lower(): cid for cid, look in cast.items() if look.get("name")})
     if not names:
@@ -330,7 +330,7 @@ def plot_continuity(scenes, cast, prop_kinds):
         previous_group = group
         actors = {a["id"]: a for a in scene["actors"]}
         presence = scene.get("presence")
-        matches = list(actor_name.finditer(line))
+        matches = [m for m in actor_name.finditer(line) if not re.match(r"[’']s\b|[- ]drawn\b", line[m.end():], re.I)]
         bride = next((cid for cid, pieces in wardrobe.items() if pieces & {"veil", "dress"} and cid in actors), None)
         pronoun = re.compile(r"\b(?:he|she|they)\b", re.I)
 
@@ -401,6 +401,9 @@ def plot_continuity(scenes, cast, prop_kinds):
                 pieces.add("veil")
             old = wardrobe.get(cid, set())
             wardrobe[cid] = old | pieces
+            if not hook and ("veil" in pieces or re.search(
+                    r"\b(?:disguis\w*|(?:dre\w*|veiled) as|pretend\w*|as a disguise)\b", event[0], re.I)):
+                disguised.add(cid)
             if hook:
                 actor.update(costume=sorted(wardrobe[cid] - {"dress"}), emotion="angry")
                 spectacle.plot_seat(scene, actor, prop_kinds)
@@ -427,13 +430,10 @@ def plot_continuity(scenes, cast, prop_kinds):
             wardrobe = saved_wardrobe
             remove_objects(scene, {p["id"] for p in scene["props"]
                                    if p.get("kind") in worked or p.get("icon") in worked})
+            spectacle.plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches, names, bride,
+                                   wardrobe, last_subject, loss_only=True)
             continue
 
-        if bride and re.search(r"\bfeast\b", line, re.I):
-            feast_place = scene.get("setting", {}).copy()
-        if bride and feast_place and scene.get("setting", {}).get("id") == feast_place.get("id") and (
-                verbs.WEDDING_DELIVERY.search(line) or re.search(r"\bfrom the bride['’]s lap\b", line, re.I)):
-            scene["setting"] = feast_place.copy()
         if bride and (re.search(r"\b(?:devours?|eats?|feasts?|sits? for the feast)\b", line, re.I)
                       or seated_bride == bride and group == (previous_scene or {}).get("sequence", {}).get("id")):
             old_mounts = {p["id"] for p in (previous_scene or {}).get("props", []) if p["kind"] in spectacle.CRAFT}
@@ -456,11 +456,13 @@ def plot_continuity(scenes, cast, prop_kinds):
                 continue
             old = wardrobe[cid]
             removed = {event[1].lower().replace("armor", "armour")} if event[1] else old
-            if removed == {"disguise"}:
-                removed = old
+            if not event[1] or removed == {"disguise"} or (cid in disguised and
+                    removed & {"veil", "cloak", "robe", "dress"}):
+                removed = old - set(cast[cid].get("costume", ()))
+                disguised.discard(cid)
             wardrobe[cid] = old - removed
             actor["costume"] = sorted(old)
-            spectacle.plot_cue(scene, "costume", cid, 0.25, costume=sorted(wardrobe[cid]))
+            spectacle.plot_cue(scene, "costume", cid, 0.25, span=0.18, costume=sorted(wardrobe[cid]))
         if event := verbs.LIFT_VEIL.search(line):
             lifter = subject(event.start())
             wearer = lifter if "veil" in wardrobe.get(lifter, ()) else bride
@@ -501,15 +503,17 @@ def plot_continuity(scenes, cast, prop_kinds):
         changes = [(event, False) for event in verbs.ANIMAL_CHANGE.finditer(line)]
         changes.extend((event, True) for event in verbs.FLIGHT_FORM.finditer(line))
         for event, flight_form in sorted(changes, key=lambda entry: entry[0].start()):
-            prefix = re.split(r"[.!?;]", line[:event.start()])[-1]
-            flight = list(verbs.FLIGHT.finditer(prefix))
+            clause_start = max(line.rfind(mark, 0, event.start()) for mark in ".!?;") + 1
+            clause_end = re.search(r"[.!?;]", line[event.end():])
+            end = event.end() + clause_end.start() if clause_end else len(line)
+            flight = verbs.FLIGHT.search(line, clause_start, end)
             if flight_form and not flight:
                 continue
-            cid = subject(event.start() - len(prefix) + flight[-1].start() if flight else event.start())
+            cid = subject(min(event.start(), flight.start()) if flight else event.start())
             actor = actor_for(cid)
             if actor is None:
                 continue
-            animal = ((event["bird"] or "falcon").lower() if flight_form else
+            animal = ((event["bird"] or event["species"] or "falcon").lower() if flight_form else
                       next(verbs.ANIMAL_NAMES[w] for w in event[0].lower().split() if w in verbs.ANIMAL_NAMES))
             stand_ins = {a["id"] for a in scene["actors"] if a["id"] != cid and
                          re.sub(r"-\d+$", "", a["id"]) in verbs.ANIMAL_NAMES and not cast.get(a["id"], {}).get("name")
@@ -556,7 +560,7 @@ def plot_continuity(scenes, cast, prop_kinds):
                         cue["t"] = max(cue["t"], round(scene["duration"] * 0.71, 3))
                         cue["duration"] = min(cue.get("duration", 1.5), scene["duration"] - cue["t"])
             for pid, (mode, owner) in list(owners.items()):
-                if mode == "hand" and owner == cid and verbs.PLOT_OBJECTS[pid][0] == "cloak":
+                if mode == "hand" and owner == cid and verbs.PLOT_OBJECTS.get(pid, (None,))[0] == "cloak":
                     owners.pop(pid)
                     remove_objects(scene, {pid})
             if target in actors:
@@ -572,18 +576,23 @@ def plot_continuity(scenes, cast, prop_kinds):
 
         if draft := verbs.DRAFT_TEAM.search(line):
             animal = gods.QUADRUPEDS[(draft["before"] or draft["after"]).lower()]
-            spectacle.draft_ride(scene, f"{animal}-drawn-chariot", actors, prop_kinds, animal=animal)
+            spectacle.draft_ride(scene, f"{animal}-drawn-chariot", actors, prop_kinds, animal=animal, cast=cast)
         elif defeated and re.search(r"\b(?:ride|rides|rode) home\b", line, re.I):
             spectacle.draft_ride(scene, "horse-drawn-chariot", actors, prop_kinds)
-        spectacle.plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches, names, bride, wardrobe, last_subject)
-        for cid, pieces in wardrobe.items():
-            if "veil" not in pieces:
-                continue
-            strike = next((cue for cue in scene["timeline"] if cue.get("who") == cid and cue["do"] == "strike"), None)
-            if strike:
-                wardrobe[cid] = pieces - {"veil"}
-                spectacle.plot_cue(scene, "costume", cid, strike["t"] / scene["duration"],
-                                   costume=sorted(wardrobe[cid]))
+        recovered = spectacle.plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches, names,
+                                          bride, wardrobe, last_subject)
+        for event in verbs.STRIKE_DOWN.finditer(line):
+            cid = subject(event.start())
+            if cid in actors and not verbs.hypothetical(line, event.start()):
+                strike = next((cue for cue in scene["timeline"] if cue.get("who") == cid and cue["do"] == "strike"), None)
+                recovered.setdefault(cid, strike["t"] / scene["duration"] if strike else 0.25)
+        for cid, when in recovered.items():
+            pieces = wardrobe.get(cid, set())
+            baseline = set(cast[cid].get("costume", ()))
+            if cid in disguised and pieces - baseline:
+                disguised.discard(cid)
+                wardrobe[cid] = baseline
+                spectacle.plot_cue(scene, "costume", cid, when, span=0.18, costume=sorted(baseline))
         defeated.update(cue["who"] for cue in scene["timeline"] if cue["do"] == "knock-back")
         if matches:
             last_subject = names[matches[0][0].lower()]

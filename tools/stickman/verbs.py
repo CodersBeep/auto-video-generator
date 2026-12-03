@@ -781,25 +781,25 @@ PLOT_OBJECTS = {
     "vajra": ("lightning", r"vajra|thunderbolt"),
 }
 COSTUME_ON = re.compile(
-    r"\b(?:pulls? on|puts? on|dons?|wears?|wearing|fastens?|veiled(?: (?:as|in))?|"
+    r"\b(?:pulls? on|puts? on|dons?|wears?|wearing|fastens?|veiled(?=\s+(?:as|in|and)\b|[,.;])(?: (?:as|in))?|"
     r"(?:in|beneath|under)(?=\s+(?:(?:a|the|his|her) )?(?:bride['’]s|bridal) veil)|dress(?:es|ed) (?:as|in)|disguis(?:es|ed) (?:himself |herself )?as)\b\s*([^,.!?;]*)", re.I)
 COSTUME_OFF = re.compile(
     r"\b(?:throws? off|tears? off|takes? off|removes?|casts? off|drops?)\s+(?:his |her |the |a )?"
-    r"(?:bridal )?(veil|dress|necklace|cloak|robe|armou?r|disguise)\b|\breveals? (?:himself|herself|themselves)\b", re.I)
+    r"(?:bridal )?(veil|dress|necklace|cloak|robe|armou?r|disguise)\b|\breveals? (?:(?:himself|herself|themselves)|(?:his|her|their) (?:true (?:identity|form)|identity))\b", re.I)
 LIFT_VEIL = re.compile(r"\blifts? (?:up )?(?:(?:the|his|her|a) )?veil\b", re.I)
 ANIMAL_NAMES = dict(bird="bird", falcon="falcon", eagle="eagle", swan="swan", wolf="wolf",
                     mare="horse", horse="horse", serpent="snake", snake="snake", deer="deer", stag="deer")
 _ANIMALS = "|".join(ANIMAL_NAMES)
 FLIGHT = re.compile(r"\b(?:flies|flew|flying|soars?|soared|swoops?|swooped)\b", re.I)
 FLIGHT_FORM = re.compile(
-    r"\b(?:in (?:[^,.!?;]+?['’]s\s+|(?:the|a|his|her)\s+)?"
-    r"(?P<cloak>falcon|feather(?:ed)?) cloak|as (?:a|an) (?P<bird>falcon|bird|eagle|swan))\b", re.I)
+    r"\b(?:(?P<cloak>(?:(?P<species>falcon|bird|eagle|swan)(?:[- ]feather(?:ed|s)?)?"
+    r"|feather(?:ed)?) cloak)|as (?:a|an) (?P<bird>falcon|bird|eagle|swan))\b", re.I)
 ANIMAL_CHANGE = re.compile(
     rf"\b(?:(?:{_ANIMALS})\s+(?:form|shape)\b|"
     rf"(?:becomes?|became|turns? into|changes? into|transforms? into|"
     rf"(?:takes?|took|assumes?|assumed) (?:on )?(?:the )?form of)\s+(?:an? |the )?(?:{_ANIMALS})\b)", re.I)
 ANIMAL_RETURN = re.compile(
-    r"\b(?:lands?|alights?)\b|\b(?:returns? to|reverts? to|resumes?|regains?|changes? back (?:into|to))"
+    r"\b(?:lands?|landed|alights?|alighted)\b|\b(?:returns? to|reverts? to|resumes?|regains?|changes? back (?:into|to))"
     r"\s+(?:his|her|their|its|the)\s+(?:own|human|divine|original|true|natural)\s+(?:form|shape)\b", re.I)
 HAND_OVER = re.compile(r"\b(?:gives?|gave|hands?|handed|passes?|passed|offers?|offered)\b", re.I)
 LAY_IN_LAP = re.compile(r"\b(?:laid|lays?|placed|places?|sets?|set)\b[^.!?]*?\bin\s+(?:(?:his|her|their|the) |[\w-]+['’]s )?lap\b", re.I)
@@ -809,7 +809,7 @@ DRAFT_TEAM = re.compile(
     rf"(?:chariot|cart|wagon) (?:drawn|pulled|hauled) by (?:[\w-]+ ){{0,2}}?(?P<after>{_DRAFT_ANIMALS}))\b", re.I)
 WEDDING_DELIVERY = re.compile(r"\b(?:brought|carried|bring|carry)\b[^.!?]*\b(?:bless|consecrate)\b", re.I)
 TAKE_OBJECT = re.compile(r"\b(?:seizes?|seized|grabs?|grabbed|takes?|took|snatches?|snatched|picks? up)\b", re.I)
-STRIKE_DOWN = re.compile(r"\b(?:strikes?(?: down)?|struck(?: down)?|knocks? down|knocked down|fells?|felled)\b", re.I)
+STRIKE_DOWN = re.compile(r"\b(?:strikes?(?: down)?|struck(?: down)?|knocks? down|knocked down|fells?|felled|attacks?|attacked|kills?|killed|slays?|slew)\b", re.I)
 
 
 def costume_pieces(description):
@@ -829,3 +829,8 @@ def costume_pieces(description):
     if not pieces and re.search(r"\b(?:warrior|soldier|guard)\b", description, re.I):
         pieces.add("armour")
     return pieces or {"cloak"}
+
+
+OBJECT_LOSS = r"gone|missing|stolen|vanished|taken"
+OBJECT_BACK = re.compile(r"\b(?:recovers?|recovered|retrieves?|retrieved|reclaims?|reclaimed|"
+                         r"returns?|returned|restores?|restored|brings? back|brought back|reappears?|reappeared)\b", re.I)

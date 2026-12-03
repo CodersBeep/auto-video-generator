@@ -215,10 +215,11 @@ export const MYTH_PROPS: Record<string, PropShape> = {
       ...chariot, height: 130, width: 590,
       description: `A chariot harnessed to two ${kind === "sheep" ? "sheep" : kind + "s"}`,
       Draw: (props: Parameters<Draw>[0]) => <g>
-        {[[208, -12], [178, 0]].map(([x, y], i) => <g key={x} transform={`translate(${x} ${y}) scale(0.82)`}>
+        <path d="M154 -60 L229 -53 L339 -53" stroke={wood(props.p)} strokeWidth={5} fill="none" />
+        {[202, 312].map((x, i) => <g key={x} transform={`translate(${x} 0) scale(0.82)`}>
           {kind === "wolf" || kind === "dog" ? <Canine kind={kind} p={props.p} t={props.t} /> :
             <Hoofed kind={kind} brown={i === 0} stride={Math.sin(props.t * 7 + i)} />}
-          <path d="M-62 -58 L33 -67 M24 -76 L37 -48" stroke="#72513e" strokeWidth={6} fill="none" />
+          <path d="M-48 -64 L33 -65 M24 -76 L37 -48" stroke={wood(props.p)} strokeWidth={6} fill="none" />
         </g>)}
         <chariot.Draw {...props} />
       </g>,

@@ -385,7 +385,8 @@ REALMS = [
 REALM_WORDS = [(place, re.compile(rf"\b(?:{words})\b", re.I)) for place, words in REALMS]
 HALLS = {"Norse": "norse-hall", "Greek": "palace", "Indian": "indian-palace"}
 LANDMARK_DEFAULT = {"Norse": "asgard", "Greek": "ancient-courtyard", "Indian": "hindu-temple"}
-TRAVEL = re.compile(r"\b(?:towards?|en route to|flies? to|rides? home|rode home|"
+TRAVEL = re.compile(r"\b(?:towards?|en route to|(?:fly|flies|flew|flying|rides?|rode|riding|journeys?|journeyed|journeying|"
+                    r"sails?|sailed|sailing|travels?|travelled|traveled)\s+(?:straight |back |onward )?to|rides? home|rode home|"
                     r"(?:walks?|rides?|flies?|sails?|drives?) (?:along|across|through|away|out))\b", re.I)
 GODS_COUNCIL = re.compile(r"\b(?:gods?['’]?\s+(?:gather\w* (?:in )?|hold\w* (?:a )?|['’]?\s*)"
                           r"(?:hall|council)|council of (?:the )?gods)\b", re.I)
@@ -409,7 +410,7 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
     candidate = entry.get("setting") or hint.get("setting")
     foreign = set().union(*(owned for name, owned in TRADITION_PLACES.items() if name != tradition))
     prior = previous.get("setting")
-    travel = TRAVEL.search(line)
+    travel = travel_cue(line)
     named = next((place for place, words in REALM_WORDS if words.search(line) and place not in foreign), None)
     if tradition == "Norse" and re.search(r"\bfjords?\b|\bmidgard\b.*\bsea\b|\bsea\b.*\bmidgard\b", line, re.I):
         named = "fjord" if "fjord" in places else "fjord-shore"
@@ -424,8 +425,8 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
         place = prior if prior in places and prior not in foreign else None
         if hint.get("setting") == "sky" and not travel and tradition in LANDMARK_DEFAULT:
             place = LANDMARK_DEFAULT[tradition]
-    if travel and (place in INDOOR_PLACES or place in (None, "sky") and not FLIGHT.search(line)):
-        place = "mountains" if tradition == "Norse" else "forest"
+    if travel and (indoor_setting(place, entry) or place in (None, "sky") and not FLIGHT.search(line)):
+        place = travel_setting(travel, tradition, places)
     setting_missing = place not in places and not (place == "plain" and entry.get("recipe"))
     if setting_missing:
         place = LANDMARK_DEFAULT.get(tradition, "forest")
@@ -453,7 +454,7 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
         place = HALLS.get(tradition, "cave") if indoor else LANDMARK_DEFAULT.get(tradition, "forest")
         if place not in places:
             place = next((key for key in ("cave", "forest", "mountains") if key in places), "plain")
-    if place != candidate or foreign_recipe:
+    if place != candidate or foreign_recipe or travel and indoor_setting(place, entry):
         for key in ("room", "site", "recipe", "empty"):
             entry.pop(key, None)
     entry["setting"] = place
@@ -589,6 +590,30 @@ HEAVEN_GATE = re.compile(
     rf"|\b(?:arrives?|arrived)\s+(?:at|in)\s+(?:the\s+)?{GATES}\b"
     rf"|\b(?:reaches?|reached|enters?|entered|crosses?|crossed|passes?|passed)\s+(?:the\s+)?{GATES}\b"
     rf"|\b(?:walks?|walked|steps?|stepped|passes?|passed)\s+(?:[\w-]+\s+){{0,4}}through\s+(?:the\s+)?{GATES}\b", re.I)
+
+
+def travel_cue(line):
+    return next((cue for cue in TRAVEL.finditer(line) if not verbs.hypothetical(line, cue.start())), None)
+
+
+def travel_setting(cue, tradition, places):
+    terrain = ("sea", "fjord", "riverbank") if re.match(r"sail", cue[0], re.I) else (
+        ("mountains", "snowy-mountain-path", "forest") if tradition == "Norse" else ("forest", "mountains"))
+    return next((place for place in (*terrain, "plain") if place in places), "plain")
+
+
+def sequence_root(group):
+    return re.sub(r"(?:-s\d+(?:-split)*)+$", "", group or "")
+
+
+def event_continues(group, previous_group, line):
+    if not group or not previous_group or moves_place(line) or travel_cue(line):
+        return False
+    if group != previous_group and sequence_root(group) == sequence_root(previous_group):
+        return True
+    return bool(re.search(r"\b(?:explains?|replies|replied|answers?|answered|continues?)\b", line, re.I)
+                and not re.match(r"\s*(?:At|In|Inside|Outside|Back in)\b[^,]+,", line, re.I))
+
 
 
 def moves_place(narration):
@@ -840,6 +865,7 @@ def resolve_world(plan, rows, cast, tradition, places, rooms):
     """Repair both fresh and saved plans before continuity can carry a backdrop across a cut."""
     previous = {}
     previous_group = previous_location = None
+    locations = {}
     location_fields = ("setting", "room", "site", "recipe")
     for sid, line, _, hint, graphic in rows:
         if graphic:
@@ -849,13 +875,28 @@ def resolve_world(plan, rows, cast, tradition, places, rooms):
         entry = plan.setdefault(sid, {})
         group = (entry.get("sequence") or {}).get("id")
         location = tuple(entry.get(key) for key in location_fields)
-        if group and group == previous_group and location == previous_location:
+        root = sequence_root(group)
+        inherited = None
+        if not travel_cue(line) and not moves_place(line):
+            if group and root != group:
+                inherited = locations.get(root)
+            if inherited is None and group != previous_group and event_continues(group, previous_group, line):
+                inherited = previous
+            if group and group == previous_group and location == previous_location and inherited is None:
+                for key in location_fields:
+                    if key in previous:
+                        entry[key] = previous[key]
+                    else:
+                        entry.pop(key, None)
+        story_place(entry, line, hint, previous, tradition, places, rooms)
+        if inherited:
             for key in location_fields:
-                if key in previous:
-                    entry[key] = previous[key]
+                if key in inherited:
+                    entry[key] = inherited[key]
                 else:
                     entry.pop(key, None)
-        story_place(entry, line, hint, previous, tradition, places, rooms)
+        if root:
+            locations[root] = entry
         previous = entry
         previous_group, previous_location = group, location
     anchor_hook(plan, rows, cast)
@@ -1430,7 +1471,13 @@ FOOTING = ("cliff", "temple-cliff", "rock", "longship", "bridge", "boat")
 SKIES = {"sky", "space"}
 # Weather and landscape belong outdoors: a storm cloud in a bedchamber reads as a mistake, not a mood.
 OUTDOOR_PROPS = {"storm-cloud", "bridge", "cliff", "temple-cliff", "longship", "sea-serpent", "kraken"}
-INDOOR_PLACES = {"palace", "indian-palace", "norse-hall", "giant-hall", "home", "lab", "workshop", "classroom", "smoke-hole-lodge"}
+INDOOR_PLACES = {"palace", "indian-palace", "plum-royal-hall", "norse-hall", "giant-hall", "home", "lab",
+                 "workshop", "classroom", "smoke-hole-lodge", "mountain-forge"}
+
+
+def indoor_setting(place, setting):
+    return (place in INDOOR_PLACES or (setting.get("recipe") or {}).get("structure") in {"hall", "palace", "cave"}
+            or setting.get("room") in {"bedchamber", "throne", "feast-hall", "treasury", "kitchen", "shrine"})
 
 
 def indoors(scene, catalog):
@@ -2451,16 +2498,49 @@ def apply_rules(scenes, rows=None, cast=None):
     previous = last_staged = None
     cutaway_used = False
     processions = {s.get("sequence", {}).get("id") for s in scenes if editing.procession(s)}
-    anchors = {}
+    anchors, locations = {}, {}
+    original_group = route_group = None
     rows = rows or {}
+    places = manifest()["settings"]
+    tradition = myth_tradition("", cast or {}, " ".join(scene.get("narration", "") for scene in scenes),
+                               " ".join(scene.get("setting", {}).get("id", "") for scene in scenes))
     hours = ("dawn", "day", "dusk", "night")
     for scene in scenes:
         if scene.get("graphic") or scene.get("card") or scene.get("replay"):
-            previous = None
+            previous = original_group = route_group = None
             continue
         sequence = scene.get("sequence")
+        line = scene.get("narration", "")
+        travel = travel_cue(line)
+        setting = scene["setting"]
+        group = (sequence or {}).get("id")
+        root = sequence_root(group)
+        prior_group = (previous or {}).get("sequence", {}).get("id")
+        if group != original_group:
+            original_group, route_group = group, None
+        inherited = None
+        if travel and indoor_setting(setting["id"], setting):
+            setting = {"id": travel_setting(travel, tradition, places),
+                       **{key: setting[key] for key in ("time", "weather") if key in setting}}
+        elif not travel and not moves_place(line):
+            if group and group != root:
+                inherited = locations.get(root)
+            if inherited is None and previous and event_continues(group, prior_group, line):
+                inherited = previous["setting"]
+        if inherited:
+            setting = copy.deepcopy(inherited)
+        changed_place = setting != scene["setting"]
+        scene["setting"] = setting
         if sequence:
-            continued = previous and previous.get("sequence", {}).get("id") == sequence["id"]
+            if changed_place:
+                sequence.pop("anchor", None)
+            if travel and previous and prior_group == (route_group or group) and setting != previous["setting"]:
+                route_group = f"{group}-{scene['id']}"
+            if route_group:
+                sequence = scene["sequence"] = {**sequence, "id": route_group}
+                for key in ("anchor", "headline", "headline_at", "subline"):
+                    sequence.pop(key, None)
+            continued = previous and prior_group == sequence["id"]
             scene["transition_in"] = "continue" if continued else "dissolve"
             if continued:
                 scene["setting"] = copy.deepcopy(previous["setting"])
@@ -2486,6 +2566,8 @@ def apply_rules(scenes, rows=None, cast=None):
                         if actor["id"] in offstage and actor.get("holding")}
                 story.remove_objects(scene, offstage | held)
             cutaway_used = editing.sequence_shot(scene, allow_cutaway=not cutaway_used and sequence["id"] not in processions) or cutaway_used
+        if root:
+            locations[root] = scene["setting"]
         actors = {a["id"]: a for a in scene["actors"]}
         props = {p["id"]: p for p in scene["props"]}
         same_place = previous is not None and (previous["setting"]["id"], previous["setting"].get("room")) == (
