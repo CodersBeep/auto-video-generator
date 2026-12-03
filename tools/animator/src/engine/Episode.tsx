@@ -82,7 +82,7 @@ function Shot({episode, scene}: {episode: EpisodeSpec; scene: EpisodeSpec["scene
   const push = 1 + (scene.replay.push - 1) * ease("inOut", Math.min(1, frame / (scene.duration * fps)));
   return (
     <AbsoluteFill style={{transform: `scale(${push})`}}>
-      <Scene episode={episode} scene={source} offset={scene.replay.from} />
+      <Scene episode={episode} scene={source} offset={scene.replay.from} showTitles={false} />
     </AbsoluteFill>
   );
 }

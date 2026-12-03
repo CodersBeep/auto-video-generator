@@ -1182,6 +1182,8 @@
       "parts": [
         "top",
         "deck",
+        "driver",
+        "seat",
         "wake"
       ],
       "height": 60,
@@ -1198,7 +1200,8 @@
       "description": "wooden cart on two wheels; actors can stand on its deck",
       "parts": [
         "top",
-        "deck"
+        "deck",
+        "seat"
       ],
       "height": 110,
       "eras": [
@@ -1495,7 +1498,8 @@
       "description": "a two-wheeled war chariot with a pole for its horses; a hero or god stands in it",
       "parts": [
         "top",
-        "deck"
+        "deck",
+        "seat"
       ],
       "height": 130,
       "eras": [
@@ -1509,7 +1513,8 @@
       "description": "Horse-drawn war or traveling chariot with one harnessed horse. Place a standing driver or passenger on the chariot deck using the actor's on field.",
       "parts": [
         "top",
-        "deck"
+        "deck",
+        "seat"
       ],
       "height": 169,
       "eras": [

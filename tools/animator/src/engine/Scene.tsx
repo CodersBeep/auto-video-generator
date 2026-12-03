@@ -53,10 +53,18 @@ function materialMatrix({gold, stone}: {gold: number; stone: number}) {
 }
 
 /** Draws one scene at the current frame. Frame 0 is the start of the scene. */
-export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene: SceneSpec; offset?: number}) {
+export function Scene({episode, scene, offset = 0, showTitles = true}: {
+  episode: EpisodeSpec; scene: SceneSpec; offset?: number; showTitles?: boolean;
+}) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps + offset;
+  const titles = showTitles && scene.character_titles?.filter((title, index, entries) => {
+    const matches = (other: typeof title) => other.name.trim().toLowerCase() === title.name.trim().toLowerCase();
+    return title.start < scene.duration && !entries.slice(0, index).some(other => other.start < scene.duration && matches(other))
+      && !episode.scenes.slice(0, Math.max(0, episode.scenes.findIndex(item => item.id === scene.id)))
+        .some(item => !item.replay && !item.card && item.character_titles?.some(other => other.start < item.duration && matches(other)));
+  });
   const light = scene.setting.light;
   const haze = scene.setting.haze ?? 0;
   const night = scene.setting.time === "night" || scene.setting.time === "dusk";
@@ -185,7 +193,7 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
         </>}
       </svg>
       {episode.finish && !scene.graphic && <Finish time={scene.setting.time} />}
-      {scene.character_titles && <CharacterTitles titles={scene.character_titles} duration={scene.duration} t={t} />}
+      {!!titles && titles.length > 0 && <CharacterTitles titles={titles} duration={scene.duration} t={t} />}
       {flash && <AbsoluteFill style={{backgroundColor: flash.colour, opacity: flash.opacity}} />}
     </AbsoluteFill>
   );

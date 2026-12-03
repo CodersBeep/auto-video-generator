@@ -233,6 +233,35 @@ test("a celestial chariot eases down and back up with both rider anchors locked 
   assert.notEqual(base(2), base(3));
 });
 
+test("a celestial chariot keeps its standing rider at the front of the deck while moving sideways", () => {
+  const s = scene({
+    props: [{id: "car", kind: "celestial-chariot", facing: "left", scale: 0.8, at: {x: 0.4, y: 0.4}}],
+    actors: [{id: "driver", on: "car", at: "left", pose: "fly", scale: 0.45},
+      {id: "guest", on: "car", at: "left", pose: "sit", scale: 0.45}],
+    timeline: [
+      {t: 0.5, do: "pose", who: "driver", pose: "fly"},
+      {t: 1, do: "move", who: "car", to: {x: 0.85, y: 0.3}, duration: 2},
+    ],
+  });
+  for (const time of [0, 0.5, 1, 1.4, 2.5, 3.5]) {
+    const {actors: [driver, guest], props} = evaluate(s, 620, time);
+    const car = props.get("car")!;
+    const deck = propPoint(car, "deck");
+    assert.equal(driver.mode, "stand");
+    assert.ok(Math.hypot(driver.x - deck.x, driver.y - deck.y) < 1e-8);
+    assert.ok(driver.x < car.x && guest.x > car.x, "the front and back mirror with the vehicle");
+  }
+});
+
+test("calm flight uses the upright pose while a narrated dive selects fast flight", () => {
+  for (const [narration, flight] of [["The goddess hovers over the hills.", "hover"], ["The goddess dives.", "fast"]]) {
+    const s = scene({narration, actors: [{id: "goddess", at: "center", pose: "fly"}]});
+    const [actor] = evaluate(s, 620, 1).actors;
+    assert.equal(actor.mode, "fly");
+    assert.equal(actor.flight, flight);
+  }
+});
+
 test("an upright god descends without switching to a walking or winged rig", () => {
   const s = scene({
     actors: [{id: "god", at: {x: 0.5, y: 0.32}}],

@@ -1,6 +1,6 @@
 import React from "react";
 import {EMOTIONS, type LookSpec} from "../spec/schema";
-import type {ActorState} from "../engine/timeline";
+import {hoverBody, type ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
 import {type Body, type Joints, type Point, blend, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
@@ -147,7 +147,7 @@ export function Person({look: given, state, p: palette, t}: {look: LookSpec; sta
   }
   const shake = state.shake * 9;
   const dx = shake * Math.sin(t * 61), dy = shake * Math.sin(t * 47 + 1);
-  if (state.mode === "fly") {
+  if (state.mode === "fly" && state.flight === "fast") {
     const size = FLYER_SCALE * state.scale * (look.rig === "child" ? 0.75 : 1);
     return (
       <g transform={`translate(${state.x + dx} ${state.y + dy}) rotate(${state.tilt}) scale(${state.facing * size} ${size})`}>
@@ -156,6 +156,8 @@ export function Person({look: given, state, p: palette, t}: {look: LookSpec; sta
       </g>
     );
   }
+  const hovering = state.mode === "fly";
+  state = hoverBody(state);
   const lie = state.pose.lie;
   // Squash and stretch about the feet: a landing flattens and widens the body, a launch stretches it.
   const sq = Math.max(-0.5, Math.min(0.6, state.squash));
@@ -164,7 +166,7 @@ export function Person({look: given, state, p: palette, t}: {look: LookSpec; sta
   return (
     <g transform={`translate(${state.x + dx} ${state.y + dy}) rotate(${state.tilt}) scale(${state.facing * state.scale * sx} ${state.scale * sy})`}>
       {state.blur > 0.05 && <SpeedLines state={state} p={p} height={height} fly={false} />}
-      <ellipse cx={0} cy={2} rx={46 + 60 * lie} ry={8} fill={p.shadow} opacity={0.25} />
+      {!hovering && <ellipse cx={0} cy={2} rx={46 + 60 * lie} ry={8} fill={p.shadow} opacity={0.25} />}
       <g transform={`translate(${-40 * lie} ${-state.body.hips * lie}) rotate(${-90 * lie})`}>
         <Standing look={look} state={state} p={p} t={t} />
       </g>

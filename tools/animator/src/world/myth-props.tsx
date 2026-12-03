@@ -36,7 +36,7 @@ const chariot = prop(130, "a two-wheeled war chariot with a pole for its horses;
     </g>
   </g>;
 }, {eras: OLD, carriesRiders: true, coversRiders: true,
-  parts: {top: {x: -20, y: -50}, deck: {x: -20, y: -50}}});
+  parts: {top: {x: 10, y: -50}, deck: {x: 10, y: -50}, seat: {x: -43, y: -84}}});
 
 function ChariotHorse({p}: {p: Palette}) {
   const coat = mix(p.stone, p.cloth.white, 0.56);

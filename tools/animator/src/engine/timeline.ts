@@ -20,6 +20,8 @@ const PACE_LIMIT = 1.15;
 const CLIMB_SPEED = 90;
 const REACH_GAP = 72; // how far from an object a walking actor stops
 const PERSONAL_GAP = 120; // and from another person
+const CREATURE_RIGS = new Set(["raven", "wyvern", "dog", "wolf", "cyclops", "stone-golem", "giant-spider", "griffin"]);
+const FAST_FLIGHT = /\b(?:swoop\w*|div(?:e\w*|ing)|dove|soar\w*\s+(?:very\s+)?(?:fast|swiftly|rapidly|at (?:full |great )?speed))\b/i;
 
 export type ActorState = {
   id: string;
@@ -27,6 +29,7 @@ export type ActorState = {
   x: number;
   y: number;
   mode: "stand" | "fly";
+  flight: "hover" | "fast";
   body: Body;
   pose: Pose;
   scale: number;
@@ -188,10 +191,18 @@ export function actorCentre(actor: ActorState): Point {
 
 /** Middle of the face, for close shots. */
 export function faceOf(actor: ActorState): Point {
-  if (actor.mode === "fly") return {x: actor.x, y: actor.y};
+  if (actor.mode === "fly" && actor.flight === "fast") return {x: actor.x, y: actor.y};
+  actor = hoverBody(actor);
   const j = joints(actor.body, actor.pose);
   return {x: actor.x + j.head.x * actor.facing * actor.scale * (1 - actor.pose.lie),
     y: actor.y + j.head.y * actor.scale * (1 - actor.pose.lie) - 24 * actor.scale * actor.pose.lie};
+}
+
+/** The upright rig is drawn from the feet, while flight paths are authored around the torso. */
+export function hoverBody(actor: ActorState): ActorState {
+  if (actor.mode !== "fly" || actor.flight !== "hover") return actor;
+  const {hip, shoulder} = joints(actor.body, actor.pose);
+  return {...actor, y: actor.y - (hip.y + shoulder.y) / 2 * actor.scale};
 }
 
 const toLocal = (actor: ActorState, pt: Point): Point => ({
@@ -206,11 +217,30 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const props = placeProps(scene, ground);
 
   const groupScale = ensembleScale(scene);
+  const fastFlyers = new Set<string>();
+  for (const clause of scene.narration.split(/[.!?;,]/)) {
+    const cue = FAST_FLIGHT.exec(clause);
+    if (!cue) continue;
+    const before = ` ${clause.slice(0, cue.index).toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+    let nearest = -1;
+    let subject: string | undefined;
+    for (const actor of scene.actors) {
+      const index = before.lastIndexOf(` ${actor.id.replaceAll("-", " ")} `);
+      if (index <= nearest) continue;
+      nearest = index;
+      subject = actor.id;
+    }
+    const flyers = scene.actors.filter(actor => actor.pose === "fly" && !actor.on);
+    if (!subject && flyers.length === 1) subject = flyers[0].id;
+    if (subject) fastFlyers.add(subject);
+  }
   const actors: ActorState[] = scene.actors.map((a) => {
     const look = cast[a.id];
     const body = BODIES[look?.rig ?? "man"];
     const scale = a.scale * (a.on || a.pose === "fly" ? 1 : groupScale);
-    const mode = a.pose === "fly" ? "fly" : "stand";
+    const mount = a.on ? props.get(a.on) : undefined;
+    const mode = a.pose === "fly" && (!mount || !propShape(mount.spec.kind).carriesRiders) ? "fly" : "stand";
+    const flight = CREATURE_RIGS.has(look?.rig) || fastFlyers.has(a.id) ? "fast" : "hover";
     const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, scale);
     const pose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
     let {x, y} = placePoint(a.at, ground);
@@ -219,18 +249,21 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (a.on) {
       const prop = props.get(a.on)!;
       const shape = propShape(prop.spec.kind);
-      const top = shape.parts.top;
-      if (top && (shape.coversRiders || (typeof a.at === "string" && a.at === prop.spec.at))) x = propPoint(prop, "top").x;
-      y = top ? propPoint(prop, "top").y : topOf(prop);
+      const top = shape.parts.driver ? "driver" : shape.parts.top ? "top" : undefined;
+      if (top && (shape.parts.driver || shape.coversRiders || (typeof a.at === "string" && a.at === prop.spec.at))) {
+        x = propPoint(prop, top).x;
+      }
+      y = top ? propPoint(prop, top).y : topOf(prop);
       if (a.pose === "sit") {
         // Seated on a prop: the hips rest on its top, the feet hang toward the floor.
-        const seat = shape.parts.seat ? propPoint(prop, "seat") : {x: prop.x, y: topOf(prop)};
+        const seat = shape.parts.seat ? propPoint(prop, "seat") : shape.carriesRiders && top
+          ? propPoint(prop, top) : {x: prop.x, y: topOf(prop)};
         x = seat.x;
         y = seat.y - joints(body, POSES.sit).hip.y * scale;
       }
     }
     return {
-      id: a.id, x, y, mode, body, pose, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
+      id: a.id, x, y, mode, flight, body, pose, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
       eyesClosed: 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: twoHands, seat: a.on ?? null,
       wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: a.hidden ? 0 : 1, turn: 0,
@@ -486,7 +519,10 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         break;
       }
       case "pose":
-        if (action.pose === "fly") actor.mode = "fly";
+        if (action.pose === "fly") {
+          const mount = actor.seat && props.get(actor.seat);
+          if (!mount || !propShape(mount.spec.kind).carriesRiders) actor.mode = "fly";
+        }
         else {
           actor.mode = "stand";
           toPose(POSES[action.pose === "stand" ? "idle" : action.pose], p);
@@ -1013,7 +1049,13 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (prop.spec.kind !== "celestial-chariot") continue;
     const bob = 5 * Math.sin(t * 2.2);
     prop.base += bob;
-    for (const rider of actors) if (rider.seat === prop.spec.id) rider.y += bob;
+    for (const rider of actors) {
+      if (rider.seat !== prop.spec.id) continue;
+      const position = rockRider({...rider, y: rider.y + bob}, prop, prop.tilt);
+      rider.x = position.x;
+      rider.y = position.y;
+      rider.tilt += prop.tilt;
+    }
   }
   for (const {actor, partner, amount} of clasps) claspHands(actor, partner, amount);
   for (const actor of actors) {
@@ -1075,7 +1117,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       const walking = actor.gaitKind === "walk" && actor.gaitAmount > 0;
       actor.blur = walking ? 0 : clamp((speed - 220) / 320, 0, 1);
       actor.blurDir = Math.abs(actor.vx) > 20 ? Math.sign(actor.vx) : 0;
-      if (actor.mode === "fly" && Math.abs(actor.vx) > 30) {
+      if (actor.mode === "fly" && actor.flight === "fast" && Math.abs(actor.vx) > 30) {
         actor.tilt += actor.facing * clamp((Math.atan2(actor.vy, Math.abs(actor.vx)) * 180) / Math.PI * 0.5, -24, 24);
       }
     }
