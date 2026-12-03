@@ -185,5 +185,25 @@ class DirectorTests(unittest.TestCase):
         self.assertEqual("THE PACT", expanded["sign"])
 
 
+class StorySignTests(unittest.TestCase):
+    def test_only_written_words_appear_in_story_scenes(self):
+        for line in ("Indra says only the king may enter.", "The king approaches Heaven's Gate.",
+                     "The oracle speaks a prophecy.", "The sky thunders a warning."):
+            with self.subTest(line=line):
+                s = scene()
+                s["props"] = [{"id": "old-banner", "kind": "banner", "text": "ONLY THE KING"}]
+                s["camera"].append({"t": 5, "shot": "insert", "on": "old-banner"})
+                self.assertIsNone(signs.add(s, "only the king", line, CATALOG, story=True))
+                self.assertEqual([], s["props"])
+                self.assertFalse(any(k.get("on") == "old-banner" for k in s["camera"]))
+
+    def test_written_words_use_a_physical_carrier(self):
+        for line, expected in (("Hermes unfolds a letter that reads Three Wishes.", "scroll-sign"),
+                               ("The inscription reads Do Not Enter.", "inscription")):
+            with self.subTest(line=line):
+                s = scene()
+                self.assertEqual(signs.SIGN_ID, signs.add(s, "do not enter", line, CATALOG, story=True))
+                self.assertEqual(expected, sign_of(s)["kind"])
+
 if __name__ == "__main__":
     unittest.main()

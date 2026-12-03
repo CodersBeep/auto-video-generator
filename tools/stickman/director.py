@@ -33,6 +33,7 @@ import packs
 import patterns
 import requirements
 import signs
+import story
 import verbs
 from ai_episode import OutputLimitError, complete, director_settings
 import remotion_render
@@ -173,7 +174,9 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
     system = (
         "You cast an animated explainer video. Read the topic and narration and return JSON with \"era\" (one of "
         f"{', '.join(ERAS)}: when the story or subject happens) and \"cast\": an object of 1-5 characters keyed by a "
-        "short lowercase id (a name such as pandora, or a role such as farmer). Each character has: "
+        "short lowercase id (a name such as pandora, or a role such as farmer). For a named figure include "
+        "name (their canonical display name) and role (a specific 2–5 word description). Omit both for unnamed figures. "
+        "Each character has: "
         f"rig ({', '.join(rig['rigs'])}), outfit ({', '.join(rig['outfits'])}), colour and accent (palette colours "
         "such as clay, jade, deep, honey, white, red, blue, green, purple, gold, saffron, olive, teal, grey), hair "
         f"({', '.join(rig['hair'])}), hair_colour (black, brown, blonde, ginger, grey or night), headwear "
@@ -202,6 +205,9 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 6:
             beast = gods.creature(name, look, rig["rigs"])
             cast[name] = beast if beast and "creature" in beast else clean_look(beast or look, rig)
+            for field, limit in (("name", 48), ("role", 60)):
+                if isinstance(look.get(field), str) and look[field].strip():
+                    cast[name][field] = " ".join(look[field].split())[:limit]
     # Wings change how a character moves (winged characters fly), so they need a reason in the script itself.
     # When a winged thing carries them (Perseus's sandals, Pegasus), flight alone is no reason to grow wings.
     full = " ".join([topic or "", title or "", *lines])
@@ -476,16 +482,20 @@ def plan_world(settings, topic, rows, cast, era, catalog):
               if era in spec["eras"] and name != "plain"}
     rooms = {name: spec["description"] for name, spec in catalog.get("rooms", {}).items()}
     recipes = catalog.get("recipe_options", {})
+    sign_rule = (
+        "- sign (optional): up to four words the narration explicitly presents as written, such as words "
+        "on a letter, tablet or carved inscription. Never turn dialogue, rules or place names into labels.\n"
+        if any(hint.get("story") for _, _, _, hint, _ in rows) else
+        "- sign (optional): 1-4 UPPERCASE words for a key fact, rule, number, name or place. "
+        "Only when those words clarify the line, about one line in three or four.\n"
+    )
     system = (
         "You plan the pictures of an animated story video. For each narration line, choose where it happens and "
         "describe the one picture a viewer should see while it is spoken, then pick the pattern that stages it. "
         "Return JSON {\"lines\": [{\"id\", \"place\", \"time\", \"picture\", \"pattern\", \"who\", \"object\", "
         "\"mood\", \"verb\", \"sign\", \"looks\", \"holds\"}]} with every line, in order; include looks and holds only on lines "
         "where they change.\n"
-        "- sign (optional): 1-4 UPPERCASE words written in the picture, on a banner, tablet, scroll or glowing "
-        "inscription, the way a YouTube explainer shows the key fact on a sign: a rule or warning (\"NEVER OPEN IT\"), "
-        "a number (\"3 WISHES\", \"100 YEARS\"), a name or a place. Only when those words make the line clearer, on "
-        "about one line in three or four; never a sentence, never the narration repeated.\n"
+        + sign_rule +
         "- place: one of the settings below, the best fit for where the story is. The place stays continuous, but "
         "the picture must keep changing: never more than " + str(MAX_RUN) + " lines in a row in the same place, room "
         "and site. When the story stays somewhere, move through its parts: the rooms of a building, or for an open "
@@ -677,11 +687,21 @@ def kit_rules(text, plan=False):
                    if (name in PLAN_KITS) == plan and re.search(trigger, text, re.I))
 
 
-def stage_prompt(catalog, era, cast, text=None):
+def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
     places = {name: spec["description"] for name, spec in catalog["settings"].items()
               if era in spec["eras"] and name != "plain"}
     props = {name: spec["description"] + (f" (parts: {', '.join(spec['parts'])})" if spec["parts"] else "")
              for name, spec in catalog["props"].items() if era in spec["eras"] and name != "icon" and name not in signs.KINDS}
+    sign_rule = (
+        "- Optional \"sign\": up to four words the line presents as written on a letter, tablet or inscription. "
+        "The director places them. Keep \"retired_forms\" from the line hint out of the scene.\n"
+        if story_format else
+        "- Optional \"sign\": 1-4 UPPERCASE words written in the picture on a banner, tablet, scroll or glowing "
+        "inscription, as a YouTube explainer puts a caption on a sign (\"NEVER OPEN IT\", \"3 WISHES\", \"DO NOT LOOK "
+        "BACK\", \"HUNGRY\", \"100 YEARS\"). Add it only when a short phrase is the line's key fact: a rule, a warning, a "
+        "number, a name or a place. About one scene in three at most, usually fewer; most lines get none. Never a "
+        "sentence, never the whole narration; code draws and places it, so do not add a prop for it.\n"
+    )
     return (
         "You direct a 2D animated video. For each narration line, write the scene a viewer sees while the line is "
         "spoken. Return JSON {\"scenes\": [...]} with one scene per line, in order, using the given ids.\n"
@@ -699,11 +719,7 @@ def stage_prompt(catalog, era, cast, text=None):
         "- Show abstract things (troubles, ideas, magic, hope) with effects such as smoke, sparks, glow or sparkle, or a "
         "large icon (scale 1.5 or more) with \"float\": true so it hangs in the air as a symbol, never with tiny "
         "props. An icon for a real thing (a camel, a car) stands on the ground: leave float out.\n"
-        "- Optional \"sign\": 1-4 UPPERCASE words written in the picture on a banner, tablet, scroll or glowing "
-        "inscription, as a YouTube explainer puts a caption on a sign (\"NEVER OPEN IT\", \"3 WISHES\", \"DO NOT LOOK "
-        "BACK\", \"HUNGRY\", \"100 YEARS\"). Add it only when a short phrase is the line's key fact: a rule, a warning, a "
-        "number, a name or a place. About one scene in three at most, usually fewer; most lines get none. Never a "
-        "sentence, never the whole narration; code draws and places it, so do not add a prop for it.\n"
+        + sign_rule +
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
         "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
@@ -1073,11 +1089,17 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             # Render time shifts the choreography so this moment lands on the word as it is spoken.
             scene["key"] = {"t": round(min(max(0.0, float(key["t"])), duration - 0.3), 2), "word": word,
                             "pattern": key.get("pattern")}
+    retired = hint.get("retired_forms", ())
+    story.remove_forms(scene, retired, cast)
     if hint.get("required"):
+        if hint.get("story"):
+            signs.add(scene, raw.get("sign") or hint.get("sign"), narration, catalog, story=True)
         return scene
-    verbs.cast_line(scene, narration, cast)  # everyone the line names is on screen; tidy then spaces them
+    active_cast = {cid: look for cid, look in cast.items() if cid not in retired} if retired else cast
+    verbs.cast_line(scene, narration, active_cast)  # everyone the line names is on screen; tidy then spaces them
     extras.add(scene, narration, cast, catalog)  # and the group, swarm, soul or prop it names
-    signs.add(scene, raw.get("sign") or hint.get("sign"), narration, catalog)  # the words the line's key fact is, on a banner or tablet
+    story.remove_forms(scene, retired, cast)  # extras can also put creature forms on the stage
+    signs.add(scene, raw.get("sign") or hint.get("sign"), narration, catalog, story=hint.get("story", False))
     scene = tidy(scene, cast, catalog)
     requirements.install_landmarks(scene, hint)
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
@@ -1388,6 +1410,10 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     saved = saved or {}
     lines = [text for _, text in beats]
     rows = plan_lines(beats, pack)
+    is_story = getattr(pack, "format", None) == "story"
+    if is_story:
+        rows = [(sid, line, duration, {**hint, "story": True}, graphic)
+                for sid, line, duration, hint, graphic in rows]
     if saved.get("cast"):
         era, cast = saved["era"], saved["cast"]
     else:
@@ -1405,13 +1431,21 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                 for sid, text, duration, hint, graphic in rows]
     else:
         world = {}
-    system = stage_prompt(catalog, era, cast, " ".join([topic or "", *(r[1] for r in rows), json.dumps(world)]))
+    retired = story.form_exclusions(rows, cast)
+    rows = [(sid, text, duration, {**hint, **({"retired_forms": sorted(retired[sid])} if retired.get(sid) else {})}, graphic)
+            for sid, text, duration, hint, graphic in rows]
+    system = stage_prompt(catalog, era, cast, " ".join([topic or "", *(r[1] for r in rows), json.dumps(world)]),
+                          story_format=is_story)
     scenes = list(saved.get("scenes", []))
     by_id = {row[0]: row for row in rows}
     for i, scene in enumerate(scenes):
         row = by_id.get(scene.get("id"))
         if row and (required := requirements.choreograph(row[3], row[2])):
             scenes[i] = normalise(required, *row[:4], cast, era, catalog)
+        elif row and not scene.get("graphic"):
+            story.remove_forms(scene, retired.get(row[0], ()), cast)
+            if is_story and not signs.story_carrier(row[1], scene, catalog):
+                signs.drop_story_signs(scene)
 
     def persist():
         if checkpoint:
@@ -1562,6 +1596,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     if log:
         apply_rules(episode["scenes"])
         repair(episode, restage_scenes, catalog)
+    if is_story:
+        story.add_titles(episode["scenes"], cast)
     return episode
 
 

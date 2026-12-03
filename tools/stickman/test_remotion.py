@@ -59,13 +59,14 @@ class RemotionEngineTests(unittest.TestCase):
         self.assertEqual(0, scene["camera"][0]["t"])
         self.assertEqual([0, 0.65], [k["t"] for k in scene["camera"]], "keys pushed before the start become the opening framing")
 
-        late = {"duration": 4.0, "key": {"t": 1.0, "word": "falls", "pattern": "fall"},
+        late = {"duration": 4.0, "character_titles": [{"name": "THOR", "start": 1.0}], "key": {"t": 1.0, "word": "falls", "pattern": "fall"},
                 "timeline": [{"t": 1.0, "do": "fall-down", "who": "a"},
                              {"t": 3.5, "do": "pose", "who": "a", "pose": "lie"}],
                 "camera": [{"t": 0, "shot": "medium"}, {"t": 3.8, "shot": "close"}]}
         remotion_render.retime(late, [[3.6, 3.9, "falls."]])
         self.assertEqual(3.75, late["timeline"][0]["t"])
         self.assertEqual(6.25, late["timeline"][-1]["t"])
+        self.assertEqual(3.75, late["character_titles"][0]["start"])
         self.assertEqual(6.55, late["camera"][-1]["t"])
         remotion_render.fit_duration(late, 3.9)
         self.assertGreater(late["duration"], 6.25 + 0.45)

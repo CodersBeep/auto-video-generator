@@ -178,6 +178,9 @@ def retime(scene, words):
             if action is lead:
                 action["duration"] = round(max(0.7, spoken / patterns.STRIKE_IMPACT), 2)
             action["t"] = 0.0
+    for title in scene.get("character_titles", []):
+        if title["start"] > 0:
+            title["start"] = round(max(0.0, title["start"] + delta), 2)
     camera = scene.get("camera", [])
     for camera_key in camera[1:]:
         camera_key["t"] = round(max(0.0, camera_key["t"] + delta), 2)

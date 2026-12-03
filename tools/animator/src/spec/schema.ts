@@ -229,6 +229,11 @@ export const Caption = z.object({
 export const Scene = z.object({
   id,
   narration: z.string().default(""),
+  character_titles: z.array(z.object({
+    name: z.string().min(1).max(48),
+    role: z.string().min(1).max(60).optional(),
+    start: seconds,
+  })).optional(),
   duration: z.number().min(0.5).max(120),
   /** Where the scene happens; graphic scenes can leave it out and get plain paper. */
   setting: z.object({

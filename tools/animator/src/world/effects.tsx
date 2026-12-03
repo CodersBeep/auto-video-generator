@@ -4,7 +4,7 @@ import type {EffectState} from "../engine/timeline";
 import {Feather} from "../rigs/Wings";
 import {type Palette} from "./palette";
 
-type Particle = {ground?: number; i: number; age: number; life: number; x: number; y: number; seed: string; r: (k: string) => number};
+type Particle = {personal?: boolean; ground?: number; i: number; age: number; life: number; x: number; y: number; seed: string; r: (k: string) => number};
 type Kind = {
   /** Seconds each particle lives. */
   life: number;
@@ -21,11 +21,12 @@ const KINDS: Record<string, Kind> = {
     return <circle key={i} cx={x + side * 40 + side * 220 * life + sway} cy={y - 10 - 330 * life * (0.6 + 0.6 * r("v"))}
       r={12 + 46 * life * (0.6 + r("r"))} fill={colour ?? "#2e2536"} opacity={0.55 * fade(life, 0.16)} />;
   }},
-  sparkle: {life: 1.4, draw: ({i, life, x, y, r}, p, colour) => {
+  sparkle: {life: 1.4, draw: ({i, life, x, y, r, personal}, p, colour) => {
     // Four-point stars that twinkle in place around the source: born apart, swelling then fading, so a cluster
     // reads as glitter rather than as flames streaming up from one point.
-    const px = x + (r("x") - 0.5) * (90 + 70 * life), py = y - 30 - 110 * r("v") - 20 * life;
-    const s = 9 * Math.sin(Math.PI * life);
+    const px = x + (r("x") - 0.5) * (personal ? 84 : 90 + 70 * life);
+    const py = y - (personal ? 5 + 28 * r("v") : 30 + 110 * r("v") + 20 * life);
+    const s = (personal ? 5 : 9) * Math.sin(Math.PI * life);
     return <path key={i} fill={colour ?? p.bone} opacity={Math.sin(Math.PI * life)}
       d={`M${px} ${py - s * 1.6} L${px + s * 0.3} ${py - s * 0.3} L${px + s * 1.6} ${py} L${px + s * 0.3} ${py + s * 0.3} `
         + `L${px} ${py + s * 1.6} L${px - s * 0.3} ${py + s * 0.3} L${px - s * 1.6} ${py} L${px - s * 0.3} ${py - s * 0.3} Z`} />;
@@ -124,7 +125,7 @@ function Continuous({effect, t, p}: {effect: EffectState; t: number; p: Palette}
   if (effect.kind === "glow") {
     // Big enough to spill past the thing it shines from, with a near-white core, so "a light remains" reads at
     // a glance even at dusk; it breathes slowly rather than flickering.
-    const radius = 60 + effect.amount * 2.5;
+    const radius = effect.personal ? 40 : 60 + effect.amount * 2.5;
     const id = `glow-${effect.start}-${Math.round(x)}`;
     return (
       <g opacity={envelope * (0.8 + 0.2 * Math.sin(age * 2.4))}>
@@ -215,7 +216,7 @@ export function Effect({effect, t, p}: {effect: EffectState; t: number; p: Palet
         if (life < 0 || life > 1) return null;
         const seed = `${effect.kind}-${effect.start}-${i}`;
         const origin = effect.originAt(effect.start + born);
-        return kind.draw({i, ground: effect.ground, age: particleAge, life, x: origin.x, y: origin.y, seed,
+        return kind.draw({i, ground: effect.ground, personal: effect.personal, age: particleAge, life, x: origin.x, y: origin.y, seed,
           r: (k) => random(`${seed}-${k}`)}, p, effect.colour);
       })}
     </g>

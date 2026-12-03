@@ -69,6 +69,7 @@ export type ActorState = {
 };
 
 export type EffectState = {
+  personal?: boolean;
   kind: string;
   start: number;
   duration: number;
@@ -263,13 +264,17 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   }
   const effects: EffectState[] = [];
   /** `atFeet` puts the emitter where a thing meets the ground (dust) rather than at its middle. */
-  const emitterAt = (ref: DestinationSpec, atFeet = false) => (time: number): Point => {
+  const emitterAt = (ref: DestinationSpec, atFeet = false, headClearance = 0) => (time: number): Point => {
     if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref)) {
       const then = earlier(time);
       const [name, part] = ref.split(".");
       const prop = then.props.get(name);
       if (prop) return atFeet && !part ? {x: prop.x, y: prop.base} : propPoint(prop, part);
       const actor = then.actors.find((a) => a.id === name)!;
+      if (headClearance) {
+        const face = faceOf(actor);
+        return {x: face.x, y: face.y - actor.body.headRy * actor.scale - headClearance};
+      }
       return atFeet && actor.mode === "stand" ? {x: actor.x, y: actor.y} : actorCentre(actor);
     }
     return placePoint(ref as never, ground);
@@ -327,8 +332,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       }
       case "effect":
         if (withEffects) {
+          const sourceId = typeof action.from === "string" ? action.from.split(".")[0] : undefined;
+          const personal = (action.kind === "sparkle" || action.kind === "glow")
+            && actors.some((actor) => actor.id === sourceId);
           effects.push({kind: action.kind, start: action.t, duration: action.duration ?? EFFECT_DURATION[action.kind],
-            amount: action.amount, colour: action.colour, originAt: emitterAt(action.from, action.kind === "dust")});
+            amount: personal ? Math.min(8, action.amount) : action.amount, colour: action.colour,
+            personal, originAt: emitterAt(action.from, action.kind === "dust", personal ? (action.kind === "glow" ? 48 : 20) : 0)});
         }
         continue;
       case "flash":

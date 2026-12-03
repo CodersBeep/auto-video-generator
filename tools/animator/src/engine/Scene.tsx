@@ -14,6 +14,7 @@ import {setting} from "../world/settings";
 import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
 import {cameraAt, layerTransform} from "./camera";
+import {CharacterTitles} from "./CharacterTitles";
 import {Finish} from "./Finish";
 import {STAGE, type PlacedProp} from "./layout";
 import {evaluate, flashAt} from "./timeline";
@@ -155,6 +156,8 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
           })}
           {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0)
             .map((actor) => <ActorHalo key={actor.id} actor={actor} t={t} />)}
+          {state.effects.filter((e) => e.personal)
+            .map((effect, i) => <Effect key={`personal-${i}`} effect={effect} t={t} p={p} />)}
           {things.filter((thing) => !hidden.has(thing.key))
             .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
           {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind))
@@ -169,12 +172,13 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
             fill={SHADE[scene.setting.time].colour} style={{mixBlendMode: "multiply"}} />
         )}
         <g transform={layerTransform(cam, 1)}>
-          {state.effects.filter((e) => LIGHT_EFFECTS.has(e.kind))
+          {state.effects.filter((e) => LIGHT_EFFECTS.has(e.kind) && !e.personal)
             .map((effect, i) => <Effect key={`l${i}`} effect={effect} t={t} p={p} />)}
         </g>
         </>}
       </svg>
       {episode.finish && !scene.graphic && <Finish time={scene.setting.time} />}
+      {scene.character_titles && <CharacterTitles titles={scene.character_titles} duration={scene.duration} t={t} />}
       {flash && <AbsoluteFill style={{backgroundColor: flash.colour, opacity: flash.opacity}} />}
     </AbsoluteFill>
   );

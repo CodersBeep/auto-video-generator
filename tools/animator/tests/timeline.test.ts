@@ -1,7 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Scene} from "../src/spec/schema";
-import {evaluate} from "../src/engine/timeline";
+import {evaluate, faceOf} from "../src/engine/timeline";
+import {titleOpacity} from "../src/engine/CharacterTitles";
 import {handWorld, POSES} from "../src/rigs/body";
 import {propPoint} from "../src/engine/layout";
 import {pathPoint} from "../src/engine/paths";
@@ -206,4 +207,37 @@ test("clasp reaches with both actors, holds both hands at one world point, then 
     assert.ok(hands(t)[0].x > a.x && hands(t)[0].x < b.x);
   }
   assert.ok(gap(hands(3)) > 100);
+});
+
+test("personal light starts above the face with a sparse emission and prop light keeps its count", () => {
+  const s = scene({
+    actors: [{id: "athena", scale: 1.5, at: "center"}],
+    props: [{id: "lamp", kind: "torch", at: "right"}],
+    timeline: [
+      {t: 0, do: "effect", from: "athena.face", kind: "sparkle", amount: 40},
+      {t: 0, do: "effect", from: "athena", kind: "glow", amount: 30},
+      {t: 0, do: "effect", from: "lamp", kind: "glow", amount: 20},
+    ],
+  });
+  const state = evaluate(s, 620, 0.5);
+  const face = faceOf(state.actors[0]);
+  for (const effect of state.effects.slice(0, 2)) {
+    assert.equal(effect.personal, true);
+    assert.equal(effect.amount, 8);
+    assert.ok(effect.originAt(0.5).y < face.y - state.actors[0].body.headRy * 1.5);
+  }
+  assert.equal(state.effects[2].personal, false);
+  assert.equal(state.effects[2].amount, 20);
+});
+
+test("optional character titles fade in and out within 2.5 seconds or the scene end", () => {
+  assert.equal(scene({}).character_titles, undefined);
+  const s = scene({character_titles: [{name: "ATHENA", role: "goddess of wisdom", start: 1}]});
+  assert.equal(s.character_titles?.[0].role, "goddess of wisdom");
+  assert.equal(titleOpacity(1, 1, 6), 0);
+  assert.equal(titleOpacity(1.5, 1, 6), 1);
+  assert.ok(titleOpacity(3.4, 1, 6) < 1);
+  assert.equal(titleOpacity(3.5, 1, 6), 0);
+  assert.ok(titleOpacity(1.8, 1, 2) < 1);
+  assert.equal(titleOpacity(2, 1, 2), 0);
 });

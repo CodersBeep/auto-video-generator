@@ -51,6 +51,35 @@ EVENT = re.compile(r"\b(feast|festival|wedding|tournament|contest|battle|war|arm
                    r"celebrat\w+|king|queen|court)\b", re.I)
 
 
+# A physical carrier or an explicit act of reading/writing is required in stories.
+STORY_WRITING = (
+    (re.compile(r"\b(?:letters?|scrolls?|manuscripts?|parchment|writes?|wrote|written)\b", re.I),
+     ("scroll-sign", "wooden-sign")),
+    (re.compile(r"\b(?:inscriptions?|runes?|engravings?|carv(?:es?|ed|ing) (?:a |the )?prophecy|engraved words|"
+                r"carved words|carved decree|inscribed)\b", re.I), ("inscription", "stone-tablet")),
+    (re.compile(r"\b(?:reads? (?:aloud )?(?:the |a )?(?:words|text|message|decree|prophecy)|"
+                r"(?:words|text|message|decree|prophecy) on (?:the |a )?(?:wall|stone|tablet|board))\b", re.I),
+     ("stone-tablet", "wooden-sign")),
+)
+
+
+def story_carrier(narration, scene, catalog):
+    eras = _eras(scene, catalog)
+    return next((kind for pattern, kinds in STORY_WRITING if pattern.search(narration)
+                 for kind in kinds if _exists_in(kind, eras, catalog)), None)
+
+
+def drop_story_signs(scene):
+    ids = {p["id"] for p in scene.get("props", []) if p.get("kind") in KINDS}
+    if not ids:
+        return
+    scene["camera"] = [key for key in scene.get("camera", [])
+                       if key.get("shot") != "insert" or key.get("on") not in ids]
+    _drop(scene, ids)
+    if not scene["camera"] or scene["camera"][0]["t"] > 0:
+        scene["camera"].insert(0, {"t": 0, "shot": "wide"})
+
+
 def clean(text):
     """Uppercase words of a sign, or None: 1-4 short words, no sentence, no stray symbols."""
     if not isinstance(text, str):
@@ -165,7 +194,7 @@ def _drop(scene, ids):
                 key.pop("frame")
 
 
-def add(scene, text, narration, catalog):
+def add(scene, text, narration, catalog, *, story=False):
     """Writes `text` into the scene on a carrier, and has the camera show it. Returns the sign's prop id or None.
 
     Props of a sign kind that carry no words (the staging or an object lookup drew a "banner") are removed first:
@@ -173,11 +202,14 @@ def add(scene, text, narration, catalog):
     """
     if not isinstance(scene, dict) or scene.get("graphic"):
         return None
-    _drop(scene, [p["id"] for p in scene.get("props", []) if p.get("kind") in KINDS and not p.get("text")])
+    if story:
+        drop_story_signs(scene)
+    else:
+        _drop(scene, [p["id"] for p in scene.get("props", []) if p.get("kind") in KINDS and not p.get("text")])
     words = clean(text)
     if not words or any(p["id"] == SIGN_ID for p in scene.get("props", [])):
         return None
-    kind = carrier(words, narration or "", scene, catalog)
+    kind = story_carrier(narration or "", scene, catalog) if story else carrier(words, narration or "", scene, catalog)
     if not kind:
         return None
     sign = {"id": SIGN_ID, "kind": kind, "text": words}
