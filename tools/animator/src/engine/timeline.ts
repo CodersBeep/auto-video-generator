@@ -1,3 +1,4 @@
+import {isHoofed} from "../rigs/Hoofed";
 import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/schema";
 import {SLOTS} from "../spec/schema";
 import {type Body, BODIES, type Pose, POSES, armShoulder, blend, gait, handWorld, joints, reachAngles} from "../rigs/body";
@@ -27,7 +28,7 @@ type AnimalForm = SceneSpec["actors"][number]["form"];
 type Costume = NonNullable<SceneSpec["actors"][number]["costume"]>;
 const birdForm = (form: AnimalForm) => form === "bird" || form === "falcon" || form === "eagle" || form === "swan";
 const formBody = (form: AnimalForm, look?: LookSpec) =>
-  BODIES[birdForm(form) ? "raven" : form === "wolf" ? "wolf" : form ? "dog" : look?.rig ?? "man"];
+  BODIES[birdForm(form) ? "raven" : form === "wolf" || (form && isHoofed(form)) ? form : form ? "man" : look?.rig ?? "man"];
 
 export type ActorState = {
   costume?: Costume;
@@ -340,7 +341,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const actors: ActorState[] = scene.actors.map((a) => {
     const before = carriedActors.get(a.id);
     const seatChanged = before && before.seat !== (a.on ?? null);
-    if (before && !seatChanged) {
+    if (before && !seatChanged && !(birdForm(before.form) && a.form === null)) {
       const settling = Math.max(0, 1 - t / 0.2);
       return {...before, costume: a.costume ?? before.costume,
         form: a.form === undefined ? before.form : a.form,

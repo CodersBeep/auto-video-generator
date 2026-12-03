@@ -174,8 +174,12 @@ def stage_line(scene, plan, cast, positions):
     for cid, actor in actors.items():
         if cid not in plan["enters"]:
             actor.pop("entry", None)
+    transforming_flyers = {cue["who"] for cue in scene["timeline"] if cue["do"] == "change-form"
+                           and cue.get("form") in {"falcon", "bird", "eagle", "swan"}} & {
+        cue["who"] for cue in scene["timeline"] if cue["do"] == "fly"
+    }
     floor = {cid: a for cid, a in actors.items() if not a.get("on") and a.get("pose") != "fly"
-             and cid not in plan["transforms"].values() and not a.get("hidden")}
+             and cid not in plan["transforms"].values() and cid not in transforming_flyers and not a.get("hidden")}
     initial = {cid: verbs._x(actor["at"]) for cid, actor in floor.items()}
     established = sorted(floor.keys() & positions.keys(), key=positions.get)
     for left, right in zip(established, established[1:]):
@@ -218,7 +222,7 @@ def stage_line(scene, plan, cast, positions):
             continue
         mount = props.get(actor.get("on"))
         if mount is None:
-            if actor.get("pose") == "fly":
+            if actor.get("pose") == "fly" and cid not in transforming_flyers:
                 actor["entry"] = ("left" if verbs._x(actor["at"]) < 0.5 else "right") if side == "auto" else side
             continue
         if mount["id"] in moved_mounts or any(other["id"] not in plan["enters"]

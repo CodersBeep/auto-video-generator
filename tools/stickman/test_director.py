@@ -70,7 +70,7 @@ class MythStoryStagingTests(unittest.TestCase):
         self.assertIn("yama", {a["id"] for a in shots[1]["actors"]})
         self.assertTrue(all(p["kind"] != "locked-door" for shot in shots for p in shot["props"]))
         self.assertIn("mace", {p["kind"] for p in shots[1]["props"]})
-        self.assertEqual([{"count": 3, "label": "DAYS"}, None] + [
+        self.assertEqual([None, None] + [
             {"count": count, "total": 3, "label": "BOON", "label_first": True} for count in (1, 2, 3)
         ], [shot.get("counter") for shot in shots])
 
@@ -871,13 +871,13 @@ class SequenceTests(unittest.TestCase):
             beat("s8", "Now seven of the nine were shining.", "later"),
             beat("s9", "Seven days passed.", "waiting"),
         ]
-        self.assertEqual(staged[4]["counter"], {"count": 5, "total": 5, "label": "FALLEN"})
+        self.assertNotIn("counter", staged[4])
         director.apply_rules(staged)
         self.assertEqual([item.get("counter") for item in staged], [
             None, {"count": 1, "total": 5, "label": "FALLEN"}, {"count": 1, "total": 5, "label": "FALLEN"},
             {"count": 2, "total": 5, "label": "FALLEN"}, {"count": 5, "total": 5, "label": "FALLEN"},
             None, {"count": 4, "total": 9, "label": "ORBS"}, {"count": 7, "total": 9, "label": "ORBS"},
-            {"count": 7, "label": "DAYS"},
+            None,
         ])
         self.assertNotIn("counter", scene({}, narration="Seven days passed."))
 

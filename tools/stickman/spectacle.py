@@ -2,7 +2,7 @@
 
 import re
 
-from gods import DIVINE
+from gods import DIVINE, QUADRUPEDS
 
 VAST = {
     "mountains", "snow-path", "snowy-path", "mount-meru", "glacier-mouth", "jotunheim",
@@ -23,7 +23,9 @@ UP = re.compile(r"\b(ascend\w*|rise\w* (?:into|toward|to)|"
                 r"(?:carr(?:y|ies|ied|ying)|tak(?:e|es|ing)|took|lift\w*)[^.!?;]*?"
                 r"\b(?:up(?:ward)?s?|(?:to|into|towards?) (?:the )?(?:heavens?|svarga|olympus|asgard)))\b", re.I)
 DRIVER = re.compile(r"\b(driver|charioteer)\b")
-CHARIOTS = {"goat-drawn-chariot", "chariot", "horse-drawn-chariot", "vimana", "ratha", "celestial-chariot"}
+CHARIOTS = {"chariot", "vimana", "ratha", "celestial-chariot"} | {
+    f"{animal}-drawn-chariot" for animal in QUADRUPEDS.values()
+}
 VEHICLE_WORDS = re.compile(r"\b(chariots?|vimanas?|rathas?|carts?|boats?|ships?|longships?|horses?)\b", re.I)
 BOARDING = re.compile(r"\b(?:in|on|from|aboard|sail\w*|rid(?:e|es|ing)|rode|driv(?:e|es|ing)|drove)\b", re.I)
 CRAFT = CHARIOTS | {"cart", "boat", "longship", "saddle-horse"}
@@ -398,7 +400,7 @@ def clear_plot_motion(scene, cid):
     }]
 
 
-def draft_ride(scene, kind, actors, prop_kinds):
+def draft_ride(scene, kind, actors, prop_kinds, *, animal=None):
     """Attach the narrated team to a single prop so they travel together."""
     import story
 
@@ -406,18 +408,25 @@ def draft_ride(scene, kind, actors, prop_kinds):
         return
     vehicle = next((p for p in scene["props"] if p["kind"] in CHARIOTS | {"cart"}), None)
     if not vehicle:
-        return
+        vehicle = {"id": "chariot", "kind": kind, "at": "left"}
+        scene["props"].append(vehicle)
+    words = {word for word, rig in QUADRUPEDS.items() if rig == animal}
     story.remove_objects(scene, {p["id"] for p in scene["props"]
                                  if p["id"] != vehicle["id"] and
-                                 (p["kind"] in CHARIOTS | {"cart"} or p.get("icon") in {"goat", "horse"})})
-    vehicle.update(kind=kind, at={"x": 0.30}, scale=0.9)
+                                 (p["kind"] in CHARIOTS | {"cart", kind} or p.get("icon") in words)})
+    vehicle.update(kind=kind, at={"x": 0.30}, scale=0.9, facing="right", scripted=True)
     scene["timeline"] = [cue for cue in scene["timeline"] if cue.get("who") != vehicle["id"]]
-    riders = [a for a in actors.values() if a.get("on") == vehicle["id"]] or [next(iter(actors.values()))]
+    riders = [a for a in actors.values() if a.get("on") == vehicle["id"]]
+    if not riders:
+        riders = [a for a in actors.values() if re.search(
+            rf"\b{re.escape(a['id'].replace('-', ' '))}\b", scene["narration"], re.I)]
+    if not riders:
+        riders = [next(iter(actors.values()))]
     for actor in riders:
         actor.update(on=vehicle["id"], pose="stand")
         clear_plot_motion(scene, actor["id"])
     plot_cue(scene, "move", vehicle["id"], 0.10, span=0.80, to={"x": 0.57})
-    if kind == "horse-drawn-chariot" and "saddle-horse" in prop_kinds:
+    if animal is None and kind == "horse-drawn-chariot" and "saddle-horse" in prop_kinds:
         passenger = next((a for a in actors.values() if a not in riders), None)
         if passenger:
             horse = f"{passenger['id']}-horse"
@@ -485,10 +494,13 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
             story.remove_objects(scene, {p["id"] for p in existing})
             continue
 
-        def install(at, *, scale=1):
+        def install(at, *, scale=None):
             old = next(iter(existing), {})
             story.remove_objects(scene, {p["id"] for p in existing})
-            prop = {"id": pid, "kind": kind, "at": at, "scale": old.get("scale", scale), "scripted": True}
+            size = old.get("scale", scale if scale is not None else 1)
+            if scale is not None:
+                size = max(scale, size)
+            prop = {"id": pid, "kind": kind, "at": at, "scale": size, "scripted": True}
             if len(scene["props"]) >= 30:
                 expendable = next((p for p in reversed(scene["props"]) if p["kind"] == "icon" and
                                    not any(a.get("holding") == p["id"] for a in actors.values())), None)
@@ -530,6 +542,26 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
                 plot_frame(scene, cid)
                 owners[pid] = ("absent", None)
             continue
+
+        delivery = mention and bride and verbs.WEDDING_DELIVERY.search(line)
+        if delivery and not lay:
+            giver = next((cid for cid in actors if cid != bride and
+                          (cid == "giant" or re.search(r"\bgiant\b", cid))), None)
+            if giver is None:
+                giver = subject(mention.start())
+            if giver in actors and giver != bride:
+                clear_plot_motion(scene, giver)
+                clear_plot_motion(scene, bride)
+                receiver_x = verbs._x(actors[bride]["at"])
+                side = 1 if receiver_x < 0.5 else -1
+                actors[giver]["at"] = {"x": round(receiver_x + side * 0.24, 4)}
+                plot_seat(scene, actors[bride], prop_kinds)
+                install(actors[giver]["at"], scale=1.4)
+                actors[giver].update(holding=pid, facing=bride)
+                plot_cue(scene, "give", giver, 0.36, span=0.34, to=bride, lap=True)
+                owners[pid] = ("lap", bride)
+                plot_frame(scene, giver, bride, *[names[m[0].lower()] for m in matches], wide=True)
+                continue
 
         if lay:
             after = [names[m[0].lower()] for m in matches if lay.start() < m.start() < lay.end()]
@@ -574,10 +606,13 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
 
         if take and (cid := subject(take.start())) and (actor := actor_for(cid)):
             clear_plot_motion(scene, cid)
-            prop = install(actor["at"])
+            prop = install(actor["at"], scale=1.4 if kind == "hammer" else None)
             from_lap = re.search(r"\bfrom\b[^.!?]*?\blap\b", line[mention.end():], re.I)
             source = owner if owner in actors else bride or cid
             if from_lap or mode == "lap":
+                for other in actors.values():
+                    if other.get("holding") == pid:
+                        other.pop("holding")
                 prop["lap"] = source
                 plot_seat(scene, actors[source], prop_kinds)
             elif mode == "hand" and owner in actors and owner != cid:
@@ -591,22 +626,33 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
             if strike := verbs.STRIKE_DOWN.search(line):
                 victim = next((names[m[0].lower()] for m in matches if m.start() >= strike.end()), None)
                 if victim != cid and actor_for(victim):
-                    clear_plot_motion(scene, victim)
+                    victims = {victim}
+                    if re.search(r"\bevery\b", line[strike.end():], re.I):
+                        victims.update((scene.get("presence") or {}).get("falls", ()))
+                    victims.intersection_update(actors)
                     scene["timeline"] = [cue for cue in scene["timeline"] if not (
-                        cue.get("who") in {cid, victim} and cue["do"] in {"strike", "fall-down", "knock-back", "stand-up"})]
-                    actors[victim].update(facing=cid, pose="stand", hidden=False)
+                        cue.get("who") in victims | {cid} and cue["do"] in
+                        {"strike", "fall-down", "knock-back", "stand-up"} or
+                        cue["do"] == "flash" or cue["do"] == "effect" and
+                        cue.get("from", "").split(".")[0] in victims | {cid})]
+                    for other in victims:
+                        clear_plot_motion(scene, other)
+                        actors[other].update(facing=cid, pose="stand", hidden=False)
                     actor["facing"] = victim
                     if prop.get("lap") == cid:
                         plot_cue(scene, "stand-up", cid, 0.28, span=0.13)
                     plot_cue(scene, "walk-to", cid, 0.40, span=0.13, target=victim)
+                    if prop.get("lap") == cid:
+                        plot_cue(scene, "hold-up", cid, 0.40, span=0.14)
                     plot_cue(scene, "strike", cid, 0.54, span=0.23)
                     impact = 0.54 + 0.23 * STRIKE_IMPACT
-                    plot_cue(scene, "knock-back", victim, impact, span=0.29)
+                    for other in sorted(victims):
+                        plot_cue(scene, "knock-back", other, impact, span=0.29)
                     effect = {"do": "effect", "kind": "shockwave", "from": victim,
                               "t": round(scene["duration"] * impact, 3)}
                     if effect not in scene["timeline"]:
                         scene["timeline"].append(effect)
-                    plot_frame(scene, cid, victim, wide=True)
+                    plot_frame(scene, cid, *sorted(victims), wide=True)
             else:
                 plot_frame(scene, cid, source)
             continue

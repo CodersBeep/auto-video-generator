@@ -55,6 +55,8 @@ def stage(scenes, falls=None):
             if _plural(match[3]):
                 totals_by_unit.setdefault(_unit(match[3]), []).append((index, _number(match[2])))
     index_by_scene = {id(scene): index for index, scene in enumerate(scenes)}
+    evidence = {}
+    badges = []
     fallen_count = 0
     for sequence, entries in groupby(scenes, lambda scene: scene.get("sequence", {}).get("id")):
         if not sequence:
@@ -72,14 +74,14 @@ def stage(scenes, falls=None):
         groups = []
         orders = [list(ORDER.finditer(line)) for line in lines]
         ordered = [ORDINAL[match[0].split()[-1]] for matches in orders for match in matches]
-        progressing = len(set(ordered)) >= 2 and ordered == sorted(ordered)
+        progressing = sum(bool(matches) for matches in orders) >= 2 and len(set(ordered)) >= 2 and ordered == sorted(ordered)
         for line, fraction in zip(lines, fractions):
             entries = []
             for match in GROUP.finditer(line):
                 all_, count, word = match.groups()
                 unit = _unit(word)
                 count = _number(count)
-                if unit in TIME or all_ or count > 1 and _plural(word) and (serial or progressing or count in fraction_totals):
+                if all_ or count > 1 and _plural(word) and (serial or progressing or count in fraction_totals):
                     totals[unit] = (count, word)
                     entries.append((unit, count, bool(all_)))
             if fraction and _plural(fraction[3]):
@@ -107,19 +109,19 @@ def stage(scenes, falls=None):
                 candidates = [(at, total) for at, total in totals_by_unit[unit] if total >= value]
                 if candidates:
                     stated_total = min(candidates, key=lambda entry: (entry[0] > index, abs(entry[0] - index)))[1]
-            elif explicit := next((entry for entry in entries if entry[2] or entry[0] in TIME), None):
+            elif explicit := next((entry for entry in entries if entry[2] and entry[0] not in TIME), None):
                 unit, value, _ = explicit
                 stated_total = value
             elif matches:
                 match = matches[-1]
                 word = re.match(r"\s+([a-z]+)", line[match.end():])
                 named_unit = _unit(word[1]) if word else None
-                if named_unit in totals:
+                if named_unit in totals or (named_unit and not fallen and progressing and not serial):
                     unit = named_unit
                 elif progressing or serial:
                     unit = next(iter(totals)) if len(totals) == 1 else current and current[0]
                     if unit is None and not totals:
-                        unit = "fallen" if fallen else "step"
+                        unit = "fallen" if fallen else named_unit or "step"
                 value = ORDINAL[match[0].split()[-1]]
             elif named_fall and not serial:
                 unit = "fallen"
@@ -133,17 +135,21 @@ def stage(scenes, falls=None):
                 total, label = totals.get(unit, (None, unit + "s"))
                 if stated_total is not None:
                     total = stated_total
-                span = unit in TIME and not fraction and not matches
-                if span:
-                    total = None
-                elif ordinal and ordinal[0] == unit and not fallen:
+                if ordinal and ordinal[0] == unit and not fallen:
                     label = unit
                 if unit == "fallen" or fallen and unit not in TIME:
                     label = "fallen"
                 if total is None or value <= total:
                     current = (unit, value, total, label, bool(ordinal and ordinal[0] == unit and not fallen))
-            if current and (current[0] not in TIME or current[2] is not None or unit == current[0]):
-                _, count, total, label, label_first = current
-                scene["counter"] = {"count": count, "label": label.upper()[:24],
-                                    **({"total": total} if total is not None else {}),
-                                    **({"label_first": True} if label_first else {})}
+            if current:
+                name, count, total, label, label_first = current
+                key = (None if label_first or name == "fallen" else sequence, name)
+                # A recap or held badge cannot establish a count on its own.
+                if unit and value is not None:
+                    evidence.setdefault(key, set()).add(count)
+                badges.append((scene, key, {"count": count, "label": label.upper()[:24],
+                                           **({"total": total} if total is not None else {}),
+                                           **({"label_first": True} if label_first else {})}))
+    for scene, key, badge in badges:
+        if len(evidence.get(key, ())) >= 2:
+            scene["counter"] = badge

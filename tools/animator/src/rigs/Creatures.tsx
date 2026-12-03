@@ -108,3 +108,8 @@ function Wyvern({p, t, flying}: {p: Palette; t: number; flying: boolean}) {
     </g>
   </g>;
 }
+
+export function Canine({kind, p, t}: {kind: "dog" | "wolf"; p: Palette; t: number}) {
+  return kind === "wolf" ? <Wolf p={p} stride={Math.sin(t * 7)} /> :
+    <g transform="scale(0.8)"><Dog p={p} t={t} phase={t * 7} gait={1} /></g>;
+}

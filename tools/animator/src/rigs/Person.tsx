@@ -1,3 +1,4 @@
+import {Hoofed, isHoofed} from "./Hoofed";
 import React from "react";
 import {EMOTIONS, type LookSpec} from "../spec/schema";
 import {hoverBody, type ActorState} from "../engine/timeline";
@@ -145,6 +146,12 @@ export function Person({look: given, state, p: palette, t}: {look: LookSpec; sta
     colour: costume.includes("dress") ? "white" : given.colour,
     headwear: costume.includes("veil") ? "none" : given.headwear}, palette);
   state = {...state, costume};
+  const animal = state.form ?? given.rig;
+  if (isHoofed(animal)) {
+    return <g transform={`translate(${state.x} ${state.y}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale})`}>
+      <Hoofed kind={animal} stride={Math.sin(state.gaitPhase) * state.gaitAmount} />
+    </g>;
+  }
   if (state.form === "wolf") return <Creatures kind="wolf" state={state} p={p} t={t} />;
   if (state.form === "falcon" || state.form === "eagle" || state.form === "bird" || state.form === "swan") {
     return <Raven state={state} p={p} t={t} />;
@@ -466,8 +473,10 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
       {!covered && front[look.hair]}
       {state.costume?.includes("veil") && <g transform={`translate(0 ${-(state.veilLift ?? 0) * ry * 1.4}) scale(1 ${1 - (state.veilLift ?? 0) * 0.48})`}>
         <path d={`M${-rx * 1.08} ${-ry * 0.55} Q0 ${-ry * 1.85} ${rx * 0.86} ${-ry * 0.72}
-          L${rx * 1.53} ${ry * 1.28} Q0 ${ry * 1.63} ${-rx * 1.6} ${ry * 1.2} Z`}
-          fill="#fff4eb" fillOpacity={0.61} stroke="#fff9ef" strokeWidth={2.2} />
+          Q${rx * 1.25} ${-ry * 0.1} ${rx * 1.04} ${ry * 0.55}
+          Q${rx * 0.2} ${ry * 0.87} ${-rx * 0.38} ${ry * 0.64}
+          Q${-rx * 0.74} ${ry * 1.12} ${-rx * 1.65} ${ry * 1.53} Z`}
+          fill="#fffdf8" fillOpacity={0.88} stroke="#fffaf1" strokeWidth={2.4} strokeLinejoin="round" />
         <path d={`M${rx * 0.75} ${-ry * 0.7} Q0 ${-ry * 1.2} ${-rx * 0.9} ${-ry * 0.58}`}
           fill="none" stroke="#d89887" strokeWidth={4} />
       </g>}

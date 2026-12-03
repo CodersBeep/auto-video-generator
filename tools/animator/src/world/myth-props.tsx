@@ -1,3 +1,5 @@
+import {Hoofed, HOOFED_RIGS} from "../rigs/Hoofed";
+import {Canine} from "../rigs/Creatures";
 import React from "react";
 import type {PropShape} from "./props";
 import {type Palette, mix} from "./palette";
@@ -208,23 +210,20 @@ export const MYTH_PROPS: Record<string, PropShape> = {
   }),
 
   chariot,
-  "goat-drawn-chariot": {
-    ...chariot, height: 130, width: 560,
-    description: "A Norse chariot hitched to two horned goats",
-    Draw: (props) => <g>
-      {[[205, -9], [171, 0]].map(([x, y], i) => <g key={x} transform={`translate(${x} ${y})`}>
-        <path d="M-24 -44 -31 -4 M-10 -46 -14 -6 M23 -45 24 -3 M35 -49 42 -6" stroke={props.p.deep}
-          strokeWidth={7} strokeLinecap="round" />
-        <path d="M-42 -50 -54 -68 -40 -65 Q-28 -82 11 -76 L27 -75 36 -100 55 -99 69 -86 65 -74
-          55 -75 48 -60 42 -75 31 -48 Q-5 -34 -42 -50 Z" fill={i ? props.p.bone : props.p.stone} />
-        <path d="M40 -98 Q30 -124 11 -118 M49 -99 Q47 -122 34 -125" fill="none" stroke={props.p.stone}
-          strokeWidth={5} strokeLinecap="round" />
-        <path d="M26 -76 40 -59 M-67 -42 30 -68" stroke={props.p.clay} strokeWidth={5} fill="none" />
-        <circle cx={55} cy={-90} r={2.6} fill={props.p.night} />
-      </g>)}
-      <chariot.Draw {...props} />
-    </g>,
-  },
+  ...Object.fromEntries(([...HOOFED_RIGS, "wolf", "dog"] as const).filter(kind => kind !== "horse").map(kind => [
+    `${kind}-drawn-chariot`, {
+      ...chariot, height: 130, width: 590,
+      description: `A chariot harnessed to two ${kind === "sheep" ? "sheep" : kind + "s"}`,
+      Draw: (props: Parameters<Draw>[0]) => <g>
+        {[[208, -12], [178, 0]].map(([x, y], i) => <g key={x} transform={`translate(${x} ${y}) scale(0.82)`}>
+          {kind === "wolf" || kind === "dog" ? <Canine kind={kind} p={props.p} t={props.t} /> :
+            <Hoofed kind={kind} brown={i === 0} stride={Math.sin(props.t * 7 + i)} />}
+          <path d="M-62 -58 L33 -67 M24 -76 L37 -48" stroke="#72513e" strokeWidth={6} fill="none" />
+        </g>)}
+        <chariot.Draw {...props} />
+      </g>,
+    },
+  ])),
   "horse-drawn-chariot": {
     // Framing bounds are centred on the original cart origin, with the horse ahead.
     ...chariot, height: 169, width: 616,
