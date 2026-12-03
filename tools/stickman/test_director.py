@@ -1,3 +1,4 @@
+import copy
 import json
 import unittest
 from pathlib import Path
@@ -7,6 +8,7 @@ import director
 import gods
 import packs
 import remotion_render
+import story
 
 INSTALLED = (remotion_render.ANIMATOR / "node_modules" / ".bin" / "tsx").exists()
 CATALOG = director.manifest()
@@ -906,6 +908,119 @@ class RepairFallbackTests(unittest.TestCase):
         self.assertIs(episode["scenes"][0], first)
         self.assertIs(episode["scenes"][2], third)
         self.assertEqual([], director.check(episode))
+
+
+class SavedEpisodeStagingTests(unittest.TestCase):
+    cast = {
+        "yudhishthira": {"rig": "man", "groups": ["brothers", "pandavas"]},
+        "dog": {"rig": "dog"},
+        "indra": {"rig": "man", "groups": ["gods"]},
+        "dharma": {"rig": "elder", "groups": ["gods"]},
+        "draupadi": {"rig": "woman"},
+        "janamejaya": {"rig": "man"},
+        "vaishampayana": {"rig": "elder"},
+        **{cid: {"rig": "man", "groups": ["brothers", "pandavas"]}
+           for cid in ("bhima", "arjuna", "nakula", "sahadeva")},
+    }
+    arrival = "Indra descends in a golden chariot and invites Yudhishthira to heaven."
+    reveal = "The dog transforms into Dharma, Yudhishthira's father, standing in shining light."
+    praise = "Dharma praises Yudhishthira's steadfastness, saying his loyalty to the dog proved his righteousness."
+    reunion = "Yudhishthira runs to his brothers and Draupadi in heaven and embraces them."
+
+    def shots(self, lines, raw, setting="snowy-mountain-path"):
+        cast = copy.deepcopy(self.cast)
+        sequence = {"id": "trial", "purpose": "The trial", "cast": list(cast)}
+        rows = [(f"s{i}", line, 6, {"story": True, "setting": setting, "sequence": sequence,
+                                    "continue": i > 1}, None) for i, line in enumerate(lines, 1)]
+        retired = story.form_exclusions(rows, cast)
+        rows = list(director.ensemble_rows(rows, cast))
+        for row in rows:
+            row[3]["retired_forms"] = retired[row[0]]
+        scenes = [director.normalise(spec, *row[:4], cast, "ancient", CATALOG)
+                  for spec, row in zip(raw, rows)]
+        return director.apply_rules(scenes, {row[0]: row for row in rows}, cast)
+
+    def test_hook_replaces_narrator_frame_with_climax(self):
+        hook = "Imagine being offered paradise in a golden chariot, on one condition: abandon the only creature still loyal to you."
+        frame = "Janamejaya asks Vaishampayana how the Pandavas made their final journey."
+        rows = [(f"s{i}", line, 6, {}, None) for i, line in enumerate((hook, frame, self.arrival), 1)]
+        reply = {"sequences": [
+            {"id": "frame", "place": "ashram", "time": "day", "weather": "calm", "purpose": "frame story",
+             "cast": ["janamejaya", "vaishampayana"]},
+            {"id": "arrival", "place": "snowy-mountain-path", "time": "day", "weather": "wind", "purpose": "the choice",
+             "cast": ["yudhishthira", "dog", "indra"], "anchor": True},
+        ], "lines": [{"id": row[0], "sequence": group} for row, group in zip(rows, ("frame", "frame", "arrival"))]}
+        with patch.object(director, "ask", return_value=reply):
+            plan = director.plan_world(None, "A myth", rows, self.cast, "ancient", CATALOG)
+        cast = copy.deepcopy(self.cast)
+        shot = director.normalise({"actors": [{"id": "vaishampayana", "holding": "car"}],
+                                   "props": [{"id": "car", "kind": "chariot", "scale": 0.25}]},
+                                  "s1", hook, 6, plan["s1"], cast, "ancient", CATALOG)
+        car, = [p for p in shot["props"] if p["kind"] == "celestial-chariot"]
+        actors = {a["id"]: a for a in shot["actors"]}
+        self.assertEqual("snowy-mountain-path", shot["setting"]["id"])
+        self.assertEqual({"yudhishthira", "dog", "indra"}, set(actors))
+        self.assertEqual(car["id"], actors["indra"]["on"])
+        self.assertTrue(car["aura"])
+        self.assertGreaterEqual(car["scale"], 1)
+        self.assertLess(car["at"]["y"], 0.5)
+        self.assertFalse(any(a.get("holding") == car["id"] for a in actors.values()))
+        self.assertEqual("ashram", plan["s2"]["setting"])
+
+    def test_arrival_and_ascent_keep_riders_attached_with_continuity(self):
+        lines = ["Indra waits beside Yudhishthira.", self.arrival,
+                 "Indra argues that the dog is unfit for heaven and cannot enter there.",
+                 "Indra's chariot carries Yudhishthira up through the clouds toward heaven.",
+                 "Indra steps down from the chariot."]
+        first, arrival, dispute, ascent, exit_shot = self.shots(lines, [{} for _ in lines])
+        self.assertEqual("dissolve", arrival["transition_in"])
+        self.assertNotEqual(first["sequence"]["id"], arrival["sequence"]["id"])
+        descend = next(a for a in arrival["timeline"] if a["do"] == "descend")
+        self.assertEqual(descend["who"], next(a["on"] for a in dispute["actors"] if a["id"] == "indra"))
+        rise = next(a for a in ascent["timeline"] if a["do"] == "ascend")
+        self.assertEqual(1, len({a["on"] for a in ascent["actors"] if a["id"] in {"indra", "yudhishthira"}}))
+        self.assertEqual(rise["who"], next(a["on"] for a in ascent["actors"] if a["id"] == "yudhishthira"))
+        self.assertIsNone(next(a for a in exit_shot["actors"] if a["id"] == "indra").get("on"))
+
+    def test_disguise_retires_after_reveal_and_cannot_leak_through_carry(self):
+        first, reveal, praise = self.shots(
+            ["Yudhishthira walks with the dog.", self.reveal, self.praise],
+            [{"actors": [{"id": "dog", "at": "left"}]}, {"props": [{"id": "copy", "kind": "icon", "icon": "dog"}]},
+             {"actors": [{"id": "dog", "at": "right"}]}])
+        form = next(a for a in reveal["timeline"] if a["do"] == "reveal")
+        actors = {a["id"]: a for a in reveal["actors"]}
+        self.assertEqual(("dog", "dharma"), (form["who"], form["target"]))
+        self.assertEqual(actors["dog"]["at"], actors["dharma"]["at"])
+        self.assertNotIn("copy", {p["id"] for p in reveal["props"]})
+        self.assertNotIn("dog", {a["id"] for a in praise["actors"]})
+        self.assertEqual("continue", praise["transition_in"])
+
+    @unittest.skipUnless(INSTALLED, "animator not installed")
+    def test_preflight_reports_and_repairs_missing_cast_rider_and_retired_form(self):
+        lines = [
+            self.arrival, self.reveal, self.praise,
+            "Dharma, who had come as the dog, reveals the hellish scene was a trial set by the gods.",
+            "Indra tells Yudhishthira that his brothers and Draupadi have already gone to heaven.",
+            self.reunion,
+        ]
+        scenes = self.shots(lines, [{} for _ in lines])
+        next(a for a in scenes[0]["actors"] if a["id"] == "indra").pop("on")
+        scenes[2]["props"].append({"id": "stray", "kind": "icon", "icon": "dog", "at": "left"})
+        reunion = scenes[-1]
+        reunion["actors"] = [a for a in reunion["actors"] if a["id"] == "yudhishthira"]
+        problems = director.staging_preflight(scenes, self.cast)
+        self.assertTrue(any("rider indra" in issue for _, issue in problems))
+        self.assertTrue(any("retired form stray" in issue for _, issue in problems))
+        self.assertTrue(any("named character draupadi" in issue for _, issue in problems))
+        attempts = []
+        director.repair({"scenes": scenes, "cast": self.cast}, attempts.append, CATALOG)
+        self.assertEqual([], attempts)
+        self.assertEqual([], director.staging_preflight(scenes, self.cast))
+        self.assertTrue({"indra", "dharma"} <= {a["id"] for a in scenes[3]["actors"]})
+        relatives = {"bhima", "arjuna", "nakula", "sahadeva", "draupadi"}
+        self.assertTrue(relatives <= {a["id"] for a in scenes[4]["actors"]})
+        self.assertEqual(relatives | {"yudhishthira"}, {a["who"] for a in reunion["timeline"] if a["do"] == "embrace"})
+        self.assertTrue(any(a["do"] == "run-to" and a["target"] in relatives for a in reunion["timeline"]))
 
 
 if __name__ == "__main__":

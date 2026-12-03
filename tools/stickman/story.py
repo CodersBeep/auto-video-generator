@@ -30,7 +30,7 @@ def _forms(cast):
     name = rf"\b({names})\b"
     change = re.compile(rf"{name}\s+(?:{CHANGE})\s+(?:(?:an?|the)\s+)?{name}", re.I)
     returned = re.compile(rf"\b(?:{RETURN})\s+(?:(?:his|her|its|their|an?|the)\s+)?{name}", re.I)
-    returns = re.compile(rf"{name}\s+(?:returns?|returned|reappears?|reappeared)\b(?!\s+(?:back|to|into)\b)", re.I)
+    returns = re.compile(rf"{name}\s+(?:returns?|returned|reappears?|reappeared|comes? back|came back)\b(?!\s+(?:back|to|into)\b)", re.I)
     recognition = re.compile(rf"\b(?:recogni[sz]es?|recogni[sz]ed)\b[^.;!?]*?{name}"
                              rf"[^.;!?]*?\bin\s+(?:the|an?|his|her|its)\s+{name}"
                              r"(?:['’]s\s+(?:[\w-]+\s+){0,2}(?:form|shape|guise|body)\b|(?!['’]s))", re.I)
@@ -81,15 +81,34 @@ def form_exclusions(rows, cast):
     return result
 
 
+def form_objects(scene, forms, cast):
+    """Find a form and anonymous duplicates of its animal rig or prop."""
+    found = set()
+    for cid in forms:
+        look = cast.get(cid, {})
+        kind = look.get("creature") or look.get("rig") or cid
+        aliases = {cid, kind, *FORM_ALIASES.get(kind, ())}
+        animal = kind in FORM_ALIASES or look.get("creature") or kind in {rig for rig, _ in gods.CREATURE_RIGS}
+        for actor in scene.get("actors", []):
+            aid = actor["id"]
+            duplicate = re.sub(r"-\d+$", "", aid)
+            if aid == cid or animal and duplicate in aliases and (aid not in cast or duplicate != aid):
+                found.add(aid)
+        for prop in scene.get("props", []):
+            if prop["id"] == cid or animal and (prop.get("kind") in aliases or prop.get("icon") in aliases):
+                found.add(prop["id"])
+    return found
+
+
 def remove_forms(scene, retired, cast):
     """Remove retired actors and creature props and clear their scene references."""
     reveal = _reveal(scene, retired, cast)
     if reveal:
         retired = set(retired) - set(reveal)
-    removed = {a["id"] for a in scene.get("actors", []) if a["id"] in retired}
+    removed = form_objects(scene, retired, cast)
+    if reveal:
+        removed |= form_objects(scene, {reveal[0]}, cast) - set(reveal)
     props = scene.get("props", [])
-    creature_kinds = {cast[cid].get("creature") for cid in retired}
-    removed.update(p["id"] for p in props if p["id"] in retired or p.get("kind") in creature_kinds)
     if not removed:
         return
     scene["actors"] = [a for a in scene["actors"] if a["id"] not in removed]
@@ -120,8 +139,6 @@ def remove_forms(scene, retired, cast):
 def _reveal(scene, retired, cast):
     if len(cast) < 2 or not scene.get("narration"):
         return None
-    if existing := next((a for a in scene["timeline"] if a["do"] == "reveal"), None):
-        return existing["who"], existing["target"]
     aliases, name, change, _, _, recognition, replacement, _ = _forms(cast)
     line = scene.get("narration", "")
     pairs = [(m[1], m[2]) for m in change.finditer(line)]
@@ -134,21 +151,47 @@ def _reveal(scene, retired, cast):
         after = re.search(rf"{name}\s+(?:stands?|stood|appears?|appeared|emerges?|emerged)\b", line[visual.end():], re.I)
         if before and after:
             pairs.append((before[-1][1], after[1]))
+    existing = next((a for a in scene["timeline"] if a["do"] == "reveal"), None)
+    if existing and existing["who"] not in retired and existing["target"] not in retired:
+        return existing["who"], existing["target"]
     for first, second in pairs:
         source, target = aliases[first.lower()], aliases[second.lower()]
-        if source == target or any(cast[cid].get("creature") for cid in (source, target)):
+        if existing and (source, target) == (existing["who"], existing["target"]):
+            return source, target
+        if source == target or source in retired and target in retired:
             continue
-        actors = {a["id"]: a for a in scene["actors"]}
-        for cid, slot in ((source, "center-right"), (target, "center-left")):
-            if cid not in actors:
-                actors[cid] = {"id": cid, "at": slot}
-                scene["actors"].append(actors[cid])
-        actors[source].pop("hidden", None)
-        actors[target]["hidden"] = True
+        things = {a["id"]: a for a in scene["actors"] + scene["props"]}
+        for cid in (source, target):
+            if cid in things:
+                continue
+            if kind := cast[cid].get("creature"):
+                stand_in = next((p for p in scene["props"] if p["kind"] == kind), {})
+                things[cid] = {"id": cid, "kind": kind, "at": stand_in.get("at", "center-right")}
+                scene["props"].append(things[cid])
+            else:
+                things[cid] = {"id": cid, "at": "center-right"}
+                scene["actors"].append(things[cid])
+        old, new = things[source], things[target]
+        new["at"] = old["at"]
         duration = min(3.2, scene["duration"] * 0.85)
         start = round(max(0, (scene["duration"] - duration) * 0.38), 2)
-        scene["timeline"].append({"do": "reveal", "who": source, "target": target, "t": start, "duration": duration})
-        hold_reveal(scene)
+        if "kind" not in old and "kind" not in new:
+            old.pop("hidden", None)
+            new["hidden"] = True
+            scene["timeline"].append({"do": "reveal", "who": source, "target": target, "t": start, "duration": duration})
+            hold_reveal(scene)
+        elif not any(a["do"] == "hide" and a.get("who") == source for a in scene["timeline"]):
+            scene["timeline"] = [a for a in scene["timeline"] if a.get("who") not in {source, target}]
+            if "kind" in new:
+                scene["timeline"].append({"t": 0, "do": "hide", "who": target, "duration": 0.01})
+            else:
+                new["hidden"] = True
+            scene["timeline"].extend([
+                {"t": start, "do": "hide", "who": source, "duration": duration},
+                {"t": start, "do": "show", "who": target, "duration": duration},
+                {"t": start, "do": "effect", "kind": "glow", "from": source, "duration": duration},
+            ])
+            scene["camera"] = [{"t": 0, "shot": "medium", "frame": [source, target]}]
         return source, target
     return None
 
@@ -161,6 +204,9 @@ def hold_reveal(scene):
     source, target = reveal["who"], reveal["target"]
     forms = {source, target}
     actors = {a["id"]: a for a in scene["actors"]}
+    if not forms <= actors.keys():
+        return
+    actors[target]["at"] = actors[source]["at"]
     for cid in forms:
         actor = actors[cid]
         actor["pose"] = "stand"

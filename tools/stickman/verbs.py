@@ -193,6 +193,7 @@ def _named(narration, cid):
 
 GENERIC = {"king", "queen", "god", "goddess", "lord", "lady", "the", "great", "young", "old"}
 MAX_ACTORS = 7
+STAGE_CAPACITY = 10
 OPEN_SLOTS = ("center-right", "center-left", "right", "left", "center", "far-right", "far-left")
 
 GROUPS = {
@@ -247,6 +248,8 @@ def title_holder(title, cast):
 
 def mentions(narration, cast):
     """Cast ids in mention order, including collective references."""
+    from spectacle import VEHICLE_WORDS
+
     positions = {cid: start for cid, look in cast.items()
                  if not look.get("extra") and (start := _named(narration, cid)) >= 0}
     for title in ("king", "queen"):
@@ -256,10 +259,19 @@ def mentions(narration, cast):
         if match := re.search(rf"\b(?:{words})\b", narration or "", re.I):
             for cid in group_members(group, cast, narration):
                 positions.setdefault(cid, match.start())
+    for cid, look in cast.items():
+        if look.get("extra"):
+            continue
+        for group in look.get("groups", []):
+            if group not in GROUPS and (match := re.search(rf"\b{re.escape(group.replace('-', ' '))}\b", narration, re.I)):
+                positions.setdefault(cid, match.start())
+        if re.search(rf"\b{re.escape(cid.replace('-', ' '))}['’]s\s+(?:[\w-]+\s+){{0,3}}"
+                     + VEHICLE_WORDS.pattern, narration, re.I):
+            positions.setdefault(cid, re.search(rf"\b{re.escape(cid.replace('-', ' '))}\b", narration, re.I).start())
     return sorted(positions, key=positions.get)
 
 
-def cast_line(scene, narration, cast, companions=(), down=()):
+def cast_line(scene, narration, cast, companions=(), down=(), *, limit=MAX_ACTORS):
     """Puts everyone the line names in the scene: "Hades raises a hand toward Eurydice" needs Eurydice on screen.
     Returns the ids added. Creatures are props, so they are left to the staging."""
     if not isinstance(scene, dict) or "graphic" in scene:
@@ -270,7 +282,7 @@ def cast_line(scene, narration, cast, companions=(), down=()):
              if cid in cast and cid not in present and cid not in down and "creature" not in cast[cid]]
     added = []
     for cid in named:
-        if len(actors) >= MAX_ACTORS:
+        if len(actors) >= limit:
             break
         taken = [_x(a.get("at")) for a in actors] + [_x(p.get("at")) for p in scene.get("props", [])
                                                      if not p.get("on")]
