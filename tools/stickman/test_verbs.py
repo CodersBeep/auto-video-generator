@@ -231,3 +231,24 @@ class SpokenVerbTests(unittest.TestCase):
         s, done = self.stage("Orpheus sings before Hades.",
                              [{"id": "orpheus", "at": "left"}, {"id": "hades", "at": "right"}])
         self.assertIn("talk-to", {a["do"] for a in s["timeline"]})
+
+
+class EnsembleCastTests(unittest.TestCase):
+    def test_seven_named_people_fit_the_cast_limit(self):
+        names = "Athena Hera Hermes Zeus Apollo Artemis Demeter Ares".split()
+        cast = {name.lower(): {"rig": "man"} for name in names}
+        shot = {"actors": [], "props": []}
+        self.assertEqual([name.lower() for name in names[:7]], verbs.cast_line(shot, ", ".join(names), cast))
+
+    def test_collectives_resolve_against_episode_members(self):
+        cast = {name: {"rig": "man"} for name in
+                ("yudhishthira", "bhima", "arjuna", "nakula", "sahadeva", "duryodhana", "dushasana",
+                 "zeus", "vyasa", "sugriva")}
+        cast["sugriva"]["head"] = "monkey"
+        cast["arjuna"]["groups"] = ["army"]
+        for noun in ("the Pandavas", "the five brothers", "his brothers", "the brothers"):
+            self.assertEqual(list(cast)[:5], verbs.mentions(noun, cast))
+        self.assertEqual(["sahadeva", "nakula", "arjuna"], verbs.mentions("Sahadeva, Nakula, and Arjuna", cast))
+        for noun, expected in (("Kauravas", ["duryodhana", "dushasana"]), ("the sages", ["vyasa"]),
+                               ("the gods", ["zeus"]), ("the monkeys", ["sugriva"]), ("the army", ["arjuna"])):
+            self.assertEqual(expected, verbs.mentions(noun, cast))

@@ -13,7 +13,13 @@ export type Point = {x: number; y: number};
 /** A slot sits on the ground; a frame point is exactly where it says. */
 export function placePoint(place: PlaceSpec, ground: number): Point {
   if (typeof place === "string") return {x: SLOT_X[place], y: ground};
-  return {x: place.x * STAGE.width, y: place.y * STAGE.height};
+  return {x: place.x * STAGE.width, y: "y" in place ? place.y * STAGE.height : ground};
+}
+
+/** Keep large groups compact, retaining the relative sizes of the rigs. */
+export function ensembleScale(scene: SceneSpec): number {
+  const count = scene.actors.filter(actor => !actor.hidden && !actor.on && actor.pose !== "fly").length;
+  return count >= 5 ? Math.max(0.72, 1 - (count - 3) * 0.06) : 1;
 }
 
 export type PlacedProp = {spec: PropSpec; x: number; base: number; scale: number; tilt: number; opacity: number;

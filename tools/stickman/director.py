@@ -176,7 +176,7 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
     rig = catalog["rig_options"]
     system = (
         "You cast an animated explainer video. Read the topic and narration and return JSON with \"era\" (one of "
-        f"{', '.join(ERAS)}: when the story or subject happens) and \"cast\": an object of 1-5 characters keyed by a "
+        f"{', '.join(ERAS)}: when the story or subject happens) and \"cast\": an object of up to 24 recurring named characters keyed by a "
         "short lowercase id (a name such as pandora, or a role such as farmer). Each character has: "
         f"rig ({', '.join(rig['rigs'])}), outfit ({', '.join(rig['outfits'])}), colour and accent (palette colours "
         "such as clay, jade, deep, honey, white, red, blue, green, purple, gold, saffron, olive, teal, grey), hair "
@@ -195,7 +195,13 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         "gods and kings wear the mukut, Krishna the peacock-crown; Medusa has headwear snakes; Norse gods such as Thor "
         "and Odin wear the winged-helmet. Everyone else has head human. Dress characters for their period and "
         "role. Give characters different colours so they are easy to tell apart. Cast the people the narration "
-        "is about. When the narration explains an idea rather than telling a story, cast one or two presenters "
+        "is about, including every named member of an ensemble, even if mentioned only once. Put the leader first. "
+        "Resolve named collectives such as the Pandavas into their individual members. "
+        "Give each relevant character a groups list drawn from brothers, pandavas, kauravas, husbands, sages, gods, vanaras, army. "
+        "Cast Yudhishthira as a calm bearded leader with a spear, Bhima as large with a mace, and Arjuna as a bowman. "
+        "Give the young twins Nakula and Sahadeva matching tunics in different colours. Give Draupadi and Kunti distinct saris, "
+        "Karna gold armour, Duryodhana a crown and mace, Bhishma a white beard, Drona a grey topknot, and Gandhari a veil. "
+        "Cast Kumbhakarna as a giant, Vibhishana in green, Sugriva as a monkey king, and Lakshmana as a bowman. When the narration explains an idea rather than telling a story, cast one or two presenters "
         f"named {' and '.join(presenters) or 'sam and jo'} who demonstrate it, plus any people it mentions.")
     user = json.dumps({"topic": topic, "title": title or "", "narration": lines})
     result = ask(settings, system, user, 2500)
@@ -203,9 +209,12 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
     cast = {}
     for key, look in (result.get("cast") or {}).items() if isinstance(result, dict) else []:
         name = re.sub(r"[^a-z0-9-]", "", str(key).lower().replace(" ", "-"))
-        if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 6:
+        if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 24:
             beast = gods.creature(name, look, rig["rigs"])
             cast[name] = beast if beast and "creature" in beast else clean_look(beast or look, rig)
+            if isinstance(look.get("groups"), list):
+                cast[name]["groups"] = [group for group in verbs.GROUPS if group in look["groups"]]
+    complete_cast(cast, lines, catalog)
     # Wings change how a character moves (winged characters fly), so they need a reason in the script itself.
     # When a winged thing carries them (Perseus's sandals, Pegasus), flight alone is no reason to grow wings.
     full = " ".join([topic or "", title or "", *lines])
@@ -227,6 +236,16 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         cast = {"sam": clean_look({"rig": "man", "outfit": "casual", "colour": "jade"}, rig),
                 "jo": clean_look({"rig": "woman", "outfit": "jacket", "colour": "clay", "hair": "ponytail"}, rig)}
     return era, cast
+
+
+def complete_cast(cast, lines, catalog):
+    """Recover principal figures named in the script when the cast response omits them."""
+    text = " ".join(lines)
+    for name in gods.ENSEMBLE_FIGURES:
+        if verbs._named(text, name) >= 0 and not any(name in cid.split("-") for cid in cast):
+            cast[name] = gods.apply(name, clean_look({"rig": "man", "skin": "tan"}, catalog["rig_options"]),
+                                    catalog["rig_options"])
+
 
 
 def clean_look(look, rig):
@@ -868,8 +887,9 @@ def stage(settings, system, topic, lines, previous, problems=None, script=None):
 def place(value):
     if value in SLOTS:
         return value
-    if isinstance(value, dict) and all(isinstance(value.get(k), (int, float)) for k in ("x", "y")):
-        return {"x": min(1.4, max(-0.4, float(value["x"]))), "y": min(1.4, max(-0.4, float(value["y"])))}
+    if isinstance(value, dict) and isinstance(value.get("x"), (int, float)) and (
+            "y" not in value or isinstance(value["y"], (int, float))):
+        return {k: min(1.4, max(-0.4, float(value[k]))) for k in ("x", "y") if k in value}
     return None
 
 
@@ -943,10 +963,21 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if prop.get("on") not in prop_ids or prop.get("on") == prop["id"]:
             prop.pop("on", None)
 
+    down = hint.get("down", ())
+    wanted = set(verbs.mentions(narration, cast)) | set(hint.get("party", ()))
+    wanted = {cid for cid in wanted if cid not in down and "creature" not in cast.get(cid, {})}
+    raw_actors = raw.get("actors") or []
+    if wanted:
+        staged = {ident(item.get("id")) for item in raw_actors if isinstance(item, dict)}
+        reserve = len(wanted - staged)
+        if len(staged) + reserve > verbs.MAX_ACTORS:
+            raw_actors = sorted(raw_actors, key=lambda item: not isinstance(item, dict)
+                                or ident(item.get("id")) not in wanted)
+            raw_actors = raw_actors[:max(0, verbs.MAX_ACTORS - reserve)]
     actors = []
-    for item in raw.get("actors") or []:
-        if not isinstance(item, dict) or ident(item.get("id")) not in cast or len(actors) >= 6 \
-                or "creature" in cast[ident(item["id"])]:
+    for item in raw_actors:
+        if not isinstance(item, dict) or ident(item.get("id")) not in cast or len(actors) >= verbs.MAX_ACTORS \
+                or ident(item["id"]) in down or "creature" in cast[ident(item["id"])]:
             continue
         actor = {"id": ident(item["id"]), "at": place(item.get("at")) or "center"}
         if any(a["id"] == actor["id"] for a in actors):
@@ -979,10 +1010,12 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if actor.get("pose") == "fly" and not patterns.can_fly(cast[actor["id"]]):
             actor.pop("pose")
 
+    fallback_icon = None
     # The line's subject must be on screen: fall back to the script planner's icon for it.
     if not actors and not props:
         props.append({"id": "subject", "kind": "icon", "icon": hint.get("icon") or narration.split()[-1], "at": "center",
                       "scale": 2.2})
+        fallback_icon = props[-1]
         prop_ids.add("subject")
 
     things = actor_ids | prop_ids
@@ -1052,7 +1085,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             if isinstance(item.get("frame"), list):
                 frame = [ref for ref in item["frame"] if points_at("thing", ref)]
                 if frame:
-                    key["frame"] = frame[:5]
+                    key["frame"] = frame[:10]
             if item.get("ease") in ("cut", "travel", "settle", "entrance"):
                 key["ease"] = item["ease"]  # "cut" jumps to this key at its time (cut on the action)
             if item.get("angle") == "low":
@@ -1081,14 +1114,43 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                             "pattern": key.get("pattern")}
     if hint.get("required"):
         return scene
-    verbs.cast_line(scene, narration, cast)  # everyone the line names is on screen; tidy then spaces them
-    extras.add(scene, narration, cast, catalog)  # and the group, swarm, soul or prop it names
+    verbs.cast_line(scene, narration, cast, hint.get("party", ()), down)  # everyone the line names is on screen; tidy then spaces them
+    added = extras.add(scene, narration, cast, catalog, allow_empty=True)  # and the group, swarm, soul or prop it names
+    if fallback_icon in scene["props"] and len(scene["actors"]) >= 2:
+        scene["props"].remove(fallback_icon)
+        for key in scene["camera"]:
+            if key.get("on") == "subject":
+                key.pop("on")
+            if "subject" in key.get("frame", []):
+                key["frame"].remove("subject")
+        scene["timeline"][:] = [a for a in scene["timeline"] if "subject" not in a.values()]
     signs.add(scene, raw.get("sign") or hint.get("sign"), narration, catalog)  # the words the line's key fact is, on a banner or tablet
+    if len(scene["actors"]) >= 5:
+        start = len(scene["props"])
+        patterns._signatures("establish", scene["actors"], scene["props"], cast, catalog)
+        for prop in scene["props"][start:]:
+            prop["scale"] = 0.8
     scene = tidy(scene, cast, catalog)
     requirements.install_landmarks(scene, hint)
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
     verbs.pace(scene)  # every walk at a natural pace: no one hurries across the frame
     editing.cut(scene)  # and the camera cuts every two or three seconds, to what is happening
+    party = hint.get("party") or (verbs.mentions(narration, cast) + added if walking_party(narration, cast) else ())
+    members = {a["id"]: a for a in scene["actors"]
+               if not a.get("hidden") and not a.get("on") and a.get("pose") != "fly"}
+    walkers = [members[cid] for cid in dict.fromkeys(party)
+               if cid in members and not patterns.can_fly(cast[cid])]
+    if len(walkers) > 1:
+        patterns.procession(scene, walkers)
+    for cid in hint.get("falling", ()):
+        if cid in members and not any(a["do"] == "fall-down" and a.get("who") == cid for a in scene["timeline"]):
+            scene["timeline"].append({"t": round(duration * 0.45, 2), "do": "fall-down", "who": cid})
+    scene["timeline"].sort(key=lambda a: a["t"])
+    visible = [a["id"] for a in scene["actors"] if not a.get("hidden")]
+    if len(visible) >= 5 or len(walkers) > 1:
+        for key in scene["camera"]:
+            key.update(shot="wide", frame=visible)
+            key.pop("on", None)
     spectacle.stage(scene, narration, cast, catalog)
     gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
     return scene
@@ -1165,6 +1227,13 @@ def tidy(scene, cast, catalog):
                 actor["at"] = nearest_free(actor["at"], taken)
             taken[actor["at"]] = actor["id"]
 
+    group = [a for a in actors.values() if not a.get("on") and not a.get("hidden")
+             and a.get("pose") != "fly" and (isinstance(a["at"], str) or "y" not in a["at"])]
+    if len(group) >= 5 and not all(isinstance(a["at"], dict) for a in group):
+        group.sort(key=lambda a: verbs._x(a["at"]))
+        for i, actor in enumerate(group):
+            actor["at"] = {"x": round(0.09 + 0.82 * i / (len(group) - 1), 4)}
+
     # Medium and close shots need a subject: the character who does the most.
     busy = sorted(actors, key=lambda name: -sum(a.get("who") == name for a in timeline))
     for key in scene["camera"]:
@@ -1205,7 +1274,7 @@ def tidy(scene, cast, catalog):
                 action.pop("to", None)
                 action.pop("path", None)
                 continue
-        if winged and isinstance(action.get("to"), dict) and action["to"]["y"] < 0.8 and mover.get("pose") != "fly":
+        if winged and isinstance(action.get("to"), dict) and action["to"].get("y", 1) < 0.8 and mover.get("pose") != "fly":
             if not any(a["do"] == "pose" and a.get("who") == mover["id"] and a.get("pose") == "fly" for a in timeline):
                 extra.append({"t": action["t"], "do": "pose", "who": mover["id"], "pose": "fly"})
     timeline.extend(extra)
@@ -1384,6 +1453,77 @@ def plan_lines(beats, pack):
     return rows
 
 
+DOWN = re.compile(r"\b(?:falls?|fell|dies?|died|collapses?|collapsed)\b"
+                  r"(?!\s+(?:in step|in love|asleep|silent|short|back|to (?:his|her|their) knees))", re.I)
+REVIVE = re.compile(r"\b(?:revives?|revived|returns? to life|returned to life|comes? back to life|"
+                     r"came back to life|rises?|rose)\b", re.I)
+PLURAL = re.compile(r"\bthey\b", re.I)
+
+
+def walking_party(narration, cast):
+    for match in patterns.WALKING.finditer(narration):
+        before = re.split(r"[.!?;]|\bbut\b", narration[:match.start()], flags=re.I)[-1]
+        if verbs.hypothetical(narration, match.start()):
+            continue
+        if PLURAL.search(before) or len(verbs.mentions(before, cast)) >= 2 or any(
+                re.search(rf"\b(?:{words})\b", before, re.I) for words in verbs.GROUPS.values()):
+            return True
+    return False
+
+
+def ensemble_rows(rows, cast):
+    """Read continuity in script order before any of the parallel staging requests."""
+    down, party, last_named = set(), [], []
+    for sid, text, duration, hint, graphic in rows:
+        named = verbs.mentions(text, cast)
+        falling = []
+        recovered = set()
+        for clause in re.split(r"[.!?;]", text):
+            for regex, revive in ((DOWN, False), (REVIVE, True)):
+                for event in regex.finditer(clause):
+                    if verbs.hypothetical(clause, event.start()):
+                        continue
+                    before = clause[:event.start()]
+                    if not revive and re.search(r"\b(?:why|how|whether)\b", before, re.I):
+                        continue
+                    # Keep comma-separated names together, but read a new subject after a completed action.
+                    earlier = verbs.find_verbs(before)
+                    if revive and REVIVE.search(before) and ", and " in before.lower():
+                        before = re.split(r", and ", before, flags=re.I)[-1]
+                        earlier = verbs.find_verbs(before)
+                    subjects = verbs.mentions(before, cast)
+                    if earlier and "," in before[earlier[-1][2]:]:
+                        subjects = verbs.mentions(before[before.rfind(",") + 1:], cast) or subjects
+                    if revive and not subjects:
+                        subjects = [cid for cid in verbs.mentions(clause[event.end():], cast) if cid in down]
+                    if not subjects and re.search(r"\b(?:he|she|they)\b", before, re.I):
+                        subjects = last_named
+                    if revive:
+                        recovered.update(subjects)
+                        down.difference_update(subjects)
+                    else:
+                        falling.extend(cid for cid in subjects if cid not in down and cid not in falling)
+        if walking_party(text, cast):
+            if PLURAL.search(text):
+                companions = party or last_named or named
+            else:
+                companions = named
+            party = [cid for cid in companions if cid not in down]
+        elif party and (joins := re.search(r"\b(?:follows?|joins?|falls? in step)\b", text, re.I)):
+            for cid in verbs.mentions(text[:joins.start()], cast):
+                if cid not in party and cid not in down:
+                    party.append(cid)
+            companions = ()
+        else:
+            companions = ()
+        if named:
+            last_named = named
+        yield sid, text, duration, {**hint, "down": tuple(sorted(down)), "falling": falling,
+                                    "party": [cid for cid in companions if cid not in down]}, graphic
+        down.update(cid for cid in falling if cid not in recovered)
+
+
+
 def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, settings=None, vision_log=None):
     """The staged episode for a script, ready for remotion_render.render_episode.
 
@@ -1396,7 +1536,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     lines = [text for _, text in beats]
     rows = plan_lines(beats, pack)
     if saved.get("cast"):
-        era, cast = saved["era"], saved["cast"]
+        era, cast = saved["era"], copy.deepcopy(saved["cast"])
+        complete_cast(cast, lines, catalog)
     else:
         presenters = [name.lower() for name in (pack.cast_names if pack else ())]
         era, cast = cast_for(settings, topic, title, lines, presenters, catalog)
@@ -1412,6 +1553,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                 for sid, text, duration, hint, graphic in rows]
     else:
         world = {}
+    rows = list(ensemble_rows(rows, cast))
     system = stage_prompt(catalog, era, cast, " ".join([topic or "", *(r[1] for r in rows), json.dumps(world)]))
     scenes = list(saved.get("scenes", []))
     by_id = {row[0]: row for row in rows}
@@ -1419,6 +1561,9 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         row = by_id.get(scene.get("id"))
         if row and (required := requirements.choreograph(row[3], row[2])):
             scenes[i] = normalise(required, *row[:4], cast, era, catalog)
+        elif row and not scene.get("graphic") and (any(row[3].get(key) for key in ("down", "falling", "party"))
+                                                   or len(verbs.mentions(row[1], cast)) >= 2):
+            scenes[i] = safe_normalise(copy.deepcopy(scene), row[:4], cast, era, catalog) or scene
 
     def persist():
         if checkpoint:

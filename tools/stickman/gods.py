@@ -9,6 +9,12 @@ look never spreads to the wrong person.
 
 import re
 
+ENSEMBLE_FIGURES = (
+    "yudhishthira", "yudhisthira", "bhima", "bheema", "arjuna", "nakula", "sahadeva", "draupadi",
+    "karna", "duryodhana", "duhshasana", "dushasana", "vikarna", "bhishma", "drona", "kunti",
+    "gandhari", "kumbhakarna", "vibhishana", "sugriva", "lakshmana", "rama", "sita", "hanuman", "ravana",
+)
+
 # (id pattern, look, signature item: a prop kind in the animator's library)
 FIGURES = [
     # Creature forms precede broad matches such as "giant".
@@ -17,6 +23,37 @@ FIGURES = [
     (r"^(?:giant-spider|spider-giant)$", {"rig": "giant-spider"}, None),
     (r"^(?:griffin|gryphon)$", {"rig": "griffin"}, None),
     # Indian (Hindu)
+    (r"(?:^|-)(?:yudhishthira|yudhisthira)(?:$|-)", {"rig": "man", "outfit": "tunic", "colour": "clay", "accent":
+        "white", "beard": True, "headwear": "none"}, "spear"),
+    (r"(?:^|-)(?:bhima|bheema)(?:$|-)", {"rig": "large", "outfit": "tunic", "colour": "saffron", "accent":
+        "white"}, "mace"),
+    (r"(?:^|-)(?:nakula)(?:$|-)", {"rig": "man", "outfit": "tunic", "colour": "teal", "accent": "white", "hair":
+        "short", "beard": False, "headwear": "none"}, None),
+    (r"(?:^|-)(?:sahadeva|sahadev)(?:$|-)", {"rig": "man", "outfit": "tunic", "colour": "blue", "accent": "white",
+        "hair": "short", "beard": False, "headwear": "none"}, None),
+    (r"(?:^|-)(?:draupadi|panchali)(?:$|-)", {"rig": "woman", "outfit": "sari", "colour": "red", "accent": "gold",
+        "hair": "long"}, None),
+    (r"(?:^|-)(?:karna)(?:$|-)", {"rig": "man", "outfit": "armour", "colour": "gold", "accent": "red"}, None),
+    (r"(?:^|-)(?:duryodhana|duryodhan)(?:$|-)", {"rig": "large", "outfit": "armour", "colour": "purple", "accent":
+        "gold", "headwear": "mukut"}, "mace"),
+    (r"(?:^|-)(?:duhshasana|dushasana)(?:$|-)", {"rig": "man", "outfit": "armour", "colour": "red", "accent":
+        "gold"}, None),
+    (r"(?:^|-)(?:bhishma|bheeshma)(?:$|-)", {"rig": "elder", "outfit": "armour", "colour": "white", "accent":
+        "steel", "beard": True, "hair_colour": "white"}, "bow"),
+    (r"(?:^|-)(?:drona|dronacharya)(?:$|-)", {"rig": "elder", "outfit": "robe", "colour": "saffron", "accent":
+        "brown", "beard": True, "hair": "bun", "hair_colour": "grey"}, "bow"),
+    (r"(?:^|-)(?:kunti)(?:$|-)", {"rig": "woman", "outfit": "sari", "colour": "purple", "accent": "gold", "hair":
+        "bun"}, None),
+    (r"(?:^|-)(?:gandhari)(?:$|-)", {"rig": "woman", "outfit": "sari", "colour": "blue", "accent": "gold",
+        "headwear": "veil"}, None),
+    (r"(?:^|-)(?:kumbhakarna|kumbhakarn)(?:$|-)", {"rig": "large", "outfit": "armour", "colour": "blue", "accent":
+        "gold", "giant": True, "beard": True}, None),
+    (r"(?:^|-)(?:vibhishana|vibhishan)(?:$|-)", {"rig": "man", "outfit": "robe", "colour": "green", "accent":
+        "gold", "headwear": "mukut"}, None),
+    (r"(?:^|-)(?:sugriva|sugreeva)(?:$|-)", {"rig": "large", "outfit": "tunic", "colour": "orange", "accent":
+        "gold", "head": "monkey", "headwear": "mukut", "attachments": ["tail"]}, "mace"),
+    (r"(?:^|-)(?:vali|bali)(?:$|-)", {"rig": "large", "outfit": "tunic", "colour": "brown", "accent": "gold",
+        "head": "monkey", "attachments": ["tail"]}, "mace"),
     (r"ganesh|ganapati|vinayak|gajanan", {"rig": "large", "head": "elephant", "headwear": "mukut", "outfit": "robe",
                                           "colour": "saffron", "accent": "red", "skin": "tan"}, "modak"),
     (r"shiva|mahadev|shankar|rudra|nataraj", {"rig": "man", "skin": "blue", "headwear": "jata", "outfit": "tunic",

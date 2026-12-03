@@ -24,12 +24,18 @@ import verbs
 
 SLOTS = ("far-left", "left", "center-left", "center", "center-right", "right", "far-right")
 MAX_EXTRAS = 3
-MAX_ACTORS = 6
+MAX_ACTORS = verbs.MAX_ACTORS
 GATHER = re.compile(r"\b(gathers?|gathered|gathering|crowds?|crowded|surrounds?|surrounded|swarms?\s+(?:over|around|at)|"
                     r"swarmed|rush(?:es)?\s+(?:to|toward|towards)|closes? in|around (?:him|her|them|it))\b", re.I)
 
 # Groups of people: (key, words, look). A cast member whose id starts with the key is the group's look.
 PEOPLE_GROUPS = [
+    ("brother", r"(?:pandavas|(?:\w+ )?brothers)", {"rig": "man", "outfit": "tunic", "colour": "teal"}),
+    ("kaurava", r"kauravas", {"rig": "man", "outfit": "armour", "colour": "purple"}),
+    ("sage", r"sages|rishis", {"rig": "elder", "outfit": "robe", "colour": "saffron", "beard": True}),
+    ("deity", r"gods|deities", {"rig": "man", "outfit": "robe", "colour": "gold"}),
+    ("vanara", r"vanaras", {"rig": "man", "head": "monkey", "outfit": "tunic", "colour": "clay",
+                            "attachments": ["tail"]}),
     ("servant", r"servants|attendants|maids|maidservants|handmaids",
      {"rig": "man", "outfit": "tunic", "colour": "olive", "accent": "clay", "headwear": "turban", "skin": "brown"}),
     ("guard", r"guards|soldiers|warriors|sentries|sentinels|army|troops|watchmen",
@@ -154,6 +160,9 @@ def people(scene, narration, cast, group, match, catalog):
     lead = _lead(scene, narration, match.start())
     gather = bool(GATHER.search(narration[match.start():]))
     slots = _place(scene, lead, room, gather)
+    if room > len(slots):
+        occupied = {a["at"] for a in scene["actors"] if isinstance(a["at"], str)}
+        slots += [slot for slot in SLOTS if slot not in occupied and slot not in slots][:room - len(slots)]
     base = next((v for k, v in cast.items() if k.startswith(key) and "creature" not in v), look)
     ids = []
     taken = {a["id"] for a in scene["actors"]}
@@ -163,8 +172,8 @@ def people(scene, narration, cast, group, match, catalog):
             n += 1
         ident = key if key not in taken else f"{key}-{n}"
         taken.add(ident)
-        cast.setdefault(ident, dict(base))
-        scene["actors"].append({"id": ident, "at": slot, **({"facing": lead["id"]} if lead else {})})
+        cast.setdefault(ident, {**base, "extra": True})
+        scene["actors"].append({"id": ident, "at": slot, "scale": 0.75, **({"facing": lead["id"]} if lead else {})})
         ids.append(ident)
     if gather and lead and ids:
         _go(scene, narration, match.start(), ids, True, lead["id"])
@@ -191,7 +200,7 @@ def animals(scene, narration, cast, kind, what, match):
         ident = f"{what}-{n}"
         if kind == "rig":
             cast.setdefault(ident, {"rig": what})
-            scene["actors"].append({"id": ident, "at": slot, **({"facing": lead["id"]} if lead else {})})
+            scene["actors"].append({"id": ident, "at": slot, "scale": 0.75, **({"facing": lead["id"]} if lead else {})})
         else:
             prop = {"id": ident, "kind": what if kind == "prop" else "icon", "at": slot,
                     "facing": "left" if lead and verbs._x(slot) > verbs._x(lead.get("at")) else "right"}
@@ -408,9 +417,9 @@ def soul(scene, narration):
     return ["soul"]
 
 
-def add(scene, narration, cast, catalog):
+def add(scene, narration, cast, catalog, allow_empty=False):
     """Adds what the line names and the scene lacks. Returns the ids of everything added."""
-    if not isinstance(scene, dict) or scene.get("graphic") or not scene.get("actors"):
+    if not isinstance(scene, dict) or "graphic" in scene or (not scene.get("actors") and not allow_empty):
         return []
     scene.setdefault("props", [])
     scene.setdefault("timeline", [])
@@ -424,11 +433,17 @@ def add(scene, narration, cast, catalog):
     for group in PEOPLE_GROUPS:
         m = re.search(rf"\b(?:{group[1]})\b", text, re.I)
         if m:
+            collective = next((key for key, words in verbs.GROUPS.items()
+                               if re.search(rf"\b(?:{words})\b", m.group(), re.I)), None)
+            if collective and verbs.group_members(collective, cast, text):
+                continue
             added += people(scene, text, cast, group, m, catalog)
             break
     for word, (kind, what) in ANIMALS.items():
         m = re.search(rf"\b{word}\b", text, re.I)
         if m:
+            if word == "monkeys" and verbs.group_members("vanaras", cast, text):
+                continue
             added += animals(scene, text, cast, kind, what, m)
             break
     m = SWARM.search(text)

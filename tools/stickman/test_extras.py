@@ -259,3 +259,19 @@ class AliasTests(unittest.TestCase):
             s = scene([("midas", "left")])
             extras.add(s, line, {}, CATALOG)
             self.assertIn(kind, {p["kind"] for p in s["props"]}, line)
+
+
+class EnsembleExtrasTests(unittest.TestCase):
+    def test_unrepresented_collective_uses_small_extras_up_to_seven(self):
+        cast = {}
+        shot = scene([(f"hero-{i}", slot) for i, slot in enumerate(extras.SLOTS[:5])])
+        added = extras.add(shot, "The army waits.", cast, CATALOG)
+        self.assertEqual(2, len(added))
+        self.assertEqual(7, len(shot["actors"]))
+        self.assertTrue(all(actor["scale"] < 1 for actor in shot["actors"][-2:]))
+        self.assertEqual([], verbs.mentions("The army waits.", cast))
+
+    def test_named_group_members_prevent_generic_replacements(self):
+        cast = {"odin": {"rig": "elder"}, "thor": {"rig": "large"}}
+        shot = scene([("odin", "center"), ("thor", "right")])
+        self.assertEqual([], extras.add(shot, "The gods wait.", cast, CATALOG))

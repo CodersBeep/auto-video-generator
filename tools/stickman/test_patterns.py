@@ -212,3 +212,17 @@ class HaloTests(unittest.TestCase):
         plain = scene()
         gods.halo(plain, "Indra sits beside the king and talks.", cast)
         self.assertFalse(any(a.get("aura") for a in plain["actors"]))
+
+
+class ProcessionTests(unittest.TestCase):
+    def test_journey_preserves_order_and_spacing_through_the_walk(self):
+        ids = ["leader", "brother", "sister", "dog"]
+        cast = {cid: {"rig": "dog" if cid == "dog" else "man"} for cid in ids}
+        staged = patterns.expand({"pattern": "journey", "who": ids}, 5, cast, director.manifest())
+        starts = {actor["id"]: actor["at"]["x"] for actor in staged["actors"]}
+        self.assertEqual(ids, sorted(starts, key=starts.get, reverse=True))
+        self.assertEqual(ids, staged["camera"][0]["frame"])
+        moves = [action for action in staged["timeline"] if action["do"] == "move"]
+        self.assertEqual(len(ids), len(moves))
+        self.assertEqual(1, len({(action["t"], action["duration"], action["ease"],
+                                 round(action["to"]["x"] - starts[action["who"]], 3)) for action in moves}))

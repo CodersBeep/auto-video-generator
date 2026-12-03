@@ -536,3 +536,36 @@ class HeavenPlaceTests(unittest.TestCase):
         self.assertEqual("svarga", entry["setting"])
         flying = director.place_words({"setting": "sky"}, "He flies up toward heaven.", places, set())
         self.assertEqual("sky", flying["setting"])
+
+
+class EnsembleDirectorTests(unittest.TestCase):
+    def test_seven_named_actors_replace_unmentioned_fillers_and_share_a_wide_frame(self):
+        cast = {name: {"rig": "man"} for name in ("zeus", "hera", "ares", "athena", "apollo",
+                                                  "artemis", "hermes", "visitor")}
+        raw = {"actors": [{"id": cid, "at": "center"} for cid in reversed(cast)]}
+        shot = director.normalise(raw, "s1", "Zeus, Hera, Ares, Athena, Apollo, Artemis, and Hermes wait.",
+                                  5, {}, cast, "ancient", CATALOG)
+        self.assertEqual(set(cast) - {"visitor"}, {a["id"] for a in shot["actors"]})
+        xs = sorted(a["at"]["x"] for a in shot["actors"])
+        self.assertEqual(1, len({round(b - a, 3) for a, b in zip(xs, xs[1:])}))
+        self.assertTrue(all(key["shot"] == "wide" and len(key["frame"]) == 7 for key in shot["camera"]))
+
+    def test_fallen_members_stay_out_of_later_groups_until_revived(self):
+        cast = {name: {"rig": "man", "groups": ["brothers"]} for name in ("thor", "loki", "baldr")}
+        lines = ("The brothers set out.", "Loki and Baldr fall.", "They cross the desert.",
+                 "Baldr comes back to life.", "The brothers walk.")
+        rows = [(f"s{i}", line, 5, {}, None) for i, line in enumerate(lines)]
+        planned = list(director.ensemble_rows(rows, cast))
+        staged = [director.normalise({"actors": [{"id": "loki"}]}, *row[:4], cast, "ancient", CATALOG)
+                  for row in planned]
+        self.assertEqual({"loki", "baldr"}, {a["who"] for a in staged[1]["timeline"] if a["do"] == "fall-down"})
+        self.assertEqual(["thor"], [a["id"] for a in staged[2]["actors"]])
+        self.assertEqual({"thor", "baldr"}, {a["id"] for a in staged[-1]["actors"]})
+
+    def test_casting_recovers_named_figures_missing_from_the_model_output(self):
+        with patch.object(director, "ask", return_value={"era": "ancient", "cast": {"yudhishthira": {"rig": "man"}}}):
+            _, cast = director.cast_for(None, "", "", ["Bhima, Nakula, and Sahadeva greet Yudhishthira."], (), CATALOG)
+        self.assertTrue(cast["yudhishthira"]["beard"])
+        self.assertEqual(("large", "mace"), (cast["bhima"]["rig"], cast["bhima"]["item"]))
+        self.assertEqual(cast["nakula"]["rig"], cast["sahadeva"]["rig"])
+        self.assertNotEqual(cast["nakula"]["colour"], cast["sahadeva"]["colour"])

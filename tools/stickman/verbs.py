@@ -10,6 +10,7 @@ scene first (cast_line), and an object the line has someone use goes in their ha
 """
 import re
 
+import gods
 import patterns
 
 DET = r"(?:the|a|an|it|its|her|his|their|this|that|them|one|some)"
@@ -191,28 +192,80 @@ def _named(narration, cid):
 
 
 GENERIC = {"king", "queen", "god", "goddess", "lord", "lady", "the", "great", "young", "old"}
-MAX_ACTORS = 4
+MAX_ACTORS = 7
 OPEN_SLOTS = ("center-right", "center-left", "right", "left", "center", "far-right", "far-left")
 
+GROUPS = {
+    "pandavas": r"pandavas",
+    "kauravas": r"kauravas",
+    "brothers": r"(?:(?:the|his|her|their)\s+)?(?:(?:two|three|four|five|six|seven)\s+)?brothers",
+    "husbands": r"husbands",
+    "sages": r"sages|rishis",
+    "gods": r"gods|deities",
+    "vanaras": r"vanaras|monkeys",
+    "army": r"army|troops|soldiers|warriors|guards",
+}
 
-def cast_line(scene, narration, cast):
+PANDAVAS = ("yudhishthira", "yudhisthira", "bhima", "bheema", "arjuna", "arjun", "nakula", "sahadeva", "sahadev")
+KAURAVAS = ("duryodhana", "duryodhan", "duhshasana", "dushasana", "vikarna")
+
+
+def group_members(group, cast, narration=""):
+    """Resolve collective names through explicit cast membership and familiar roles."""
+    def belongs(cid, look):
+        words = set(cid.split("-"))
+        pandava = bool(words.intersection(PANDAVAS))
+        if group == "brothers" and pandava:
+            # When the line names a different family, use that family's cast metadata.
+            return not any(_named(narration, name) >= 0 and not set(name.split("-")).intersection(PANDAVAS)
+                           and "brothers" in other.get("groups", []) for name, other in cast.items())
+        if group in look.get("groups", []):
+            return True
+        return {
+            "pandavas": pandava,
+            "kauravas": bool(words.intersection(KAURAVAS)),
+            "husbands": pandava and any("draupadi" in name.split("-") for name in cast),
+            "brothers": "brother" in words,
+            "sages": bool(words & {"sage", "rishi", "drona", "dronacharya", "vyasa", "narada", "vashishta", "vishvamitra"}),
+            "gods": bool(gods.DIVINE.search(cid)) or "ares" in words,
+            "vanaras": look.get("head") == "monkey" or bool(words & {"vanara", "monkey"}),
+            "army": bool(words & {"soldier", "guard", "trooper", "warrior"}),
+        }[group]
+
+    return [cid for cid, look in cast.items() if not look.get("extra") and "creature" not in look and belongs(cid, look)]
+
+
+def mentions(narration, cast):
+    """Cast ids in mention order, including collective references."""
+    positions = {cid: start for cid, look in cast.items()
+                 if not look.get("extra") and (start := _named(narration, cid)) >= 0}
+    for group, words in GROUPS.items():
+        if match := re.search(rf"\b(?:{words})\b", narration or "", re.I):
+            for cid in group_members(group, cast, narration):
+                positions.setdefault(cid, match.start())
+    return sorted(positions, key=positions.get)
+
+
+def cast_line(scene, narration, cast, companions=(), down=()):
     """Puts everyone the line names in the scene: "Hades raises a hand toward Eurydice" needs Eurydice on screen.
     Returns the ids added. Creatures are props, so they are left to the staging."""
-    if not isinstance(scene, dict) or scene.get("graphic"):
+    if not isinstance(scene, dict) or "graphic" in scene:
         return []
     actors = scene.setdefault("actors", [])
     present = {a["id"] for a in actors}
-    named = sorted((_named(narration, cid), cid) for cid, look in cast.items()
-                   if cid not in present and "creature" not in look)
+    named = [cid for cid in dict.fromkeys([*mentions(narration, cast), *companions])
+             if cid in cast and cid not in present and cid not in down and "creature" not in cast[cid]]
     added = []
-    for start, cid in named:
-        if start < 0 or len(actors) >= MAX_ACTORS:
-            continue
+    for cid in named:
+        if len(actors) >= MAX_ACTORS:
+            break
         taken = [_x(a.get("at")) for a in actors] + [_x(p.get("at")) for p in scene.get("props", [])
                                                      if not p.get("on")]
         slot = next((s for s in OPEN_SLOTS if all(abs(SLOT_X[s] - x) > 0.12 for x in taken)), "center-right")
         lead = actors[0]["id"] if actors else None
         actors.append({"id": cid, "at": slot, **({"facing": lead} if lead else {})})
+        if cast[cid].get("giant"):
+            actors[-1]["scale"] = gods.GIANT_SCALE
         added.append(cid)
     return added
 

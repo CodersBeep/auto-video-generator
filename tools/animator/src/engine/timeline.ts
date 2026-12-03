@@ -3,7 +3,7 @@ import {SLOTS} from "../spec/schema";
 import {type Body, BODIES, type Pose, POSES, armShoulder, blend, gait, handWorld, joints, reachAngles} from "../rigs/body";
 import {propShape} from "../world/props";
 import {ravenGrip} from "../rigs/Raven";
-import {ICON_LIFT, type PlacedProp, floats, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
+import {ensembleScale, ICON_LIFT, type PlacedProp, floats, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
 import {ease} from "./ease";
 import {GRAPPLE_REACH, GRAPPLE_SECONDS, grappleAt, gripInCreature, hullContact, rockRider, type Grip} from "./grapple";
 import {pathPoint} from "./paths";
@@ -204,11 +204,13 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const withEffects = options.effects ?? true;
   const props = placeProps(scene, ground);
 
+  const groupScale = ensembleScale(scene);
   const actors: ActorState[] = scene.actors.map((a) => {
     const look = cast[a.id];
     const body = BODIES[look?.rig ?? "man"];
+    const scale = a.scale * (a.on || a.pose === "fly" ? 1 : groupScale);
     const mode = a.pose === "fly" ? "fly" : "stand";
-    const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, a.scale);
+    const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, scale);
     const pose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
     let {x, y} = placePoint(a.at, ground);
     // A flyer at a named spot hovers in the frame above the ground, never at or below it (the sky's ground is off-frame).
@@ -223,11 +225,11 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         // Seated on a prop: the hips rest on its top, the feet hang toward the floor.
         const seat = shape.parts.seat ? propPoint(prop, "seat") : {x: prop.x, y: topOf(prop)};
         x = seat.x;
-        y = seat.y - joints(body, POSES.sit).hip.y * a.scale;
+        y = seat.y - joints(body, POSES.sit).hip.y * scale;
       }
     }
     return {
-      id: a.id, x, y, mode, body, pose, scale: a.scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
+      id: a.id, x, y, mode, body, pose, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
       eyesClosed: 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding ?? null, bothHands: twoHands, seat: a.on ?? null,
       wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: a.hidden ? 0 : 1, turn: 0,
