@@ -130,6 +130,12 @@ class FormatPlanningTests(unittest.TestCase):
                 self.assertEqual(shots, written)
                 self.assertIn("Chapter 4 of 4", model.prompts[-1])
 
+    def test_a_story_keeps_its_last_draft_when_only_the_editor_objects(self):
+        no = {"passed": False, "reason": "beat 2 is close to beat 1", "beats": [2]}
+        model = FakeModel(verdicts=[no] * 12)
+        beats, _ = plan(model, video_format="story")
+        self.assertEqual(8, len(beats))
+
     def test_story_accepts_a_twenty_word_line(self):
         narration = ("Midas drops the golden apple at the riverbank and asks the god to take back "
                      "the gift that ruined him.")

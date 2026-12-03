@@ -559,6 +559,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 "a 'beats' array of objects", "a 'beats' object")
             system += (" Use the response schema keys beat_1, beat_2, and so on, in numeric order. "
                        "These keys restart at beat_1 on every request. They are local to the batch.")
+        drafted = None  # a story batch that passed every check but the editor's review
         for attempt in range(3):
             try:
                 messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
@@ -575,6 +576,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                     finished = len(candidate) == shot_count
                     check_copy([line for _, line in candidate], hook=pack.hook_question,
                                ending=pack.answer_ending and finished, pack=pack)
+                    if pack.format == "story":
+                        drafted = (candidate, result.get("outline"))
                     try:
                         candidate = reviewed(settings, topic, candidate, finished, pack, rewrite_ok=attempt < 2)
                     except ValueError as error:
@@ -647,6 +650,17 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         print(f"Splitting chapter {index + 1} after validation failed: {reason}", flush=True)
                         generate_batch(index, purpose, first, chapter_count, written)
                         generate_batch(index, purpose, count - first, chapter_count, written + first)
+                        return
+                    if drafted and "Editorial review" in reason:
+                        # A long story is not thrown away over an editor's taste: the last draft passed every hard check.
+                        print(f"Keeping chapter {index + 1}'s last draft after review: {reason[:200]}", flush=True)
+                        candidate, proposed = drafted
+                        if not outline:
+                            outline = (proposed if isinstance(proposed, str) and proposed.strip() and len(proposed) <= 1200
+                                       else " ".join(line for _, line in candidate[len(beats):])[:1200])
+                        beats[:] = candidate
+                        if checkpoint is not None:
+                            checkpoint({"outline": outline, "beats": beats})
                         return
                     raise ValueError(f"Could not generate a valid chapter {index + 1}: {reason}") from None
                 print(f"Retrying chapter {index + 1}: {reason}", flush=True)
