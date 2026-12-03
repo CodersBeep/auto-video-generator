@@ -9,6 +9,7 @@ import {ADVENTURE_PROPS} from "./adventure-props";
 import {FORTIFICATION_PROPS} from "./fortification";
 import {SUN_BOX} from "./raven-components";
 import {CelestialChariot} from "./celestial-chariot";
+import {SEAT_PROPS} from "./seats";
 import {SIGN_PROPS} from "./signs";
 import {BATTLE_PROPS} from "./battle-props";
 import {MYTH_FLOATS, MYTH_PROPS} from "./myth-props";
@@ -148,6 +149,7 @@ export const PROPS: Record<string, PropShape> = {
   ...MONSTER_PROPS,
   ...LANDMARK_PROPS,
   ...SIGN_PROPS,
+  ...SEAT_PROPS,
   ...BATTLE_PROPS,
   // Drawn by the scene from the episode's icon SVGs; listed so it has a size and can be held or placed.
   icon: {height: 80, description: "an icon from the library, for any thing no prop covers (name it in icon)", parts: {},

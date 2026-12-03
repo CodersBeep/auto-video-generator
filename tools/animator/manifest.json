@@ -2139,6 +2139,340 @@
       ],
       "floats": false
     },
+    "indian-throne": {
+      "description": "simhasana",
+      "parts": [
+        "seat"
+      ],
+      "height": 57,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "indian-bench": {
+      "description": "bench",
+      "parts": [
+        "seat"
+      ],
+      "height": 55,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "indian-stool": {
+      "description": "low carved stool",
+      "parts": [
+        "seat"
+      ],
+      "height": 53,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "indian-cushion": {
+      "description": "cushion",
+      "parts": [
+        "seat"
+      ],
+      "height": 8,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "indian-bed": {
+      "description": "woven charpai",
+      "parts": [
+        "seat"
+      ],
+      "height": 48,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "greek-throne": {
+      "description": "carved Greek throne",
+      "parts": [
+        "seat"
+      ],
+      "height": 57,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "greek-bench": {
+      "description": "bench",
+      "parts": [
+        "seat"
+      ],
+      "height": 55,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "greek-stool": {
+      "description": "curved klismos chair",
+      "parts": [
+        "seat"
+      ],
+      "height": 53,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "greek-cushion": {
+      "description": "cushion",
+      "parts": [
+        "seat"
+      ],
+      "height": 8,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "greek-bed": {
+      "description": "Greek bed",
+      "parts": [
+        "seat"
+      ],
+      "height": 48,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "norse-throne": {
+      "description": "Norse high seat",
+      "parts": [
+        "seat"
+      ],
+      "height": 57,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "norse-bench": {
+      "description": "bench",
+      "parts": [
+        "seat"
+      ],
+      "height": 55,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "norse-stool": {
+      "description": "wooden stool",
+      "parts": [
+        "seat"
+      ],
+      "height": 53,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "norse-cushion": {
+      "description": "cushion",
+      "parts": [
+        "seat"
+      ],
+      "height": 8,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "norse-bed": {
+      "description": "Norse plank bed",
+      "parts": [
+        "seat"
+      ],
+      "height": 48,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "plain-throne": {
+      "description": "royal throne",
+      "parts": [
+        "seat"
+      ],
+      "height": 57,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "plain-bench": {
+      "description": "bench",
+      "parts": [
+        "seat"
+      ],
+      "height": 55,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "plain-stool": {
+      "description": "stool",
+      "parts": [
+        "seat"
+      ],
+      "height": 53,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "plain-cushion": {
+      "description": "cushion",
+      "parts": [
+        "seat"
+      ],
+      "height": 8,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "plain-bed": {
+      "description": "bed",
+      "parts": [
+        "seat"
+      ],
+      "height": 48,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "rest-rock": {
+      "description": "rock",
+      "parts": [
+        "seat"
+      ],
+      "height": 48,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "rest-log": {
+      "description": "log",
+      "parts": [
+        "seat"
+      ],
+      "height": 48,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "greek-kline": {
+      "description": "Greek dining kline",
+      "parts": [
+        "seat"
+      ],
+      "height": 56,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "feast-table": {
+      "description": "long feast table with platters and cups",
+      "parts": [],
+      "height": 91,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
     "broken-chariot-wheel": {
       "description": "Broken wooden chariot wheel with snapped rim, splintered spokes and a piece of axle on the ground. Battlefield wreckage or a damaged wagon.",
       "parts": [],
