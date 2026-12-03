@@ -1,3 +1,4 @@
+from unittest import mock
 """Video formats: chosen to fit the title, applied to the planner, and kept across retries."""
 import json
 import shutil
@@ -264,6 +265,25 @@ class OutlineCheckTests(unittest.TestCase):
         self.assertIn("at least 28", problem)
         self.assertIsNone(ai_episode.outline_problem({"outline": self.outline(15), "brief": True,
                                                        "exhausted": "The fable has only fifteen events."}, 40, 28))
+
+
+
+class CrowdedOutlineTests(unittest.TestCase):
+    def test_a_short_target_keeps_a_crowded_outline_instead_of_failing(self):
+        import ai_episode
+        crowded = ["Imagine a king who walks north with a dog."] + [
+            f"Brother {i} falls, and the king says he was too proud." for i in range(12)] + [
+            "Would you keep faith with a loyal friend?"]
+        with mock.patch.object(ai_episode, "complete", return_value={"outline": crowded}), \
+                mock.patch.object(ai_episode, "compound_story_line", side_effect=lambda line: "falls, and" in line):
+            self.assertEqual(ai_episode.story_outline({}, "topic", "title", 14), crowded)
+
+    def test_an_outline_with_no_closing_question_still_fails(self):
+        import ai_episode
+        with mock.patch.object(ai_episode, "complete", return_value={"outline": ["One event."] * 3 + ["No question."]}):
+            with self.assertRaises(ValueError):
+                ai_episode.story_outline({}, "topic", "title", 14)
+
 
 if __name__ == "__main__":
     unittest.main()

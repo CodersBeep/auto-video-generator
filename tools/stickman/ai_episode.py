@@ -460,6 +460,9 @@ def story_floor(target):
     return (7 * target + 9) // 10
 
 
+CROWDED = "These entries hold several events;"
+
+
 def outline_problem(result, target, minimum):
     """What is wrong with a story outline, in words the writer can act on, or None when it is usable. An outline
     between the full-story minimum and the target passes; a shorter one needs a brief tale and a reason."""
@@ -476,7 +479,7 @@ def outline_problem(result, target, minimum):
         return f"Entries contain unprintable characters: {bad[0][:80]!r}."
     compound = [entry for entry in outline if compound_story_line(entry)]
     if compound:
-        return f"These entries hold several events; split each into one event per entry: {compound[:3]}."
+        return f"{CROWDED} split each into one event per entry: {compound[:3]}."
     if len({entry.strip().casefold() for entry in outline}) != len(outline):
         return "Some entries repeat; every entry must be a different event."
     last = outline[-1]
@@ -505,13 +508,21 @@ def story_outline(settings, topic, title, target):
         '"exhausted": "", "brief": false}.'
     )
     request = json.dumps({"topic": topic, "title": title, "target": target, "full_story_minimum": minimum})
+    crowded = None
     for _ in range(3):
         result = complete(settings, [{"role": "system", "content": system}, {"role": "user", "content": request}],
                           4096, response_format={"type": "json_object"})
         problem = outline_problem(result, target, minimum)
         if not problem:
             return result["outline"]
+        if problem.startswith(CROWDED):
+            crowded = result["outline"]
         request += f"\nYour last outline was rejected: {problem} Fix that and return the whole outline again."
+    if crowded:
+        # A short target can force a long tale into fewer entries than it has events. Crowded entries are a style
+        # problem the line writer and reviewer still work on, so keep the outline rather than lose the video.
+        print("Keeping an outline with crowded entries: the shot target is short for this story", flush=True)
+        return crowded
     raise ValueError("Could not plan a complete story at the requested shot depth")
 
 
