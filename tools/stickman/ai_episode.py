@@ -494,7 +494,14 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 break
     if len(beats) == shot_count:
         if general:
-            repaired = reviewed(provider_settings(), topic, beats, True, pack)
+            try:
+                repaired = reviewed(provider_settings(), topic, beats, True, pack)
+            except ValueError as error:
+                if pack.format != "story" or "Editorial review" not in str(error):
+                    raise
+                # As in a fresh run, a finished story is not thrown away over the editor's taste.
+                print(f"Keeping the saved story after review: {str(error)[:200]}", flush=True)
+                repaired = beats
             if repaired != beats and checkpoint:
                 checkpoint({"outline": outline, "beats": repaired})
             beats = repaired
