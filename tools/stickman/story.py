@@ -325,6 +325,7 @@ def plot_continuity(scenes, cast, prop_kinds):
             scene["sequence"] = {**scene["sequence"], "id": split_group}
         previous_group = group
         actors = {a["id"]: a for a in scene["actors"]}
+        presence = scene.get("presence")
         matches = list(actor_name.finditer(line))
         bride = next((cid for cid, pieces in wardrobe.items() if "dress" in pieces and cid in actors), None)
         pronoun = re.compile(r"\b(?:he|she|they)\b", re.I)
@@ -339,14 +340,14 @@ def plot_continuity(scenes, cast, prop_kinds):
             return last_subject if last_subject in actors and pronoun.search(line[start:index]) else (
                 next(iter(actors)) if len(actors) == 1 else None)
 
-        if re.search(r"\b(?:ride|rides|rode|return|returns|returned) home\b", line, re.I):
+        if presence is None and defeated and re.search(r"\b(?:ride|rides|rode|return|returns|returned) home\b", line, re.I):
             participants = {names[m[0].lower()] for m in matches}
-            if defeated and participants:
+            if participants:
                 remove_objects(scene, actors.keys() - participants)
                 actors = {a["id"]: a for a in scene["actors"]}
 
         def actor_for(cid):
-            if cid not in cast:
+            if cid not in cast or (presence is not None and cid not in presence["present"]):
                 return None
             if cid not in actors:
                 if len(actors) >= 10 or cast[cid].get("creature"):
@@ -445,11 +446,14 @@ def plot_continuity(scenes, cast, prop_kinds):
                 if explains := re.search(r"\bexplains?\b", line, re.I):
                     speaker = subject(explains.start())
                     if speaker in actors and lifter and speaker != lifter:
+                        if presence is not None:
+                            scene["timeline"] = [cue for cue in scene["timeline"] if not (
+                                cue["do"] == "talk-to" and cue["who"] == speaker and cue["target"] == lifter)]
                         spectacle.plot_cue(scene, "talk-to", speaker, 0.58, span=0.37, target=lifter)
                 spectacle.plot_frame(scene, wearer, lifter, *(names[m[0].lower()] for m in matches))
         if bride and "veil" in wardrobe.get(bride, ()) and not verbs.COSTUME_OFF.search(line):
             worked.add("veil")
-        if worked and bride and verbs.COSTUME_ON.search(line) and "dress" in worked:
+        if presence is None and worked and bride and verbs.COSTUME_ON.search(line) and "dress" in worked:
             named = {names[m[0].lower()] for m in matches}
             overlaps = {cid for cid, actor in actors.items() if cid != bride and cid not in named
                         and actor["at"] == actors[bride]["at"]}

@@ -42,6 +42,8 @@ function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, co
         const id = ref.split(".")[0];
         const actor = state.actors.find(person => person.id === id);
         if (state.departing?.has(actor?.seat ?? id)) return false;
+        if (actor && scene.actors.some(spec => spec.id === id && spec.entry)
+          && (actor.x < 55 || actor.x > STAGE.width - 55)) return false;
         const carry = context?.options.carry;
         return !actor || !carry || carry.actors.some(before => before.id === actor.id)
           || (actor.x >= 55 && actor.x <= STAGE.width - 55);

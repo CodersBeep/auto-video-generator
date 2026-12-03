@@ -449,8 +449,27 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (props.has(id) && carry?.props.get(id)?.spec.kind === props.get(id)?.spec.kind) parts.set(key, value);
   }
   const effects: EffectState[] = withEffects ? [...(carry?.effects ?? [])].filter(effect => effect.start + effect.duration + 6 >= t) : [];
-  if (carry) {
-    for (const actor of actors) {
+  // Use the carried positions for lanes so a short or interrupted walk cannot move the next line's boundary.
+  const blockingOrder = scene.planned_blocking && !scene.allow_crossing
+    ? actors.filter(actor => !actor.seat && actor.mode === "stand" && actor.pose.lie < 0.5 && actor.opacity > 0)
+      .map(actor => ({id: actor.id, x: actor.x})).sort((a, b) => a.x - b.x)
+    : [];
+  const keepLane = (id: string, x: number, stride?: number, duration?: number, time?: number) => {
+    const index = blockingOrder.findIndex(actor => actor.id === id);
+    if (index < 0) return x;
+    const start = blockingOrder[index].x;
+    const neighbor = blockingOrder[index + (x < start ? -1 : 1)];
+    if (!neighbor) return x;
+    if (stride !== undefined && scene.timeline.some(cue => cue.do === "move" && cue.who === neighbor.id
+      && cue.stride === stride && cue.duration === duration && cue.t === time)) return x;
+    const midpoint = (start + neighbor.x) / 2;
+    return x < start ? Math.max(x, midpoint) : Math.min(x, midpoint);
+  };
+
+  if (carry || scene.actors.some(actor => actor.entry)) {
+    for (const [index, actor] of actors.entries()) {
+      const entrySide = scene.actors[index].entry;
+      if ((!carry || scene.planned_blocking) && !entrySide) continue;
       const before = carriedActors.get(actor.id);
       const reveal = scene.timeline.find(action => action.do === "show" && action.who === actor.id);
       if (reveal && (!before || before.opacity === 0)) {
@@ -465,17 +484,19 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         continue;
       }
       if (before || actor.seat) continue;
-      if (actor.opacity > 0 && actor.mode === "stand" && actor.pose.lie < 0.5) {
+      if (actor.opacity > 0 && (entrySide || actor.mode === "stand") && actor.pose.lie < 0.5) {
         // Walk in from the nearer side. Ease into view at the edge of the stage.
-        const edge = actor.x < STAGE.width / 2 ? -45 : STAGE.width + 45;
-        const span = Math.max(0.25, Math.min(scene.duration * 0.7, Math.abs(actor.x - edge) / WALK_SPEED));
+        const edge = (entrySide ? entrySide === "left" : actor.x < STAGE.width / 2) ? -45 : STAGE.width + 45;
+        const distance = entrySide ? Math.max(...scene.actors.map(spec =>
+          spec.entry === entrySide ? Math.abs(placePoint(spec.at, ground).x - edge) : 0)) : Math.abs(actor.x - edge);
+        const span = Math.max(0.25, Math.min(scene.duration * 0.7, distance / WALK_SPEED));
         const entry = t / span;
         if (entry < 1) {
           actor.facing = edge < 0 ? 1 : -1;
           actor.x = edge + (actor.x - edge) * ease("walk", entry);
           actor.opacity = clamp(entry * 4, 0, 1);
           actor.gaitPhase = Math.abs(actor.x - edge) / (70 * actor.scale) * Math.PI;
-          actor.gaitAmount = clamp(Math.min(t * 5, (span - t) * 4), 0, 1);
+          actor.gaitAmount = actor.mode === "stand" ? clamp(Math.min(t * 5, (span - t) * 4), 0, 1) : 0;
         }
       } else if (actor.opacity > 0) {
         actor.opacity = ease("inOut", clamp(t / 0.65, 0, 1));
@@ -546,6 +567,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const handovers: {prop: string; from: string; to: string; p: number; lap?: boolean}[] = [];
 
   const speech = new Map<ActorState, number>();
+  const addressing = new Map<ActorState, ActorState>();
   const listening = new Map<ActorState, {speaker: ActorState; amount: number; nod: number}>();
   const clasps: {actor: ActorState; partner: ActorState; amount: number}[] = [];
   const pours = new Map<string, {prop: string; amount: number; angle: number}>();
@@ -727,7 +749,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const other = props.has(action.target.split(".")[0]) ? null : actors.find((a) => a.id === action.target.split(".")[0]);
         // Stop short of a big body by its size too, so a god walking up to a giant does not stand inside him.
         const gap = other ? PERSONAL_GAP * (actor.scale + other.scale) / 2 : REACH_GAP * actor.scale;
-        const stop = goal + side * gap;
+        const approached = side < 0 ? Math.max(actor.x, goal - gap) : Math.min(actor.x, goal + gap);
+        const stop = scene.planned_blocking ? keepLane(actor.id, approached) : goal + side * gap;
         const distance = Math.abs(stop - actor.x);
         const speed = (action.do === "run-to" ? RUN_SPEED : WALK_SPEED) * actor.scale;
         const duration = Math.max(action.duration ?? 0, 0.4, distance / (speed * PACE_LIMIT));
@@ -787,6 +810,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const to = action.stride === undefined ? destination(action.to) : {
           x: clamp(from.x + action.stride * STAGE.width, 36, STAGE.width - 36), y: from.y,
         };
+        if (action.do === "move") to.x = keepLane(actor.id, to.x, action.stride, action.duration, action.t);
         // A person moved along the ground walks there, at no more than a natural walking pace.
         const walking = action.do === "move" && actor.mode === "stand" && actor.pose.lie < 0.5 && Math.abs(to.y - from.y) < 40
           && (action.stride !== undefined || Math.abs(to.x - from.x) > 20) && (action.path === "line" || action.path === "curve");
@@ -795,7 +819,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const r = rawProgress(action.t, duration, t);
         const eased = ease(action.ease, r);
         const at = pathPoint(action.path, from, to, r, eased, action.height, pointsOf(action.via));
-        actor.x = at.x;
+        actor.x = action.do === "move" ? keepLane(actor.id, at.x, action.stride, action.duration, action.t) : at.x;
         actor.y = at.y;
         actor.tilt += action.spin * (action.path === "fall" ? r : eased);
         if (to.x !== from.x && r < 1) actor.facing = to.x > from.x ? 1 : -1;
@@ -890,6 +914,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           speech.set(actor, actor.talking * speechEmphasis(scene, t, action.t, dur, raw));
           const partner = actors.find(other => other.id === action.target.split(".")[0] && other !== actor);
           if (partner) {
+            addressing.set(actor, partner);
             const amount = Math.min(poseEntry(elapsed, dur), poseEntry(dur - elapsed, dur));
             const nod = Math.sin(Math.PI * clamp((raw - 0.34) / 0.48, 0, 1)) ** 2;
             listening.set(partner, {speaker: actor, amount, nod});
@@ -1318,6 +1343,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const to = destination(action.to);
         const gap = (REACH_GAP + 30) * actor.scale;
         const side = to.x >= pushed.x ? 1 : -1;
+        to.x = keepLane(actor.id, to.x - side * gap) + side * gap;
         const distance = Math.abs(to.x - pushed.x);
         const duration = action.duration ?? Math.max(0.6, distance / (WALK_SPEED * 0.6 * actor.scale));
         const r = rawProgress(action.t, duration, t);
@@ -1345,15 +1371,23 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     actor.mouth = Math.max(speaking, chatter);
     const gesturing = Math.max(speech.get(actor) ?? 0, speaking);
     const response = listening.get(actor);
+    const listener = addressing.get(actor);
+    if (scene.planned_blocking && listener && listener.x !== actor.x) {
+      actor.facing = listener.x < actor.x ? -1 : 1;
+      actor.lookAt = actorCentre(listener);
+    }
     if (actor.pose.lie < 0.3) {
       if (gesturing > 0) {
         const arm = actor.holding ? "armB" : "armF";
         actor.pose = {...actor.pose,
           [arm]: actor.bothHands ? actor.pose[arm] : [actor.pose[arm][0] + 32 * gesturing, actor.pose[arm][1] + 35 * gesturing],
           head: actor.pose.head - 3 * gesturing};
-      } else if (response && response.amount > 0 && actor.gaitAmount === 0) {
+      } else if (response && response.amount > 0 && (scene.planned_blocking || actor.gaitAmount === 0)) {
         const {speaker, amount, nod} = response;
-        if (amount > 0.5 && speaker.x !== actor.x) actor.facing = speaker.x < actor.x ? -1 : 1;
+        if (speaker.x !== actor.x) {
+          actor.facing = speaker.x < actor.x ? -1 : 1;
+          actor.lookAt = actorCentre(speaker);
+        }
         actor.pose = {...actor.pose, head: actor.pose.head + 12 * amount * nod,
           lean: actor.pose.lean + 2 * amount};
       }

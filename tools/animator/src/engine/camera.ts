@@ -489,12 +489,14 @@ export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpe
     const anchor = scenes[group.indices[0]].sequence?.anchor;
     const bounds = (anchor && anchors.get(anchor)) || group.bounds;
     const fullStage = {cx: STAGE.width / 2, cy: STAGE.height / 2, zoom: 1};
-    // Carried walking positions and falling silhouettes can reach past the painted stage edges.
+    const fixedBlocking = group.indices.some(i => scenes[i].planned_blocking);
+    // Carried positions and falling silhouettes can reach past the painted stage edges.
     // Fit both ends of the master to the full motion envelope so the opening cannot clip either.
-    const start = procession && bounds ? fitGroup(bounds, fullStage, CAPTION_ZONE, true) : fullStage;
+    const fitMotion = procession || fixedBlocking;
+    const start = fitMotion && bounds ? fitGroup(bounds, fullStage, CAPTION_ZONE, true) : fullStage;
     const end = bounds
       ? fitGroup(bounds, {cx: (bounds.left + bounds.right) / 2, cy: (bounds.top + bounds.bottom) / 2, zoom: 1.12},
-        CAPTION_ZONE, procession)
+        CAPTION_ZONE, fitMotion)
       : start;
     const master = {start, end, duration: group.duration};
     let used = false;
