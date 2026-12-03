@@ -1,6 +1,8 @@
+from pathlib import Path
 import unittest
 
 import packaging
+import remotion_render
 import sound
 
 
@@ -28,6 +30,31 @@ class PackagingTests(unittest.TestCase):
         packaging.package(scenes, "A Quiet Tale")
         self.assertEqual(["s1", "s2", "end"], [s["id"] for s in scenes])
         self.assertEqual("A Quiet Tale", scenes[-1]["card"]["title"])
+
+
+    def test_story_preserves_the_establishing_image_and_voices_the_question_card(self):
+        opening = scene("s1", "fall")
+        opening["actors"] = [{"id": "hero"}, {"id": "companion", "pose": "lie"}]
+        opening["character_titles"] = [{"name": "Hero"}]
+        episode = {"scenes": [opening, scene("s2", "strike")]}
+        question = "If heaven asked you to abandon someone who trusted you, what would you do?"
+        packaging.package_story(episode, "A Quiet Tale", question)
+
+        self.assertEqual(["s1", "s2", "end"], [item["id"] for item in episode["scenes"]])
+        self.assertEqual("A Quiet Tale", episode["title"])
+        self.assertEqual("story", episode["format"])
+        self.assertNotIn("character_titles", opening)
+        self.assertEqual([], opening["timeline"])
+        self.assertEqual("stand", opening["actors"][1]["pose"])
+        self.assertEqual(question, episode["scenes"][-1]["narration"])
+        self.assertEqual({"title": question, "calm": True}, episode["scenes"][-1]["card"])
+
+    def test_export_keeps_the_10_mbps_picture_and_encodes_192_kbps_aac(self):
+        render = (Path(__file__).resolve().parents[1] / "animator" / "render.ts").read_text()
+        self.assertIn('codec: "h264", videoBitrate: "10M"', render)
+        args = remotion_render.mux_args("ffmpeg", "picture.mp4", "sound.wav", "loudnorm", "out.mp4")
+        for option, value in {"-c:v": "copy", "-c:a": "aac", "-b:a": "192k"}.items():
+            self.assertEqual(value, args[args.index(option) + 1])
 
 
 if __name__ == "__main__":

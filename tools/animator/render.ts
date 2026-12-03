@@ -59,7 +59,7 @@ async function main() {
       const {serveUrl, comp, inputProps} = await composition(episode);
       let last = -1;
       await renderMedia({
-        serveUrl, composition: comp, inputProps, codec: "h264", crf: 18, muted: true,
+        serveUrl, composition: comp, inputProps, codec: "h264", videoBitrate: "10M", muted: true,
         outputLocation: args[1], chromiumOptions, concurrency: process.env.ANIMATOR_CONCURRENCY ?? null,
         onProgress: ({progress}) => {
           const step = Math.floor(progress * 10);
