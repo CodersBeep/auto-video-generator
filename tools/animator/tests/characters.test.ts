@@ -1,12 +1,18 @@
 import {createElement, type ReactElement} from "react";
+import {execFileSync} from "node:child_process";
+import {mkdirSync, writeFileSync} from "node:fs";
+import {fileURLToPath} from "node:url";
+import {SceneFrame} from "../src/engine/Scene";
+import {check} from "../src/spec/check";
+import {propShape} from "../src/world/props";
 import {createRequire} from "node:module";
 import {Person} from "../src/rigs/Person";
 import {palette} from "../src/world/palette";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Look, Scene} from "../src/spec/schema";
-import {evaluate} from "../src/engine/timeline";
-import {BODIES, POSES, handWorld, joints, reachAngles} from "../src/rigs/body";
+import {evaluate, standingFrame} from "../src/engine/timeline";
+import {BODIES, POSES, extraArm, handWorld, joints, reachAngles} from "../src/rigs/body";
 
 const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
   renderToStaticMarkup: (node: ReactElement) => string;
@@ -197,5 +203,153 @@ test("horned, tusked and animal rigs render soft contours", () => {
     const svg = rigMarkup({rig});
     assert.match(svg, /paint-order="stroke fill"/, rig);
     assert.doesNotMatch(svg, /NaN|<filter/, rig);
+  }
+});
+
+type MythFigure = {
+  id: string; tradition: string; look: Record<string, unknown>;
+  companions: string[]; equipment: string[]; scene: Record<string, unknown>;
+};
+
+function drawReviewedProp(kind: string, transform: string, t: number, key = kind) {
+  const Draw = propShape(kind).Draw;
+  return createElement("g", {key, transform, "data-prop": kind},
+    createElement(Draw, {p: palette("aegean"), era: "ancient", t, open: () => 0}));
+}
+
+test("every myth figure and creature renders as SVG with its held regalia", () => {
+  const figures = JSON.parse(execFileSync("python3", ["-c", `
+import json
+import director
+import gods
+catalog = director.manifest()
+figures = []
+for name, entry in gods.ICONOGRAPHY.items():
+    look = gods.creature(name, rigs=catalog["rig_options"]["rigs"])
+    look = look if look and "creature" in look else gods.apply(name, look or {"rig": "man"}, catalog["rig_options"])
+    scene = {"id": name, "duration": 4, "narration": "", "actors": [], "props": [], "timeline": []}
+    if "creature" not in look:
+        scene["actors"].append({"id": name, "at": {"x": .5}, "scale": look.get("scale", 1.6 if look.get("giant") else 1)})
+        gods.stage_iconography([scene], {name: look}, catalog["props"])
+    equipment = [part for part in (look.get("item"), entry.get("offhand"), *entry.get("extra_items", [])) if part]
+    figures.append({"id": name, "tradition": entry["tradition"], "look": look, "equipment": equipment,
+                    "companions": entry.get("companions", []), "scene": scene})
+print(json.dumps(figures))
+`], {cwd: fileURLToPath(new URL("../../stickman/", import.meta.url)), encoding: "utf8"})) as MythFigure[];
+
+  const time = 0.7, ground = 600, cards = new Map<string, ReactElement[]>();
+  for (const figure of figures) {
+    const {id, scene: raw, companions, tradition} = figure;
+    const artwork: ReactElement[] = [];
+    if (typeof figure.look.creature === "string") {
+      artwork.push(drawReviewedProp(figure.look.creature, "translate(135 269) scale(.72)", time));
+    } else {
+      const shot = Scene.parse(raw);
+      const look = Look.parse(figure.look);
+      const state = evaluate(shot, ground, time, {cast: {[id]: look}});
+      const actor = state.actors[0];
+      const main = shot.actors[0].holding;
+      assert.equal(actor.holding, main ?? null, id);
+      const declared = shot.actors[0].extra_holding.filter(id => id !== null);
+      assert.deepEqual([...state.extraHolders!.keys()], declared, id);
+      const held = [main, ...declared].flatMap(pid => pid ? [state.props.get(pid)!.spec.kind] : []);
+      assert.deepEqual(held, figure.equipment, id);
+      const markup = renderToStaticMarkup(createElement(Person, {look, state: actor, p: palette("aegean"), t: time}));
+      assert.equal([...markup.matchAll(/data-extra-head=/g)].length, look.heads - 1, id);
+      assert.equal([...markup.matchAll(/data-extra-arm=/g)].length, look.extra_arms, id);
+      const scale = look.heads === 10 || actor.scale > 1.5 ? 0.50 : 0.74;
+      artwork.push(createElement("g", {key: id, transform: `translate(126 269) scale(${scale}) translate(${-actor.x} ${-ground})`},
+        createElement(Person, {look, state: actor, p: palette("aegean"), t: time}),
+        [...state.props.values()].map(prop => drawReviewedProp(prop.spec.kind,
+          `translate(${prop.x} ${prop.base}) scale(${prop.scale})`, time, prop.spec.id))));
+    }
+    const winged = id === "perseus" ? [...companions, "pegasus"] : companions;
+    winged.forEach((kind, index) => {
+      const prop = ["huginn", "muninn"].includes(kind) ? "raven" : kind;
+      const wide = kind.includes("chariot") || kind === "bifrost" || kind === "pegasus";
+      const x = wide ? 154 : winged.length === 1 ? 205 : (index ? 219 + (index - 1) * 27 : 51);
+      const y = (kind === "huginn" || kind === "muninn") ? 178 + (index - 1) * 35 : 280;
+      const scale = wide ? 0.30 : 0.47;
+      artwork.unshift(drawReviewedProp(prop, `translate(${x} ${y}) scale(${scale})`, time, kind));
+    });
+    const markup = renderToStaticMarkup(createElement("svg", null, artwork));
+    assert.ok(markup.includes("<path") && !/NaN|Infinity|undefined/.test(markup), id);
+    const row = cards.get(tradition) ?? [];
+    const index = row.length, name = id.split("-").map(word => word[0].toUpperCase() + word.slice(1)).join(" ");
+    row.push(createElement("g", {key: id, transform: `translate(${20 + index % 5 * 276} ${70 + Math.floor(index / 5) * 328})`},
+      createElement("rect", {width: 268, height: 316, rx: 12, fill: "#faf5e9", stroke: "#e6dbc6"}),
+      createElement("path", {d: "M14 274 H254", stroke: "#dfd2bc", strokeWidth: 1}),
+      artwork,
+      createElement("text", {x: 134, y: 300, fill: "#29394a", textAnchor: "middle", fontSize: 17}, name)));
+    cards.set(tradition, row);
+  }
+  for (const [tradition, row] of cards) {
+    const height = 94 + Math.ceil(row.length / 5) * 328;
+    const svg = renderToStaticMarkup(createElement("svg",
+      {xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 1412 ${height}`, width: 1412, height,
+        fontFamily: "system-ui, sans-serif"},
+      createElement("rect", {width: "100%", height: "100%", fill: "#efe5d2"}),
+      createElement("text", {x: 24, y: 44, fill: "#29394a", fontSize: 29, fontWeight: 600},
+        tradition[0].toUpperCase() + tradition.slice(1) + " mythology"),
+      row));
+    if (process.env.WRITE_ICONOGRAPHY_LINEUPS === "1") {
+      const output = new URL("../../../ref-out/", import.meta.url);
+      mkdirSync(output, {recursive: true});
+      writeFileSync(new URL(`${tradition}.svg`, output), svg + "\n");
+    }
+  }
+});
+
+test("extra arms and their props follow the pose through strike and give", () => {
+  const vishnu = Look.parse({rig: "man", extra_arms: 2});
+  const shot = scene({
+    actors: [{id: "vishnu", at: "center-left", holding: "chakra", extra_holding: [null, "conch", "mace"]},
+      {id: "receiver", at: "center-right"}],
+    props: [{id: "chakra", kind: "chakra", at: "center-left"},
+      {id: "conch", kind: "shankha", at: "center-left"}, {id: "mace", kind: "mace", at: "center-left"}],
+    timeline: [{t: 1, do: "strike", who: "vishnu", duration: 0.8},
+      {t: 3, do: "give", who: "vishnu", to: "receiver", duration: 1}],
+  });
+  const cast = {vishnu, receiver: Look.parse({rig: "man"})};
+  const handPositions = [0.5, 1.1, 1.45, 3.25, 3.6, 4.5].map(t => {
+    const state = evaluate(shot, 600, t, {cast});
+    const actor = state.actors[0];
+    const j = joints(actor.body, actor.pose);
+    const frame = standingFrame(actor, t);
+    const tilt = frame.tilt * Math.PI / 180;
+    const hit = (x: number, y: number) => ({x: frame.x + x * frame.sx * Math.cos(tilt) - y * frame.sy * Math.sin(tilt),
+      y: frame.y + x * frame.sx * Math.sin(tilt) + y * frame.sy * Math.cos(tilt)});
+    for (const [i, id] of ["conch", "mace"].entries()) {
+      const prop = state.props.get(id)!;
+      const hand = extraArm(j, i).hand;
+      assert.equal(state.extraHolders?.get(id)?.id, "vishnu");
+      const point = hit(hand.x, hand.y);
+      assert.ok(Math.abs(prop.x - point.x) < 1e-6);
+      assert.ok(Math.abs(prop.base - propShape(prop.spec.kind).height * prop.scale / 2 - point.y) < 1e-6);
+    }
+    const svg = renderToStaticMarkup(createElement(Person, {look: vishnu, state: actor, p: palette("aegean"), t}));
+    assert.equal(svg.match(/data-extra-arm=/g)?.length, 2);
+    if (t === 4.5) assert.equal(state.actors[1].holding, "chakra");
+    return state.props.get("conch")!.x;
+  });
+  assert.ok(new Set(handPositions.map(Math.round)).size > 3);
+});
+
+
+test("human disguise removes deity adornments in the actual scene renderer", () => {
+  const raw = {version: 1, fps: 24, cast: {odin: {rig: "elder", tradition: "norse", headwear: "hat",
+    attachments: ["eye-patch"], aura: true}}, scenes: [
+    {id: "disguise", duration: 3, setting: {id: "ancient-courtyard"},
+      actors: [{id: "odin", at: "center", aura: true, eye_patch: true}],
+      looks: {odin: {disguised: true, outfit: "coat", colour: "brown", headwear: "hood"}}},
+  ]};
+  const {episode, problems} = check(raw);
+  assert.deepEqual(problems, []);
+  const disguised = renderToStaticMarkup(createElement(SceneFrame, {episode: episode!, scene: episode!.scenes[0], frame: 24, fps: 24}));
+  const revealed = renderToStaticMarkup(createElement(SceneFrame, {episode: episode!,
+    scene: {...episode!.scenes[0], looks: {}}, frame: 24, fps: 24}));
+  for (const feature of ['data-detail="eye-patch"', 'stop-color="#fff1bd"']) {
+    assert.ok(revealed.includes(feature));
+    assert.ok(!disguised.includes(feature));
   }
 });

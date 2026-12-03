@@ -661,7 +661,8 @@ def plot_objects(scene, prop_kinds, owners, actors, actor_for, subject, matches,
                 plot_frame(scene, giver, receiver)
                 continue
 
-        if take and (cid := subject(take.start())) and (actor := actor_for(cid)):
+        if (take and not verbs.ANIMAL_CHANGE.search(line, take.start(), mention.end())
+                and (cid := subject(take.start())) and (actor := actor_for(cid))):
             clear_plot_motion(scene, cid)
             prop = install(actor["at"], scale=1.4 if kind == "hammer" else None)
             from_lap = re.search(r"\bfrom\b[^.!?]*?\blap\b", line[mention.end():], re.I)

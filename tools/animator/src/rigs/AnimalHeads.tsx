@@ -184,6 +184,7 @@ export function ProfileElephantHead({rx, ry, skin, p, t, face}: {rx: number; ry:
       ))}
       <path fill="#f3ead6" d={`M${rx * 0.5} ${ry * 0.55} C${rx * 0.85} ${ry * 0.95} ${rx * 1.25} ${ry * 0.95} ${rx * 1.35} ${ry * 0.7}
         C${rx * 1.1} ${ry * 0.8} ${rx * 0.85} ${ry * 0.7} ${rx * 0.65} ${ry * 0.42} Z`} />
+      <path data-detail="broken-tusk" d={`M${rx * 0.68} ${ry * 0.52} l${rx * 0.28} 2 -2 4 -6 -1Z`} fill={p.bone} {...outline(p.bone)} />
       <ProfileFace rx={rx} eye={{x: rx * 0.4, y: -ry * 0.12}} mouth={{x: rx * 0.32, y: ry * 0.72}}
         face={face} ink={p.night} />
     </g>

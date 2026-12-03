@@ -1,0 +1,761 @@
+{
+  "shiva": {
+    "tradition": "indian",
+    "aliases": [
+      "mahadeva",
+      "shankar",
+      "rudra",
+      "nataraja",
+      "the destroyer"
+    ],
+    "item": "trishul",
+    "companions": [
+      "nandi"
+    ],
+    "look": {
+      "skin": "blue-grey",
+      "insignia": [
+        "tiger-skin",
+        "rudraksha"
+      ]
+    }
+  },
+  "vishnu": {
+    "tradition": "indian",
+    "aliases": [
+      "narayana",
+      "hari",
+      "the preserver"
+    ],
+    "item": "chakra",
+    "companions": [
+      "garuda-mount"
+    ],
+    "look": {
+      "outfit": "tunic",
+      "extra_arms": 2
+    },
+    "extra_items": [
+      "shankha",
+      "mace"
+    ],
+    "offhand": "lotus"
+  },
+  "krishna": {
+    "tradition": "indian",
+    "aliases": [
+      "govinda",
+      "gopala",
+      "madhava"
+    ],
+    "item": "flute",
+    "look": {
+      "outfit": "tunic"
+    }
+  },
+  "rama": {
+    "tradition": "indian",
+    "aliases": [
+      "ramachandra",
+      "ram",
+      "raghava"
+    ],
+    "item": "bow",
+    "look": {
+      "skin": "blue-green",
+      "insignia": [
+        "quiver"
+      ]
+    }
+  },
+  "lakshmana": {
+    "tradition": "indian",
+    "aliases": [
+      "lakshman",
+      "saumitri"
+    ],
+    "item": "bow",
+    "look": {
+      "insignia": [
+        "quiver"
+      ]
+    }
+  },
+  "sita": {
+    "tradition": "indian",
+    "aliases": [
+      "janaki",
+      "vaidehi"
+    ],
+    "item": "lotus",
+    "look": {
+      "headwear": "veil"
+    }
+  },
+  "hanuman": {
+    "tradition": "indian",
+    "aliases": [
+      "maruti",
+      "anjaneya",
+      "pavanputra"
+    ],
+    "item": "mace",
+    "look": {
+      "colour": "orange"
+    }
+  },
+  "ganesha": {
+    "tradition": "indian",
+    "aliases": [
+      "ganesh",
+      "ganapati",
+      "vinayaka",
+      "ekadanta"
+    ],
+    "item": "modak",
+    "companions": [
+      "mouse"
+    ],
+    "look": {
+      "extra_arms": 2
+    },
+    "extra_items": [
+      "lotus",
+      "parashu"
+    ],
+    "offhand": "pasha"
+  },
+  "durga": {
+    "tradition": "indian",
+    "aliases": [
+      "mahishasuramardini",
+      "chandika"
+    ],
+    "item": "trident",
+    "companions": [
+      "durga-lion",
+      "durga-tiger"
+    ],
+    "look": {
+      "extra_arms": 6
+    },
+    "extra_items": [
+      "sword",
+      "bow",
+      "chakra",
+      "mace",
+      "shankha",
+      "lotus"
+    ],
+    "offhand": "shield"
+  },
+  "kali": {
+    "tradition": "indian",
+    "aliases": [
+      "kalika",
+      "mahakali"
+    ],
+    "item": "sword",
+    "look": {
+      "outfit": "sari",
+      "headwear": "none",
+      "extra_arms": 2,
+      "insignia": [
+        "skull-garland"
+      ],
+      "skin": "blue-black"
+    },
+    "extra_items": [
+      null,
+      null
+    ]
+  },
+  "parvati": {
+    "tradition": "indian",
+    "aliases": [
+      "uma",
+      "gauri",
+      "himavati"
+    ],
+    "item": "lotus",
+    "look": {
+      "colour": "green",
+      "accent": "red"
+    }
+  },
+  "lakshmi": {
+    "tradition": "indian",
+    "aliases": [
+      "laxmi",
+      "shri",
+      "kamala"
+    ],
+    "item": "lotus",
+    "look": {
+      "extra_arms": 2
+    },
+    "extra_items": [
+      "lotus",
+      null
+    ],
+    "offhand": "coins"
+  },
+  "saraswati": {
+    "tradition": "indian",
+    "aliases": [
+      "sharada",
+      "vagdevi"
+    ],
+    "item": "veena",
+    "companions": [
+      "swan"
+    ],
+    "look": {}
+  },
+  "brahma": {
+    "tradition": "indian",
+    "aliases": [
+      "prajapati",
+      "pitamaha"
+    ],
+    "item": "lotus",
+    "look": {
+      "extra_arms": 2,
+      "heads": 3
+    },
+    "extra_items": [
+      "book",
+      null
+    ],
+    "offhand": "water-pot"
+  },
+  "indra": {
+    "tradition": "indian",
+    "aliases": [
+      "shakra",
+      "devendra"
+    ],
+    "item": "vajra",
+    "companions": [
+      "airavata"
+    ],
+    "look": {}
+  },
+  "yama": {
+    "tradition": "indian",
+    "aliases": [
+      "yamaraj",
+      "king of death"
+    ],
+    "item": "mace",
+    "companions": [
+      "buffalo"
+    ],
+    "look": {},
+    "offhand": "pasha"
+  },
+  "agni": {
+    "tradition": "indian",
+    "aliases": [
+      "jatavedas",
+      "god of fire"
+    ],
+    "item": "sacred-flame",
+    "look": {
+      "rig": "man",
+      "colour": "saffron",
+      "headwear": "mukut",
+      "beard": true,
+      "heads": 2
+    },
+    "companions": [
+      "agni-ram"
+    ]
+  },
+  "surya": {
+    "tradition": "indian",
+    "aliases": [
+      "aditya",
+      "bhaskara",
+      "the sun god"
+    ],
+    "item": "lotus",
+    "companions": [
+      "celestial-chariot"
+    ],
+    "look": {
+      "rig": "man",
+      "colour": "gold",
+      "headwear": "mukut",
+      "insignia": [
+        "sun-disc"
+      ]
+    },
+    "offhand": "lotus"
+  },
+  "garuda": {
+    "tradition": "indian",
+    "aliases": [
+      "vainateya",
+      "suparna"
+    ],
+    "companions": [
+      "garuda-mount"
+    ],
+    "look": {}
+  },
+  "ravana": {
+    "tradition": "indian",
+    "aliases": [
+      "ravan",
+      "dashanana",
+      "dashagriva"
+    ],
+    "item": "sword",
+    "look": {
+      "heads": 10
+    }
+  },
+  "arjuna": {
+    "tradition": "indian",
+    "aliases": [
+      "arjun",
+      "partha",
+      "dhananjaya"
+    ],
+    "item": "gandiva",
+    "look": {
+      "insignia": [
+        "quiver"
+      ]
+    }
+  },
+  "bhima": {
+    "tradition": "indian",
+    "aliases": [
+      "bheema",
+      "vrikodara"
+    ],
+    "item": "mace",
+    "look": {}
+  },
+  "yudhishthira": {
+    "tradition": "indian",
+    "aliases": [
+      "yudhisthira",
+      "dharmaputra"
+    ],
+    "item": "staff",
+    "look": {}
+  },
+  "draupadi": {
+    "tradition": "indian",
+    "aliases": [
+      "panchali",
+      "yajnaseni"
+    ],
+    "look": {
+      "headwear": "mukut"
+    }
+  },
+  "karna": {
+    "tradition": "indian",
+    "aliases": [
+      "radheya",
+      "vasusena",
+      "anga raja"
+    ],
+    "item": "bow",
+    "look": {
+      "insignia": [
+        "earrings",
+        "quiver"
+      ]
+    }
+  },
+  "zeus": {
+    "tradition": "greek",
+    "aliases": [
+      "the thunderer",
+      "the cloud gatherer"
+    ],
+    "item": "lightning",
+    "companions": [
+      "eagle"
+    ],
+    "look": {}
+  },
+  "hera": {
+    "tradition": "greek",
+    "aliases": [
+      "queen of olympus",
+      "the ox eyed queen"
+    ],
+    "companions": [
+      "peacock"
+    ],
+    "look": {
+      "headwear": "diadem"
+    }
+  },
+  "poseidon": {
+    "tradition": "greek",
+    "aliases": [
+      "earth shaker",
+      "the earth shaker"
+    ],
+    "item": "trident",
+    "look": {}
+  },
+  "hades": {
+    "tradition": "greek",
+    "aliases": [
+      "plouton",
+      "pluto"
+    ],
+    "item": "bident",
+    "companions": [
+      "cerberus"
+    ],
+    "look": {
+      "headwear": "hood"
+    }
+  },
+  "athena": {
+    "tradition": "greek",
+    "aliases": [
+      "athene",
+      "pallas",
+      "pallas athena"
+    ],
+    "item": "spear",
+    "companions": [
+      "owl"
+    ],
+    "look": {},
+    "offhand": "aegis"
+  },
+  "apollo": {
+    "tradition": "greek",
+    "aliases": [
+      "phoebus",
+      "phoebus apollo"
+    ],
+    "item": "lyre",
+    "look": {
+      "insignia": [
+        "sun-disc"
+      ]
+    }
+  },
+  "artemis": {
+    "tradition": "greek",
+    "aliases": [
+      "diana",
+      "the huntress"
+    ],
+    "item": "bow",
+    "companions": [
+      "deer"
+    ],
+    "look": {
+      "headwear": "crescent",
+      "insignia": [
+        "quiver"
+      ]
+    }
+  },
+  "hermes": {
+    "tradition": "greek",
+    "aliases": [
+      "mercury",
+      "the messenger god"
+    ],
+    "item": "caduceus",
+    "look": {
+      "insignia": [
+        "winged-sandals"
+      ]
+    }
+  },
+  "aphrodite": {
+    "tradition": "greek",
+    "aliases": [
+      "venus",
+      "cytherea"
+    ],
+    "item": "shell",
+    "look": {}
+  },
+  "ares": {
+    "tradition": "greek",
+    "aliases": [
+      "mars",
+      "god of war"
+    ],
+    "item": "sword",
+    "look": {},
+    "offhand": "shield"
+  },
+  "hephaestus": {
+    "tradition": "greek",
+    "aliases": [
+      "hephaistos",
+      "vulcan"
+    ],
+    "item": "forge-hammer",
+    "look": {
+      "rig": "large",
+      "hair": "curly",
+      "beard": true,
+      "outfit": "tunic",
+      "colour": "bronze",
+      "accent": "brown",
+      "headwear": "cap"
+    },
+    "offhand": "tongs"
+  },
+  "dionysus": {
+    "tradition": "greek",
+    "aliases": [
+      "bacchus",
+      "dionysos"
+    ],
+    "item": "thyrsus",
+    "look": {},
+    "offhand": "grapes"
+  },
+  "demeter": {
+    "tradition": "greek",
+    "aliases": [
+      "ceres",
+      "the grain mother"
+    ],
+    "item": "wheat",
+    "look": {}
+  },
+  "persephone": {
+    "tradition": "greek",
+    "aliases": [
+      "kore",
+      "proserpina"
+    ],
+    "item": "pomegranate",
+    "look": {
+      "rig": "woman",
+      "outfit": "robe",
+      "colour": "purple",
+      "accent": "pink",
+      "hair": "long",
+      "headwear": "diadem"
+    }
+  },
+  "heracles": {
+    "tradition": "greek",
+    "aliases": [
+      "hercules",
+      "herakles"
+    ],
+    "item": "club",
+    "look": {
+      "insignia": [
+        "lion-skin"
+      ]
+    }
+  },
+  "perseus": {
+    "tradition": "greek",
+    "aliases": [
+      "son of danae",
+      "the gorgon slayer"
+    ],
+    "item": "mirror-shield",
+    "look": {
+      "headwear": "winged-helmet",
+      "insignia": [
+        "winged-sandals"
+      ]
+    },
+    "offhand": "sword"
+  },
+  "medusa": {
+    "tradition": "greek",
+    "aliases": [
+      "the gorgon",
+      "gorgo"
+    ],
+    "look": {}
+  },
+  "prometheus": {
+    "tradition": "greek",
+    "aliases": [
+      "the fire bringer",
+      "the forethinker"
+    ],
+    "item": "torch",
+    "look": {
+      "rig": "large",
+      "outfit": "robe",
+      "colour": "brown",
+      "accent": "red",
+      "beard": true,
+      "insignia": [
+        "shackles"
+      ]
+    }
+  },
+  "odin": {
+    "tradition": "norse",
+    "aliases": [
+      "allfather",
+      "woden",
+      "wotan",
+      "the allfather"
+    ],
+    "item": "spear",
+    "companions": [
+      "sleipnir",
+      "huginn",
+      "muninn"
+    ],
+    "look": {}
+  },
+  "thor": {
+    "tradition": "norse",
+    "aliases": [
+      "donar",
+      "the thunder god",
+      "the thunderer"
+    ],
+    "item": "hammer",
+    "companions": [
+      "goat-drawn-chariot"
+    ],
+    "look": {
+      "insignia": [
+        "megingjord"
+      ]
+    }
+  },
+  "loki": {
+    "tradition": "norse",
+    "aliases": [
+      "loptr",
+      "the trickster"
+    ],
+    "look": {
+      "insignia": [
+        "loki-brooch"
+      ]
+    }
+  },
+  "freyja": {
+    "tradition": "norse",
+    "aliases": [
+      "freya",
+      "vanadis"
+    ],
+    "companions": [
+      "cat-drawn-chariot"
+    ],
+    "look": {
+      "insignia": [
+        "brisingamen"
+      ]
+    }
+  },
+  "frigg": {
+    "tradition": "norse",
+    "aliases": [
+      "frigga",
+      "frija"
+    ],
+    "item": "spindle",
+    "look": {}
+  },
+  "baldr": {
+    "tradition": "norse",
+    "aliases": [
+      "balder",
+      "baldur",
+      "the shining one"
+    ],
+    "look": {
+      "aura": true,
+      "insignia": [
+        "sun-disc"
+      ]
+    }
+  },
+  "tyr": {
+    "tradition": "norse",
+    "aliases": [
+      "tiw",
+      "týr",
+      "the one handed god"
+    ],
+    "item": "sword",
+    "look": {
+      "insignia": [
+        "one-hand"
+      ]
+    }
+  },
+  "heimdall": {
+    "tradition": "norse",
+    "aliases": [
+      "heimdallr",
+      "rig",
+      "the watchman"
+    ],
+    "item": "horn",
+    "companions": [
+      "bifrost"
+    ],
+    "look": {}
+  },
+  "hel": {
+    "tradition": "norse",
+    "aliases": [
+      "hela",
+      "queen of helheim"
+    ],
+    "look": {}
+  },
+  "fenrir": {
+    "tradition": "norse",
+    "aliases": [
+      "fenris",
+      "fenrisulfr",
+      "the great wolf"
+    ],
+    "look": {
+      "rig": "wolf",
+      "insignia": [
+        "fenrir"
+      ],
+      "scale": 1.65
+    }
+  },
+  "jormungandr": {
+    "tradition": "norse",
+    "aliases": [
+      "jörmungandr",
+      "midgard serpent",
+      "world serpent"
+    ],
+    "look": {
+      "creature": "sea-serpent"
+    }
+  },
+  "frost-giant": {
+    "tradition": "norse",
+    "aliases": [
+      "frost giants",
+      "jotunn",
+      "jotun",
+      "hrimthurs"
+    ],
+    "look": {}
+  }
+}

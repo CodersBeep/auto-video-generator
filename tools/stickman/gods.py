@@ -1,14 +1,8 @@
-"""How the gods and heroes of Indian, Greek and Norse myth look, so every video draws them the same, recognisable way.
-
-The cast model designs characters freely; when a character's id names a figure in this table, the figure's
-defining features (head, skin, headwear, body extras, colours) replace the model's guesses, and its signature item
-goes in the cast entry as "item". The patterns put that item in the figure's hand (Thor strikes with his hammer
-even when the line does not mention it). Matching is on the character id only, as with the elephant head, so a
-look never spreads to the wrong person.
-"""
+"""Canonical myth casting, signature props, mount staging, and disguise continuity."""
 
 import json
 import re
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
@@ -192,26 +186,72 @@ NORSE_FIXED = re.compile(r"^(?:thor|loki|freyja|freya|odin|woden|allfather|heimd
 def lock_norse_looks(scene, cast):
     """Keep draft overrides from replacing a signature look or baking in a disguise."""
     for cid, override in scene.get("looks", {}).items():
-        if NORSE_FIXED.search(cid) or cast.get(cid, {}).get("giant") and figure(cid):
+        if not override.get("disguised") and (NORSE_FIXED.search(cid) or cast.get(cid, {}).get("giant") and figure(cid)):
             for field in ("outfit", "colour", "accent", "hair", "hair_colour", "headwear", "beard", "eye_patch"):
                 override.pop(field, None)
 
 
-def figure(name):
-    """(look, item) for a cast id naming a known figure, or None."""
-    for pattern, look, item in FIGURES:
-        if re.search(pattern, name, re.I):
-            return look, item
+ICONOGRAPHY = json.loads((Path(__file__).with_name("assets") / "iconography.json").read_text(encoding="utf-8"))
+
+
+def name_key(name):
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[\s_]+", "-", ascii_name.strip().lower())
+
+
+def iconography_id(name, tradition=None):
+    key = name_key(name)
+    if tradition not in {"indian", "greek", "norse"}:
+        tradition = None
+    if key in ICONOGRAPHY:
+        return key
+    bare = re.sub(r"^(?:lord|lady|god|goddess)-", "", key)
+    if bare in ICONOGRAPHY:
+        return bare
+    for cid, entry in ICONOGRAPHY.items():
+        if (tradition is None or entry["tradition"] == tradition) and {key, bare}.intersection(map(name_key, entry["aliases"])):
+            return cid
     return None
 
 
-def apply(name, look, rig_options=None):
+def cast_identity(cid, look, tradition=None):
+    """Prefer a recognized cast ID, then a recognized display name."""
+    if cid == "ram" and look.get("rig") == "ram":
+        return None
+    label = look.get("name")
+    return (iconography_id(cid, tradition)
+            or (iconography_id(label, tradition) if isinstance(label, str) else None))
+
+
+def legacy_figure(name):
+    for pattern, look, item in FIGURES:
+        if re.search(pattern, name, re.I):
+            return look, item
+    return {}, None
+
+
+def figure(name, tradition=None):
+    """Return the rig look and primary prop for a name or epithet."""
+    cid = iconography_id(name, tradition)
+    legacy, item = legacy_figure(cid or name_key(name))
+    if cid is None:
+        return (legacy, item) if legacy else None
+    entry = ICONOGRAPHY[cid]
+    if "creature" in entry["look"]:
+        return None
+    return {**legacy, **entry["look"], "tradition": entry["tradition"]}, entry.get("item", item)
+
+
+def apply(name, look, rig_options=None, tradition=None):
     """The cast entry with the figure's defining look and signature item; others are returned unchanged."""
     if name == "ram" and look.get("rig") == "ram":
         return look
-    found = figure(name)
+    cid = cast_identity(name, look, tradition)
+    found = figure(cid or name, tradition)
     canonical, item = found or ({}, None)
     out = {**look, **canonical}
+    if cid:
+        out["iconography"] = cid
     if not found and is_divine(name, look):
         out.update(aura=True, headwear="crown")
         if out.get("rig") == "elder":
@@ -234,6 +274,25 @@ def apply(name, look, rig_options=None):
 
 # Creatures that are not people and have no rig of their own: drawn as the animator's creature props, so Surasa is a
 # sea serpent rising from the waves, never a woman in a boat. First match wins (a sea serpent before a plain snake).
+ICONIC_CREATURES = {
+    "nandi": ("nandi", "nandin"),
+    "garuda-mount": ("garuda mount", "vishnu's garuda"),
+    "mouse": ("mouse", "mushika", "mooshika"),
+    "durga-lion": ("lion", "durga lion", "durgas lion"),
+    "durga-tiger": ("tiger", "durga tiger", "durgas tiger"),
+    "airavata": ("airavata", "white elephant"),
+    "buffalo": ("buffalo", "yama buffalo", "yamas buffalo"),
+    "sleipnir": ("sleipnir", "eight legged horse"),
+    "cerberus": ("cerberus", "kerberos", "three headed hound"),
+    "pegasus": ("pegasus", "winged horse", "pegasos"),
+    "swan": ("swan", "hamsa"), "peacock": ("peacock",),
+    "owl": ("owl",), "eagle": ("eagle",),
+    "huginn": ("huginn", "hugin"), "muninn": ("muninn", "munin"),
+    "goat-drawn-chariot": ("goat drawn chariot", "chariot drawn by goats", "tanngrisnir", "tanngnjostr"),
+    "cat-drawn-chariot": ("cat drawn chariot", "chariot drawn by cats"),
+    "bifrost": ("bifrost", "bifröst", "rainbow bridge"),
+}
+
 CREATURES = [
     ("sea-serpent", r"jormun|j[oö]rmun|midgard|world-?serpent|surasa|simhika|leviathan|ketos|cetus|sea-?(serpent|monster|dragon)"),
     ("kraken", r"kraken|charybdis|octopus|squid"),
@@ -255,6 +314,15 @@ CREATURE_RIGS = [("wolf", r"fenrir|fenris|skoll|hati|garm|wolf"), ("dog", r"(^|-
 def creature(name, look=None, rigs=()):
     """The cast entry for a creature: {"creature": prop kind} for a monster drawn as a prop, the creature's rig for one
     that acts, or None for a person. A named god or hero (gods.FIGURES) is never a creature."""
+    key = name_key(name)
+    for kind, aliases in ICONIC_CREATURES.items():
+        if key in map(name_key, aliases):
+            if kind in {"huginn", "muninn"} and "raven" in rigs:
+                return {**(look or {}), "rig": "raven", "attachments": []}
+            return {"creature": "raven" if kind in {"huginn", "muninn"} else kind}
+    entry = ICONOGRAPHY.get(iconography_id(name), {})
+    if entry.get("look", {}).get("rig") == "wolf" and "wolf" in rigs:
+        return {**(look or {}), "rig": "wolf", "attachments": []}
     if figure(name) and not (name == "ram" and (look or {}).get("rig") == "ram"):
         return None
     wanted = (look or {}).get("creature")
@@ -274,7 +342,8 @@ def creature(name, look=None, rigs=()):
 GIANT_SCALE = 2.0
 
 # Words a script uses for an item, so a plot item (Thor's stolen hammer) is never handed out as costume.
-ITEM_WORDS = {"hammer": ["hammer", "mjolnir", "mjollnir"], "lightning": ["lightning", "thunderbolt", "bolt", "vajra"],
+ITEM_WORDS = {"trishul": ["trident", "trishul", "trishula", "damaru"], "vajra": ["vajra", "thunderbolt", "lightning"],
+              "gandiva": ["gandiva", "bow", "arrow"], "hammer": ["hammer", "mjolnir", "mjollnir"], "lightning": ["lightning", "thunderbolt", "bolt", "vajra"],
               "trident": ["trident", "trishula"], "chakra": ["chakra", "discus"], "money-bag": ["money", "treasure"],
               "mirror-shield": ["shield", "mirror"], "flute": ["flute"], "bow": ["bow", "arrow"], "mace": ["mace", "gada"],
               "spear": ["spear", "gungnir"], "sword": ["sword", "blade"], "horn": ["horn", "gjallarhorn"],
@@ -344,12 +413,22 @@ def distinct_looks(cast):
             index += 1
 
 
+def item_named(kind, text):
+    return any(re.search(rf"\b{re.escape(word)}s?\b", text, re.I)
+               for word in ITEM_WORDS.get(kind, [kind.replace("-", " ")]))
+
+
 def plot_items(cast, lines):
     """Drop signature items the script itself talks about: those are plot, staged only where the plan puts them."""
     text = " ".join(lines).lower()
     for look in cast.values():
+        entry = ICONOGRAPHY.get(look.get("iconography"), {})
+        supplemental = [entry.get("offhand"), *entry.get("extra_items", [])]
+        blocked = [kind for kind in dict.fromkeys(supplemental) if kind and item_named(kind, text)]
+        if blocked:
+            look["iconography_omitted"] = blocked
         item = look.get("item")
-        if item and any(re.search(rf"\b{w}", text) for w in ITEM_WORDS.get(item, [item.replace("-", " ")])):
+        if item and item_named(item, text):
             look.pop("item")
     distinct_looks(cast)
     return cast
@@ -363,7 +442,7 @@ DIVINE = re.compile(r"ganesh|ganapati|vinayak|shiva|mahadev|rudra|nataraj|parvat
                     r"baldr|balder|heimdall|^tyr|freyr|god|goddess|^devi?\b|deity|angel", re.I)
 
 def is_divine(name, look):
-    return bool(DIVINE.search(name) or {"gods", "goddesses", "deities"}.intersection(look.get("groups", ()))
+    return bool(DIVINE.search(look.get("iconography") or name) or {"gods", "goddesses", "deities"}.intersection(look.get("groups", ()))
                 or re.search(r"\b(?:god(?:dess)?|deity)\b", look.get("role", ""), re.I))
 
 
@@ -371,7 +450,7 @@ def force_accent(name, look):
     """Fixed palette for a force, independent of wardrobe or scene overrides."""
     if look.get("force_accent"):
         return look["force_accent"]
-    canonical = figure(name)
+    canonical = figure(look.get("iconography") or name)
     if canonical and canonical[0].get("force_accent"):
         return canonical[0]["force_accent"]
     identity = f"{name} {look.get('role', '')} {look.get('name', '')}"
@@ -406,7 +485,7 @@ def halo(scene, narration, cast):
     for actor in scene.get("actors", []):
         look = cast.get(actor.get("id"), {})
         canonical = figure(actor["id"])
-        if look.get("aura") or (canonical and (canonical[0].get("aura") or canonical[1] in {"staff", "mace", "bident"})):
+        if not looks.get(actor["id"], {}).get("disguised") and (look.get("aura") or (canonical and (canonical[0].get("aura") or canonical[1] in {"staff", "mace", "bident"}))):
             looks.pop(actor["id"], None)
         if look.get("aura") and look.get("rig") == "elder":
             actor["emotion"] = "neutral"
@@ -456,3 +535,175 @@ def halo(scene, narration, cast):
         for cid, look in effective.items():
             if look.get("colour") != looks.get(cid, {}).get("colour", cast[cid].get("colour")):
                 looks.setdefault(cid, {})["colour"] = look["colour"]
+
+
+HUMAN_DISGUISES = {
+    "brahmin": {"outfit": "robe", "colour": "cream", "accent": "white", "hair": "bun",
+                "hair_colour": "grey", "headwear": "none", "beard": True},
+    "ascetic": {"outfit": "robe", "colour": "saffron", "accent": "cream", "hair": "bun",
+                "headwear": "none", "beard": True},
+    "wanderer": {"outfit": "coat", "colour": "brown", "accent": "grey", "headwear": "hood"},
+    "pilgrim": {"outfit": "robe", "colour": "brown", "accent": "cream", "headwear": "hood"},
+    "beggar": {"outfit": "robe", "colour": "grey", "accent": "brown", "headwear": "none"},
+    "shepherd": {"outfit": "tunic", "colour": "olive", "accent": "cream", "headwear": "cap"},
+}
+DISGUISE_CHANGE = re.compile(
+    r"\b(?:as|disguised as|posing as)\s+(?:an?\s+)?(?:old\s+)?("
+    + "|".join(HUMAN_DISGUISES) + r")\b", re.I)
+DISGUISE_REVEAL = re.compile(
+    r"\b(?:reveals? (?:himself|herself|(?:his|her) true (?:form|identity))|"
+    r"(?:drops?|sheds?|removes?) (?:his |her |the )?disguise|returns? to (?:his|her) own shape)\b", re.I)
+REGALIA_VARIANTS = {"trishul": "trident", "vajra": "lightning", "gandiva": "bow",
+                    "forge-hammer": "hammer", "veena": "lyre", "shankha": "conch"}
+
+BUSY_HANDS = {"pick-up", "give", "carry", "embrace", "clasp", "eat", "drink", "throw", "put-down", "drop"}
+
+
+def stage_iconography(scenes, cast, prop_kinds, settings=None):
+    """Add the freely carried regalia after the story has assigned ownership and wardrobe."""
+    disguises = {}
+    for scene in scenes:
+        if any(scene.get(key) for key in ("graphic", "card", "replay")):
+            continue
+        line = scene.get("narration", "")
+        props = scene.setdefault("props", [])
+        timeline = scene.get("timeline", [])
+        looks = scene.setdefault("looks", {})
+        place = (settings or {}).get(scene.get("setting", {}).get("id"), {})
+        eras = set(place.get("eras", ()))
+        kinds = {kind: spec for kind, spec in prop_kinds.items() if not eras or eras.intersection(spec.get("eras", eras))}
+        actors = {actor["id"]: actor for actor in scene.get("actors", [])}
+        for cid, actor in actors.items():
+            look = cast.get(cid, {})
+            canonical = look.get("iconography")
+            if canonical not in ICONOGRAPHY:
+                continue
+            entry = ICONOGRAPHY[canonical]
+            spellings = [cid.replace("-", " "), canonical.replace("-", " "), *entry["aliases"]]
+            names = "|".join(map(re.escape, sorted(set(spellings), key=len, reverse=True)))
+            named = re.search(rf"\b(?:{names})\b", line, re.I)
+            change = None
+            if named:
+                after = DISGUISE_CHANGE.search(line, named.end())
+                before = DISGUISE_CHANGE.search(line, max(0, named.start() - 45), named.start())
+                if after and after.start() - named.end() <= 55 and not re.search(r"[,.!?;]", line[named.end():after.start()]):
+                    change = after
+                elif before and re.fullmatch(r",?\s*", line[before.end():named.start()]):
+                    change = before
+            override = looks.get(cid, {})
+            if change:
+                disguises[cid] = HUMAN_DISGUISES[change[1].lower()]
+            elif override.get("disguised") is False or (
+                    DISGUISE_REVEAL.search(line) and (named or (len(disguises) == 1 and cid in disguises))):
+                disguises.pop(cid, None)
+            elif override.get("disguised"):
+                disguises[cid] = {**HUMAN_DISGUISES["wanderer"], **override}
+            disguised = cid in disguises
+            empty = re.search(r"\b(?:unarmed|empty-handed|(?:empty|bare) hands)\b", line, re.I)
+            if disguised or empty:
+                held = actor.get("holding")
+                if held and held == f"{cid}-{entry.get('item') or look.get('item')}" and not any(
+                        any(isinstance(value, str) and value.split(".")[0] == held for value in cue.values())
+                        for cue in timeline):
+                    actor.pop("holding")
+                    props[:] = [prop for prop in props if prop["id"] != held]
+                    for key in scene.get("camera", []):
+                        for field in ("on", "over"):
+                            if key.get(field) == held:
+                                key.pop(field)
+                        if held in key.get("frame", []):
+                            key["frame"] = [ref for ref in key["frame"] if ref != held]
+                            if not key["frame"]:
+                                key.pop("frame")
+            if disguised:
+                looks[cid] = {**disguises[cid], **override, "disguised": True}
+                actor.pop("aura", None)
+                continue
+            transforming = any(cue.get("who") == cid and cue["do"] == "change-form" and cue.get("form")
+                               for cue in timeline)
+            if actor.get("hidden") or actor.get("form") or transforming or "veil" in actor.get("costume", []):
+                continue
+            if not empty:
+                specialize_held_prop(entry.get("item"), actor, actors, timeline, props, kinds)
+                busy = any(cue.get("who") == cid and cue["do"] in BUSY_HANDS for cue in timeline)
+                item = look.get("item")
+                if item and not actor.get("holding") and not busy:
+                    held = add_regalia(props, kinds, actor, item, item)
+                    if held:
+                        actor["holding"] = held
+                secondary = [entry.get("offhand"), *entry.get("extra_items", [])]
+                held = [add_regalia(props, kinds, actor, kind, f"hand-{index}", scale=0.76)
+                        if kind and kind not in look.get("iconography_omitted", []) and not item_named(kind, line)
+                        and not (busy and index == 0)
+                        else None for index, kind in enumerate(secondary)]
+                if any(held):
+                    actor["extra_holding"] = held
+            if named:
+                stage_companion(entry, actor, line, props, kinds, actors,
+                                water=place.get("water") and not scene.get("setting", {}).get("room"))
+
+
+def specialize_held_prop(item, actor, actors, timeline, props, kinds):
+    base = REGALIA_VARIANTS.get(item)
+    if not base or item not in kinds:
+        return
+    ids = {actor.get("holding")}
+    for cue in timeline:
+        if cue["do"] == "pick-up" and cue.get("who") == actor["id"]:
+            ids.add(cue.get("target"))
+        elif cue["do"] == "give" and cue.get("to") == actor["id"]:
+            ids.add(actors.get(cue.get("who"), {}).get("holding"))
+    for prop in props:
+        if prop["id"] in ids and prop["kind"] == base:
+            prop["kind"] = item
+
+
+def add_regalia(props, kinds, actor, kind, suffix, scale=1):
+    pid = f"{actor['id']}-{suffix}"
+    if kind not in kinds or len(props) >= 30 or any(prop["id"] == pid for prop in props):
+        return None
+    props.append({"id": pid, "kind": kind, "at": actor["at"], "scale": scale, "scripted": True})
+    return pid
+
+
+def stage_companion(entry, actor, line, props, kinds, actor_ids, water=False):
+    riding = re.search(r"\b(?:rides?|rode|riding|astride|mounted on)\b", line, re.I)
+    for kind in entry.get("companions", []):
+        if kind in actor_ids:
+            continue
+        spellings = (*ICONIC_CREATURES.get(kind, (kind,)), kind.replace("-", " "))
+        if riding and kind == "garuda-mount":
+            spellings += ("Garuda",)
+        if kind == "agni-ram" and "ram" not in actor_ids:
+            spellings += ("ram",)
+        if kind == "cat-drawn-chariot":
+            spellings += ("cats",)
+        if kind == "goat-drawn-chariot":
+            spellings += ("goats",)
+        if kind == "celestial-chariot":
+            spellings += ("sun chariot", "his chariot")
+        if kind in {"huginn", "muninn"}:
+            spellings += ("two ravens", "his ravens")
+            if any(aid in actor_ids for aid in ICONIC_CREATURES[kind]):
+                continue
+        if not any(re.search(rf"\b{re.escape(name)}\b", line, re.I) for name in spellings):
+            continue
+        shape = "raven" if kind in {"huginn", "muninn"} else kind
+        existing = next((prop["id"] for prop in props if prop["kind"] == shape and
+                         (shape != "raven" or prop["id"] == kind)), None)
+        if water and not existing and not kinds.get(shape, {}).get("floats"):
+            continue
+        can_ride = riding and kinds.get(shape, {}).get("carriesRiders")
+        location = actor["at"]
+        if not can_ride:
+            slots = ("far-left", "left", "center-left", "center", "center-right", "right", "far-right")
+            if isinstance(location, str) and location in slots:
+                index = slots.index(location)
+                delta = -1 if kind == "huginn" else 1
+                location = slots[index + delta if 0 <= index + delta < len(slots) else index - delta]
+            elif isinstance(location, dict):
+                location = {"x": min(0.94, max(0.06, location["x"] + (0.12 if location["x"] < 0.8 else -0.12)))}
+        placed = existing or add_regalia(props, kinds, {**actor, "at": location}, shape, kind)
+        if placed and can_ride and "on" not in actor:
+            actor["on"] = placed
+            actor["pose"] = "sit"

@@ -111,7 +111,8 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
   const haloProps = [...state.props.values()].filter(prop =>
     (prop.spec.aura || auraIds.has(prop.spec.id)) && prop.opacity > 0);
   const glowingChariots = new Set(haloProps.filter(prop => prop.spec.kind === "celestial-chariot").map(prop => prop.spec.id));
-  const holders = new Map(state.actors.filter((a) => a.holding).map((a) => [a.holding!, a]));
+  const holders = new Map(state.extraHolders);
+  for (const actor of state.actors) if (actor.holding) holders.set(actor.holding, actor);
   const mountOf = (id: string | null | undefined) => id ? state.props.get(id) : undefined;
   const splitMountOf = (id: string | null | undefined) => {
     const mount = mountOf(id);
@@ -156,11 +157,17 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     const seat = mountOf(actor.seat);
     const mount = splitMountOf(actor.seat);
     const y = seat && propShape(seat.spec.kind).coversRiders ? seat.base - 1 : Math.max(actor.y, seat?.base ?? -Infinity) + 1;
+    const override = scene.looks[actor.id];
+    const look = {...episode.cast[actor.id], ...override};
+    if (override?.disguised) {
+      Object.assign(look, {attachments: [], insignia: [], extra_arms: 0, heads: 1, aura: false,
+        costume: [], eye_patch: false});
+    }
     things.push({key: `actor-${actor.id}`, z: mount?.spec.z ?? zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
       y, opacity: actor.opacity,
       node: <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
-        <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}}
-          state={{...actor, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} />
+        <Person look={look}
+          state={{...actor, eyePatch: override?.disguised ? false : actor.eyePatch, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} />
         {!!actor.shimmer && <BodyShimmer actor={{...actor, opacity: 1}} t={clock} />}
       </g>,
     });
@@ -180,7 +187,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     })}
     {state.effects.filter(effect => effect.radial)
       .map((effect, i) => <ClimaxEffect key={i} effect={onClock(effect)} t={clock} />)}
-    {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
+    {state.actors.filter((actor) => !scene.looks[actor.id]?.disguised && (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
       && (episode.cast[actor.id].aura || !glowingChariots.has(actor.seat ?? "")))
       .map((actor) => <ActorHalo key={actor.id} actor={actor} t={clock} colour={forceColour(actor.id)} />)}
     {state.effects.filter((e) => e.personal)

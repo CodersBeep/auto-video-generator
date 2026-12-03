@@ -4,6 +4,7 @@ import {light, outline, shade} from "./finish";
 
 // Existing wardrobe cues work for older casts and remain usable across episodes.
 export function wardrobe(look: LookSpec) {
+  if (look.tradition) return look.tradition;
   if (look.outfit === "sari" || ["mukut", "jata", "peacock-crown", "turban"].includes(look.headwear)
     || look.attachments.includes("third-eye")) return "indian";
   if (look.headwear === "winged-helmet" || (look.eye_patch || look.attachments.includes("eye-patch"))) return "norse";

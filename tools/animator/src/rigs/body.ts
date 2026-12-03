@@ -208,6 +208,20 @@ export function armShoulder(joint: Joints, front: boolean): Point {
   return add(joint.shoulder, rot({x: front ? 4 : -6, y: 4}, joint.lean));
 }
 
+/** Fan the extra limbs from the moving shoulders while retaining the main elbow and wrist motion. */
+export function extraArm(j: Joints, index: number) {
+  const front = index % 2 === 0;
+  const row = Math.floor(index / 2);
+  const root = armShoulder(j, front);
+  const shoulder = add(root, rot({x: front ? 4 : -4, y: 8 + row * 7}, j.lean));
+  const direction = front ? -1 : 1;
+  const twist = direction * (front ? 65 + row * 36 : 81 + row * 37);
+  const elbow = front ? j.elbowF : j.elbowB;
+  const hand = front ? j.handF : j.handB;
+  const fromRoot = (point: Point) => add(shoulder, rot({x: point.x - root.x, y: point.y - root.y}, twist));
+  return {shoulder, elbow: fromRoot(elbow), hand: fromRoot(hand)};
+}
+
 /**
  * Arm angles that put the hand on `target` (local coordinates), keeping the elbow below the line from
  * shoulder to hand as a real arm would. Unreachable targets get a straight arm pointing at them.

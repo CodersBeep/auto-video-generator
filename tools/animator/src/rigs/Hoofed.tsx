@@ -5,18 +5,20 @@ export const HOOFED_RIGS = ["goat", "ram", "sheep", "ox", "horse", "deer", "boar
 export type HoofedRig = typeof HOOFED_RIGS[number];
 export const isHoofed = (rig: string): rig is HoofedRig => HOOFED_RIGS.some(kind => kind === rig);
 
-export function Hoofed({kind, stride = 0, brown = false}: {kind: HoofedRig; stride?: number; brown?: boolean}) {
+export function Hoofed({kind, stride = 0, brown = false, coat: customCoat, buffalo = false, eightLegs = false}: {
+  kind: HoofedRig; stride?: number; brown?: boolean; coat?: string; buffalo?: boolean; eightLegs?: boolean
+}) {
   const wool = kind === "ram" || kind === "sheep";
   const goat = kind === "goat";
   const boar = kind === "boar";
   const horse = kind === "horse";
-  const coat = brown || horse || boar || kind === "deer" ? "#997359" : "#e2ded1";
+  const coat = customCoat ?? (brown || horse || boar || kind === "deer" ? "#997359" : "#e2ded1");
   const shadow = contour(coat), gleam = light(coat);
   const dark = "#594c43";
   const shoulder = horse || kind === "deer" ? -86 : boar ? -49 : -64;
   const head = shoulder - (boar ? 4 : 24);
   return <g>
-    {[-35, 28, -28, 35].map((x, i) => {
+    {(eightLegs ? [-49, -35, 28, 42, -42, -26, 16, 35] : [-35, 28, -28, 35]).map((x, i) => {
       const foot = x + stride * (i % 2 ? 13 : -13) * (i < 2 ? -1 : 1);
       const leg = `M${x} ${shoulder + 11} L${x - 2} -21 ${foot} -5`;
       const width = kind === "ox" ? 12 : 8;
@@ -49,7 +51,8 @@ export function Hoofed({kind, stride = 0, brown = false}: {kind: HoofedRig; stri
     </>}
     {kind === "ram" && <path d={`M51 ${head - 5} c-9 -24 -34 -11 -30 6 c4 16 24 13 23 1 c0 -7 -10 -9 -11 -2`}
       stroke="#a58860" strokeWidth={6} fill="none" strokeLinecap="round" />}
-    {kind === "ox" && <path d={`M47 ${head - 7} q-19 1 -23 -16 M55 ${head - 6} q16 -1 18 -16`}
+    {kind === "ox" && <path d={buffalo ? `M47 ${head - 5} q-38 -1 -32 -27 M55 ${head - 4} q30 -3 25 -26`
+      : `M47 ${head - 7} q-19 1 -23 -16 M55 ${head - 6} q16 -1 18 -16`}
       stroke="#f1e5c9" strokeWidth={6} fill="none" />}
     {kind === "deer" && <path d={`M49 ${head - 6} l-7 -22 -14 -13 m14 13 3 -16 m-5 13 -15 -2
       M55 ${head - 6} l7 -24 10 -12 m-10 12 -3 -15`} stroke={dark} strokeWidth={4} fill="none" />}

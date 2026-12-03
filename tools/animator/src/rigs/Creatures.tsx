@@ -3,12 +3,12 @@ import {light, outline} from "./finish";
 import type {ActorState} from "../engine/timeline";
 import {mix, type Palette} from "../world/palette";
 
-export function Creatures({kind, state, p, t}: {
-  kind: "wolf" | "wyvern" | "dog"; state: ActorState; p: Palette; t: number;
+export function Creatures({kind, state, p, t, fenrir = false}: {
+  kind: "wolf" | "wyvern" | "dog"; state: ActorState; p: Palette; t: number; fenrir?: boolean;
 }) {
   return <g transform={`translate(${state.x} ${state.y}) rotate(${state.tilt}) scale(${state.facing * state.scale} ${state.scale})`}>
     {kind === "dog" ? <g transform="scale(0.8)"><Dog p={p} t={t} phase={state.gaitPhase} gait={state.gaitAmount} /></g>
-      : kind === "wolf" ? <Wolf p={p} stride={Math.sin(state.gaitPhase) * state.gaitAmount} />
+      : kind === "wolf" ? <Wolf p={p} fenrir={fenrir} stride={Math.sin(state.gaitPhase) * state.gaitAmount} />
       : <Wyvern p={p} t={t} flying={state.mode === "fly"} />}
   </g>;
 }
@@ -65,8 +65,8 @@ function Dog({p, t, phase, gait}: {p: Palette; t: number; phase: number; gait: n
   </>;
 }
 
-function Wolf({p, stride}: {p: Palette; stride: number}) {
-  const fur = mix(p.stone, p.deep, 0.63);
+function Wolf({p, stride, fenrir = false}: {p: Palette; stride: number; fenrir?: boolean}) {
+  const fur = fenrir ? mix(p.night, p.stone, 0.22) : mix(p.stone, p.deep, 0.63);
   const shade = mix(fur, p.night, 0.5);
   return <>
     <path d="M-77 -68 Q-126 -66 -139 -19 L-124 -25 Q-104 -38 -73 -40 Z" fill={shade} />
@@ -87,6 +87,11 @@ function Wolf({p, stride}: {p: Palette; stride: number}) {
     <circle cx={95} cy={-105} r={3.7} fill={p.honey} />
     <circle cx={94} cy={-106} r={1} fill={p.bone} />
     <path d="M123 -98 L133 -93 132 -88 125 -88 Z" fill={p.night} />
+    {fenrir && <g data-detail="fenrir">
+      <path d="M43 -100 Q42 -70 62 -57" fill="none" stroke={p.cloth.steel} strokeWidth={5} />
+      <path d="M37 -93 L48 -97 M44 -74 L54 -81 M53 -62 L64 -69" stroke={p.bone} strokeWidth={2} />
+      <path d="M106 -77 L111 -66 117 -78Z" fill={p.bone} />
+    </g>}
   </>;
 }
 
