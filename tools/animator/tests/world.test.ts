@@ -323,3 +323,38 @@ test("static SVG matches on both sides of a held-shot continue boundary", () => 
   assert.notEqual(render(1, 1), boundary);
   assert.equal(render(1, 0), boundary);
 });
+
+test("scenery settings render reusable vectors at distinct depths in all four lights", () => {
+  const cam = {cx: 780, cy: 410, zoom: 1.4};
+  const catalog = manifest().settings;
+  const times = ["dawn", "day", "dusk", "night"];
+  const landscapes = ["kailash", "norse-pine-forest", "greek-grove", "hill-road", "desert-road", "snowfield-road", "rocky-coast"];
+  const upgrades = ["snowy-mountain-path", "mountains", "jotunheim", "olympus", "ashram", "forest",
+    "riverbank", "sky", "sea", "sea-from-above"];
+  for (const id of [...landscapes, ...upgrades]) {
+    assert.ok(catalog[id].name && catalog[id].description && catalog[id].tags?.length, id);
+    const draw = (time: string) => renderToStaticMarkup(createElement("svg", {xmlns: "http://www.w3.org/2000/svg"},
+      createElement(setting(id).Draw, {p: palette("aegean"), time, t: 2, cam, children: null})));
+    const lights = times.map(time => {
+      const svg = draw(time);
+      const symbols = [...svg.matchAll(/<symbol id="(scenery-[^"]+)"[^>]*>(.*?)<\/symbol>/g)];
+      assert.ok(symbols.length, id);
+      for (const [, symbolId] of symbols) assert.ok(svg.includes(`href="#${symbolId}"`), id);
+      if (landscapes.includes(id)) {
+        for (const depth of [0.08, 0.14, 0.28, 0.14 + 0.27, 1, 1.16]) {
+          assert.ok(svg.includes(layerTransform(cam, depth)), `${id}, depth ${depth}`);
+        }
+      }
+      return symbols.map(symbol => [...symbol[2].matchAll(/fill="(#[0-9a-f]{6})"/g)].map(fill => fill[1]).join()).join();
+    });
+    assert.equal(new Set(lights).size, times.length, id);
+    assert.equal(draw("day"), draw("day"), id);
+  }
+  for (const [id, tradition] of [["kailash", "Indian"], ["norse-pine-forest", "Norse"], ["greek-grove", "Greek"]]) {
+    assert.deepEqual(catalog[id].traditions, [tradition]);
+  }
+  const readme = readFileSync(path.join(root, "public/scenery/README.md"), "utf-8");
+  for (const pack of ["nashki-fantasy-world", "kenney-background-elements", "kenney-background-elements-redux", "glitch-alpine-svg"]) {
+    assert.ok(readme.includes(`(${pack}/`), pack);
+  }
+});

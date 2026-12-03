@@ -1,3 +1,5 @@
+import {SCENERY_SETTINGS} from "./scenery-settings";
+import {SceneryClouds} from "./scenery";
 import React from "react";
 import {type Palette, mix} from "./palette";
 import {Clouds, Dust, Layer, type SettingProps, Sky, SkyDisc, Tree} from "./kit";
@@ -19,6 +21,9 @@ export type Setting = {
   /** y of the floor actors and props stand on, in stage coordinates. */
   ground: number;
   description: string;
+  name?: string;
+  tags?: string[];
+  traditions?: string[];
   /** Periods the place belongs to; props from other periods are flagged by the checker. */
   eras: string[];
   /** The ground is water: people need a boat, a prop to stand on, or wings. */
@@ -165,13 +170,7 @@ function Sea({p, time, t, cam, children, high}: SettingProps & {high: boolean}) 
         <Birds time={time} t={t} count={high ? 2 : 5} y={sunY + 40} seed="sea-gull" size={1.3} />
       </Layer>
       <Layer cam={cam} depth={0.1}>
-        <Cumulus time={time} t={t} count={4} y={50} speed={8} size={0.9} opacity={0.75} seed="sea-cu" />
-        {[0, 1, 2, 3].map((j) => {
-          const x = ((80 + 330 * j - 9 * t) % 1600 + 1600) % 1600 - 200;
-          const y = 140 + ((j * 97) % 155);
-          return <path key={j} fill="#f8e3c4" opacity={0.35}
-            d={`M${x} ${y} L${x + 52} ${y - 11} L${x + 105} ${y - 8} L${x + 150} ${y - 2} L${x + 198} ${y + 1} L${x + 70} ${y + 3} Z`} />;
-        })}
+        <SceneryClouds p={p} time={time} t={t} y={high ? 80 : 54} />
       </Layer>
       <Layer cam={cam} depth={0.3}>
         <path fill={mix(p.mist, L.haze, 0.3)} d={hillPath} />
@@ -202,13 +201,13 @@ function Sea({p, time, t, cam, children, high}: SettingProps & {high: boolean}) 
 }
 
 export const SETTINGS: Record<string, Setting> = {
-  riverbank: {ground: 640, eras: ["ancient", "medieval", "modern"],
+  riverbank: {ground: 640, name: "Wooded Riverbank", tags: ["river", "crossing"], eras: ["ancient", "medieval", "modern"],
     description: "riverbank: a flowing river between a far bank of trees and a sandy near bank with reeds (sacred rivers, washing, crossings, meetings by water)", Draw: Riverbank},
   "ancient-courtyard": {ground: 600, eras: ["ancient"],
     description: "Greek temple courtyard with columns, for Greek and Roman myths and history (not Indian or Norse stories)", Draw: AncientCourtyard},
-  sea: {ground: 760, eras: ["ancient", "medieval", "modern", "future"], water: true,
+  sea: {ground: 760, name: "Open Sea", tags: ["sea", "sailing"], eras: ["ancient", "medieval", "modern", "future"], water: true,
     description: "open sea to the horizon under a big sun; add a cliff or boat prop", Draw: (props) => <Sea {...props} high={false} />},
-  "sea-from-above": {ground: 760, eras: ["ancient", "medieval", "modern", "future"], water: true,
+  "sea-from-above": {ground: 760, name: "Sea from Above", tags: ["sky", "sea", "flight"], eras: ["ancient", "medieval", "modern", "future"], water: true,
     description: "high in the sky above the sea, horizon low in the frame", Draw: (props) => <Sea {...props} high />},
   plain: {ground: 620, eras: ["ancient", "medieval", "modern", "future"], description: "plain paper backdrop for ideas and graphics",
     Draw: ({p, cam, children}) => <><Layer cam={cam} depth={0}><Paper p={p} id="plain" /></Layer><Layer cam={cam} depth={1}>{children}</Layer></>},
@@ -218,6 +217,7 @@ export const SETTINGS: Record<string, Setting> = {
   ...STORY_SETTINGS,
   ...REGIONAL_SETTINGS,
   ...MYTH_TERRAIN,
+  ...SCENERY_SETTINGS,
   "smoke-hole-lodge": SMOKE_HOLE_LODGE,
   "castle-ward": CASTLE_WARD,
   "castle-moat": CASTLE_MOAT,

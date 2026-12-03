@@ -32,6 +32,8 @@ export const AMBIENT: Record<string, Kind[]> = {
   "castle-moat": ["birds"],
   "snowy-mountain-path": ["snow"], "desert-fortress": ["sand"],
   "plum-royal-hall": ["motes"], "chariot-battlefield": ["sand"],
+  kailash: ["snow"], "norse-pine-forest": ["snow"], "greek-grove": ["birds"],
+  "hill-road": ["birds"], "desert-road": ["sand"], "snowfield-road": ["snow"], "rocky-coast": ["birds"],
   // Rooms (world/rooms) draw their own life by room, whichever place they belong to.
   throne: ["motes"], "feast-hall": ["motes"], treasury: ["motes"], kitchen: ["embers", "motes"],
   bedchamber: ["motes"], shrine: ["embers", "motes"], garden: ["birds", "motes", "fireflies", "leaves"], gate: ["birds"],

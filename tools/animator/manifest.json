@@ -38,7 +38,12 @@
         "medieval",
         "modern"
       ],
-      "water": false
+      "water": false,
+      "name": "Wooded Riverbank",
+      "tags": [
+        "river",
+        "crossing"
+      ]
     },
     "ancient-courtyard": {
       "description": "Greek temple courtyard with columns, for Greek and Roman myths and history (not Indian or Norse stories)",
@@ -55,7 +60,12 @@
         "modern",
         "future"
       ],
-      "water": true
+      "water": true,
+      "name": "Open Sea",
+      "tags": [
+        "sea",
+        "sailing"
+      ]
     },
     "sea-from-above": {
       "description": "high in the sky above the sea, horizon low in the frame",
@@ -65,7 +75,13 @@
         "modern",
         "future"
       ],
-      "water": true
+      "water": true,
+      "name": "Sea from Above",
+      "tags": [
+        "sky",
+        "sea",
+        "flight"
+      ]
     },
     "plain": {
       "description": "plain paper backdrop for ideas and graphics",
@@ -85,7 +101,13 @@
         "modern",
         "future"
       ],
-      "water": true
+      "water": true,
+      "name": "Open Sky",
+      "tags": [
+        "sky",
+        "clouds",
+        "flight"
+      ]
     },
     "hindu-temple": {
       "description": "Hindu temple courtyard with a tall shikhara tower, a pillared porch, a bell and a saffron flag; for Hindu gods and myths",
@@ -104,7 +126,12 @@
         "modern",
         "future"
       ],
-      "water": false
+      "water": false,
+      "name": "Forest Clearing",
+      "tags": [
+        "forest",
+        "grove"
+      ]
     },
     "desert": {
       "description": "desert with dunes, palms and a distant pyramid",
@@ -124,7 +151,12 @@
         "modern",
         "future"
       ],
-      "water": false
+      "water": false,
+      "name": "Snowy Mountain Valley",
+      "tags": [
+        "mountains",
+        "snow"
+      ]
     },
     "village": {
       "description": "village with huts, fields and a fence",
@@ -254,7 +286,16 @@
         "ancient",
         "medieval"
       ],
-      "water": false
+      "water": false,
+      "name": "Jotunheim",
+      "tags": [
+        "mountains",
+        "snow",
+        "giants"
+      ],
+      "traditions": [
+        "Norse"
+      ]
     },
     "lanka": {
       "description": "a palm-lined shore facing golden Lanka, Ravana's island city across the sea; for the Ramayana",
@@ -278,7 +319,16 @@
         "ancient",
         "medieval"
       ],
-      "water": false
+      "water": false,
+      "name": "Mount Olympus",
+      "tags": [
+        "mountains",
+        "clouds",
+        "gods"
+      ],
+      "traditions": [
+        "Greek"
+      ]
     },
     "cave": {
       "description": "inside a cave: rough rock, stalactites and the bright mouth behind; a lair, a hiding place or a hermit's home",
@@ -303,7 +353,15 @@
         "ancient",
         "medieval"
       ],
-      "water": false
+      "water": false,
+      "name": "Forest Ashram",
+      "tags": [
+        "forest",
+        "ashram"
+      ],
+      "traditions": [
+        "Indian"
+      ]
     },
     "sea-cliff": {
       "description": "Rocky headland above the open ocean, with solid footing and a visible drop on the right. Use for a clifftop lookout or a leap from land into the sea.",
@@ -479,7 +537,16 @@
         "ancient",
         "medieval"
       ],
-      "water": false
+      "water": false,
+      "name": "Himalayan Mountain Path",
+      "tags": [
+        "mountains",
+        "snow",
+        "journey"
+      ],
+      "traditions": [
+        "Indian"
+      ]
     },
     "desert-fortress": {
       "description": "Warm desert plain with a distant crenellated fortress wall, arched gate and large sun disc. For desert citadel approaches, sieges or travelers outside city walls.",
@@ -496,6 +563,112 @@
         "medieval"
       ],
       "water": false
+    },
+    "kailash": {
+      "description": "Shiva’s sacred mountain with a stepped, snow-banded summit and a walkable high plateau. Use for pilgrimage, Shiva’s abode or a Himalayan ascent.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Mount Kailash",
+      "tags": [
+        "mountains",
+        "snow",
+        "pilgrimage"
+      ],
+      "traditions": [
+        "Indian"
+      ]
+    },
+    "norse-pine-forest": {
+      "description": "A Midgard pine clearing framed by snowy firs, with blue ridges behind. Use for woodland meetings, winter travel and hunts.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Norse Pine Forest",
+      "tags": [
+        "forest",
+        "snow",
+        "journey"
+      ],
+      "traditions": [
+        "Norse"
+      ]
+    },
+    "greek-grove": {
+      "description": "An open grove of cypresses and broadleaf trees among sunlit Greek hills. Use for sacred groves, woodland encounters and quiet conversations.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Greek Cypress Grove",
+      "tags": [
+        "forest",
+        "grove"
+      ],
+      "traditions": [
+        "Greek"
+      ]
+    },
+    "hill-road": {
+      "description": "A winding earthen road through low hills, with open ground for travelers on foot, horseback, or in a cart.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Open Hill Road",
+      "tags": [
+        "road",
+        "hills",
+        "journey"
+      ]
+    },
+    "desert-road": {
+      "description": "An open trail across amber dunes and low sandstone ridges. Use for caravans, desert crossings and long overland journeys.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Desert Caravan Road",
+      "tags": [
+        "road",
+        "desert",
+        "journey"
+      ]
+    },
+    "snowfield-road": {
+      "description": "A wind-packed track across an open snowfield below blue ridges. Use for sleds, winter marches or overland crossings.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Snowfield Trail",
+      "tags": [
+        "road",
+        "snow",
+        "journey"
+      ]
+    },
+    "rocky-coast": {
+      "description": "A walkable shore with rocks, surf and distant coastal headlands. Use for landfall, farewells and watching ships from land.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Rocky Seacoast",
+      "tags": [
+        "coast",
+        "sea",
+        "landing"
+      ]
     },
     "smoke-hole-lodge": {
       "description": "Wooden lodge interior in roof cutaway, with a central smoke hole at x=0.5 around y=0.25. Start a bird below it, then fly up through the centre.",

@@ -1,3 +1,4 @@
+import {SceneryClouds, SceneryRanges, SceneryTrees} from "./scenery";
 import React from "react";
 import {random} from "remotion";
 import {Dust, Ground, Layer, Ridge, type SettingProps, Tree} from "./kit";
@@ -16,7 +17,7 @@ export function OpenSky({p, time, t, cam, children}: SettingProps) {
         <SkyScene p={p} time={time} t={t} id="open-sky" sunX={sx} sunY={sy} clouds={3} birds={0} cloudY={190} />
       </Layer>
       <Layer cam={cam} depth={0.2}>
-        <Cumulus time={time} t={t} count={6} y={60} speed={12} size={0.9} opacity={0.7} seed="os-far" />
+        <SceneryClouds p={p} time={time} t={t} y={65} />
         <Haze id="os-haze" y={700} h={420} colour={L.haze} opacity={0.35} />
       </Layer>
       <Layer cam={cam} depth={0.45}>
@@ -63,6 +64,10 @@ export function Forest({p, time, t, cam, children}: SettingProps) {
         {Array.from({length: 14}, (_, i) => <Tree key={i} x={-200 + i * 120} base={470} size={0.7}
           p={{...p, jade: mix(mix(p.jade, p.mist, 0.5), L.haze, 0.35)}} kind="pine" t={t} seed={`ff${i}`} />)}
         <Haze id="fo-h1" y={500} h={150} colour={L.haze} opacity={0.6} />
+      </Layer>
+      <Layer cam={cam} depth={0.36}>
+        <SceneryTrees p={p} time={time} kind="broadleaf" distance={0.28}
+          trees={Array.from({length: 12}, (_, i) => [-440 + i * 190, 485, 166 + i % 3 * 29, i % 2 === 1])} />
       </Layer>
       <Layer cam={cam} depth={0.5}>
         <rect x={-400} y={520} width={2080} height={300} fill={mix(p.jade, p.deep, 0.35)} />
@@ -112,20 +117,8 @@ export function Mountains({p, time, t, cam, children}: SettingProps) {
   return (
     <>
       <Layer cam={cam} depth={0}><SkyScene p={p} time={time} t={t} id="mountains" sunX={sx} sunY={sy} clouds={4} birds={3} cloudY={50} /></Layer>
-      <Layer cam={cam} depth={0.15}>
-        {/* Far peaks with snow caps: each a rock triangle with the top quarter in snow, lit on the sun's side. */}
-        {[[-120, 240, 300], [160, 300, 260], [430, 210, 320], [700, 330, 280], [980, 250, 300], [1260, 300, 260], [1500, 220, 280]]
-          .map(([x, h, w], i) => {
-            const top = 500 - h, cap = 0.3;
-            return <g key={i}>
-              <path fill={mix(mix(p.mist, p.deep, 0.2 + 0.1 * (i % 2)), L.haze, 0.3)} d={`M${x - w / 2} 500 L${x} ${top} L${x + w / 2} 500 Z`} />
-              <path fill={mix(p.mist, p.deep, 0.5)} d={`M${x} ${top} L${x + w / 2} 500 L${x + w * 0.1} 500 Z`} opacity={0.5} />
-              <path fill={L.glow} d={`M${x} ${top} L${x - w / 2} 500 L${x - w * 0.36} 500 Z`} opacity={L.night ? 0.1 : 0.28} />
-              <path fill={p.bone} d={`M${x - (w / 2) * cap} ${top + h * cap} L${x} ${top} L${x + (w / 2) * cap} ${top + h * cap}
-                L${x + (w / 2) * cap * 0.4} ${top + h * cap * 0.8} L${x} ${top + h * cap} L${x - (w / 2) * cap * 0.5} ${top + h * cap * 0.85} Z`} />
-              <path fill={L.sun} opacity={L.night ? 0.15 : 0.45} d={`M${x} ${top} L${x - (w / 2) * cap} ${top + h * cap} L${x - (w / 2) * cap * 0.4} ${top + h * cap * 0.9} Z`} />
-            </g>;
-          })}
+      <SceneryRanges cam={cam} p={p} time={time} foot={486} relief={1.34} terrain="snow" depth={0.10} />
+      <Layer cam={cam} depth={0.38}>
         <Haze id="mt-h1" y={520} h={200} colour={L.haze} opacity={0.65} />
       </Layer>
       <Layer cam={cam} depth={0.3}>

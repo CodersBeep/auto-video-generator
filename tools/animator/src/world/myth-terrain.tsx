@@ -1,3 +1,4 @@
+import {SceneryRanges, SceneryRocks} from "./scenery";
 import React from "react";
 import {ArmySilhouettes, Banner, BrokenWheel} from "./battle-props";
 import {Layer, type SettingProps} from "./kit";
@@ -33,7 +34,8 @@ function SnowyPath({p, time, cam, children}: SettingProps) {
       <HorizonSky id="snow-path-sky" top={night ? p.night : mix(rock, snow, 0.42)} bottom={ice}
         disc={mix(snow, p.bone, 0.22)} x={938} y={177} radius={93} />
     </Layer>
-    <Layer cam={cam} depth={0.27}>
+    <SceneryRanges cam={cam} p={p} time={time} foot={518} terrain="snow" relief={1.26} depth={0.1} />
+    <Layer cam={cam} depth={0.49}>
       <path d="M-420 520 L-56 403 108 419 268 232 438 366 560 226 638 294 729 197 958 446 1121 312
         1328 438 1536 323 1710 486 V648 H-420 Z" fill={mix(rock, ice, 0.42)} />
       <path d="M-400 626 L-75 492 98 407 174 430 360 150 473 275 538 249 760 482 860 408
@@ -52,6 +54,9 @@ function SnowyPath({p, time, cam, children}: SettingProps) {
         fill={mix(ice, rock, 0.26)} />
       <path d="M105 602 L131 582 151 591 165 601 Z M847 586 L866 568 890 574 900 584 Z" fill={ice} />
       {children}
+    </Layer>
+    <Layer cam={cam} depth={1.13}>
+      <SceneryRocks p={p} time={time} snowy pieces={[[-105, 650, 250, 108], [1190, 666, 230, 102, true]]} />
     </Layer>
   </>;
 }
@@ -112,7 +117,8 @@ function DryTerrain({p, time, t, cam, children, battle}: SettingProps & {battle?
 
 export const MYTH_TERRAIN: Record<string, Setting> = {
   "snowy-mountain-path": {
-    ground: 620, eras: OLD, Draw: SnowyPath,
+    ground: 620, eras: OLD, Draw: SnowyPath, name: "Himalayan Mountain Path",
+    traditions: ["Indian"], tags: ["mountains", "snow", "journey"],
     description: "Snowy Himalaya mountain path beneath jagged white peaks and a large pale sun or moon. For the final journey, high mountain pilgrimages, alpine crossings and winter ascents.",
   },
   "desert-fortress": {

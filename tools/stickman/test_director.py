@@ -677,6 +677,16 @@ class PlaceContinuityTests(unittest.TestCase):
                  "svarga", "svarga", "mountains"]
         self.assertEqual(["snowy-mountain-path"] * 6 + ["svarga"] * 3, self.plan(lines, picks))
 
+    def test_travel_fallback_matches_terrain_in_the_catalogue(self):
+        for line, expected in [
+            ("Rama rides through the dunes.", "desert-road"),
+            ("Rama rides across the snowfield.", "snowfield-road"),
+            ("Rama walks along the road.", "hill-road"),
+            ("Rama sails across the sea.", "sea"),
+        ]:
+            with self.subTest(line=line):
+                self.assertEqual([expected], self.plan([line], ["indian-palace"]))
+
     def test_entering_a_palace_changes_the_set(self):
         lines = ["Athena waits.", "Athena enters the palace.", "Athena calls to Hermes."]
         self.assertEqual(["ancient-courtyard", "palace", "palace"],

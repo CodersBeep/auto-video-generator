@@ -59,6 +59,9 @@ PACK_SETTINGS = {
     "abstract": "plain", "lab": "lab", "park": "village", "avenue": "market", "platform": "city", "hall": "palace",
     "workshop": "workshop", "ancient": "ancient-courtyard", "sky": "sky", "sea": "sea", "forest": "forest",
     "desert": "desert", "city": "city", "space": "space", "mountains": "mountains", "village": "village",
+    **{place: place for place in ("riverbank", "ashram", "snowy-mountain-path", "jotunheim", "olympus", "kailash",
+                                 "norse-pine-forest", "greek-grove", "hill-road", "desert-road", "snowfield-road",
+                                 "rocky-coast")},
 }
 
 # Required fields and what each must point at: an actor, a prop, a prop or prop part, anything, or a place.
@@ -364,10 +367,10 @@ FLIGHT = re.compile(r"\b(fl(y|ies|ew|ying)|soar\w*|glid\w*|wings?|airborne)\b", 
 
 TRADITION_PLACES = {
     "Norse": {"asgard", "norse-hall", "giant-hall", "jotunheim", "fjord", "fjord-shore",
-              "world-tree-well", "world-tree-grove"},
-    "Greek": {"ancient-courtyard", "palace", "olympus", "ruined-amphitheater"},
+              "world-tree-well", "world-tree-grove", "norse-pine-forest"},
+    "Greek": {"ancient-courtyard", "palace", "olympus", "ruined-amphitheater", "greek-grove"},
     "Indian": {"indian-palace", "hindu-temple", "svarga", "lanka", "ashram", "plum-royal-hall",
-               "stepwell", "mount-meru", "snowy-mountain-path", "chariot-battlefield"},
+               "stepwell", "mount-meru", "snowy-mountain-path", "chariot-battlefield", "kailash"},
 }
 TRADITION_NAMES = {
     "Norse": r"norse|viking\w*|eddas?|thor|loki|odin|freyja|freya|heimdall|thrym|mj[oö]lnir|"
@@ -375,7 +378,7 @@ TRADITION_NAMES = {
     "Greek": r"greek|hellenic|zeus|hera|athena|apollo|hermes|hades|olympus|odysseus|"
              r"persephone|perseus|demeter|heracles|prometheus|artemis|poseidon|orpheus|medusa",
     "Indian": r"indian|hindu|vedic|ramayana|mahabharata|rama|ravana|sita|hanuman|ganesha|krishna|"
-              r"shiva|vishnu|indra|yama|arjuna|nachiketa|yudhishthira|svarga|lanka|durga|parvati",
+              r"shiva|vishnu|indra|yama|arjuna|nachiketa|yudhishthira|svarga|lanka|durga|parvati|kailash|kailasa",
 }
 REALMS = [
     ("asgard", r"asgard|valhalla|bifr[oö]st"),
@@ -384,6 +387,7 @@ REALMS = [
     ("underworld", r"underworld|patala|(?:realm|kingdom|house) of hades|(?:in|to|from) hades"),
     ("svarga", r"svarga|swarga|(?:in|into) heaven"),
     ("lanka", r"lanka"),
+    ("kailash", r"(?:mount )?kailash|kailasa"),
     ("mount-meru", r"(?:mount )?meru"),
 ]
 REALM_WORDS = [(place, re.compile(rf"\b(?:{words})\b", re.I)) for place, words in REALMS]
@@ -601,8 +605,19 @@ def travel_cue(line):
 
 
 def travel_setting(cue, tradition, places):
-    terrain = ("sea", "fjord", "riverbank") if re.match(r"sail", cue[0], re.I) else (
-        ("mountains", "snowy-mountain-path", "forest") if tradition == "Norse" else ("forest", "mountains"))
+    route = cue.string[cue.start():]
+    if re.match(r"sail", cue[0], re.I):
+        terrain = ("sea", "fjord", "riverbank")
+    elif re.search(r"\b(?:desert|dunes?|sand dunes?)\b", route, re.I):
+        terrain = ("desert-road", "desert")
+    elif re.search(r"\b(?:snowfields?|snowy plains?|frozen plains?)\b", route, re.I):
+        terrain = ("snowfield-road", "mountains")
+    elif re.search(r"\b(?:roads?|highways?|hills?)\b", route, re.I):
+        terrain = ("hill-road", "mountains")
+    elif tradition == "Norse":
+        terrain = ("mountains", "norse-pine-forest", "forest")
+    else:
+        terrain = ("forest", "mountains")
     return next((place for place in (*terrain, "plain") if place in places), "plain")
 
 
@@ -1038,7 +1053,8 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
     One call for the whole script, so sequences follow the story and each
     line gets a concrete picture that staging acts out and the vision check judges against.
     """
-    places = {name: spec["description"] for name, spec in catalog["settings"].items()
+    places = {name: f"{spec['name']}. {spec['description']}" if spec.get("name") else spec["description"]
+              for name, spec in catalog["settings"].items()
               if era in spec["eras"] and name != "plain"}
     rooms = {name: spec["description"] for name, spec in catalog.get("rooms", {}).items()}
     recipes = catalog.get("recipe_options", {})
@@ -1078,7 +1094,9 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
         "within the location. Change places when the narration moves the story. A view of a destination or a "
         "promise of arrival does not move the scene there. Match the culture: Indian stories in Indian places, "
         "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
-        "audiences happen indoors (a hall or palace), journeys and battles outdoors. Each side of the story keeps "
+        "audiences happen indoors (a hall or palace), journeys and battles outdoors. For overland travel, use a "
+        "road or trail that matches the terrain named in the line. Use a coast for landfall and an open sea for sailing. "
+        "Each side of the story keeps "
         "its own places: the gods' hall is never the giants' or demons' hall, so a viewer always knows whose home "
         "a scene is in.\n"
         "- If the catalog has no fitting place, or the story needs another part of a place it already uses, supply site (a short stable name) and a recipe using the "
@@ -1349,7 +1367,8 @@ def kit_rules(text, plan=False):
 
 
 def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
-    places = {name: spec["description"] for name, spec in catalog["settings"].items()
+    places = {name: f"{spec['name']}. {spec['description']}" if spec.get("name") else spec["description"]
+              for name, spec in catalog["settings"].items()
               if era in spec["eras"] and name != "plain"}
     props = {name: spec["description"] + (f" (parts: {', '.join(spec['parts'])})" if spec["parts"] else "")
              for name, spec in catalog["props"].items() if era in spec["eras"] and name != "icon" and name not in signs.KINDS}

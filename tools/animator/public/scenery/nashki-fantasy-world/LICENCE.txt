@@ -1,0 +1,4 @@
+Licence record from the supplied ref/assets-stage/LICENCES.md.
+
+- Author: Nashki / Fabio (contact in Read me.txt; OGA uploader EremesNG). Source: https://opengameart.org/content/fantasy-world-game-background
+- Licence: "License(s): CC0"

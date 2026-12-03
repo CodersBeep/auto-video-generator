@@ -86,6 +86,54 @@
     "village": {
       "words": "villages?|farms?|fields|rural|countryside",
       "description": "village with fields and huts"
+    },
+    "riverbank": {
+      "words": "riverbanks?|river banks?",
+      "description": "wooded riverbank with a sandy shore for meetings and crossings"
+    },
+    "ashram": {
+      "words": "ashrams?",
+      "description": "Indian forest ashram with a banyan tree, thatched hut and sacred fire"
+    },
+    "snowy-mountain-path": {
+      "words": "himalayan (?:path|pass|trail)",
+      "description": "snowy Himalayan mountain path"
+    },
+    "jotunheim": {
+      "words": "j[o\u00f6]tunheim",
+      "description": "Jotunheim ice ridges and frost giant stronghold"
+    },
+    "olympus": {
+      "words": "(?:mount )?olympus",
+      "description": "Mount Olympus and its colonnade above the clouds"
+    },
+    "kailash": {
+      "words": "(?:mount )?kailash|kailasa",
+      "description": "Mount Kailash with its snow-banded summit and high plateau"
+    },
+    "norse-pine-forest": {
+      "words": "(?:midgard|norse|viking) pine forests?",
+      "description": "Norse pine forest with snowy firs and a clearing"
+    },
+    "greek-grove": {
+      "words": "(?:greek|hellenic) (?:cypress )?groves?",
+      "description": "Greek grove framed by cypresses and leafy trees"
+    },
+    "hill-road": {
+      "words": "hill roads?|roads? through (?:the )?hills",
+      "description": "open hill road for foot, horse and cart travel"
+    },
+    "desert-road": {
+      "words": "desert roads?|caravan trails?",
+      "description": "desert caravan road between rolling dunes"
+    },
+    "snowfield-road": {
+      "words": "snowfields?|snowfield trails?",
+      "description": "wind-packed trail across an open snowfield"
+    },
+    "rocky-coast": {
+      "words": "rocky coasts?|landfalls?",
+      "description": "rocky seacoast with a walkable shore and distant headlands"
     }
   },
   "props": {

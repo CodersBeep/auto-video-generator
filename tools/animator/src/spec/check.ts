@@ -180,7 +180,8 @@ export function manifest() {
   return {
     cloth_colours: PALETTES.aegean.cloth,
     settings: Object.fromEntries(Object.entries(SETTINGS).map(([id, s]) => [id,
-      {description: s.description, eras: s.eras, water: Boolean(s.water)}])),
+      {description: s.description, eras: s.eras, water: Boolean(s.water),
+        ...(s.name && {name: s.name}), ...(s.tags && {tags: s.tags}), ...(s.traditions && {traditions: s.traditions})}])),
     props: Object.fromEntries(Object.entries(PROPS).map(([id, p]) => [id,
       {description: p.description, parts: Object.keys(p.parts), height: p.height, eras: p.eras ?? ["ancient", "medieval", "modern", "future"],
         floats: FLOATS.has(id), ...(p.carriesRiders ? {carriesRiders: true} : {})}])),

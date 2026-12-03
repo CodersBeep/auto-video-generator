@@ -120,7 +120,8 @@ AMBIENCE_FOR.update({"sea-cliff": "sea", "fjord-shore": "sea", "walled-harbor": 
                      "mountain-forge": "fire", "volcanic-basin": "fire", "smoke-hole-lodge": "fire",
                      "glacier-mouth": "wind", "salt-flats": "wind", "sandstone-pass": "wind", "desert-oasis": "wind",
                      "cliff-monastery": "wind", "caravanserai": "wind", "ruined-amphitheater": "wind",
-                     "castle-ward": "wind"})
+                     "castle-ward": "wind", "kailash": "wind", "norse-pine-forest": "wind", "greek-grove": "birds",
+                     "hill-road": "wind", "desert-road": "wind", "snowfield-road": "wind", "rocky-coast": "sea"})
 # Rooms sound like themselves wherever they are: a kitchen crackles, a gate is windy.
 AMBIENCE_FOR.update({"snowy-mountain-path": "wind", "indian-palace": "fire", "plum-royal-hall": "fire",
                      "chariot-battlefield": "crowd", "world-tree-well": "stream", "world-tree-grove": "wind", "mount-meru": "wind",
@@ -154,7 +155,8 @@ MAX_STEPS = 6
 SURFACE = {"giant-hall": "snow", "jotunheim": "snow", "mountains": "snow", "forest": "grass", "village": "grass",
            "ashram": "grass", "ancient-courtyard": "stone", "norse-hall": "wood", "home": "wood", "workshop": "wood",
            "glacier-mouth": "snow", "fjord-shore": "snow", "cedar-grove": "grass", "terraced-fields": "grass",
-           "reed-marsh": "grass", "smoke-hole-lodge": "wood", "walled-harbor": "wood"}
+           "reed-marsh": "grass", "smoke-hole-lodge": "wood", "walled-harbor": "wood", "kailash": "snow",
+           "norse-pine-forest": "snow", "greek-grove": "grass", "hill-road": "grass", "snowfield-road": "snow"}
 STRONG_REACTIONS = {"shock", "fear"}
 
 

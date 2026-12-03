@@ -1,3 +1,4 @@
+import {SceneryClouds, SceneryRanges, SceneryTrees, sceneryPaint} from "./scenery";
 import React from "react";
 import {ArchitecturalBand} from "../style/patterns";
 import {random} from "remotion";
@@ -183,18 +184,17 @@ function Asgard({p, time, t, cam, children}: SettingProps) {
 }
 
 /** Jotunheim: the land of the frost giants, jagged ice peaks, snow, and a giant's hall of rough stone. */
-function Jotunheim({p, t, cam, children}: SettingProps) {
-  // Always cold and moonlit: the frost giants' land does not get a warm day.
-  const moon = "#cfe6ff", ice = "#9fbfda", iceShade = "#3d5f88", rock = "#3a4a63", snow = "#aac1da";
-  const nightSky = {...p, sky: {...p.sky, night: ["#0b1530", "#35527f"] as [string, string]}};
-  const peaks = [[-150, 300], [120, 380], [420, 280], [700, 400], [980, 320], [1260, 380], [1520, 300]];
+function Jotunheim({p, time, t, cam, children}: SettingProps) {
+  const moon = "#cfe6ff", ice = sceneryPaint(p, time, "#9fbfda"),
+    rock = sceneryPaint(p, time, "#3a4a63"), snow = sceneryPaint(p, time, "#c0d3e3");
+  const coldSky = {...p, sky: {...p.sky, night: ["#0b1530", "#35527f"] as [string, string]}};
   return (
     <>
       <Layer cam={cam} depth={0}>
-        <Sky p={nightSky} time="night" t={t} id="jotun" sunX={260} sunY={190} />
-        <Glow id="jo-moon" x={260} y={190} r={460} colour={moon} opacity={0.45} />
+        <Sky p={coldSky} time={time} t={t} id="jotun" sunX={260} sunY={time === "night" ? 190 : undefined} />
+        {time === "night" && <Glow id="jo-moon" x={260} y={190} r={460} colour={moon} opacity={0.45} />}
         {/* A faint aurora drifting along the top. */}
-        {[0, 1, 2].map((i) => (
+        {time === "night" && [0, 1, 2].map((i) => (
           <g key={i} style={{mixBlendMode: "screen"}} opacity={0.2 + 0.06 * Math.sin(t * 0.5 + i)}>
             <defs><linearGradient id={`jo-au${i}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#6fffc9" stopOpacity={0} /><stop offset="0.5" stopColor={i === 1 ? "#7fa8ff" : "#6fffc9"} stopOpacity={0.7} />
@@ -204,16 +204,8 @@ function Jotunheim({p, t, cam, children}: SettingProps) {
           </g>
         ))}
       </Layer>
-      <Layer cam={cam} depth={0.15}>
-        {peaks.map(([x, h], i) => (
-          <g key={i}>
-            <path fill={mix(ice, iceShade, i % 2 ? 0.25 : 0.5)} d={`M${x - 170} 520 L${x - 40} ${520 - h * 0.7} L${x} ${520 - h} L${x + 50} ${520 - h * 0.75} L${x + 170} 520 Z`} />
-            <path fill={iceShade} opacity={0.75} d={`M${x} ${520 - h} L${x + 50} ${520 - h * 0.75} L${x + 170} 520 L${x + 30} 520 Z`} />
-            {/* The moon-side edge of each peak catches light. */}
-            <path d={`M${x - 170} 520 L${x - 40} ${520 - h * 0.7} L${x} ${520 - h}`} stroke={moon} strokeWidth={3} fill="none" opacity={0.7} />
-          </g>
-        ))}
-        <Glints t={t} colour="#dff1ff" spots={[[420, 270, 9], [700, 150, 9], [980, 220, 8], [120, 190, 7], [1260, 160, 8]]} />
+      <SceneryRanges cam={cam} p={p} time={time} foot={517} terrain="snow" relief={1.63} depth={0.09} />
+      <Layer cam={cam} depth={0.37}>
         <Mist id="jo-mist" y={500} h={70} t={t} colour="#9fbce0" opacity={0.3} seed="jo-m" speed={5} />
       </Layer>
       <Layer cam={cam} depth={0.4}>
@@ -417,18 +409,9 @@ function Olympus({p, time, t, cam, children}: SettingProps) {
         <Dim colour="#f0ece0" />
         <Glow id="ol-sun" x={980} y={160} r={560} colour={sun} opacity={0.6} />
       </Layer>
-      <Layer cam={cam} depth={0.12}>
-        {[[100, 200], [400, 140], [1150, 220], [1450, 160]].map(([x, h], i) => (
-          <g key={i}>
-            <path fill={mix(p.mist, p.bone, 0.3)} d={`M${x - 160} 470 L${x} ${470 - h} L${x + 160} 470 Z`} />
-            <path fill="#fff" opacity={0.7} d={`M${x} ${470 - h} L${x + 34} ${470 - h * 0.78} L${x + 8} ${470 - h * 0.82} L${x - 16} ${470 - h * 0.74} L${x - 34} ${470 - h * 0.78} Z`} />
-          </g>
-        ))}
-      </Layer>
-      {/* The sea of clouds below, in banks that drift at different speeds. */}
-      <Layer cam={cam} depth={0.25}>
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => <CloudBank key={i} seed={`ol-a${i}`} x={(i * 290 - 80 + t * -5 + 4000) % 1900 - 260} y={470 + (i % 3) * 22}
-          w={280 + 60 * (i % 3)} colour="#ffffff" shade="#c9d8e0" opacity={0.92} />)}
+      <SceneryRanges cam={cam} p={p} time={time} foot={409} terrain="stone" relief={0.85} depth={0.1} />
+      <Layer cam={cam} depth={0.42}>
+        <SceneryClouds p={p} time={time} t={t} bank y={426} />
       </Layer>
       <Layer cam={cam} depth={0.5}>
         {/* A colonnade with gilded capitals and a pediment with a golden sun. */}
@@ -651,8 +634,8 @@ function Ashram({p, time, t, cam, children}: SettingProps) {
       </Layer>
       <Layer cam={cam} depth={0.2}>
         <Ridge seed="ashram-hills" base={470} height={90} colour={mix(p.jade, p.mist, 0.5)} />
-        {Array.from({length: 8}, (_, i) => <Tree key={i} x={-200 + i * 230} base={490} size={0.7} p={{...p, jade: mix(p.jade, p.deep, 0.35)}}
-          kind="broad" t={t} seed={`af${i}`} />)}
+        <SceneryTrees p={p} time={time} kind="broadleaf" distance={0.22}
+          trees={Array.from({length: 12}, (_, i) => [-360 + i * 183, 504, 132 + i % 4 * 31, i % 2 === 0])} />
         <Mist id="ash-mist" y={480} h={90} t={t} colour="#dfe9c0" opacity={0.35} n={5} seed="ash-m" speed={4} />
       </Layer>
       <Layer cam={cam} depth={0.5}>
@@ -737,18 +720,18 @@ export const MYTH_PLACES: Record<string, Setting> = {
     + "weddings, never the gods' hall", Draw: GiantHall},
   asgard: {ground: 600, eras: ANCIENT, description: "Asgard, home of the Norse gods: golden halls on a high crag, the "
     + "rainbow bridge Bifrost, clouds below", Draw: Asgard},
-  jotunheim: {ground: 590, eras: ANCIENT, description: "Jotunheim, land of the frost giants: jagged ice peaks, snow "
+  jotunheim: {ground: 590, eras: ANCIENT, name: "Jotunheim", traditions: ["Norse"], tags: ["mountains", "snow", "giants"], description: "Jotunheim, land of the frost giants: jagged ice peaks, snow "
     + "falling and a giant's stone hall", Draw: Jotunheim},
   lanka: {ground: 600, eras: ANCIENT, description: "a palm-lined shore facing golden Lanka, Ravana's island city "
     + "across the sea; for the Ramayana", Draw: Lanka},
   svarga: {ground: 590, eras: ANCIENT, description: "Svarga, heaven of the Hindu gods (Indra's heaven): golden "
     + "gates and temple spires on a floor of clouds; for anyone arriving in or standing in heaven", Draw: Svarga},
-  olympus: {ground: 590, eras: ANCIENT, description: "Mount Olympus, home of the Greek gods: a marble colonnade above "
+  olympus: {ground: 590, eras: ANCIENT, name: "Mount Olympus", traditions: ["Greek"], tags: ["mountains", "clouds", "gods"], description: "Mount Olympus, home of the Greek gods: a marble colonnade above "
     + "a sea of clouds", Draw: Olympus},
   cave: {ground: 590, eras: ["ancient", "medieval", "modern"], description: "inside a cave: rough rock, stalactites "
     + "and the bright mouth behind; a lair, a hiding place or a hermit's home", Draw: Cave},
   underworld: {ground: 590, eras: ANCIENT, description: "the underworld (Hades, Patala or Hel): a dark cavern, a "
     + "glowing river of the dead, pale flowers and a great gate", Draw: Underworld},
-  ashram: {ground: 590, eras: ANCIENT, description: "a sage's forest ashram: a thatched hut under a banyan tree, a "
+  ashram: {ground: 590, eras: ANCIENT, name: "Forest Ashram", traditions: ["Indian"], tags: ["forest", "ashram"], description: "a sage's forest ashram: a thatched hut under a banyan tree, a "
     + "sacred fire and a tulsi plant; for Indian sages, exiles and lessons", Draw: Ashram},
 };

@@ -1,0 +1,4 @@
+Licence record from the supplied ref/assets-stage/LICENCES.md.
+
+- Author: Tiny Speck "Glitch" art (CC0 release), SVG repack by pdhana (Collections: Glitch SVGs). Source: https://opengameart.org/content/glitch-alpine-landscape-svg
+- Licence: "License(s): CC0 Collections: Climber Bob, Glitch SVGs, Libre VCMI".

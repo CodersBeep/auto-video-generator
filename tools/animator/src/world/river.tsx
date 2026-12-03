@@ -1,9 +1,10 @@
+import {SceneryRanges, SceneryRocks} from "./scenery";
 import React from "react";
 import {random} from "remotion";
 import {Layer, type SettingProps} from "./kit";
 import {Glints, Reflect} from "./lighting";
 import {mix} from "./palette";
-import {Boulder, Cumulus, GodRays, GroundDetail, Haze, Motes, NearFrame, OutdoorVignette, SkyScene, SunGlitter, WaterSparkle, skyLight,
+import {Boulder, GodRays, GroundDetail, Haze, Motes, NearFrame, OutdoorVignette, SkyScene, SunGlitter, WaterSparkle, skyLight,
   sunHeight} from "./outdoor-light";
 
 /**
@@ -20,11 +21,7 @@ export function Riverbank({p, time, t, cam, children}: SettingProps) {
   return (
     <>
       <Layer cam={cam} depth={0}><SkyScene p={p} time={time} t={t} id="river" sunX={sx} clouds={5} birds={4} /></Layer>
-      <Layer cam={cam} depth={0.2}>
-        <path d="M-400 400 L-100 320 L200 370 L520 300 L860 360 L1160 310 L1680 380 L1680 440 L-400 440 Z"
-          fill={mix(mix(p.mist, p.jade, 0.35), L.haze, 0.4)} />
-        <Haze id="rv-h1" y={440} h={110} colour={L.haze} opacity={0.55} />
-      </Layer>
+      <SceneryRanges cam={cam} p={p} time={time} foot={375} relief={0.57} depth={0.08} />
       <Layer cam={cam} depth={0.45}>
         <rect x={-400} y={420} width={2080} height={40} fill={mix(p.jade, p.deep, 0.25)} />
         {trees.map((tr, i) => (
@@ -86,6 +83,9 @@ export function Riverbank({p, time, t, cam, children}: SettingProps) {
         {children}
       </Layer>
       <NearFrame id="rv-near" cam={cam} t={t} p={p} time={time} kind="reeds" />
+      <Layer cam={cam} depth={1.13}>
+        <SceneryRocks p={p} time={time} pieces={[[-60, 665, 185, 80], [1200, 657, 175, 75, true]]} />
+      </Layer>
       <OutdoorVignette id="rv-vig" time={time} />
     </>
   );

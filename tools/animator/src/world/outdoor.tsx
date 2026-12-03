@@ -241,12 +241,12 @@ function HinduTemple({p, time, t, cam, children}: SettingProps) {
 
 
 export const OUTDOOR: Record<string, Setting> = {
-  sky: {ground: 760, eras: ALL, water: true, description: "high in open sky among clouds, only for characters flying; never for people standing, kneeling or in heaven", Draw: OpenSky},
+  sky: {ground: 760, name: "Open Sky", tags: ["sky", "clouds", "flight"], eras: ALL, water: true, description: "high in open sky among clouds, only for characters flying; never for people standing, kneeling or in heaven", Draw: OpenSky},
   "hindu-temple": {ground: 600, eras: ["ancient", "medieval", "modern"], description: "Hindu temple courtyard with a "
     + "tall shikhara tower, a pillared porch, a bell and a saffron flag; for Hindu gods and myths", Draw: HinduTemple},
-  forest: {ground: 610, eras: ALL, description: "forest clearing with layered trees", Draw: Forest},
+  forest: {ground: 610, name: "Forest Clearing", tags: ["forest", "grove"], eras: ALL, description: "forest clearing with layered trees", Draw: Forest},
   desert: {ground: 610, eras: ALL, description: "desert with dunes, palms and a distant pyramid", Draw: Desert},
-  mountains: {ground: 620, eras: ALL, description: "mountain valley with snowy peaks", Draw: Mountains},
+  mountains: {ground: 620, name: "Snowy Mountain Valley", tags: ["mountains", "snow"], eras: ALL, description: "mountain valley with snowy peaks", Draw: Mountains},
   village: {ground: 615, eras: ["ancient", "medieval", "modern"], description: "village with huts, fields and a fence", Draw: Village},
   city: {ground: 620, eras: ["modern", "future"], description: "modern city street with towers and street lamps", Draw: City},
   space: {ground: 640, eras: ["modern", "future"], description: "standing on the Moon, stars and a ringed planet", Draw: Space},
