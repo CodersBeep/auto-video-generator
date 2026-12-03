@@ -89,6 +89,7 @@ export const Actor = z.object({
   on: id.optional(),
   pose: z.enum(POSES).default("stand"),
   facing: z.union([z.enum(["left", "right"]), target]).default("right"),
+  entry: z.enum(["left", "right"]).optional(),
   emotion: z.enum(EMOTIONS).default("neutral"),
   /** Size relative to a person standing at the front of the scene; smaller reads as further away. */
   scale: z.number().min(0.15).max(4).default(1),
@@ -246,6 +247,8 @@ export const Caption = z.object({
 export const Scene = z.object({
   id,
   narration: z.string().default(""),
+  planned_blocking: z.boolean().optional(),
+  allow_crossing: z.boolean().optional(),
   character_titles: z.array(z.object({
     name: z.string().min(1).max(48),
     role: z.string().min(1).max(60).optional(),

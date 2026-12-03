@@ -601,3 +601,41 @@ test("the saved descent and the same chariot flying on an arc keep the rider pla
   assert.ok(flyAt(1.69).props.get(descent.who)!.base < flyAt(3.38).props.get(descent.who)!.base);
   assert.ok(at(3.38).props.get(descent.who)!.base > at(0).props.get(descent.who)!.base);
 });
+
+test("planned entrances use their specified side and carry holds a conversation in place", () => {
+  const first = scene({
+    planned_blocking: true,
+    actors: [{id: "bride", at: "left"}, {id: "thrym", at: "center-right"},
+      {id: "loki", at: "far-left", entry: "left"}],
+  });
+  assert.ok(evaluate(first, 620, 0).actors.find(actor => actor.id === "loki")!.x < 0);
+  const carry = carryAtEnd(first, 620);
+  const next = scene({
+    planned_blocking: true, transition_in: "continue",
+    actors: [{id: "bride", at: "right", facing: "thrym"},
+      {id: "thrym", at: "left", facing: "bride"}, {id: "loki", at: "center"}],
+    timeline: [{t: 0.5, do: "talk-to", who: "loki", target: "thrym"}],
+  });
+  const actors = evaluate(next, 620, 1, {carry}).actors;
+  assert.deepEqual(actors.map(actor => actor.x), carry.actors.map(actor => actor.x));
+  assert.equal(actors.find(actor => actor.id === "loki")!.facing, 1);
+  assert.equal(actors.find(actor => actor.id === "thrym")!.facing, -1);
+  assert.ok(actors.find(actor => actor.id === "loki")!.talking > 0);
+});
+
+test("a carried walker stays on their side when a later cue targets the far side", () => {
+  const first = scene({actors: [{id: "a", at: "left"}, {id: "b", at: "center"}]});
+  const carry = carryAtEnd(first, 620);
+  const next = scene({
+    planned_blocking: true, transition_in: "continue",
+    actors: [{id: "a", at: "far-right"}, {id: "b", at: "far-left"}],
+    timeline: [{t: 0.2, do: "move", who: "a", to: "right", duration: 2}],
+  });
+  for (let t = 0; t <= 6; t += 0.1) {
+    const [a, b] = evaluate(next, 620, t, {carry}).actors;
+    assert.ok(a.x < b.x);
+  }
+  const crossing = Scene.parse({...next, allow_crossing: true});
+  const [a, b] = evaluate(crossing, 620, 5, {carry}).actors;
+  assert.ok(a.x > b.x);
+});
