@@ -42,6 +42,16 @@ class PackValidationTests(unittest.TestCase):
         self.assertEqual(loaded["general"].shots.keys(), loaded["space"].shots.keys())
         self.assertNotIn("box", loaded["space"].planner_props)
 
+    def test_story_voice_rules_stay_in_the_story_format(self):
+        general = self.load_with()["general"]
+        story = general.with_format("story")
+        for instruction in ("challenge a specific assumption", "start with Imagine",
+                            "a direct question with a precise detail", "Valmiki Ramayana",
+                            "aphorism", "vary sentence length"):
+            with self.subTest(instruction=instruction):
+                self.assertIn(instruction, story.text("instructions"))
+                self.assertNotIn(instruction, general.with_format("explainer").text("instructions"))
+
     def test_shot_setups_must_use_rig_options(self):
         general = json.loads((HERE / "packs" / "general.json").read_text())
         general["id"] = "broken"

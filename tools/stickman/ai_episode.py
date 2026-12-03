@@ -332,6 +332,7 @@ class ReviewRejected(ValueError):
             re.search(r"repeat|duplicat|retell|same event|canon|invent|contradict|wrong (?:name|ending)|"
                       r"ending|after .* (?:death|reveal|left|died|over)|reappear|retired|unsupported (?:speech|action)",
                       str(reason), re.I))
+        self.voice = issue in ("voice", "source")
         self.draft = None
 
 
@@ -370,7 +371,42 @@ def event_signature(line):
     return action, obj
 
 
+GENERIC_STORY_OPENER = re.compile(
+    r"^\W*(?:long(?:,?\s+long)?\s+ago|(?:a\s+)?long\s+time\s+ago|once\s+upon\s+a\s+time|"
+    r"in\s+(?:the\s+)?(?:ancient|olden)\s+(?:times|days)|in\s+days\s+of\s+old|"
+    r"many\s+(?:years|ages|centuries)\s+ago)\b", re.I)
+STORY_CLICHES = (
+    "ethereal", "tapestry", "testament to", "echoes through the ages",
+    "woven into the fabric", "little did they know", "as fate would have it",
+    "a tale as old as time", "against all odds",
+)
+STORY_CLICHE = re.compile(
+    r"\b(?:" + "|".join(r"\s+".join(phrase.split()) for phrase in STORY_CLICHES) + r")\b", re.I)
+STORY_HOOK = ("Choose one hook that fits the story: challenge a specific assumption, begin with Imagine and "
+              "a striking power or situation, ask a direct question with a precise detail, or state the "
+              "central dilemma in one line. Start with the hook itself.")
+STORY_SOURCE = ("When the myth has a canonical text, name the text naturally in an early narration line "
+                "and tie it to what happens in that version. Use the established version requested by the topic. "
+                "Do not invent a source or claim a detail the named text does not support.")
+
+
+def check_story_voice(beats):
+    if beats and GENERIC_STORY_OPENER.search(beats[0][1]):
+        raise ReviewRejected("Rewrite line 1 to replace the generic opener. " + STORY_HOOK, [1], "voice")
+    flagged = []
+    matches = []
+    for number, (_, line) in enumerate(beats, 1):
+        match = STORY_CLICHE.search(line)
+        if match:
+            flagged.append(number)
+            matches.append(f"line {number} ({match[0]!r})")
+    if flagged:
+        raise ReviewRejected("Rewrite " + ", ".join(matches) + " in plain spoken words with concrete detail.",
+                             flagged, "voice")
+
+
 def check_story_events(beats, finished, pack):
+    check_story_voice(beats)
     try:
         check_copy([line for _, line in beats], pack=pack)
     except ValueError as error:
@@ -397,8 +433,11 @@ def story_outline(settings, topic, title, maximum):
         "or the well-known version if none is specified. List only distinct beats the story actually supports. "
         "The maximum includes a clean establishing hook showing the hero and companion if present, the canonical "
         "events through the actual ending, and one final narrator question addressed to the viewer. "
+        "Include a short one-sentence moral aphorism over the final story image before the question. "
         "Compress related events if needed to fit the maximum, and finish as soon as the canonical outcome occurs. "
-        'Return only JSON: {"outline": ["establishing hook", "one canonical event per entry", "viewer question?"]}.'
+        f"{STORY_HOOK} {STORY_SOURCE} "
+        'Return only JSON: {"outline": ["establishing hook", "one canonical event per entry", '
+        '"canonical outcome and moral aphorism", "viewer question?"]}.'
     )
     request = json.dumps({"topic": topic, "title": title, "maximum": maximum})
     for _ in range(3):
@@ -441,6 +480,9 @@ def review_explainer(settings, topic, beats, finished=True, pack=None):
         check_story_events(beats, finished, pack)
         prompt += (" Check names, identities and events already narrated even in unfinished batches. "
                    "A canonical disguise may conceal a name until the reveal. "
+                   "For an absent or mismatched source, set issue to source and flag an early line to rewrite. "
+                   "Defer missing attribution if fewer than three lines have been written and the episode is unfinished. "
+                   "For a missing or generic hook, set issue to voice and flag line 1. "
                    "For hard rejections, set issue to repetition, canon, retired_character, ending, or bookend. "
                    "Name the earliest offending beat and all other offending beat numbers. For a missing canonical "
                    "ending, flag the beat where the true outcome should be shown. Mark minor notes as style.")
@@ -459,7 +501,7 @@ def review_explainer(settings, topic, beats, finished=True, pack=None):
 def repair_beats(settings, topic, beats, rejection, pack, finished):
     """Rewrite only the beats the editor flagged, keeping their shots. Raises ValueError if the rewrite is unusable."""
     flagged = list(rejection.beats)
-    hypothetical = ("narrating what happens instead; never use 'imagine' or 'suppose'" if pack.format == "story"
+    hypothetical = ("narrating what happens instead; reserve 'Imagine' for the opening hook" if pack.format == "story"
                     else "or a hypothetical example introduced with 'imagine' or 'suppose'")
     rules = ["Remove or soften any statistic, figure or factual claim the topic does not support. Prefer a qualitative "
              f"statement, a mechanism, {hypothetical}.",
@@ -468,6 +510,9 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
     if pack.format == "story":
         rules[-1] = ("Keep each rewritten beat in its place in the story. Aim for 8–20 spoken words, "
                      "with occasional shorter punch lines. Preserve clear callbacks without repeating events.")
+        rules.append(STORY_SOURCE)
+        rules.append("Use short spoken lines with one idea, varied sentence lengths and concrete details. "
+                     "Avoid these clichés: " + ", ".join(STORY_CLICHES) + ".")
         rules.append("Restore canonical names and events from the specified or well-known version of the myth. "
                      "Preserve canonical disguises, speech, actions and outcomes. Use faithful indirect speech.")
         rules.append("Each rewritten beat is built around one action the animator can show (walk, run or fly to; "
@@ -475,10 +520,12 @@ def repair_beats(settings, topic, beats, rejection, pack, finished):
                      "someone; pick up, hold up, give, throw, drop or carry a thing; open or shut a box, jar, chest "
                      "or door; eat, drink, climb; grow or shrink; fire, smoke, light, rain, lightning), naming who "
                      "does it; show a feeling or choice through one of them.")
+        if finished and len(beats) - 1 in flagged:
+            rules.append("Show the canonical outcome and end that beat with a brief moral aphorism over the same image.")
         if finished and len(beats) in flagged:
             rules.append("The final beat is solely a question addressed to the viewer about the story's choice.")
         if 1 in flagged:
-            rules.append("Open with a spoken hook over a clean establishing image of the hero and any companion. "
+            rules.append(STORY_HOOK + " Open with a spoken hook over a clean establishing image of the hero and any companion. "
                          "The opening image has no fall, fight or death.")
     if 1 in flagged and pack.hook_question:
         rules.append("Beat 1 must remain a question that the last beat answers.")
@@ -610,6 +657,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                     checkpoint({"outline": outline, "beats": list(beats)})
                 break
     if is_story and saved.get("truncated"):
+        check_story_voice(beats)
         return beats
     if not general and len(beats) == shot_count:
         return beats
@@ -627,7 +675,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
             try:
                 beats = reviewed(settings, topic, beats, True, pack)
             except ReviewRejected as error:
-                if not is_story:
+                if not is_story or error.voice:
                     raise
                 beats = error.draft
                 if error.hard:
@@ -664,6 +712,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
         opening = "Open on movement with a spoken hook in the first three seconds.\n" if not beats else ""
         if pack.format == "story":
             beat_instruction = (
+                "Avoid these clichés: " + ", ".join(STORY_CLICHES) + ". "
                 "Aim for 8–20 spoken words per beat, with occasional shorter punch lines of at least three words. "
                 "Continue the same story from the last beat, preserving names, stakes and unresolved events. "
                 "Use the outline to pace the arc and avoid restarting or repeating beats. "
@@ -675,7 +724,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
             beat_instruction += (
                 " Expand only these ordered outline entries, one narration line per entry: "
                 + json.dumps(outline[len(beats):len(beats) + count], ensure_ascii=False)
-                + " When the last entry is the viewer question, speak it verbatim, with no new action."
+                + " End the canonical outcome beat with one short, memorable moral aphorism over its image."
+                " When the last entry is the viewer question, speak it verbatim, with no new action."
             )
         else:
             beat_instruction = (
@@ -802,6 +852,8 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         return
                     if is_story and (hard_rejection or isinstance(error, ReviewRejected)):
                         rejection = error if isinstance(error, ReviewRejected) else hard_rejection
+                        if rejection.voice:
+                            raise rejection
                         candidate = rejection.draft
                         if rejection.hard:
                             candidate = cut_story(settings, topic, pack, rejection, outline)
