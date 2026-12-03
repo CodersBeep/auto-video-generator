@@ -542,6 +542,8 @@ def sequence_plan(result, rows, cast, places, rooms, recipes):
             title = " ".join(headline.split()).upper()
             if 0 < len(title.split()) <= 4 and len(title) <= 48 and any(c.isalnum() for c in title):
                 definitions[sid]["sequence"]["headline"] = title
+                if isinstance(item.get("headline_at"), str):
+                    definitions[sid]["sequence"]["headline_at"] = item["headline_at"]
                 if isinstance(subline, str):
                     subtitle = " ".join(subline.split()).upper()
                     if 0 < len(subtitle.split()) <= 7 and len(subtitle) <= 84 and any(c.isalnum() for c in subtitle):
@@ -571,10 +573,14 @@ def sequence_plan(result, rows, cast, places, rooms, recipes):
             return {}
         if opening:
             sequence = definitions[group]["sequence"]
-            if not seen or not headlines_left:
-                sequence.pop("headline", None)
-                sequence.pop("subline", None)
-            elif "headline" in sequence:
+            lines_in_group = [line_id for line_id in ids if assigned[line_id] == group]
+            turn = sequence.get("headline_at")
+            if not seen or not headlines_left or (turn not in lines_in_group and len(lines_in_group) > 1):
+                for key in ("headline", "subline", "headline_at"):
+                    sequence.pop(key, None)
+            elif turn not in lines_in_group:
+                sequence.pop("headline_at", None)
+            if "headline" in sequence:
                 headlines_left -= 1
         seen.add(group)
         plan[sid] = {**definitions[group], "continue": not opening}
@@ -623,7 +629,7 @@ def narrator_sequence(sequence):
 
 
 def anchor_hook(plan, rows, cast):
-    """Place the opening teaser in the later story beat it previews."""
+    """Use a journey for a walking teaser and reuse a later composition for a matching preview."""
     live = [row for row in rows if not row[4] and plan.get(row[0], {}).get("setting")]
     if len(live) < 2:
         return plan
@@ -631,23 +637,47 @@ def anchor_hook(plan, rows, cast):
     opening = plan[sid]
     if not (TEASER.search(line) or narrator_sequence(opening.get("sequence", {}))):
         return plan
+    if opening.get("hook") == line and opening.get("party"):
+        return plan
+    vehicle = spectacle.VEHICLE.search(line)
+    gate = re.search(r"\bgates?\b", line, re.I)
+    offer = re.search(r"\b(?:offer\w*|invit\w*)\b", line, re.I)
+    travel = patterns.WALKING.search(line) and not (vehicle or gate or offer)
     words = set(re.findall(r"[a-z]{5,}", line.lower()))
     candidates = [row for row in live[1:] if not narrator_sequence(plan[row[0]].get("sequence", {}))]
-    if not candidates:
+    if vehicle:
+        candidates = [row for row in candidates if (other := spectacle.VEHICLE.search(row[1]))
+                      and other[0].lower().rstrip("s") == vehicle[0].lower().rstrip("s")]
+    elif gate or offer:
+        candidates = [row for row in candidates if re.search(
+            r"\bgates?\b" if gate else r"\b(?:offer\w*|invit\w*)\b", row[1], re.I)]
+    elif travel:
+        # Use the journey's geography when an older plan put the opening at its destination.
+        candidates = [row for row in candidates if patterns.WALKING.search(row[1])
+                      or patterns.WALKING.search(plan[row[0]].get("sequence", {}).get("purpose", ""))]
+    else:
         return plan
+
     def score(row):
         entry = plan[row[0]]
-        text = row[1]
-        overlap = words.intersection(re.findall(r"[a-z]{5,}", text.lower()))
-        matching_vehicle = spectacle.VEHICLE.search(line) and spectacle.VEHICLE.search(text)
-        return (len(overlap) + 3 * bool(matching_vehicle), bool(entry.get("sequence", {}).get("anchor")))
-    anchor = max(candidates, key=score)
+        overlap = words.intersection(re.findall(r"[a-z]{5,}", row[1].lower()))
+        return (bool(travel and re.search(r"\b(?:path|trail|road|ridge|pass)\b",
+                                         entry["setting"].replace("-", " "))),
+                len(overlap), bool(entry.get("sequence", {}).get("anchor")))
+
+    if not candidates and not travel:
+        return plan
+    anchor = max(candidates, key=score) if candidates else live[0]
     entry = plan[anchor[0]]
+    if travel and not (opening.get("hook") or narrator_sequence(opening.get("sequence", {}))
+                       or (opening.get("setting") in GATED_PLACES and not HEAVEN.search(line) and candidates)):
+        entry = opening
     sequence = entry.get("sequence", {})
-    people = list(dict.fromkeys([*verbs.mentions(line, cast), *verbs.mentions(anchor[1], cast),
-                                 *sequence.get("cast", ())]))
-    counts = [verbs.mentions(row[1], cast) for row in live]
-    people.sort(key=lambda cid: -sum(cid in names for names in counts))
+    people = verbs.mentions(line, cast)
+    if not travel:
+        people = list(dict.fromkeys([*people, *verbs.mentions(anchor[1], cast), *sequence.get("cast", ())]))
+        counts = [verbs.mentions(row[1], cast) for row in live]
+        people.sort(key=lambda cid: -sum(cid in names for names in counts))
     used = {v.get("sequence", {}).get("id") for v in plan.values()}
     group = "opening-hook" if "opening-hook" not in used else f"opening-hook-{sid}"
     next_entry = plan[live[1][0]]
@@ -655,10 +685,11 @@ def anchor_hook(plan, rows, cast):
         plan[live[1][0]] = {**next_entry, "continue": False}
     plan[sid] = {
         **{field: entry[field] for field in SEQUENCE_PLACE if field in entry},
-        "hook": anchor[1], "continue": False,
-        "sequence": {"id": group, "purpose": anchor[1][:160], "cast": people,
-                     **({"anchor": sequence["anchor"]} if sequence.get("anchor") else {})},
-        "picture": anchor[1],
+        "hook": line if travel else anchor[1], "continue": False,
+        **({"party": people} if travel else {}),
+        "sequence": {"id": group, "purpose": (line if travel else anchor[1])[:160], "cast": people,
+                     **({"anchor": sequence["anchor"]} if sequence.get("anchor") and not travel else {})},
+        "picture": line if travel else anchor[1],
     }
     return plan
 
@@ -684,7 +715,7 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True):
         ("You plan the shots of an animated story video. Group consecutive narration lines into held sequences. "
         "Aim for 15–25 seconds per sequence, about 8–12 sequences in three minutes. Keep a procession, its successive "
         "falls, or a transformation together. The first line's picture names the cast already in view. "
-        "Stage line 1 as the hero and the named things at the climactic place, using the climax's composition. "
+        "Stage line 1 at the place and with the people its own words describe. Use the climax composition only if line 1 describes that event. "
         "A narrator and listener appear only on lines that name them, never in the hook. "
         "Later pictures name a new character when they arrive. Give each sequence a unique lowercase id, "
         "one place, time and weather "
@@ -692,9 +723,9 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True):
         "anchor: true and return to its exact place and composition using return_to: anchor id on a new sequence. "
         "Only change place on actual travel or a flashback. Put room, site, recipe, landmarks, light and haze on the sequence. "
         "For about half the sequences whose purpose is a major reversal, reveal, intervention or resolution, add a "
-        "headline (2–4 words, or one emphatic word) and an optional subline (up to 7 words) describing the turn. "
+        "headline (2–4 words, or one emphatic word) and an optional subline (up to 7 words) describing the turn. Set headline_at to the exact line id where the turn occurs. "
         "Omit both on the opening sequence, routine travel, and connective beats. "
-        "Return JSON {\"sequences\": [{\"id\", \"place\", \"time\", \"weather\", \"cast\", \"purpose\", \"headline\", \"subline\"}], "
+        "Return JSON {\"sequences\": [{\"id\", \"place\", \"time\", \"weather\", \"cast\", \"purpose\", \"headline\", \"subline\", \"headline_at\"}], "
         "\"lines\": [{\"id\", \"sequence\", "
          if story_format else
          "You plan the pictures of an animated video. For each narration line choose the place and describe "
@@ -1460,7 +1491,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         scene["camera"][0].pop("on", None)
     hook = hint.get("hook")
     if hook:
-        scene["timeline"] = []
+        if not hint.get("party"):
+            scene["timeline"] = []
         scene.pop("key", None)
         named_props = {p["id"] for p in scene["props"] if literal_icon(p.get("icon", p["kind"]), narration)}
         for actor in scene["actors"]:
@@ -1474,7 +1506,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                 prop.update(at="right", scale=1)
     spectacle.stage(scene, narration, cast, catalog, hook=bool(hook))
     if hook:
-        spectacle.board_named(scene, hook)
+        spectacle.board_named(scene, hook, cast=cast)
         scene["camera"] = [{"t": 0, "shot": "establishing",
                             "frame": [a["id"] for a in scene["actors"]] + [p["id"] for p in scene["props"]]}]
     stage_gathering(scene, cast)
@@ -1684,13 +1716,14 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
     script = [(s["id"], s.get("narration", ""), s.get("duration", 1), {}, s.get("graphic")) for s in scenes]
     exclusions = story.form_exclusions(script, copy.deepcopy(cast))
     planned = {row[0]: row[3] for row in ensemble_rows(script, cast)} if not rows else {}
-    problems, rides = [], {}
+    problems, rides, grounded = [], {}, set()
     previous = None
     scene_group = split_group = None
     for original in scenes:
         if any(original.get(key) for key in ("graphic", "card", "replay")):
             previous = None
             rides.clear()
+            grounded.clear()
             continue
         scene = original if repair else copy.deepcopy(original)
         sid, line = scene["id"], scene.get("narration", "")
@@ -1701,6 +1734,7 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
             scene["sequence"] = {**scene["sequence"], "id": split_group}
             scene["sequence"].pop("headline", None)
             scene["sequence"].pop("subline", None)
+            scene["sequence"].pop("headline_at", None)
         scene.setdefault("narration", line)
         for key in ("actors", "props", "timeline", "camera"):
             scene.setdefault(key, [])
@@ -1741,13 +1775,27 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
             rides = {cid: (vehicle, pose) for cid, (vehicle, pose) in rides.items()
                      if vehicle["kind"] == "celestial-chariot" and pose == "stand"}
         seats = {a["id"]: a.get("on") for a in scene["actors"]}
-        spectacle.board_named(scene)
         props = {p["id"]: p for p in scene["props"]}
+        if not (same_place or same_sequence):
+            grounded.clear()
+        for actor in scene["actors"]:
+            prop = props.get(actor.get("on"))
+            if actor["id"] in grounded and prop and prop["kind"] in spectacle.CRAFT:
+                spectacle.unseat(actor, prop)
         if spectacle.VEHICLE.search(line) and not any(p["kind"] in spectacle.CHARIOTS for p in props.values()):
             vehicle = next((p for p, _ in rides.values() if p["kind"] in spectacle.CHARIOTS), None)
             if vehicle:
                 prop = copy_ridden_vehicle(scene, vehicle)
                 props[prop["id"]] = prop
+        blocked = spectacle.board_named(scene, cast=cast)
+        grounded.update(blocked)
+        for cid in blocked:
+            rides.pop(cid, None)
+        if blocked and spectacle.ARRIVAL.search(line):
+            for cue in scene["timeline"]:
+                if cue["do"] == "ascend" and (prop := props.get(cue.get("who"))) and prop["kind"] in spectacle.CRAFT:
+                    prop["at"], cue["to"] = cue["to"], prop["at"]
+                    cue["do"] = "descend"
         for actor in scene["actors"]:
             cid = actor["id"]
             if spectacle.disembarks(actor, line):
@@ -1755,6 +1803,10 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
                 if cid in before and seats.get(cid) and actor.get("scale", 1) <= 0.65:
                     actor.pop("scale", None)
                 continue
+            if cid in grounded and seats.get(cid) in props and not actor.get("on"):
+                problems.append((sid, f"scene {sid}: passenger {cid} has not boarded"))
+            if cid in grounded and actor.get("on") and cid not in blocked:
+                grounded.discard(cid)
             if cid in rides and not actor.get("on"):
                 vehicle, pose = rides[cid]
                 prop = props.get(vehicle["id"])
@@ -1790,6 +1842,7 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
                     scene["sequence"] = {**scene["sequence"], "id": split_group}
                     scene["sequence"].pop("headline", None)
                     scene["sequence"].pop("subline", None)
+                    scene["sequence"].pop("headline_at", None)
         if scene.get("sequence", {}).get("id", "").startswith("opening-hook"):
             rides.clear()
         previous = scene
@@ -1840,6 +1893,7 @@ def apply_rules(scenes, rows=None, cast=None):
     holder, opened = {}, set()
     previous = last_staged = None
     cutaway_used = False
+    processions = {s.get("sequence", {}).get("id") for s in scenes if editing.procession(s)}
     anchors = {}
     rows = rows or {}
     hours = ("dawn", "day", "dusk", "night")
@@ -1869,7 +1923,7 @@ def apply_rules(scenes, rows=None, cast=None):
                         for item in scene[key]:
                             if item["id"] in places:
                                 item["at"] = copy.deepcopy(places[item["id"]])
-            cutaway_used = editing.sequence_shot(scene, allow_cutaway=not cutaway_used) or cutaway_used
+            cutaway_used = editing.sequence_shot(scene, allow_cutaway=not cutaway_used and sequence["id"] not in processions) or cutaway_used
         actors = {a["id"]: a for a in scene["actors"]}
         props = {p["id"]: p for p in scene["props"]}
         same_place = previous is not None and (previous["setting"]["id"], previous["setting"].get("room")) == (
@@ -2163,7 +2217,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                  else plan_world(settings, topic, rows, cast, era, catalog, story_format=is_story))
         if is_story and not any(entry.get("sequence") for entry in world.values()):
             world = fallback_sequences(rows, world, cast, era, catalog)
-        if is_story and not any(entry.get("hook") for entry in world.values()):
+        if is_story and "world" in saved:
             anchor_hook(world, rows, cast)
         if world:
             print(f"Planned {len(world)} pictures across {len({w.get('setting') for w in world.values()})} places",

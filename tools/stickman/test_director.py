@@ -757,6 +757,15 @@ class SequenceTests(unittest.TestCase):
         self.assertEqual([plan[row[0]]["continue"] for row in self.rows], [False, True, True, False, False])
         self.assertEqual(plan["s5"]["sequence"]["anchor"], "ridge")
 
+    def test_multi_line_headline_requires_a_turn_inside_its_sequence(self):
+        self.reply["lines"][3]["sequence"] = "return"
+        del self.reply["sequences"][1]
+        turn = self.reply["sequences"][1]
+        turn.update(headline="A DIVINE TRIAL", headline_at="s5")
+        self.assertEqual("s5", self.plan()["s4"]["sequence"]["headline_at"])
+        turn["headline_at"] = "s2"
+        self.assertNotIn("headline", self.plan()["s4"]["sequence"])
+
     def test_headlines_are_validated_and_reserved_for_later_turns(self):
         opening, hall, returned = self.reply["sequences"]
         for item in (opening, hall, returned):
@@ -940,6 +949,31 @@ class SavedEpisodeStagingTests(unittest.TestCase):
                   for spec, row in zip(raw, rows)]
         return director.apply_rules(scenes, {row[0]: row for row in rows}, cast)
 
+    def test_walking_hook_uses_the_journey_and_only_its_party(self):
+        hook = ("Imagine King Yudhishthira walking north with his brothers, Draupadi and a stray dog, "
+                "in the Mahaprasthanika Parva.")
+        fall = "Draupadi falls first on the steep mountain path, and the others walk on."
+        reunion = "In heaven, Yudhishthira is reunited with his brothers and with Draupadi, who has been there all along."
+        rows = [(f"s{i}", line, 6, {"story": True}, None)
+                for i, line in enumerate((hook, fall, reunion), 1)]
+        reply = {"sequences": [
+            {"id": "opening", "place": "svarga", "purpose": "A preview of the reunion", "cast": []},
+            {"id": "ascent", "place": "snowy-mountain-path", "purpose": "The pilgrims climb north", "anchor": True, "cast": []},
+            {"id": "reunion", "place": "svarga", "purpose": "Reunion in heaven", "cast": ["indra"]},
+        ], "lines": [{"id": row[0], "sequence": group}
+                     for row, group in zip(rows, ("opening", "ascent", "reunion"))]}
+        for sequence in reply["sequences"]:
+            sequence.update(time="day", weather="wind")
+        cast = copy.deepcopy(self.cast)
+        with patch.object(director, "ask", return_value=reply):
+            plan = director.plan_world(None, "A myth", rows, cast, "ancient", CATALOG)
+        shot = director.normalise({}, "s1", hook, 6, plan["s1"], cast, "ancient", CATALOG)
+        self.assertEqual("snowy-mountain-path", shot["setting"]["id"])
+        self.assertEqual(set(cast) - {"indra", "dharma", "janamejaya", "vaishampayana"},
+                         {actor["id"] for actor in shot["actors"]})
+        self.assertEqual({actor["id"] for actor in shot["actors"]},
+                         {cue["who"] for cue in shot["timeline"] if cue.get("stride")})
+
     def test_hook_replaces_narrator_frame_with_climax(self):
         hook = "Imagine being offered paradise in a golden chariot, on one condition: abandon the only creature still loyal to you."
         frame = "Janamejaya asks Vaishampayana how the Pandavas made their final journey."
@@ -966,6 +1000,30 @@ class SavedEpisodeStagingTests(unittest.TestCase):
         self.assertLess(car["at"]["y"], 0.5)
         self.assertFalse(any(a.get("holding") == car["id"] for a in actors.values()))
         self.assertEqual("ashram", plan["s2"]["setting"])
+
+    def test_refusing_passenger_stays_with_dog_through_reveal_and_can_board_later(self):
+        line = "Indra's chariot arrives to carry Yudhishthira to heaven, but he refuses to board without the dog."
+        cast = copy.deepcopy(self.cast)
+        cast["yudhishthira"]["role"] = "king"
+        scene = {"id": "s10", "narration": line, "duration": 6, "setting": {"id": "snowy-mountain-path"},
+                 "actors": [{"id": "indra", "at": "right"}, {"id": "dog", "at": "right"},
+                            {"id": "yudhishthira", "at": "right", "on": "car", "pose": "sit", "scale": 0.56}],
+                 "props": [{"id": "car", "kind": "celestial-chariot", "at": "right"}], "timeline": [],
+                 "camera": [{"t": 0, "shot": "wide"}]}
+        stale = copy.deepcopy(scene)
+        director.spectacle.stage(scene, line, cast, CATALOG)
+        prince = lambda shot: next(a for a in shot["actors"] if a["id"] == "yudhishthira")
+        self.assertNotIn("on", prince(scene))
+        self.assertNotIn("scale", prince(scene))
+        self.assertAlmostEqual(0.13, director.spectacle.SLOTS["right"] / 1280 - prince(scene)["at"]["x"])
+        self.assertEqual("descend", scene["timeline"][0]["do"])
+        reveal = {**copy.deepcopy(stale), "id": "s11", "narration": self.reveal, "transition_in": "continue"}
+        board = {**copy.deepcopy(stale), "id": "s12", "narration": "Indra lifts the king into the chariot."}
+        prince(board).pop("on")
+        director.staging_preflight([stale, reveal, board], cast, repair=True)
+        self.assertEqual(["indra"], [a["id"] for a in stale["actors"] if a.get("on")])
+        self.assertNotIn("on", prince(reveal))
+        self.assertEqual("car", prince(board)["on"])
 
     def test_arrival_and_ascent_keep_riders_attached_with_continuity(self):
         lines = ["Indra waits beside Yudhishthira.", self.arrival,

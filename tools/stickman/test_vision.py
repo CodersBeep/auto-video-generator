@@ -1,7 +1,9 @@
+import json
 import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
+from types import SimpleNamespace
 
 import vision
 
@@ -116,3 +118,50 @@ class WhoIsWhoTests(unittest.TestCase):
         self.assertNotIn("stranger", note)
         self.assertIn("{who}", vision.PROMPT)
         self.assertIn("main action", vision.PROMPT)
+
+
+class ContinuedReviewTests(unittest.TestCase):
+    def test_saved_reveal_uses_previous_last_frame_and_separate_guidance(self):
+        current = "The stray dog transforms into Dharma, the god of righteousness, his father, and praises him."
+        previous = "Indra's chariot arrives to carry Yudhishthira to heaven, but he refuses to board without the dog."
+        episode = {"fps": 24, "scenes": [
+            {"id": "s10", "narration": previous, "duration": 6, "actors": [{"id": "dog"}]},
+            {"id": "s11", "narration": current, "duration": 5, "transition_in": "continue",
+             "actors": [{"id": "dog"}, {"id": "dharma", "hidden": True}]},
+        ]}
+
+        def animator(command, source, frames, *names, capture):
+            self.assertEqual("stills", command)
+            self.assertEqual(f"s10@{143 / 24}", names[0])
+            self.assertEqual(4, len(names))
+            frames.mkdir()
+            return SimpleNamespace(returncode=0)
+
+        def convert(args, check):
+            path = Path(args[-1])
+            path.write_bytes(path.stem.encode())
+
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(vision.remotion_render, "prepare", return_value=[]), \
+                unittest.mock.patch.object(vision.remotion_render, "animator", side_effect=animator), \
+                unittest.mock.patch.object(vision.subprocess, "run", side_effect=convert), \
+                unittest.mock.patch.object(vision.ai_episode, "claude_call") as call:
+            for checks in ({}, {"shows_line": False}, {"shows_line": False, "place_fits": False}):
+                with self.subTest(checks=checks):
+                    call.return_value = json.dumps(verdict(9, **checks)), None
+                    result = vision.review(episode, (vision.ai_episode.CLAUDE, "", "mock"),
+                                           Path(folder) / str(len(checks)), only={"s11"},
+                                           expect={"s11": "Use a glowing orb and an exact praise gesture"})
+                    self.assertEqual({"s11"}, set(result))
+                    self.assertEqual(checks.get("shows_line", True), result["s11"]["shows_line"])
+                    self.assertEqual(checks.get("place_fits", True), result["s11"]["place_fits"])
+                    content = call.call_args.args[3]
+                    self.assertEqual(f"s10@{143 / 24}".encode(),
+                                     vision.base64.b64decode(content[0]["source"]["data"]))
+                    prompt = content[-1]["text"]
+                    self.assertIn("3 current-scene frames", prompt)
+                    self.assertIn("previous scene's last frame", prompt)
+                    self.assertIn(f'Narration: "{current}"', prompt)
+                    self.assertIn("Optional staging guidance", prompt)
+                    self.assertIn("wrong central object", prompt)
+                    self.assertIn("missing named participant", prompt)

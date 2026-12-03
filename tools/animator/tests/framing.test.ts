@@ -278,7 +278,7 @@ test("the saved mountain procession keeps its carried walkers and falls inside t
   assert.ok(actor(after, "yudhishthira").x > actor(before, "yudhishthira").x);
 });
 
-test("the saved grief cutaway frames the speaker and keeps neighboring heads clear of the edges", () => {
+test("the saved grief cutaway frames the speaker and widens for the fallen figure", () => {
   const {scene, context, at} = savedScene("s17");
   assert.match(scene.narration, /looks grieved at Arjuna/);
   const cut = context.cutaway!;
@@ -308,7 +308,10 @@ test("the saved grief cutaway frames the speaker and keeps neighboring heads cle
       }
     }
   }
-  assert.ok(cameraAt(scene, at(cut.start), cut.start, context).zoom > 1.6);
+  const start = at(cut.start);
+  const zoom = cameraAt(scene, start, cut.start, context).zoom;
+  assert.ok(zoom > 1.12 && zoom <= STAGE.width / 820);
+  assert.equal(clipsFrame(scene, start, ["arjuna", "yudhishthira"], cut.start, context), false);
 });
 
 test("a two-shot made from the saved argument keeps both heads in a close or medium frame", () => {
@@ -321,4 +324,23 @@ test("a two-shot made from the saved argument keeps both heads in a close or med
       assert.equal(clipsFrame(dialogue, state, frame, t), false);
     }
   }
+});
+
+test("Nakula's fall holds the procession master even with a saved insert on the dog", () => {
+  const sequence = {id: "brothers-fall", purpose: "The pilgrims fall one by one", cast: ["nakula", "dog", "king"]};
+  const episode = Episode.parse({palette: "aegean", cast: {nakula: {rig: "man"}, dog: {rig: "dog"}, king: {rig: "man"}}, scenes: [{
+    id: "s6", duration: 5.2, narration: "Nakula falls next, and the dog keeps pace beside the king.",
+    setting: {id: "snowy-mountain-path"}, sequence, actors: [
+      {id: "king", at: "left"}, {id: "nakula", at: "center"}, {id: "dog", at: "center-right"},
+    ], timeline: [{t: 2.86, do: "fall-down", who: "nakula"}],
+    camera: [{t: 0, shot: "establishing"}, {t: 3.5, shot: "insert", on: "dog", ease: "cut"}],
+  }]});
+  const [context] = episodeShots(episode, () => GROUND);
+  assert.ok(context.master);
+  assert.equal(context.cutaway, undefined);
+  const shot = episode.scenes[0];
+  const t = 4.6;
+  const state = evaluate(shot, GROUND, t, context.options);
+  assert.ok(cameraAt(shot, state, t, context).zoom <= 1.12);
+  assert.equal(clipsFrame(shot, state, sequence.cast, t, context), false);
 });

@@ -214,9 +214,8 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
             <stop offset="1" stopColor={p.mist} stopOpacity={0} />
           </linearGradient>}
           <filter id="rim" x="-20%" y="-20%" width="140%" height="140%">
-            <feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="grown" />
-            <feOffset in="grown" dx="-2.5" dy="-1.5" result="shifted" />
-            <feComposite in="shifted" in2="SourceAlpha" operator="out" result="edge" />
+            <feOffset in="SourceAlpha" dx="1.5" dy="1" result="shifted" />
+            <feComposite in="SourceAlpha" in2="shifted" operator="out" result="edge" />
             <feFlood floodColor="#ffe8c4" floodOpacity="0.85" />
             <feComposite in2="edge" operator="in" result="rim" />
             <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="rim" /></feMerge>

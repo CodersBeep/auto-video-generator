@@ -17,6 +17,7 @@ the check off.
 import base64
 import copy
 import json
+import math
 import os
 import re
 import subprocess
@@ -38,17 +39,21 @@ STILLS_AT = (0.2, 0.55, 0.9)  # fractions of each scene: setup, key moment, end 
 PARALLEL_REQUESTS = 3
 CHECKS = ("shows_line", "place_fits", "nothing_odd", "people_clear")
 
-PROMPT = """You are a strict reviewer for an animated explainer channel. The {count} pictures are frames from
-the start, middle and end of one scene. Its narration:
-"{line}"
-{who}
-First, in "seen", list every person and object in the frames, where each is, and what each person does.
+PROMPT = """You are a strict reviewer for an animated story. Review the {count} current-scene frames together,
+in chronological order. {context}
+Narration: "{line}"
+{who}{guidance}
+In "seen", briefly describe the visible people, central object, setting and what changes across the current frames.
 Then answer each check with true or false:
-- "shows_line": a viewer would say "yes, that is what the line says": the people the line is about are on screen
-  and recognisable, and its main action is visibly happening (someone opens the box, he turns to her, they walk
-  into the cave), not just people standing near it. Judge the main action, not every detail: an exact gesture, the
-  exact kind of boat, grass, textures or how an effect is drawn do not fail this check; put them in "fix".
-- "place_fits": the setting is a believable place for this line
+- "shows_line": does the main action or its readable result appear, with the named people participating in it?
+  Use the sequence of images to recognize a change, such as someone upright and then fallen. A fall need not be
+  caught mid-air. For dialogue, look for the speaker and listener or a readable exchange. Reported past actions,
+  motives, comparisons, and moral commentary need no literal reenactment. Read compound lines for their main event
+  and use "fix" for secondary details and exact gestures. A missing named participant in the current action,
+  a wrong central object, a contradictory action, or an incompatible place fails this check. People mentioned only
+  in past, hypothetical, or reported events do not have to appear anew.
+- "place_fits": the setting matches the location this beat takes place in. A named destination does not move the
+  current action there until the story reaches it.
 - "nothing_odd": nothing is oversized by mistake, misplaced, floating without reason, or covering much of the
   frame (a giant or a god drawn large on purpose is not odd)
 - "people_clear": every person who matters is recognisable and not hidden behind something. The frames may use
@@ -115,12 +120,22 @@ def who_note(episode, scene):
     return ("Who is who (cartoon figures): " + "; ".join(people) + ".\n") if people else ""
 
 
-def judge(vision, images, narration, who=""):
+def judge_prompt(count, narration, who, context, expected):
+    return PROMPT.format(count=count, line=narration, who=who,
+                         context=("The first image is the previous scene's last frame. Use it only to understand "
+                                  "continuity and identify people. Score the current frames." if context else ""),
+                         guidance=(f"Optional staging guidance: {expected}. Use it to clarify the narration. "
+                                   "Do not require details it adds." if expected else ""))
+
+
+def judge(vision, images, narration, who="", *, previous=None, expected=""):
     """The reviewer's verdict for one scene's stills, or None when the model gave no usable answer."""
     endpoint, key, model = vision
+    prompt = judge_prompt(len(images), narration, who, previous is not None, expected)
+    images = [previous, *images] if previous is not None else images
     if endpoint == ai_episode.CLAUDE:
-        return judge_with_claude(key, model, images, narration, who)
-    content = [{"type": "text", "text": PROMPT.format(count=len(images), line=narration, who=who)}]
+        return judge_with_claude(key, model, images, prompt)
+    content = [{"type": "text", "text": prompt}]
     for image in images:
         data = base64.b64encode(Path(image).read_bytes()).decode()
         content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}})
@@ -147,12 +162,12 @@ def judge(vision, images, narration, who=""):
     return None
 
 
-def judge_with_claude(key, model, images, narration, who=""):
+def judge_with_claude(key, model, images, prompt):
     """judge() through Claude: the same prompt, with the stills as image blocks."""
     content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                             "data": base64.b64encode(Path(image).read_bytes()).decode()}}
                for image in images]
-    content.append({"type": "text", "text": PROMPT.format(count=len(images), line=narration, who=who)})
+    content.append({"type": "text", "text": prompt})
     for attempt in range(2):
         started = time.monotonic()
         try:
@@ -219,8 +234,15 @@ def evidence_times(scene):
     return [before, min(duration - 0.04, t + span * progress), min(duration - 0.04, t + span + 0.32)]
 
 
+def previous_frames(episode):
+    scenes = episode["scenes"]
+    return {scene["id"]: previous for previous, scene in zip(scenes, scenes[1:])
+            if scene.get("transition_in") == "continue"
+            and not any(previous.get(key) for key in ("card", "graphic", "replay"))}
+
+
 def stills(episode, folder, only=None):
-    """Three small stills per staged scene: {scene id: [jpeg paths]}. Graphic scenes are left out."""
+    """Current-scene stills, preceded by the previous last frame for continued scenes."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     prepared = copy.deepcopy(episode)
@@ -231,17 +253,30 @@ def stills(episode, folder, only=None):
     source = folder / "vision-episode.json"
     source.write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
     wanted = {}
+    previous = previous_frames(prepared)
+    fps = prepared.get("fps", 24)
+    elapsed = 0
+    last_frames = {}
+    for scene in prepared["scenes"]:
+        start = math.floor(elapsed * fps + 0.5)
+        elapsed += scene["duration"]
+        last_frames[scene["id"]] = max(0, math.floor(elapsed * fps + 0.5) - start - 1)
     for scene in prepared["scenes"]:
         if scene.get("graphic") or not scene.get("actors") and not scene.get("props"):
             continue
         if only is not None and scene["id"] not in only:
             continue
-        wanted[scene["id"]] = list(dict.fromkeys(f"{scene['id']}@{round(at, 2)}" for at in evidence_times(scene)))
+        sid = scene["id"]
+        names = [f"{sid}@{min(last_frames[sid], max(0, round(at * fps))) / fps}" for at in evidence_times(scene)]
+        if prior := previous.get(sid):
+            pid = prior["id"]
+            names.insert(0, f"{pid}@{last_frames[pid] / fps}")
+        wanted[sid] = list(dict.fromkeys(names))
     if not wanted:
         return {}
     frames = folder / "frames"
-    result = remotion_render.animator("stills", source, frames, *[name for names in wanted.values() for name in names],
-                                      capture=True)
+    samples = list(dict.fromkeys(name for names in wanted.values() for name in names))
+    result = remotion_render.animator("stills", source, frames, *samples, capture=True)
     if result.returncode:
         print("Vision check skipped: the stills did not render\n" + result.stderr[-600:], flush=True)
         return {}
@@ -250,8 +285,9 @@ def stills(episode, folder, only=None):
         for name in names:
             png, jpeg = frames / f"{name}.png", frames / f"{name}.jpg"
             # Small JPEGs keep the request light; the reviewer needs composition, not detail.
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(png), "-vf", "scale=768:-1", "-q:v", "4",
-                            str(jpeg)], check=True)
+            if not jpeg.exists():
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(png), "-vf", "scale=768:-1", "-q:v", "4",
+                                str(jpeg)], check=True)
             shots.setdefault(sid, []).append(jpeg)
     return shots
 
@@ -259,16 +295,26 @@ def stills(episode, folder, only=None):
 def review(episode, vision, folder, only=None, expect=None):
     """Verdicts for staged scenes (all, or those in `only`): {scene id: verdict}. Unjudged scenes are left out.
 
-    `expect` maps scene ids to the picture the director planned, so the judge checks against a concrete target.
+    `expect` maps scene ids to the picture the director planned, as optional interpretive guidance.
     """
     shots = stills(episode, folder, only)
     expect = expect or {}
-    narration = {scene["id"]: scene.get("narration", "") + (f'" It should show: "{expect[scene["id"]]}'
-                                                            if expect.get(scene["id"]) else "")
-                 for scene in episode["scenes"]}
-    who = {scene["id"]: who_note(episode, scene) for scene in episode["scenes"]}
+    scenes = {scene["id"]: scene for scene in episode["scenes"]}
+    previous = previous_frames(episode)
+
+    def review_scene(sid):
+        scene = scenes[sid]
+        images = shots[sid]
+        context = images[0] if sid in previous else None
+        who = who_note(episode, scene)
+        if context:
+            who += "Previous frame cast only: " + who_note(episode, previous[sid]).removeprefix(
+                "Who is who (cartoon figures): ")
+        return judge(vision, images[1:] if context else images, scene.get("narration", ""), who,
+                     previous=context, expected=expect.get(sid, ""))
+
     with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
-        verdicts = dict(zip(shots, pool.map(lambda sid: judge(vision, shots[sid], narration[sid], who[sid]), shots)))
+        verdicts = dict(zip(shots, pool.map(review_scene, shots)))
     return {sid: verdict for sid, verdict in verdicts.items() if verdict}
 
 

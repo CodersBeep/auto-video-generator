@@ -93,6 +93,7 @@ type Portrait = "face" | "close";
 function personBounds(actor: ActorState, portrait?: Portrait): Bounds {
   if (actor.mode === "fly" && actor.flight === "fast") return flyerBounds(actor, portrait === "face");
   const head = headBounds(actor);
+  if (actor.pose.lie > 0.5) portrait = undefined;
   if (portrait === "face") return head;
   actor = hoverBody(actor);
   const j = joints(actor.body, actor.pose);
@@ -201,6 +202,20 @@ function protectPortrait(neighbors: Iterable<Neighbor>, subject: Bounds, camera:
     }
   }
   return camera;
+}
+
+/** Widen if a prone figure would dominate or be clipped across the foreground. */
+function protectForeground(state: SceneState, camera: Camera, safe: number, subject?: Bounds): Camera {
+  if (camera.zoom <= STAGE.width / VIEW_WIDTH.medium) return camera;
+  const halfW = STAGE.width / camera.zoom / 2, halfH = STAGE.height / camera.zoom / 2;
+  const bodies = state.actors.filter(actor => actor.opacity > 0 && actor.pose.lie > 0.5)
+    .map(actor => personBounds(actor)).filter(body =>
+      body.left < camera.cx + halfW && body.right > camera.cx - halfW
+      && body.top < camera.cy + halfH && body.bottom > camera.cy
+      && body.right - body.left > halfW * 0.9);
+  if (!bodies.length) return camera;
+  const wide = {...camera, zoom: STAGE.width / VIEW_WIDTH.medium};
+  return fitGroup(merge(subject ? [subject, ...bodies] : bodies), wide, safe, true);
 }
 
 function keepTogether(state: SceneState, refs: string[], zoom: number, safe: number): Camera | undefined {
@@ -470,7 +485,7 @@ export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpe
   }
   for (const group of groups) {
     const procession = group.indices.some(i => scenes[i].timeline.some(cue =>
-      cue.do === "move" && cue.stride !== undefined));
+      cue.do === "fall-down" || (cue.do === "move" && cue.stride !== undefined)));
     const anchor = scenes[group.indices[0]].sequence?.anchor;
     const bounds = (anchor && anchors.get(anchor)) || group.bounds;
     const fullStage = {cx: STAGE.width / 2, cy: STAGE.height / 2, zoom: 1};
@@ -486,8 +501,12 @@ export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpe
     for (const i of group.indices) {
       const scene = scenes[i], context = contexts[i];
       context.master = master;
+      const activeProcession = scene.timeline.some(cue => cue.do === "fall-down"
+        || (cue.do === "move" && cue.stride !== undefined));
       const key = scene.camera.find(key => key.t >= 0.8 && key.ease === "cut" && references(key).length
-        && (key.shot === "close" || key.shot === "insert"));
+        && (key.shot === "close" || key.shot === "insert")
+        && (!procession || (!activeProcession && key.shot === "close" && scene.timeline.some(cue =>
+          cue.do === "think" && cue.who === key.on))));
       if (!used && key && key.t + 1.7 <= scene.duration) {
         const ground = sceneGround(scene);
         const options = {...context.options, effects: false, velocity: false};
@@ -545,8 +564,9 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
     const target = groupBounds(state, refs, cut.key.shot === "close" ? "close" : cut.key.frame ? undefined : "face");
     if (!target) return master;
     const fitted = fitGroup(target, camera, CAPTION_ZONE, true);
-    return cut.key.shot === "close" ? protectPortrait(portraitNeighbors(state, refs).values(),
+    const framed = cut.key.shot === "close" ? protectPortrait(portraitNeighbors(state, refs).values(),
       target, fitted, CAPTION_ZONE, true) : fitted;
+    return protectForeground(state, framed, CAPTION_ZONE, target);
   }
   if (state.departing?.size) {
     const launch = scene.timeline.find(action => action.do === "ascend" && state.departing?.has(action.who) && action.t < t);
@@ -602,11 +622,10 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
       && !state.props.get(key.on.split(".")[0])?.opacity && !live)) {
     return frameOn(state, undefined, "establishing", undefined, safe);
   }
-  if (!bounds) return insideStage(moved);
-  const fitted = fitGroup(bounds, moved, safe, !!key.portrait);
-  return key.shot === "close" || key.shot === "medium"
-    ? protectPortrait(portraitNeighbors(state, refs).values(),
-      bounds, fitted, safe, !!key.portrait) : fitted;
+  const fitted = bounds ? fitGroup(bounds, moved, safe, !!key.portrait) : insideStage(moved);
+  const framed = bounds && (key.shot === "close" || key.shot === "medium")
+    ? protectPortrait(portraitNeighbors(state, refs).values(), bounds, fitted, safe, !!key.portrait) : fitted;
+  return key.shot === "close" || key.shot === "insert" ? protectForeground(state, framed, safe, bounds) : framed;
 }
 
 /** Checks declared action subjects at a sampled point before rendering. */

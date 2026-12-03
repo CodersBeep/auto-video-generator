@@ -1,3 +1,5 @@
+import {headlineStart} from "../src/engine/Episode";
+import {Scene} from "../src/spec/schema";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -222,4 +224,23 @@ test("the saved reveal stops emitting the old form's SVG once the pillar clears"
   assert.match(render(1), /data-stage-element="actor-dog"/);
   assert.doesNotMatch(render(4.1), /data-stage-element="actor-dog"/);
   assert.match(render(4.1), /data-stage-element="actor-dharma" opacity="1"/);
+});
+
+test("the saved reveal headline begins on the reveal line and the opening title stays readable", () => {
+  const sequence = {id: "chariot-and-dharma", purpose: "The choice and reveal", cast: [],
+    headline: "DHARMA REVEALED", subline: "THE FAITHFUL DOG WAS HIS FATHER"};
+  const scenes = [
+    Scene.parse({id: "s10", duration: 6, setting: {id: "snowy-mountain-path"}, sequence,
+      narration: "Indra's chariot arrives to carry Yudhishthira to heaven, but he refuses to board without the dog."}),
+    Scene.parse({id: "s11", duration: 6, setting: {id: "snowy-mountain-path"}, sequence, transition_in: "continue",
+      narration: "The stray dog transforms into Dharma, the god of righteousness, his father, and praises him."}),
+  ];
+  assert.equal(headlineStart(scenes, 0, 1), 1);
+  scenes[0].sequence = {...sequence, headline: "A DIVINE TEST", headline_at: "s11"};
+  assert.equal(headlineStart(scenes, 0, 1), 1);
+  const markup = renderToStaticMarkup(createElement(HeadlineGraphic, {title: "He Chose a Dog Over Paradise",
+    opening: true, elapsed: 0, remaining: 3, fadeOut: 0.35, height: 1080, t: 2}));
+  assert.match(markup, /top:37%;left:7%/);
+  assert.match(markup, /linear-gradient.*opacity:1.*color:#fff/);
+  assert.match(markup, /font-size:84px;font-weight:900/);
 });

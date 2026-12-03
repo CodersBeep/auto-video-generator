@@ -285,7 +285,7 @@ export const Scene = z.object({
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),
   sequence: z.object({id, purpose: z.string(), cast: z.array(id), anchor: id.optional(),
-    headline: overlayCopy(4, 48).optional(), subline: overlayCopy(7, 84).optional()}).optional(),
+    headline: overlayCopy(4, 48).optional(), headline_at: z.string().optional(), subline: overlayCopy(7, 84).optional()}).optional(),
   accent: colour.optional(),
   counter: z.object({count: z.number().int().min(1), total: z.number().int().min(1).optional(),
     label: overlayCopy(3, 24)}).refine(({count, total}) => total === undefined || count <= total).optional(),

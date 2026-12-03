@@ -1,8 +1,16 @@
+import {createElement, type ReactElement} from "react";
+import {createRequire} from "node:module";
+import {Person} from "../src/rigs/Person";
+import {palette} from "../src/world/palette";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Look, Scene} from "../src/spec/schema";
 import {evaluate} from "../src/engine/timeline";
 import {BODIES, POSES, handWorld, joints, reachAngles} from "../src/rigs/body";
+
+const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
+  renderToStaticMarkup: (node: ReactElement) => string;
+};
 
 const cast = {
   ann: Look.parse({rig: "woman"}),
@@ -126,4 +134,23 @@ test("a symbol icon floats at head height while a thing icon stands on the floor
   });
   const props = at(s, 0).props;
   assert.ok(props.get("hope")!.base < props.get("beast")!.base - 100);
+});
+
+test("Pandora's reach renders one arm path on each side while the joint angles ease", () => {
+  const look = Look.parse({rig: "woman", outfit: "robe", headwear: "veil"});
+  const shot = scene({
+    narration: "Pandora reaches toward the jar.",
+    actors: [{id: "pandora", at: "center-left"}],
+    props: [{id: "jar", kind: "jar", at: "center", scale: 0.65}],
+    timeline: [{t: 1, do: "reach", who: "pandora", target: "jar", duration: 0.6}],
+  });
+  const paths = (t: number) => {
+    const state = evaluate(shot, 600, t, {cast: {pandora: look}}).actors[0];
+    const svg = renderToStaticMarkup(createElement(Person, {look, state, p: palette("aegean"), t}));
+    const arms = [...svg.matchAll(/<path data-arm="(back|front)" d="([^"]+)"/g)];
+    assert.deepEqual(arms.map(arm => arm[1]), ["back", "front"]);
+    return arms[1][2];
+  };
+  assert.notEqual(paths(1), paths(1.3));
+  assert.notEqual(paths(1.3), paths(1.6));
 });

@@ -93,6 +93,23 @@ function Shot({episode, scene, context}: {
   );
 }
 
+/** Start a sequence overlay on its turn. Older reveal headlines can use their staged reveal cue. */
+export function headlineStart(scenes: EpisodeSpec["scenes"], start: number, end: number) {
+  const heading = scenes[start].sequence;
+  if (!heading?.headline) return -1;
+  if (heading.headline_at) {
+    const offset = scenes.slice(start, end + 1).findIndex(scene => scene.id === heading.headline_at);
+    return offset < 0 ? -1 : start + offset;
+  }
+  if (start === end) return start;
+  if (/\b(?:reveal\w*|transform\w*|unmask\w*)\b/i.test(heading.headline)) {
+    const offset = scenes.slice(start, end + 1).findIndex(scene => scene.timeline.some(cue => cue.do === "reveal")
+      || /\b(?:reveals?|revealed|transforms?|transformed|unmasks?|unmasked)\b/i.test(scene.narration));
+    return offset < 0 ? -1 : start + offset;
+  }
+  return -1;
+}
+
 /** The whole episode: scenes with their transitions, and captions on top. */
 export function Episode({episode}: {episode: EpisodeSpec}) {
   const {fps} = useVideoConfig();
@@ -129,20 +146,22 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
       })}
       {episode.format === "story" && episode.title &&
         <Sequence durationInFrames={Math.min(slots[0].frames, Math.round(3 * fps))} name="Opening title">
-          <Card title={episode.title} p={palette(episode.palette)} overlay />
+          <Headline title={episode.title} opening elapsed={0} fadeOut={0.35}
+            remaining={Math.min(slots[0].frames / fps, 3)} />
         </Sequence>}
       {episode.format === "story" && episode.scenes.map((scene, i) => {
         const start = sequenceStarts[i], end = sequenceEnds[i];
         const opening = episode.scenes[start];
         const heading = opening.sequence;
-        const title = heading?.id !== firstSequence ? heading?.headline : undefined;
+        const turn = headlineStart(episode.scenes, start, end);
+        const title = turn >= 0 && i >= turn && heading?.id !== firstSequence ? heading?.headline : undefined;
         if (scene.card || scene.replay || scene.graphic || (!title && !scene.counter)) return null;
         const colour = cloth(palette(episode.palette), scene.accent ?? opening.accent ?? "#ffd36a");
-        const elapsed = (slots[i].from - slots[start].from) / fps;
+        const elapsed = (slots[i].from - slots[Math.max(start, turn)].from) / fps;
         const remaining = (slots[end].from + slots[end].frames - slots[i].from) / fps;
         return <Sequence key={`graphics-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
           {title && <Headline title={title} subline={heading?.subline} elapsed={elapsed}
-            remaining={remaining} fadeOut={Math.min(0.5, (slots[end].from + slots[end].frames - slots[start].from) / fps)} />}
+            remaining={remaining} fadeOut={Math.min(0.5, (slots[end].from + slots[end].frames - slots[turn].from) / fps)} />}
           {scene.counter && <Counter counter={scene.counter} colour={colour} />}
         </Sequence>;
       })}

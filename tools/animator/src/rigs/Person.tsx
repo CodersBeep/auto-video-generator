@@ -88,8 +88,8 @@ function Streak({points, width, colour, opacity}: {points: Point[]; width: numbe
   return <path d={`${d} Z`} fill={colour} opacity={opacity} />;
 }
 
-function Limb({path, colour, width}: {path: string; colour: string; width: number}) {
-  return <path d={path} stroke={colour} strokeWidth={width} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
+function Limb({path, colour, width, arm}: {path: string; colour: string; width: number; arm?: "front" | "back"}) {
+  return <path data-arm={arm} d={path} stroke={colour} strokeWidth={width} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
 }
 
 /** Point a share of the way down a leg (hip → knee → ankle). */
@@ -201,12 +201,16 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
     const bare = front ? skin : skinShade;
     const sleeveColour = front ? top : topShade;
     const w = body.arm;
+    const sleeveEnd = lerpP(s, e, 0.6);
+    const cuffStart = lerpP(e, h, 0.35), cuffEnd = lerpP(e, h, 0.85);
     return (
       <g>
-        <Limb path={line(s, e, h)} colour={garment.sleeve === "long" ? sleeveColour : bare} width={w} />
-        {garment.sleeve === "short" && <Limb path={seg(s, lerpP(s, e, 0.6))} colour={sleeveColour} width={w + 3} />}
-        {look.outfit === "armour" && <Limb path={seg(lerpP(e, h, 0.35), lerpP(e, h, 0.85))}
-          colour={mix(accent, p.shadow, front ? 0 : 0.3)} width={w + 2} />}
+        <Limb arm={front ? "front" : "back"} path={line(s, e, h)}
+          colour={garment.sleeve === "long" ? sleeveColour : bare} width={w} />
+        {garment.sleeve === "short" && <line x1={s.x} y1={s.y} x2={sleeveEnd.x} y2={sleeveEnd.y}
+          stroke={sleeveColour} strokeWidth={w + 3} strokeLinecap="round" />}
+        {look.outfit === "armour" && <line x1={cuffStart.x} y1={cuffStart.y} x2={cuffEnd.x} y2={cuffEnd.y}
+          stroke={mix(accent, p.shadow, front ? 0 : 0.3)} strokeWidth={w + 2} strokeLinecap="round" />}
         <circle cx={h.x} cy={h.y} r={w * 0.62} fill={bare} />
       </g>
     );

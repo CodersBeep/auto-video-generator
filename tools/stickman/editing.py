@@ -482,12 +482,16 @@ def cut(scene, *, choreographed=False):
     return scene
 
 
+def procession(scene):
+    return any(cue["do"] == "fall-down" or cue.get("stride") is not None for cue in scene.get("timeline", []))
+
+
 def sequence_shot(scene, *, allow_cutaway=False):
     """Master plus at most one motivated cutaway, returning to the moving master."""
     keys = scene.get("camera", [])
     frame = next((key["frame"] for key in keys if key.get("frame")), None)
     scene["camera"] = [{"t": 0, "shot": "establishing", **({"frame": frame} if frame else {})}]
-    if not allow_cutaway:
+    if not allow_cutaway or any(a.get("pose") == "lie" for a in scene.get("actors", [])):
         return False
     timeline = scene.get("timeline", [])
     if any(cue["do"] in TRAVEL | {"fall-down", "effect", "show", "hide"} for cue in timeline):
