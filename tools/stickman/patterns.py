@@ -280,10 +280,17 @@ def discover(beat, d, people, thing, mood):
 def handover(beat, d, people, thing, mood):
     giver = people[0]
     receiver = people[1] if len(people) > 1 else None
-    prop = (thing or ({"id": "gift", "kind": "icon", "icon": "gift"}, None))[0]
-    props = [{**prop, "at": "left"}]
+    if not thing:
+        if not receiver:
+            return react(beat, d, people, thing, mood)
+        actors = [{"id": giver, "at": "center-left", "facing": receiver},
+                  {"id": receiver, "at": "center-right", "facing": giver}]
+        timeline = [{"t": _at(d, 0.5), "do": "reach", "who": giver, "target": receiver, "key": True}]
+        return actors, [], timeline, [{"t": 0, "shot": "medium", "frame": people[:2]}]
     if not receiver:
         return use(beat, d, people, thing, mood)
+    prop = thing[0]
+    props = [{**prop, "at": "left"}]
     actors = [{"id": giver, "at": "left", "facing": receiver, "holding": prop["id"]},
               {"id": receiver, "at": "right", "facing": giver}]
     timeline = [{"t": 0.3, "do": "walk-to", "who": giver, "target": receiver},
@@ -384,7 +391,9 @@ def react(beat, d, people, thing, mood):
 
 def lesson(beat, d, people, thing, mood):
     a = people[0]
-    symbol = thing[0] if thing else {"id": "thing", "kind": "icon", "icon": "light bulb"}
+    if not thing:
+        return react(beat, d, people, thing, mood)
+    symbol = thing[0]
     if symbol["kind"] == "icon":
         symbol = {**symbol, "scale": 1.6, "float": True, "at": {"x": 0.68, "y": 0.35}}
     else:

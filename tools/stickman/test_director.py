@@ -44,7 +44,7 @@ class NormaliseTests(unittest.TestCase):
         self.assertEqual("desert", out["setting"]["id"])
 
     def test_an_empty_scene_shows_the_planners_icon(self):
-        out = scene({}, hint={"icon": "jar"})
+        out = scene({}, narration="The jar waited.", hint={"icon": "jar"})
         self.assertEqual("jar", out["props"][0]["icon"])
 
     def test_wingless_actors_do_not_fly(self):
@@ -74,7 +74,7 @@ class TidyTests(unittest.TestCase):
     def test_things_that_appear_start_hidden(self):
         out = scene({"setting": {"id": "ancient-courtyard"}, "actors": [{"id": "pandora", "at": "left"}],
                      "props": [{"id": "glow", "kind": "icon", "icon": "star", "at": "center"}],
-                     "timeline": [{"t": 2, "do": "show", "who": "glow"}]})
+                     "timeline": [{"t": 2, "do": "show", "who": "glow"}]}, narration="A star appears.")
         self.assertTrue(out["props"][0]["hidden"])
 
     def test_framing_without_a_subject_frames_the_busiest_character(self):
@@ -156,7 +156,8 @@ class RuleTests(unittest.TestCase):
     def test_symbol_icons_keep_float_and_things_stand(self):
         out = scene({"setting": {"id": "ancient-courtyard"},
                      "props": [{"id": "hope", "kind": "icon", "icon": "heart", "float": True, "at": "center"},
-                               {"id": "beast", "kind": "camel", "at": "left"}]})
+                               {"id": "beast", "kind": "icon", "icon": "camel", "at": "left"}]},
+                    narration="Pandora watches the camel.")
         self.assertEqual([True, None], [p.get("float") for p in out["props"]])
 
     def test_wings_need_a_reason_in_the_script(self):
@@ -345,8 +346,8 @@ class DirectTests(unittest.TestCase):
                 ("s3", "A feast is laid.", 4, {}, None)]
         with patch.object(director, "ask", return_value=reply):
             plan = director.plan_world(("https://x", "k", "m"), "Thor", rows, {"thor": {}, "thrym": {}}, "ancient", CATALOG)
-        self.assertEqual(["jotunheim", "giant-hall", "mountains"], [plan[f"s{i}"]["setting"] for i in (1, 2, 3)],
-                         "outdoor Norse places go indoors for a feast; a charge on the halls and unmapped places stay")
+        self.assertEqual(["jotunheim", "giant-hall", "giant-hall"], [plan[f"s{i}"]["setting"] for i in (1, 2, 3)],
+                         "the feast stays in the hall once it moves indoors")
 
     def test_story_state_dresses_and_arms_the_scene(self):
         cast = {"thor": {"rig": "large"}, "loki": {"rig": "slim"}}
@@ -477,42 +478,35 @@ class OnFootingTests(unittest.TestCase):
         self.assertEqual("right", scene["actors"][0]["at"])
 
 
-class PlaceVarietyTests(unittest.TestCase):
-    rows = [(f"s{i}", f"Line {i} of the story.", 4, {}, None) for i in range(1, 7)]
+class PlaceContinuityTests(unittest.TestCase):
+    def plan(self, lines, picks):
+        rows = [(f"s{i}", line, 4, {}, None) for i, line in enumerate(lines, 1)]
+        reply = {"lines": [{"id": row[0], "place": pick} for row, pick in zip(rows, picks)]}
+        with patch.object(director, "ask", return_value=reply) as ask:
+            plan = director.plan_world(None, "a myth", rows, {}, "ancient", CATALOG)
+        ask.assert_called_once()
+        return [plan[row[0]]["setting"] for row in rows]
 
-    def plan(self, *replies):
-        from unittest.mock import patch
-        with patch.object(director, "ask", side_effect=list(replies)) as ask:
-            plan = director.plan_world(None, "a myth", self.rows, {}, "ancient", director.manifest())
-        return plan, ask.call_count
+    def test_the_peak_stays_until_heaven_opens(self):
+        lines = [
+            "A cold wind sweeps the peak, and driving snow bites at the king and his hound.",
+            "Yudhishthira looks down at the shimmering dog, unafraid, and stays beside it.",
+            "Slowly, Yudhishthira looks back at the gates of light, the dog pressed against his leg.",
+            "At the peak's edge, the king and his shining hound wait before the gates of light.",
+            "Yudhishthira walks across the peak toward the gates, his father's glow ahead of him.",
+            "Dharma spreads golden light over the peak, and the storm falls silent.",
+            "Heaven opens its gates, and golden light pours out over the king and his god.",
+            "Yudhishthira and Dharma walk side by side through the parting gates.",
+            "A scruffy hound hid a god, and loyalty alone had opened the gates.",
+        ]
+        picks = ["snowy-mountain-path", "mount-meru", "svarga", "svarga", "svarga", "mountains",
+                 "svarga", "svarga", "mountains"]
+        self.assertEqual(["snowy-mountain-path"] * 6 + ["svarga"] * 3, self.plan(lines, picks))
 
-    def test_a_plan_that_keeps_moving_is_asked_for_once(self):
-        places = ["ancient-courtyard"] * 3 + ["palace"] * 3
-        plan, calls = self.plan({"lines": [{"id": f"s{i}", "place": p} for i, p in enumerate(places, 1)]})
-        self.assertEqual(1, calls)
-        self.assertEqual("palace", plan["s4"]["setting"])
-
-    def test_a_long_run_is_replanned_and_the_more_varied_plan_kept(self):
-        same = {"lines": [{"id": f"s{i}", "place": "ancient-courtyard"} for i in range(1, 7)]}
-        moved = {"lines": [{"id": f"s{i}", "place": "ancient-courtyard" if i < 4 else "palace"} for i in range(1, 7)]}
-        plan, calls = self.plan(same, moved)
-        self.assertEqual(2, calls)
-        self.assertEqual("palace", plan["s6"]["setting"])
-
-    def test_a_worse_second_plan_is_ignored(self):
-        same = {"lines": [{"id": f"s{i}", "place": "ancient-courtyard"} for i in range(1, 7)]}
-        plan, calls = self.plan(same, same)
-        self.assertEqual(2, calls)
-        self.assertEqual("ancient-courtyard", plan["s6"]["setting"])
-
-
-class SiteLoopholeTests(unittest.TestCase):
-    def test_a_new_site_name_without_a_recipe_is_still_the_same_place(self):
-        places = {"ancient-courtyard": ""}
-        lines = [{"id": f"s{i}", "place": "ancient-courtyard", "site": f"spot-{i}"} for i in range(1, 6)]
-        self.assertEqual(2, director.repeated({"lines": lines}, places))
-        lines[3]["recipe"] = {"structure": "hall"}
-        self.assertEqual(0, director.repeated({"lines": lines}, places))
+    def test_entering_a_palace_changes_the_set(self):
+        lines = ["Athena waits.", "Athena enters the palace.", "Athena calls to Hermes."]
+        self.assertEqual(["ancient-courtyard", "palace", "palace"],
+                         self.plan(lines, ["ancient-courtyard", "palace", "ancient-courtyard"]))
 
 
 class MaleReadTests(unittest.TestCase):
@@ -617,9 +611,6 @@ class StoryContinuityTests(unittest.TestCase):
                          scenes[1]["character_titles"])
         self.assertNotIn("character_titles", scenes[2])
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class SkyStandingTests(unittest.TestCase):
     def test_someone_standing_in_open_sky_flies_instead_of_getting_a_boat(self):
@@ -629,3 +620,93 @@ class SkyStandingTests(unittest.TestCase):
         self.assertEqual("fly", scene["actors"][0]["pose"])
         self.assertEqual([], scene["props"])
         self.assertEqual([], scene["timeline"])
+
+
+class EpisodeContinuityTests(unittest.TestCase):
+    cast = {"yudhishthira": {"rig": "man", "role": "eldest Pandava king seeking heaven", "groups": ["brothers"]},
+            "bhima": {"rig": "large", "groups": ["brothers"]}, "draupadi": {"rig": "woman"},
+            "dharma": {"rig": "man"}, "dog": {"rig": "dog"}, "indra": {"rig": "man", "role": "king of the gods"}}
+
+    def test_only_the_subject_falls_and_the_king_is_visible(self):
+        lines = {
+            "s4": "Draupadi slips on the icy path and falls first into the snow. Yudhishthira says she loved Arjuna most.",
+            "s8": "Bhima falls, undone by his gluttony, and Yudhishthira climbs on alone with the dog.",
+            "s34": "Yudhishthira looks down at the empty snow where his brothers fell behind him.",
+            "s35": "The king holds out his hand to his father Dharma, and they walk together through the gates.",
+            "s36": "Yudhishthira kneels and presses his palm into the snow where his brothers fell.",
+            "s38": "The snow slides from the king's shoulders and melts into golden light.",
+            "s40": "Yudhishthira walks through heaven's gate beside his father Dharma, never leaving his loyal companion behind.",
+        }
+        rows = [(sid, line, 5, {"story": True}, None) for sid, line in lines.items()]
+        planned = {row[0]: row for row in director.ensemble_rows(rows, self.cast)}
+        self.assertEqual(["draupadi"], planned["s4"][3]["falling"])
+        self.assertEqual(["bhima"], planned["s8"][3]["falling"])
+        for sid in ("s34", "s35", "s36", "s38", "s40"):
+            row = planned[sid]
+            self.assertEqual([], row[3]["falling"], sid)
+            shot = director.normalise({}, *row[:4], self.cast, "ancient", CATALOG)
+            shown = {actor["id"] for actor in shot["actors"] if not actor.get("hidden")}
+            self.assertIn("yudhishthira", shown, sid)
+            self.assertNotIn("bhima", shown, sid)
+
+    def test_a_fallen_character_explicitly_acts_again(self):
+        rows = [("s1", "Bhima falls.", 5, {}, None), ("s2", "Bhima catches a branch.", 5, {}, None)]
+        row = list(director.ensemble_rows(rows, self.cast))[1]
+        shot = director.normalise({}, *row[:4], self.cast, "ancient", CATALOG)
+        self.assertEqual(["bhima"], [actor["id"] for actor in shot["actors"]])
+
+    def test_hound_reveal_retires_the_dog_across_later_mentions(self):
+        import story
+
+        lines = {
+            "s22": "Yudhishthira's jaw drops as he recognises his father Dharma, god of justice, in the hound's glowing form.",
+            "s30": "A scruffy hound hid a god, and loyalty alone had opened the gates.",
+            "s31": "The scruffy hound's fur blazes gold as it steps over the threshold beside the king.",
+            "s37": "The hound's golden glow falls across the frozen bars of heaven's gate.",
+            "s39": "The scruffy hound is gone; Dharma, his father and the god of justice, stands in its place.",
+        }
+        for sid in ("s22", "s30", "s39"):
+            self.assertIn("dog", story.form_exclusions([(sid, lines[sid])], self.cast)[sid])
+        retired = story.form_exclusions(list(lines.items()) + [("return", "Dharma returns to hound form.")], self.cast)
+        for sid, narration in lines.items():
+            shot = director.normalise({"actors": [{"id": "dog"}, {"id": "dharma"}]}, sid, narration, 5,
+                                      {"retired_forms": retired[sid]}, self.cast, "ancient", CATALOG)
+            self.assertNotIn("dog", {actor["id"] for actor in shot["actors"]}, sid)
+        self.assertEqual({"dharma"}, retired["return"])
+
+    def test_disguise_begins_to_fall_away(self):
+        import story
+
+        rows = [("s21", "The hound's glowing shape trembles, and its scruffy disguise begins to fall away."),
+                ("s22", "The king steps forward.")]
+        self.assertEqual({"dog"}, story.form_exclusions(rows, self.cast)["s22"])
+
+    def test_no_unspoken_props(self):
+        cases = [
+            ("s11", "Indra thunders from his golden chariot, calling the king a fool for choosing a beast.",
+             {"actors": [{"id": "indra"}], "props": [{"id": "cow", "kind": "icon", "icon": "cow"}]}, "cow"),
+            ("s27", "Dharma turns and offers his hand to Yudhishthira across the snow.",
+             {"pattern": "handover", "who": ["dharma", "yudhishthira"]}, "gift"),
+            ("s34", "Yudhishthira looks down at the empty snow where his brothers fell behind him.",
+             {"pattern": "lesson", "who": ["yudhishthira"]}, "light bulb"),
+            ("s35", "The king holds out his hand to his father Dharma, and they walk together through the gates.",
+             {"pattern": "handover", "who": ["yudhishthira", "dharma"], "object": "gift"}, "gift"),
+        ]
+        for sid, line, raw, icon in cases:
+            with self.subTest(scene=sid):
+                shot = director.safe_normalise(raw, (sid, line, 5, {"story": True}), self.cast, "ancient", CATALOG)
+                self.assertNotIn(icon, {p.get("icon") for p in shot["props"]})
+
+    def test_heaven_gate_uses_the_set_and_light(self):
+        raw = {"setting": {"id": "svarga"},
+               "props": [{"id": side, "kind": "door"} for side in ("gate-left", "gate-right")],
+               "timeline": [{"t": 1, "do": "open", "who": "gate-left.door"}]}
+        line = "Heaven opens its gates, and golden light pours out over the king and his god."
+        shot = director.normalise(raw, "s28", line, 5, {}, self.cast, "ancient", CATALOG)
+        self.assertFalse(any(prop["kind"] == "door" for prop in shot["props"]))
+        self.assertFalse(any(a["do"] == "open" for a in shot["timeline"]))
+        self.assertTrue(any(a.get("kind") == "glow" for a in shot["timeline"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

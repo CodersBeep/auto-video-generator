@@ -235,10 +235,23 @@ def group_members(group, cast, narration=""):
     return [cid for cid, look in cast.items() if not look.get("extra") and "creature" not in look and belongs(cid, look)]
 
 
+def title_holder(title, cast):
+    holders = [cid for cid, look in cast.items()
+               if re.search(rf"\b{title}\b", look.get("role", ""), re.I) or title in cid.split("-")]
+    if len(holders) > 1:
+        # An unqualified title usually names the earthly ruler when another holds a divine title.
+        holders = [cid for cid in holders if not re.search(
+            rf"\b{title} of (?:the )?(?:gods|goddesses|deities|heaven)\b", cast[cid].get("role", ""), re.I)]
+    return holders[0] if len(holders) == 1 else None
+
+
 def mentions(narration, cast):
     """Cast ids in mention order, including collective references."""
     positions = {cid: start for cid, look in cast.items()
                  if not look.get("extra") and (start := _named(narration, cid)) >= 0}
+    for title in ("king", "queen"):
+        if (match := re.search(rf"\bthe {title}\b", narration or "", re.I)) and (cid := title_holder(title, cast)):
+            positions.setdefault(cid, match.start())
     for group, words in GROUPS.items():
         if match := re.search(rf"\b(?:{words})\b", narration or "", re.I):
             for cid in group_members(group, cast, narration):

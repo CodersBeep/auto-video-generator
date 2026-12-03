@@ -44,7 +44,8 @@ BEATS = [
 
 def expanded(beat, sid="s1", duration=5.0):
     raw = patterns.expand({**beat, "id": sid}, duration, CAST, CATALOG, {"setting": "ancient-courtyard"})
-    return director.normalise(raw, sid, "A line.", duration, {}, CAST, "ancient", CATALOG)
+    narration = f"The scene shows a {beat['object']}." if isinstance(beat.get("object"), str) else "A line."
+    return director.normalise(raw, sid, narration, duration, {}, CAST, "ancient", CATALOG)
 
 
 class PatternTests(unittest.TestCase):
@@ -143,8 +144,8 @@ class PatternTests(unittest.TestCase):
 
     def test_people_are_cast_never_icons(self):
         scene = expanded({"pattern": "handover", "who": ["athena", "perseus"], "object": "bride"})
-        self.assertEqual(["icon"], [p["kind"] for p in scene["props"]], "falls back to the neutral gift icon")
-        self.assertNotEqual("bride", scene["props"][0].get("icon"))
+        self.assertEqual([], scene["props"])
+        self.assertIn("reach", {action["do"] for action in scene["timeline"]})
 
     def test_winged_characters_fly_their_journeys(self):
         scene = expanded({"pattern": "journey", "who": ["icarus"], "place": "sky"})

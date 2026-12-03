@@ -461,38 +461,22 @@ def clean_recipe(raw, options):
     return recipe
 
 
-# The most lines in a row one picture of a place may hold before the plan must move somewhere else in it.
-MAX_RUN = 3
+# A destination must be reached or entered. Looking at the next place, or walking toward it, keeps the current set.
+PLACE_MOVE = re.compile(
+    r"\b(?:arrives?|arrived|reaches?|reached|enters?|entered|visits?|visited|travels?|travelled|traveled)\b"
+    r"|\b(?:travels?|travelled|traveled|climbs?|climbed|walks?|walked|runs?|ran|rides?|rode|flies|flew|"
+    r"sails?|sailed|returns?|returned|steps?|stepped|goes|went|heads?|headed|crosses?|crossed|passes?|passed)"
+    r"\s+(?:[\w-]+\s+){0,3}(?:to|into|through|inside|atop)\b", re.I)
+GATES = r"(?:[\w’'-]+\s+){0,3}gates?"
+HEAVEN_GATE = re.compile(
+    rf"\b(?:heaven|svarga|swarga|paradise)\s+(?:itself\s+)?(?:appears?|appeared|opens?|opened)\b"
+    rf"|\b(?:arrives?|arrived)\s+(?:at|in)\s+(?:the\s+)?{GATES}\b"
+    rf"|\b(?:reaches?|reached|enters?|entered|crosses?|crossed|passes?|passed)\s+(?:the\s+)?{GATES}\b"
+    rf"|\b(?:walks?|walked|steps?|stepped|passes?|passed)\s+(?:[\w-]+\s+){{0,4}}through\s+(?:the\s+)?{GATES}\b", re.I)
 
 
-def _place_key(item, places, built):
-    if not isinstance(item, dict):
-        return None
-    place = item.get("place") if item.get("place") in places else None
-    # A site is a different picture only when a recipe draws it; a new name on the same background is not.
-    site = item.get("site") if item.get("site") in built else None
-    return " / ".join(str(part) for part in (place, item.get("room"), site) if part) or None
-
-
-def long_runs(result, places):
-    """Runs of more than MAX_RUN lines in a row at the same place, room and built site: [(where, [line ids])]."""
-    items = [i for i in (result.get("lines", []) if isinstance(result, dict) else []) if isinstance(i, dict)]
-    built = {i.get("site") for i in items if i.get("site") and isinstance(i.get("recipe"), dict)}
-    runs, current, key = [], [], None
-    for item in items + [None]:
-        this = _place_key(item, places, built)
-        if this and this == key:
-            current.append(item["id"])
-            continue
-        if key and len(current) > MAX_RUN:
-            runs.append((key, current))
-        key, current = this, [item["id"]] if this else []
-    return runs
-
-
-def repeated(result, places):
-    """How many lines sit past the limit of a long run: 0 for a plan whose picture keeps moving."""
-    return sum(len(ids) - MAX_RUN for _, ids in long_runs(result, places))
+def moves_place(narration):
+    return any(not verbs.hypothetical(narration, m.start()) for m in PLACE_MOVE.finditer(narration))
 
 
 def plan_world(settings, topic, rows, cast, era, catalog):
@@ -519,11 +503,9 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         "\"mood\", \"verb\", \"sign\", \"looks\", \"holds\"}]} with every line, in order; include looks and holds only on lines "
         "where they change.\n"
         + sign_rule +
-        "- place: one of the settings below, the best fit for where the story is. The place stays continuous, but "
-        "the picture must keep changing: never more than " + str(MAX_RUN) + " lines in a row in the same place, room "
-        "and site. When the story stays somewhere, move through its parts: the rooms of a building, or for an open "
-        "place a nearby part (a neighbouring setting from the list, or a recipe with its own site). A line about a "
-        "journey, an arrival, a memory, a consequence or the wider world shows the place it means. Match the culture: Indian stories in Indian places, "
+        "- place: keep the same setting, room and site while the action stays there. Vary framing and action "
+        "within the location. Change places when the narration moves the story. A view of a destination or a "
+        "promise of arrival does not move the scene there. Match the culture: Indian stories in Indian places, "
         "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
         "audiences happen indoors (a hall or palace), journeys and battles outdoors. Each side of the story keeps "
         "its own places: the gods' hall is never the giants' or demons' hall, so a viewer always knows whose home "
@@ -569,21 +551,6 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         return {}
     try:
         result = ask(settings, system, json.dumps({"topic": topic, "lines": lines}), 340 * len(lines) + 900)
-        runs = long_runs(result, places)
-        if runs:
-            # One more try with the repeats named; keep whichever plan repeats least.
-            note = "; ".join(f"lines {r[0]}-{r[-1]} are all at {key}" for key, r in runs)
-            print(f"World plan repeats a place ({note}); asking once more", flush=True)
-            fix = (f"Your last plan kept the same picture too long: {note}. Move some of those lines to other "
-                   f"parts of the place or neighbouring places (at most {MAX_RUN} in a row), keeping the story's sense.")
-            try:
-                again = ask(settings, system, json.dumps({"topic": topic, "lines": lines, "fix": fix}),
-                            340 * len(lines) + 900)
-                if len(again.get("lines", [])) >= len(result.get("lines", [])) and \
-                        repeated(again, places) < repeated(result, places):
-                    result = again
-            except (ValueError, KeyError, TypeError, AttributeError, URLError, TimeoutError, OSError) as error:
-                print(f"Second world plan failed ({type(error).__name__}); keeping the first", flush=True)
     except (ValueError, KeyError, TypeError, URLError, TimeoutError, OSError) as error:
         print(f"World plan failed ({type(error).__name__}: {error}); staging without it", flush=True)
         return {}
@@ -629,6 +596,7 @@ def plan_world(settings, topic, rows, cast, era, catalog):
     for entry in plan.values():
         if entry.get("site") and entry.get("recipe"):
             site_recipes.setdefault(entry["site"], (entry["recipe"], entry["setting"]))
+    previous = {}
     for row in rows:
         item = changes.get(row[0], {})
         for who, change in (item.get("looks") if isinstance(item.get("looks"), dict) else {}).items():
@@ -652,14 +620,36 @@ def plan_world(settings, topic, rows, cast, era, catalog):
         entry = plan.get(row[0], {})
         if entry.get("site") in site_recipes:
             entry["recipe"], entry["setting"] = site_recipes[entry["site"]]
-        indoor = INDOOR_FOR.get(entry.get("setting"))
-        if indoor and indoor in places and INDOORS.search(f"{row[1]} {entry.get('picture', '')}"):
-            entry["setting"] = indoor  # a feast or a wedding hall is indoors, whatever place the plan picked
         if entry.get("setting"):
+            narration = row[1]
+            candidate = entry["setting"]
+            indoor = INDOOR_FOR.get(candidate)
+            if indoor in places and INDOORS.search(f"{narration} {entry.get('picture', '')}"):
+                entry["setting"] = indoor
             if entry.get("recipe"):
                 entry.pop("room", None)
             else:
-                place_words(entry, row[1], places, rooms)
+                place_words(entry, narration, places, rooms)
+            change = moves_place(narration)
+            heaven_arrival = HEAVEN_GATE.search(narration) or (
+                change and re.search(r"\b(?:enters?|entered|reaches?|reached|arrives? in|arrived in)\s+"
+                                     r"(?:the\s+)?(?:heaven|svarga|swarga|paradise)\b", narration, re.I))
+            if heaven_arrival and (
+                    HEAVEN.search(narration) or entry["setting"] == "svarga" or previous.get("setting") == "svarga"
+            ) and "svarga" in places:
+                entry["setting"] = "svarga"
+                change = True
+            elif entry["setting"] == "svarga" and previous.get("setting") != "svarga":
+                change = False
+            elif entry["setting"] != candidate:
+                change = True  # An indoor scene or riverbank identified from the narration.
+            if previous and not change:
+                for key in ("setting", "room", "site", "recipe"):
+                    if key in previous:
+                        entry[key] = previous[key]
+                    else:
+                        entry.pop(key, None)
+            previous = {key: entry[key] for key in ("setting", "room", "site", "recipe") if key in entry}
             plan[row[0]] = entry
         if entry.get("beat"):
             object_words(entry["beat"], row[1], catalog)
@@ -800,9 +790,13 @@ def safe_normalise(raw, row, cast, era, catalog):
     whole video.
     """
     try:
-        sid, _, duration, hint = row
+        sid, narration, duration, hint = row
         if USE_PATTERNS and patterns.is_pattern(raw):
-            raw = patterns.expand({**raw, "id": sid}, duration, cast, catalog, hint) or raw
+            beat = object_words({**raw, "id": sid}, narration, catalog)
+            if (thing := patterns._thing(beat, catalog)) and thing[0]["kind"] == "icon" and not literal_icon(
+                    thing[0]["icon"], narration):
+                beat.pop("object", None)
+            raw = patterns.expand(beat, duration, cast, catalog, hint) or raw
         if hint.get("required"):
             raw = requirements.choreograph(hint, duration)
             requirements.install_landmarks(raw, hint)
@@ -914,6 +908,17 @@ def ident(value):
     return name if name and name[0].isalpha() else None
 
 
+GATE_OPENING = re.compile(r"\b(?:open(?:s|ed|ing)?|part(?:s|ed|ing)?)\s+(?:(?:the|its|their|his|her)\s+)?"
+                          r"(?:[\w-]+\s+){0,2}gates?\b"
+                          r"|\bgates?\s+(?:swing(?:s|ing)?\s+open|open(?:s|ed|ing)?|parts?|parted)\b", re.I)
+GATED_PLACES = {"svarga", "underworld", "hindu-temple"}
+
+
+def literal_icon(icon, narration):
+    noun = re.escape(icon.replace("-", " ").strip())
+    return bool(noun and re.search(rf"\b{noun}(?:s|es)?\b", narration, re.I))
+
+
 def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     """A scene the animator can draw, built from whatever the model returned."""
     raw = raw if isinstance(raw, dict) else {}
@@ -942,6 +947,9 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if setting.get("empty", hint.get("empty")):
             scene["setting"]["empty"] = True
 
+    has_gate = (place_id in GATED_PLACES or room == "gate"
+                or re.search(r"\bgates?\b", settings[place_id].get("description", ""), re.I))
+    gate_opening = has_gate and GATE_OPENING.search(narration)
     props, kinds = [], catalog["props"]
     # A monster cast as a creature is its prop, wherever the model put it: Surasa rises from the sea as a serpent.
     beasts = [dict(item, kind=cast[ident(item.get("id"))]["creature"]) for item in raw.get("actors") or []
@@ -952,6 +960,13 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             continue
         prop = {"id": ident(item["id"]), "at": place(item.get("at")) or "center"}
         kind = str(item.get("kind", "")).lower()
+        if gate_opening and (kind in {"door", "locked-door", "gate", "portcullis"}
+                             or str(item.get("icon", "")).lower() in {"door", "doors", "gate", "gates"}):
+            continue
+        icon = str(item.get("icon") or kind)
+        if kind == "icon" and (hint.get("story") or not item.get("float") or
+                               icon.replace(" ", "-") in patterns.NOT_OBJECTS) and not literal_icon(icon, narration):
+            continue
         if kind == "icon" or kind not in kinds:
             # Anything the library has no drawing for becomes the closest icon.
             prop.update(kind="icon", icon=str(item.get("icon") or kind or prop["id"]).replace("-", " ")[:40])
@@ -1028,7 +1043,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
 
     fallback_icon = None
     # The line's subject must be on screen: fall back to the script planner's icon for it.
-    if not actors and not props:
+    if not actors and not props and (not wanted or hint.get("icon")):
         props.append({"id": "subject", "kind": "icon", "icon": hint.get("icon") or narration.split()[-1], "at": "center",
                       "scale": 2.2})
         fallback_icon = props[-1]
@@ -1137,7 +1152,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     active_cast = {cid: look for cid, look in cast.items() if cid not in retired} if retired else cast
     verbs.cast_line(scene, narration, active_cast, hint.get("party", ()), down)  # everyone the line names is on screen; tidy then spaces them
     added = extras.add(scene, narration, cast, catalog, allow_empty=True)  # and the group, swarm, soul or prop it names
-    if fallback_icon in scene["props"] and len(scene["actors"]) >= 2:
+    if fallback_icon in scene["props"] and (len(scene["actors"]) >= 2 or hint.get("story") and scene["actors"]):
         scene["props"].remove(fallback_icon)
         for key in scene["camera"]:
             if key.get("on") == "subject":
@@ -1154,7 +1169,11 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             prop["scale"] = 0.8
     scene = tidy(scene, cast, catalog)
     requirements.install_landmarks(scene, hint)
-    verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
+    if gate_opening:
+        scene["timeline"].append({"t": round(duration * 0.42, 2), "do": "effect", "kind": "glow",
+                                  "from": {"x": 0.5, "y": 0.43}, "amount": 24, "colour": "#ffd27a"})
+    else:
+        verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
     verbs.pace(scene)  # every walk at a natural pace: no one hurries across the frame
     editing.cut(scene, choreographed=isinstance(key, dict) and key.get("pattern") in patterns.ACTION)
     party = hint.get("party") or (verbs.mentions(narration, cast) + added if walking_party(narration, cast) else ())
@@ -1476,7 +1495,7 @@ def plan_lines(beats, pack):
 
 
 DOWN = re.compile(r"\b(?:falls?|fell|dies?|died|collapses?|collapsed)\b"
-                  r"(?!\s+(?:in step|in love|asleep|silent|short|back|to (?:his|her|their) knees))", re.I)
+                  r"(?!\s+(?:in step|in love|asleep|silent|short|back|behind|away|to (?:his|her|their) knees))", re.I)
 REVIVE = re.compile(r"\b(?:revives?|revived|returns? to life|returned to life|comes? back to life|"
                      r"came back to life|rises?|rose)\b", re.I)
 PLURAL = re.compile(r"\bthey\b", re.I)
@@ -1493,6 +1512,39 @@ def walking_party(narration, cast):
     return False
 
 
+def fall_subjects(before, cast, last_named):
+    """Read a subject phrase, including coordinated names and a preceding slip or stumble."""
+    if re.search(r"\b(?:where|why|how|whether|when|after|before|because)\b", before.rsplit(",", 1)[-1], re.I):
+        return []
+    before = re.sub(r"\s+(?:slips?|slipped|stumbles?|stumbled)\b[^,;]*?\s+and\s*$", "", before, flags=re.I)
+    if pronoun := re.search(r"\b(he|she|they)\s*$", before, re.I):
+        return last_named if pronoun[1].lower() == "they" else last_named[:1]
+    parts = re.split(r",\s*|\s+and\s+|\s+(?:but|while|as)\s+", before.strip(), flags=re.I)
+    subjects = []
+    for part in reversed(parts):
+        part = re.sub(r"^(?:and|the)\s+", "", part.strip(), flags=re.I)
+        named = verbs.mentions("the " + part, cast)
+        exact = any(part.lower() in (cid.replace("-", " "), cid) for cid in named)
+        group = any(re.fullmatch(words, part, re.I) for words in verbs.GROUPS.values())
+        title = part.lower() in ("king", "queen")
+        if not (exact or group or title):
+            break
+        subjects[:0] = named
+    return list(dict.fromkeys(subjects))
+
+
+def active_subjects(text, cast, down):
+    """A fallen figure can still appear when explicitly given a new action."""
+    acting = set()
+    for cid in down:
+        names = [re.escape(cid.replace("-", " "))]
+        names.extend(f"the {title}" for title in ("king", "queen") if verbs.title_holder(title, cast) == cid)
+        if re.search(rf"(?:^|[.!?;,] |\b(?:and|while|but)\s+)(?:{'|'.join(names)})\s+"
+                     r"(?:[a-z]+(?:s|ed)|was|stood|rose|knelt|spoke|said|went|came|ran|sat|took|gave|held)\b", text, re.I):
+            acting.add(cid)
+    return acting
+
+
 def ensemble_rows(rows, cast):
     """Read continuity in script order before any of the parallel staging requests."""
     down, party, last_named = set(), [], []
@@ -1506,25 +1558,24 @@ def ensemble_rows(rows, cast):
                     if verbs.hypothetical(clause, event.start()):
                         continue
                     before = clause[:event.start()]
-                    if not revive and re.search(r"\b(?:why|how|whether)\b", before, re.I):
+                    if not revive:
+                        falling.extend(cid for cid in fall_subjects(before, cast, last_named)
+                                       if cid not in down and cid not in falling)
                         continue
                     # Keep comma-separated names together, but read a new subject after a completed action.
                     earlier = verbs.find_verbs(before)
-                    if revive and REVIVE.search(before) and ", and " in before.lower():
+                    if REVIVE.search(before) and ", and " in before.lower():
                         before = re.split(r", and ", before, flags=re.I)[-1]
                         earlier = verbs.find_verbs(before)
                     subjects = verbs.mentions(before, cast)
                     if earlier and "," in before[earlier[-1][2]:]:
                         subjects = verbs.mentions(before[before.rfind(",") + 1:], cast) or subjects
-                    if revive and not subjects:
+                    if not subjects:
                         subjects = [cid for cid in verbs.mentions(clause[event.end():], cast) if cid in down]
                     if not subjects and re.search(r"\b(?:he|she|they)\b", before, re.I):
                         subjects = last_named
-                    if revive:
-                        recovered.update(subjects)
-                        down.difference_update(subjects)
-                    else:
-                        falling.extend(cid for cid in subjects if cid not in down and cid not in falling)
+                    recovered.update(subjects)
+                    down.difference_update(subjects)
         if walking_party(text, cast):
             if PLURAL.search(text):
                 companions = party or last_named or named
@@ -1540,7 +1591,7 @@ def ensemble_rows(rows, cast):
             companions = ()
         if named:
             last_named = named
-        yield sid, text, duration, {**hint, "down": tuple(sorted(down)), "falling": falling,
+        yield sid, text, duration, {**hint, "down": tuple(sorted(down - active_subjects(text, cast, down))), "falling": falling,
                                     "party": [cid for cid in companions if cid not in down]}, graphic
         down.update(cid for cid in falling if cid not in recovered)
 
@@ -1592,7 +1643,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         if row and (required := requirements.choreograph(row[3], row[2])):
             scenes[i] = normalise(required, *row[:4], cast, era, catalog)
         elif row and not scene.get("graphic"):
-            if any(row[3].get(key) for key in ("down", "falling", "party")) or len(verbs.mentions(row[1], cast)) >= 2:
+            if any(row[3].get(key) for key in ("down", "falling", "party")) or verbs.mentions(row[1], cast):
                 scenes[i] = scene = safe_normalise(copy.deepcopy(scene), row[:4], cast, era, catalog) or scene
             story.remove_forms(scene, retired.get(row[0], ()), cast)
             if is_story and not signs.story_carrier(row[1], scene, catalog):
