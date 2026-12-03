@@ -13,6 +13,7 @@ import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from statistics import median
 import subprocess
 
 import packaging
@@ -392,6 +393,84 @@ def normalize_and_mux(ffmpeg, picture, mixed, rendered):
     raise ValueError(f"Final AAC true peak is {peak:.2f} dBTP after normalization")
 
 
+def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
+    """Mix an already timed episode with its narration stems."""
+    scenes = episode["scenes"]
+    fps = episode.get("fps", 24)
+    library = sound.render(ffmpeg, work) if sound.enabled() else None
+    segments, elapsed = [], 0.0
+    music_moods = sound.moods(scenes)
+    music_rng = random.Random(episode.get("title") or title or "")
+    track, piece_start, piece_end = None, 0.0, 0
+    effect_turns = {}
+    ambiences = sound.ambience_sequence(scenes)
+    starts = [0]
+    for scene in scenes:
+        elapsed += scene["duration"]
+        starts.append(round(elapsed * fps))
+    lengths = [(b - a) / fps for a, b in zip(starts, starts[1:])]
+    cue_lists = sound.cue_sequence(scenes, lengths) if library else [[] for _ in scenes]
+    music_beats = [(starts[i] / fps + t, reveal) for i, scene in enumerate(scenes)
+                   for t, reveal in sound.climaxes(scene, scene.get("id") in headlines) if 0 <= t < lengths[i]]
+    speech, levels = [], []
+    for i, (scene, voice) in enumerate(zip(scenes, voices)):
+        if voice:
+            level = sound.integrated_level(ffmpeg, voice)
+            if level is not None:
+                levels.append(level)
+            clock = starts[i] / fps
+            words = scene.get("words")
+            windows = [(a, b) for a, b, _ in words] if words else sound.detect_speech(ffmpeg, voice, lengths[i])
+            speech.extend((clock + a, clock + b) for a, b in windows)
+    speech = sound.merge_speech(speech)
+    voice_level = median(levels) if levels else sound.VOICE_REFERENCE
+    count = len(scenes)
+    for index, (scene, voice) in enumerate(zip(scenes, voices)):
+        start, length = starts[index] / fps, lengths[index]
+        segment = work / f"audio-{index}.wav"
+        if index == piece_end:
+            piece_start = start
+            piece_end = next((i for i in range(index + 1, count) if music_moods[i] != music_moods[index]), count)
+            track = sound.music_track(music_moods[index], episode.get("tradition"), music_rng, track)
+        previous = ambiences[index - 1] if index else ()
+        following = ambiences[index + 1] if index + 1 < count else ()
+        fade = min(sound.AMBIENCE_FADE, length / 2)
+        bed, music_mood = sound.bed(
+            ffmpeg, work, index, count, start, length, scene, music_moods[index], start - piece_start,
+            speech=[(a - start, b - start) for a, b in speech if a - sound.DUCK_RAMP < start + length and b + sound.DUCK_RAMP > start],
+            beats=[(t - start, reveal) for t, reveal in music_beats if t - sound.SWELL_LEAD < start + length and t + sound.SWELL_TAIL > start],
+            surroundings=(previous, ambiences[index], following), fade_in=fade, fade_out=fade, track=track,
+            voice_level=voice_level, music_end=index + 1 == piece_end,
+            piece_duration=starts[piece_end] / fps - piece_start)
+        cues = cue_lists[index]
+        if voice:
+            inputs = ["-i", str(voice), "-i", str(bed)]
+            extra, graph, sfx = sound.mix_inputs(cues, library, 2, effect_turns)
+            mixing = ("[0:a]aresample=48000,apad[v];"
+                      + (f"{graph};[v][1:a]{sfx}amix=inputs=3:normalize=0[out]" if sfx else
+                         "[v][1:a]amix=inputs=2:normalize=0[out]"))
+        else:
+            inputs = ["-i", str(bed)]
+            extra, graph, sfx = sound.mix_inputs(cues, library, 1, effect_turns)
+            mixing = f"{graph};[0:a]{sfx}amix=inputs=2:normalize=0[out]" if sfx else "[0:a]anull[out]"
+        inputs += extra
+        subprocess.run([ffmpeg, "-v", "error", "-y", *inputs, "-filter_complex", mixing, "-map", "[out]",
+                        "-t", f"{length:.6f}", "-ar", "48000", "-ac", "2", "-c:a", "pcm_f32le", str(segment)],
+                       check=True)
+        segments.append(segment)
+        print(f"Mixed audio for scene {scene['id']}: {length:.2f}s, {music_mood} music, "
+              + f"ambience {', '.join(ambiences[index]) or 'none'}"
+              + (f", sounds {', '.join(name for _, name in cues)}" if cues else ""), flush=True)
+
+    manifest = work / "audio.txt"
+    manifest.write_text("".join(f"file '{segment.name}'\n" for segment in segments))
+    mixed = work / "sound.wav"
+    subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "concat", "-i", str(manifest), "-c", "copy", str(mixed)],
+                   check=True)
+
+    return mixed
+
+
 def render_episode(source, work, output, args):
     from preview import caption_timeline  # imported here: preview imports this module lazily
 
@@ -596,71 +675,7 @@ def render_episode(source, work, output, args):
     picture = work / "picture.mp4"
     animator("video", staged, picture)
 
-    library = sound.render(args.ffmpeg, work) if sound.enabled() else None
-    segments, elapsed = [], 0.0
-    music_moods = sound.moods(scenes)
-    music_rng = random.Random(episode.get("title") or getattr(args, "title", None) or "")
-    track, piece_start = None, 0.0
-    effect_turns = {}
-    ambiences = sound.ambience_sequence(scenes)
-    starts = [0]
-    for scene in scenes:
-        elapsed += scene["duration"]
-        starts.append(round(elapsed * fps))
-    lengths = [(b - a) / fps for a, b in zip(starts, starts[1:])]
-    music_beats = [(starts[i] / fps + t, reveal) for i, scene in enumerate(scenes)
-                   for t, reveal in sound.climaxes(scene, scene.get("id") in headlines) if 0 <= t < lengths[i]]
-    speech = []
-    for i, (scene, voice) in enumerate(zip(scenes, voices)):
-        if voice:
-            clock = starts[i] / fps
-            words = scene.get("words")
-            windows = [(a, b) for a, b, _ in words] if words else sound.detect_speech(args.ffmpeg, voice, lengths[i])
-            speech.extend((clock + a, clock + b) for a, b in windows)
-    speech = sound.merge_speech(speech)
-    for index, (scene, voice) in enumerate(zip(scenes, voices)):
-        start, length = starts[index] / fps, lengths[index]
-        segment = work / f"audio-{index}.wav"
-        # Music in the scene's mood, played on the episode clock so it flows across cuts, with the place's ambience.
-        # A new mood starts its piece from the top; so does the end card (chapter cards keep the music flowing).
-        card = scene.get("card", {})
-        if index == 0 or music_moods[index] != music_moods[index - 1] or (card and not card.get("chapter")):
-            piece_start = start
-            track = sound.music_track(music_moods[index], episode.get("tradition"), music_rng, track)
-        previous = ambiences[index - 1] if index else ()
-        following = ambiences[index + 1] if index + 1 < len(scenes) else ()
-        fade_in = min(.4, length / 2, lengths[index - 1] / 2) if index else min(.4, length / 2)
-        fade_out = (min(.4, length / 2, lengths[index + 1] / 2)
-                    if index + 1 < len(scenes) else min(.4, length / 2))
-        bed, music_mood = sound.bed(
-            args.ffmpeg, work, index, len(scenes), start, length, scene, music_moods[index], start - piece_start,
-            speech=[(a - start, b - start) for a, b in speech if a - sound.DUCK_RAMP < start + length and b + sound.DUCK_RAMP > start],
-            beats=[(t - start, reveal) for t, reveal in music_beats if t - sound.SWELL_LEAD < start + length and t + sound.SWELL_TAIL > start],
-            surroundings=(previous, ambiences[index], following), fade_in=fade_in, fade_out=fade_out, track=track)
-        cues = sound.cues(scene) if library else []
-        if voice:
-            inputs = ["-i", str(voice), "-i", str(bed)]
-            extra, graph, sfx = sound.mix_inputs(cues, library, 2, effect_turns)
-            mixing = ("[0:a]aresample=48000,apad[v];"
-                      + (f"{graph};[v][1:a]{sfx}amix=inputs=3:normalize=0[out]" if sfx else
-                         "[v][1:a]amix=inputs=2:normalize=0[out]"))
-        else:
-            inputs = ["-i", str(bed)]
-            extra, graph, sfx = sound.mix_inputs(cues, library, 1, effect_turns)
-            mixing = f"{graph};[0:a]{sfx}amix=inputs=2:normalize=0[out]" if sfx else "[0:a]anull[out]"
-        inputs += extra
-        subprocess.run([args.ffmpeg, "-v", "error", "-y", *inputs, "-filter_complex", mixing, "-map", "[out]",
-                        "-t", f"{length:.6f}", "-ar", "48000", "-ac", "2", "-c:a", "pcm_f32le", str(segment)],
-                       check=True)
-        segments.append(segment)
-        print(f"Mixed audio for scene {scene['id']}: {length:.2f}s, {music_mood} music"
-              + (f", sounds {', '.join(name for _, name in cues)}" if cues else ""), flush=True)
-
-    manifest = work / "audio.txt"
-    manifest.write_text("".join(f"file '{segment.name}'\n" for segment in segments))
-    mixed = work / "sound.wav"
-    subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "concat", "-i", str(manifest), "-c", "copy", str(mixed)],
-                   check=True)
+    mixed = mix_episode_audio(episode, voices, work, args.ffmpeg, headlines, getattr(args, "title", None))
 
     rendered = work / "preview.mp4"
     normalize_and_mux(args.ffmpeg, picture, mixed, rendered)

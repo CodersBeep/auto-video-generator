@@ -23,7 +23,7 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(("hook", "s3"), (hook["id"], hook["replay"]["scene"]))
         self.assertEqual(round(3.0 - packaging.HOOK_LEAD, 2), hook["replay"]["from"], "the blow lands inside the hook")
         self.assertEqual("fade-white", scenes[1]["transition_in"])
-        self.assertIn("impact", [name for _, name in sound.cues(hook)], "the hook carries the climax's sounds")
+        self.assertIn("thunder", [name for _, name in sound.cues(hook)], "the hook carries the climax's sounds")
 
     def test_every_video_ends_on_a_bright_card_and_calm_stories_get_no_hook(self):
         scenes = [scene("s1"), scene("s2")]

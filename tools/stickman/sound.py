@@ -1,9 +1,11 @@
 """Timeline sound effects, ambience and score for animator episodes."""
 
+import math
 import os
 import re
 import subprocess
 import wave
+from functools import lru_cache
 from pathlib import Path
 
 # Real recordings override the synthesized sounds: a CC0 file named after a sound (impact.wav, step.ogg ...) in
@@ -53,6 +55,8 @@ def noise(duration, colour, frequency, width, envelope):
 
 
 SOUNDS.update({
+    "patter": (tone("0.23*(random(0)*2-1)*exp(-60*t)+0.14*sin(2*PI*240*t)*exp(-55*t)", .12)
+               + ",lowpass=f=2100", .27),
     "boom": (tone("0.75*sin(2*PI*(64-19*t)*t)*exp(-4*t)+0.55*(random(0)*2-1)*exp(-24*t)", 1.4), .72),
     "shimmer": (tone("0.19*(sin(2*PI*1220*t)+sin(2*PI*1630*t)+sin(2*PI*1973*t))*sin(9*t)^2*exp(-2*t)", 1.5), .55),
     "wingbeats": (noise(1.5, "pink", 550, 750, "0.85*pow(sin(PI*3*t),4)*(1-t/1.5)"), .5),
@@ -80,7 +84,7 @@ SOUNDS.update({
 
 STORM = re.compile(r"\b(?:thor|zeus|indra|perun|raijin|mj[oö]lnir|vajra|thunderbolts?|lightning|storm-god)\b", re.I)
 WEAPON = re.compile(r"\b(?:swords?|blades?|spears?|axes?|daggers?|weapons?|shields?)\b", re.I)
-BIRD = re.compile(r"\b(?:falcons?|eagles?|birds?|swans?|fly|flies|flew|flying)\b", re.I)
+BIRD = re.compile(r"\b(?:falcons?|eagles?|birds?|swans?|peacocks?|mayura|fly|flies|flew|flying)\b", re.I)
 MOUNT = re.compile(r"\b(?:horses?|goats?|steeds?)\b", re.I)
 WHEELED = re.compile(r"\b(?:chariots?|wagons?|carts?|carriages?)\b", re.I)
 REVEALS = {"reveal", "lift-veil", "change-form", "transform", "divine-appearance"}
@@ -94,18 +98,20 @@ WONDER_TEXT = re.compile(
     r"(?:god|goddess|deity) (?:appears?|manifest(?:s|ed)))\b", re.I)
 DIRECT_SOUND = {
     "change-form": ("shimmer",), "transform": ("shimmer",), "shimmer": ("shimmer",),
-    "costume": ("whoosh",), "lift-veil": ("chime",), "reveal": ("swell", "chime"),
-    "divine-appearance": ("swell", "chime"), "fly": ("wingbeats",), "flight": ("wingbeats",),
-    "ride": ("hooves", "wheels"), "vehicle": ("wheels",), "clash": ("clang",),
+    "lift-veil": ("chime",), "reveal": ("chime",),
+    "divine-appearance": ("chime",), "fly": ("wingbeats",), "flight": ("wingbeats",),
+     "vehicle": ("wheels",), "clash": ("clang",),
     "sword-clash": ("clang",), "ring-bell": ("bell",), "blow-conch": ("conch",),
     "blow-horn": ("horn",), "roar": ("roar",), "growl": ("growl",), "drink": ("clink",),
 }
-EFFECT_LAYERS = {"shockwave": ("whoosh", "boom"), "burst": ("boom", "shimmer"),
-                 "beam": ("whoosh", "shimmer"), "feathers": ("wingbeats",)}
+POWER_EFFECTS = {"shockwave": "boom", "burst": "boom", "beam": "whoosh"}
+SMALL_ANIMAL = re.compile(r"\b(?:mouse|mice|mushika|rats?|squirrels?|rabbits?|insects?|ants?)\b", re.I)
+STUMBLE = re.compile(r"\b(?:stumbl\w*|trips?|tripped|falls?|fell)\b", re.I)
+BIG_EVENT = re.compile(r"\b(?:explod\w*|explosion|shatter\w*|blast|erupts?|casts? a spell|divine power)\b", re.I)
+WALKING = re.compile(r"\b(?:walk\w*|step\w*|strid\w*|strode|runs?|ran|approach\w*)\b", re.I)
 CONTENT_SOUND = {
-    "wingbeats": BIRD, "hooves": MOUNT, "wheels": WHEELED,
     "conch": re.compile(r"\b(?:conch(?:es)?|shankh|shankha)\b", re.I),
-    "bell": re.compile(r"\bbells?\b", re.I), "horn": re.compile(r"\bhorns?\b", re.I),
+    "bell": re.compile(r"\b(?:bells? (?:rings?|rang|tolls?|tolled)|(?:rings?|rang|tolls?|tolled) (?:the )?bells?)\b", re.I), "horn": re.compile(r"\bhorns?\b", re.I),
     "clang": re.compile(r"\b(?:swords?|blades?|weapons?) (?:clash|clashed|clashing)\b", re.I),
     "creak": re.compile(r"\b(?:doors?|gates?) (?:creak|creaks|creaked|opens?|closes?)\b", re.I),
     "roar": re.compile(r"\broar(?:s|ed|ing)?\b", re.I),
@@ -124,28 +130,34 @@ AMBIENCES = {
               "volume='0.55+0.15*sin(2*PI*0.6*t)+0.1*sin(2*PI*1.7*t)':eval=frame",
     "crickets": "aevalsrc='0.1*sin(2*PI*4200*t)*gt(sin(2*PI*28*t),0)*gt(sin(2*PI*1.25*t),0.2)':s=48000:d=8",
 }
-AMBIENCE_FOR = {"norse-hall": "fire", "giant-hall": "wind", "ashram": "fire", "hindu-temple": "fire",
-                "battlefield": "fire", "mountains": "wind", "jotunheim": "wind", "sky": "wind", "desert": "wind",
-                "sea-from-above": "wind", "sea": "sea", "lanka": "sea", "olympus": "wind", "underworld": "wind"}
-AMBIENCE_FOR.update({"sea-cliff": "sea", "fjord-shore": "sea", "walled-harbor": "sea", "waterfall-gorge": "stream",
-                     "reed-marsh": "stream", "canal-city": "stream", "castle-moat": "stream", "stepwell": "stream",
-                     "mountain-forge": "fire", "volcanic-basin": "fire", "smoke-hole-lodge": "fire",
-                     "glacier-mouth": "wind", "salt-flats": "wind", "sandstone-pass": "wind", "desert-oasis": "wind",
-                     "cliff-monastery": "wind", "caravanserai": "wind", "ruined-amphitheater": "wind",
-                     "castle-ward": "wind", "kailash": "wind", "norse-pine-forest": "wind", "greek-grove": "birds",
-                     "hill-road": "wind", "desert-road": "wind", "snowfield-road": "wind", "rocky-coast": "sea"})
-# Rooms sound like themselves wherever they are: a kitchen crackles, a gate is windy.
-AMBIENCE_FOR.update({"snowy-mountain-path": "wind", "indian-palace": "fire", "plum-royal-hall": "fire",
-                     "chariot-battlefield": "crowd", "world-tree-well": "stream", "world-tree-grove": "wind", "mount-meru": "wind",
-                     "riverbank": "stream", "kitchen": "fire", "shrine": "fire", "throne": "fire",
-                     "feast-hall": "fire", "gate": "wind"})
+AMBIENCE_FOR = {
+    "mountains": "wind", "jotunheim": "wind", "sky": "wind", "desert": "wind",
+    "sea-from-above": "wind", "sea": "sea", "sea-cliff": "sea", "fjord-shore": "sea",
+    "walled-harbor": "sea", "waterfall-gorge": "stream", "reed-marsh": "stream",
+    "canal-city": "stream", "castle-moat": "stream", "stepwell": "stream",
+    "mountain-forge": "fire", "volcanic-basin": "fire", "smoke-hole-lodge": "fire",
+    "glacier-mouth": "wind", "salt-flats": "wind", "sandstone-pass": "wind",
+    "desert-oasis": "birds", "norse-pine-forest": "wind", "greek-grove": "birds",
+    "hill-road": "wind", "desert-road": "wind", "snowfield-road": "wind", "rocky-coast": "sea",
+    "snowy-mountain-path": "wind", "chariot-battlefield": "crowd", "world-tree-well": "stream",
+    "world-tree-grove": "birds", "riverbank": "stream", "kitchen": "fire", "gate": "wind",
+    "forest": "birds", "cedar-grove": "birds", "garden": "birds",
+}
+QUIET_PLACES = {
+    "norse-hall", "giant-hall", "ashram", "hindu-temple", "battlefield", "lanka", "olympus",
+    "underworld", "cliff-monastery", "caravanserai", "ruined-amphitheater", "castle-ward",
+    "kailash", "indian-palace", "plum-royal-hall", "mount-meru", "shrine", "throne", "feast-hall",
+}
+INDOOR = re.compile(r"\b(?:halls?|marble|stone floor|threshold)\b", re.I)
+OUTDOOR = re.compile(r"\b(?:open air|snowy path|outdoors|lands? on|takes? flight|flies|flew|lifts? above|sweeps? over)\b", re.I)
 NIGHT_AMBIENCE = {"cedar-grove": "crickets", "reed-marsh": "crickets", "terraced-fields": "crickets", "garden": "crickets", "riverbank": "crickets", "forest": "crickets", "village": "crickets", "ashram": "crickets", "ancient-courtyard": "crickets"}
 AMBIENCES.update({name: SOUNDS[name][0] for name in ("crowd", "rain")})
 AMBIENCES["birds"] = tone(
     "0.19*sin(2*PI*(2700*t+5*sin(2*PI*2*t)))*exp(-16*mod(t,1.6))*sin(PI*mod(t,1.6)/1.6)^0.3", 8)
-AMBIENCE_GAIN = 0.23
+AMBIENCE_FADE = 1.5
+AMBIENCE_EQ = "highpass=f=60,highshelf=f=6000:g=-4"
 AMBIENCE_ASSET = {"fire": "crackle", "sea": "water", "stream": "water"}
-CROWD = re.compile(r"\b(?:crowds?|courts?|arm(?:y|ies)|feasts?|banquets?)\b", re.I)
+CROWD = re.compile(r"\b(?:crowds?|spectators|assembled guests|armies clash)\b", re.I)
 LOUDNESS_TARGET = "loudnorm=I=-14:TP=-1:LRA=7"
 DUCK_RAMP = .3
 DUCK_GAIN = 10 ** (-10 / 20)
@@ -157,12 +169,14 @@ DEFAULT = {"eat": 2.0, "strike": 1.2, "fall-down": 0.55, "knock-back": 1.0, "thr
 GRAPPLE_SECONDS = 3.2  # mirrors the animator's grapple.ts
 GRAPPLE_REACH = 0.32
 STRIKE_IMPACT = 0.58  # where a strike's swing lands (patterns.STRIKE_IMPACT)
-EFFECT_SOUND = {"sparkle": "chime", "glow": "chime", "rays": "chime", "sparks": "crackle", "splash": "splash",
-                "smoke": "whoosh", "dust": "thud"}
+EFFECT_SOUND = {"sparks": "crackle", "splash": "splash", "feathers": "wingbeats"}
 TENSE_ACTIONS = {"grapple", "strike", "stagger", "fall-down", "knock-back", "run-to", "cower", "recoil"}
 TENSE_EMOTIONS = {"angry", "fear", "shock"}
-MAX_CUES = 6        # per effect, so a build-up cannot crowd out its payoff
-MAX_STEPS = 6
+MAX_CUES = 3
+BATTLE_CUES = 8
+MAX_STEPS = 2
+CUE_GAP = .3
+CHIME_GAP = 12
 # What feet land on: snow in the giants' lands, grass outdoors, timber in halls, stone everywhere else.
 SURFACE = {"giant-hall": "snow", "jotunheim": "snow", "mountains": "snow", "forest": "grass", "village": "grass",
            "ashram": "grass", "ancient-courtyard": "stone", "norse-hall": "wood", "home": "wood", "workshop": "wood",
@@ -177,16 +191,23 @@ def enabled():
 
 
 def cues(scene):
-    """[(seconds, sound)] for a scene, in time order: at most MAX_CUES per effect, and never the same sound twice in 0.3 s."""
+    """Pick a few audible beats from the visible choreography."""
+    if scene.get("card"):
+        return []
     found = []
-    if scene.get("transition_in") == "whip":
-        found.append((0.0, "whoosh"))
-    # A cold open replays another scene's frames; its cues are that scene's, shifted (packaging.cold_open).
     actions = scene.get("cue_timeline", scene.get("timeline", []))
-    fighting = any(a.get("do") in ("strike", "knock-back", "fight") for a in actions)
+    narration = scene.get("narration", "")
+    fighting = any(a.get("do") in COMBAT | {"knock-back"} for a in actions)
+    battle = BATTLE_TEXT.search(narration) or sum(a.get("do") in COMBAT for a in actions) >= 2
+    powerful = fighting or BIG_EVENT.search(narration) or any(a.get("do") in REVEALS for a in actions)
     gasped = False
     actors = {actor.get("id"): actor for actor in scene.get("actors", [])}
     props = {prop["id"]: prop for prop in scene.get("props", [])}
+    small_stumble = SMALL_ANIMAL.search(narration) and STUMBLE.search(narration)
+    steps = 0
+    walker = None
+    camera = sorted(scene.get("camera", []), key=lambda key: key.get("t", 0))
+    hidden = {item.get("id") for item in (*actors.values(), *props.values()) if item.get("hidden")}
     holding = {name: actor.get("holding") for name, actor in actors.items()}
     for action in sorted(actions, key=lambda item: item.get("t", 0)):
         t, kind = float(action.get("t", 0)), action.get("do")
@@ -196,10 +217,25 @@ def cues(scene):
         equipment = f"{held} {props.get(held, {}).get('kind', '')} {target} {props.get(target, {}).get('kind', '')}"
         actor = actors.get(who, {})
         mover = f"{who} {actor.get('form')} {props.get(who, {}).get('kind', '')}"
-        if kind in DIRECT_SOUND:
-            found.extend((t, name) for name in DIRECT_SOUND[kind])
-            if kind == "change-form" and BIRD.search(action.get("form") or ""):
+        if kind == "hide":
+            hidden.add(who)
+        elif kind == "show":
+            hidden.discard(who)
+        if who in hidden:
+            continue
+        if SMALL_ANIMAL.search(mover) and (kind in {"stumble", "stagger", "fall", "fall-down", "knock-back"}
+                                             or (small_stumble and kind == "move")):
+            found.append((t + .5 * length, "patter"))
+        elif kind == "ride":
+            mount = f"{equipment} {action.get('on', '')} {actor.get('on', '')}"
+            if WHEELED.search(mount):
+                found.append((t, "wheels"))
+            elif MOUNT.search(mount):
+                found.append((t, "hooves"))
+            elif BIRD.search(mount):
                 found.append((t, "wingbeats"))
+        elif kind in DIRECT_SOUND:
+            found.extend((t, name) for name in DIRECT_SOUND[kind])
         elif kind in ("open", "close") and re.search(r"\b(door|gate|gatehouse|drawbridge|hatch|portcullis)\b", f"{mover} {equipment}", re.I):
             found.append((t, "creak"))
         elif kind == "give":
@@ -213,21 +249,36 @@ def cues(scene):
             holding[who] = target
         elif kind in ("drop", "throw", "put-down"):
             holding.pop(who, None)
-            if kind == "throw":
+            if kind == "throw" and (fighting or WEAPON.search(equipment)):
                 found.append((t + 0.3 * length, "whoosh"))
         elif kind == "pose" and action.get("pose") in ("fly", "glide"):
             found.append((t, "wingbeats"))
-        elif kind in ("show", "ascend") and (actor.get("aura") or props.get(who, {}).get("aura") or kind == "ascend"):
+        elif kind == "ascend":
             found.append((t, "swell"))
         elif kind == "move" and (WHEELED.search(mover) or MOUNT.search(mover)):
             effect = "wheels" if WHEELED.search(mover) else "hooves"
             found.extend((t + beat, effect) for beat in range(0, int(length + 1), 2) if beat < length)
         elif kind in ("walk", "walk-to", "run-to") or (kind == "move" and action.get("stride") and not actor.get("on")):
-            gap = 0.27 if kind == "run-to" else 0.42
-            for k in range(1, MAX_STEPS + 1):
-                if k * gap > float(action.get("duration") or (0.9 if kind == "run-to" else 1.4)):
+            if walker not in (None, who) or actor.get("on"):
+                continue
+            named = any(re.search(rf"\b{re.escape(name)}\b", narration, re.I)
+                        for name in (who, actor.get("name")) if name)
+            described = named and WALKING.search(narration)
+            gap = .36 if kind == "run-to" else .48
+            walking_time = float(action.get("duration") or 1.4)
+            step = "patter" if SMALL_ANIMAL.search(mover) else step_sound(scene)
+            for k in range(1, int(walking_time / gap) + 1):
+                hit = t + k * gap
+                shot = next((key for key in reversed(camera) if key.get("t", 0) <= hit), {})
+                frame = shot.get("frame") or ([shot["on"]] if shot.get("on") else [])
+                if (shot.get("shot") in {"close", "insert"} or (frame and who not in frame)
+                        or (kind == "move" and not (described or frame == [who]))):
+                    continue
+                if steps == MAX_STEPS:
                     break
-                found.append((t + k * gap, step_sound(scene)))
+                walker = who
+                found.append((hit, step))
+                steps += 1
         elif kind == "eat":
             found += [(t + min(0.3, length / 2), "chew"), (t + 1.6, "chew")][:1 + (length >= 1.9)]
             found.append((t, "clink"))
@@ -236,11 +287,11 @@ def cues(scene):
             found.append((t, "crowd-gasp" if len(scene.get("actors", [])) >= 3 else "gasp"))
         elif kind in ("strike", "hammer"):
             hit = t + STRIKE_IMPACT * length
-            found += [(t + 0.42 * length, "whoosh"), (hit, "impact")]
-            if STORM.search(f"{who} {equipment}"):
-                found.append((hit, "thunder"))
-            if WEAPON.search(equipment):
-                found.append((hit, "clang"))
+            strike_sound = "thunder" if STORM.search(f"{who} {equipment}") else (
+                "clang" if WEAPON.search(equipment) else "impact")
+            if length >= 2 and not SMALL_ANIMAL.search(mover):
+                found.append((hit - .35, "whoosh"))
+            found.append((hit, "patter" if SMALL_ANIMAL.search(mover) else strike_sound))
         elif kind == "grapple":
             length = float(action.get("duration") or GRAPPLE_SECONDS)
             found.append((t + GRAPPLE_REACH * length, "splash"))
@@ -248,18 +299,24 @@ def cues(scene):
             found += [(t, "impact"), (t + 0.7 * length, "thud")]
         elif kind in ("fall-down", "fall"):
             found.append((t + 0.9 * length, "thud"))
-        elif kind == "jump":
+        elif kind == "jump" and powerful:
             found.append((t + 0.3 * length, "whoosh"))
-        elif kind == "scale" and float(action.get("scale", 1)) > 1.2:
+        elif kind == "scale" and not SMALL_ANIMAL.search(mover) and float(action.get("scale", 1)) > 1.2:
             found.append((t, "rumble"))
-        elif kind in EFFECT_LAYERS or (kind == "effect" and action.get("kind") in EFFECT_LAYERS):
+        elif kind == "effect" or kind in POWER_EFFECTS:
             effect = action.get("kind") if kind == "effect" else kind
-            found.extend((t, name) for name in EFFECT_LAYERS[effect])
-            if effect == "burst" and fighting:
-                found.append((t, "thunder"))
-        elif kind == "effect" and action.get("kind") in EFFECT_SOUND:
-            found.append((t, EFFECT_SOUND[action["kind"]]))
-    narration = scene.get("narration", "")
+            if effect in POWER_EFFECTS and powerful and not small_stumble:
+                found.append((t, POWER_EFFECTS[effect]))
+            elif effect in EFFECT_SOUND:
+                found.append((t, EFFECT_SOUND[effect]))
+    if (FLIGHT.search(narration) and not any(name == "wingbeats" for _, name in found)
+            and not any(a.get("kind") == "feathers" for a in actions)):
+        flight = next((a for a in actions if a.get("do") == "move"
+                       and BIRD.search(a.get("who") or "")), None)
+        if flight:
+            found.append((float(flight.get("t", 0)), "wingbeats"))
+    if small_stumble and not any(name == "patter" for _, name in found):
+        found.append((float((scene.get("key") or {}).get("t", 0)), "patter"))
     words = scene.get("words", [])
     # Match against the timed transcript so multiword cues such as "blades clash" have a timestamp.
     transcript = " ".join(word for _, _, word in words)
@@ -270,32 +327,61 @@ def cues(scene):
         word_ends.append((position, start))
         position += 1
     for name, pattern in CONTENT_SOUND.items():
-        if pattern.search(narration) and not any(effect == name for _, effect in found):
+        if (pattern.search(narration) and not any(effect == name for _, effect in found)
+                and not (small_stumble and name == "bell")):
             match = pattern.search(transcript)
             if match:
                 when = next(start for end, start in word_ends if end >= match.end())
             else:
                 when = (scene.get("key") or {}).get("t", 0)
             found.append((when, name))
-    impacts = {round(t, 1) for t, sound in found if sound == "impact"}
-    for key in scene.get("camera", [])[1:]:
-        # A shake that is not already an impact is felt as a rumble.
-        if float(key.get("shake", 0)) >= 0.25 and not any(abs(key["t"] - i) < 0.4 for i in impacts):
-            found.append((float(key["t"]), "rumble"))
     duration = float(scene.get("duration", 0)) or float("inf")
-    out, last, counts = [], {}, {}
-    for t, sound in sorted(found):
-        if t < 0 or t >= duration or counts.get(sound, 0) >= MAX_CUES or (not sound.startswith("step") and t - last.get(sound, -1) < 0.3):
-            continue
-        out.append((round(t, 3), sound))
-        last[sound] = t
-        counts[sound] = counts.get(sound, 0) + 1
-    return out
+    insert = scene.get("insert") or {}
+    insert_start = insert.get("start", 0)
+    insert_end = insert_start + insert.get("duration", 0)
+    # Prioritize physical beats over incidental reactions and footsteps.
+    def priority(item):
+        name = item[1]
+        return 2 if name.startswith("step-") else 1 if name in {"gasp", "crowd-gasp", "clink", "chew"} else 0
+
+    out = []
+    for t, name in sorted(found, key=lambda item: (priority(item), item[0])):
+        t = round(t, 3)
+        if (0 <= t < duration and not insert_start <= t < insert_end
+                and not any(abs(t - other) < CUE_GAP - 1e-9 or name == existing == "chime"
+                            for other, existing in out)):
+            out.append((t, name))
+            if len(out) == (BATTLE_CUES if battle else MAX_CUES):
+                break
+    return sorted(out)
+
+
+def cue_sequence(scenes, lengths):
+    """Space onsets across cuts and rate-limit chimes on the episode clock."""
+    clock, last, chime = 0.0, -math.inf, -math.inf
+    result = []
+    for scene, length in zip(scenes, lengths):
+        selected = []
+        for t, name in cues(scene):
+            now = clock + t
+            if t >= length or now - last < CUE_GAP - 1e-9 or (name == "chime" and now - chime < CHIME_GAP):
+                continue
+            selected.append((t, name))
+            last = now
+            if name == "chime":
+                chime = now
+        result.append(selected)
+        clock += length
+    return result
 
 
 def step_sound(scene):
-    setting = scene.get("setting", {})
-    terrain = setting.get("recipe", {}).get("terrain")
+    setting = scene.get("setting") or {}
+    if (INDOOR.search(scene.get("narration", "")) or INDOOR.search((scene.get("sequence") or {}).get("purpose", ""))
+            or setting.get("id") == "kailash" and setting.get("weather") == "calm"
+            and not OUTDOOR.search(scene.get("narration", ""))):
+        return "step-stone"
+    terrain = (setting.get("recipe") or {}).get("terrain")
     surface = terrain if terrain in ("snow", "grass") else SURFACE.get(setting.get("id"), "stone")
     return "step-" + surface
 
@@ -345,7 +431,7 @@ def render(ffmpeg, folder):
                 _convert(ffmpeg, ["-i", str(file), "-af", "areverse,silenceremove=1:0:-50dB,areverse"]
                          if file else ["-f", "lavfi", "-i", source], path)
             paths.append(path)
-        library[name] = (paths, gain)
+        library[name] = (paths, gain * (.24 if name.startswith("step-") else .55 if name == "chime" else 1))
     return library
 
 
@@ -361,52 +447,116 @@ MOODS = {
     "epic": ((1, 1.2, 1.5, 2), 0.6, 0.018, True),
     "wonder": ((1, 1.25, 1.5, 2), 1.8, 0.014, False),
 }
-SAD = {"sad"}
-MUSIC_GAIN = 0.16  # keep recordings under the voice before ducking
-WORDLESS_LIFT = 3.0  # about +10 dB
+VOICE_REFERENCE = -18
+MUSIC_BELOW_VOICE = 16
+AMBIENCE_BELOW_VOICE = 32
+FALLBACK_AMBIENCE_BELOW_VOICE = 44
+RACE = re.compile(r"\b(?:rac(?:e|es|ing)|contest|compet(?:e|es|ition)|chase|circles? the world first)\b", re.I)
+FLIGHT = re.compile(
+    r"\b(?:fly|flies|flew|flying|flight|takes? wing|wings? (?:beat|beats|lift)|beats? (?:its|his|her) wings|"
+    r"sweeps? over|soar\w*|racing the sun|climbs onto .{0,45}peacock)\b", re.I)
+DIVINE_OBJECT = re.compile(
+    r"\b(?:divine (?:gift|fruit|object|weapon)|(?:golden|sacred|magic(?:al)?) (?:mango|fruit)|"
+    r"gains? (?:divine )?wisdom|circl\w* (?:his|her|their|them|the) (?:seated )?parents)\b", re.I)
+REFLECTION = re.compile(
+    r"\b(?:reflect\w*|bows? to (?:his|her|their) (?:seated )?parents|pauses?, breathes? slowly|"
+    r"hall (?:falls quiet|is quieter)|the lesson|at peace)\b", re.I)
+SAD_TEXT = re.compile(r"\b(?:grief|griev\w*|mourn\w*|heartbroken|sorrow|shoulders sinking)\b", re.I)
+MYSTERY_TEXT = re.compile(r"\b(?:myster\w*|riddle|ominous|unseen presence)\b", re.I)
+TRIUMPH_TEXT = re.compile(r"\b(?:victor(?:y|ious)|triumph\w*|celebrat\w*)\b", re.I)
+FEAR_TEXT = re.compile(r"\b(?:terrif\w*|afraid|dread|panic|danger|desperate)\b", re.I)
 
 
 def mood(scene):
-    """Choose the score mood for a scene’s action, setting and narration."""
+    """Choose the score mood for the strongest story beat in the scene."""
     pattern = (scene.get("key") or {}).get("pattern")
-    if scene.get("card"):
-        return "triumph"
-    actions = {a.get("do") for a in scene.get("cue_timeline", scene.get("timeline", []))}
-    narration = scene.get("narration", "")
-    setting = (scene.get("setting") or {}).get("id", "")
+    card = scene.get("card") or {}
+    if card:
+        return "wonder" if card.get("calm") or scene.get("id") == "end" else "triumph"
+    timeline = scene.get("cue_timeline", scene.get("timeline", []))
+    actions = {a.get("do") for a in timeline}
+    narration = scene.get("narration") or ""
+    place = scene.get("setting") or {}
+    setting = place.get("id", "")
+    sequence = scene.get("sequence") or {}
+    context = " ".join(str(sequence.get(key) or "") for key in ("purpose", "headline"))
     if (pattern in COMBAT or actions & COMBAT or setting in ("battlefield", "chariot-battlefield")
             or BATTLE_TEXT.search(narration)):
         return "epic"
+    sacred = {p.get("id") for p in scene.get("props", []) if p.get("aura") or p.get("divine")}
+    held = {a.get("id"): a.get("holding") for a in scene.get("actors", [])}
     if (pattern in WONDER_PATTERNS or actions & WONDER_ACTIONS
-            or setting in ("cosmic", "cosmos", "space") or WONDER_TEXT.search(narration)):
+            or setting in ("cosmic", "cosmos", "space") or WONDER_TEXT.search(narration)
+            or REFLECTION.search(narration)
+            or any(a.get("do") == "give" and (a.get("target") or a.get("prop") or held.get(a.get("who")))
+                   in sacred for a in timeline)):
         return "wonder"
-    if scene.get("id") == "hook" or tense(scene):
+    if (actions & {"fly", "flight", "ride"} or FLIGHT.search(narration)
+            or any(a.get("pose") in ("fly", "glide") or a.get("kind") == "feathers" for a in timeline)):
+        return "epic"
+    if RACE.search(narration):
         return "tense"
-    if pattern in ("triumph", "embrace"):
+    if DIVINE_OBJECT.search(narration) or re.search(r"\b(?:mango|fruit)\b.{0,65}\bglowing gold\b", narration, re.I):
+        return "wonder"
+    if pattern in ("triumph", "embrace") or TRIUMPH_TEXT.search(narration):
         return "triumph"
-    emotions = [a.get("emotion") for a in scene.get("timeline", []) if a.get("do") == "emote"]
-    if sum(e in SAD for e in emotions) >= 1 and not any(e in ("happy", "laughing") for e in emotions):
+    emotions = {a.get("emotion") for a in timeline if a.get("do") == "emote"}
+    emotions.update(a.get("emotion") for a in scene.get("actors", []))
+    if SAD_TEXT.search(narration) or ("sad" in emotions and not emotions & {"happy", "laughing"}):
         return "sad"
-    if scene.get("setting", {}).get("id") in ("underworld", "cave") or (
-            scene.get("setting", {}).get("time") == "night" and "curious" in emotions):
+    if scene.get("id") == "hook" or tense(scene) or FEAR_TEXT.search(narration):
+        return "tense"
+    if setting in ("underworld", "cave") or MYSTERY_TEXT.search(narration) or (
+            place.get("time") == "night" and "curious" in emotions):
+        return "mystery"
+    if FLIGHT.search(context) or BATTLE_TEXT.search(context):
+        return "epic"
+    if WONDER_TEXT.search(context) or DIVINE_OBJECT.search(context) or REFLECTION.search(context):
+        return "wonder"
+    if RACE.search(context):
+        return "tense"
+    if MYSTERY_TEXT.search(context):
         return "mystery"
     return "calm"
 
 
 def moods(scenes):
-    """One mood per scene, smoothed into runs: real music cannot change every six seconds, so a scene whose mood
-    differs from both neighbours keeps the one before. The cold open, the climax and the end card keep their own."""
+    """Hold the score through each sequence and let chapter cards introduce the next cue."""
     raw = [mood(scene) for scene in scenes]
     out = list(raw)
-    for i in range(1, len(raw)):
-        scene = scenes[i]
-        if scene.get("card", {}).get("chapter"):
-            out[i] = out[i - 1]
-            continue
-        fixed = (raw[i] in ("epic", "wonder") or scene.get("id") == "hook" or scene.get("card")
-                 or (scene.get("key") or {}).get("pattern") == "triumph")
-        if not fixed and raw[i] != out[i - 1] and i + 1 < len(raw) and raw[i + 1] != raw[i]:
-            out[i] = out[i - 1]
+    turns = headline_turns(scenes)
+    # A cut from an airborne journey to an interior viewpoint is a story turn even if the
+    # saved scene still carries the journey's sequence ID and purpose.
+    interiors = {i for i in range(1, len(scenes))
+                 if INDOOR.search(scenes[i].get("narration", ""))
+                 and FLIGHT.search(scenes[i - 1].get("narration", ""))}
+    turns.update(interiors)
+    start = 0
+    while start < len(scenes):
+        scene = scenes[start]
+        sequence = (scene.get("sequence") or {}).get("id")
+        end = start + 1
+        while (sequence and end < len(scenes) and end not in turns and not scenes[end].get("card")
+               and (scenes[end].get("sequence") or {}).get("id") == sequence):
+            end += 1
+        choices = ([mood(dict(shot, sequence=None)) for shot in scenes[start:end]]
+                   if start in interiors else raw[start:end])
+        reflective_end = end == len(scenes) and any(
+            REFLECTION.search(s.get("narration", "")) for s in scenes[start:end])
+        if reflective_end:
+            selected = "wonder"
+        else:
+            selected = next((name for name in ("epic", "wonder", "triumph", "tense", "sad", "mystery")
+                             if name in choices), "calm")
+        if (not sequence and start and end < len(scenes) and not scene.get("card")
+                and selected in {"sad", "tense", "mystery"} and raw[end] != selected
+                and scene.get("id") != "hook"):
+            selected = out[start - 1]
+        out[start:end] = [selected] * (end - start)
+        start = end
+    for i in range(len(scenes) - 2, -1, -1):
+        if (scenes[i].get("card") or {}).get("chapter"):
+            out[i] = out[i + 1]
     return out
 
 
@@ -435,50 +585,58 @@ def music_track(name, tradition="", rng=None, previous=None):
     return rng.choice(choices) if rng is not None else choices[0]
 
 
-def ambience(scene):
-    """Loop names for the weather and activity visible in a scene."""
+def ambience(scene, indoors=False):
+    """Select recordings for the current place and visible activity."""
     if scene.get("card"):
         return ()
-    place = scene.get("setting", {})
+    place = scene.get("setting") or {}
     where = place.get("room") or place.get("id", "")
-    setting = place.get("id", "")
-    props = " ".join(p.get("kind", "") for p in scene.get("props", []) if not p.get("hidden"))
-    context = f"{where} {setting} {props} {scene.get('narration', '')} {(scene.get('sequence') or {}).get('id', '')}"
-    loops = []
-    weather = place.get("weather")
-    recipe = place.get("recipe", {})
+    recipe = place.get("recipe") or {}
     features = recipe.get("features") or []
-    rain = re.search(r"\b(?:rain (?:falls?|fell|pours?|poured)|pouring rain|downpour)\b", context, re.I)
-    if weather in ("rain", "storm") or rain or any(a.get("kind") == "rain" for a in scene.get("timeline", [])):
-        loops.append("rain")
-    if (weather in ("wind", "snow", "storm") or recipe.get("terrain") == "snow" or re.search(r"\b(?:snow|mountains?)\b", where, re.I)
-            or re.search(r"\b(?:storm|gale) (?:rages|blows|howls)\b", context, re.I)):
-        loops.append("wind")
-    if CROWD.search(context) or where in ("throne", "plum-royal-hall") or any(a.get("do") == "eat" for a in scene.get("timeline", [])):
-        loops.append("crowd")
-    local = f"{where} {setting}"
-    if "sea" in features or re.search(r"\b(?:sea|ocean|coast)\b", local):
-        loops.append("sea")
-    elif "river" in features or re.search(r"\b(?:river|stream|riverbank)\b", local):
-        loops.append("stream")
-    if recipe.get("fire") in ("hearth", "pit") or re.search(r"\b(?:fire|forge|lamps?|torches?|hearth|brazier)\b", context):
-        loops.append("fire")
+    narration = scene.get("narration", "")
+    props = " ".join(p.get("kind", "") for p in scene.get("props", []) if not p.get("hidden"))
+    context = f"{where} {props} {narration}"
+    indoors = indoors or bool(INDOOR.search(where) or INDOOR.search(narration))
+    weather = place.get("weather")
+    if recipe.get("fire") in ("hearth", "pit") or re.search(r"\b(?:hearth|brazier|bonfire|campfire|forge)\b", context):
+        return ("fire",)
+    if CROWD.search(narration):
+        return ("crowd",)
+    if indoors:
+        return ()
+    if (weather in ("rain", "storm") or re.search(r"\b(?:pouring rain|downpour|rain (?:falls?|pours?))\b", narration, re.I)
+            or any(a.get("kind") == "rain" for a in scene.get("timeline", []))):
+        return ("rain",)
+    if weather in ("wind", "snow") or recipe.get("terrain") == "snow":
+        return ("wind",)
     if place.get("time") == "night" and where in NIGHT_AMBIENCE:
-        loops.append("crickets")
-    elif where in ("forest", "cedar-grove", "garden", "world-tree-grove"):
-        loops.append("birds")
-    known = AMBIENCE_FOR.get(where) or AMBIENCE_FOR.get(setting)
-    if known:
-        loops.append(known)
-    return tuple(dict.fromkeys(loops))
+        return (NIGHT_AMBIENCE[where],)
+    if "sea" in features:
+        return ("sea",)
+    if "river" in features:
+        return ("stream",)
+    known = AMBIENCE_FOR.get(where) if where not in QUIET_PLACES else None
+    return (known,) if known else ()
 
 
 def ambience_sequence(scenes):
     loops = []
-    for i, scene in enumerate(scenes):
-        held = i > 0 and scene.get("transition_in") == "continue" and scene.get("sequence") \
-            and scene["sequence"].get("id") == (scenes[i - 1].get("sequence") or {}).get("id")
-        loops.append(loops[-1] if held else ambience(scene))
+    indoors = False
+    previous_place = None
+    for scene in scenes:
+        place = scene.get("setting") or {}
+        location = place.get("id"), place.get("room")
+        narration = scene.get("narration", "")
+        if location != previous_place or OUTDOOR.search(narration):
+            indoors = False
+        if INDOOR.search(narration) or (not OUTDOOR.search(narration)
+                and INDOOR.search((scene.get("sequence") or {}).get("purpose", ""))):
+            indoors = True
+        loops.append(ambience(scene, indoors))
+        if not scene.get("card"):
+            previous_place = location
+        else:
+            indoors = False
     return loops
 
 
@@ -527,13 +685,9 @@ def climaxes(scene, headline=False):
         elif action.get("do") in COMBAT:
             beats[t] = False
     if not beats and scene.get("id") == "hook":
-        hit = next((t for t, name in cues(scene) if name == "impact"), None)
+        hit = next((t for t, name in cues(scene) if name in {"impact", "clang", "thunder"}), None)
         if hit is not None:
             beats[hit] = False
-    if not beats:
-        name = mood(scene)
-        if name in ("epic", "wonder"):
-            beats[float(key.get("t", float(scene.get("duration", 0)) / 2))] = name == "wonder"
     if headline:
         beats.setdefault(0.0, False)
     return sorted(beats.items())
@@ -591,7 +745,7 @@ def score_dynamics(beats):
         swells.append(f"min({ramp(hit - SWELL_LEAD, peak - hit + SWELL_LEAD)},1-{ramp(peak, .22 if is_reveal else SWELL_TAIL)})")
         if is_reveal:
             drops.append(f"min({ramp(hit - .75, .22)},1-{ramp(hit, .25)})")
-    gain = f"1+1.2*clip({'+'.join(swells)},0,1)" if swells else "1"
+    gain = f"1+.6*clip({'+'.join(swells)},0,1)" if swells else "1"
     if drops:
         gain = f"({gain})*(1-.97*clip({'+'.join(drops)},0,1))"
     return gain
@@ -614,24 +768,55 @@ def crossfade_loop(ffmpeg, source, path, baked_fade=0):
     _convert(ffmpeg, ["-i", str(source), "-filter_complex", graph, "-map", "[out]"], path)
 
 
-def loop_input(ffmpeg, folder, ambience_name, start):
-    path = folder / f"amb-{ambience_name}.wav"
+@lru_cache(maxsize=128)
+def integrated_level(ffmpeg, path, filters=None):
+    chain = f"{filters},ebur128" if filters else "ebur128"
+    result = subprocess.run([ffmpeg, "-hide_banner", "-nostats", "-i", str(path), "-af", chain,
+                             "-f", "null", "-"], check=True, capture_output=True, text=True)
+    summary = result.stderr.rsplit("Summary:", 1)[-1]
+    match = re.search(r"I:\s+(-?[\d.]+) LUFS", summary)
+    level = float(match[1]) if match else -70
+    return level if level > -70 else None
+
+
+def level_gain(level, target, max_boost=12):
+    return 0 if level is None else 10 ** (min(max_boost, target - level) / 20)
+
+
+def ambience_recording(name):
+    return (recording(SOUND_DIR, f"amb-{name}")
+            or recording(SOUND_DIR, AMBIENCE_ASSET.get(name, name)))
+
+
+def ambience_loop(ffmpeg, folder, ambience_name, voice_level=VOICE_REFERENCE):
+    """Prepare and measure a recorded loop, or a quieter synthesized substitute."""
+    path = folder / f"amb-bed-{ambience_name}.wav"
+    real = ambience_recording(ambience_name)
     if not path.exists():
-        real = (recording(SOUND_DIR, f"amb-{ambience_name}")
-                or recording(SOUND_DIR, AMBIENCE_ASSET.get(ambience_name, ambience_name)))
         source = path.with_suffix(".source.wav")
         try:
             if real:
-                _convert(ffmpeg, ["-i", str(real)], source)
-            if not real or wave_length(source) < 2:
-                _convert(ffmpeg, ["-f", "lavfi", "-i", AMBIENCES[ambience_name]], source)
-                real = None
+                _convert(ffmpeg, ["-i", str(real), "-af", AMBIENCE_EQ], source)
+            else:
+                _convert(ffmpeg, ["-f", "lavfi", "-i", AMBIENCES[ambience_name], "-af", AMBIENCE_EQ], source)
             bundled_bed = real and real.parent == ASSETS / "sounds" and not real.stem.startswith("amb-")
-            baked_fade = 1.5 if bundled_bed else 0
-            crossfade_loop(ffmpeg, source, path, baked_fade)
+            crossfade_loop(ffmpeg, source, path, 1.5 if bundled_bed else 0)
         finally:
             source.unlink(missing_ok=True)
-    return ["-stream_loop", "-1", "-ss", f"{start % wave_length(path):.6f}", "-i", str(path)]
+    below_voice = AMBIENCE_BELOW_VOICE if real else FALLBACK_AMBIENCE_BELOW_VOICE
+    gain = level_gain(integrated_level(ffmpeg, path), voice_level - below_voice)
+    return path, gain
+
+
+def loop_segment(path, start, length):
+    """Read a sample-aligned slice across loop seams with a fresh local clock."""
+    with wave.open(str(path)) as audio:
+        samples = audio.getnframes()
+        rate = audio.getframerate()
+    first = round(start * rate) % samples
+    end = first + round(length * rate)
+    return (f"aloop=loop=-1:size={samples},atrim=start_sample={first}:end_sample={end},"
+            "asetpts=N/SR/TB")
 
 
 def wave_length(path):
@@ -640,7 +825,8 @@ def wave_length(path):
 
 
 def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=None, *,
-        speech=(), beats=(), surroundings=None, fade_in=.4, fade_out=.4, track=None):
+        speech=(), beats=(), surroundings=None, fade_in=AMBIENCE_FADE, fade_out=AMBIENCE_FADE, track=None,
+        voice_level=VOICE_REFERENCE, music_end=False, piece_duration=None):
     """Render a scene's score and ambience against the episode clock."""
     name = name or mood(scene)
     offset = start if offset is None else offset
@@ -656,8 +842,11 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
                 crossfade_loop(ffmpeg, source, loop, baked_fade)
             finally:
                 source.unlink(missing_ok=True)
-        inputs = ["-stream_loop", "-1", "-ss", f"{offset % wave_length(loop):.6f}", "-i", str(loop)]
-        gain = MUSIC_GAIN * WORDLESS_LIFT
+        inputs = ["-i", str(loop)]
+        segment = loop_segment(loop, offset, length)
+        # Match the excerpt being played. Some full recordings build from a quiet opening.
+        excerpt = f"atrim=duration={piece_duration:.6f}" if piece_duration else None
+        gain = level_gain(integrated_level(ffmpeg, loop, excerpt), voice_level - MUSIC_BELOW_VOICE)
     else:
         chord, period, level, drone = MOODS[name]
         root = 146.83
@@ -667,30 +856,23 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
         if drone:
             notes += f"+0.8*sin(2*PI*{root / 2:.4f}*{clock})*(0.6+0.4*sin(2*PI*0.7*{clock}))"
         inputs = ["-f", "lavfi", "-i", tone(notes, length)]
-        gain = level * WORDLESS_LIFT
+        segment = f"atrim=duration={length:.6f}"
+        gain = level * 10 ** ((voice_level - VOICE_REFERENCE) / 20)
     envelope = f"{gain:.6f}*({ducking(speech)})*({score_dynamics(beats)})"
-    graph = [f"[0:a]aresample=48000,atrim=duration={length:.6f},volume='{envelope}':eval=frame"
+    graph = [f"[0:a]{segment},aresample=48000,volume='{envelope}':eval=frame"
              + (",afade=t=in:d=0.35" if new_piece else "")
-             + (f",afade=t=out:st={max(0, length - .4):.6f}:d=0.4" if index == count - 1 else "")
+             + (f",afade=t=out:st={max(0, length - .4):.6f}:d=0.4" if music_end or index == count - 1 else "")
              + "[music]"]
     labels = ["[music]"]
     previous, current, following = surroundings if surroundings is not None else ((), ambience(scene), ())
-    for i, loop in enumerate(dict.fromkeys((*current, *previous, *following)), 1):
-        inputs += loop_input(ffmpeg, folder, loop, start)
-        # Each half of the overlap uses the same loop clock and reaches half gain at the cut.
-        entering = ramp(0, fade_in) if index == 0 else ramp(-fade_in, 2 * fade_in)
-        leaving = ramp(length - fade_out, fade_out if index == count - 1 else 2 * fade_out)
-        if loop in current:
-            head = "1" if loop in previous else entering
-            tail = "1" if loop in following else f"(1-{leaving})"
-            weight = f"{head}*{tail}"
-        else:
-            left = f"(1-{entering})" if loop in previous else "0"
-            right = leaving if loop in following else "0"
-            weight = f"({left}+{right})"
+    for i, loop in enumerate(current, 1):
+        path, loop_gain = ambience_loop(ffmpeg, folder, loop, voice_level)
+        inputs += ["-i", str(path)]
+        head = "1" if loop in previous else ramp(0, fade_in)
+        tail = "1" if loop in following else f"(1-{ramp(length - fade_out, fade_out)})"
         label = f"[amb{i}]"
-        graph.append(f"[{i}:a]aresample=48000,atrim=duration={length:.6f},"
-                     f"volume='{AMBIENCE_GAIN}*{weight}':eval=frame{label}")
+        graph.append(f"[{i}:a]{loop_segment(path, start, length)},aresample=48000,"
+                     f"volume='{loop_gain:.8f}*{head}*{tail}':eval=frame{label}")
         labels.append(label)
     graph.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0[out]")
     path = folder / f"bed-{index}.wav"
