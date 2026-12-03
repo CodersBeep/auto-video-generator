@@ -431,5 +431,26 @@ class StyleNoteTests(unittest.TestCase):
         self.assertTrue(ai_episode.blocking_rejection(ai_episode.ReviewRejected("Text 'x y z' misstates the canonical event.")))
 
 
+
+
+class QuotedRepairTests(unittest.TestCase):
+    def test_a_canon_objection_that_quotes_a_line_repairs_that_beat(self):
+        import ai_episode, packs
+        from unittest.mock import patch
+        pack = packs.get("general").with_format("story")
+        beats = [("scene-wide", "Shiva and Parvati sit on Mount Kailash."),
+                 ("scene-wide", "A small elephant-headed boy sits still beside them."),
+                 ("scene-wide", "His brother Kartikeya leaps onto his peacock.")]
+        rejection = ai_episode.ReviewRejected(
+            "'a small elephant-headed boy sits still' invents an action for Ganesha.", issue="canon")
+        fixed = list(beats)
+        fixed[1] = ("scene-wide", "A small elephant-headed boy stands beside his seated parents.")
+        with patch.object(ai_episode, "review_explainer", side_effect=[rejection, None]), \
+                patch.object(ai_episode, "repair_beats", return_value=fixed) as repair:
+            result = ai_episode.reviewed(None, "Ganesha", beats, True, pack)
+        self.assertEqual(fixed, result)
+        self.assertEqual((2,), repair.call_args.args[3].beats)
+
+
 if __name__ == "__main__":
     unittest.main()

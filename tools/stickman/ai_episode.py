@@ -1041,6 +1041,9 @@ def reviewed(settings, topic, beats, finished, pack, repairs=1, rewrite_ok=False
                     print(f"Missing beat after two repair attempts: {rejection.reason}", flush=True)
                     raise
                 continue
+            if pack.format == "story" and not rejection.beats:
+                # An editor who quotes the faulty line instead of numbering it: repair the quoted beats.
+                rejection.beats = tuple(quoted_beats(rejection.reason, beats))
             if pack.format == "story" and rejection.hard and not rejection.beats and attempt < repairs:
                 rejection.beats = tuple(range(1, len(beats) + 1))
             if pack.format != "story" and ANIMATOR_ENGINE and rewrite_ok and attempt == 0 and len(rejection.beats) * 2 >= len(beats):
@@ -1390,7 +1393,15 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         generate_batch(index, purpose, count - first, chapter_count, written + first)
                         return
                     if named_chapters and (hard_rejection or isinstance(error, ReviewRejected)):
-                        raise (hard_rejection or error)
+                        rejection = hard_rejection or error
+                        if blocking_rejection(rejection) or not getattr(rejection, "draft", None):
+                            raise rejection
+                        print(f"Keeping chapter {index + 1}'s last draft after review (style note): "
+                              f"{reason[:200]}", flush=True)
+                        beats[:] = beats[:len(beats) - written] + list(rejection.draft)  # the chapter's reviewed draft
+                        if checkpoint is not None:
+                            checkpoint({"outline": outline, "beats": list(beats)})
+                        return
                     if is_story and (hard_rejection or isinstance(error, ReviewRejected)):
                         rejection = hard_rejection or error
                         if not getattr(rejection, "draft", None):
