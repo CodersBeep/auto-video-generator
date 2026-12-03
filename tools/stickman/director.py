@@ -1044,7 +1044,14 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
             return {}
         break
     else:
-        raise ValueError(f"World plan could not establish physical presence: {request['fix_these_problems']}")
+        # Presence planning failed three times. Keep the video: use the last plan's places and sequences without
+        # planned presence (staging falls back to who the lines name), or no plan at all (fallback sequences).
+        print(f"World plan could not establish physical presence ({request['fix_these_problems']}); "
+              "staging from the plan's places and sequences without it", flush=True)
+        require_presence = False
+        sequences = sequence_plan(result, rows, cast, places, rooms, recipes) if result is not None else {}
+        if not sequences:
+            return {}
     if isinstance(result, dict) and isinstance(result.get("sequences"), list):
         purposes = " ".join(str(item.get("purpose", "")) for item in result["sequences"] if isinstance(item, dict))
         tradition = myth_tradition(topic, cast, " ".join(row[1] for row in rows), purposes)

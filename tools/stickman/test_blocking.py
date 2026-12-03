@@ -43,6 +43,17 @@ class BlockingTests(unittest.TestCase):
         self.assertEqual(plan["s1"]["presence"]["present"], ["hero", "oracle", "guest"])
         self.assertIn("guest, oracle", model.call_args.args[2])
 
+    def test_presence_that_never_validates_falls_back_to_the_plan_without_it(self):
+        line = "Hero asks Oracle for help."
+        row = ("s1", line, 6, {}, None)
+        bad = {"sequences": [{"id": "hall", "place": "ancient-courtyard", "time": "day",
+                              "weather": "calm", "cast": ["hero"], "purpose": "request for help"}],
+               "lines": [{"id": "s1", "sequence": "hall"}]}
+        with patch.object(director, "ask", side_effect=[bad, bad, bad]):
+            plan = director.plan_world(None, "a myth", [row], CAST, "ancient", CATALOG, require_presence=True)
+        self.assertEqual("hall", plan["s1"]["sequence"]["id"])
+        self.assertIsNone(plan["s1"].get("presence"))
+
     def test_direct_uses_repaired_plan_even_when_staging_adds_a_mentioned_actor(self):
         line = "Hero asks Guest about Oracle."
         raw = make_scene(line, {"hero": "left", "guest": "right", "oracle": "center"},
