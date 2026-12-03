@@ -29,6 +29,7 @@ import os
 import editing
 import extras
 import gods
+import spectacle
 import packs
 import patterns
 import requirements
@@ -41,7 +42,7 @@ MANIFEST = remotion_render.ANIMATOR / "manifest.json"
 ERAS = ("ancient", "medieval", "modern", "future")
 SLOTS = ("far-left", "left", "center-left", "center", "center-right", "right", "far-right")
 SLOT_X = dict(zip(SLOTS, (120 / 1280, 300 / 1280, 470 / 1280, 0.5, 810 / 1280, 980 / 1280, 1160 / 1280)))
-SHOTS = ("establishing", "wide", "medium", "close", "insert")
+SHOTS = ("extreme-wide", "establishing", "wide", "medium", "close", "insert")
 SCENES_PER_REQUEST = 4
 # Director v2: world plan plus patterns. DIRECTOR_PATTERNS=0 stages every scene in full, as v1 did.
 USE_PATTERNS = os.environ.get("DIRECTOR_PATTERNS", "1") != "0"
@@ -80,6 +81,8 @@ ACTIONS = {
     "hide": {"who": "thing"},
     "show": {"who": "thing"},
     "move": {"who": "thing", "to": "place"},
+    "descend": {"who": "thing", "to": "place"},
+    "ascend": {"who": "thing", "to": "place"},
     "tilt": {"who": "thing", "angle": "number"},
     "scale": {"who": "thing", "scale": "number"},
     "shake": {"who": "thing"},
@@ -89,6 +92,7 @@ ACTIONS = {
 
 GUIDE = """Actions, each {"t": seconds from the scene start, "do": name, ...}; add "duration" to slow one down:
   walk-to / run-to {who, target}   climb {who, target: prop}   move {who, to: place or id, path: line|arc|fall|drift|bounce}
+  descend / ascend {who, to: place} glide from the current position with a divine halo
   reach / point-at / look-at / talk-to {who, target}   lower-arm {who}   emote {who, emotion}
   gestures {who}: shrug wave nod bow celebrate jump think pray recoil strike stagger embrace eat
   kneel / stand-up / cower / fall-down / sleep / wake {who}   sit {who, on: prop (optional)}
@@ -98,7 +102,7 @@ GUIDE = """Actions, each {"t": seconds from the scene start, "do": name, ...}; a
   pose {who, pose}   hide / show {who}   shake {who}   effect {kind, from: id or place, amount}
 For a handoff, object use or climb, add camera frame: [actor id, prop id] to keep both visible.
 Places: the ground slots far-left, left, center-left, center, center-right, right, far-right, or {"x": 0-1, "y": 0-1}
-for things in the air. Camera keys: {"t", "shot": establishing|wide|medium|close|insert, "on": id}."""
+for things in the air. Camera keys: {"t", "shot": extreme-wide|establishing|wide|medium|close|insert, "on": id}."""
 
 EXAMPLE = {
     "id": "s3", "setting": {"id": "ancient-courtyard", "time": "day"},
@@ -919,6 +923,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                 prop["float"] = True
         else:
             prop["kind"] = kind
+        if item.get("aura") is True:
+            prop["aura"] = True
         if isinstance(item.get("scale"), (int, float)):
             prop["scale"] = min(4, max(0.2, float(item["scale"])))
         if item.get("era") in ERAS:
@@ -1083,6 +1089,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     verbs.act_line(scene, narration, hint, catalog)  # the line's own verb, acted on its object
     verbs.pace(scene)  # every walk at a natural pace: no one hurries across the frame
     editing.cut(scene)  # and the camera cuts every two or three seconds, to what is happening
+    spectacle.stage(scene, narration, cast, catalog)
     gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
     return scene
 
@@ -1285,7 +1292,7 @@ def apply_rules(scenes):
     # No three scenes in a row open on the same shot size.
     for i in range(2, len(scenes)):
         a, b, c = (shot_of(s) for s in scenes[i - 2:i + 1])
-        if a and a == b == c and not scenes[i]["camera"][0].get("frame"):
+        if a and a != "extreme-wide" and a == b == c and not scenes[i]["camera"][0].get("frame"):
             ladder = ["medium", "close"] if scenes[i].get("_same_place") else ["wide", "medium", "close"]
             scenes[i]["camera"][0]["shot"] = ladder[(ladder.index(c) + 1) % len(ladder)] if c in ladder else "medium"
     for scene in scenes:

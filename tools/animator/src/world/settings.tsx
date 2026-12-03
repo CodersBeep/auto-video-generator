@@ -1,6 +1,6 @@
 import React from "react";
 import {type Palette, mix} from "./palette";
-import {Clouds, Dust, Layer, type SettingProps, Sky, Tree} from "./kit";
+import {Clouds, Dust, Layer, type SettingProps, Sky, SkyDisc, Tree} from "./kit";
 import {Birds, Cumulus, NearClouds, SunGlitter, WaterSparkle, GodRays, Grass, Haze, Motes, NearFrame, OutdoorVignette, Stones, SunGlow, SunPool, skyLight} from "./outdoor-light";
 import {Reflect, TiledFloor} from "./lighting";
 import {OUTDOOR} from "./outdoor";
@@ -160,10 +160,7 @@ function Sea({p, time, t, cam, children, high}: SettingProps & {high: boolean}) 
           </linearGradient>
         </defs>
         <rect x={-400} y={-300} width={2080} height={1320} fill="url(#sea-sky)" />
-        {[3, 2, 1, 0].map((j) => (
-          <circle key={j} cx={948} cy={sunY} r={57 + j * 20} fill={j === 0 ? (night ? "#e8e4d0" : p.bone) : "#ffd58c"}
-            opacity={j === 0 ? 1 : 0.137} />
-        ))}
+        <SkyDisc x={948} y={sunY} night={night} />
         <SunGlow id="sea" time={time} x={948} y={sunY} t={t} />
         <Birds time={time} t={t} count={high ? 2 : 5} y={sunY + 40} seed="sea-gull" size={1.3} />
       </Layer>

@@ -8,6 +8,7 @@ import {MONSTER_PROPS} from "./monster-props";
 import {ADVENTURE_PROPS} from "./adventure-props";
 import {FORTIFICATION_PROPS} from "./fortification";
 import {SUN_BOX} from "./raven-components";
+import {CelestialChariot} from "./celestial-chariot";
 import {SIGN_PROPS} from "./signs";
 import {BATTLE_PROPS} from "./battle-props";
 import {MYTH_FLOATS, MYTH_PROPS} from "./myth-props";
@@ -139,7 +140,7 @@ const LooseFeather: PropShape = {
 };
 
 export const PROPS: Record<string, PropShape> = {
-  jar: {...Jar, eras: ["ancient", "medieval"]}, pedestal: Pedestal, cliff: Cliff, "temple-cliff": TempleCliff, feather: LooseFeather, ...LIBRARY, ...MYTH_PROPS,
+  jar: {...Jar, eras: ["ancient", "medieval"]}, pedestal: Pedestal, "celestial-chariot": CelestialChariot, cliff: Cliff, "temple-cliff": TempleCliff, feather: LooseFeather, ...LIBRARY, ...MYTH_PROPS,
   "sun-box": SUN_BOX,
   ...FORTIFICATION_PROPS,
   ...ADVENTURE_PROPS,

@@ -7,7 +7,7 @@ import {z} from "zod";
  */
 
 export const SLOTS = ["far-left", "left", "center-left", "center", "center-right", "right", "far-right"] as const;
-export const SHOTS = ["establishing", "wide", "medium", "close", "insert"] as const;
+export const SHOTS = ["extreme-wide", "establishing", "wide", "medium", "close", "insert"] as const;
 export const EMOTIONS = ["neutral", "happy", "sad", "angry", "shock", "fear", "curious", "determined", "smug",
   "laughing"] as const;
 export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "travel", "walk", "exit", "cut"] as const;
@@ -172,7 +172,7 @@ export const Action = z.discriminatedUnion("do", [
   /** Moves an actor or prop along a path. `height` bends arcs (fraction of the frame; negative dips down). */
   z.object({
     ...base,
-    do: z.literal("move"),
+    do: z.enum(["move", "descend", "ascend"]),
     who: id,
     to: Destination,
     path: z.enum(PATHS).default("line"),

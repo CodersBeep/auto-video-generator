@@ -388,7 +388,7 @@ function Svarga({p, time, t, cam, children}: SettingProps) {
       </Layer>
       <Layer cam={cam} depth={1}>
         {/* A floor of packed cloud, warm where the gate's light lands on it. */}
-        <rect x={-400} y={588} width={2080} height={260} fill={floor} />
+        <rect x={-400} y={588} width={2080} height={390} fill={floor} />
         <path d="M-400 588 Q-200 572 0 588 T400 588 T800 588 T1200 588 T1680 588" fill="none" stroke="#ffffff" strokeWidth={10} opacity={0.8} />
         <LightPool id="sv-p1" x={640} y={640} rx={320} ry={50} colour={sun} opacity={0.75 * fl(0)} />
         <LightPool id="sv-p2" x={300} y={660} rx={200} ry={34} colour={sun} opacity={0.35} />
@@ -493,7 +493,7 @@ function Cave({p, time, t, cam, children}: SettingProps) {
         <Cracks seed="cv-back" x0={-300} x1={1600} y0={-100} y1={560} n={46} len={80} colour={mix(deep, "#000", 0.5)} opacity={0.5} width={2} />
         {/* The mouth: daylight (or night) in an irregular opening at the back. */}
         <clipPath id="cave-mouth"><path d="M480 560 Q470 330 560 260 Q660 200 760 270 Q840 340 820 560 Z" /></clipPath>
-        <g clipPath="url(#cave-mouth)"><Sky p={p} time={time} t={t} id="cave-sky" sunX={650} sunY={380} /></g>
+        <g clipPath="url(#cave-mouth)"><Sky p={p} time={time} t={t} id="cave-sky" compact sunX={650} sunY={380} /></g>
         <path d="M480 560 Q470 330 560 260 Q660 200 760 270 Q840 340 820 560" stroke={rock} strokeWidth={30} fill="none" />
         <path d="M498 560 Q488 336 566 276 Q660 220 748 280" stroke={rockLight} strokeWidth={4} fill="none" opacity={0.7} />
         <Glow id="cv-mouth" x={650} y={400} r={440} squash={0.95} colour={day.window} opacity={0.4 * str} />
