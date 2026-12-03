@@ -130,6 +130,8 @@ class FormatPlanningTests(unittest.TestCase):
         self.assertEqual(40, model.outline_requests[0]["maximum"])
         self.assertEqual(QUESTION, beats[-1][1])
         self.assertIn("clean establishing image", model.prompts[0])
+        self.assertIn("one short, memorable moral aphorism", model.prompts[-1])
+        self.assertIn("testament to", model.prompts[0])
         self.assertIn("Recent beats, for continuity:\n(none)", model.prompts[0])
         written = 0
         for prompt, batch_size in zip(model.prompts, model.batch_sizes):
@@ -178,6 +180,15 @@ class FormatPlanningTests(unittest.TestCase):
         model = FakeModel(verdicts=[no] * 12)
         beats, _ = plan(model, video_format="story")
         self.assertEqual(8, len(beats))
+
+    def test_story_voice_repair_replaces_generic_hook_before_acceptance(self):
+        opening = "Why did Kaikeyi ask for exactly fourteen years?"
+        model = FakeModel(planner_lines=["Long ago, Kaikeyi claimed two boons."],
+                          repair=lambda flagged: {1: opening})
+        beats, _ = plan(model, video_format="story")
+        self.assertEqual(opening, beats[0][1])
+        self.assertEqual([1], model.repairs[0]["rewrite"])
+        self.assertIn("Rewrite line 1", model.repairs[0]["objection"])
 
     def test_story_accepts_a_twenty_word_line(self):
         narration = ("Midas drops the golden apple at the riverbank and asks the god to take back "

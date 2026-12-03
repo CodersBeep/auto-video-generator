@@ -185,6 +185,44 @@ class StoryFaithfulnessTests(unittest.TestCase):
         self.assertIn("even in unfinished batches", prompt)
 
 
+    def test_generic_story_openers_request_line_one_rewrite(self):
+        story = GENERAL.with_format("story")
+        for opening in ("Long ago, Thor lost his hammer.", "In ancient times, Rama left Ayodhya.",
+                        "Once upon a time, Midas asked for gold."):
+            with self.subTest(opening=opening), patch("ai_episode.complete") as complete:
+                with self.assertRaisesRegex(ai_episode.ReviewRejected, "Rewrite line 1") as rejected:
+                    ai_episode.review_explainer(SETTINGS, "Myth", [("scene", opening)], False, story)
+                self.assertEqual((1,), rejected.exception.beats)
+                complete.assert_not_called()
+
+    def test_cliches_report_each_line_and_allow_literal_details(self):
+        with self.assertRaisesRegex(ai_episode.ReviewRejected, "line 2.*line 3") as rejected:
+            ai_episode.check_story_voice([
+                ("scene", "Why did Kaikeyi ask for exactly fourteen years?"),
+                ("scene", "Rama steps into an ETHEREAL forest."),
+                ("scene", "Bharata's vow is a testament to his loyalty."),
+            ])
+        self.assertEqual((2, 3), rejected.exception.beats)
+        ai_episode.check_story_voice([
+            ("scene", "Imagine a king who turns his dinner into gold."),
+            ("scene", "Odin must give up an eye to drink from Mimir's well."),
+            ("scene", "Arachne wove Athena into her cloth."),
+            ("scene", "Rama left Ayodhya long ago."),
+        ])
+
+    def test_mismatched_source_is_flagged_for_rewrite(self):
+        story = GENERAL.with_format("story")
+        beats = [("scene", "Why would Odin give up an eye for a drink?"),
+                 ("scene", "In Hesiod’s Theogony, Odin leaves an eye at Mimir’s well.")]
+        verdict = {"passed": False, "issue": "source", "beats": [2],
+                   "reason": "Attribute Odin's sacrifice at the well to the Prose Edda."}
+        with patch("ai_episode.complete", return_value=verdict) as complete:
+            with self.assertRaises(ai_episode.ReviewRejected) as rejected:
+                ai_episode.review_explainer(SETTINGS, "Odin and Mimir's well", beats, False, story)
+        self.assertEqual((2,), rejected.exception.beats)
+        self.assertTrue(rejected.exception.voice)
+        self.assertIn("Verify that the named source contains this myth", complete.call_args.args[1][0]["content"])
+
     def test_story_duplicate_event_checks_run_before_model_review(self):
         story = GENERAL.with_format("story")
         pairs = [
