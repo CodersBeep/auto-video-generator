@@ -141,8 +141,8 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         const elapsed = (slots[i].from - slots[start].from) / fps;
         const remaining = (slots[end].from + slots[end].frames - slots[i].from) / fps;
         return <Sequence key={`graphics-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
-          {title && <Headline title={title} subline={heading?.subline} colour={colour} elapsed={elapsed}
-            remaining={remaining} fadeOut={i === end ? Math.min(0.5, slots[i].frames / fps) : 0} />}
+          {title && <Headline title={title} subline={heading?.subline} elapsed={elapsed}
+            remaining={remaining} fadeOut={Math.min(0.5, (slots[end].from + slots[end].frames - slots[start].from) / fps)} />}
           {scene.counter && <Counter counter={scene.counter} colour={colour} />}
         </Sequence>;
       })}

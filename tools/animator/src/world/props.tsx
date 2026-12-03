@@ -20,6 +20,7 @@ export type PropShape = {
   carriesRiders?: boolean;
   /** The vehicle side covers the feet of standing riders. */
   coversRiders?: boolean;
+  DrawBack?: (props: {t: number}) => React.ReactElement;
   /** Maximum pour tilt for a shallow container. */
   pourAngle?: number;
   description: string;

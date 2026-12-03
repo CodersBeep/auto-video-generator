@@ -8,7 +8,7 @@ export const CelestialChariot: PropShape = {
   coversRiders: true,
   description: "Golden flying chariot (vimana or ratha) with a domed canopy, a spoked wheel and a deck for riders. Add aura for luminous rings.",
   parts: {top: {x: 52, y: -64}, deck: {x: 52, y: -64}, seat: {x: -42, y: -94}, rail: {x: 98, y: -77}},
-  Draw: ({t}) => (
+  DrawBack: () => (
     <g>
       <path d="M-83 -65 V-211 M84 -65 V-211" stroke="#a66335" strokeWidth={8} />
       <path d="M-80 -76 V-207 M87 -76 V-207" stroke="#f3c86f" strokeWidth={3} />
@@ -18,6 +18,10 @@ export const CelestialChariot: PropShape = {
       <path d="M-61 -211 Q-36 -232 5 -238 Q-17 -225 -24 -211Z" fill="#edb960" />
       <path d="M-58 -65 V-94 H-26 V-65" fill="#ac6837" />
       <path d="M-58 -94 H-26" stroke="#ffe2a0" strokeWidth={5} strokeLinecap="round" />
+    </g>
+  ),
+  Draw: ({t}) => (
+    <g>
       <path d="M-124 -58 H-82 L-58 -36 H81 Q113 -37 129 -82 Q106 -60 81 -64 H-124Z" fill="#b7773f" />
       <path d="M-124 -64 H81 Q112 -64 129 -82 Q123 -62 104 -54 H-114Z" fill="#edb960" />
       <path d="M-122 -64 H81 Q109 -64 125 -78" fill="none" stroke="#ffe2a0" strokeWidth={4} strokeLinecap="round" />

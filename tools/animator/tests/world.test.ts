@@ -15,6 +15,9 @@ import {propEra, propShape} from "../src/world/props";
 import {recolour} from "../src/world/icon";
 import {palette} from "../src/world/palette";
 import {setting} from "../src/world/settings";
+import {HeadlineGraphic} from "../src/engine/Headline";
+import {SceneFrame} from "../src/engine/Scene";
+import {savedEpisode, savedScene} from "./saved-episode";
 
 const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
   renderToStaticMarkup: (node: ReactElement) => string;
@@ -175,4 +178,48 @@ test("an extreme wide opener keeps the landscape in frame until the first cut", 
   assert.equal(zoom(0), 0.65);
   assert.ok(zoom(1.9) < 0.7);
   assert.ok(zoom(2) > 1);
+});
+
+test("saved chapter headlines use large white type and hold between their slide and fade", () => {
+  for (const title of ["HE REFUSES", "DHARMA REVEALED", "A DIVINE TRIAL"]) {
+    const scenes = savedEpisode.scenes.filter(scene => scene.sequence?.headline === title);
+    const sequence = scenes[0]?.sequence;
+    assert.ok(sequence?.subline);
+    const render = (elapsed: number, remaining: number, t: number) => renderToStaticMarkup(createElement(HeadlineGraphic,
+      {title, subline: sequence.subline, elapsed, remaining, fadeOut: 0.5, t, height: 1080}));
+    const starting = render(0, 5, 0);
+    const held = render(2, 3, 0);
+    const fading = render(2, 0.5, 0.25);
+    assert.match(starting, /opacity:0;transform:translateX\(-30px\)/);
+    assert.match(held, /opacity:1;transform:translateX\(0px\)/);
+    assert.match(held, /radial-gradient.*color:#fff/);
+    assert.match(held, /background:#ffd36a/);
+    assert.match(held, /font-size:60px;font-weight:900/);
+    assert.match(held, /font-size:26px;font-weight:800/);
+    assert.ok(held.includes(title));
+    assert.match(fading, /opacity:0\.5;/);
+    assert.match(render(2, 0.5, 0.5), /opacity:0;/);
+  }
+});
+
+test("the saved glowing chariot paints its riders between the canopy and front rail", () => {
+  const {scene, context} = savedScene("s28");
+  const markup = renderToStaticMarkup(createElement(SceneFrame, {episode: savedEpisode, scene, context,
+    frame: Math.round(savedEpisode.fps * 0.7), fps: savedEpisode.fps}));
+  const canopy = markup.indexOf('data-stage-element="prop-celestial-chariot-back"');
+  const driver = markup.indexOf('data-stage-element="actor-indra"');
+  const rider = markup.indexOf('data-stage-element="actor-yudhishthira"');
+  const rail = markup.indexOf('data-stage-element="prop-celestial-chariot"');
+  assert.ok(canopy > 0 && canopy < driver && canopy < rider && driver < rail && rider < rail);
+  assert.match(markup.slice(canopy, driver), /M-116 -210/);
+  assert.match(markup.slice(rail), /M-122 -64/);
+});
+
+test("the saved reveal stops emitting the old form's SVG once the pillar clears", () => {
+  const {scene, context} = savedScene("s26");
+  const render = (t: number) => renderToStaticMarkup(createElement(SceneFrame,
+    {episode: savedEpisode, scene, context, frame: Math.ceil(t * savedEpisode.fps), fps: savedEpisode.fps}));
+  assert.match(render(1), /data-stage-element="actor-dog"/);
+  assert.doesNotMatch(render(4.1), /data-stage-element="actor-dog"/);
+  assert.match(render(4.1), /data-stage-element="actor-dharma" opacity="1"/);
 });

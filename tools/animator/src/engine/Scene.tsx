@@ -57,11 +57,17 @@ function materialMatrix({gold, stone}: {gold: number; stone: number}) {
 }
 
 /** Draws one scene at the current frame. Frame 0 is the start of the scene. */
-export function Scene({episode, scene, offset = 0, showTitles = true, context}: {
-  episode: EpisodeSpec; scene: SceneSpec; offset?: number; showTitles?: boolean; context?: ShotContext;
-}) {
+type SceneProps = {episode: EpisodeSpec; scene: SceneSpec; offset?: number; showTitles?: boolean; context?: ShotContext};
+
+export function Scene(props: SceneProps) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
+  return <SceneFrame {...props} frame={frame} fps={fps} />;
+}
+
+export function SceneFrame({episode, scene, offset = 0, showTitles = true, context, frame, fps}: SceneProps & {
+  frame: number; fps: number;
+}) {
   const t = frame / fps + offset;
   const sequenceTime = context?.options.sequenceTime ?? 0;
   const clock = sequenceTime + t;
@@ -102,50 +108,64 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
   for (const action of scene.timeline) {
     if ((action.do === "ascend" || action.do === "descend") && t >= action.t) auraIds.add(action.who);
   }
-  // Draw back to front: by z, then props and standing actors before flyers, then lower on screen in front.
   const haloProps = [...state.props.values()].filter(prop =>
     (prop.spec.aura || auraIds.has(prop.spec.id)) && prop.opacity > 0);
   const glowingChariots = new Set(haloProps.filter(prop => prop.spec.kind === "celestial-chariot").map(prop => prop.spec.id));
   const holders = new Map(state.actors.filter((a) => a.holding).map((a) => [a.holding!, a]));
-  const things = [
-    ...[...state.props.values()].map((prop) => ({key: `prop-${prop.spec.id}`, z: prop.spec.z,
-      air: holders.get(prop.spec.id)?.mode === "fly", y: holders.has(prop.spec.id) ? holders.get(prop.spec.id)!.y + 2 : prop.base - 0.5,
-      node: (() => {
-      const shape = propShape(prop.spec.kind);
-      const material = prop.material;
-      const filter = material && material.gold + material.stone > 0 ? `prop-material-${prop.spec.id}` : undefined;
-      const open = (part: string) => state.parts.get(`${prop.spec.id}.${part}`) ?? 0;
-      const holderOpacity = context?.options.carry ? holders.get(prop.spec.id)?.opacity ?? 1 : 1;
-      return (
-        <g opacity={Math.min(prop.opacity, holderOpacity)} transform={propTransform(prop)}>
-          {filter && material && <defs>
-            <filter id={filter} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
-              <feColorMatrix type="matrix" values={materialMatrix(material)} />
-            </filter>
-          </defs>}
-          <g filter={filter ? `url(#${filter})` : undefined}>
+  const mountOf = (id: string | null | undefined) => id ? state.props.get(id) : undefined;
+  const splitMountOf = (id: string | null | undefined) => {
+    const mount = mountOf(id);
+    return mount && propShape(mount.spec.kind).DrawBack ? mount : undefined;
+  };
+
+  // Sort by depth, then air and screen height. A split vehicle keeps its riders
+  // and their equipment together between the rear canopy and the front rail.
+  const things: {key: string; z: number; air: boolean; y: number; opacity: number; node: React.ReactNode}[] = [];
+  for (const prop of state.props.values()) {
+    const shape = propShape(prop.spec.kind);
+    const holder = holders.get(prop.spec.id);
+    const mount = splitMountOf(holder?.seat);
+    const opacity = Math.min(prop.opacity, holder?.opacity ?? 1);
+    const material = prop.material;
+    const filter = material && material.gold + material.stone > 0 ? `prop-material-${prop.spec.id}` : undefined;
+    const open = (part: string) => state.parts.get(`${prop.spec.id}.${part}`) ?? 0;
+    const transform = propTransform(prop);
+    const DrawBack = shape.DrawBack;
+    if (DrawBack) {
+      things.push({key: `prop-${prop.spec.id}-back`, z: prop.spec.z, air: false, y: prop.base - 2, opacity,
+        node: <g transform={transform} filter={filter ? `url(#${filter})` : undefined}><DrawBack t={clock} /></g>});
+    }
+    things.push({key: `prop-${prop.spec.id}`, z: mount?.spec.z ?? prop.spec.z, air: holder?.mode === "fly",
+      y: mount ? mount.base - 0.75 : holder ? holder.y + 2 : prop.base - 0.5, opacity,
+      node: <g transform={transform}>
+        {filter && material && <defs>
+          <filter id={filter} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+            <feColorMatrix type="matrix" values={materialMatrix(material)} />
+          </filter>
+        </defs>}
+        <g filter={filter ? `url(#${filter})` : undefined}>
           {prop.spec.kind === "icon"
             ? <Icon svg={episode.icons[prop.spec.icon!]} p={p} size={80} t={clock} />
-            : <shape.Draw p={p} era={propEra(prop.spec.kind, prop.spec.era, place.eras) ?? "modern"} open={open} t={clock} grip={state.grips.get(prop.spec.id)} text={prop.spec.text} />}
-          </g>
+            : <shape.Draw p={p} era={propEra(prop.spec.kind, prop.spec.era, place.eras) ?? "modern"}
+                open={open} t={clock} grip={state.grips.get(prop.spec.id)} text={prop.spec.text} />}
         </g>
-      );
-    })()})),
-    ...state.actors.map((actor) => ({key: `actor-${actor.id}`, z: zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
-      y: (() => {
-        const seat = actor.seat ? state.props.get(actor.seat) : undefined;
-        if (seat && propShape(seat.spec.kind).coversRiders) return seat.base - 1;
-        return Math.max(actor.y, seat?.base ?? -Infinity) + 1;
-      })(), node: (
-      <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
-        <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}} state={{...actor, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} />
+      </g>,
+    });
+  }
+  for (const actor of state.actors) {
+    const seat = mountOf(actor.seat);
+    const mount = splitMountOf(actor.seat);
+    const y = seat && propShape(seat.spec.kind).coversRiders ? seat.base - 1 : Math.max(actor.y, seat?.base ?? -Infinity) + 1;
+    things.push({key: `actor-${actor.id}`, z: mount?.spec.z ?? zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
+      y, opacity: actor.opacity,
+      node: <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
+        <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}}
+          state={{...actor, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} />
         {!!actor.shimmer && <BodyShimmer actor={{...actor, opacity: 1}} t={clock} />}
-      </g>
-    )})),
-  ].sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
-  const hidden = new Set([...state.actors.filter((a) => a.opacity <= 0).map((a) => `actor-${a.id}`),
-    ...[...state.props.values()].filter((prop) => prop.opacity <= 0).map((prop) => `prop-${prop.spec.id}`)]);
-  const opacity = new Map(state.actors.map((a) => [`actor-${a.id}`, a.opacity]));
+      </g>,
+    });
+  }
+  things.sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
 
   const foreground = <>
     {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
@@ -165,8 +185,8 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
       .map((actor) => <ActorHalo key={actor.id} actor={actor} t={clock} colour={forceColour(actor.id)} />)}
     {state.effects.filter((e) => e.personal)
       .map((effect, i) => <Effect key={`personal-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
-    {things.filter((thing) => !hidden.has(thing.key))
-      .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
+    {things.filter(thing => thing.opacity > 0)
+      .map(thing => <g key={thing.key} data-stage-element={thing.key} opacity={thing.opacity}>{thing.node}</g>)}
     {state.actors.filter(actor => (actor.revealLight?.glow ?? 0) > 0)
       .map(actor => <RevealLight key={actor.id} actor={actor} colour={forceColour(actor.id)} />)}
     {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind) && !climax(e))
@@ -223,7 +243,7 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
         </g>
         </>}
       </svg>
-      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} />}
+      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} frame={frame} />}
       {!!titles && titles.length > 0 && <CharacterTitles titles={titles} duration={scene.duration} t={t} />}
       {flash && <AbsoluteFill style={{backgroundColor: flash.colour, opacity: flash.opacity}} />}
     </AbsoluteFill>
