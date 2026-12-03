@@ -788,3 +788,26 @@ test("only a speaker opens a hand during a line, and authored strikes keep contr
   assert.equal(striker.gesture, undefined);
   assert.ok(striker.mouth > 0);
 });
+
+test("a seated speaker carries into the next shot and stands before walking", () => {
+  const props = [{id: "rest-seat-a-bench", kind: "norse-bench", at: "left"}];
+  const actors = [{id: "a", at: "left", pose: "sit", on: props[0].id}, {id: "b", at: "right"}];
+  const first = scene({setting: {id: "norse-hall"}, actors, props, timeline: [
+    {t: 0.2, do: "talk-to", who: "a", target: "b", duration: 3},
+  ]});
+  const speaking = evaluate(first, 630, 1).actors[0];
+  assert.equal(speaking.seat, props[0].id);
+  assert.ok(speaking.talking > 0);
+  assert.deepEqual(speaking.pose.legF, POSES.sit.legF);
+  const carry = carryAtEnd(first, 630);
+  const next = scene({setting: first.setting, actors, props, planned_blocking: true, timeline: [
+    {t: 0, do: "stand-up", who: "a", duration: 0.6},
+    {t: 0.6, do: "move", who: "a", to: {x: 0.4}, duration: 1},
+  ]});
+  const sample = (t: number) => evaluate(next, 630, t, {carry}).actors[0];
+  assert.equal(sample(0).y, carry.actors[0].y);
+  assert.equal(sample(0.3).x, sample(0).x);
+  assert.deepEqual(sample(0.6).pose.legF, POSES.idle.legF);
+  assert.equal(sample(0.6).seat, null);
+  assert.ok(sample(1.3).x > sample(0.6).x);
+});

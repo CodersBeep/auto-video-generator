@@ -3,15 +3,16 @@
 import copy
 import re
 
+import posture
 import story
 import verbs
 
 
 SIDES = {"left", "right"}
 TRAVEL = {"move", "walk-to", "run-to", "climb", "fly", "ascend", "descend", "push"}
-MOTION = re.compile(r"\b(?:walk|run|ran|go|goes|went|approach|leave|leav|left|follow|climb|flee|fled|arriv|"
+MOTION = re.compile(r"\b(?:walk|run|ran|approach|leave|leav|left|follow|climb|arriv|"
                     r"return|enter|exit|carr|rid|rode|driv|drove|fl(?:y|ies|ew)|cross|swap|circl|"
-                    r"chase|march|travel|step|rush|retreat|advance|depart|push|ascend|descend)\w*\b", re.I)
+                    r"chase|march|travel|step|rush|retreat|advance|depart|push|ascend|descend)\w*\b|\b(?:go|goes|going|went|flees?|fleeing|fled)\b", re.I)
 CROSS = re.compile(r"\b(?:(?:runs?|ran|walks?|walked|flies|flew|rides?|rode|goes|went|rush\w*)\s+past|swap(?:s|ped|ping)?\s+(?:places|sides)|circl\w+\s+(?:around\s+)?"
                    r"(?:him|her|them|each other|the\s+\w+)|overtak\w+)\b", re.I)
 QUOTE = re.compile(r'"[^"]*"|“[^”]*”|(?<!\w)\x27.*?\x27(?!\w)|‘.*?’')
@@ -130,9 +131,10 @@ def clean_events(item, present, cast, line):
     if moves and not travel_words(line):
         raise ValueError(f"presence.moves lists {', '.join(moves)} but the line has no physical travel; omit moves")
     order = list(dict.fromkeys([*present, *enters, *forms.values()]))
+    rests = posture.validate(item.get("postures", {}), order, "presence.postures")
     dialogue = [*dialogue, *(list(pair) for pair in sorted(addressed) if list(pair) not in dialogue)]
     return {"present": order, "enters": enters, "leaves": leaves, "falls": falls, "transforms": forms,
-            "moves": list(dict.fromkeys([*moves, *sorted(movers)])), "dialogue": dialogue, "facing": facing}, [
+            "moves": list(dict.fromkeys([*moves, *sorted(movers)])), "dialogue": dialogue, "facing": facing, **({"postures": rests} if rests else {})}, [
                 cid for cid in order if cid not in leaves and cid not in forms]
 
 
@@ -216,7 +218,7 @@ def stage_line(scene, plan, cast, positions):
                            and cue.get("form") in {"falcon", "bird", "eagle", "swan"}} & {
         cue["who"] for cue in scene["timeline"] if cue["do"] == "fly"
     }
-    floor = {cid: a for cid, a in actors.items() if not a.get("on") and a.get("pose") != "fly"
+    floor = {cid: a for cid, a in actors.items() if (not a.get("on") or posture.is_seat(a["on"])) and a.get("pose") != "fly"
              and cid not in plan["transforms"].values() and cid not in transforming_flyers and not a.get("hidden")}
     initial = {cid: verbs._x(actor["at"]) for cid, actor in floor.items()}
     established = sorted(floor.keys() & positions.keys(), key=positions.get)
@@ -354,6 +356,8 @@ def preflight(scenes, rows, cast, repair):
     positions = {}
     problems = []
     for original in scenes:
+        if any(original.get(key) for key in ("graphic", "card", "replay")):
+            continue
         row = rows.get(original["id"])
         plan = row[3].get("presence") if row else original.get("presence")
         if plan is None:

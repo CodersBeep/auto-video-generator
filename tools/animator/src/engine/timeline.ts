@@ -415,12 +415,14 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           ? propPoint(prop, top) : {x: prop.x, y: topOf(prop)};
         x = seat.x;
         y = seat.y - joints(body, POSES.sit).hip.y * scale;
+      } else if (!shape.carriesRiders && shape.parts.seat && ["lie", "sit-ground", "kneel"].includes(a.pose)) {
+        ({x, y} = propPoint(prop, "seat"));
       }
     }
     return {
       id: a.id, x, y, mode, flight, body, pose, costume: a.costume, form: a.form, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
-      eyesClosed: 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding && (!carriedHeld.has(a.holding) || seatChanged) ? a.holding : null, bothHands: twoHands, seat: a.on ?? null,
+      eyesClosed: a.pose === "lie" && mount?.spec.kind.endsWith("-bed") ? 1 : 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding && (!carriedHeld.has(a.holding) || seatChanged) ? a.holding : null, bothHands: twoHands, seat: a.on ?? null,
       wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: before?.opacity ?? (a.hidden || absentActors.has(a.id) ? 0 : 1), turn: 0,
     };
   });
@@ -489,7 +491,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const effects: EffectState[] = withEffects ? [...(carry?.effects ?? [])].filter(effect => effect.start + effect.duration + 6 >= t) : [];
   // Use the carried positions for lanes so a short or interrupted walk cannot move the next line's boundary.
   const blockingOrder = scene.planned_blocking && !scene.allow_crossing
-    ? actors.filter(actor => !actor.seat && actor.mode === "stand" && actor.pose.lie < 0.5 && actor.opacity > 0)
+    ? actors.filter(actor => (!actor.seat || actor.seat.startsWith("rest-seat-")) && actor.mode === "stand" && actor.opacity > 0)
       .map(actor => ({id: actor.id, x: actor.x})).sort((a, b) => a.x - b.x)
     : [];
   const keepLane = (id: string, x: number, stride?: number, duration?: number, time?: number) => {
@@ -713,6 +715,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     }
 
     const actor = actorById(action.who);
+    if (actor.seat?.startsWith("rest-seat-") && ["walk-to", "run-to", "climb", "move"].includes(action.do)) continue;
     if ((carriedActors.get(actor.id)?.pose.lie ?? 0) >= 0.5 && actor.pose.lie >= 0.5
         && ["walk-to", "run-to", "climb", "move"].includes(action.do)) continue;
     if (raw < 1 && POSE_ACTIONS.has(action.do)) {
@@ -900,7 +903,24 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           actor.mode = "stand";
           const amount = ["kneel", "bow", "point", "embrace"].includes(action.pose)
             ? poseEntry(t - action.t, dur) : p;
-          toPose(POSES[action.pose === "stand" ? "idle" : action.pose], amount);
+          const pose = POSES[action.pose === "stand" ? "idle" : action.pose];
+          toPose(pose, amount);
+          if (action.on) {
+            const support = props.get(action.on)!;
+            const anchor = propShape(support.spec.kind).parts.seat ? propPoint(support, "seat")
+              : {x: support.x, y: topOf(support)};
+            const hip = action.pose === "sit" ? joints(actor.body, pose).hip.y * actor.scale : 0;
+            actor.x += (anchor.x - actor.x) * p;
+            actor.y += (anchor.y - hip - actor.y) * p;
+            if (action.pose === "lie" && support.spec.kind.endsWith("-bed")) {
+              actor.eyesClosed += (1 - actor.eyesClosed) * p;
+            }
+            if (raw >= 1) actor.seat = action.on;
+          } else if (action.dismount) {
+            const floor = placePoint(scene.actors.find(a => a.id === actor.id)!.at, ground).y;
+            actor.y += (floor - actor.y) * p;
+            if (raw >= 1) actor.seat = null;
+          }
         }
         break;
       case "tilt":
@@ -1186,10 +1206,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           actor.eyesClosed *= 1 - p;
           break;
         }
-        if (raw >= 1 && actor.seat && props.get(actor.seat) && propShape(props.get(actor.seat)!.spec.kind).parts.top === undefined) {
-          // Getting up from a chair puts the feet back on the floor.
-          actor.y = ground;
-          actor.seat = null;
+        if (actor.seat && props.get(actor.seat) && propShape(props.get(actor.seat)!.spec.kind).parts.top === undefined) {
+          const support = props.get(actor.seat)!;
+          const floor = support.spec.id.startsWith("rest-seat-") ? support.base
+            : placePoint(scene.actors.find(a => a.id === actor.id)!.at, ground).y;
+          actor.y += (floor - actor.y) * p;
+          if (raw >= 1) actor.seat = null;
         }
         actor.eyesClosed *= 1 - p;
         break;

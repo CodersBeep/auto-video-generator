@@ -416,3 +416,26 @@ test("manifest advertises the nine additional rooms in all four traditions", () 
     assert.equal(manifest().rooms[room].outdoor, false);
   }
 });
+
+test("resting furniture draws a visible support aligned with the actor", () => {
+  const kinds = ["indian-throne", "indian-cushion", "indian-bed", "greek-stool", "greek-kline",
+    "norse-throne", "norse-bench", "plain-stool", "rest-rock", "rest-log"];
+  for (const kind of kinds) {
+    const pose = kind.endsWith("bed") ? "lie" : kind.endsWith("cushion") ? "sit-ground" : "sit";
+    const result = check(episode({
+      setting: {id: "palace"},
+      actors: [{id: "ann", at: "center", pose, on: "support"}],
+      props: [{id: "support", kind, at: "center"}],
+    }));
+    assert.deepEqual(result.problems, [], kind);
+    const ep = result.episode!;
+    const shot = ep.scenes[0];
+    const ground = sceneGround(shot);
+    const state = evaluate(shot, ground, 0, {cast: ep.cast});
+    const support = state.props.get("support")!;
+    assert.equal(state.actors[0].x, propPoint(support, "seat").x, kind);
+    const markup = renderToStaticMarkup(createElement(propShape(kind).Draw,
+      {p: palette(ep.palette), era: "ancient", t: 0, open: () => 0}));
+    assert.match(markup, /<(rect|path|ellipse)\b/, kind);
+  }
+});

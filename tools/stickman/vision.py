@@ -55,7 +55,9 @@ Then answer each check with true or false:
 - "place_fits": the setting matches the location this beat takes place in. A named destination does not move the
   current action there until the story reaches it.
 - "nothing_odd": nothing is oversized by mistake, misplaced, floating without reason, or covering much of the
-  frame (a giant or a god drawn large on purpose is not odd)
+  frame (a giant or a god drawn large on purpose is not odd). Check whether resting posture fits the activity and
+  carries across shots, including seated diners, rulers on thrones, cross-legged sages, and sleepers lying down.
+  Look for seats supporting the body and actors rising before they walk.
 - "people_clear": every person who matters is recognisable and not hidden behind something. The frames may use
   different shot sizes on purpose: a close-up of a face or head and shoulders is good filmmaking, so it passes when
   the whole head is in the frame. Fail only when a head is cut off, someone is half out of the frame by accident,

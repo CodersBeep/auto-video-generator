@@ -36,6 +36,7 @@ import gods
 import spectacle
 import packs
 import patterns
+import posture
 import requirements
 import signs
 import story
@@ -728,6 +729,11 @@ def _sequence_plan(result, rows, cast, places, rooms, recipes, require_presence,
             for who in present:
                 if not isinstance(who, str) or who not in cast:
                     errors.append(f"{label}: cast contains unknown ID {who!r}; allowed: {', '.join(sorted(cast)) or 'none'}")
+        try:
+            rests = posture.validate(item.get("postures", {}), present if isinstance(present, list) else [],
+                                     "sequence.postures")
+        except ValueError as error:
+            errors.append(f"{label}: {error}")
         anchor = item.get("return_to")
         if anchor is not None:
             if not isinstance(anchor, str) or anchor not in anchors:
@@ -779,6 +785,7 @@ def _sequence_plan(result, rows, cast, places, rooms, recipes, require_presence,
                 anchor = sid
         definitions[sid] = {**place_hint, "sequence": {"id": sid, "purpose": purpose.strip()[:160],
                                                      "cast": list(dict.fromkeys(present)),
+                                                     **({"postures": rests} if rests else {}),
                                                      **({"anchor": anchor} if anchor else {})}}
 
         headline, subline = (item.get(key) for key in ("headline", "subline"))
@@ -817,6 +824,7 @@ def _sequence_plan(result, rows, cast, places, rooms, recipes, require_presence,
     has_presence = require_presence or any(item.get("presence") is not None for item in events.values())
     seen, plan, previous = set(), {}, None
     present = None
+    rests = {}
     headlines_left = len(definitions) // 2
     for sid, narration, _, _, graphic in rows:
         if graphic:
@@ -856,11 +864,19 @@ def _sequence_plan(result, rows, cast, places, rooms, recipes, require_presence,
         if has_presence:
             if opening:
                 present = definitions[group]["sequence"]["cast"]
+                rests = definitions[group]["sequence"].get("postures", {})
             if not isinstance(item, dict):
                 present = None
             elif present is not None:
                 try:
-                    plan[sid]["presence"], present = blocking.clean_events(item, present, cast, narration)
+                    state, present = blocking.clean_events(item, present, cast, narration)
+                    changes = state.get("postures", {})
+                    rests = {**rests, **changes}
+                    if rests:
+                        state["postures"] = {cid: rests[cid] for cid in state["present"] if cid in rests}
+                        state["posture_changes"] = changes
+                    rests = {cid: rests[cid] for cid in present if cid in rests}
+                    plan[sid]["presence"] = state
                 except ValueError as error:
                     errors.append(f"line {sid}, sequence {group!r}: {error}")
                     present = None
@@ -1182,7 +1198,7 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
         + f"Cast: {json.dumps(list(cast))}\nSettings: {json.dumps(places)}\nRooms: {json.dumps(rooms)}\nRecipe options: {json.dumps(recipes)}")
     if story_format:
         system += (
-            "\nEach line also needs a presence object. Use enters and leaves as maps from cast ID to "
+            posture.PROMPT + "\nEach line also needs a presence object. Use enters and leaves as maps from cast ID to "
             "left, right or auto (nearest clear edge). Choose direction from where they come from or go. "
             "Use falls as a list of IDs, transforms as an old-to-new cast ID map, moves as a list of "
             "actors who physically travel, dialogue as ordered [speaker, listener] pairs, and facing as pairs of "
@@ -1432,6 +1448,7 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         + ("- Use the hint's presence.present as the cast on this line. Mentioned people outside that list stay off screen. "
            "Keep the established screen sides. Only use locomotion for a planned move, entrance or departure. "
            "Use presence.dialogue for the speaker and listener, and use talk-to for a small gesture in place. "
+           "Use the planned resting posture and let seated speakers gesture in place. "
            "A departure or entrance uses its planned edge.\n"
            if story_format else "- Stage the subject of the line.\n") +
         "- Place each cue near the action it illustrates.\n"
@@ -2419,7 +2436,8 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
         if missing or hint["recovered"] or face_reaction:
             stage_gathering(scene, cast, hint.get("lead"))
         if previous and scene.get("transition_in") == "continue":
-            fallen_before = {a["id"] for a in previous["actors"] if a.get("pose") == "lie"}
+            fallen_before = {a["id"] for a in previous["actors"] if a.get("pose") == "lie"
+                             and a["id"] not in previous.get("resting_postures", {})}
             fallen_before.update(cue["who"] for cue in previous["timeline"] if cue["do"] == "fall-down")
             for cid in fallen_before.intersection(named) - down:
                 if not any(cue["do"] == "stand-up" and cue.get("who") == cid for cue in scene["timeline"]):
@@ -2516,6 +2534,33 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
             rides.clear()
         previous = scene
     problems.extend(blocking.preflight(scenes, rows, cast, repair))
+    tradition = myth_tradition("", cast, " ".join(s.get("narration", "") for s in scenes),
+                               " ".join(s.get("setting", {}).get("id", "") for s in scenes))
+    prior, category, last_setting = {}, None, None
+    for original in scenes:
+        if any(original.get(key) for key in ("graphic", "card", "replay")):
+            prior, category, last_setting = {}, None, None
+            continue
+        scene = original if repair else copy.deepcopy(original)
+        sid = scene["id"]
+        hint = rows.get(sid, (None, None, None, {}))[3]
+        if not hint.get("presence") and scene.get("presence") is not None:
+            hint = {**hint, "presence": scene["presence"]}
+        setting = scene["setting"]
+        continued = scene.get("transition_in") == "continue"
+        same_place = last_setting == setting["id"]
+        previous_category = category if continued or same_place and category in {"feast", "sage"} else None
+        category = posture.context(scene, previous_category)
+        _, movers, _, _ = blocking.action_subjects(scene["narration"], cast)
+        hint = {**hint, "posture_movers": movers}
+        prior, issue = posture.stage(
+            scene, cast, hint, prior if continued else {}, category,
+            indoor_setting(setting["id"], setting), tradition, repair=repair,
+            same_context=category == previous_category, travel=blocking.travel_words(scene["narration"]),
+        )
+        if issue:
+            problems.append((sid, f"scene {sid}: {issue}"))
+        last_setting = setting["id"]
     return problems
 
 

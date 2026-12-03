@@ -200,7 +200,7 @@ export const Action = z.discriminatedUnion("do", [
   z.object({...base, do: z.literal("grapple"), who: id, target: id}),
   z.object({...base, do: z.literal("open"), who: target}),
   z.object({...base, do: z.literal("close"), who: target}),
-  z.object({...base, do: z.literal("pose"), who: id, pose: z.enum(POSES)}),
+  z.object({...base, do: z.literal("pose"), who: id, pose: z.enum(POSES), on: id.optional(), dismount: z.boolean().optional()}),
   /** Fades an actor or prop out or in (default 0.3 s); a hidden thing can still move. */
   z.object({...base, do: z.literal("hide"), who: id}),
   z.object({...base, do: z.literal("show"), who: id}),
