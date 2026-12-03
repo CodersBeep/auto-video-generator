@@ -215,12 +215,14 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
     result = ask(settings, system, user, 2500)
     era = result.get("era") if isinstance(result, dict) and result.get("era") in ERAS else "modern"
     cast = {}
+    tradition = myth_tradition(topic, {}, " ".join([title or "", *lines])).lower()
     for key, look in (result.get("cast") or {}).items() if isinstance(result, dict) else []:
-        name = re.sub(r"[^a-z0-9-]", "", str(key).lower().replace(" ", "-"))
+        name = re.sub(r"[^a-z0-9-]", "", gods.name_key(str(key)))
         if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 24:
             if name == "ram" and any(re.search(r"\b(?:a|the|his|her) ram\b", line) for line in lines):
                 look = {**look, "rig": "ram"}
-            beast = gods.creature(name, look, rig["rigs"])
+            identity = gods.cast_identity(name, look, tradition)
+            beast = gods.creature(identity or name, look, rig["rigs"])
             cast[name] = beast if beast and "creature" in beast else clean_look(beast or look, rig)
             if isinstance(look.get("groups"), list):
                 cast[name]["groups"] = list(dict.fromkeys(group for value in look["groups"]
@@ -230,7 +232,7 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
             for field, limit in (("name", 48), ("role", 60)):
                 if isinstance(look.get(field), str) and look[field].strip():
                     cast[name][field] = " ".join(look[field].split())[:limit]
-    complete_cast(cast, lines, catalog)
+    complete_cast(cast, lines, catalog, tradition)
     # Wings change how a character moves (winged characters fly), so they need a reason in the script itself.
     # When a winged thing carries them (Perseus's sandals, Pegasus), flight alone is no reason to grow wings.
     full = " ".join([topic or "", title or "", *lines])
@@ -246,7 +248,7 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         if not flying and look.get("attachments") == ["wings"]:
             look.pop("attachments", None)
         myth_safety(name, look)
-        cast[name] = gods.apply(name, look, rig)
+        cast[name] = gods.apply(name, look, rig, tradition)
     gods.plot_items(cast, [topic or "", title or "", *lines])
     if not cast:
         cast = {"sam": clean_look({"rig": "man", "outfit": "casual", "colour": "jade"}, rig),
@@ -254,13 +256,27 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
     return era, cast
 
 
-def complete_cast(cast, lines, catalog):
-    """Recover principal figures named in the script when the cast response omits them."""
+def complete_cast(cast, lines, catalog, tradition=None):
+    """Recover named principals omitted by the cast response."""
     text = " ".join(lines)
-    for name in gods.ENSEMBLE_FIGURES:
-        if verbs._named(text, name) >= 0 and not any(name in cid.split("-") for cid in cast):
-            cast[name] = gods.apply(name, clean_look({"rig": "man", "skin": "tan"}, catalog["rig_options"]),
-                                    catalog["rig_options"])
+    rigs = catalog["rig_options"]["rigs"]
+    known = {gods.cast_identity(cid, look, tradition) or cid for cid, look in cast.items()}
+    for name in (*gods.ICONOGRAPHY, *gods.ENSEMBLE_FIGURES):
+        if name in known or name in cast or len(cast) >= 24:
+            continue
+        entry = gods.ICONOGRAPHY.get(name, {})
+        aliases = entry.get("aliases", []) if entry.get("tradition") == tradition else []
+        # Ram is also the animal and Rig is an ordinary English word.
+        words = [name.replace("-", " "), *(alias for alias in aliases if alias not in {"ram", "rig", "hari", "mars"})]
+        if not any(re.search(rf"\b{re.escape(word)}\b", text, re.I) for word in words):
+            continue
+        if not entry and any(name in cid.split("-") for cid in cast):
+            continue
+        if beast := gods.creature(name, rigs=rigs):
+            cast[name] = beast
+        else:
+            cast[name] = gods.apply(name, {"rig": "man", "skin": "tan"}, catalog["rig_options"], tradition)
+        known.add(name)
 
 
 
@@ -370,12 +386,12 @@ TRADITION_PLACES = {
                "stepwell", "mount-meru", "snowy-mountain-path", "chariot-battlefield"},
 }
 TRADITION_NAMES = {
-    "Norse": r"norse|viking\w*|eddas?|thor|loki|odin|freyja|freya|heimdall|thrym|mj[oö]lnir|"
+    "Norse": r"norse|viking\w*|eddas?|thor|loki|odin|allfather|woden|freyja|freya|heimdall|thrym|mj[oö]lnir|"
              r"asgard|valhalla|bifr[oö]st|j[oö]tunheim|midgard|yggdrasil|fenrir|tyr|baldr",
     "Greek": r"greek|hellenic|zeus|hera|athena|apollo|hermes|hades|olympus|odysseus|"
              r"persephone|perseus|demeter|heracles|prometheus|artemis|poseidon|orpheus|medusa",
     "Indian": r"indian|hindu|vedic|ramayana|mahabharata|rama|ravana|sita|hanuman|ganesha|krishna|"
-              r"shiva|vishnu|indra|yama|arjuna|nachiketa|yudhishthira|svarga|lanka|durga|parvati",
+              r"shiva|mahadev\w*|vishnu|narayan\w*|indra|yama|arjuna|nachiketa|yudhishthira|svarga|lanka|durga|parvati",
 }
 REALMS = [
     ("asgard", r"asgard|valhalla|bifr[oö]st"),
@@ -526,7 +542,7 @@ def clean_override(value, rig):
         text = str(value.get(field, "")).lower()
         if re.fullmatch(r"[a-z]+|#[0-9a-f]{6}", text):
             out[field] = text
-    for field in ("beard", "glasses", "eye_patch"):
+    for field in ("beard", "glasses", "eye_patch", "disguised"):
         if isinstance(value.get(field), bool):
             out[field] = value[field]
     if value.get("material") in MATERIALS:
@@ -2513,7 +2529,8 @@ def apply_rules(scenes, rows=None, cast=None):
     anchors, locations = {}, {}
     original_group = route_group = None
     rows = rows or {}
-    places = manifest()["settings"]
+    catalog = manifest()
+    places = catalog["settings"]
     tradition = myth_tradition("", cast or {}, " ".join(scene.get("narration", "") for scene in scenes),
                                " ".join(scene.get("setting", {}).get("id", "") for scene in scenes))
     hours = ("dawn", "day", "dusk", "night")
@@ -2637,8 +2654,9 @@ def apply_rules(scenes, rows=None, cast=None):
     falls = {sid: hint["falling"] for sid, _, _, hint, _ in scene_ensemble_rows(scenes, cast or {})}
     counters.stage(scenes, falls)
     if cast is not None:
-        story.plot_continuity(scenes, cast, manifest()["props"])
+        story.plot_continuity(scenes, cast, catalog["props"])
         staging_preflight(scenes, cast, rows=rows, repair=True)
+        gods.stage_iconography(scenes, cast, catalog["props"], places)
     return scenes
 
 

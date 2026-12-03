@@ -98,23 +98,6 @@ export function Tail({from, size, colour, t}: {from: {x: number; y: number}; siz
   return <path d={d} stroke={colour} strokeWidth={k * 0.075} fill="none" strokeLinecap="round" />;
 }
 
-/** A second pair of arms raised from the shoulders, palms open (Vishnu, Durga, Lakshmi, Brahma). */
-export function ExtraArms({shoulder, width, skin, shade, t}: {shoulder: {x: number; y: number}; width: number; skin: string;
-  shade: string; t: number}) {
-  const sway = Math.sin(t * 1.5) * 3;
-  const arm = (dx: number, colour: string, k: number) => {
-    const s = {x: shoulder.x + dx * 0.3, y: shoulder.y + 8};
-    const e = {x: s.x + dx * 1.3, y: s.y - 30 + sway * k};
-    const h = {x: e.x + dx * 0.5, y: e.y - 40 + sway * k};
-    return <g>
-      <path d={`M${s.x} ${s.y} L${e.x} ${e.y} L${h.x} ${h.y}`} stroke={colour} strokeWidth={width} fill="none"
-        strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={h.x} cy={h.y} r={width * 0.62} fill={colour} />
-    </g>;
-  };
-  return <g>{arm(-22, shade, -1)}{arm(26, skin, 1)}</g>;
-}
-
 /** A serpent draped round the neck, its hooded head raised behind one shoulder (Shiva's Vasuki). */
 export function Serpent({shoulder, p, t}: {shoulder: {x: number; y: number}; p: Palette; t: number}) {
   const green = cloth(p, "green"), dark = mix(green, p.shadow, 0.35);
@@ -155,6 +138,14 @@ export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t
       <circle cx={-rx * 0.08} cy={-ry * 2.1} r={rx * 0.07} fill={jewel} />
     </g>;
   }
+  if (kind === "diadem" || kind === "crescent") {
+    return <g data-detail={kind} transform={`scale(${rx / 24} ${ry / 27})`}>
+      <path d="M-24 -16 Q-3 -25 17 -16" fill="none" stroke={goldShade} strokeWidth={6} />
+      <path d="M-24 -18 Q-3 -27 17 -18" fill="none" stroke={gold} strokeWidth={3} />
+      {kind === "diadem" ? <path d="M-14 -20 -5 -35 6 -23Z" fill={gold} {...outline(gold)} />
+        : <path d="M-12 -39 A11 11 0 1 0 6 -30 A9 9 0 0 1 -12 -39Z" fill={p.bone} />}
+    </g>;
+  }
   if (kind === "jata") {
     // Shiva's matted locks piled high, a crescent moon tucked in, and the river Ganga springing from the top.
     const locks = p.night, moon = p.bone, river = cloth(p, "blue");
@@ -165,8 +156,10 @@ export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t
         stroke={mix(locks, "#ffffff", 0.15)} strokeWidth={2} fill="none" />)}
       <path fill={moon} d={`M${rx * 0.28} ${-ry * 1.55} A${rx * 0.3} ${rx * 0.3} 0 1 1 ${rx * 0.28} ${-ry * 1.05}
         A${rx * 0.22} ${rx * 0.22} 0 1 0 ${rx * 0.28} ${-ry * 1.55} Z`} />
-      <path d={`M${-rx * 0.1} ${-ry * 2.0} q${rx * 0.25} ${-ry * (0.3 + 0.05 * Math.sin(t * 3))} ${rx * 0.55} ${-ry * 0.15}`}
-        stroke={river} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.85} />
+      <path data-detail="ganga" d={`M${-rx * 0.12} ${-ry * 1.96} q${-rx * 0.22} ${-ry * 0.37} ${-rx * 0.43} ${-ry * 0.14}
+        C${-rx * 1.15} ${-ry * 1.91} ${-rx * 0.62} ${-ry * 1.53} ${-rx * 0.98} ${-ry * 1.25}
+        Q${-rx * 1.25 + 2 * Math.sin(t * 3)} ${-ry * 1.08} ${-rx * 1.20} ${-ry * 0.84}`}
+        stroke={mix(river, p.bone, 0.42)} strokeWidth={4} fill="none" strokeLinecap="round" />
     </g>;
   }
   if (kind === "veil") {

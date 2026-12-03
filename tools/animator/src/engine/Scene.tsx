@@ -6,7 +6,7 @@ import {PatternContext, PatternDefs} from "../style/patterns";
 import {Effect, LIGHT_EFFECTS} from "../world/effects";
 import {ActorHalo, BodyShimmer, ClimaxEffect, DivineHalo, HorizonMist, RevealLight} from "../world/cinematic";
 import {INDOOR} from "../world/indoor";
-import {cloth, palette} from "../world/palette";
+import {cloth, mix, palette} from "../world/palette";
 import {propEra, propShape} from "../world/props";
 import {Icon} from "../world/icon";
 import {Infographic} from "../graphics/Infographic";
@@ -104,6 +104,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     const accent = cloth(p, look.accent);
     return [
       {role: look.role, part: "body" as const, baseColor: top},
+      {role: look.role, part: "body" as const, baseColor: mix(top, p.shadow, 0.3)},
       {part: "skirt" as const, baseColor: top},
       {part: "skirt" as const, baseColor: accent},
       {part: "band" as const, baseColor: accent},
@@ -128,7 +129,8 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
   const haloProps = [...state.props.values()].filter(prop =>
     (prop.spec.aura || auraIds.has(prop.spec.id)) && prop.opacity > 0);
   const glowingChariots = new Set(haloProps.filter(prop => prop.spec.kind === "celestial-chariot").map(prop => prop.spec.id));
-  const holders = new Map(state.actors.filter((a) => a.holding).map((a) => [a.holding!, a]));
+  const holders = new Map(state.extraHolders);
+  for (const actor of state.actors) if (actor.holding) holders.set(actor.holding, actor);
   const mountOf = (id: string | null | undefined) => id ? state.props.get(id) : undefined;
   const splitMountOf = (id: string | null | undefined) => {
     const mount = mountOf(id);
@@ -173,11 +175,17 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     const seat = mountOf(actor.seat);
     const mount = splitMountOf(actor.seat);
     const y = seat && propShape(seat.spec.kind).coversRiders ? seat.base - 1 : Math.max(actor.y, seat?.base ?? -Infinity) + 1;
+    const override = scene.looks[actor.id];
+    const look = {...episode.cast[actor.id], ...override};
+    if (override?.disguised) {
+      Object.assign(look, {attachments: [], insignia: [], extra_arms: 0, heads: 1, aura: false,
+        costume: [], eye_patch: false});
+    }
     things.push({key: `actor-${actor.id}`, z: mount?.spec.z ?? zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
       y, opacity: actor.opacity,
       node: <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
-        <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}}
-          state={{...actor, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} weather={scene.setting.weather} />
+        <Person look={look}
+          state={{...actor, eyePatch: override?.disguised ? false : actor.eyePatch, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} weather={scene.setting.weather} />
         {!!actor.shimmer && <BodyShimmer actor={{...actor, opacity: 1}} t={clock} />}
       </g>,
     });
@@ -197,7 +205,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     })}
     {state.effects.filter(effect => effect.radial)
       .map((effect, i) => <ClimaxEffect key={i} effect={onClock(effect)} t={clock} />)}
-    {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
+    {state.actors.filter((actor) => !scene.looks[actor.id]?.disguised && (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
       && (episode.cast[actor.id].aura || !glowingChariots.has(actor.seat ?? "")))
       .map((actor) => <ActorHalo key={actor.id} actor={actor} t={clock} colour={forceColour(actor.id)} />)}
     {state.effects.filter((e) => e.personal)
