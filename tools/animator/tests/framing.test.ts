@@ -344,3 +344,23 @@ test("Nakula's fall holds the procession master even with a saved insert on the 
   assert.ok(cameraAt(shot, state, t, context).zoom <= 1.12);
   assert.equal(clipsFrame(shot, state, sequence.cast, t, context), false);
 });
+
+test("a departure follows the boy within a held sequence", () => {
+  const episode = Episode.parse({cast: {nachiketa: {rig: "child"}, vajashravasa: {rig: "elder"}}, scenes: [{
+    id: "s4", setting: {id: "ashram"}, duration: 6,
+    narration: "Angered, the father answers, 'I give you to Death,' and Nachiketa goes to Yama's abode.",
+    sequence: {id: "sacrifice", purpose: "The boy departs", cast: ["vajashravasa", "nachiketa"]},
+    actors: [{id: "vajashravasa", at: "left"}, {id: "nachiketa", at: "center"}],
+    timeline: [{t: 2, do: "move", who: "nachiketa", to: "far-right", duration: 3}],
+    camera: [{t: 0, shot: "medium", on: "nachiketa", follow: true}],
+  }]});
+  const [scene] = episode.scenes;
+  const [context] = episodeShots(episode, () => GROUND);
+  assert.ok(context.master);
+  const camera = (time: number) => cameraAt(scene, evaluate(scene, GROUND, time, context.options), time, context);
+  assert.ok(camera(5).cx > camera(2).cx);
+  for (const time of [2, 3, 4, 5]) {
+    const state = evaluate(scene, GROUND, time, context.options);
+    assert.equal(clipsFrame(scene, state, ["nachiketa"], time, context), false);
+  }
+});

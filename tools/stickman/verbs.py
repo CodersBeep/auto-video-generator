@@ -64,7 +64,7 @@ VERBS = [
                         r"past|over|up|down))|"
                         r"\b(rows?|rowed|sails?|sailed|drives?|drove|rides?|rode|marches|marched|travels?|traveled|"
                         r"travelled|journeys?|journeyed|crosses|crossed|heads?\s+(?:for|to|toward|towards|out|into)|"
-                        r"sets?\s+out|wanders?|wandered|trudges?|trudged|limps?|limped|hastens?|hastened|descends?|"
+                        r"(?:goes|went)\s+(?=to|towards?|into|out|away|home)|sets?\s+out|wanders?|wandered|trudges?|trudged|limps?|limped|hastens?|hastened|descends?|"
                         r"descended|enters?|entered|returns?|returned|arrives?|arrived|crawls?|crawled|swims?|swam|wades?|"
                         r"waded|slips?\s+(?:into|through|past|out)|stumbles?|stumbled)\b", re.I)),
     # What the line has someone do with their body or voice: the verbs the writer uses most, after the ones above.
@@ -270,7 +270,63 @@ def mentions(narration, cast):
         if re.search(rf"\b{re.escape(cid.replace('-', ' '))}['’]s\s+(?:[\w-]+\s+){{0,3}}"
                      + VEHICLE_WORDS.pattern, narration, re.I):
             positions.setdefault(cid, re.search(rf"\b{re.escape(cid.replace('-', ' '))}\b", narration, re.I).start())
-    return sorted(positions, key=positions.get)
+    absent = offstage(narration, cast)
+    return sorted((cid for cid in positions if cid not in absent), key=positions.get)
+
+
+PLACE_NOUN = r"(?:house|home|abode|palace|temple|hall|court|kingdom|realm|gate|door|shrine|castle|cave|domain)"
+ABSENCE = r"(?:is|was|are|were|remains?|stays?)\s+(?:still\s+)?(?:away|absent|elsewhere|gone)"
+DEPARTURE = re.compile(r"\b(?:departs?|departed|leaves?|left|sets? out|set out|walks? away|walked away|"
+                       r"(?:goes|went|heads?|headed)\s+(?:to|towards?|for|away|out|home))\b", re.I)
+
+
+def offstage(narration, cast):
+    """Recognize explicit absence, destination owners and names only mentioned in quoted speech."""
+    spoken = re.sub(r'"[^"]*"|“[^”]*”|(?<!\w)\x27.*?\x27(?!\w)|‘.*?’(?!\w)', " ", narration)
+    absent = set()
+    for cid, look in cast.items():
+        names = [re.escape(cid.replace("-", " "))]
+        names.extend(re.escape(word) for word in cid.split("-") if len(word) > 3 and word not in GENERIC)
+        name = "(?:" + "|".join(names) + ")"
+        if not re.search(rf"\b{name}\b", narration, re.I):
+            continue
+        indirect = (rf"\b{name}['’]s\s+(?:own\s+)?{PLACE_NOUN}\b|"
+                    rf"\b{name}\s+{ABSENCE}\b")
+        if gods.is_divine(cid, look):
+            indirect += (rf"|\b(?:says?|said|declares?|declared|vows?|vowed|promises?|promised)\b[^.!?]*?"
+                         rf"\b(?:give|send|offer|sacrifice)\b[^.!?]*?\bto\s+(?:the\s+)?{name}\b")
+        physical = re.sub(indirect, " ", spoken, flags=re.I)
+        if physical != narration and not re.search(rf"\b{name}\b", physical, re.I):
+            absent.add(cid)
+    return absent
+
+
+def hook_subject(narration, cast):
+    match = re.match(r"\s*(?:imagine|picture(?: this)?|what if|suppose)[:,]?\s+(?:a|an|the)\s+"
+                     r"(?:young\s+|old\s+)?(boy|girl|child|king|queen|woman|man|god|goddess)\b", narration, re.I)
+    if not match:
+        return None
+    kind = match[1].lower()
+    rig_kinds = {"boy": {"child"}, "girl": {"child"}, "child": {"child"}, "woman": {"woman"},
+                 "man": {"man", "elder", "large", "slim"}}
+    matches = []
+    for cid, look in cast.items():
+        if look.get("extra") or look.get("creature"):
+            continue
+        role = look.get("role", "")
+        rig = look.get("rig")
+        if kind in rig_kinds:
+            fits = rig in rig_kinds[kind]
+        elif kind in {"god", "goddess"}:
+            fits = gods.is_divine(cid, look) and (rig == "woman") == (kind == "goddess")
+        else:
+            fits = bool(re.search(rf"\b{kind}\b", f"{cid} {role}", re.I))
+        if fits and not (kind in {"boy", "girl"} and re.search(
+                r"\b" + ("girl|daughter" if kind == "boy" else "boy|son") + r"\b", role, re.I)):
+            matches.append(cid)
+    return next((cid for cid in matches if re.search(r"\b(?:protagonist|main character|heroine|hero)\b",
+                                                    cast[cid].get("role", ""), re.I)),
+                matches[0] if len(matches) == 1 else None)
 
 
 def cast_line(scene, narration, cast, companions=(), down=(), *, limit=MAX_ACTORS):
@@ -280,6 +336,7 @@ def cast_line(scene, narration, cast, companions=(), down=(), *, limit=MAX_ACTOR
         return []
     actors = scene.setdefault("actors", [])
     present = {a["id"] for a in actors}
+    down = set(down) | offstage(narration, cast)
     named = [cid for cid in dict.fromkeys([*mentions(narration, cast), *companions])
              if cid in cast and cid not in present and cid not in down and "creature" not in cast[cid]]
     added = []
@@ -439,7 +496,14 @@ def act_line(scene, narration, hint, catalog):
     if not isinstance(scene, dict) or scene.get("graphic") or not scene.get("actors"):
         return None
     reaction = _reactions(scene, narration, hint)
-    for found in find_verbs(narration)[:MAX_TRIES]:
+    found_verbs = find_verbs(narration)
+    departure = next((found for found in found_verbs if found[0] == "move"
+                      and DEPARTURE.match(narration, found[2]) and _subject(scene, narration, found[2])), None)
+    if departure:
+        result = _act(scene, narration, hint, catalog, departure)
+        if result:
+            return result
+    for found in found_verbs[:MAX_TRIES]:
         shown = {a.get("do") for a in scene.get("timeline", [])} & DONE[found[0]]
         result = _act(scene, narration, hint, catalog, found)
         if result or shown:

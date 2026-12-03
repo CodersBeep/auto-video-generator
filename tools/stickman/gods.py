@@ -108,7 +108,7 @@ FIGURES = [
     (r"(?:^|-)indra(?:$|-)", {"force_accent": "#ffd36a", "rig": "man", "headwear": "mukut", "outfit": "armour", "colour": "gold",
                 "accent": "white", "skin": "light", "hair": "bun", "hair_colour": "night", "beard": False,
                 "aura": True, "head": "human", "attachments": [], "glasses": False}, "lightning"),
-    (r"^(?:lord-|god-)?(?:dharma(?:raja)?|yama-as-dharma|dharma-yama)$",
+    (r"^(?:lord-|god-)?dharma(?:raja)?$",
         {"rig": "elder", "outfit": "robe", "colour": "#f2e4c7", "accent": "#b5a080", "headwear": "none",
          "hair": "short", "hair_colour": "#98745b", "beard": False, "skin": "tan", "aura": True,
          "head": "human", "attachments": [], "glasses": False}, None),
@@ -116,8 +116,10 @@ FIGURES = [
                        "beard": True}, "money-bag"),
     (r"arjun", {"rig": "man", "headwear": "mukut", "outfit": "armour", "colour": "white", "accent": "gold",
                 "hair": "long"}, "bow"),
-    (r"yama\b|^yama|yamaraj", {"rig": "large", "skin": "dark", "headwear": "crown", "outfit": "robe", "colour": "night",
-                   "accent": "red", "beard": True}, "mace"),
+    (r"(?:^|-)yama(?:raj)?(?:$|-)", {"rig": "large", "skin": "dark", "headwear": "crown",
+         "outfit": "robe", "colour": "#741f36", "accent": "gold", "hair": "long", "hair_colour": "night",
+         "beard": True, "head": "human", "attachments": [], "aura": True, "glasses": False,
+         "force_accent": "#a68aff"}, "mace"),
     # Greek
     (r"zeus", {"rig": "elder", "beard": True, "hair_colour": "grey", "headwear": "laurel", "outfit": "robe",
                "colour": "white", "accent": "gold"}, "lightning"),
@@ -126,7 +128,7 @@ FIGURES = [
     (r"poseidon", {"force_accent": "#73cfff", "rig": "large", "beard": True, "hair_colour": "night", "headwear": "crown", "outfit": "robe",
                    "colour": "teal", "accent": "gold", "hair": "long"}, "trident"),
     (r"hades", {"force_accent": "#ac82fa", "rig": "man", "beard": True, "headwear": "crown", "outfit": "robe", "colour": "night", "accent": "purple",
-                "skin": "light"}, "spear"),
+                "skin": "light", "aura": True}, "bident"),
     (r"athena|athene", {"rig": "woman", "headwear": "helmet", "outfit": "armour", "colour": "white", "accent": "bronze",
                         "hair": "long"}, "spear"),
     (r"apollo", {"force_accent": "#ffd36a", "rig": "slim", "headwear": "laurel", "outfit": "tunic", "colour": "gold", "accent": "white",
@@ -154,6 +156,9 @@ FIGURES = [
                 "beard": True}, None),
     (r"minotaur|asterion", {"rig": "large", "head": "bull", "outfit": "tunic", "colour": "brown", "accent": "red"}, None),
     # Norse
+    (r"(?:^|-)hel(?:$|-)", {"rig": "woman", "skin": "light", "headwear": "crown", "outfit": "robe",
+         "colour": "night", "accent": "steel", "hair": "long", "hair_colour": "night",
+         "head": "human", "attachments": ["split-face"], "aura": True}, None),
     (r"thor\b|^thor", {"force_accent": "#86c7ff", "rig": "large", "headwear": "winged-helmet", "outfit": "armour", "colour": "red",
                        "accent": "steel", "hair": "long", "hair_colour": "ginger", "beard": True}, "hammer"),
     (r"odin|woden|allfather", {"rig": "elder", "headwear": "hat", "outfit": "coat", "colour": "grey", "accent": "night",
@@ -187,11 +192,13 @@ def figure(name):
 
 def apply(name, look, rig_options=None):
     """The cast entry with the figure's defining look and signature item; others are returned unchanged."""
-    identity = " ".join(str(look.get(field, "")) for field in ("name", "role"))
-    as_dharma = re.search(r"\byama\b", name, re.I) and re.search(r"\bdharma\b", identity, re.I)
-    found = figure("dharma" if as_dharma else name)
+    found = figure(name)
     canonical, item = found or ({}, None)
     out = {**look, **canonical}
+    if not found and is_divine(name, look):
+        out.update(aura=True, headwear="crown")
+        if out.get("rig") == "elder":
+            out.update(rig="man", beard=False)
     if force := force_accent(name, out):
         out["force_accent"] = force
     if not found:
@@ -279,6 +286,18 @@ def distinct_looks(cast):
               and look.get("rig", "man") in {"man", "elder", "slim", "large", "woman", "child", "cyclops"}]
     people.sort(key=lambda entry: (not (entry[1].get("aura") or entry[1].get("item") == "staff"),
                                    not bool(figure(entry[0])), entry[0]))
+    used_colours = {signature(look)[-1] for cid, look in people if figure(cid) or not is_divine(cid, look)}
+    index = 0
+    for cid, look in people:
+        if figure(cid) or not is_divine(cid, look):
+            continue
+        while True:
+            colour = f"#{(0x61429b + index * 0x5b394d) % 0x1000000:06x}"
+            index += 1
+            if colour not in used_colours:
+                break
+        look["colour"] = colour
+        used_colours.add(colour)
     reserved = {signature(look) for _, look in people}
     seen = set()
     for _, look in people:
@@ -316,6 +335,11 @@ DIVINE = re.compile(r"ganesh|ganapati|vinayak|shiva|mahadev|rudra|nataraj|parvat
                     r"hayagriva|hanuman|indra|yama|dharma|surya|agni|vayu|varuna|ganga|zeus|^hera$|poseidon|hades|"
                     r"athena|apollo|artemis|hermes|aphrodite|demeter|dionysus|odin|thor\b|^thor|freyja|freya|frigg|"
                     r"baldr|balder|heimdall|^tyr|freyr|god|goddess|^devi?\b|deity|angel", re.I)
+
+def is_divine(name, look):
+    return bool(DIVINE.search(name) or {"gods", "goddesses", "deities"}.intersection(look.get("groups", ()))
+                or re.search(r"\b(?:god(?:dess)?|deity)\b", look.get("role", ""), re.I))
+
 
 def force_accent(name, look):
     """Fixed palette for a force, independent of wardrobe or scene overrides."""
@@ -356,7 +380,7 @@ def halo(scene, narration, cast):
     for actor in scene.get("actors", []):
         look = cast.get(actor.get("id"), {})
         canonical = figure(actor["id"])
-        if look.get("aura") or (canonical and (canonical[0].get("aura") or canonical[1] == "staff")):
+        if look.get("aura") or (canonical and (canonical[0].get("aura") or canonical[1] in {"staff", "mace", "bident"})):
             looks.pop(actor["id"], None)
         if look.get("aura") and look.get("rig") == "elder":
             actor["emotion"] = "neutral"
@@ -385,6 +409,16 @@ def halo(scene, narration, cast):
                     props[pid] = {"id": pid, "kind": "staff", "at": actor["at"]}
                     scene["props"].append(props[pid])
                 actor["holding"] = pid
+        item = look.get("item")
+        if (item in {"mace", "bident"} and look.get("aura") and not empty_hands
+                and not actor.get("holding") and not actor.get("hidden") and len(props) < 12
+                and not any(cue.get("who") == actor["id"] and cue["do"] in {"pick-up", "carry", "give", "embrace"}
+                            for cue in scene["timeline"])):
+            pid = f"{actor['id']}-{item}"
+            if pid not in props:
+                props[pid] = {"id": pid, "kind": item, "at": actor["at"]}
+                scene["props"].append(props[pid])
+            actor["holding"] = pid
         if look.get("aura") or (divine_moment and DIVINE.search(actor["id"]) and not look.get("giant")
                                and not actor.get("hidden")):
             actor["aura"] = True

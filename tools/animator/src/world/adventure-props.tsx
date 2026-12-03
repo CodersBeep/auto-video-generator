@@ -45,6 +45,7 @@ const lockedDoor: PropShape = {
     const timber = mix(p.clay, p.shadow, 0.5);
     const arch = "M-72 0 V-146 Q0 -240 72 -146 V0 Z";
     return <g>
+      <path d={`M-148 0 V-218 H148 V0 Z ${arch}`} fill={p.stone} fillRule="evenodd" />
       <path d={arch} stroke={p.stone} strokeWidth={19} fill={p.night} />
       <g transform={`translate(${-67 * swing} 0) scale(${1 - 0.87 * swing} 1)`}>
         <path d={arch} fill={timber} stroke={p.shadow} strokeWidth={4} />

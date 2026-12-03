@@ -637,6 +637,11 @@ def anchor_hook(plan, rows, cast):
     opening = plan[sid]
     if not (TEASER.search(line) or narrator_sequence(opening.get("sequence", {}))):
         return plan
+    if subject := verbs.hook_subject(line, cast):
+        opening.update(hook=line, party=[subject], picture=line, **{"continue": False})
+        opening["sequence"] = {**opening.get("sequence", {}), "id": "opening-hook",
+                               "purpose": line[:160], "cast": [subject]}
+        return plan
     if opening.get("hook") == line and opening.get("party"):
         return plan
     vehicle = spectacle.VEHICLE.search(line)
@@ -1168,13 +1173,38 @@ def literal_icon(icon, narration):
     return bool(noun and re.search(rf"\b{noun}(?:s|es)?\b", narration, re.I))
 
 
+DOOR_PROPS = {"door", "locked-door", "gate", "portcullis"}
+
+
+def scenery_props(scene, catalog):
+    setting = scene["setting"]
+    place_id = setting["id"]
+    description = catalog["settings"].get(place_id, {}).get("description", "")
+    built_in = (place_id in GATED_PLACES or setting.get("room") == "gate"
+                or re.search(r"\b(?:gates?|gateways?|doors?|doorways?)\b", description, re.I))
+    removed = set()
+    for prop in scene["props"]:
+        pid = prop["id"]
+        icon = prop.get("icon", "").lower()
+        if prop["kind"] == "icon" and re.fullmatch(rf"{verbs.PLACE_NOUN}s?", icon):
+            removed.add(pid)
+        elif prop["kind"] in DOOR_PROPS:
+            used = any(cue["do"] in {"open", "close"} and cue.get("who", "").split(".")[0] == pid
+                       for cue in scene["timeline"])
+            if built_in or not (used or re.search(r"\b(?:unlock|lock|open|close|key|barred)\w*\b",
+                                                  scene["narration"], re.I)):
+                removed.add(pid)
+    return removed
+
+
 def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     """A scene the animator can draw, built from whatever the model returned."""
     raw = raw if isinstance(raw, dict) else {}
     settings = catalog["settings"]
     sequence = hint.get("sequence")
+    hook_subject = verbs.hook_subject(narration, cast) if hint.get("story") or hint.get("hook") else None
     if hint.get("hook"):
-        people = sequence["cast"]
+        people = [hook_subject] if hook_subject else sequence["cast"]
         raw = {
             "actors": [{"id": cid, "at": slot} for cid, slot in zip(
                 people, ("center", "left", "right", "center-left", "far-left", "far-right", "center-right"))],
@@ -1214,12 +1244,16 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     has_gate = (place_id in GATED_PLACES or room == "gate"
                 or re.search(r"\bgates?\b", settings[place_id].get("description", ""), re.I))
     gate_opening = has_gate and GATE_OPENING.search(narration)
+    absent = verbs.offstage(narration, cast)
+    offstage_items = {ident(item.get("holding")) for item in raw.get("actors") or []
+                      if isinstance(item, dict) and ident(item.get("id")) in absent}
     props, kinds = [], catalog["props"]
     # A monster cast as a creature is its prop, wherever the model put it: Surasa rises from the sea as a serpent.
     beasts = [dict(item, kind=cast[ident(item.get("id"))]["creature"]) for item in raw.get("actors") or []
               if isinstance(item, dict) and "creature" in cast.get(ident(item.get("id")), {})]
     for item in list(raw.get("props") or []) + beasts:
-        if not isinstance(item, dict) or not ident(item.get("id")) or len(props) >= 12 \
+        if not isinstance(item, dict) or not ident(item.get("id")) or ident(item["id"]) in offstage_items \
+                or len(props) >= 12 \
                 or any(p["id"] == ident(item["id"]) for p in props):
             continue
         prop = {"id": ident(item["id"]), "at": place(item.get("at")) or "center"}
@@ -1258,11 +1292,13 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if prop.get("on") not in prop_ids or prop.get("on") == prop["id"]:
             prop.pop("on", None)
 
-    down = set(hint.get("down", ())) | set(hint.get("departed", ()))
+    down = set(hint.get("down", ())) | set(hint.get("departed", ())) | absent
     solo = hint.get("solo")
     if solo is not None:
         down.update(cast.keys() - set(solo))
     companions = [*hint.get("party", ()), *hint.get("recovered", ())]
+    if hook_subject:
+        companions.insert(0, hook_subject)
     wanted = set(verbs.mentions(narration, cast)) | set(companions)
     wanted = {cid for cid in wanted if cid not in down and "creature" not in cast.get(cid, {})}
     raw_actors = raw.get("actors") or []
@@ -1429,6 +1465,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     retired = hint.get("retired_forms", ())
     story.remove_forms(scene, retired, cast)
     if hint.get("required"):
+        story.remove_objects(scene, scenery_props(scene, catalog))
         if hint.get("story"):
             signs.add(scene, raw.get("sign") or hint.get("sign"), narration, catalog, story=True)
         if sequence:
@@ -1452,6 +1489,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     story.remove_objects(scene, story.creature_extras(scene, cast))
     if solo is not None:
         story.remove_objects(scene, {a["id"] for a in scene["actors"] if a["id"] not in solo})
+    story.remove_objects(scene, scenery_props(scene, catalog))
     signs.add(scene, raw.get("sign") or hint.get("sign"), narration, catalog, story=hint.get("story", False))
     if len(scene["actors"]) >= 5:
         start = len(scene["props"])
@@ -1772,7 +1810,8 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
         revealed = {a["target"] for a in scene["timeline"] if a["do"] == "reveal"}
         present = {cid for cid, actor in before.items() if not actor.get("hidden")} | revealed
         down = set(hint.get("down", ()))
-        absent = set(hint.get("departed", ()))
+        indirect = verbs.offstage(line, cast)
+        absent = set(hint.get("departed", ())) | indirect
         solo = hint.get("solo")
         if solo is not None:
             absent.update(cast.keys() - set(solo))
@@ -1791,7 +1830,10 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
                 scene["timeline"] = [cue for cue in scene["timeline"] if cue.get("who") != cid]
             else:
                 absent.add(cid)
-        story.remove_objects(scene, story.form_objects(scene, absent, cast))
+        offstage = before.keys() & indirect
+        problems.extend((sid, f"scene {sid}: offstage character {cid} is present") for cid in sorted(offstage))
+        held = {before[cid].get("holding") for cid in offstage} - {None}
+        story.remove_objects(scene, story.form_objects(scene, absent, cast) | held)
         if previous and solo is None and previous["setting"]["id"] == scene["setting"]["id"]:
             # A rule about the species can still be spoken in front of an established companion.
             categories = {kind for plural, (_, kind) in extras.ANIMALS.items()
@@ -1808,6 +1850,8 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
         problems.extend((sid, f"scene {sid}: duplicate cast creature {cid}") for cid in sorted(duplicates))
         story.remove_objects(scene, duplicates)
         named = [cid for cid in required_names(line, cast, down | absent) if cid not in retired]
+        if group and group.startswith("opening-hook") and (subject := verbs.hook_subject(line, cast)):
+            named.insert(0, subject)
         companions = [cid for cid in [*hint["party"], *hint["recovered"]]
                       if cid not in retired and cid not in absent]
         named = list(dict.fromkeys([*named, *companions]))
@@ -2036,6 +2080,11 @@ def apply_rules(scenes, rows=None, cast=None):
                         for item in scene[key]:
                             if item["id"] in places:
                                 item["at"] = copy.deepcopy(places[item["id"]])
+            if cast is not None:
+                offstage = verbs.offstage(scene["narration"], cast)
+                held = {actor["holding"] for actor in scene["actors"]
+                        if actor["id"] in offstage and actor.get("holding")}
+                story.remove_objects(scene, offstage | held)
             cutaway_used = editing.sequence_shot(scene, allow_cutaway=not cutaway_used and sequence["id"] not in processions) or cutaway_used
         actors = {a["id"]: a for a in scene["actors"]}
         props = {p["id"]: p for p in scene["props"]}
@@ -2086,6 +2135,7 @@ def apply_rules(scenes, rows=None, cast=None):
             subject = next((a["id"] for a in actors.values() if not a.get("hidden")), None) or next(iter(props), None)
             if subject:
                 scene["camera"].append({"t": round(scene["duration"] * 0.6, 2), "shot": "medium", "on": subject})
+        editing.departure_shot(scene)
         previous = scene
     if cast is not None:
         staging_preflight(scenes, cast, rows=rows, repair=True)
@@ -2381,6 +2431,10 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     if saved.get("cast"):
         era, cast = saved["era"], copy.deepcopy(saved["cast"])
         complete_cast(cast, lines, catalog)
+        for cid, look in cast.items():
+            if not look.get("creature"):
+                cast[cid] = gods.apply(cid, look, catalog["rig_options"])
+        gods.plot_items(cast, [topic or "", title or "", *lines])
     else:
         presenters = [name.lower() for name in (pack.cast_names if pack else ())]
         era, cast = cast_for(settings, topic, title, lines, presenters, catalog)

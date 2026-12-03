@@ -20,6 +20,75 @@ def scene(raw, sid="s1", narration="Pandora opened the jar.", duration=5.0, hint
     return director.normalise(raw, sid, narration, duration, hint or {}, CAST, era, CATALOG)
 
 
+class MythStoryStagingTests(unittest.TestCase):
+    def setUp(self):
+        self.cast = {
+            "nachiketa": {"rig": "child", "role": "Young seeker who questions death"},
+            "vajashravasa": {"rig": "elder", "role": "Father of Nachiketa"},
+            "yama": gods.apply("yama", {"rig": "elder", "role": "Lord of death and dharma", "colour": "white"}),
+        }
+
+    def stage(self, sid, line, setting, group, raw=None):
+        hint = {"story": True, "setting": setting, "sequence": {"id": group, "purpose": line, "cast": list(self.cast)}}
+        return director.normalise(raw or {}, sid, line, 6, hint, self.cast, "ancient", CATALOG)
+
+    def test_unnamed_hook_keeps_the_boy_and_the_house_setting(self):
+        line = "Imagine a boy who walks into Death's own house and refuses to leave."
+        shot = self.stage("s1", line, "underworld", "opening-hook", {
+            "props": [{"id": "subject", "kind": "icon", "icon": "temple", "float": True}],
+        })
+        self.assertEqual("underworld", shot["setting"]["id"])
+        self.assertEqual(["nachiketa"], [a["id"] for a in shot["actors"]])
+        self.assertEqual([], shot["props"])
+        self.assertTrue(any(a.get("who") == "nachiketa" and a["do"] == "move" for a in shot["timeline"]))
+
+    def test_departure_frames_the_boy_and_keeps_the_destination_owner_offstage(self):
+        line = "Angered, the father answers, 'I give you to Death,' and Nachiketa goes to Yama's abode."
+        shot = self.stage("s4", line, "ashram", "sacrifice", {
+            "actors": [{"id": "vajashravasa"}, {"id": "nachiketa"}, {"id": "yama"}],
+            "camera": [{"t": 0, "shot": "close", "on": "vajashravasa"}],
+        })
+        director.apply_rules([shot], cast=self.cast)
+        self.assertEqual({"vajashravasa", "nachiketa"}, {a["id"] for a in shot["actors"]})
+        self.assertEqual([{"t": 0, "shot": "medium", "on": "nachiketa", "follow": True}], shot["camera"])
+        self.assertTrue(any(a.get("who") == "nachiketa" and a["do"] == "move" for a in shot["timeline"]))
+
+    def test_waiting_and_boons_use_narrated_counts_across_sequences(self):
+        lines = [
+            "Yama is away, so Nachiketa waits at the door three days without food.",
+            "Yama returns and honors the boy's patience with three boons.",
+            "For the first boon, Nachiketa asks that his father's anger be calmed and that he be welcomed home.",
+            "For the second boon, Nachiketa asks to learn the fire sacrifice that leads to heaven, and Yama teaches it.",
+            "For the third boon, Nachiketa asks whether a person survives after death. Yama hesitates.",
+        ]
+        shots = [self.stage(f"s{i + 5}", line, "underworld", "waiting" if i < 3 else "refusal", {
+            "actors": [{"id": "nachiketa"}, {"id": "yama"}],
+            "props": [{"id": "door", "kind": "locked-door"}],
+        }) for i, line in enumerate(lines)]
+        director.apply_rules(shots, cast=self.cast)
+        self.assertEqual(["nachiketa"], [a["id"] for a in shots[0]["actors"]])
+        self.assertIn("yama", {a["id"] for a in shots[1]["actors"]})
+        self.assertTrue(all(p["kind"] != "locked-door" for shot in shots for p in shot["props"]))
+        self.assertIn("mace", {p["kind"] for p in shots[1]["props"]})
+        self.assertEqual([{"count": 3, "label": "DAYS"}, None] + [
+            {"count": count, "total": 3, "label": "BOON", "label_first": True} for count in (1, 2, 3)
+        ], [shot.get("counter") for shot in shots])
+
+    def test_underworld_and_unlisted_divine_looks(self):
+        yama = self.cast["yama"]
+        self.assertEqual(("dark", "crown", "robe", "mace"),
+                         (yama["skin"], yama["headwear"], yama["outfit"], yama["item"]))
+        self.assertEqual("bident", gods.apply("hades", {})["item"])
+        self.assertIn("split-face", gods.apply("hel", {})["attachments"])
+        cast = {"traveler": {"rig": "man", "colour": "#61429b"},
+                "dawn": gods.apply("dawn", {"rig": "elder", "groups": ["gods"]}),
+                "dusk": gods.apply("dusk", {"rig": "elder", "role": "God of the evening"})}
+        gods.distinct_looks(cast)
+        self.assertEqual(3, len({look["colour"] for look in cast.values()}))
+        for cid in ("dawn", "dusk"):
+            self.assertEqual(("man", "crown", True), tuple(cast[cid][key] for key in ("rig", "headwear", "aura")))
+
+
 class NormaliseTests(unittest.TestCase):
     def test_messy_model_output_becomes_a_drawable_scene(self):
         out = scene({
@@ -804,7 +873,7 @@ class SequenceTests(unittest.TestCase):
             None, {"count": 1, "total": 5, "label": "FALLEN"}, {"count": 1, "total": 5, "label": "FALLEN"},
             {"count": 2, "total": 5, "label": "FALLEN"}, {"count": 5, "total": 5, "label": "FALLEN"},
             None, {"count": 4, "total": 9, "label": "ORBS"}, {"count": 7, "total": 9, "label": "ORBS"},
-            {"count": 7, "total": 7, "label": "DAYS"},
+            {"count": 7, "label": "DAYS"},
         ])
         self.assertNotIn("counter", scene({}, narration="Seven days passed."))
 

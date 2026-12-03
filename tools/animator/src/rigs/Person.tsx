@@ -422,6 +422,8 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
       <ellipse cx={0} cy={0} rx={rx} ry={ry} fill={skin} />
       <path fill={skin} d={`M${rx * 0.95} ${-ry * 0.18} Q${rx * 1.02} 0 ${rx * 1.26} ${ry * 0.15}
         Q${rx * 1.29} ${ry * 0.20} ${rx * 0.92} ${ry * 0.36} Z`} />
+      {look.attachments.includes("split-face") && <path fill={p.skin.dark}
+        d={`M0 ${-ry} A${rx} ${ry} 0 0 0 0 ${ry} Z`} />}
       <ellipse cx={-rx * 0.35} cy={ry * 0.12} rx={rx * 0.15} ry={ry * 0.17} fill={mix(skin, p.shadow, 0.18)} />
       {look.beard && <path fill={hair} d={`M${rx * 0.96} ${ry * 0.3} C${rx * 0.9} ${ry * 1.35} ${-rx * 0.2} ${ry * 1.15} ${-rx * 0.3} ${ry * 0.3}
         L${-rx * 0.05} ${ry * 0.25} C${rx * 0.2} ${ry * 0.6} ${rx * 0.6} ${ry * 0.6} ${rx * 0.96} ${ry * 0.3} Z`} />}

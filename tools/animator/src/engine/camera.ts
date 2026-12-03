@@ -551,7 +551,7 @@ function interpolateCamera(from: Camera, to: Camera, progress: number): Camera {
 
 /** Camera at time t, retaining the current shot's subjects until the next key takes over. */
 export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context?: ShotContext): Camera {
-  if (context?.master) {
+  if (context?.master && !scene.camera[0]?.follow) {
     const {start, end, duration} = context.master;
     const progress = clamp(((context.options.sequenceTime ?? 0) + t) / duration, 0, 1);
     const travel = ease("inOut", progress);
@@ -580,7 +580,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
   const i = activeKey(keys, t);
   const safe = scene.captions.length ? CAPTION_ZONE : 0;
   const key = keys[i];
-  const plan = planShot(scene, state, keys, i, safe);
+  const plan = key.follow ? undefined : planShot(scene, state, keys, i, safe);
   const current = plan?.camera ?? frameOn(state, key.on, key.shot, key.angle, safe, key.frame, key.at);
   let cam = context?.previousCamera
     ? interpolateCamera(context.previousCamera, current, ease("inOut", clamp(t / scene.duration, 0, 1))) : current;
@@ -604,7 +604,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
   }
   const kick = Math.min(1, shake + impactShake(scene, t)) * 14;
   const sign = key.on && key.shot !== "establishing" ? state.props.get(key.on.split(".")[0]) : undefined;
-  const refs = key.shot === "extreme-wide" ? [] : plan || key.frame?.length ? references(key)
+  const refs = key.shot === "extreme-wide" ? [] : plan || key.follow || key.frame?.length ? references(key)
     : sign && SIGN_KINDS.includes(sign.spec.kind as never) ? [sign.spec.id] : [];
   const fixed = refs.length > 0 || key.shot === "establishing";
   const moved = {
@@ -613,7 +613,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
     cy: cam.cy + kick * Math.sin(t * 29 + 1) + (fixed ? 0 : 3 * Math.sin(t * 0.53 + 1.3)),
     zoom: cam.zoom * (fixed ? 1 : 1 + 0.035 * Math.min(1, t / Math.max(scene.duration, 1))),
   };
-  const live = refs.length ? groupBounds(state, refs, plan?.portrait, plan?.fullBody) : undefined;
+  const live = refs.length ? groupBounds(state, refs, plan?.portrait, key.follow || plan?.fullBody) : undefined;
   // Check the actual pose too, covering off-grid frames and velocity-dependent tilt.
   const bounds = plan && live ? merge([plan.bounds, live]) : plan?.bounds ?? live;
   // If a cue points to someone who has not entered or has already disappeared,

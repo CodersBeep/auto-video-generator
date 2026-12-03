@@ -161,6 +161,7 @@ export const LIBRARY: Record<string, PropShape> = {
     const swing = open("door");
     const c = NEW.includes(era) ? p.cloth.blue : wood(p);
     return <g>
+      <path d="M-135 0 V-245 H135 V0 H62 V-220 H-62 V0 Z" fill={p.stone} />
       <rect x={-62} y={-220} width={124} height={220} fill={p.night} />
       <rect x={-56} y={-214} width={112 * (1 - 0.85 * swing)} height={214} fill={c} />
       <circle cx={-56 + 112 * (1 - 0.85 * swing) - 14} cy={-110} r={5} fill={gold(p)} />
@@ -236,6 +237,12 @@ export const LIBRARY: Record<string, PropShape> = {
       L5 -206 L5 -246 L9 -246 L0 -276 L-9 -246 L-5 -246 L-5 -206 L-16 -206 Q-16 -222 -10 -236 L-6 -236 L-14 -262 L-22 -236
       L-18 -236 Q-26 -222 -26 -204 Z" />
     <rect x={-8} y={-196} width={16} height={8} fill={gold(p)} />
+  </g>, {eras: OLD}),
+  bident: prop(240, "two-pronged staff of Hades", ({p}) => <g>
+    <rect x={-3} y={-200} width={6} height={200} fill={wood(p)} />
+    <path d="M-16 -243 V-216 Q-16 -202 0 -202 Q16 -202 16 -216 V-243"
+      fill="none" stroke={metal(p)} strokeWidth={6} />
+    <path d="M-16 -266 L-24 -239 H-8 Z M16 -266 L8 -239 H24 Z" fill={metal(p)} />
   </g>, {eras: OLD}),
   mace: prop(120, "heavy war mace with a round head (Hanuman's gada)", ({p}) => <g>
     <rect x={-4} y={-70} width={8} height={70} fill={gold(p)} />

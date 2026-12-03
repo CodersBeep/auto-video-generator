@@ -38,6 +38,23 @@ def _plural(word):
 def stage(scenes, falls=None):
     """Annotate beats in a held sequence, using an explicit total anywhere in that sequence."""
     falls = falls or {}
+    for scene in scenes:
+        scene.pop("counter", None)
+    # Narrated ordinal nouns can cross an editorial sequence boundary.
+    ordinal_units = {}
+    totals_by_unit = {}
+    for index, scene in enumerate(scenes):
+        if not scene.get("sequence", {}).get("id"):
+            continue
+        line = scene.get("narration", "").lower()
+        for match in ORDER.finditer(line):
+            noun = re.match(rf"\s+({UNIT})\b", line[match.end():])
+            if noun:
+                ordinal_units[index] = (_unit(noun[1]), ORDINAL[match[0].split()[-1]])
+        for match in GROUP.finditer(line):
+            if _plural(match[3]):
+                totals_by_unit.setdefault(_unit(match[3]), []).append((index, _number(match[2])))
+    index_by_scene = {id(scene): index for index, scene in enumerate(scenes)}
     fallen_count = 0
     for sequence, entries in groupby(scenes, lambda scene: scene.get("sequence", {}).get("id")):
         if not sequence:
@@ -68,9 +85,10 @@ def stage(scenes, falls=None):
             if fraction and _plural(fraction[3]):
                 totals[_unit(fraction[3])] = (_number(fraction[2]), fraction[3])
             groups.append(entries)
-        current = ("fallen", fallen_count, None, "fallen") if fallen_count else None
+        current = ("fallen", fallen_count, None, "fallen", False) if fallen_count else None
         for scene, line, entries, matches, fraction, named_fall in zip(beats, lines, groups, orders, fractions, named_falls):
-            scene.pop("counter", None)
+            index = index_by_scene[id(scene)]
+            ordinal = ordinal_units.get(index)
             fallen = bool(FALL.search(line))
             unit = None
             value = None
@@ -83,6 +101,12 @@ def stage(scenes, falls=None):
                 else:
                     unit = next((name for name, (total, _) in totals.items() if total == stated_total),
                                 current[0] if current else "fallen" if fallen else "item")
+            elif (ordinal and ordinal[0] in totals_by_unit and not fallen
+                  and not (serial and ordinal[0] not in totals)):
+                unit, value = ordinal
+                candidates = [(at, total) for at, total in totals_by_unit[unit] if total >= value]
+                if candidates:
+                    stated_total = min(candidates, key=lambda entry: (entry[0] > index, abs(entry[0] - index)))[1]
             elif explicit := next((entry for entry in entries if entry[2] or entry[0] in TIME), None):
                 unit, value, _ = explicit
                 stated_total = value
@@ -109,11 +133,17 @@ def stage(scenes, falls=None):
                 total, label = totals.get(unit, (None, unit + "s"))
                 if stated_total is not None:
                     total = stated_total
+                span = unit in TIME and not fraction and not matches
+                if span:
+                    total = None
+                elif ordinal and ordinal[0] == unit and not fallen:
+                    label = unit
                 if unit == "fallen" or fallen and unit not in TIME:
                     label = "fallen"
                 if total is None or value <= total:
-                    current = (unit, value, total, label)
-            if current:
-                _, count, total, label = current
+                    current = (unit, value, total, label, bool(ordinal and ordinal[0] == unit and not fallen))
+            if current and (current[0] not in TIME or current[2] is not None or unit == current[0]):
+                _, count, total, label, label_first = current
                 scene["counter"] = {"count": count, "label": label.upper()[:24],
-                                    **({"total": total} if total is not None else {})}
+                                    **({"total": total} if total is not None else {}),
+                                    **({"label_first": True} if label_first else {})}

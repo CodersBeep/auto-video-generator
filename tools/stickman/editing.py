@@ -402,9 +402,21 @@ def _angled(scene, keys, *, pair_giants=True):
     return keys
 
 
+def departure_shot(scene):
+    from verbs import DEPARTURE, _subject, hypothetical
+
+    line = scene.get("narration", "")
+    for match in DEPARTURE.finditer(line):
+        actor = _subject(scene, line, match.start())
+        if actor and not hypothetical(line, match.start()):
+            scene["camera"] = [{"t": 0, "shot": "medium", "on": actor["id"], "follow": True}]
+            return True
+    return False
+
+
 def cut(scene, *, choreographed=False):
     """Frame story beats and retain the staging's timed action coverage and motivated inserts."""
-    if not isinstance(scene, dict) or scene.get("graphic"):
+    if not isinstance(scene, dict) or scene.get("graphic") or departure_shot(scene):
         return scene
     people = _people(scene)
     duration = float(scene.get("duration", 5))
@@ -488,6 +500,8 @@ def procession(scene):
 
 def sequence_shot(scene, *, allow_cutaway=False):
     """Master plus at most one motivated cutaway, returning to the moving master."""
+    if departure_shot(scene):
+        return False
     keys = scene.get("camera", [])
     frame = next((key["frame"] for key in keys if key.get("frame")), None)
     scene["camera"] = [{"t": 0, "shot": "establishing", **({"frame": frame} if frame else {})}]

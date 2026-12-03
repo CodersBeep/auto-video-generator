@@ -999,6 +999,16 @@
       ],
       "floats": false
     },
+    "bident": {
+      "description": "two-pronged staff of Hades",
+      "parts": [],
+      "height": 240,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
     "mace": {
       "description": "heavy war mace with a round head (Hanuman's gada)",
       "parts": [],

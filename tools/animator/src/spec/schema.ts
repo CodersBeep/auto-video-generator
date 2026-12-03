@@ -28,7 +28,7 @@ export const HEADS = ["human", "elephant", "monkey", "bear", "bird", "bull", "li
 /** Body extras: wings, a tail, a second pair of arms (Vishnu, Durga), Odin's eye patch, Shiva's third eye and serpent. */
 /** What a character is made of: flesh, or turned to stone (Medusa's victims) or gold (Midas's touch). */
 export const MATERIALS = ["flesh", "stone", "gold"] as const;
-export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent"] as const;
+export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent", "split-face"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
 export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
   "stagger", "embrace", "eat"] as const;
@@ -212,6 +212,7 @@ export const Action = z.discriminatedUnion("do", [
 export const CameraKey = z.object({
   t: seconds,
   shot: z.enum(SHOTS),
+  follow: z.boolean().optional(),
   /** Frames this actor or prop; the camera follows it while it moves. */
   on: target.optional(),
   frame: z.array(target).max(10).optional(),
@@ -289,7 +290,7 @@ export const Scene = z.object({
     headline: overlayCopy(4, 48).optional(), headline_at: z.string().optional(), subline: overlayCopy(7, 84).optional()}).optional(),
   accent: colour.optional(),
   counter: z.object({count: z.number().int().min(1), total: z.number().int().min(1).optional(),
-    label: overlayCopy(3, 24)}).refine(({count, total}) => total === undefined || count <= total).optional(),
+    label: overlayCopy(3, 24), label_first: z.boolean().optional()}).refine(({count, total}) => total === undefined || count <= total).optional(),
   /** The beat the scene turns on, as the planner marks it; not used when drawing. */
   key: z.object({t: seconds, word: z.string().optional()}).optional(),
   captions: z.array(Caption).default([]),
