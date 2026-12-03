@@ -105,7 +105,7 @@ LENGTH = {"open": 0.7, "close": 0.6, "give": 1.1, "pick-up": 0.9, "throw": 0.7, 
 AIMED = {"point-at", "look-at", "embrace", "strike", "reach", "talk-to"}
 # Kneeling, sitting or praying beside someone: the person moves next to them first.
 BESIDE = re.compile(r"\b(beside|by|next to|over|before|at)\s+(her|him|them|[A-Z][\w-]+)", re.I)
-INSTRUMENTS = {"lyre", "flute", "horn", "conch"}
+INSTRUMENTS = {"lyre", "flute", "horn", "conch", "guitar", "drum", "violin", "tambourine"}
 # Verbs whose object is held in a hand: "Perseus raises his shield", "Orpheus strums his lyre".
 HAND = re.compile(r"\b(raises?|raised|lifts?|lifted|holds?|held|grips?|gripped|clutch\w*|carries|carried|wields?|"
                   r"wielded|draws?|drew|swings?|swung|strums?|strummed|plays?|played|plucks?|plucked|brandish\w*|"
