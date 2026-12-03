@@ -1,11 +1,26 @@
 import React from "react";
+import {interpolate, useCurrentFrame, useVideoConfig} from "remotion";
 import type {SceneSpec} from "../spec/schema";
 
-export function Counter({counter, colour}: {counter: NonNullable<SceneSpec["counter"]>; colour: string}) {
-  return <div style={{position: "absolute", top: "5%", right: "4%", pointerEvents: "none", maxWidth: "29%",
-    padding: "7px 12px", background: "rgba(26, 21, 32, 0.86)", borderTop: `3px solid ${colour}`,
-    color: "#fff9ee", fontFamily: "'DejaVu Sans', Arial, sans-serif", fontSize: 19, fontWeight: 800,
-    letterSpacing: 0.7, textTransform: "uppercase", fontVariantNumeric: "tabular-nums"}}>
-    {counter.count}{counter.total !== undefined && ` / ${counter.total}`} {counter.label}
+export function Counter({counter, previous, colour}: {
+  counter: NonNullable<SceneSpec["counter"]>;
+  previous?: SceneSpec["counter"];
+  colour: string;
+}) {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const changed = !previous || counter.count !== previous.count ||
+    counter.total !== previous.total || counter.label !== previous.label;
+  const opacity = changed ? interpolate(frame, [0, fps * 0.22], [0, 1], {extrapolateRight: "clamp"}) : 1;
+
+  return <div style={{position: "absolute", top: "5%", right: "5%", pointerEvents: "none", maxWidth: "34%",
+    display: "flex", alignItems: "baseline", gap: 14, padding: "12px 22px", borderRadius: 16,
+    background: "rgba(26, 21, 32, 0.94)", borderTop: `3px solid ${colour}`, opacity,
+    color: "#fff", fontFamily: "'DejaVu Sans', Arial, sans-serif", fontSize: 34, fontWeight: 900,
+    lineHeight: 1.1, letterSpacing: 1, textTransform: "uppercase", fontVariantNumeric: "tabular-nums"}}>
+    <span style={{fontSize: 48, whiteSpace: "nowrap"}}>
+      {counter.count}{counter.total !== undefined && ` / ${counter.total}`}
+    </span>
+    <span>{counter.label}</span>
   </div>;
 }

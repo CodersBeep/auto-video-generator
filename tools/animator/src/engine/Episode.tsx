@@ -163,7 +163,8 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         return <Sequence key={`graphics-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
           {title && <Headline title={title} subline={heading?.subline} elapsed={elapsed}
             remaining={remaining} fadeOut={Math.min(0.5, (slots[end].from + slots[end].frames - slots[turn].from) / fps)} />}
-          {scene.counter && <Counter counter={scene.counter} colour={colour} />}
+          {scene.counter && <Counter counter={scene.counter}
+            previous={i > start ? episode.scenes[i - 1].counter : undefined} colour={colour} />}
         </Sequence>;
       })}
       {episode.scenes.map((scene, i) => (

@@ -275,3 +275,13 @@ class EnsembleExtrasTests(unittest.TestCase):
         cast = {"odin": {"rig": "elder"}, "thor": {"rig": "large"}}
         shot = scene([("odin", "center"), ("thor", "right")])
         self.assertEqual([], extras.add(shot, "The gods wait.", cast, CATALOG))
+
+    def test_animal_rules_and_named_companions_do_not_generate_crowds(self):
+        cast = {"indra": {"rig": "man"}, "hound": {"rig": "dog"}}
+        for line in ("Indra replies that heaven has no place for dogs, but Yudhishthira insists he will not leave a devoted follower.",
+                     "Horses are forbidden in the temple.", "The dogs gather around Indra."):
+            with self.subTest(line=line):
+                shot = scene([("indra", "center"), ("hound", "right")])
+                extras.add(shot, line, cast, CATALOG)
+                self.assertEqual(["indra", "hound"], [actor["id"] for actor in shot["actors"]])
+                self.assertFalse(any(p.get("icon") == "horse" or p["kind"] == "saddle-horse" for p in shot["props"]))

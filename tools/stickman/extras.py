@@ -20,6 +20,7 @@ in beside the target instead of being doubled.
 import re
 
 import patterns
+import story
 import verbs
 
 SLOTS = ("far-left", "left", "center-left", "center", "center-right", "right", "far-right")
@@ -181,7 +182,26 @@ def people(scene, narration, cast, group, match, catalog):
     return ids
 
 
+def category_mention(narration, match):
+    """Recognize rules and general statements about a kind of animal."""
+    before = re.split(r"[.;!?]|\bbut\b", narration[:match.start()], flags=re.I)[-1]
+    after = re.split(r"[.;!?]|\bbut\b", narration[match.end():], flags=re.I)[0]
+    return bool(
+        re.search(r"\b(?:no (?:place|room) for|no|without|forbids?|bans?|never allows?)\s+(?:any\s+)?$",
+                  before, re.I)
+        or re.match(r"\s+(?:(?:are|were)\s+(?:not allowed|forbidden|banned)|(?:cannot|must not|may not)\b)",
+                    after, re.I)
+        or not re.search(r"\b(?:the|these|those|his|her|their|\d+|two|three|four|five)\s*$", before, re.I)
+        and re.match(r"\s+(?:are|were)\s+(?!(?:at|in|on|near|outside|inside|under|behind|beside|"
+                     r"gathering|running|waiting|standing|coming|walking|fighting)\b)\w+", after, re.I)
+    )
+
+
 def animals(scene, narration, cast, kind, what, match):
+    if category_mention(narration, match) or any(
+            story.creature_kind(look) == what and not look.get("extra") and
+            (look.get("name") or not re.search(r"-\d+$", cid)) for cid, look in cast.items()):
+        return []
     if kind == "prop" and any(p.get("kind") == what for p in scene["props"]):
         return []
     if kind == "rig" and sum(a["id"].startswith(what) for a in scene["actors"]) >= 2:
@@ -256,8 +276,12 @@ def named_props(scene, narration, catalog):
              and (not eras or eras & set(spec.get("eras", ())))}
     found = sorted((m.start(), k) for k in kinds - present for m in [re.search(rf"\b{re.escape(k)}s?\b(?!['’]s)", lower)]
                    if m)
+    categories = {what for plural, (_, what) in ANIMALS.items()
+                  if (match := re.search(rf"\b{plural}\b", narration, re.I)) and category_mention(narration, match)
+                  and not re.search(rf"\b{re.escape(what)}\b", narration, re.I)}
+    found = [(at, kind) for at, kind in found if kind not in categories]
     hit = patterns.object_kind(narration, catalog)
-    if hit in kinds - present and hit not in {k for _, k in found}:
+    if hit in kinds - present - categories and hit not in {k for _, k in found}:
         found.append((lower.find(hit.split("-")[0]), hit))
     if not found:
         return []

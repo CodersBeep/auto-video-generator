@@ -1081,5 +1081,43 @@ class SavedEpisodeStagingTests(unittest.TestCase):
         self.assertTrue(any(a["do"] == "run-to" and a["target"] in relatives for a in reunion["timeline"]))
 
 
+class SavedMountainContinuityTests(unittest.TestCase):
+    def test_fall_solo_walk_rule_reveal_and_reunion(self):
+        cast = {cid: {"rig": rig} for cid, rig in (
+            ("yudhishthira", "man"), ("draupadi", "woman"), ("bhima", "large"),
+            ("dog", "dog"), ("dog-1", "dog"), ("indra", "man"), ("dharma", "elder"))}
+        cast["bhima"]["groups"] = ["brothers"]
+        beats = [
+            ("s3", "Draupadi falls first on the mountain path, and Bhima asks Yudhishthira why she has fallen.",
+             "first-falls", ["yudhishthira", "draupadi", "bhima", "dog"]),
+            ("s8", "Yudhishthira walks on alone with the dog, and he never looks back at his fallen brothers or Draupadi.",
+             "indra-arrives", ["yudhishthira", "dog", "draupadi", "indra"]),
+            ("s11", "Indra replies that heaven has no place for dogs, but Yudhishthira insists he will not leave a devoted follower.",
+             "dharma-revealed", ["yudhishthira", "indra", "dog-1"]),
+            ("s12", "The dog is Dharma, Yudhishthira's father, in disguise; he praises his steadfastness, then vanishes into his divine form.",
+             "dharma-revealed", ["yudhishthira", "dog", "dharma", "dog-1"]),
+            ("later", "Yudhishthira remembers the dog that followed him.",
+             "dharma-revealed", ["yudhishthira", "dog", "dog-1", "dharma"]),
+            ("s13", "Yudhishthira ascends, past Duryodhana's glory and hell, to his brothers and Draupadi. Faithfulness is the true path to heaven.",
+             "heaven-reunion", ["yudhishthira"]),
+        ]
+        scenes = [
+            {"id": sid, "narration": line, "duration": 6, "setting": {"id": "mountain-pass"},
+             "sequence": {"id": sequence}, "transition_in": "continue" if sid in {"s12", "later"} else "dissolve",
+             "actors": [{"id": cid, "at": "left"} for cid in actors], "props": [], "timeline": [], "camera": []}
+            for sid, line, sequence, actors in beats
+        ]
+        verdicts = director.staging_preflight(scenes, cast, repair=True)
+        self.assertTrue(any(sid == "s8" and "fallen character draupadi" in issue for sid, issue in verdicts))
+        self.assertTrue(any(sid == "s11" and "duplicate cast creature dog-1" in issue for sid, issue in verdicts))
+        actors = [{actor["id"] for actor in scene["actors"]} for scene in scenes]
+        self.assertEqual({"yudhishthira", "dog"}, actors[1])
+        self.assertEqual({"yudhishthira", "indra", "dog"}, actors[2])
+        reveal, = [cue for cue in scenes[3]["timeline"] if cue["do"] == "reveal"]
+        self.assertEqual(("dog", "dharma"), (reveal["who"], reveal["target"]))
+        self.assertFalse({"dog", "dog-1"} & actors[4])
+        self.assertIn("draupadi", actors[5])
+
+
 if __name__ == "__main__":
     unittest.main()

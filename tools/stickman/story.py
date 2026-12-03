@@ -14,6 +14,13 @@ CHANGE = (r"(?:turns?|turned|transforms?|transformed|changes?|changed|shifts?|sh
 RETURN = (r"(?:returns?|returned|reverts?|reverted|changes?|changed|turns?|turned)\s+"
           r"(?:back\s+)?(?:to|into)\b|resumes?|resumed|regains?|regained|"
           r"(?:takes?|took|assumes?|assumed)\s+(?:on\s+)?(?:the\s+)?form\s+of")
+DISGUISE_IDENTITY = r"\s+(?:is|was)\s+(?:(?:an?|the)\s+)?"
+DEPARTS = re.compile(r"\b(?:departs?|departed|leaves?|left|walks? away|walked away|(?:is|was|are|were) left behind|vanishes?|vanished|disappears?|disappeared)\s*"
+                     r"(?=$|[,;.!?]|(?:alone|forever|for good|the (?:party|group|others)|from (?:the|their|his|her))\b)", re.I)
+LEFT_BEHIND = re.compile(r"\b(?:leaves?|left|abandons?|abandoned)\s+([^,;.!?]+?)\s+behind\b", re.I)
+SOLO = re.compile(r"\b(?:walks?|walked|travels?|traveled|travelled|continues?|continued|goes|went)"
+                  r"\s+(?:on\s+)?alone\b", re.I)
+
 VISUAL_REVEAL = re.compile(r"\b(?:disguise|fur|feathers|scales|skin)\s+"
                            r"(?:(?:begins?|starts?)\s+to\s+)?(?:slides?|falls?|melts?|fades?|drops?)\s+away\b", re.I)
 
@@ -40,14 +47,38 @@ def _forms(cast):
     return aliases, name, change, returned, returns, recognition, replacement, hidden
 
 
+def disguise_pairs(line, cast, name, aliases):
+    """Recognize an animal identified as a named figure in disguise."""
+    if not re.search(r"\bin disguise\b|\b(?:his|her|their|its) divine form\b", line, re.I):
+        return []
+    return [(m[1], m[2]) for m in re.finditer(rf"{name}{DISGUISE_IDENTITY}{name}", line, re.I)
+            if creature_kind(cast[aliases[m[1].lower()]])]
+
+
+def creature_kind(look):
+    rig = look.get("rig")
+    return look.get("creature") or (rig if rig in {kind for kind, _ in gods.CREATURE_RIGS} else None)
+
+
+def creature_extras(scene, cast):
+    """Find anonymous numbered copies of staged cast creatures."""
+    staged = scene["actors"] + scene["props"]
+    kinds = {creature_kind(cast[item["id"]]) for item in staged
+             if item["id"] in cast and not cast[item["id"]].get("extra")
+             and not re.search(r"-\d+$", item["id"])}
+    kinds.discard(None)
+    return {item["id"] for item in staged if re.search(r"-\d+$", item["id"])
+            and not cast.get(item["id"], {}).get("name")
+            and (creature_kind(cast.get(item["id"], {})) or item.get("icon") or item.get("kind")) in kinds}
+
+
 def form_exclusions(rows, cast):
     """Compute retired forms in script order before staging batches run concurrently."""
     if not cast:
         return {}
     gods.distinct_looks(cast)
     aliases, name, change, returned, returns, recognition, replacement, hidden = _forms(cast)
-    animals = {cid for cid, look in cast.items() if look.get("creature") or
-               (look.get("rig") or cid) in FORM_ALIASES}
+    animals = {cid for cid, look in cast.items() if creature_kind(look)}
     retired, result, last_animal = {}, {}, None
     for sid, line, *_ in rows:
         for match in (*returned.finditer(line), *returns.finditer(line)):
@@ -59,6 +90,7 @@ def form_exclusions(rows, cast):
                 retired[previous] = form
         result[sid] = frozenset(retired)
         changes = [(m[1], m[2], False) for m in change.finditer(line)]
+        changes += [(old, new, False) for old, new in disguise_pairs(line, cast, name, aliases)]
         changes += [(m[2], m[1], True) for m in recognition.finditer(line)]
         changes += [(m[1], m[2], True) for m in replacement.finditer(line)]
         changes += [(m[1], None, True) for m in hidden.finditer(line)]
@@ -92,7 +124,8 @@ def form_objects(scene, forms, cast):
         for actor in scene.get("actors", []):
             aid = actor["id"]
             duplicate = re.sub(r"-\d+$", "", aid)
-            if aid == cid or animal and duplicate in aliases and (aid not in cast or duplicate != aid):
+            if (aid == cid or animal and (duplicate in aliases or creature_kind(cast.get(aid, {})) == kind)
+                                and (aid not in cast or duplicate != aid and not cast[aid].get("name"))):
                 found.add(aid)
         for prop in scene.get("props", []):
             if prop["id"] == cid or animal and (prop.get("kind") in aliases or prop.get("icon") in aliases):
@@ -108,6 +141,11 @@ def remove_forms(scene, retired, cast):
     removed = form_objects(scene, retired, cast)
     if reveal:
         removed |= form_objects(scene, {reveal[0]}, cast) - set(reveal)
+    remove_objects(scene, removed)
+
+
+def remove_objects(scene, removed):
+    """Remove staged objects and references to their ids."""
     props = scene.get("props", [])
     if not removed:
         return
@@ -141,7 +179,7 @@ def _reveal(scene, retired, cast):
         return None
     aliases, name, change, _, _, recognition, replacement, _ = _forms(cast)
     line = scene.get("narration", "")
-    pairs = [(m[1], m[2]) for m in change.finditer(line)]
+    pairs = [(m[1], m[2]) for m in change.finditer(line)] + disguise_pairs(line, cast, name, aliases)
     pairs += [(m[2], m[1]) for m in recognition.finditer(line)]
     pairs += [(m[1], m[2]) for m in replacement.finditer(line)
               if aliases[m[1].lower()] not in retired or aliases[m[2].lower()] not in
