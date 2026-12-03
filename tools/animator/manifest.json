@@ -178,6 +178,14 @@
       ],
       "water": false
     },
+    "plum-royal-hall": {
+      "description": "Dim royal audience hall with deep plum walls, tall cusped arches, pillars and a small oil lamp in a wall niche. For court conversations, tributes and nighttime palace meetings.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
     "classroom": {
       "description": "classroom with a blackboard and a clock",
       "eras": [
@@ -434,6 +442,30 @@
       ],
       "water": false
     },
+    "snowy-mountain-path": {
+      "description": "Snowy Himalaya mountain path beneath jagged white peaks and a large pale sun or moon. For the final journey, high mountain pilgrimages, alpine crossings and winter ascents.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "desert-fortress": {
+      "description": "Warm desert plain with a distant crenellated fortress wall, arched gate and large sun disc. For desert citadel approaches, sieges or travelers outside city walls.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "chariot-battlefield": {
+      "description": "Dusty ancient battlefield such as Kurukshetra, with opposing distant armies, war banners and broken chariot wheels. For confrontations, battle preparations or chariot combat.",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
     "smoke-hole-lodge": {
       "description": "Wooden lodge interior in roof cutaway, with a central smoke hole at x=0.5 around y=0.25. Start a bird below it, then fly up through the centre.",
       "eras": [
@@ -476,7 +508,7 @@
       "water": false
     },
     "mount-meru": {
-      "description": "A walkable mountain pass facing Mount Meru, with a tiered golden peak and clouds. Use as the sacred mountain landmark in South Asian myths.",
+      "description": "A walkable mountain pass facing Mount Meru, with jagged ridges, a broad snow cap and a snow-covered foreground. Use as the sacred mountain landmark in South Asian myths.",
       "eras": [
         "ancient",
         "medieval"
@@ -1455,6 +1487,20 @@
       "floats": false,
       "carriesRiders": true
     },
+    "horse-drawn-chariot": {
+      "description": "Horse-drawn war or traveling chariot with one harnessed horse. Place a standing driver or passenger on the chariot deck using the actor's on field.",
+      "parts": [
+        "top",
+        "deck"
+      ],
+      "height": 169,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
     "garland": {
       "description": "a garland of marigolds or flowers: offered, placed around a neck, hung for a wedding",
       "parts": [],
@@ -1843,6 +1889,51 @@
         "medieval",
         "modern",
         "future"
+      ],
+      "floats": false
+    },
+    "broken-chariot-wheel": {
+      "description": "Broken wooden chariot wheel with snapped rim, splintered spokes and a piece of axle on the ground. Battlefield wreckage or a damaged wagon.",
+      "parts": [],
+      "height": 74,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "gold-table": {
+      "description": "Heap of gold coins and ingots on a low wooden table for tributes, bribes, royal audiences and treasure offerings.",
+      "parts": [
+        "top",
+        "gold"
+      ],
+      "height": 101,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "war-banner": {
+      "description": "Tall war standard with a fluttering swallowtail banner on a spear-point pole for an army, battlement or chariot.",
+      "parts": [
+        "pole"
+      ],
+      "height": 208,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "army-silhouette": {
+      "description": "Distant army formation in several rows of miniature soldier silhouettes with spears and war banners. Place along the horizon behind the main cast.",
+      "parts": [],
+      "height": 145,
+      "eras": [
+        "ancient",
+        "medieval"
       ],
       "floats": false
     },

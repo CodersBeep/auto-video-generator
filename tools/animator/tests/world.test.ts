@@ -5,9 +5,12 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {gradeForTime} from "../src/engine/Finish";
 import {check, manifest} from "../src/spec/check";
-import {propEra} from "../src/world/props";
+import {propPoint} from "../src/engine/layout";
+import {evaluate} from "../src/engine/timeline";
+import {propEra, propShape} from "../src/world/props";
 import {recolour} from "../src/world/icon";
 import {palette} from "../src/world/palette";
+import {setting} from "../src/world/settings";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const episode = (scene: object, extra: object = {}) => ({
@@ -91,4 +94,47 @@ test("icon props need their SVG and icons take the palette's colours", () => {
 test("graphic scenes need no setting", () => {
   const graphic = check(episode({graphic: {type: "stat", items: [{label: "500", value: "sacks"}]}}));
   assert.deepEqual(graphic.problems, []);
+});
+
+test("myth terrain and the plum hall are available as walkable settings", () => {
+  const places = ["snowy-mountain-path", "mount-meru", "desert-fortress", "plum-royal-hall", "chariot-battlefield"];
+  for (const id of places) {
+    const result = check(episode({setting: {id}, actors: [{id: "ann", at: "left"}]}));
+    assert.deepEqual(result.problems, [], id);
+    assert.equal(result.episode?.scenes[0].setting.id, id);
+    assert.equal(setting(id).ground, 620);
+  }
+  assert.match(setting("snowy-mountain-path").description, /Himalaya.*final journey/);
+  assert.match(setting("mount-meru").description, /snow cap/);
+});
+
+test("war and tribute props validate in an ancient scene", () => {
+  const kinds = ["broken-chariot-wheel", "gold-table", "war-banner", "army-silhouette", "mace", "bow", "conch"];
+  const result = check(episode({
+    setting: {id: "chariot-battlefield"},
+    props: kinds.map((kind, i) => ({id: `prop-${i}`, kind, at: "center"})),
+  }));
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.episode?.scenes[0].props.map(({kind}) => kind), kinds);
+  assert.equal(propEra("army-silhouette", undefined, ["modern"]), null);
+});
+
+test("a horse-drawn chariot carries a standing rider on the original deck anchors", () => {
+  const kind = "horse-drawn-chariot";
+  assert.deepEqual(propShape(kind).parts, propShape("chariot").parts);
+  const result = check(episode({
+    setting: {id: "chariot-battlefield"},
+    props: [{id: "ride", kind, at: "left", facing: "left", scale: 1.2}],
+    actors: [{id: "ann", at: "left", on: "ride", pose: "stand"}],
+    timeline: [{t: 0, do: "move", who: "ride", to: "right", duration: 2, ease: "linear"}],
+  }));
+  assert.deepEqual(result.problems, []);
+  const scene = result.episode!.scenes[0];
+  for (const [time, x] of [[0, 300], [1, 640], [2, 980]]) {
+    const state = evaluate(scene, 620, time);
+    const chariot = state.props.get("ride")!;
+    const [rider] = state.actors;
+    assert.equal(chariot.x, x);
+    assert.deepEqual({x: rider.x, y: rider.y}, propPoint(chariot, "deck"));
+  }
 });

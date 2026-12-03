@@ -1,6 +1,7 @@
 import React from "react";
 import {Clouds, Dust, Ground, Layer, Ridge, Sky, Tree, type SettingProps} from "./kit";
 import {mix} from "./palette";
+import {HorizonSky, snowColours} from "./myth-terrain";
 import {Glow, Vignette} from "./lighting";
 import {GodRays, GroundDetail, Haze, Motes, NearFrame, OutdoorVignette, SkyScene, skyLight, sunHeight} from "./outdoor-light";
 import type {PropShape} from "./props";
@@ -163,42 +164,35 @@ function WorldTreeGrove({p, t, time, cam, children}: SettingProps) {
 }
 
 function MountMeru({p, t, time, cam, children}: SettingProps) {
-  const summit = time === "night" ? mix(p.honey, p.mist, 0.53) : mix(p.honey, p.bone, 0.28);
-  const slope = mix(summit, p.clay, 0.4);
-  const rock = mix(slope, p.deep, 0.27);
+  const {rock, snow} = snowColours(p, time);
+  const ice = mix(rock, snow, 0.67);
   return <>
     <Layer cam={cam} depth={0}>
-      <SkyScene p={p} time={time} t={t} id="mount-meru" sunX={1020} sunY={186} tint={summit} clouds={3} birds={3} cloudY={40} />
-      <Glow id="meru-halo" x={670} y={150} r={300} colour={summit} opacity={0.35} />
+      <HorizonSky id="meru-sky" top={time === "night" ? p.night : mix(rock, snow, 0.34)} bottom={ice}
+        disc={mix(snow, p.bone, 0.24)} x={1030} y={179} radius={80} />
     </Layer>
-    <Layer cam={cam} depth={0.2}>
-      <Ridge seed="meru-far" base={540} height={252} colour={mix(mix(p.mist, p.deep, 0.36), skyLight(time).haze, 0.25)} sharp />
-      <path d="M145 539 L293 465 370 365 452 339 513 253 587 237 627 157 671 115 721 187 754 237
-        822 258 868 340 944 368 1018 458 1175 541 Z" fill={slope} />
-      <path d="M371 366 L452 339 513 253 587 237 627 157 671 115 665 215 620 274 546 288
-        509 366 419 410 355 481 145 539 293 466 Z" fill={summit} />
-      <path d="M666 214 L620 274 721 277 822 258 M509 366 L546 335 625 326 745 355 868 340
-        M355 481 L418 440 587 420 785 444 944 419" stroke={rock} strokeWidth={12} fill="none" opacity={0.63} />
-      <path d="M667 118 L685 146 662 153 649 179 L632 179 L646 147 Z" fill={p.bone} opacity={0.83} />
+    <Layer cam={cam} depth={0.22}>
+      <Ridge seed="meru-far" base={553} height={276} colour={mix(rock, ice, 0.48)} sharp />
+      <path d="M74 563 L278 475 369 361 452 343 511 253 574 224 625 153 670 102 707 173
+        755 239 819 255 868 340 943 365 1020 450 1212 559 Z" fill={rock} />
+      <path d="M369 361 L452 343 511 253 574 224 625 153 670 102 707 173 755 239 819 255 868 340
+        793 322 763 291 704 306 666 254 623 265 579 306 537 305 477 380 415 397 Z" fill={snow} />
+      <path d="M670 102 L707 173 755 239 819 255 868 340 793 322 763 291 704 306 666 254 691 218 Z
+        M537 305 L579 306 623 265 601 329 555 344 477 380 Z" fill={ice} />
+      <path d="M670 360 L782 359 892 408 813 401 734 384 608 394 Z
+        M272 485 L446 444 543 449 462 468 368 468 Z" fill={ice} opacity={0.72} />
     </Layer>
-    <Layer cam={cam} depth={0.42}>
-      <Clouds p={p} t={t} count={7} y={342} opacity={0.65} />
+    <Layer cam={cam} depth={0.43}>
+      <Clouds p={{...p, bone: snow}} t={t} count={4} y={378} opacity={0.46} />
       <path d="M-400 591 Q27 477 304 488 Q453 470 628 546 Q858 565 1082 473 Q1341 432 1680 536 V654 H-400 Z"
-        fill={mix(p.jade, p.deep, 0.38)} />
-    </Layer>
-    <Layer cam={cam} depth={0.7}>
-      <GodRays id="meru-rays" time={time} x={1020} y={186} ground={620} t={t} count={6} spread={760} slant={-180} strength={0.9} />
-      <Motes time={time} t={t} count={26} top={160} bottom={600} seed="meru-m" />
+        fill={mix(rock, ice, 0.32)} />
     </Layer>
     <Layer cam={cam} depth={1}>
-      <Ground y={573} colour={mix(p.stone, summit, 0.29)} lines={rock} p={p} />
-      <GroundDetail p={p} time={time} t={t} seed="meru" y={598} stones={30} grass={22} depth={130} pool={760}
-        grassColour={mix(p.jade, p.stone, 0.4)} tip={mix(p.jade, p.bone, 0.3)} stone={mix(p.stone, summit, 0.3)} />
+      <path d="M-480 578 L-42 553 209 563 479 544 795 571 1069 541 1760 579 V1100 H-480 Z" fill={snow} />
+      <path d="M-480 671 L-48 655 279 678 599 653 821 665 1102 634 1760 672 V1100 H-480 Z" fill={ice} />
       {children}
-      <Dust t={t} count={12} colour={p.bone} ground={628} seed="meru-pass" />
+      <Dust t={t} count={12} colour={snow} ground={628} seed="meru-pass" />
     </Layer>
-    <NearFrame id="meru-near" cam={cam} t={t} p={p} time={time} kind="rocks" />
-    <OutdoorVignette id="meru-vig" time={time} />
   </>;
 }
 
@@ -214,7 +208,7 @@ export const WORLD_TREE_GROVE: Setting = {
 
 export const MOUNT_MERU: Setting = {
   ground: 620, eras: ["ancient", "medieval"], Draw: MountMeru,
-  description: "A walkable mountain pass facing Mount Meru, with a tiered golden peak and clouds. Use as the sacred mountain landmark in South Asian myths.",
+  description: "A walkable mountain pass facing Mount Meru, with jagged ridges, a broad snow cap and a snow-covered foreground. Use as the sacred mountain landmark in South Asian myths.",
 };
 
 export const LANDMARK_PROPS: Record<string, PropShape> = {

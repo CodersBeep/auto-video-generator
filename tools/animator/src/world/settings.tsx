@@ -12,6 +12,7 @@ import {MOUNT_MERU, WELL_HOLLOW, WORLD_TREE_GROVE} from "./myth-landmarks";
 import {CASTLE_MOAT, CASTLE_WARD} from "./fortification";
 import {SMOKE_HOLE_LODGE} from "./raven-components";
 import {REGIONAL_SETTINGS} from "./regional-settings";
+import {MYTH_TERRAIN} from "./myth-terrain";
 import {STORY_SETTINGS} from "./story-settings";
 
 export type Setting = {
@@ -219,6 +220,7 @@ export const SETTINGS: Record<string, Setting> = {
   ...MYTH_PLACES,
   ...STORY_SETTINGS,
   ...REGIONAL_SETTINGS,
+  ...MYTH_TERRAIN,
   "smoke-hole-lodge": SMOKE_HOLE_LODGE,
   "castle-ward": CASTLE_WARD,
   "castle-moat": CASTLE_MOAT,

@@ -21,6 +21,47 @@ type Draw = PropShape["Draw"];
 const prop = (height: number, description: string, Draw: Draw, extra: Partial<PropShape> = {}): PropShape =>
   ({height, description, parts: {}, eras: ALL, Draw, ...extra});
 
+const chariot = prop(130, "a two-wheeled war chariot with a pole for its horses; a hero or god stands in it", ({p, t}) => {
+  const body = gold(p), w = wood(p);
+  const spin = (t * 60) % 360;
+  return <g>
+    <path d="M40 -46 L160 -60" stroke={w} strokeWidth={8} strokeLinecap="round" />
+    <path fill={body} d="M-70 -40 L-60 -120 Q-20 -130 10 -112 L40 -40 Z" />
+    <path fill={shade(p, body, 0.25)} d="M-60 -120 Q-20 -130 10 -112 L4 -98 Q-24 -114 -58 -104 Z" />
+    <path d="M-50 -80 Q-14 -96 20 -76" stroke={p.cloth.red} strokeWidth={6} fill="none" />
+    <g transform={`translate(-14 -40) rotate(${spin})`}>
+      <circle r={40} fill="none" stroke={w} strokeWidth={8} />
+      {[0, 45, 90, 135].map((a) => <path key={a} transform={`rotate(${a})`} d="M-38 0 L38 0" stroke={w} strokeWidth={4} />)}
+      <circle r={8} fill={body} />
+    </g>
+  </g>;
+}, {eras: OLD, carriesRiders: true, coversRiders: true,
+  parts: {top: {x: -20, y: -50}, deck: {x: -20, y: -50}}});
+
+function ChariotHorse({p}: {p: Palette}) {
+  const coat = mix(p.stone, p.cloth.white, 0.56);
+  const shade = mix(coat, p.shadow, 0.32);
+  const mane = mix(p.cloth.brown, p.shadow, 0.38);
+  const harness = p.cloth.bronze;
+  return <g transform="translate(213 0)">
+    <ellipse cy={-1} rx={88} ry={7} fill={p.shadow} opacity={0.18} />
+    <path d="M-52 -96 Q-86 -105 -91 -41 Q-75 -45 -70 -65 Q-64 -78 -48 -79 Z" fill={mane} />
+    <path d="M-43 -69 L-31 -65 L-23 -32 L-34 -9 H-46 L-38 -33 Z
+      M20 -74 L33 -75 L43 -51 L40 -8 H28 L31 -45 Z" fill={shade} />
+    <path d="M-57 -64 Q-69 -81 -56 -98 Q-42 -114 -8 -103 Q10 -99 22 -108 L36 -143
+      Q42 -151 53 -153 L52 -169 L62 -159 L67 -168 L69 -150 L94 -131 Q99 -121 88 -117
+      L65 -126 L51 -122 Q49 -84 35 -72 Q19 -59 -20 -64 L-35 -62 Z" fill={coat} />
+    <path d="M25 -107 L36 -143 Q42 -151 53 -153 L52 -169 L62 -159 L66 -155
+      Q50 -148 46 -127 L38 -103 L24 -89 Z" fill={mane} />
+    <path d="M-53 -77 L-38 -73 L-42 -44 L-52 -13 L-51 -2 H-64 L-64 -12 L-59 -44 Z
+      M16 -78 L32 -78 L32 -47 L23 -13 L26 -2 H11 L11 -14 L16 -48 Z" fill={coat} />
+    <path d="M-64 -10 H-52 L-51 -2 H-65 Z M12 -10 H24 L26 -2 H11 Z" fill={mane} />
+    <path d="M32 -109 L39 -112 L56 -91 L49 -83 Z M62 -145 L68 -143 L65 -126 L59 -127 Z
+      M31 -99 L36 -96 L-55 -56 L-61 -60 Z" fill={harness} />
+    <circle cx={71} cy={-140} r={2.7} fill={p.ink} />
+  </g>;
+}
+
 export const MYTH_PROPS: Record<string, PropShape> = {
   roast: prop(70, "a whole roast (an ox, boar or lamb) on a great platter: a giant's or hero's feast", ({p, t}) => {
     const meat = mix(p.clay, p.cloth.brown, 0.45), crisp = shade(p, meat, 0.35);
@@ -157,22 +198,16 @@ export const MYTH_PROPS: Record<string, PropShape> = {
     </g>;
   }),
 
-  chariot: prop(130, "a two-wheeled war chariot with a pole for its horses; a hero or god stands in it", ({p, t}) => {
-    const body = gold(p), w = wood(p);
-    const spin = (t * 60) % 360;
-    return <g>
-      <path d="M40 -46 L160 -60" stroke={w} strokeWidth={8} strokeLinecap="round" />
-      <path fill={body} d="M-70 -40 L-60 -120 Q-20 -130 10 -112 L40 -40 Z" />
-      <path fill={shade(p, body, 0.25)} d="M-60 -120 Q-20 -130 10 -112 L4 -98 Q-24 -114 -58 -104 Z" />
-      <path d="M-50 -80 Q-14 -96 20 -76" stroke={p.cloth.red} strokeWidth={6} fill="none" />
-      <g transform={`translate(-14 -40) rotate(${spin})`}>
-        <circle r={40} fill="none" stroke={w} strokeWidth={8} />
-        {[0, 45, 90, 135].map((a) => <path key={a} transform={`rotate(${a})`} d="M-38 0 L38 0" stroke={w} strokeWidth={4} />)}
-        <circle r={8} fill={body} />
-      </g>
-    </g>;
-  }, {eras: OLD, carriesRiders: true, coversRiders: true,
-    parts: {top: {x: -20, y: -50}, deck: {x: -20, y: -50}}}),
+  chariot,
+  "horse-drawn-chariot": {
+    // Framing bounds are centred on the original cart origin, with the horse ahead.
+    ...chariot, height: 169, width: 616,
+    description: "Horse-drawn war or traveling chariot with one harnessed horse. Place a standing driver or passenger on the chariot deck using the actor's on field.",
+    Draw: (props) => <g>
+      <ChariotHorse p={props.p} />
+      <chariot.Draw {...props} />
+    </g>,
+  },
 
   garland: prop(50, "a garland of marigolds or flowers: offered, placed around a neck, hung for a wedding", ({p}) => <g>
     {Array.from({length: 17}, (_, i) => {

@@ -276,6 +276,46 @@ function IndianPalace(props: SettingProps) {
   );
 }
 
+function PlumRoyalHall({p, t, cam, children}: SettingProps) {
+  const wall = mix(p.cloth.plum, p.night, 0.52);
+  const base = mix(wall, p.night, 0.22);
+  const pillar = mix(wall, p.cloth.rose, 0.22);
+  const trim = mix(pillar, p.cloth.bronze, 0.34);
+  const floor = mix(p.cloth.rose, p.shadow, 0.45);
+  const flame = 1 + 0.13 * Math.sin(t * 11);
+  return (
+    <Layer cam={cam} depth={1}>
+      <defs><linearGradient id="plum-hall-wall" x1="0" y1="0" x2="0" y2="1">
+        <stop stopColor={wall} /><stop offset="1" stopColor={base} />
+      </linearGradient></defs>
+      <rect x={-480} y={-250} width={2240} height={900} fill="url(#plum-hall-wall)" />
+      <rect x={-480} y={122} width={2240} height={9} fill={trim} />
+      <rect x={-480} y={394} width={2240} height={4} fill={pillar} />
+      {[237, 1051].map((x) => <g key={x}>
+        <path d={cuspedArch(x, 224, 589, 205)} fill={trim} />
+        <path d={cuspedArch(x, 248, 589, 165)} fill={mix(wall, p.night, 0.58)} />
+        <path d={cuspedArch(x, 271, 589, 130)} fill={base} />
+      </g>)}
+      {[-65, 434, 846, 1345].map((x) => <g key={x}>
+        <rect x={x - 22} y={142} width={44} height={424} fill={pillar} />
+        <rect x={x + 9} y={142} width={13} height={424} fill={base} opacity={0.48} />
+        <path d={`M${x - 32} 134 h64 v21 h-64 Z M${x - 24} 566 h48 l12 23 h-72 Z`} fill={trim} />
+      </g>)}
+      <path d={cuspedArch(640, 284, 392, 85)} fill={pillar} />
+      <path d={cuspedArch(640, 299, 387, 62)} fill={base} />
+      <Glow id="plum-hall-lamp" x={640} y={363} r={58 * flame} colour={p.honey} opacity={0.3} />
+      <path d="M619 370 H661 Q652 385 640 385 Q628 385 619 370 Z" fill={p.cloth.bronze} />
+      <path d="M640 370 Q626 366 639 345 Q652 365 640 370 Z" fill={p.cloth.yellow}
+        transform={`translate(640 370) scale(1 ${flame}) translate(-640 -370)`} />
+      <rect x={-480} y={589} width={2240} height={13} fill={trim} />
+      <rect x={-480} y={602} width={2240} height={450} fill={floor} />
+      <rect x={-480} y={677} width={2240} height={6} fill={trim} />
+      <rect x={-480} y={688} width={2240} height={190} fill={mix(floor, pillar, 0.27)} />
+      {children}
+    </Layer>
+  );
+}
+
 export const INDOOR: Record<string, Setting> = {
   lab: {ground: 620, eras: ["modern", "future"], description: "science laboratory with flasks and shelves", Draw: Lab},
   workshop: {ground: 620, eras: IN_ALL, description: "craftsman's workshop with tools and a workbench", Draw: Workshop},
@@ -283,5 +323,7 @@ export const INDOOR: Record<string, Setting> = {
   palace: {ground: 620, eras: ["ancient", "medieval"], description: "European or Greek palace throne hall with columns, banners and a carpet", Draw: Palace},
   "indian-palace": {ground: 620, eras: ["ancient", "medieval"], description: "Indian palace hall with cusped arches, "
     + "latticed jali windows, a marigold garland, brass lamps and a rug; for Hindu myths and Indian kings", Draw: IndianPalace},
+  "plum-royal-hall": {ground: 620, eras: ["ancient", "medieval"], Draw: PlumRoyalHall,
+    description: "Dim royal audience hall with deep plum walls, tall cusped arches, pillars and a small oil lamp in a wall niche. For court conversations, tributes and nighttime palace meetings."},
   classroom: {ground: 620, eras: ["modern"], description: "classroom with a blackboard and a clock", Draw: Classroom},
 };
