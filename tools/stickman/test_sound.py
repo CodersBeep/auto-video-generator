@@ -122,7 +122,7 @@ class CueTests(unittest.TestCase):
         self.assertEqual(2, names.count("chew"))
 
     def test_the_music_follows_the_scene(self):
-        self.assertEqual("tense", sound.mood({"timeline": [{"do": "strike", "who": "a"}]}))
+        self.assertEqual("epic", sound.mood({"timeline": [{"do": "strike", "who": "a"}]}))
         self.assertEqual("triumph", sound.mood({"key": {"pattern": "triumph"}, "timeline": []}))
         self.assertEqual("triumph", sound.mood({"card": {"title": "x"}}))
         self.assertEqual("sad", sound.mood({"timeline": [{"do": "emote", "who": "a", "emotion": "sad"}]}))
@@ -135,7 +135,7 @@ class CueTests(unittest.TestCase):
         strike = {"timeline": [{"do": "strike", "who": "a"}], "key": {"pattern": "strike"}}
         self.assertEqual(["calm", "calm", "calm"], sound.moods([calm, sad, calm]), "one sad scene is not a new piece")
         self.assertEqual(["calm", "sad", "sad"], sound.moods([calm, sad, sad]))
-        self.assertEqual(["calm", "tense", "calm"], sound.moods([calm, strike, calm]), "the climax keeps its own")
+        self.assertEqual(["calm", "epic", "calm"], sound.moods([calm, strike, calm]), "the climax keeps its own")
 
     def test_recording_variants_are_found_in_turn(self):
         with tempfile.TemporaryDirectory() as folder:
