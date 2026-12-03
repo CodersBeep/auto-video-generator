@@ -14,7 +14,7 @@ const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medi
 /** On-screen height (stage px) from which a prop counts as part of a wide shot's picture. */
 const BIG_PROP = 150;
 
-export type Camera = {cx: number; cy: number; zoom: number};
+export type Camera = {cx: number; cy: number; zoom: number; blur?: number};
 type Bounds = {left: number; right: number; top: number; bottom: number};
 const FRAME_MARGIN = 20;
 
@@ -159,7 +159,7 @@ function fitGroup(bounds: Bounds, preferred: Camera, safe: number, portrait = fa
   const maxY = Math.min(top + halfH, stage.bottom - halfH);
   // When feet are near the painted edge, preserve the whole subject before reserving caption space.
   const safeY = Math.min(maxY, bottom - halfH + 2 * halfH * safe);
-  return {zoom, cx: clamp(preferred.cx, Math.max(stage.left + halfW, right - halfW), Math.min(left + halfW, stage.right - halfW)),
+  return {...preferred, zoom, cx: clamp(preferred.cx, Math.max(stage.left + halfW, right - halfW), Math.min(left + halfW, stage.right - halfW)),
     cy: clamp(preferred.cy, Math.max(stage.top + halfH, bottom - halfH, safeY), maxY)};
 }
 
@@ -177,6 +177,15 @@ function frameOn(state: SceneState, on: string | undefined, shot: string, angle?
   // A sign is read, not glanced at: its whole board stays in frame (above the caption zone) whatever the shot size.
   const sign = on && shot !== "establishing" && !group?.length ? state.props.get(on.split(".")[0]) : undefined;
   if (sign && SIGN_KINDS.includes(sign.spec.kind as never) && sign.opacity > 0) group = [sign.spec.id];
+  const insert = shot === "insert" && (!group?.length || group.length === 1) ? group?.[0] ?? on : undefined;
+  const [insertId, part] = insert?.split(".") ?? [];
+  const focusProp = state.props.get(insertId);
+  if (focusProp?.opacity) {
+    const bounds = propBounds(focusProp, part);
+    const focus = {cx: (bounds.left + bounds.right) / 2,
+      cy: (bounds.top + bounds.bottom) / 2 + STAGE.height / zoom * safe / 2, zoom};
+    return {...fitGroup(bounds, focus, safe), blur: 6};
+  }
   const grouped = group?.length ? keepTogether(state, group, zoom, safe) : undefined;
   if (grouped) return grouped;
   let cx = STAGE.width / 2;
@@ -313,7 +322,7 @@ function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: num
   for (const shot of sizes) {
     const bounds = envelopes.get(shot);
     if (!bounds) continue;
-    const preferred = frameOn(initial, key.on, shot, key.angle, safe, undefined, key.at);
+    const preferred = frameOn(initial, key.on, shot, key.angle, safe, shot === "insert" ? key.frame : undefined, key.at);
     const subject = initial.actors.find(actor => actor.id === key.on);
     if (key.portrait && subject && shot === "close") {
       preferred.zoom = key.portrait === "push" ? 3.8 : 3.2;
@@ -448,7 +457,8 @@ export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpe
 
 function interpolateCamera(from: Camera, to: Camera, progress: number): Camera {
   return {cx: lerp(from.cx, to.cx, progress), cy: lerp(from.cy, to.cy, progress),
-    zoom: lerp(from.zoom, to.zoom, progress)};
+    zoom: lerp(from.zoom, to.zoom, progress),
+    ...(from.blur || to.blur ? {blur: lerp(from.blur ?? 0, to.blur ?? 0, progress)} : {})};
 }
 
 /** Camera at time t, retaining the current shot's subjects until the next key takes over. */
@@ -486,7 +496,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
       const target = planShot(scene, state, keys, i + 1, safe)?.camera
         ?? frameOn(state, next.on, next.shot, next.angle, safe, next.frame, next.at);
       const p = ease(next.ease, (t - start) / span);
-      cam = {cx: lerp(current.cx, target.cx, p), cy: lerp(current.cy, target.cy, p), zoom: lerp(current.zoom, target.zoom, p)};
+      cam = interpolateCamera(current, target, p);
       shake = lerp(shake, next.shake, p);
     }
   }
@@ -496,6 +506,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
     : sign && SIGN_KINDS.includes(sign.spec.kind as never) ? [sign.spec.id] : [];
   const fixed = refs.length > 0 || key.shot === "establishing";
   const moved = {
+    ...cam,
     cx: cam.cx + kick * Math.sin(t * 37) * Math.sin(t * 11) + (fixed ? 0 : 4 * Math.sin(t * 0.7)),
     cy: cam.cy + kick * Math.sin(t * 29 + 1) + (fixed ? 0 : 3 * Math.sin(t * 0.53 + 1.3)),
     zoom: cam.zoom * (fixed ? 1 : 1 + 0.035 * Math.min(1, t / Math.max(scene.duration, 1))),

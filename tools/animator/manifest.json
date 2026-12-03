@@ -2294,7 +2294,9 @@
     "stone-chips",
     "torch-smoke",
     "boat-wake",
-    "burst"
+    "burst",
+    "beam",
+    "shockwave"
   ],
   "paths": [
     "line",

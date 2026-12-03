@@ -77,6 +77,10 @@ export type ActorState = {
 
 export type EffectState = {
   personal?: boolean;
+  radial?: boolean;
+  targetAt?: (time: number) => Point;
+  from?: DestinationSpec;
+  to?: string;
   kind: string;
   start: number;
   duration: number;
@@ -110,6 +114,7 @@ export function carryAtEnd(scene: SceneSpec, ground: number, options: Options = 
     effects: end.effects.filter(effect => !["leaves", "rain"].includes(effect.kind)).map(effect => ({
       ...effect, start: effect.start - scene.duration,
       originAt: time => effect.originAt(Math.min(scene.duration, time + scene.duration)),
+      targetAt: effect.targetAt && (time => effect.targetAt!(Math.min(scene.duration, time + scene.duration))),
     })),
   };
 }
@@ -126,7 +131,7 @@ const DEFAULT_DURATION: Record<string, number> = {
 };
 const EFFECT_DURATION: Record<string, number> = {
   smoke: 1.8, sparkle: 0.6, dust: 0.8, feathers: 2, drips: 1.6, splash: 0.15, glow: 1.5, rays: 4, rain: 60,
-  leaves: 6, sparks: 0.25, bubbles: 3, embers: 2, "stone-chips": 0.25, "torch-smoke": 2, "boat-wake": 3, burst: 0.35,
+  leaves: 6, sparks: 0.25, bubbles: 3, embers: 2, "stone-chips": 0.25, "torch-smoke": 2, "boat-wake": 3, burst: 0.35, beam: 0.7, shockwave: 1.15,
 };
 /**
  * Where in a strike (0..1 of its duration) the blow lands. tools/stickman/patterns.py mirrors this value
@@ -440,10 +445,36 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const face = faceOf(actor);
         return {x: face.x, y: face.y - actor.body.headRy * actor.scale - headClearance};
       }
+      if (part === "face") return faceOf(actor);
+      if (part === "feet") return {x: actor.x, y: actor.y};
+      if (part === "hand") {
+        if (actor.mode === "fly" && actor.flight === "fast") return actorCentre(actor);
+        const body = hoverBody(actor);
+        const hand = joints(body.body, body.pose).handF;
+        const lie = -Math.PI / 2 * body.pose.lie;
+        const squash = clamp(body.squash, -0.5, 0.6);
+        const x = (hand.x * Math.cos(lie) - hand.y * Math.sin(lie) - 40 * body.pose.lie)
+          * body.facing * body.scale * (1 + 0.22 * squash);
+        const y = (hand.x * Math.sin(lie) + hand.y * Math.cos(lie) - body.body.hips * body.pose.lie)
+          * body.scale * (1 - 0.24 * squash);
+        const tilt = body.tilt * Math.PI / 180;
+        return {x: body.x + x * Math.cos(tilt) - y * Math.sin(tilt),
+          y: body.y + x * Math.sin(tilt) + y * Math.cos(tilt)};
+      }
       return atFeet && actor.mode === "stand" ? {x: actor.x, y: actor.y} : actorCentre(actor);
     }
     return placePoint(ref as never, ground);
   };
+
+  // Reattach held rays and beams to the live blocking after a narration boundary.
+  const present = (ref: DestinationSpec) => typeof ref !== "string" || (SLOTS as readonly string[]).includes(ref) ||
+    actors.some(actor => actor.id === ref.split(".")[0]) || props.has(ref.split(".")[0]);
+  for (const [i, effect] of effects.entries()) {
+    if (effect.start >= 0 || !effect.from || (!effect.radial && effect.kind !== "beam")) continue;
+    effects[i] = {...effect,
+      originAt: present(effect.from) ? emitterAt(effect.from) : effect.originAt,
+      targetAt: effect.to && present(effect.to) ? emitterAt(effect.to) : effect.targetAt};
+  }
 
   /** A low puff of dust where an actor's feet meet the ground: landings, hard stops, a blow's knock-back. */
   const puff = (id: string, when: number, amount = 8, duration = 0.12) => {
@@ -501,7 +532,10 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           const sourceId = typeof action.from === "string" ? action.from.split(".")[0] : undefined;
           const personal = (action.kind === "sparkle" || action.kind === "glow")
             && actors.some((actor) => actor.id === sourceId);
-          effects.push({kind: action.kind, start: action.t, duration: action.duration ?? EFFECT_DURATION[action.kind],
+          const duration = action.duration ?? (action.kind === "burst" && action.radial ? 3.4 : EFFECT_DURATION[action.kind]);
+          effects.push({kind: action.kind, start: action.t, duration,
+            radial: action.radial, from: action.from, to: action.to,
+            targetAt: action.kind === "beam" && action.to ? emitterAt(action.to) : undefined,
             amount: personal ? Math.min(8, action.amount) : action.amount, colour: action.colour,
             personal, originAt: emitterAt(action.from, action.kind === "dust", personal ? (action.kind === "glow" ? 48 : 20) : 0)});
         }

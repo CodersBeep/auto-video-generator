@@ -150,7 +150,12 @@ def _clear(scene, prop):
                if not a.get("hidden"))
 
 
-def _named_object(prop, narration, words):
+OBJECT_STATE = re.compile(r"\s+(?:of\s+(?:[a-z-]+\s+){1,3}?)?"
+                          r"(?:is|are|was|were|stands?|stood|hangs?|hung|sits?|sat|remains?|"
+                          r"holds?|held|gleamed|filled|waits?|lay|lies|rest(?:s|ed)?)\b")
+
+
+def _named_object(prop, narration, words, *, story=False):
     """Index of an object mention that can motivate a close shot."""
     kind = prop["kind"] if prop["kind"] != "icon" else prop.get("icon", "")
     kind_words = _words(kind)
@@ -170,21 +175,24 @@ def _named_object(prop, narration, words):
             continue
         if ACTION_LEAD.search(before) or TRANSFER_LEAD.search(before) or PASSIVE_ACTION.match(after):
             return index
+        if story and OBJECT_STATE.match(after) and not ACTION_LEAD.search(before):
+            return index
         if not scenery and VISIBLE_STATE.match(after):
             return index
     return None
 
 
-def _object(scene, narration, words):
+def _object(scene, narration, words, *, story=False):
     """Choose a named prop that can be shown separately from the people."""
-    held = {a.get("holding") for a in scene.get("actors", [])}
-    held |= {a.get("target") for a in scene.get("timeline", []) if a.get("do") in MOVED}
+    held = {a.get("target") for a in scene.get("timeline", []) if a.get("do") in MOVED}
+    if not story:
+        held.update(a.get("holding") for a in scene.get("actors", []))
     held.discard(None)
     named = []
     for prop in scene.get("props", []):
         if prop.get("hidden") or prop["id"] in held or prop.get("on") in held:
             continue
-        index = _named_object(prop, narration, words)
+        index = _named_object(prop, narration, words, story=story)
         if index is not None:
             named.append((prop, index))
     if not named:
@@ -233,19 +241,19 @@ def _protected(keys, moments):
                                                          if m[1] != "travel")]
 
 
-def _cutaways(scene, moments, keys, narration, words):
+def _cutaways(scene, moments, keys, narration, words, *, story=False):
     """Return [(start, length, key)] for a cutaway near the relevant prop mention."""
     duration = float(scene.get("duration", 5))
     spans = _blocked(moments)
     ts = [float(k["t"]) for k in _protected(keys, moments)]
     taken, out = [], []
-    found = _object(scene, narration, words)
+    found = _object(scene, narration, words, story=story)
     if found:
         prop, when = found
         spot = _place(when, duration, spans, ts, taken)
         if spot and abs(spot[0] - when) <= 1.5:
             t, length = spot
-            size = "close" if (prop.get("scale") or 1) >= 1.2 else "insert"
+            size = "close" if not story and (prop.get("scale") or 1) >= 1.2 else "insert"
             out.append((t, length, {"t": round(t, 2), "shot": size, "on": prop["id"], "ease": "cut"}))
             taken.append((t - MIN_SHOT, t + length + MIN_SHOT))
     # No empty place shots (sky, back wall): they showed nothing the line is about and read as mistakes.
@@ -493,7 +501,7 @@ def sequence_shot(scene, *, allow_cutaway=False):
             if start + MIN_SHOT + 0.8 <= duration:
                 scene["camera"].append({"t": round(start, 2), "shot": "close", "on": who, "ease": "cut"})
                 return True
-    inserts = _cutaways(scene, moments, scene["camera"], narration, list(re.finditer(r"[a-z]+", narration)))
+    inserts = _cutaways(scene, moments, scene["camera"], narration, list(re.finditer(r"[a-z]+", narration)), story=True)
     if inserts:
         scene["camera"].append(inserts[0][2])
         return True

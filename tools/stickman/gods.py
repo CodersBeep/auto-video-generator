@@ -59,14 +59,14 @@ FIGURES = [
         "head": "monkey", "attachments": ["tail"]}, "mace"),
     (r"ganesh|ganapati|vinayak|gajanan", {"rig": "large", "head": "elephant", "headwear": "mukut", "outfit": "robe",
                                           "colour": "saffron", "accent": "red", "skin": "tan"}, "modak"),
-    (r"shiva|mahadev|shankar|rudra|nataraj", {"rig": "man", "skin": "blue", "headwear": "jata", "outfit": "tunic",
+    (r"shiva|mahadev|shankar|rudra|nataraj", {"force_accent": "#76baff", "rig": "man", "skin": "blue", "headwear": "jata", "outfit": "tunic",
                                               "colour": "brown", "accent": "grey", "hair": "long",
                                               "attachments": ["serpent", "third-eye"]}, "trident"),
     (r"parvati|uma\b|gauri", {"rig": "woman", "outfit": "sari", "colour": "red", "accent": "gold", "hair": "bun",
                               "headwear": "mukut", "skin": "medium"}, "lotus"),
     (r"durga", {"rig": "woman", "outfit": "sari", "colour": "red", "accent": "gold", "hair": "long", "headwear": "mukut",
                 "attachments": ["extra-arms"]}, "trident"),
-    (r"^kali$|^kali-|-kali$|\bkali\b(?!-?ya)", {"rig": "woman", "outfit": "dress", "colour": "red", "accent": "night", "hair": "long", "skin": "dark",
+    (r"^kali$|^kali-|-kali$|\bkali\b(?!-?ya)", {"force_accent": "#ff8739", "rig": "woman", "outfit": "dress", "colour": "red", "accent": "night", "hair": "long", "skin": "dark",
                "attachments": ["extra-arms"]}, "sword"),
     (r"vishnu|narayan", {"rig": "man", "skin": "blue", "headwear": "mukut", "outfit": "robe", "colour": "yellow",
                          "accent": "gold", "hair": "long", "attachments": ["extra-arms"]}, "chakra"),
@@ -93,17 +93,19 @@ FIGURES = [
     (r"jatayu|sampati", {"rig": "elder", "head": "bird", "outfit": "robe", "colour": "brown", "accent": "grey",
                          "attachments": ["wings"]}, None),
     (r"nandi", {"rig": "large", "head": "bull", "outfit": "tunic", "colour": "white", "accent": "gold"}, None),
-    (r"narasimha|narsimha|narsingh", {"rig": "large", "head": "lion", "outfit": "armour", "colour": "saffron",
+    (r"narasimha|narsimha|narsingh", {"force_accent": "#ff8739", "rig": "large", "head": "lion", "outfit": "armour", "colour": "saffron",
                                       "accent": "gold", "headwear": "mukut", "attachments": ["extra-arms"]}, None),
+    (r"sharabha|sharaba", {"force_accent": "#76baff"}, None),
+    (r"shani|saturn", {"force_accent": "#a68aff"}, None),
     (r"varaha", {"rig": "large", "head": "boar", "outfit": "robe", "colour": "blue", "accent": "gold",
                  "headwear": "mukut"}, None),
     (r"hayagriva", {"rig": "man", "head": "horse", "outfit": "robe", "colour": "white", "accent": "gold",
                     "headwear": "mukut"}, "book"),
     (r"hanuman|maruti|anjaneya", {"rig": "man", "head": "monkey", "headwear": "mukut", "outfit": "tunic",
                                   "colour": "red", "accent": "gold", "attachments": ["tail"]}, "mace"),
-    (r"ravana|ravan", {"rig": "large", "outfit": "armour", "colour": "night", "accent": "gold", "headwear": "crown",
+    (r"ravana|ravan", {"force_accent": "#f4be53", "rig": "large", "outfit": "armour", "colour": "night", "accent": "gold", "headwear": "crown",
                        "beard": True, "skin": "brown"}, "sword"),
-    (r"(?:^|-)indra(?:$|-)", {"rig": "man", "headwear": "mukut", "outfit": "armour", "colour": "gold",
+    (r"(?:^|-)indra(?:$|-)", {"force_accent": "#ffd36a", "rig": "man", "headwear": "mukut", "outfit": "armour", "colour": "gold",
                 "accent": "white", "skin": "light", "hair": "bun", "hair_colour": "night", "beard": False,
                 "aura": True, "head": "human", "attachments": [], "glasses": False}, "lightning"),
     (r"^(?:lord-|god-)?(?:dharma(?:raja)?|yama-as-dharma|dharma-yama)$",
@@ -121,13 +123,13 @@ FIGURES = [
                "colour": "white", "accent": "gold"}, "lightning"),
     (r"^hera$", {"rig": "woman", "headwear": "crown", "outfit": "robe", "colour": "purple", "accent": "gold",
              "hair": "bun"}, None),
-    (r"poseidon", {"rig": "large", "beard": True, "hair_colour": "night", "headwear": "crown", "outfit": "robe",
+    (r"poseidon", {"force_accent": "#73cfff", "rig": "large", "beard": True, "hair_colour": "night", "headwear": "crown", "outfit": "robe",
                    "colour": "teal", "accent": "gold", "hair": "long"}, "trident"),
-    (r"hades", {"rig": "man", "beard": True, "headwear": "crown", "outfit": "robe", "colour": "night", "accent": "purple",
+    (r"hades", {"force_accent": "#ac82fa", "rig": "man", "beard": True, "headwear": "crown", "outfit": "robe", "colour": "night", "accent": "purple",
                 "skin": "light"}, "spear"),
     (r"athena|athene", {"rig": "woman", "headwear": "helmet", "outfit": "armour", "colour": "white", "accent": "bronze",
                         "hair": "long"}, "spear"),
-    (r"apollo", {"rig": "slim", "headwear": "laurel", "outfit": "tunic", "colour": "gold", "accent": "white",
+    (r"apollo", {"force_accent": "#ffd36a", "rig": "slim", "headwear": "laurel", "outfit": "tunic", "colour": "gold", "accent": "white",
                  "hair": "curly", "hair_colour": "blonde"}, "bow"),
     (r"artemis", {"rig": "woman", "outfit": "tunic", "colour": "green", "accent": "white", "hair": "ponytail",
                   "hair_colour": "brown"}, "bow"),
@@ -135,13 +137,13 @@ FIGURES = [
                  "hair": "curly"}, None),
     (r"aphrodite|venus", {"rig": "woman", "outfit": "dress", "colour": "pink", "accent": "gold", "hair": "long",
                           "hair_colour": "blonde"}, "flower"),
-    (r"ares\b|^ares", {"rig": "large", "headwear": "helmet", "outfit": "armour", "colour": "red", "accent": "bronze",
+    (r"ares\b|^ares", {"force_accent": "#ff8739", "rig": "large", "headwear": "helmet", "outfit": "armour", "colour": "red", "accent": "bronze",
                        "beard": True}, "sword"),
     (r"demeter", {"rig": "woman", "outfit": "robe", "colour": "green", "accent": "gold", "hair": "bun",
                   "headwear": "laurel"}, "sack"),
     (r"dionysus|bacchus", {"rig": "man", "headwear": "laurel", "outfit": "robe", "colour": "purple", "accent": "green",
                            "hair": "curly", "beard": True}, "goblet"),
-    (r"medusa|gorgon", {"rig": "woman", "headwear": "snakes", "outfit": "dress", "colour": "green", "accent": "gold"},
+    (r"medusa|gorgon", {"force_accent": "#bc8aff", "rig": "woman", "headwear": "snakes", "outfit": "dress", "colour": "green", "accent": "gold"},
      None),
     (r"perseus", {"rig": "man", "outfit": "tunic", "colour": "blue", "accent": "gold", "hair": "curly"},
      "mirror-shield"),
@@ -152,11 +154,11 @@ FIGURES = [
                 "beard": True}, None),
     (r"minotaur|asterion", {"rig": "large", "head": "bull", "outfit": "tunic", "colour": "brown", "accent": "red"}, None),
     # Norse
-    (r"thor\b|^thor", {"rig": "large", "headwear": "winged-helmet", "outfit": "armour", "colour": "red",
+    (r"thor\b|^thor", {"force_accent": "#86c7ff", "rig": "large", "headwear": "winged-helmet", "outfit": "armour", "colour": "red",
                        "accent": "steel", "hair": "long", "hair_colour": "ginger", "beard": True}, "hammer"),
     (r"odin|woden|allfather", {"rig": "elder", "headwear": "hat", "outfit": "coat", "colour": "grey", "accent": "night",
                                "beard": True, "hair_colour": "grey", "attachments": ["eye-patch"]}, "spear"),
-    (r"loki", {"rig": "slim", "outfit": "tunic", "colour": "green", "accent": "gold", "hair": "long",
+    (r"loki", {"force_accent": "#af8bff", "rig": "slim", "outfit": "tunic", "colour": "green", "accent": "gold", "hair": "long",
                "hair_colour": "night"}, None),
     (r"freyja|freya", {"rig": "woman", "outfit": "dress", "colour": "gold", "accent": "white", "hair": "long",
                        "hair_colour": "blonde"}, "gem"),
@@ -188,10 +190,12 @@ def apply(name, look, rig_options=None):
     identity = " ".join(str(look.get(field, "")) for field in ("name", "role"))
     as_dharma = re.search(r"\byama\b", name, re.I) and re.search(r"\bdharma\b", identity, re.I)
     found = figure("dharma" if as_dharma else name)
-    if not found:
-        return look
-    canonical, item = found
+    canonical, item = found or ({}, None)
     out = {**look, **canonical}
+    if force := force_accent(name, out):
+        out["force_accent"] = force
+    if not found:
+        return out
     if rig_options:
         out = {k: v for k, v in out.items()
                if k not in ("headwear", "skin", "outfit", "rig", "hair", "head")
@@ -312,6 +316,30 @@ DIVINE = re.compile(r"ganesh|ganapati|vinayak|shiva|mahadev|rudra|nataraj|parvat
                     r"hayagriva|hanuman|indra|yama|dharma|surya|agni|vayu|varuna|ganga|zeus|^hera$|poseidon|hades|"
                     r"athena|apollo|artemis|hermes|aphrodite|demeter|dionysus|odin|thor\b|^thor|freyja|freya|frigg|"
                     r"baldr|balder|heimdall|^tyr|freyr|god|goddess|^devi?\b|deity|angel", re.I)
+
+def force_accent(name, look):
+    """Fixed palette for a force, independent of wardrobe or scene overrides."""
+    if look.get("force_accent"):
+        return look["force_accent"]
+    canonical = figure(name)
+    if canonical and canonical[0].get("force_accent"):
+        return canonical[0]["force_accent"]
+    identity = f"{name} {look.get('role', '')} {look.get('name', '')}"
+    if re.search(r"\b(?:curse|sorcer\w*|demon\w*|asura|rakshasa|jotun|underworld)\b", identity, re.I):
+        return "#b58aff"
+    if re.search(r"\b(?:fire|flame|fury|rage|war god)\b", identity, re.I):
+        return "#ff8739"
+    if re.search(r"\b(?:ice|frost|restraint|binding|sea god)\b", identity, re.I):
+        return "#76baff"
+    if look.get("aura") or DIVINE.search(name) or re.search(r"\b(?:god(?:dess)?|deity|divine)\b", identity, re.I):
+        return "#ffd36a"
+    return None
+
+
+def accent(name, look):
+    return force_accent(name, look) or "#ffd36a"
+
+
 MOMENT = re.compile(r"\b(appear\w*|descend\w*|reveal\w*|manifest\w*|bless\w*|boons?|grant\w*|heaven\w*|celestial|"
                     r"divine|glow\w*|radian\w*|shin(e|es|ing)|true form|arriv\w*|emerg\w*|vision)\b", re.I)
 

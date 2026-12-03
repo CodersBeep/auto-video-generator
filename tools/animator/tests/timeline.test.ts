@@ -440,3 +440,41 @@ test("the fall clears a standing neighbour throughout the descent on either side
     }
   }
 });
+
+test("a beam tracks its source and target and retains both anchors across a held cut", () => {
+  const s = scene({actors: [{id: "caster", at: "left"}, {id: "target", at: "right"}], timeline: [
+    {t: 4, do: "move", who: "target", to: "center-right", duration: 1.4},
+    {t: 5.5, do: "effect", kind: "beam", from: "caster.face", to: "target", duration: 0.9, colour: "#bc8aff"},
+    {t: 5.5, do: "effect", kind: "burst", from: "caster", radial: true},
+    {t: 5.5, do: "effect", kind: "shockwave", from: "caster.feet"},
+  ]});
+  const state = evaluate(s, 620, 5.8);
+  const [beam, burst, wave] = state.effects.filter(e => ["beam", "burst", "shockwave"].includes(e.kind));
+  assert.deepEqual(beam.originAt(5.8), faceOf(state.actors[0]));
+  assert.ok(beam.targetAt!(4.1).x > beam.targetAt!(5.8).x);
+  assert.equal(burst.duration, 3.4);
+  assert.equal(wave.originAt(5.8).y, state.actors[0].y);
+  const carry = carryAtEnd(s, 620);
+  const carried = carry.effects.find(e => e.kind === "beam")!;
+  assert.equal(carried.start, -0.5);
+  assert.deepEqual(carried.targetAt!(0), beam.targetAt!(6));
+  const next = scene({actors: s.actors, timeline: [
+    {t: 0, do: "move", who: "target", to: "right", duration: 0.2, ease: "linear"},
+  ]});
+  const nextBeam = evaluate(next, 620, 0.2, {carry}).effects.find(e => e.kind === "beam")!;
+  assert.ok(nextBeam.targetAt!(0.2).x > carried.targetAt!(0).x);
+  assert.equal(Episode.safeParse({cast: {caster: {rig: "man"}, target: {rig: "man"}},
+    scenes: [s]}).success, true);
+  assert.equal(Episode.safeParse({cast: {caster: {rig: "man"}, target: {rig: "man"}},
+    scenes: [{...s, timeline: [{do: "effect", kind: "beam", t: 0, from: "caster", to: "caster"}]}]}).success, false);
+});
+
+test("story overlays validate their copy and counts", () => {
+  const sequence = {id: "turn", purpose: "the interruption", cast: [], headline: "A NEW THREAT", subline: "THE WATCHER WAKES"};
+  const counter = {count: 4, total: 9, label: "ORBS"};
+  const s = scene({sequence, accent: "#76baff", counter});
+  assert.deepEqual(s.sequence, sequence);
+  assert.deepEqual(s.counter, counter);
+  assert.throws(() => scene({sequence: {...sequence, headline: "ONE TWO THREE FOUR FIVE"}}));
+  assert.throws(() => scene({counter: {...counter, count: 10}}));
+});

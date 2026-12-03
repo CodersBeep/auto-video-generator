@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {cameraAt, clipsFrame} from "../src/engine/camera";
+import {cameraAt, clipsFrame, episodeShots} from "../src/engine/camera";
 import {evaluate} from "../src/engine/timeline";
 import {check} from "../src/spec/check";
 import {STAGE, type Point} from "../src/engine/layout";
 import {joints} from "../src/rigs/body";
-import {Look, Scene} from "../src/spec/schema";
+import {Episode, Look, Scene} from "../src/spec/schema";
 
 const GROUND = 620;
 const setting = {id: "world-tree-well"};
@@ -229,4 +229,22 @@ test("a portrait whose subject has yet to appear falls back to the whole stage",
   const before = cameraAt(scene, evaluate(scene, GROUND, 1), 1);
   assert.equal(before.zoom, 1);
   assert.ok(cameraAt(scene, evaluate(scene, GROUND, 3), 3).zoom > 2);
+});
+test("an object insert centers the prop and blurs the setting only during the cutaway", () => {
+  const episode = Episode.parse({format: "story", cast: {keeper: {rig: "man"}}, scenes: [{
+    id: "s", duration: 5, setting, sequence: {id: "gift", purpose: "the gift is revealed", cast: ["keeper"]},
+    actors: [{id: "keeper", at: "center-right"}],
+    props: [{id: "bowl", kind: "bowl", at: "center"}],
+    camera: [{t: 0, shot: "establishing"}, {t: 1.5, shot: "insert", on: "bowl", ease: "cut"}],
+  }]});
+  const scene = episode.scenes[0];
+  const [context] = episodeShots(episode, () => GROUND);
+  const at = (t: number) => cameraAt(scene, evaluate(scene, GROUND, t, context.options), t, context);
+  assert.equal(at(1.4).blur, undefined);
+  const insert = at(1.6);
+  assert.ok(insert.zoom > 2);
+  assert.equal(insert.cx, STAGE.width / 2);
+  assert.ok(insert.blur && insert.blur > 0);
+  assert.equal(clipsFrame(scene, evaluate(scene, GROUND, 1.6, context.options), ["bowl"], 1.6, context), false);
+  assert.equal(at(3.3).blur, undefined);
 });

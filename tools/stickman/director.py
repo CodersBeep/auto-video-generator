@@ -26,7 +26,9 @@ from urllib.error import HTTPError, URLError
 
 import os
 
+import counters
 import editing
+import effects
 import extras
 import gods
 import spectacle
@@ -534,6 +536,16 @@ def sequence_plan(result, rows, cast, places, rooms, recipes):
                                                      "cast": list(dict.fromkeys(present)),
                                                      **({"anchor": anchor} if anchor else {})}}
 
+        headline, subline = (item.get(key) for key in ("headline", "subline"))
+        if isinstance(headline, str):
+            title = " ".join(headline.split()).upper()
+            if 0 < len(title.split()) <= 4 and len(title) <= 48 and any(c.isalnum() for c in title):
+                definitions[sid]["sequence"]["headline"] = title
+                if isinstance(subline, str):
+                    subtitle = " ".join(subline.split()).upper()
+                    if 0 < len(subtitle.split()) <= 7 and len(subtitle) <= 84 and any(c.isalnum() for c in subtitle):
+                        definitions[sid]["sequence"]["subline"] = subtitle
+
     lines = result.get("lines")
     if not isinstance(lines, list):
         return {}
@@ -542,6 +554,7 @@ def sequence_plan(result, rows, cast, places, rooms, recipes):
         return {}
     assigned = dict(zip(ids, (item.get("sequence") for item in lines)))
     seen, plan, previous = set(), {}, None
+    headlines_left = len(definitions) // 2
     for sid, _, _, _, graphic in rows:
         if graphic:
             previous = None
@@ -555,6 +568,13 @@ def sequence_plan(result, rows, cast, places, rooms, recipes):
         anchor = definitions[group]["sequence"].get("anchor")
         if opening and anchor and anchor != group and anchor not in seen:
             return {}
+        if opening:
+            sequence = definitions[group]["sequence"]
+            if not seen or not headlines_left:
+                sequence.pop("headline", None)
+                sequence.pop("subline", None)
+            elif "headline" in sequence:
+                headlines_left -= 1
         seen.add(group)
         plan[sid] = {**definitions[group], "continue": not opening}
         previous = group
@@ -619,7 +639,10 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True):
         "(calm, wind or rain), cast ids present at any point in the shot, and a short purpose. Mark an anchor with "
         "anchor: true and return to its exact place and composition using return_to: anchor id on a new sequence. "
         "Only change place on actual travel or a flashback. Put room, site, recipe, landmarks, light and haze on the sequence. "
-        "Return JSON {\"sequences\": [{\"id\", \"place\", \"time\", \"weather\", \"cast\", \"purpose\"}], "
+        "For about half the sequences whose purpose is a major reversal, reveal, intervention or resolution, add a "
+        "headline (2–4 words, or one emphatic word) and an optional subline (up to 7 words) describing the turn. "
+        "Omit both on the opening sequence, routine travel, and connective beats. "
+        "Return JSON {\"sequences\": [{\"id\", \"place\", \"time\", \"weather\", \"cast\", \"purpose\", \"headline\", \"subline\"}], "
         "\"lines\": [{\"id\", \"sequence\", "
          if story_format else
          "You plan the pictures of an animated video. For each narration line choose the place and describe "
@@ -874,6 +897,8 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
          "in its hint, list the actors and props referenced by the new cues using their established ids. "
          "Cue only the new action, reaction or arrival. The director preserves placement, poses and held props. Use a timed show with an effect for a magical "
          "arrival. Use hide for a departure. Add no camera changes or transitions.\n"
+         "- When a line centers on a story object, include that object as a separately named prop so the editor "
+         "can frame it. Keep its id across the held sequence.\n"
          "- Between sequences, open on the wide master.\n"
          if story_format else
          "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
@@ -1226,7 +1251,10 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if not isinstance(item, dict) or item.get("do") not in ACTIONS or not isinstance(item.get("t"), (int, float)):
             continue
         need = ACTIONS[item["do"]]
-        if not all(points_at(kind, item.get(field)) for field, kind in need.items()):
+        emitter = item.get("from")
+        actor_anchor = (item["do"] == "effect" and isinstance(emitter, str)
+                        and emitter.split(".")[0] in actor_ids and emitter.endswith((".hand", ".feet")))
+        if not all((field == "from" and actor_anchor) or points_at(kind, item.get(field)) for field, kind in need.items()):
             continue
         action = {"t": round(min(max(0.0, float(item["t"])), duration - 0.3), 2), "do": item["do"]}
         for field, kind in need.items():
@@ -1244,6 +1272,14 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if item["do"] in ("sit", "put-down") and ident(item.get("on")) in prop_ids:
             action["on"] = ident(item["on"])
         if item["do"] == "effect":
+            if action["kind"] == "beam":
+                source = str(action["from"]).split(".")[0]
+                target = ident(item.get("to"))
+                if source not in actor_ids or target not in actor_ids or source == target:
+                    continue
+                action["to"] = target
+            if item.get("radial") is True and action["kind"] == "burst":
+                action["radial"] = True
             if isinstance(item.get("amount"), int):
                 action["amount"] = min(200, max(1, item["amount"]))
             if re.fullmatch(r"#[0-9a-fA-F]{6}", str(item.get("colour", ""))):
@@ -1296,6 +1332,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if hint.get("story"):
             signs.add(scene, raw.get("sign") or hint.get("sign"), narration, catalog, story=True)
         if sequence:
+            effects.stage(scene, narration, cast)
+            counters.stage([scene])
             editing.sequence_shot(scene)
         return scene
     active_cast = {cid: look for cid, look in cast.items() if cid not in retired} if retired else cast
@@ -1358,6 +1396,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     spectacle.stage(scene, narration, cast, catalog)
     gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
     if sequence:
+        effects.stage(scene, narration, cast)
+        counters.stage([scene])
         editing.sequence_shot(scene)
     return scene
 
@@ -1622,6 +1662,7 @@ def apply_rules(scenes, rows=None):
             if subject:
                 scene["camera"].append({"t": round(scene["duration"] * 0.6, 2), "shot": "medium", "on": subject})
         previous = scene
+    counters.stage(scenes)
     return scenes
 
 
@@ -1947,7 +1988,13 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
 
     # Creatures are drawn as props (Surasa as the sea serpent), so the animator's cast lists only the rigged.
     drawn = {name: look for name, look in cast.items() if "creature" not in look}
+    if is_story:
+        for name, look in drawn.items():
+            if force := gods.force_accent(name, look):
+                look["force_accent"] = force
     episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": drawn, "scenes": apply_rules(scenes, by_id)}
+    if is_story:
+        episode["format"] = "story"
     rows_by_id = {row[0]: row for row in rows}
 
     locked = {sid for sid, entry in world.items()
@@ -2038,7 +2085,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         apply_rules(episode["scenes"], rows_by_id)
         repair(episode, restage_scenes, catalog)
     if is_story:
-        story.add_titles(episode["scenes"], cast)
+        for scene in episode["scenes"]:
+            scene.pop("character_titles", None)
     return episode
 
 

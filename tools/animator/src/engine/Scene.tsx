@@ -3,9 +3,9 @@ import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec, SceneSpec} from "../spec/schema";
 import {Person} from "../rigs/Person";
 import {Effect, LIGHT_EFFECTS} from "../world/effects";
-import {ActorHalo, BodyShimmer, DivineHalo, HorizonMist, RevealLight} from "../world/cinematic";
+import {ActorHalo, BodyShimmer, ClimaxEffect, DivineHalo, HorizonMist, RevealLight} from "../world/cinematic";
 import {INDOOR} from "../world/indoor";
-import {palette} from "../world/palette";
+import {cloth, palette} from "../world/palette";
 import {propEra, propShape} from "../world/props";
 import {Icon} from "../world/icon";
 import {Infographic} from "../graphics/Infographic";
@@ -66,7 +66,8 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
   const sequenceTime = context?.options.sequenceTime ?? 0;
   const clock = sequenceTime + t;
   const onClock = (effect: EffectState) => sequenceTime === 0 ? effect : {...effect,
-    start: Math.round((effect.start + sequenceTime) * 1e9) / 1e9, originAt: (time: number) => effect.originAt(time - sequenceTime)};
+    start: Math.round((effect.start + sequenceTime) * 1e9) / 1e9, originAt: (time: number) => effect.originAt(time - sequenceTime),
+    targetAt: effect.targetAt && ((time: number) => effect.targetAt!(time - sequenceTime))};
   const titles = showTitles && scene.character_titles?.filter((title, index, entries) => {
     const matches = (other: typeof title) => other.name.trim().toLowerCase() === title.name.trim().toLowerCase();
     return title.start < scene.duration && !entries.slice(0, index).some(other => other.start < scene.duration && matches(other))
@@ -88,6 +89,13 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
   const state = evaluate(scene, place.ground, t, {cast: episode.cast, ...context?.options});
   const cam = cameraAt(scene, state, t, context);
   const flash = flashAt(scene, t, fps);
+  const placeProps = {room, recipe, place: scene.setting.id, empty: scene.setting.empty, p,
+    time: scene.setting.time, t: clock, cam};
+  const forceColour = (id?: string) => {
+    const accent = episode.format === "story" && id ? episode.cast[id]?.force_accent : undefined;
+    return accent ? cloth(p, accent) : undefined;
+  };
+  const climax = (effect: EffectState) => effect.radial || effect.kind === "beam" || effect.kind === "shockwave";
 
   const zOf = new Map(scene.actors.map((a) => [a.id, a.z]));
   const auraIds = new Set(scene.actors.filter((a) => a.aura).map((a) => a.id));
@@ -139,6 +147,32 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
     ...[...state.props.values()].filter((prop) => prop.opacity <= 0).map((prop) => `prop-${prop.spec.id}`)]);
   const opacity = new Map(state.actors.map((a) => [`actor-${a.id}`, a.opacity]));
 
+  const foreground = <>
+    {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
+    {mist && <HorizonMist ground={place.ground} night={scene.setting.time === "night"} t={clock} />}
+    {haloProps.map((prop) => {
+      const shape = propShape(prop.spec.kind);
+      const rider = state.actors.find(actor => actor.seat === prop.spec.id && actor.opacity > 0);
+      return <g key={prop.spec.id} opacity={prop.opacity} transform={propTransform(prop)}>
+        <DivineHalo y={-shape.height * 0.65} radius={Math.max(65, shape.height, (shape.width ?? 0) * 0.65)}
+          t={clock} colour={forceColour(rider?.id)} />
+      </g>;
+    })}
+    {state.effects.filter(effect => effect.radial)
+      .map((effect, i) => <ClimaxEffect key={i} effect={onClock(effect)} t={clock} />)}
+    {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
+      && (episode.cast[actor.id].aura || !glowingChariots.has(actor.seat ?? "")))
+      .map((actor) => <ActorHalo key={actor.id} actor={actor} t={clock} colour={forceColour(actor.id)} />)}
+    {state.effects.filter((e) => e.personal)
+      .map((effect, i) => <Effect key={`personal-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
+    {things.filter((thing) => !hidden.has(thing.key))
+      .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
+    {state.actors.filter(actor => (actor.revealLight?.glow ?? 0) > 0)
+      .map(actor => <RevealLight key={actor.id} actor={actor} colour={forceColour(actor.id)} />)}
+    {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind) && !climax(e))
+      .map((effect, i) => <Effect key={i} effect={onClock(effect)} t={clock} p={p} />)}
+  </>;
+
   return (
     <AbsoluteFill>
       <svg viewBox={`0 0 ${STAGE.width} ${STAGE.height}`} width="100%" height="100%"
@@ -169,27 +203,10 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
           </filter>
         </defs>
         {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <>
-        <Place room={room} recipe={recipe} place={scene.setting.id} empty={scene.setting.empty} p={p} time={scene.setting.time} t={clock} cam={cam}>
-          {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
-          {mist && <HorizonMist ground={place.ground} night={scene.setting.time === "night"} t={clock} />}
-          {haloProps.map((prop) => {
-            const shape = propShape(prop.spec.kind);
-            return <g key={prop.spec.id} opacity={prop.opacity} transform={propTransform(prop)}>
-              <DivineHalo y={-shape.height * 0.65} radius={Math.max(65, shape.height, (shape.width ?? 0) * 0.65)} t={clock} />
-            </g>;
-          })}
-          {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
-            && (episode.cast[actor.id].aura || !glowingChariots.has(actor.seat ?? "")))
-            .map((actor) => <ActorHalo key={actor.id} actor={actor} t={clock} />)}
-          {state.effects.filter((e) => e.personal)
-            .map((effect, i) => <Effect key={`personal-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
-          {things.filter((thing) => !hidden.has(thing.key))
-            .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
-          {state.actors.filter(actor => (actor.revealLight?.glow ?? 0) > 0)
-            .map(actor => <RevealLight key={actor.id} actor={actor} />)}
-          {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind))
-            .map((effect, i) => <Effect key={i} effect={onClock(effect)} t={clock} p={p} />)}
-        </Place>
+        {cam.blur ? <>
+          <g style={{filter: `blur(${cam.blur}px)`}}><Place {...placeProps}>{null}</Place></g>
+          <g transform={layerTransform(cam, 1)}>{foreground}</g>
+        </> : <Place {...placeProps}>{foreground}</Place>}
         <Ambient setting={room ?? scene.setting.id} time={scene.setting.time} t={clock} cam={cam} p={p} />
         {scene.setting.weather === "rain" && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20} fill="#9aa3ad" style={{mixBlendMode: "multiply"}} />
@@ -199,8 +216,10 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
             fill={SHADE[scene.setting.time].colour} style={{mixBlendMode: "multiply"}} />
         )}
         <g transform={layerTransform(cam, 1)}>
-          {state.effects.filter((e) => LIGHT_EFFECTS.has(e.kind) && !e.personal)
+          {state.effects.filter((e) => LIGHT_EFFECTS.has(e.kind) && !e.personal && !climax(e))
             .map((effect, i) => <Effect key={`l${i}`} effect={onClock(effect)} t={clock} p={p} />)}
+          {state.effects.filter((effect) => climax(effect) && !effect.radial)
+            .map((effect, i) => <ClimaxEffect key={i} effect={onClock(effect)} t={clock} />)}
         </g>
         </>}
       </svg>
