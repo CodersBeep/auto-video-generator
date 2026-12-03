@@ -5,6 +5,8 @@ the climax (its key moment, as retimed to the spoken verb). Works for any story:
 scenes' key actions, not from the topic.
 """
 
+from hashlib import sha256
+
 # How dramatic each kind of key moment is, for picking the cold open.
 DRAMA = {"strike": 6, "fight": 6, "fall": 5, "transform": 5, "grow": 5, "tower-over": 4, "chase": 4, "discover": 3,
          "embrace": 2, "handover": 2, "eat": 2}
@@ -12,6 +14,20 @@ HOOK_LENGTH = 2.6   # seconds: long enough to read the image, short enough to le
 HOOK_LEAD = 1.4     # the hook starts this long before the key moment, so the blow lands inside it
 HOOK_PUSH = 1.25    # the hook pushes in to this zoom over its length
 END_LENGTH = 3.2
+CTA_PAUSE = 0.7
+CTA_HOLD = 0.9
+STORY_CTAS = (
+    "For more forgotten myths, subscribe and tell me in the comments which story to tell next.",
+    "If you enjoyed this myth, subscribe for more and leave your next story suggestion below.",
+    "Subscribe for more myths, and let me know in the comments which tale I should tell next.",
+    "Want another myth like this one? Subscribe and tell me in the comments what you'd like to hear next.",
+)
+
+
+def story_cta(title):
+    """Choose a repeatable closing line for a story title."""
+    digest = sha256(str(title or "").strip().casefold().encode("utf-8")).digest()
+    return STORY_CTAS[digest[0] % len(STORY_CTAS)]
 
 
 def climax(scenes):

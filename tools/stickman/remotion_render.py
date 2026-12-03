@@ -373,11 +373,10 @@ def render_episode(source, work, output, args):
         raise ValueError("The animator cannot draw this episode:\n  " + "\n  ".join(found))
     scenes = episode["scenes"]
 
-    def narrate(index):
-        text = scenes[index].get("narration", "").strip()
+    def narrate(text, voice):
+        text = text.strip()
         if not text:
             return None
-        voice = work / f"voice-{index}.mp3"
         words = speak(args.edge_tts, text, voice)
         if words is None:
             subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
@@ -389,8 +388,21 @@ def render_episode(source, work, output, args):
             caption_timeline(voice.with_suffix(".srt"), voice.with_suffix(".tsv"), text)
         return voice, words
 
+    def probe_length(voice):
+        return float(subprocess.check_output(
+            [args.ffprobe, "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=nw=1:nk=1", str(voice)], text=True))
+
+    end = scenes[-1]
+    cta = (packaging.story_cta(episode.get("title"))
+           if episode.get("format") == "story" and end.get("id") == "end"
+           and (end.get("card") or {}).get("calm") and end.get("narration", "").strip() else None)
     with ThreadPoolExecutor(max_workers=3) as pool:
-        narrated = list(pool.map(narrate, range(len(scenes))))
+        jobs = [pool.submit(narrate, scene.get("narration", ""), work / f"voice-{index}.mp3")
+                for index, scene in enumerate(scenes)]
+        cta_job = pool.submit(narrate, cta, work / "voice-cta.mp3") if cta else None
+        narrated = [job.result() for job in jobs]
+        cta_audio = cta_job.result() if cta_job else None
     voices = [item[0] if item else None for item in narrated]
 
     fps = episode.get("fps", 24)
@@ -400,11 +412,33 @@ def render_episode(source, work, output, args):
         if item is None:
             continue
         voice, words = item
-        audio_length = float(subprocess.check_output(
-            [args.ffprobe, "-v", "error", "-show_entries", "format=duration",
-             "-of", "default=nw=1:nk=1", str(voice)], text=True))
+        audio_length = probe_length(voice)
         spoken = words[-1][1] if words else audio_length
         planned = scene["duration"]
+        if scene is end and cta_audio:
+            cta_voice, cta_words = cta_audio
+            # Match the caption offset to the padded question's audio length.
+            offset = audio_length + packaging.CTA_PAUSE
+            cta_length = probe_length(cta_voice)
+            combined = work / "voice-end.wav"
+            subprocess.run([args.ffmpeg, "-v", "error", "-y", "-i", str(voice), "-i", str(cta_voice),
+                            "-filter_complex", f"[0:a]apad=pad_dur={packaging.CTA_PAUSE}[question];"
+                            "[question][1:a]concat=n=2:v=0:a=1[out]",
+                            "-map", "[out]", "-c:a", "pcm_s16le", str(combined)], check=True)
+            voices[index] = combined
+            end["card"]["subscribe_at"] = offset + cta_length
+            end["duration"] = max(packaging.END_LENGTH, end["card"]["subscribe_at"] + packaging.CTA_HOLD)
+            end["captions"] = []
+            if args.subtitles:
+                pages = word_captions(cta_words, cta) if cta_words else captions(cta_voice.with_suffix(".tsv"))
+                for page in pages:
+                    page["start"] += offset
+                    page["end"] += offset
+                    for word in page.get("words", []):
+                        word["t"] += offset
+                end["captions"] = pages
+            total_narration += spoken + (cta_words[-1][1] if cta_words else cta_length)
+            continue
         travel_shift = 0.0
         if args.subtitles and not scene.get("card", {}).get("calm"):
             scene["captions"] = word_captions(words, scene.get("narration")) if words \

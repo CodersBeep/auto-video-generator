@@ -3,8 +3,8 @@ import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
 import type {Palette} from "../world/palette";
 import {ease} from "./ease";
 
-export function Card({title, p, calm = false, overlay = false}: {
-  title: string; p: Palette; calm?: boolean; overlay?: boolean;
+export function Card({title, p, calm = false, overlay = false, subscribeAt}: {
+  title: string; p: Palette; calm?: boolean; overlay?: boolean; subscribeAt?: number;
 }) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -21,9 +21,15 @@ export function Card({title, p, calm = false, overlay = false}: {
       </svg>}
       <AbsoluteFill style={{justifyContent: overlay ? "flex-start" : "center", alignItems: "center",
         padding: overlay ? "5% 10% 0" : "0 12%"}}>
-        <div style={{fontFamily: "Georgia, 'DejaVu Serif', serif", fontWeight: 700, fontSize: overlay ? 72 : calm ? 76 : 96, lineHeight: 1.1,
+        <div style={{position: "relative", fontFamily: "Georgia, 'DejaVu Serif', serif", fontWeight: 700, fontSize: overlay ? 72 : calm ? 76 : 96, lineHeight: 1.1,
           color: overlay ? p.bone : p.night, textShadow: overlay ? "0 2px 10px #000" : undefined, textAlign: "center", opacity: rise, transform: `translateY(${(1 - rise) * 30}px)`}}>
           {title}
+          {subscribeAt !== undefined && t >= subscribeAt &&
+            <div style={{position: "absolute", top: "100%", left: 0, right: 0, marginTop: 32,
+              fontFamily: "sans-serif", fontSize: 32, letterSpacing: "0.16em",
+              opacity: ease("out", Math.min(1, (t - subscribeAt) / 0.45))}}>
+              SUBSCRIBE
+            </div>}
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
