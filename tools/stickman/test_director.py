@@ -619,3 +619,13 @@ class StoryContinuityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SkyStandingTests(unittest.TestCase):
+    def test_someone_standing_in_open_sky_flies_instead_of_getting_a_boat(self):
+        scene = {"setting": {"id": "sky"}, "actors": [{"id": "charioteer", "at": "center"}], "props": [],
+                 "timeline": [{"t": 0.5, "do": "walk-to", "who": "charioteer", "target": "left"}], "camera": []}
+        director.fix_by_removal(scene, ["scene s13: charioteer would stand on water in sky; ..."], CATALOG)
+        self.assertEqual("fly", scene["actors"][0]["pose"])
+        self.assertEqual([], scene["props"])
+        self.assertEqual([], scene["timeline"])

@@ -1408,7 +1408,13 @@ def fix_by_removal(scene, problems, catalog):
         if m := re.match(r"(\S+) would stand on water", text):
             # Give them a boat to stand on.
             actor = next((a for a in scene["actors"] if a["id"] == m.group(1)), None)
-            if actor:
+            if actor and scene.get("setting", {}).get("id") == "sky":
+                # In open sky there is nothing to stand on: they fly, and keep flying through the scene.
+                actor.pop("on", None)
+                actor["pose"] = "fly"
+                scene["timeline"][:] = [a for a in scene["timeline"]
+                                        if not (a.get("who") == actor["id"] and a.get("do") in ("walk-to", "run-to", "move", "pose", "sit", "kneel", "jump"))]
+            elif actor:
                 scene["props"].append({"id": f"boat-{actor['id']}", "kind": "boat", "at": actor["at"] if actor["at"] in SLOTS else "center"})
                 actor["on"] = f"boat-{actor['id']}"
                 actor.pop("holding", None)
