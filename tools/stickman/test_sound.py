@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import tempfile
@@ -9,31 +10,31 @@ import sound
 
 
 class CueTests(unittest.TestCase):
-    def test_a_strike_whooshes_then_lands(self):
+    def test_a_short_strike_has_one_impact(self):
         scene = {"duration": 5, "timeline": [{"t": 1.0, "do": "strike", "who": "hero"}],
                  "camera": [{"t": 0, "shot": "wide"}, {"t": 1.7, "shot": "close", "shake": 0.7}]}
-        self.assertEqual([(1.504, "whoosh"), (1.696, "impact")], sound.cues(scene),
+        self.assertEqual([(1.696, "impact")], sound.cues(scene),
                          "the impact's camera shake is not a second rumble")
 
-    def test_action_layers_match_the_choreography(self):
+    def test_action_cues_match_the_choreography(self):
         cases = [
-            ({"do": "strike", "who": "thor", "duration": 1}, [(1.42, "whoosh"), (1.58, "impact"), (1.58, "thunder")]),
-            ({"do": "strike", "target": "sword", "duration": 1}, [(1.42, "whoosh"), (1.58, "clang"), (1.58, "impact")]),
-            ({"do": "effect", "kind": "shockwave"}, [(1, "boom"), (1, "whoosh")]),
-            ({"do": "effect", "kind": "burst"}, [(1, "boom"), (1, "shimmer")]),
-            ({"do": "effect", "kind": "beam"}, [(1, "shimmer"), (1, "whoosh")]),
-            ({"do": "change-form", "form": "falcon"}, [(1, "shimmer"), (1, "wingbeats")]),
+            ({"do": "strike", "who": "thor", "duration": 1}, [(1.58, "thunder")]),
+            ({"do": "strike", "target": "sword", "duration": 1}, [(1.58, "clang")]),
+            ({"do": "effect", "kind": "shockwave"}, []),
+            ({"do": "effect", "kind": "burst"}, []),
+            ({"do": "effect", "kind": "beam"}, []),
+            ({"do": "change-form", "form": "falcon"}, [(1, "shimmer")]),
             ({"do": "transform"}, [(1, "shimmer")]),
             ({"do": "shimmer"}, [(1, "shimmer")]),
-            ({"do": "costume"}, [(1, "whoosh")]),
+            ({"do": "costume"}, []),
             ({"do": "pose", "pose": "fly"}, [(1, "wingbeats")]),
-            ({"do": "ride"}, [(1, "hooves"), (1, "wheels")]),
+            ({"do": "ride", "on": "horse"}, [(1, "hooves")]),
             ({"do": "move", "who": "chariot", "duration": 3}, [(1, "wheels"), (3, "wheels")]),
             ({"do": "move", "who": "goat"}, [(1, "hooves")]),
             ({"do": "open", "who": "gatehouse.gate"}, [(1, "creak")]),
-            ({"do": "reveal"}, [(1, "chime"), (1, "swell")]),
+            ({"do": "reveal"}, [(1, "chime")]),
             ({"do": "give", "who": "a", "to": "b", "lap": True, "duration": 1}, [(1.4, "swell"), (2, "clink")]),
-            ({"do": "eat", "duration": .5}, [(1, "clink"), (1.25, "chew")]),
+            ({"do": "eat", "duration": .5}, [(1, "clink")]),
             ({"do": "knock-back"}, [(1, "impact"), (1.7, "thud")]),
             ({"do": "fall-down"}, [(1.495, "thud")]),
         ]
@@ -47,20 +48,19 @@ class CueTests(unittest.TestCase):
         scene = {"narration": "Shankh, bell and horn. Blades clash.", "words": [
             [.1, .3, "Shankh,"], [.5, .6, "bell"], [.7, .8, "and"], [.9, 1.1, "horn."],
             [1.3, 1.5, "Blades"], [1.6, 1.8, "clash."]]}
-        self.assertEqual([(.1, "conch"), (.5, "bell"), (.9, "horn"), (1.6, "clang")], sound.cues(scene))
+        self.assertEqual([(.1, "conch"), (.9, "horn"), (1.6, "clang")], sound.cues(scene))
 
-    def test_ambience_matches_the_setting_and_holds_through_continue(self):
+    def test_ambience_matches_the_setting_even_through_continue(self):
         for place, options, expected in [
             ("mountains", {}, "wind"), ("forest", {}, "birds"), ("forest", {"time": "night"}, "crickets"),
-            ("norse-hall", {}, "fire"), ("riverbank", {}, "stream"), ("sea", {}, "sea"),
-            ("plain", {"room": "throne"}, "crowd"), ("plain", {"room": "feast-hall"}, "crowd"),
+            ("norse-hall", {"recipe": {"fire": "hearth"}}, "fire"), ("riverbank", {}, "stream"), ("sea", {}, "sea"),
             ("plain", {"weather": "rain"}, "rain"),
         ]:
             with self.subTest(place=place, options=options):
                 self.assertIn(expected, sound.ambience({"setting": {"id": place, **options}}))
         forest = {"setting": {"id": "forest"}, "sequence": {"id": "grove"}}
         sea = {"setting": {"id": "sea"}, "sequence": {"id": "grove"}, "transition_in": "continue"}
-        self.assertEqual([("birds",), ("birds",), ("sea",)],
+        self.assertEqual([("birds",), ("sea",), ("sea",)],
                          sound.ambience_sequence([forest, sea, dict(sea, transition_in="cut")]))
 
     def test_music_filters_duck_swell_and_drop_before_the_reveal(self):
@@ -73,7 +73,7 @@ class CueTests(unittest.TestCase):
         graph = ffmpeg.call_args.args[0]
         filtergraph = graph[graph.index("-filter_complex") + 1]
         self.assertIn("1-0.683772*min(clip((t-(0.700000))/0.300000", filtergraph)
-        self.assertIn("1+1.2*clip(min(clip((t-(0.900000))/2.850000", filtergraph)
+        self.assertIn("1+.6*clip(min(clip((t-(0.900000))/2.850000", filtergraph)
         self.assertIn("1-.97*clip", filtergraph)
         self.assertEqual("loudnorm=I=-14:TP=-1:LRA=7", sound.LOUDNESS_TARGET)
 
@@ -89,7 +89,7 @@ class CueTests(unittest.TestCase):
             {"t": 2.0, "do": "fall-down", "who": "a"},
             {"t": 3.0, "do": "scale", "who": "a", "scale": 2.0},
             {"t": 3.1, "do": "scale", "who": "b", "scale": 0.5}]}
-        self.assertEqual(["whoosh", "chime", "thud", "rumble"], [name for _, name in sound.cues(scene)])
+        self.assertEqual(["thud", "rumble"], [name for _, name in sound.cues(scene)])
 
     def test_cues_are_capped_spaced_and_inside_the_scene(self):
         scene = {"duration": 3, "timeline": [{"t": 0.1 * i, "do": "effect", "kind": "sparks", "from": "a"}
@@ -103,23 +103,55 @@ class CueTests(unittest.TestCase):
         self.assertTrue(sound.tense({"timeline": [{"do": "strike", "who": "a"}]}))
         self.assertFalse(sound.tense({"timeline": [{"do": "talk-to", "who": "a", "target": "b"}]}))
 
-    def test_walks_have_footsteps_blows_thunder_and_shocks_gasp(self):
-        scene = {"duration": 6, "actors": [{"id": "a"}, {"id": "b"}, {"id": "c"}], "timeline": [
-            {"t": 0.2, "do": "walk-to", "who": "a", "target": "b", "duration": 1.3},
-            {"t": 2.0, "do": "effect", "kind": "burst", "from": "b"},
-            {"t": 3.0, "do": "emote", "who": "c", "emotion": "shock"},
-            {"t": 4.0, "do": "eat", "who": "a"}]}
-        names = [name for _, name in sound.cues(scene)]
-        self.assertEqual(3, names.count("step-stone"), "a step every 0.42 s of a 1.3 s walk")
-        snowy = dict(scene, setting={"id": "giant-hall"})
-        self.assertIn("step-snow", [name for _, name in sound.cues(snowy)], "feet crunch in the giants' snow")
-        self.assertNotIn("thunder", names, "a happy burst is not a thunderclap")
-        fight = dict(scene, timeline=scene["timeline"] + [{"t": 1.9, "do": "knock-back", "who": "b"}])
-        self.assertIn("thunder", [name for _, name in sound.cues(fight)], "a blow's lightning brings thunder")
-        self.assertEqual(1, [n for _, n in sound.cues(dict(scene, timeline=[
-            {"t": 0.5 * i, "do": "emote", "who": "c", "emotion": "fear"} for i in range(4)]))].count("crowd-gasp"))
-        self.assertIn("crowd-gasp", names, "three people on screen gasp together")
-        self.assertEqual(2, names.count("chew"))
+    def test_only_the_visible_walker_gets_two_steps(self):
+        scene = {"duration": 6, "camera": [{"t": 0, "frame": ["a"]}], "timeline": [
+            {"t": 0, "do": "walk-to", "who": "b", "duration": 3},
+            {"t": 1, "do": "walk-to", "who": "a", "duration": 3},
+            {"t": 2, "do": "walk-to", "who": "a", "duration": 3}]}
+        self.assertEqual([(1.48, "step-stone"), (1.96, "step-stone")], sound.cues(scene))
+        self.assertIn((1.48, "step-snow"), sound.cues(dict(scene, setting={"id": "jotunheim"})))
+
+    def test_small_stumble_and_decorative_effects(self):
+        scene = {"duration": 6, "narration": "The mouse stumbles and bells ring.", "timeline": [
+            {"t": .3, "do": "move", "who": "mushika", "duration": 3},
+            {"t": 1.5, "do": "effect", "kind": "dust", "from": "mushika"},
+            {"t": 2, "do": "effect", "kind": "shockwave", "from": "a"},
+            {"t": 2.1, "do": "effect", "kind": "sparkle", "from": "a"}]}
+        self.assertEqual([(1.8, "patter")], sound.cues(scene))
+        blast = {"narration": "The boulder explodes.", "timeline": [{"do": "effect", "kind": "burst", "t": 2}]}
+        self.assertEqual([(2, "boom")], sound.cues(blast))
+
+    def test_chime_cooldown_cuts_and_silent_inserts(self):
+        first = {"duration": 6, "timeline": [{"do": "reveal", "t": 1}, {"do": "lift-veil", "t": 2},
+                                            {"do": "fall", "t": 5.35}]}
+        next_scene = {"duration": 6, "timeline": [{"do": "ring-bell", "t": .05}, {"do": "reveal", "t": 1}]}
+        third = {"duration": 6, "timeline": [{"do": "reveal", "t": 1}]}
+        self.assertEqual([[(1, "chime"), (5.8, "thud")], [], [(1, "chime")]],
+                         sound.cue_sequence([first, next_scene, third], [6, 6, 6]))
+        self.assertEqual([], sound.cues(dict(third, insert={"start": .5, "duration": 2})))
+        self.assertEqual([], sound.cues(dict(third, card={"title": "Title"})))
+
+    def test_halls_and_calm_divine_rooms_have_no_bed(self):
+        for place in ("norse-hall", "shrine", "kailash", "unknown"):
+            with self.subTest(place=place):
+                self.assertEqual((), sound.ambience({"setting": {"id": place},
+                                                    "narration": "The lamps were lit during the feast."}))
+
+    def test_story_score_for_race_flight_and_revelation(self):
+        saved = Path(__file__).resolve().parents[2] / "ref" / "ganesha-race-2.episode.json"
+        scenes = json.loads(saved.read_text())["scenes"] if saved.is_file() else [
+            {"id": "s10", "narration": "Whoever circles the world first takes the fruit."},
+            {"id": "s12", "narration": "The peacock beats its wings and lifts above the white peaks."},
+            {"id": "s18", "narration": "He bows to his seated parents and circles them."},
+            {"id": "s20", "narration": "The hall is quieter than he expected."},
+        ]
+        score = dict(zip((scene["id"] for scene in scenes), sound.moods(scenes)))
+        self.assertEqual(["tense", "epic", "wonder", "wonder"], [score[s] for s in ("s10", "s12", "s18", "s20")])
+        self.assertEqual("wonder", sound.mood({"props": [{"id": "gift", "divine": True}],
+                         "actors": [{"id": "a", "holding": "gift"}], "timeline": [{"do": "give", "who": "a"}]}))
+        self.assertEqual(["epic", "epic"], sound.moods([
+            {"sequence": {"id": "journey", "headline": "Flight across the sea"}}, {"sequence": {"id": "journey"}},
+        ]))
 
     def test_the_music_follows_the_scene(self):
         self.assertEqual("epic", sound.mood({"timeline": [{"do": "strike", "who": "a"}]}))
@@ -152,6 +184,33 @@ class CueTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
 class RenderTests(unittest.TestCase):
+    def test_ambience_uses_recordings_and_fallback_is_quieter(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            for name in sound.AMBIENCES:
+                with self.subTest(name=name):
+                    real = sound.ambience_recording(name)
+                    self.assertIsNotNone(real)
+                    path, gain = sound.ambience_loop("ffmpeg", work, name)
+                    self.assertGreater(sound.wave_length(path), 8, real)
+                    self.assertAlmostEqual(-50, sound.integrated_level("ffmpeg", path, f"volume={gain}"), delta=.3)
+            with tempfile.TemporaryDirectory() as missing, unittest.mock.patch.object(sound, "SOUND_DIR", Path(missing)):
+                path, gain = sound.ambience_loop("ffmpeg", Path(missing), "wind")
+                self.assertAlmostEqual(-62, sound.integrated_level("ffmpeg", path, f"volume={gain}"), delta=1)
+
+    def test_loop_segment_wraps_to_the_head_sample(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, _ = sound.ambience_loop("ffmpeg", Path(folder), "sea")
+
+            def samples(filters):
+                return subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(path),
+                                                "-af", filters, "-f", "s16le", "-"])
+
+            start = sound.wave_length(path) - .1
+            tail = samples(f"atrim=start={start}")
+            head = samples("atrim=end=0.1")
+            self.assertEqual(tail + head, samples(sound.loop_segment(path, start, .2)))
+
     def test_every_mood_and_ambience_renders_a_bed_of_the_scene_length(self):
         with tempfile.TemporaryDirectory() as folder:
             for i, (name, place) in enumerate([("calm", "norse-hall"), ("tense", "mountains"), ("triumph", "sea"),
@@ -186,11 +245,11 @@ if __name__ == "__main__":
 
 class EveryPlaceTests(unittest.TestCase):
     def test_every_outdoor_or_story_place_has_life_or_sound(self):
-        import json, pathlib, re
-        root = pathlib.Path(__file__).parent.parent / "animator"
-        places = json.load(open(root / "manifest.json"))["settings"]
+        import re
+        root = Path(__file__).parent.parent / "animator"
+        places = json.loads((root / "manifest.json").read_text())["settings"]
         ambient = (root / "src/world/ambient.tsx").read_text()
         quiet = {"plain", "lab", "classroom", "home", "space"}
-        missing = [k for k in places if k not in quiet and k not in sound.AMBIENCE_FOR
+        missing = [k for k in places if k not in quiet and k not in sound.AMBIENCE_FOR and k not in sound.QUIET_PLACES
                    and not re.search('["\']?' + re.escape(k) + '["\']?\\s*:', ambient)]
         self.assertEqual([], missing, "a new place needs an entry in sound.AMBIENCE_FOR or ambient.tsx AMBIENT")
