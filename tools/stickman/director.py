@@ -218,7 +218,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
             beast = gods.creature(name, look, rig["rigs"])
             cast[name] = beast if beast and "creature" in beast else clean_look(beast or look, rig)
             if isinstance(look.get("groups"), list):
-                cast[name]["groups"] = [group for group in verbs.GROUPS if group in look["groups"]]
+                cast[name]["groups"] = list(dict.fromkeys(group for value in look["groups"]
+                                                           if (group := ident(value))))
             for field, limit in (("name", 48), ("role", 60)):
                 if isinstance(look.get(field), str) and look[field].strip():
                     cast[name][field] = " ".join(look[field].split())[:limit]
@@ -613,6 +614,55 @@ def fallback_sequences(rows, world, cast, era, catalog):
     return result
 
 
+TEASER = re.compile(r"^\s*(?:imagine|what if|picture this|suppose|would you)\b", re.I)
+FRAME_STORY = re.compile(r"\b(?:frame|framing|narrator|storytelling|tells? the story|asking the story|narrating)\b", re.I)
+
+
+def narrator_sequence(sequence):
+    return bool(FRAME_STORY.search(f"{sequence.get('id', '')} {sequence.get('purpose', '')}"))
+
+
+def anchor_hook(plan, rows, cast):
+    """Place the opening teaser in the later story beat it previews."""
+    live = [row for row in rows if not row[4] and plan.get(row[0], {}).get("setting")]
+    if len(live) < 2:
+        return plan
+    sid, line, *_ = live[0]
+    opening = plan[sid]
+    if not (TEASER.search(line) or narrator_sequence(opening.get("sequence", {}))):
+        return plan
+    words = set(re.findall(r"[a-z]{5,}", line.lower()))
+    candidates = [row for row in live[1:] if not narrator_sequence(plan[row[0]].get("sequence", {}))]
+    if not candidates:
+        return plan
+    def score(row):
+        entry = plan[row[0]]
+        text = row[1]
+        overlap = words.intersection(re.findall(r"[a-z]{5,}", text.lower()))
+        matching_vehicle = spectacle.VEHICLE.search(line) and spectacle.VEHICLE.search(text)
+        return (len(overlap) + 3 * bool(matching_vehicle), bool(entry.get("sequence", {}).get("anchor")))
+    anchor = max(candidates, key=score)
+    entry = plan[anchor[0]]
+    sequence = entry.get("sequence", {})
+    people = list(dict.fromkeys([*verbs.mentions(line, cast), *verbs.mentions(anchor[1], cast),
+                                 *sequence.get("cast", ())]))
+    counts = [verbs.mentions(row[1], cast) for row in live]
+    people.sort(key=lambda cid: -sum(cid in names for names in counts))
+    used = {v.get("sequence", {}).get("id") for v in plan.values()}
+    group = "opening-hook" if "opening-hook" not in used else f"opening-hook-{sid}"
+    next_entry = plan[live[1][0]]
+    if next_entry.get("sequence", {}).get("id") == opening.get("sequence", {}).get("id"):
+        plan[live[1][0]] = {**next_entry, "continue": False}
+    plan[sid] = {
+        **{field: entry[field] for field in SEQUENCE_PLACE if field in entry},
+        "hook": anchor[1], "continue": False,
+        "sequence": {"id": group, "purpose": anchor[1][:160], "cast": people,
+                     **({"anchor": sequence["anchor"]} if sequence.get("anchor") else {})},
+        "picture": anchor[1],
+    }
+    return plan
+
+
 def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True):
     """Where each line happens and what the viewer sees: {scene id: {"setting", "time", "picture"}}.
 
@@ -634,6 +684,8 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True):
         ("You plan the shots of an animated story video. Group consecutive narration lines into held sequences. "
         "Aim for 15–25 seconds per sequence, about 8–12 sequences in three minutes. Keep a procession, its successive "
         "falls, or a transformation together. The first line's picture names the cast already in view. "
+        "Stage line 1 as the hero and the named things at the climactic place, using the climax's composition. "
+        "A narrator and listener appear only on lines that name them, never in the hook. "
         "Later pictures name a new character when they arrive. Give each sequence a unique lowercase id, "
         "one place, time and weather "
         "(calm, wind or rain), cast ids present at any point in the shot, and a short purpose. Mark an anchor with "
@@ -816,7 +868,7 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True):
             entry.pop(field, None)
         entry.update(sequence)
     requirements.bind_sites(plan, rows)
-    return plan
+    return anchor_hook(plan, rows, cast) if story_format else plan
 
 
 # --- Staging --------------------------------------------------------------------------------------------------
@@ -1090,6 +1142,18 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     raw = raw if isinstance(raw, dict) else {}
     settings = catalog["settings"]
     sequence = hint.get("sequence")
+    if hint.get("hook"):
+        people = sequence["cast"]
+        raw = {
+            "actors": [{"id": cid, "at": slot} for cid, slot in zip(
+                people, ("center", "left", "right", "center-left", "far-left", "far-right", "center-right"))],
+            "props": [],
+            "camera": [{"t": 0, "shot": "establishing"}],
+        }
+    elif sequence and narrator_sequence(sequence):
+        named = set(verbs.mentions(narration, cast))
+        raw = {**raw, "actors": [item for item in raw.get("actors") or []
+                                 if isinstance(item, dict) and ident(item.get("id")) in named]}
     setting = raw.get("setting") if isinstance(raw.get("setting"), dict) else {"id": raw.get("setting")}
     if sequence:
         setting = {**{field: hint[field] for field in SEQUENCE_PLACE if field in hint}, "id": hint["setting"]}
@@ -1163,20 +1227,21 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if prop.get("on") not in prop_ids or prop.get("on") == prop["id"]:
             prop.pop("on", None)
 
-    down = hint.get("down", ())
+    down = set(hint.get("down", ())) - set(required_names(narration, cast, hint.get("down", ())))
     wanted = set(verbs.mentions(narration, cast)) | set(hint.get("party", ()))
     wanted = {cid for cid in wanted if cid not in down and "creature" not in cast.get(cid, {})}
     raw_actors = raw.get("actors") or []
+    limit = min(verbs.STAGE_CAPACITY, max(verbs.MAX_ACTORS, len(wanted)))
     if wanted:
         staged = {ident(item.get("id")) for item in raw_actors if isinstance(item, dict)}
         reserve = len(wanted - staged)
-        if len(staged) + reserve > verbs.MAX_ACTORS:
+        if len(staged) + reserve > limit:
             raw_actors = sorted(raw_actors, key=lambda item: not isinstance(item, dict)
                                 or ident(item.get("id")) not in wanted)
-            raw_actors = raw_actors[:max(0, verbs.MAX_ACTORS - reserve)]
+            raw_actors = raw_actors[:max(0, limit - reserve)]
     actors = []
     for item in raw_actors:
-        if not isinstance(item, dict) or ident(item.get("id")) not in cast or len(actors) >= verbs.MAX_ACTORS \
+        if not isinstance(item, dict) or ident(item.get("id")) not in cast or len(actors) >= limit \
                 or ident(item["id"]) in down or "creature" in cast[ident(item["id"])]:
             continue
         actor = {"id": ident(item["id"]), "at": place(item.get("at")) or "center"}
@@ -1337,7 +1402,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             editing.sequence_shot(scene)
         return scene
     active_cast = {cid: look for cid, look in cast.items() if cid not in retired} if retired else cast
-    verbs.cast_line(scene, narration, active_cast, hint.get("party", ()), down)  # everyone the line names is on screen; tidy then spaces them
+    verbs.cast_line(scene, narration, active_cast, hint.get("party", ()), down, limit=limit)  # everyone the line names is on screen; tidy then spaces them
     added = extras.add(scene, narration, cast, catalog, allow_empty=True)  # and the group, swarm, soul or prop it names
     if fallback_icon in scene["props"] and (len(scene["actors"]) >= 2 or hint.get("story") and scene["actors"]):
         scene["props"].remove(fallback_icon)
@@ -1393,7 +1458,27 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     elif len(visible) >= 5 and scene["camera"]:  # a big group opens wide, then the story camera cuts in
         scene["camera"][0].update(shot="wide", frame=visible)
         scene["camera"][0].pop("on", None)
-    spectacle.stage(scene, narration, cast, catalog)
+    hook = hint.get("hook")
+    if hook:
+        scene["timeline"] = []
+        scene.pop("key", None)
+        named_props = {p["id"] for p in scene["props"] if literal_icon(p.get("icon", p["kind"]), narration)}
+        for actor in scene["actors"]:
+            if actor.get("holding") in named_props:
+                actor.pop("holding")
+        for prop in scene["props"]:
+            if prop["id"] in named_props:
+                prop.pop("on", None)
+                prop["scale"] = max(1, prop.get("scale", 1))
+            if spectacle.VEHICLE.search(prop.get("icon", prop["kind"])):
+                prop.update(at="right", scale=1)
+    spectacle.stage(scene, narration, cast, catalog, hook=bool(hook))
+    if hook:
+        spectacle.board_named(scene, hook)
+        scene["camera"] = [{"t": 0, "shot": "establishing",
+                            "frame": [a["id"] for a in scene["actors"]] + [p["id"] for p in scene["props"]]}]
+    stage_gathering(scene, cast)
+    story.hold_reveal(scene)
     gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
     if sequence:
         effects.stage(scene, narration, cast)
@@ -1539,6 +1624,178 @@ def nearest_free(slot, taken):
 
 # --- Episode-wide rules ---------------------------------------------------------------------------------------
 
+GATHERING = re.compile(r"\b(?:embrac(?:e[sd]?|ing)|hugs?|hugged|meets?|met|reunit(?:e[sd]?|ing))\b", re.I)
+ABSENT_GROUP = re.compile(r"\b(?:empty|fell|falls?|dead|absent|are not|were not)\b", re.I)
+
+
+def required_names(line, cast, down=()):
+    """Resolve named participants while keeping fallen marchers out of ongoing travel."""
+    named = verbs.mentions(line, cast)
+    live_group = GATHERING.search(line) or not (ABSENT_GROUP.search(line) or patterns.WALKING.search(line))
+    return [cid for cid in named if cid not in down or live_group or verbs._named(line, cid) >= 0]
+
+
+def stage_gathering(scene, cast):
+    line = scene["narration"]
+    cue = GATHERING.search(line)
+    if not cue or verbs.hypothetical(line, cue.start()):
+        return
+    actors = {a["id"]: a for a in scene["actors"] if not a.get("hidden") and not a.get("on")}
+    names = [cid for cid in verbs.mentions(line, cast) if cid in actors]
+    if len(names) < 2:
+        return
+    lead = names[0]
+    others = names[1:]
+    target = others[0]
+    running = any(action == "run" for action, _, _ in verbs.find_verbs(line[:cue.start()]))
+    length = scene["duration"]
+    travel = min(1.8, length * 0.38)
+    start = round(length * 0.12, 2)
+    arrival = round(start + travel, 2)
+    scene["timeline"] = [a for a in scene["timeline"] if not (
+        a.get("who") in names and a["do"] in {"move", "walk-to", "run-to", "embrace"})]
+    actors[lead].update(at={"x": 0.22}, facing=target)
+    for index, cid in enumerate(others):
+        actors[cid].update(at={"x": round(0.52 + index * min(0.075, 0.34 / len(others)), 3)}, facing=lead)
+        if actors[cid].get("pose") in {"lie", "kneel", "sit", "sit-ground"}:
+            actors[cid]["pose"] = "stand"
+    scene["timeline"].append({"t": start, "do": "run-to" if running else "walk-to",
+                              "who": lead, "target": target, "duration": travel})
+    if cue[0].lower().startswith(("embrac", "hug")) or re.search(r"\b(?:embrac\w*|hug\w*)\b", line[cue.end():], re.I):
+        scene["timeline"].extend({"t": arrival, "do": "embrace", "who": cid,
+                                  "duration": min(2, round(length - arrival, 2))} for cid in names)
+    scene["timeline"].sort(key=lambda a: a["t"])
+    scene["camera"] = [{"t": 0, "shot": "wide", "frame": names}]
+
+
+def copy_ridden_vehicle(scene, vehicle):
+    prop = copy.deepcopy(vehicle)
+    used = {item["id"] for item in scene["actors"] + scene["props"]}
+    if prop["id"] in used:
+        prop["id"] = next(f"{prop['kind']}-{n}" for n in range(1, len(used) + 2)
+                          if f"{prop['kind']}-{n}" not in used)
+    scene["props"].append(prop)
+    return prop
+
+
+def staging_preflight(scenes, cast, *, rows=None, repair=False):
+    """Check story facts in order, optionally applying the same deterministic corrections."""
+    rows = rows or {}
+    script = [(s["id"], s.get("narration", ""), s.get("duration", 1), {}, s.get("graphic")) for s in scenes]
+    exclusions = story.form_exclusions(script, copy.deepcopy(cast))
+    planned = {row[0]: row[3] for row in ensemble_rows(script, cast)} if not rows else {}
+    problems, rides = [], {}
+    previous = None
+    scene_group = split_group = None
+    for original in scenes:
+        if any(original.get(key) for key in ("graphic", "card", "replay")):
+            previous = None
+            rides.clear()
+            continue
+        scene = original if repair else copy.deepcopy(original)
+        sid, line = scene["id"], scene.get("narration", "")
+        group = scene.get("sequence", {}).get("id")
+        if group != scene_group:
+            scene_group, split_group = group, None
+        if split_group:
+            scene["sequence"] = {**scene["sequence"], "id": split_group}
+            scene["sequence"].pop("headline", None)
+            scene["sequence"].pop("subline", None)
+        scene.setdefault("narration", line)
+        for key in ("actors", "props", "timeline", "camera"):
+            scene.setdefault(key, [])
+        hint = rows[sid][3] if sid in rows else planned.get(sid, {})
+        retired = exclusions.get(sid, ())
+        before = {a["id"]: a for a in scene["actors"]}
+        # Hidden reveal targets become visible when the transformation plays.
+        revealed = {a["target"] for a in scene["timeline"] if a["do"] == "reveal"}
+        present = {cid for cid, actor in before.items() if not actor.get("hidden")} | revealed
+        named = [cid for cid in required_names(line, cast, hint.get("down", ())) if cid not in retired]
+        missing = [cid for cid in named if cid not in present and cid not in {p["id"] for p in scene["props"]}]
+        problems.extend((sid, f"scene {sid}: named character {cid} is missing") for cid in missing)
+        before_forms = story.form_objects(scene, retired, cast)
+        story.remove_forms(scene, retired, cast)
+        existing = {a["id"] for a in scene["actors"] + scene["props"]}
+        problems.extend((sid, f"scene {sid}: retired form {cid} is present") for cid in sorted(before_forms - existing))
+        if missing:
+            for actor in scene["actors"]:
+                if actor["id"] in missing:
+                    actor.pop("hidden", None)
+            missing_cast = {cid: cast[cid] for cid in missing if cid not in existing}
+            for cid, look in missing_cast.items():
+                if kind := look.get("creature"):
+                    scene["props"].append({"id": cid, "kind": kind, "at": "right"})
+            needed = len([cid for cid, look in missing_cast.items() if not look.get("creature")])
+            if len(scene["actors"]) + needed > verbs.STAGE_CAPACITY:
+                discard = [a["id"] for a in reversed(scene["actors"]) if a["id"] not in named and a["id"] not in revealed]
+                story.remove_forms(scene, discard[:len(scene["actors"]) + needed - verbs.STAGE_CAPACITY], cast)
+            verbs.cast_line(scene, "", missing_cast, missing, limit=verbs.STAGE_CAPACITY)
+            stage_gathering(scene, cast)
+        same_place = previous and all(previous["setting"].get(k) == scene["setting"].get(k)
+                                      for k in ("id", "room", "recipe"))
+        same_sequence = previous and scene.get("sequence") and (
+            previous.get("sequence", {}).get("id") == scene["sequence"]["id"])
+        if not (same_place or same_sequence):
+            # A sky vehicle can follow its operator to another location. Passengers
+            # exit at the destination, unless their next shot explicitly boards them.
+            rides = {cid: (vehicle, pose) for cid, (vehicle, pose) in rides.items()
+                     if vehicle["kind"] == "celestial-chariot" and pose == "stand"}
+        seats = {a["id"]: a.get("on") for a in scene["actors"]}
+        spectacle.board_named(scene)
+        props = {p["id"]: p for p in scene["props"]}
+        if spectacle.VEHICLE.search(line) and not any(p["kind"] in spectacle.CHARIOTS for p in props.values()):
+            vehicle = next((p for p, _ in rides.values() if p["kind"] in spectacle.CHARIOTS), None)
+            if vehicle:
+                prop = copy_ridden_vehicle(scene, vehicle)
+                props[prop["id"]] = prop
+        for actor in scene["actors"]:
+            cid = actor["id"]
+            if spectacle.disembarks(actor, line):
+                rides.pop(cid, None)
+                if cid in before and seats.get(cid) and actor.get("scale", 1) <= 0.65:
+                    actor.pop("scale", None)
+                continue
+            if cid in rides and not actor.get("on"):
+                vehicle, pose = rides[cid]
+                prop = props.get(vehicle["id"])
+                if prop is None or prop["kind"] != vehicle["kind"]:
+                    matches = [p for p in props.values() if p["kind"] == vehicle["kind"]]
+                    prop = matches[0] if len(matches) == 1 else None
+                if prop is None:
+                    prop = copy_ridden_vehicle(scene, vehicle)
+                    props[prop["id"]] = prop
+                spectacle.seat(scene, actor, prop, pose)
+            on = actor.get("on")
+            if on in props and props[on]["kind"] in spectacle.CRAFT:
+                if cid in before and seats[cid] != on:
+                    problems.append((sid, f"scene {sid}: rider {cid} is on foot beside {on}"))
+                vehicle = copy.deepcopy(props[on])
+                if cid in rides and rides[cid][0]["id"] == on and scene.get("transition_in") == "continue":
+                    vehicle["at"] = rides[cid][0]["at"]
+                for cue in scene["timeline"]:
+                    if cue.get("who") == on and cue["do"] in {"descend", "ascend", "move"} and isinstance(cue.get("to"), dict):
+                        vehicle["at"] = cue["to"]
+                rides[cid] = vehicle, actor.get("pose", "stand")
+        spectacle.free_vehicles(scene)
+        story.hold_reveal(scene)
+        if previous and scene.get("transition_in") == "continue":
+            previous_seats = {a["id"]: a.get("on") for a in previous["actors"]}
+            craft = {p["id"] for s in (scene, previous) for p in s["props"] if p["kind"] in spectacle.CRAFT}
+            if any(a["id"] in previous_seats and previous_seats[a["id"]] != a.get("on")
+                   and ({previous_seats[a["id"]], a.get("on")} & craft) for a in scene["actors"]):
+                problems.append((sid, f"scene {sid}: continued shot carries a stale vehicle attachment"))
+                scene["transition_in"] = "dissolve"
+                if group:
+                    split_group = f"{group}-{sid}"
+                    scene["sequence"] = {**scene["sequence"], "id": split_group}
+                    scene["sequence"].pop("headline", None)
+                    scene["sequence"].pop("subline", None)
+        if scene.get("sequence", {}).get("id", "").startswith("opening-hook"):
+            rides.clear()
+        previous = scene
+    return problems
+
+
 def continue_scene(scene, previous, hint):
     """Keep the established set available to the next line's cues."""
     retired = set(hint.get("retired_forms", ()))
@@ -1577,7 +1834,7 @@ def continue_scene(scene, previous, hint):
             actor.pop("facing")
 
 
-def apply_rules(scenes, rows=None):
+def apply_rules(scenes, rows=None, cast=None):
     """Staging rules that span scenes: continuity of held props and open lids, and establishing shots."""
     signs.thin(scenes)  # words in the picture stay rare: one scene in three at most
     holder, opened = {}, set()
@@ -1597,7 +1854,8 @@ def apply_rules(scenes, rows=None):
             if continued:
                 scene["setting"] = copy.deepcopy(previous["setting"])
                 row = rows.get(scene["id"])
-                continue_scene(scene, previous, row[3] if row else {})
+                if not narrator_sequence(sequence):
+                    continue_scene(scene, previous, row[3] if row else {})
             else:
                 cutaway_used = False
                 anchor = sequence.get("anchor")
@@ -1662,13 +1920,15 @@ def apply_rules(scenes, rows=None):
             if subject:
                 scene["camera"].append({"t": round(scene["duration"] * 0.6, 2), "shot": "medium", "on": subject})
         previous = scene
+    if cast is not None:
+        staging_preflight(scenes, cast, rows=rows, repair=True)
     counters.stage(scenes)
     return scenes
 
 
 # --- Repair ---------------------------------------------------------------------------------------------------
 
-def check(episode):
+def check(episode, *, cast=None):
     """Problems for the episode as (scene id, text), after building graphics and icons."""
     prepared = json.loads(json.dumps(episode))
     found = [(None, problem) for problem in remotion_render.prepare(prepared)]
@@ -1677,7 +1937,7 @@ def check(episode):
     path.write_text(json.dumps(prepared), encoding="utf-8")
     found += [(None, problem) for problem in remotion_render.problems(path)]
     ids = [s["id"] for s in episode["scenes"]]
-    out = []
+    out = staging_preflight(episode["scenes"], cast if cast is not None else episode["cast"])
     for _, problem in found:
         match = re.match(r"scene ([a-z0-9-]+):", problem) or re.match(r"scenes\.(\d+)", problem)
         sid = None
@@ -1903,6 +2163,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                  else plan_world(settings, topic, rows, cast, era, catalog, story_format=is_story))
         if is_story and not any(entry.get("sequence") for entry in world.values()):
             world = fallback_sequences(rows, world, cast, era, catalog)
+        if is_story and not any(entry.get("hook") for entry in world.values()):
+            anchor_hook(world, rows, cast)
         if world:
             print(f"Planned {len(world)} pictures across {len({w.get('setting') for w in world.values()})} places",
                   flush=True)
@@ -1925,7 +2187,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         if row and (required := requirements.choreograph(row[3], row[2])):
             scenes[i] = normalise(required, *row[:4], cast, era, catalog)
         elif row and not scene.get("graphic"):
-            if any(row[3].get(key) for key in ("down", "falling", "party", "sequence")) or verbs.mentions(row[1], cast):
+            if any(row[3].get(key) for key in ("hook", "down", "falling", "party", "sequence")) or verbs.mentions(row[1], cast):
                 scenes[i] = scene = safe_normalise(copy.deepcopy(scene), row[:4], cast, era, catalog) or scene
             story.remove_forms(scene, retired.get(row[0], ()), cast)
             if is_story and not signs.story_carrier(row[1], scene, catalog):
@@ -1994,7 +2256,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         for name, look in drawn.items():
             if force := gods.force_accent(name, look):
                 look["force_accent"] = force
-    episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": drawn, "scenes": apply_rules(scenes, by_id)}
+    episode = {"version": 1, "fps": 24, "palette": "aegean", "cast": drawn, "scenes": apply_rules(scenes, by_id, cast)}
     if is_story:
         episode["format"] = "story"
     rows_by_id = {row[0]: row for row in rows}
@@ -2043,9 +2305,9 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             for repaired in pool.map(restage, groups):
                 for sid, scene in repaired:
                     episode["scenes"][index[sid]] = scene
-        apply_rules(episode["scenes"], rows_by_id)
+        apply_rules(episode["scenes"], rows_by_id, cast)
 
-    repair(episode, restage_scenes, catalog)
+    repair(episode, restage_scenes, catalog, cast=cast)
     # Vision check: rendered stills of each scene are judged against its line; weak scenes are restaged.
     import vision
     def restage_for_vision(weak):
@@ -2072,7 +2334,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         # Restaged scenes pass the checker (missing icons, impossible staging) before they are judged again.
         restage_scenes(weak)
         try:
-            repair(episode, restage_scenes, catalog)
+            repair(episode, restage_scenes, catalog, cast=cast)
         except ValueError as error:
             # Still undrawable: the vision loop keeps each scene's best judged version, and the final repair
             # after it removes whatever is left.
@@ -2084,8 +2346,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
     if vision_log is not None:
         vision_log.extend(log)
     if log:
-        apply_rules(episode["scenes"], rows_by_id)
-        repair(episode, restage_scenes, catalog)
+        apply_rules(episode["scenes"], rows_by_id, cast)
+        repair(episode, restage_scenes, catalog, cast=cast)
     if is_story:
         for scene in episode["scenes"]:
             scene.pop("character_titles", None)
@@ -2115,10 +2377,13 @@ def hold_establishing(scene, cast, catalog):
                  camera=[{"t": 0, "shot": "establishing"}])
 
 
-def repair(episode, restage_scenes, catalog):
+def repair(episode, restage_scenes, catalog, *, cast=None):
     """Restage with checker feedback, then simplify individual scenes that still fail."""
+    cast = cast if cast is not None else episode["cast"]
     for round_ in range(3):
-        problems = check(episode)
+        if staging_preflight(episode["scenes"], cast):
+            staging_preflight(episode["scenes"], cast, repair=True)
+        problems = check(episode, cast=cast)
         if not problems:
             break
         print(f"Checker found {len(problems)} problems" + (" ; repairing" if round_ < 2 else "; simplifying"), flush=True)
@@ -2142,7 +2407,7 @@ def repair(episode, restage_scenes, catalog):
             for sid, found in by_scene.items():
                 if sid in index:
                     fix_by_removal(episode["scenes"][index[sid]], found, catalog)
-    remaining = check(episode)
+    remaining = check(episode, cast=cast)
     for _ in range(len(episode["scenes"])):
         failing = {sid for sid, _ in remaining if sid is not None}
         if not failing:
@@ -2151,7 +2416,7 @@ def repair(episode, restage_scenes, catalog):
             if scene["id"] in failing:
                 print(f"Holding an establishing composition for scene {scene['id']}", flush=True)
                 hold_establishing(scene, episode["cast"], catalog)
-        updated = check(episode)
+        updated = check(episode, cast=cast)
         if updated == remaining:
             break
         remaining = updated
