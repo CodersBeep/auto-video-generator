@@ -134,7 +134,10 @@ export const Action = z.discriminatedUnion("do", [
   z.object({...base, do: z.literal("look-at"), who: id, target}),
   /** Faces the listener, talks (mouth and hands) for the duration (default 2.5 s). */
   z.object({...base, do: z.literal("talk-to"), who: id, target}),
-  z.object({...base, do: z.literal("emote"), who: id, emotion: z.enum(EMOTIONS)}),
+  z.object({...base, do: z.literal("emote"), who: id, emotion: z.enum(EMOTIONS),
+    cue: z.tuple([z.string(), z.number().int().nonnegative()]).optional()}),
+  z.object({...base, do: z.literal("reveal"), who: id, target: id}),
+  z.object({...base, do: z.literal("shimmer"), who: id}),
   z.object({...base, do: z.enum(GESTURES), who: id}),
   /** Body changes that last: kneel, sit (on a prop when given), stand up, cower, fall down, sleep, wake. */
   z.object({...base, do: z.enum(["kneel", "stand-up", "cower", "fall-down", "sleep", "wake", "lower-arm"]), who: id}),
@@ -326,10 +329,11 @@ export const Episode = z.object({
     if (scene.speaker && !scene.actors.some((a) => a.id === scene.speaker)) issue(`speaker ${scene.speaker} is not in the scene`);
     for (const action of scene.timeline) {
       if (action.do === "transform" && !props.has(action.who)) issue("transform requires a prop as who");
+      if (action.do === "shimmer" && !scene.actors.some(actor => actor.id === action.who)) issue("shimmer requires an actor as who");
       if (action.do === "pour" && !scene.actors.some(actor => actor.id === action.who)) issue("pour requires an actor as who");
-      if (action.do === "clasp" && (action.who === action.target ||
+      if ((action.do === "clasp" || action.do === "reveal") && (action.who === action.target ||
           ![action.who, action.target].every(id => scene.actors.some(actor => actor.id === id)))) {
-        issue("clasp requires two distinct actors");
+        issue(`${action.do} requires two distinct actors`);
       }
       if (action.do === "grapple" &&
           (scene.props.find(prop => prop.id === action.who)?.kind !== "kraken" ||

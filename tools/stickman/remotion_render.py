@@ -31,7 +31,7 @@ ACTION_DURATION = {
     "shrug": 1.1, "wave": 1.6, "nod": 0.9, "bow": 1.5, "celebrate": 1.5, "jump": 0.9,
     "think": 2, "pray": 2, "recoil": 0.8, "strike": patterns.STRIKE_LENGTH, "stagger": 0.8,
     "embrace": 2, "eat": 2, "kneel": 0.6, "stand-up": 0.6, "cower": 0.4, "fall-down": 0.55,
-    "knock-back": 1, "sleep": 1.2, "sit": 0.7, "transform": 0.6, "pour": 1.4, "clasp": 1.6,
+    "knock-back": 1, "sleep": 1.2, "sit": 0.7, "transform": 0.6, "reveal": 3.2, "pour": 1.4, "clasp": 1.6,
     "dip": 1, "drink": 1.6, "look-into": 0.85, "hold-up": 0.75, "pick-up": 0.9, "carry": 0.9,
     "give": 1.1, "drop": 0.7, "throw": 0.7, "put-down": 0.9, "grapple": 3.2,
 }
@@ -175,13 +175,16 @@ def retime(scene, words):
     for action in timeline:
         if "stride" in action:
             continue  # the procession runs underneath the timed narration beat
+        if action["do"] in {"shimmer", "reveal"}:
+            continue
         action["t"] = round(action["t"] + delta, 2)
         if action["t"] < 0:
             if action is lead:
                 action["duration"] = round(max(0.7, spoken / patterns.STRIKE_IMPACT), 2)
             action["t"] = 0.0
+    reveals = {a["t"] for a in timeline if a["do"] == "reveal"}
     for title in scene.get("character_titles", []):
-        if title["start"] > 0:
+        if title["start"] > 0 and title["start"] not in reveals:
             title["start"] = round(max(0.0, title["start"] + delta), 2)
     camera = scene.get("camera", [])
     for camera_key in camera[1:]:

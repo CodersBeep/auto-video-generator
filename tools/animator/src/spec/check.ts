@@ -143,6 +143,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
 /** Everything the library can draw, for the planner's prompt. */
 export function manifest() {
   return {
+    cloth_colours: PALETTES.aegean.cloth,
     settings: Object.fromEntries(Object.entries(SETTINGS).map(([id, s]) => [id,
       {description: s.description, eras: s.eras, water: Boolean(s.water)}])),
     props: Object.fromEntries(Object.entries(PROPS).map(([id, p]) => [id,

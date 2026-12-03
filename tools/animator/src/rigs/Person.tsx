@@ -44,9 +44,9 @@ const neutral: Face = {eye: 1, arc: 0, ring: 0, brow: 0, raise: 0, browOpacity: 
 const FACES = {
   neutral,
   happy: {...neutral, arc: 1, curve: 0.85, mouthOpacity: 0.85},
-  sad: {...neutral, eye: 0.85, brow: -0.13, browOpacity: 0.75, curve: -0.75, mouthOpacity: 0.65},
-  angry: {...neutral, eye: 0.8, brow: 0.16, raise: -0.035, browOpacity: 0.9, mouthOpacity: 0.8},
-  shock: {...neutral, eye: 1.2, ring: 1, raise: 0.08, browOpacity: 0.7, open: 0.9, mouthOpacity: 1},
+  sad: {...neutral, eye: 0.85, brow: -0.18, browOpacity: 0.9, curve: -0.85, mouthOpacity: 0.9},
+  angry: {...neutral, eye: 0.8, brow: 0.24, raise: -0.05, browOpacity: 1, mouthOpacity: 0.8},
+  shock: {...neutral, eye: 1.28, ring: 1, raise: 0.12, browOpacity: 0.9, open: 1, mouthOpacity: 1},
   fear: {...neutral, eye: 1.14, ring: 0.8, brow: -0.12, raise: 0.06, browOpacity: 0.8, curve: -0.15, open: 0.68, mouthOpacity: 0.95},
   curious: {...neutral, eye: 1.09, brow: -0.05, raise: 0.055, browOpacity: 0.42},
   determined: {...neutral, eye: 0.84, brow: 0.08, raise: -0.02, browOpacity: 0.55, mouthOpacity: 0.48},
@@ -266,7 +266,7 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
         strokeWidth={6} />}
       {look.outfit === "sari" && <path fill={accent} opacity={0.9} d={`M${-C * 0.9} ${-T} L${-C * 0.2} ${-T}
         L${H + B * 0.3} ${-T * 0.25} L${H * 0.6} -4 Z`} />}
-      {look.outfit === "robe" && <path d={`M${-C * 0.6} ${-T} L${H + B * 0.3} ${-T * 0.15}`} stroke={accent} strokeWidth={5} />}
+      {look.outfit === "robe" && <path d={`M${-C * 0.6} ${-T} L${H + B * 0.3} ${-T * 0.15}`} stroke={accent} strokeWidth={9} />}
       {(look.outfit === "suit" || look.outfit === "jacket" || look.outfit === "coat") && (
         <g>
           <path fill={p.bone} d={`M${C * 0.3} ${-T} L${C * 0.85} ${-T} L${C * 0.7} ${-T * 0.7} Z`} />
@@ -334,7 +334,7 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
   const profile = {...face, blink, open: Math.max(face.open, speech),
     mouthOpacity: Math.max(face.mouthOpacity, speech > 0 ? 1 : 0)};
   const eye = {x: rx * 0.61, y: -ry * 0.12};
-  const mouth = {x: rx * 0.72, y: ry * (look.beard ? 0.44 : 0.48)};
+  const mouth = {x: rx * 0.72, y: ry * (look.beard ? 0.34 : 0.48)};
   const sway = Math.sin(t * 2.3) * 3 + Math.max(-9, Math.min(9, (-state.vx * state.facing / state.scale) * 0.045)) * 2.4;
 
   const cap = `M${rx * 0.62} ${-ry * 0.52} C${rx * 0.42} ${-ry * 1.28} ${-rx * 1.2} ${-ry * 1.08} ${-rx * 1.04} ${ry * 0.28}
@@ -421,6 +421,8 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
       <ellipse cx={-rx * 0.35} cy={ry * 0.12} rx={rx * 0.15} ry={ry * 0.17} fill={mix(skin, p.shadow, 0.18)} />
       {look.beard && <path fill={hair} d={`M${rx * 0.96} ${ry * 0.3} C${rx * 0.9} ${ry * 1.35} ${-rx * 0.2} ${ry * 1.15} ${-rx * 0.3} ${ry * 0.3}
         L${-rx * 0.05} ${ry * 0.25} C${rx * 0.2} ${ry * 0.6} ${rx * 0.6} ${ry * 0.6} ${rx * 0.96} ${ry * 0.3} Z`} />}
+      {look.beard && profile.mouthOpacity > 0 && <ellipse cx={mouth.x} cy={mouth.y} rx={rx * 0.18}
+        ry={rx * (0.08 + 0.10 * profile.open)} fill={skin} opacity={profile.mouthOpacity} />}
       <ProfileFace rx={rx} eye={eye} mouth={mouth} face={profile} ink={ink} />
       {look.attachments.includes("eye-patch") && <g>
         <path d={`M${rx * 0.95} ${-ry * 0.5} L${-rx * 0.9} ${-ry * 0.2}`} stroke={ink} strokeWidth={rx * 0.09} />

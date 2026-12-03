@@ -7,7 +7,10 @@ even when the line does not mention it). Matching is on the character id only, a
 look never spreads to the wrong person.
 """
 
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 
 ENSEMBLE_FIGURES = (
     "yudhishthira", "yudhisthira", "bhima", "bheema", "arjuna", "nakula", "sahadeva", "draupadi",
@@ -23,10 +26,10 @@ FIGURES = [
     (r"^(?:giant-spider|spider-giant)$", {"rig": "giant-spider"}, None),
     (r"^(?:griffin|gryphon)$", {"rig": "griffin"}, None),
     # Indian (Hindu)
-    (r"(?:^|-)(?:yudhishthira|yudhisthira)(?:$|-)", {"rig": "man", "outfit": "tunic", "colour": "clay", "accent":
-        "white", "beard": True, "headwear": "none"}, "spear"),
+    (r"(?:^|-)(?:yudhishthira|yudhisthira)(?:$|-)", {"rig": "man", "outfit": "robe", "colour": "white", "accent":
+        "#78394c", "hair": "short", "hair_colour": "night", "beard": True, "headwear": "none"}, "staff"),
     (r"(?:^|-)(?:bhima|bheema)(?:$|-)", {"rig": "large", "outfit": "tunic", "colour": "saffron", "accent":
-        "white"}, "mace"),
+        "white", "scale": 1.15}, "mace"),
     (r"(?:^|-)(?:nakula)(?:$|-)", {"rig": "man", "outfit": "tunic", "colour": "teal", "accent": "white", "hair":
         "short", "beard": False, "headwear": "none"}, None),
     (r"(?:^|-)(?:sahadeva|sahadev)(?:$|-)", {"rig": "man", "outfit": "tunic", "colour": "blue", "accent": "white",
@@ -100,8 +103,13 @@ FIGURES = [
                                   "colour": "red", "accent": "gold", "attachments": ["tail"]}, "mace"),
     (r"ravana|ravan", {"rig": "large", "outfit": "armour", "colour": "night", "accent": "gold", "headwear": "crown",
                        "beard": True, "skin": "brown"}, "sword"),
-    (r"indra", {"rig": "man", "headwear": "mukut", "outfit": "armour", "colour": "gold", "accent": "white",
-                "skin": "light"}, "lightning"),
+    (r"(?:^|-)indra(?:$|-)", {"rig": "man", "headwear": "mukut", "outfit": "armour", "colour": "gold",
+                "accent": "white", "skin": "light", "hair": "bun", "hair_colour": "night", "beard": False,
+                "aura": True, "head": "human", "attachments": [], "glasses": False}, "lightning"),
+    (r"^(?:lord-|god-)?(?:dharma(?:raja)?|yama-as-dharma|dharma-yama)$",
+        {"rig": "elder", "outfit": "robe", "colour": "#f2e4c7", "accent": "#b5a080", "headwear": "none",
+         "hair": "short", "hair_colour": "#98745b", "beard": False, "skin": "tan", "aura": True,
+         "head": "human", "attachments": [], "glasses": False}, None),
     (r"kubera|kuber", {"rig": "large", "headwear": "mukut", "outfit": "robe", "colour": "green", "accent": "gold",
                        "beard": True}, "money-bag"),
     (r"arjun", {"rig": "man", "headwear": "mukut", "outfit": "armour", "colour": "white", "accent": "gold",
@@ -177,7 +185,9 @@ def figure(name):
 
 def apply(name, look, rig_options=None):
     """The cast entry with the figure's defining look and signature item; others are returned unchanged."""
-    found = figure(name)
+    identity = " ".join(str(look.get(field, "")) for field in ("name", "role"))
+    as_dharma = re.search(r"\byama\b", name, re.I) and re.search(r"\bdharma\b", identity, re.I)
+    found = figure("dharma" if as_dharma else name)
     if not found:
         return look
     canonical, item = found
@@ -189,6 +199,8 @@ def apply(name, look, rig_options=None):
                                         "hair": "hair", "head": "heads"}[k], [v])}
     if item:
         out["item"] = item
+    elif canonical.get("aura"):
+        out.pop("item", None)
     return out
 
 
@@ -234,6 +246,55 @@ ITEM_WORDS = {"hammer": ["hammer", "mjolnir", "mjollnir"], "lightning": ["lightn
               "flower": ["flower", "rose"]}
 
 
+# Match the animator's defaults so omitted properties also participate in collision checks.
+LOOK_DEFAULTS = {"rig": "man", "head": "human", "skin": "tan", "hair": "short", "hair_colour": "night",
+                 "beard": False, "outfit": "tunic", "colour": "clay"}
+
+@lru_cache(maxsize=1)
+def _cloth_colours():
+    manifest = Path(__file__).resolve().parent.parent / "animator" / "manifest.json"
+    return json.loads(manifest.read_text(encoding="utf-8"))["cloth_colours"]
+
+
+def distinct_looks(cast):
+    """Give each human cast member a distinct face, hair and clothing combination."""
+    colours = _cloth_colours()
+
+    def signature(look):
+        values = {field: look.get(field, default) for field, default in LOOK_DEFAULTS.items()}
+        for field in ("hair_colour", "colour"):
+            colour = values[field].lower()
+            values[field] = colours.get(colour, colour if colour.startswith("#") else colours["clay"])
+        if look.get("headwear") in {"headscarf", "hood", "turban", "snakes"} or values["head"] != "human":
+            values["hair"] = None
+        if (values["hair"] is None or (values["hair"] == "bald" and values["rig"] != "elder")) and not values["beard"]:
+            values["hair_colour"] = None
+        return tuple(values.values())
+
+    people = [(cid, look) for cid, look in cast.items() if not look.get("creature")
+              and look.get("rig", "man") in {"man", "elder", "slim", "large", "woman", "child", "cyclops"}]
+    people.sort(key=lambda entry: (not (entry[1].get("aura") or entry[1].get("item") == "staff"),
+                                   not bool(figure(entry[0])), entry[0]))
+    reserved = {signature(look) for _, look in people}
+    seen = set()
+    for _, look in people:
+        original = signature(look)
+        if original not in seen:
+            seen.add(original)
+            continue
+        # Visible garment colour also works for characters whose hair is covered.
+        index = 0
+        while True:
+            colour = f"#{(0x426b87 + index * 0x5b394d) % 0x1000000:06x}"
+            changed = {**look, "colour": colour}
+            key = signature(changed)
+            if key not in reserved:
+                look["colour"] = colour
+                reserved.add(key)
+                break
+            index += 1
+
+
 def plot_items(cast, lines):
     """Drop signature items the script itself talks about: those are plot, staged only where the plan puts them."""
     text = " ".join(lines).lower()
@@ -241,6 +302,7 @@ def plot_items(cast, lines):
         item = look.get("item")
         if item and any(re.search(rf"\b{w}", text) for w in ITEM_WORDS.get(item, [item.replace("-", " ")])):
             look.pop("item")
+    distinct_looks(cast)
     return cast
 
 
@@ -255,10 +317,54 @@ MOMENT = re.compile(r"\b(appear\w*|descend\w*|reveal\w*|manifest\w*|bless\w*|boo
 
 
 def halo(scene, narration, cast):
-    """A god on screen in a line about a divine moment stands in a soft halo for that scene only."""
-    if not MOMENT.search(narration or ""):
-        return
+    """Finish the held reveal and keep canonical looks and divine light consistent."""
+    from story import hold_reveal
+
+    hold_reveal(scene)
+    divine_moment = MOMENT.search(narration or "")
+    props = {p["id"]: p for p in scene.get("props", [])}
+    empty_hands = re.search(r"\b(?:empty|bare) hands\b|\b(?:unarmed|empty-handed)\b", narration or "", re.I)
+    looks = scene.get("looks", {})
     for actor in scene.get("actors", []):
         look = cast.get(actor.get("id"), {})
-        if DIVINE.search(actor.get("id", "")) and not look.get("giant") and not actor.get("hidden"):
+        canonical = figure(actor["id"])
+        if look.get("aura") or (canonical and (canonical[0].get("aura") or canonical[1] == "staff")):
+            looks.pop(actor["id"], None)
+        if look.get("aura") and look.get("rig") == "elder":
+            actor["emotion"] = "neutral"
+        if canonical and canonical[0].get("scale"):
+            actor["scale"] = max(actor.get("scale", 1), canonical[0]["scale"])
+        if canonical and canonical[1] == "staff" and "props" in scene:
+            held = props.get(actor.get("holding"))
+            if held and held["kind"] == "spear":
+                held["kind"] = "staff"
+            if empty_hands and held and held["kind"] == "staff":
+                actor.pop("holding", None)
+                scene["props"].remove(held)
+                scene["timeline"] = [a for a in scene["timeline"] if held["id"] not in a.values()]
+                for key in scene["camera"]:
+                    if key.get("on") == held["id"]:
+                        key.pop("on")
+                    if "frame" in key:
+                        key["frame"] = [ref for ref in key["frame"] if ref != held["id"]]
+                        if not key["frame"]:
+                            key.pop("frame")
+            elif (not held and not empty_hands and actor.get("pose") != "fly" and len(props) < 12
+                  and not actor.get("hidden") and not any(a.get("who") == actor["id"] and a["do"] in
+                      {"pick-up", "carry", "give", "embrace", "clasp", "eat", "drink"} for a in scene["timeline"])):
+                pid = f"{actor['id']}-staff"
+                if pid not in props:
+                    props[pid] = {"id": pid, "kind": "staff", "at": actor["at"]}
+                    scene["props"].append(props[pid])
+                actor["holding"] = pid
+        if look.get("aura") or (divine_moment and DIVINE.search(actor["id"]) and not look.get("giant")
+                               and not actor.get("hidden")):
             actor["aura"] = True
+
+    if looks:
+        effective = {a["id"]: {**cast[a["id"]], **looks.get(a["id"], {})}
+                     for a in scene["actors"] if a["id"] in cast}
+        distinct_looks(effective)
+        for cid, look in effective.items():
+            if look.get("colour") != looks.get(cid, {}).get("colour", cast[cid].get("colour")):
+                looks.setdefault(cid, {})["colour"] = look["colour"]

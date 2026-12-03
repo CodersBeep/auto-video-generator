@@ -358,6 +358,63 @@ def _moment(scene, word, position, narration, length):
     return round(min(max(0.4, t), duration - length - 0.3), 2)
 
 
+EXPRESSIONS = (
+    ("shock", re.compile(r"\b(?:jaw (?:drops?|dropped)|eyes (?:widen|widened)|gasps?|gasped)\b", re.I)),
+    ("sad", re.compile(r"\b(?:weeps?|wept|weeping|tears(?!\s+(?:off|through|into|away)))\b", re.I)),
+    ("happy", re.compile(r"\b(?:smiles?|smiled)\b", re.I)),
+    ("angry", re.compile(r"\b(?:glares?|glared)\b", re.I)),
+)
+SHIMMER = re.compile(r"\b(?:(?:begins?|began|starts?|started)\s+to\s+)?"
+                     r"(?:shimmers?|glows?|blazes?\s+gold(?:en)?)\b", re.I)
+
+
+def _reaction_actor(scene, narration, position, hint, *, shimmer=False):
+    # Possessive subjects are common here ("her jaw", "the hound's fur").
+    start = max(narration.rfind(mark, 0, position) for mark in (".", ";", "!", "?", ",", " and ", " as "))
+    clause = narration[max(0, start):position]
+    visible = [a for a in scene["actors"] if not a.get("hidden")]
+    from story import FORM_ALIASES
+
+    named = [(max(_named(clause, alias) for alias in (a["id"], *FORM_ALIASES.get(a["id"], ()))), a)
+             for a in visible]
+    named = [(index, a) for index, a in named if index >= 0]
+    if named:
+        return max(named, key=lambda entry: entry[0])[1]
+    if shimmer and not re.search(r"\b(?:he|she|it|they|his|her|its|their)\b", clause, re.I):
+        return None
+    return next((a for a in visible if a["id"] == scene.get("speaker")), None) or _lead(scene, narration, hint)
+
+
+def _reactions(scene, narration, hint):
+    timeline = scene.setdefault("timeline", [])
+    added = []
+    cues = sorted((m.start(), m.group(), emotion) for emotion, pattern in EXPRESSIONS
+                  for m in pattern.finditer(narration) if not hypothetical(narration, m.start()))
+    for position, phrase, emotion in cues:
+        actor = _reaction_actor(scene, narration, position, hint)
+        if actor is None:
+            continue
+        key = scene.get("key", {}).get("word", "").lower()
+        word = key if key in phrase.lower().split() else phrase.split()[-1]
+        at = position + phrase.lower().rfind(word.lower())
+        t = max(0, _moment(scene, word, at, narration, 0.25))
+        occurrence = len(re.findall(rf"\b{re.escape(word)}\b", narration[:at], re.I))
+        action = {"t": t, "do": "emote", "who": actor["id"], "emotion": emotion,
+                  "cue": [word.lower(), occurrence]}
+        timeline[:] = [a for a in timeline if a.get("who") != actor["id"] or a["do"] != "emote" or a in added]
+        timeline.append(action)
+        added.append(action)
+    for match in SHIMMER.finditer(narration):
+        if hypothetical(narration, match.start()):
+            continue
+        actor = _reaction_actor(scene, narration, match.start(), hint, shimmer=True)
+        if actor and not any(a["do"] == "shimmer" and a.get("who") == actor["id"] for a in timeline):
+            action = {"t": 0, "do": "shimmer", "who": actor["id"]}
+            timeline.append(action)
+            added.append(action)
+    return added[0]["do"] if added else None
+
+
 MAX_TRIES = 3
 
 
@@ -367,12 +424,13 @@ def act_line(scene, narration, hint, catalog):
     axe and collapses" still shows the collapse."""
     if not isinstance(scene, dict) or scene.get("graphic") or not scene.get("actors"):
         return None
+    reaction = _reactions(scene, narration, hint)
     for found in find_verbs(narration)[:MAX_TRIES]:
         shown = {a.get("do") for a in scene.get("timeline", [])} & DONE[found[0]]
         result = _act(scene, narration, hint, catalog, found)
         if result or shown:
-            return result
-    return None
+            return result or reaction
+    return reaction
 
 
 def _act(scene, narration, hint, catalog, found):

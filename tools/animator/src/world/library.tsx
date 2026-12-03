@@ -221,6 +221,9 @@ export const LIBRARY: Record<string, PropShape> = {
     <circle cx={0} cy={-45} r={34} fill={p.clay} />
     <circle cx={0} cy={-45} r={10} fill={gold(p)} />
   </g>, {eras: OLD}),
+  staff: prop(215, "wooden walking staff with a rounded handle", ({p}) =>
+    <path d="M0 -4 V-195 Q0 -216 15 -209" fill="none" stroke={wood(p)} strokeWidth={9} strokeLinecap="round" />,
+  {eras: OLD, width: 24}),
   spear: prop(260, "long spear", ({p}) => <g>
     <rect x={-3} y={-230} width={6} height={230} fill={wood(p)} />
     <path fill={metal(p)} d="M0 -264 L10 -236 L0 -228 L-10 -236 Z" />

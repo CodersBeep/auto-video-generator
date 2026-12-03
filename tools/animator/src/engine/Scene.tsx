@@ -3,7 +3,7 @@ import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec, SceneSpec} from "../spec/schema";
 import {Person} from "../rigs/Person";
 import {Effect, LIGHT_EFFECTS} from "../world/effects";
-import {ActorHalo, DivineHalo, HorizonMist} from "../world/cinematic";
+import {ActorHalo, BodyShimmer, DivineHalo, HorizonMist, RevealLight} from "../world/cinematic";
 import {INDOOR} from "../world/indoor";
 import {palette} from "../world/palette";
 import {propEra, propShape} from "../world/props";
@@ -131,6 +131,7 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
       })(), node: (
       <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
         <Person look={{...episode.cast[actor.id], ...scene.looks[actor.id]}} state={{...actor, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} />
+        {!!actor.shimmer && <BodyShimmer actor={{...actor, opacity: 1}} t={clock} />}
       </g>
     )})),
   ].sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
@@ -178,12 +179,14 @@ export function Scene({episode, scene, offset = 0, showTitles = true, context}: 
             </g>;
           })}
           {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
-            && !glowingChariots.has(actor.seat ?? ""))
+            && (episode.cast[actor.id].aura || !glowingChariots.has(actor.seat ?? "")))
             .map((actor) => <ActorHalo key={actor.id} actor={actor} t={clock} />)}
           {state.effects.filter((e) => e.personal)
             .map((effect, i) => <Effect key={`personal-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
           {things.filter((thing) => !hidden.has(thing.key))
             .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}
+          {state.actors.filter(actor => (actor.revealLight?.glow ?? 0) > 0)
+            .map(actor => <RevealLight key={actor.id} actor={actor} />)}
           {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind))
             .map((effect, i) => <Effect key={i} effect={onClock(effect)} t={clock} p={p} />)}
         </Place>
