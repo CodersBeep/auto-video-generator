@@ -46,5 +46,32 @@ class RoutingTests(unittest.TestCase):
                 ai_episode.complete(("anthropic", "k", "claude-haiku-5-5"), [{"role": "user", "content": "Go."}])
 
 
+
+
+class BridgeTests(unittest.TestCase):
+    def test_bridge_writes_the_request_and_returns_the_written_reply(self):
+        import ai_episode, base64, tempfile, threading, json as js
+        folder = tempfile.mkdtemp()
+        def answer():
+            import time
+            from pathlib import Path
+            for _ in range(100):
+                requests = sorted(Path(folder).glob("req-*.json"))
+                if requests and js.loads(requests[0].read_text()).get("reply_file"):
+                    request = js.loads(requests[0].read_text())
+                    Path(request["reply_file"]).write_text('{"ok": true}')
+                    return
+                time.sleep(0.05)
+        threading.Thread(target=answer).start()
+        image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                             "data": base64.b64encode(b"jpg").decode()}}
+        with patch.dict("os.environ", {"MODEL_BRIDGE": folder}):
+            text, stop = ai_episode.claude_call("k", "claude-haiku-5-5", "sys", [image, {"type": "text", "text": "hi"}], 100)
+        self.assertEqual(('{"ok": true}', "end_turn"), (text, stop))
+        request = js.loads((__import__("pathlib").Path(folder) / "req-0001.json").read_text())
+        self.assertEqual(("sys", "hi", "claude-haiku-5-5"), (request["system"], request["user"], request["model"]))
+        self.assertEqual(b"jpg", __import__("pathlib").Path(request["images"][0]).read_bytes())
+
+
 if __name__ == "__main__":
     unittest.main()

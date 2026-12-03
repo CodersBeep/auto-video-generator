@@ -71,9 +71,51 @@ def director_settings():
     return endpoint, key, model
 
 
+import threading
+BRIDGE_LOCK = threading.Lock()
+
+
+def bridge_call(folder, model, system, content, max_tokens):
+    """Test mode (MODEL_BRIDGE=<folder>): instead of the API, write the request to the folder and wait for a reply
+    written by an agent in a Claude Code session. Images become files beside the request. No API spend."""
+    import base64
+    import glob
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    with BRIDGE_LOCK:  # parallel staging and vision calls each get their own number
+        number = len(glob.glob(str(folder / "req-*.json"))) + 1
+        stem = folder / f"req-{number:04d}"
+        Path(f"{stem}.json").write_text("{}")
+    parts, images = [], []
+    for block in content if isinstance(content, list) else [{"type": "text", "text": content}]:
+        if block.get("type") == "image":
+            image = Path(f"{stem}-img{len(images) + 1}.jpg")
+            image.write_bytes(base64.b64decode(block["source"]["data"]))
+            images.append(str(image))
+        else:
+            parts.append(block.get("text", ""))
+    reply = folder / f"resp-{number:04d}.txt"
+    request = {"model": model, "max_tokens": max_tokens, "system": system, "user": "\n\n".join(parts),
+               "images": images, "reply_file": str(reply)}
+    Path(f"{stem}.json.tmp").write_text(json.dumps(request, indent=1))
+    os.replace(f"{stem}.json.tmp", f"{stem}.json")
+    started = time.monotonic()
+    wait = float(os.environ.get("MODEL_BRIDGE_TIMEOUT", "") or 3600)
+    while not reply.exists():
+        if time.monotonic() - started > wait:
+            raise TimeoutError(f"No bridge reply for {stem.name} within {wait:.0f}s")
+        time.sleep(1)
+    time.sleep(0.5)  # let the writer finish
+    text = reply.read_text().strip()
+    print(f"Model call: {time.monotonic() - started:.0f}s via session bridge ({model}), {stem.name}", flush=True)
+    return text, "end_turn"
+
+
 def claude_call(key, model, system, content, max_tokens):
     """One Claude request through the Anthropic SDK: (reply text, stop reason). Errors become the exceptions the
     planner's retry loops already handle: TimeoutError for network trouble, ValueError for the rest."""
+    if os.environ.get("MODEL_BRIDGE"):
+        return bridge_call(os.environ["MODEL_BRIDGE"], model, system, content, max_tokens)
     import anthropic
     import spend
     spend.check()  # stop before spending once this video is over its budget
