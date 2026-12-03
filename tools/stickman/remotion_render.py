@@ -517,6 +517,9 @@ def render_episode(source, work, output, args):
         added = packaging.package(scenes, getattr(args, "title", None) or episode.get("title"))
         voices = [by_id.get(scene["id"]) for scene in scenes]
         print(f"Packaged the episode: {', '.join(added)}", flush=True)
+    from explainers import refit
+
+    refit(scenes)
     marker = episode.setdefault("packaging", {})
     if (not marker.get("climax") and (moment := packaging.climax(scenes))
             and packaging.DRAMA.get(moment["key"].get("pattern"), 0) >= 3):

@@ -72,9 +72,39 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   const problems: string[] = [];
   if (!PALETTES[episode.palette]) problems.push(`palette ${episode.palette} does not exist`);
   let contexts: ShotContext[] | undefined;
+  let elapsed = 0;
+  let lastInsert = -Infinity;
+  const hook = episode.scenes.find(scene => !scene.card && !scene.graphic && !scene.replay);
   episode.scenes.forEach((scene, index) => {
     const where = `scene ${scene.id}`;
     const existing = problems.length;
+    const insert = scene.insert;
+    if (insert) {
+      const problem = (message: string) => problems.push(`${where}: ${message}`);
+      if (scene === hook || scene.card || scene.replay || scene.graphic) problem("insert needs a staged scene after the hook");
+      if (insert.start + insert.duration > scene.duration + 1e-6) problem("insert extends past the scene");
+      const start = elapsed + insert.start;
+      if (start - lastInsert < 30 - 1e-6) problem("inserts need 30 seconds between starts");
+      lastInsert = start;
+      if (insert.type === "journey") {
+        if (insert.traveler && !Object.hasOwn(episode.cast, insert.traveler)) problem("unknown journey traveler");
+        if (["indian", "greek"].includes(insert.world) && !insert.land?.length) problem("geographic journey needs land outlines");
+      } else if (insert.type === "relationship") {
+        const people = new Set(insert.people);
+        if (people.size !== insert.people.length || insert.people.some(id => !Object.hasOwn(episode.cast, id))) {
+          problem("relationship needs distinct cast members");
+        }
+        if ((!insert.edges.length && !insert.group)
+          || insert.edges.some(edge => edge.from === edge.to || !people.has(edge.from) || !people.has(edge.to))) {
+          problem("relationship needs valid connections or a group label");
+        }
+      } else if (insert.type === "object") {
+        if (insert.kind !== "boon" && !Object.hasOwn(PROPS, insert.kind)) problem(`unknown close-up prop ${insert.kind}`);
+      } else if (!Object.hasOwn(episode.cast, insert.person) || !scene.actors.some(actor => actor.id === insert.person)) {
+        problem("intro character must be in the cast and staged on this line");
+      }
+    }
+    elapsed += scene.duration;
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
     if (scene.setting.room && !ROOMS[scene.setting.room]) problems.push(`${where}: no room ${scene.setting.room}; rooms: ${Object.keys(ROOMS).join(", ")}`);
     if (scene.setting.recipe && !Recipe.safeParse(scene.setting.recipe).success) {

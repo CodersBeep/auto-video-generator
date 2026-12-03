@@ -18,18 +18,19 @@ full scene; code then choreographs the scene. Lines no pattern fits are still wr
 
 import copy
 import json
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
-import os
 
 import blocking
 import counters
 import editing
 import effects
+import explainers
 import extras
 import gods
 import spectacle
@@ -182,7 +183,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         "You cast an animated explainer video. Read the topic and narration and return JSON with \"era\" (one of "
         f"{', '.join(ERAS)}: when the story or subject happens) and \"cast\": an object of up to 24 recurring named characters keyed by a "
         "short lowercase id (a name such as pandora, or a role such as farmer). For a named figure include "
-        "name (their canonical display name) and role (a specific 2–5 word description). Omit both for unnamed figures. "
+        "name (their canonical display name) and role (a specific 2–5 word description). Mark major true for principal or recurring figures "
+        "and false for minor figures. Omit name and role for unnamed figures. "
         "Each character has: "
         f"rig ({', '.join(rig['rigs'])}), outfit ({', '.join(rig['outfits'])}), colour and accent (palette colours "
         "such as clay, jade, deep, honey, white, red, blue, green, purple, gold, saffron, olive, teal, grey), hair "
@@ -223,6 +225,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
             if isinstance(look.get("groups"), list):
                 cast[name]["groups"] = list(dict.fromkeys(group for value in look["groups"]
                                                            if (group := ident(value))))
+            if isinstance(look.get("major"), bool):
+                cast[name]["major"] = look["major"]
             for field, limit in (("name", 48), ("role", 60)):
                 if isinstance(look.get(field), str) and look[field].strip():
                     cast[name][field] = " ".join(look[field].split())[:limit]
@@ -3162,6 +3166,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             scene.pop("character_titles", None)
             if not scene.get("sequence", {}).get("id"):
                 scene["sequence"] = {"id": scene["id"], "purpose": scene["narration"][:160], "cast": []}
+        tradition = myth_tradition(" ".join(filter(None, (topic, title))), drawn, " ".join(lines))
+        explainers.schedule(episode["scenes"], drawn, tradition, world)
     return episode
 
 
