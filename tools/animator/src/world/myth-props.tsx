@@ -107,6 +107,15 @@ export const MYTH_PROPS: Record<string, PropShape> = {
     </g>;
   }, {eras: OLD}),
 
+  necklace: prop(55, "a gold necklace with a central pendant, such as Brisingamen", () => <g>
+    <path d="M-26 -49 Q-11 5 0 -15 Q11 5 26 -49 Q0 -63 -26 -49 Z" fill="none" stroke="#e7b649" strokeWidth={5} />
+    <path d="M0 -19 8 -10 0 0 -8 -10 Z" fill="#ffcf66" stroke="#ac7728" strokeWidth={2} />
+  </g>),
+  cloak: prop(115, "a feathered cloak, carried folded or worn as a costume", ({p}) => <g>
+    <path d="M-19 -110 Q1 -119 22 -106 L39 -10 25 -16 18 -2 8 -11 -2 0 -13 -10 -26 -2 -35 -12 -42 -4 Z" fill={p.deep} />
+    <path d="M-18 -101 -32 -15 M-8 -104 -16 -11 M5 -104 13 -10 M17 -102 29 -18" stroke={p.stone} strokeWidth={4} />
+    <circle cx={4} cy={-103} r={5} fill={p.honey} />
+  </g>),
   veil: prop(90, "a bride's veil of sheer cloth: held up, thrown off, or draped (a disguise is the cast's headwear)", ({p, t}) => {
     const cloth = mix(p.bone, "#ffffff", 0.5), sway = 6 * Math.sin(t * 1.8);
     const hem = Array.from({length: 9}, (_, i) => {
@@ -199,6 +208,23 @@ export const MYTH_PROPS: Record<string, PropShape> = {
   }),
 
   chariot,
+  "goat-drawn-chariot": {
+    ...chariot, height: 130, width: 560,
+    description: "A Norse chariot hitched to two horned goats",
+    Draw: (props) => <g>
+      {[[205, -9], [171, 0]].map(([x, y], i) => <g key={x} transform={`translate(${x} ${y})`}>
+        <path d="M-24 -44 -31 -4 M-10 -46 -14 -6 M23 -45 24 -3 M35 -49 42 -6" stroke={props.p.deep}
+          strokeWidth={7} strokeLinecap="round" />
+        <path d="M-42 -50 -54 -68 -40 -65 Q-28 -82 11 -76 L27 -75 36 -100 55 -99 69 -86 65 -74
+          55 -75 48 -60 42 -75 31 -48 Q-5 -34 -42 -50 Z" fill={i ? props.p.bone : props.p.stone} />
+        <path d="M40 -98 Q30 -124 11 -118 M49 -99 Q47 -122 34 -125" fill="none" stroke={props.p.stone}
+          strokeWidth={5} strokeLinecap="round" />
+        <path d="M26 -76 40 -59 M-67 -42 30 -68" stroke={props.p.clay} strokeWidth={5} fill="none" />
+        <circle cx={55} cy={-90} r={2.6} fill={props.p.night} />
+      </g>)}
+      <chariot.Draw {...props} />
+    </g>,
+  },
   "horse-drawn-chariot": {
     // Framing bounds are centred on the original cart origin, with the horse ahead.
     ...chariot, height: 169, width: 616,

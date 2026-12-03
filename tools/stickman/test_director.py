@@ -260,7 +260,7 @@ class RuleTests(unittest.TestCase):
         self.assertEqual("snakes", out["medusa"]["headwear"])
         self.assertEqual("helmet", out["athena"]["headwear"], "Athena's own helmet, not Medusa's snakes")
         self.assertNotIn("attachments", out["athena"])
-        self.assertEqual("winged-helmet", out["thor"]["headwear"])
+        self.assertEqual("none", out["thor"]["headwear"])
         self.assertNotIn("head", out["thor"])
 
     def test_stories_stage_cards_as_scenes(self):
@@ -275,7 +275,7 @@ class RuleTests(unittest.TestCase):
                                            "thrym": {"rig": "man"}, "farmer": {"rig": "man", "colour": "olive"}}}
         with patch.object(director, "ask", return_value=json.loads(json.dumps(cast))):
             _, out = director.cast_for(("https://x", "k", "m"), "Myth", "", ["Thor wakes in his hall."], [], CATALOG)
-        self.assertEqual(("winged-helmet", "red", "hammer"), tuple(out["thor"][k] for k in ("headwear", "colour", "item")))
+        self.assertEqual(("none", "red", "hammer"), tuple(out["thor"][k] for k in ("headwear", "colour", "item")))
         with patch.object(director, "ask", return_value=json.loads(json.dumps(cast))):
             _, out = director.cast_for(("https://x", "k", "m"), "Myth", "", ["Thor's hammer is stolen."], [], CATALOG)
         self.assertNotIn("item", out["thor"], "a plot item is not costume")

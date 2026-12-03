@@ -159,14 +159,14 @@ FIGURES = [
     (r"(?:^|-)hel(?:$|-)", {"rig": "woman", "skin": "light", "headwear": "crown", "outfit": "robe",
          "colour": "night", "accent": "steel", "hair": "long", "hair_colour": "night",
          "head": "human", "attachments": ["split-face"], "aura": True}, None),
-    (r"thor\b|^thor", {"force_accent": "#86c7ff", "rig": "large", "headwear": "winged-helmet", "outfit": "armour", "colour": "red",
+    (r"^thor(?:$|-)", {"force_accent": "#86c7ff", "rig": "large", "headwear": "none", "outfit": "tunic", "colour": "red",
                        "accent": "steel", "hair": "long", "hair_colour": "ginger", "beard": True}, "hammer"),
     (r"odin|woden|allfather", {"rig": "elder", "headwear": "hat", "outfit": "coat", "colour": "grey", "accent": "night",
                                "beard": True, "hair_colour": "grey", "attachments": ["eye-patch"]}, "spear"),
-    (r"loki", {"force_accent": "#af8bff", "rig": "slim", "outfit": "tunic", "colour": "green", "accent": "gold", "hair": "long",
-               "hair_colour": "night"}, None),
+    (r"loki", {"force_accent": "#af8bff", "rig": "slim", "outfit": "tunic", "colour": "green", "accent": "black", "hair": "long",
+               "hair_colour": "night", "beard": False}, None),
     (r"freyja|freya", {"rig": "woman", "outfit": "dress", "colour": "gold", "accent": "white", "hair": "long",
-                       "hair_colour": "blonde"}, "gem"),
+                       "hair_colour": "blonde", "costume": ["necklace", "cloak"]}, None),
     (r"frigg", {"rig": "woman", "outfit": "robe", "colour": "blue", "accent": "white", "hair": "bun",
                 "hair_colour": "blonde", "headwear": "crown"}, None),
     (r"baldr|balder", {"rig": "slim", "outfit": "robe", "colour": "white", "accent": "gold", "hair": "long",
@@ -177,9 +177,24 @@ FIGURES = [
                      "beard": True}, "sword"),
     (r"freyr|frey\b", {"rig": "man", "outfit": "tunic", "colour": "green", "accent": "gold", "hair": "long",
                        "hair_colour": "blonde"}, "sword"),
-    (r"thrym|ymir|surtr|jotun|frost-giant|giant", {"rig": "large", "outfit": "tunic", "colour": "night", "accent": "grey",
-                                                    "hair": "bald", "beard": True, "skin": "light", "giant": True}, None),
+    (r"thrym", {"rig": "large", "outfit": "tunic", "colour": "#394d62", "accent": "gold",
+                "headwear": "crown", "hair": "bald", "hair_colour": "grey", "beard": True,
+                "skin": "blue", "giant": True}, None),
+    (r"ymir|surtr|jotun|frost-giant|giant", {"rig": "large", "outfit": "tunic", "colour": "#526675",
+                "accent": "grey", "headwear": "hood", "hair": "bald", "hair_colour": "grey",
+                "beard": True, "skin": "blue", "giant": True}, None),
 ]
+
+
+NORSE_FIXED = re.compile(r"^(?:thor|loki|freyja|freya|odin|woden|allfather|heimdall|thrym)(?:$|-)", re.I)
+
+
+def lock_norse_looks(scene, cast):
+    """Keep draft overrides from replacing a signature look or baking in a disguise."""
+    for cid, override in scene.get("looks", {}).items():
+        if NORSE_FIXED.search(cid) or cast.get(cid, {}).get("giant") and figure(cid):
+            for field in ("outfit", "colour", "accent", "hair", "hair_colour", "headwear", "beard", "eye_patch"):
+                override.pop(field, None)
 
 
 def figure(name):
