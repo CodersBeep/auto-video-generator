@@ -47,7 +47,7 @@
       "water": false
     },
     "sky": {
-      "description": "high in open sky among clouds, for flight",
+      "description": "high in open sky among clouds, only for characters flying; never for people standing, kneeling or in heaven",
       "eras": [
         "ancient",
         "medieval",
@@ -219,6 +219,14 @@
     },
     "lanka": {
       "description": "a palm-lined shore facing golden Lanka, Ravana's island city across the sea; for the Ramayana",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false
+    },
+    "svarga": {
+      "description": "Svarga, heaven of the Hindu gods (Indra's heaven): golden gates and temple spires on a floor of clouds; for anyone arriving in or standing in heaven",
       "eras": [
         "ancient",
         "medieval"

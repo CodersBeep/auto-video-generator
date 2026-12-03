@@ -343,6 +343,67 @@ function Lanka({p, time, t, cam, children}: SettingProps) {
   );
 }
 
+/** Svarga, Indra's heaven: golden temple spires on a sea of clouds, a great cusped gate of gold, a floor of cloud. */
+function Svarga({p, time, t, cam, children}: SettingProps) {
+  const gold = p.cloth.gold, deepGold = mix(gold, "#8a4a10", 0.35), pale = mix(gold, "#fff6dc", 0.55);
+  const floor = mix("#fff8ec", gold, 0.12), sun = "#fff2c8", fl = (i: number) => flicker(t, i);
+  const spire = (x: number, h: number, w: number, key: string) => <g key={key}>
+    <path fill={mix(pale, p.mist, 0.35)} d={`M${x - w} 470 L${x - w * 0.8} ${470 - h * 0.55} Q${x - w * 0.5} ${470 - h * 0.95} ${x} ${470 - h}
+      Q${x + w * 0.5} ${470 - h * 0.95} ${x + w * 0.8} ${470 - h * 0.55} L${x + w} 470 Z`} />
+    <circle cx={x} cy={470 - h - 8} r={7} fill={pale} />
+  </g>;
+  return (
+    <>
+      <Layer cam={cam} depth={0}>
+        <Sky p={{...p, sky: {...p.sky, day: ["#e9b48a", "#fff0cf"] as [string, string]}}} time={time} t={t} id="svarga" sunX={640} sunY={150} />
+        <Glow id="sv-sun" x={640} y={160} r={620} colour={sun} opacity={0.65} />
+      </Layer>
+      <Layer cam={cam} depth={0.12}>
+        {[[110, 170, 60], [300, 230, 70], [990, 250, 76], [1190, 180, 62], [1480, 210, 66]].map(([x, h, w], i) => spire(x, h, w, `s${i}`))}
+      </Layer>
+      <Layer cam={cam} depth={0.25}>
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => <CloudBank key={i} seed={`sv-a${i}`} x={(i * 290 - 80 + t * -5 + 4000) % 1900 - 260} y={470 + (i % 3) * 22}
+          w={280 + 60 * (i % 3)} colour="#fffaf0" shade="#ead2c4" opacity={0.95} />)}
+      </Layer>
+      <Layer cam={cam} depth={0.5}>
+        {/* The gate of heaven: two golden towers and a cusped arch full of light. */}
+        <Glow id="sv-gate" x={640} y={360} r={330} colour={sun} opacity={0.55 * fl(1)} />
+        {[400, 880].map((x) => <g key={x}>
+          <rect x={x - 46} y={250} width={92} height={330} fill={gold} />
+          <rect x={x + 18} y={250} width={28} height={330} fill={deepGold} opacity={0.45} />
+          <path fill={gold} d={`M${x - 56} 252 Q${x - 40} 170 ${x} 140 Q${x + 40} 170 ${x + 56} 252 Z`} />
+          <circle cx={x} cy={132} r={9} fill={pale} />
+          {[300, 380, 460].map((y) => <rect key={y} x={x - 46} y={y} width={92} height={8} fill={deepGold} opacity={0.5} />)}
+        </g>)}
+        <path fill={gold} d="M446 300 L834 300 L834 580 L446 580 Z" />
+        <path fill="#fff6dc" d="M490 580 L490 400 Q500 330 548 318 Q560 268 600 262 Q620 218 640 210 Q660 218 680 262 Q720 268 732 318 Q780 330 790 400 L790 580 Z" />
+        <path fill={sun} opacity={0.8} d="M530 580 L530 410 Q540 350 580 338 Q600 290 640 270 Q680 290 700 338 Q740 350 750 410 L750 580 Z" />
+        <rect x={446} y={290} width={388} height={14} fill={deepGold} opacity={0.6} />
+        <Glints t={t} colour="#fffbe0" spots={[[400, 150, 9], [880, 150, 9], [640, 226, 8], [470, 320, 7], [810, 320, 7]]} />
+        <LightShaft id="sv-s1" x1={560} x2={720} y1={300} x3={380} x4={900} y2={640} colour={sun} opacity={0.3} />
+      </Layer>
+      <Layer cam={cam} depth={0.7}>
+        {[0, 1, 2, 3].map((i) => <CloudBank key={i} seed={`sv-b${i}`} x={(i * 480 + 100 + t * 7) % 1900 - 260} y={600 + (i % 2) * 30}
+          w={440} colour="#fffaf2" shade="#ecd6c8" opacity={0.95} />)}
+      </Layer>
+      <Layer cam={cam} depth={1}>
+        {/* A floor of packed cloud, warm where the gate's light lands on it. */}
+        <rect x={-400} y={588} width={2080} height={260} fill={floor} />
+        <path d="M-400 588 Q-200 572 0 588 T400 588 T800 588 T1200 588 T1680 588" fill="none" stroke="#ffffff" strokeWidth={10} opacity={0.8} />
+        <LightPool id="sv-p1" x={640} y={640} rx={320} ry={50} colour={sun} opacity={0.75 * fl(0)} />
+        <LightPool id="sv-p2" x={300} y={660} rx={200} ry={34} colour={sun} opacity={0.35} />
+        <Motes t={t} x0={100} x1={1180} y0={160} y1={600} n={22} seed="sv-m" colour="#fff4c8" size={2.2} speed={7} drift={14} opacity={0.7} />
+        {children}
+      </Layer>
+      <Foreground id="sv-fg" cam={cam} dim={0.6}>{({at, k}) => <>
+        <g transform={at(1180, 744)}><CloudBank seed="sv-f1" x={0} y={0} w={420 * k + 160} colour="#fffaf2" shade="#e8d2c6" opacity={0.92} /></g>
+        <g transform={at(140, 750)}><CloudBank seed="sv-f2" x={0} y={0} w={320 * k + 120} colour="#fffaf2" shade="#e8d2c6" opacity={0.92} /></g>
+      </>}</Foreground>
+      <Vignette id="sv-vig" colour="#5a3a20" strength={0.25} />
+    </>
+  );
+}
+
 /** Mount Olympus: a marble terrace of the gods high above a sea of clouds, other peaks breaking through. */
 function Olympus({p, time, t, cam, children}: SettingProps) {
   const marble = mix(p.bone, "#ffffff", 0.4), vein = mix(p.stone, p.bone, 0.4), gold = p.cloth.gold;
@@ -678,6 +739,8 @@ export const MYTH_PLACES: Record<string, Setting> = {
     + "falling and a giant's stone hall", Draw: Jotunheim},
   lanka: {ground: 600, eras: ANCIENT, description: "a palm-lined shore facing golden Lanka, Ravana's island city "
     + "across the sea; for the Ramayana", Draw: Lanka},
+  svarga: {ground: 590, eras: ANCIENT, description: "Svarga, heaven of the Hindu gods (Indra's heaven): golden "
+    + "gates and temple spires on a floor of clouds; for anyone arriving in or standing in heaven", Draw: Svarga},
   olympus: {ground: 590, eras: ANCIENT, description: "Mount Olympus, home of the Greek gods: a marble colonnade above "
     + "a sea of clouds", Draw: Olympus},
   cave: {ground: 590, eras: ["ancient", "medieval", "modern"], description: "inside a cave: rough rock, stalactites "

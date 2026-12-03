@@ -18,7 +18,7 @@ export const AMBIENT: Record<string, Kind[]> = {
   mountains: ["snow", "birds"], village: ["birds", "motes"], city: ["birds"], battlefield: ["embers", "sand"],
   market: ["motes", "birds"], lab: ["motes"], workshop: ["motes"], home: ["motes"], classroom: ["motes"],
   palace: ["motes"], "indian-palace": ["motes"], "norse-hall": ["embers", "motes"], asgard: ["motes", "birds"],
-  jotunheim: ["snow"], "giant-hall": ["snow", "motes"], lanka: ["birds"], olympus: ["motes", "birds"],
+  jotunheim: ["snow"], "giant-hall": ["snow", "motes"], lanka: ["birds"], olympus: ["motes", "birds"], svarga: ["motes"],
   cave: ["motes"], underworld: ["wisps"], ashram: ["embers", "fireflies", "birds"],
   riverbank: ["birds", "fireflies", "motes"],
   // Story and regional places, castles and the lodge.

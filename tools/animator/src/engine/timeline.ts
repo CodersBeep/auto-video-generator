@@ -211,6 +211,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, a.scale);
     const pose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
     let {x, y} = placePoint(a.at, ground);
+    // A flyer at a named spot hovers in the frame above the ground, never at or below it (the sky's ground is off-frame).
+    if (mode === "fly" && typeof a.at === "string") y = Math.min(y - 140, 470);
     if (a.on) {
       const prop = props.get(a.on)!;
       const shape = propShape(prop.spec.kind);

@@ -319,10 +319,16 @@ RIVER = re.compile(r"\b(rivers?|riverbanks?|stream|ganga|ganges|yamuna|pactolus|
 NOT_RIVER = {"underworld", "sea", "sea-from-above", "sky", "space"}
 
 
+HEAVEN = re.compile(r"\b(heaven\w*|svarga|swarga|paradise|golden gates?|celestial (city|realm|hall))\b", re.I)
+FLIGHT = re.compile(r"\b(fl(y|ies|ew|ying)|soar\w*|glid\w*|wings?|airborne)\b", re.I)
+
+
 def place_words(entry, narration, places, rooms):
     """The place a line names wins over the plan's guess: a river line is on the riverbank, a storehouse line in
     the treasury (of whatever building the story is in), and an empty storehouse is drawn empty."""
     place = entry.get("setting")
+    if place == "sky" and HEAVEN.search(narration) and not FLIGHT.search(narration) and "svarga" in places:
+        entry["setting"], place = "svarga", "svarga"  # people stand in heaven; the open sky is only for flight
     if RIVER.search(narration) and "riverbank" in places and place not in NOT_RIVER:
         entry["setting"], place = "riverbank", "riverbank"
         entry.pop("room", None)

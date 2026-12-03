@@ -27,7 +27,7 @@ export type Style = {
 
 /** Which style each place's rooms take. Places not listed get a plain clay-and-timber house. */
 const STYLE_OF: Record<string, string> = {
-  "indian-palace": "indian", "hindu-temple": "indian", ashram: "indian", lanka: "lanka",
+  "indian-palace": "indian", "hindu-temple": "indian", ashram: "indian", svarga: "indian", lanka: "lanka",
   palace: "greek", "ancient-courtyard": "greek", olympus: "olympian", "norse-hall": "norse", asgard: "norse",
   "giant-hall": "giant", jotunheim: "giant", underworld: "underworld", cave: "underworld",
 };

@@ -241,7 +241,7 @@ function HinduTemple({p, time, t, cam, children}: SettingProps) {
 
 
 export const OUTDOOR: Record<string, Setting> = {
-  sky: {ground: 760, eras: ALL, water: true, description: "high in open sky among clouds, for flight", Draw: OpenSky},
+  sky: {ground: 760, eras: ALL, water: true, description: "high in open sky among clouds, only for characters flying; never for people standing, kneeling or in heaven", Draw: OpenSky},
   "hindu-temple": {ground: 600, eras: ["ancient", "medieval", "modern"], description: "Hindu temple courtyard with a "
     + "tall shikhara tower, a pillared porch, a bell and a saffron flag; for Hindu gods and myths", Draw: HinduTemple},
   forest: {ground: 610, eras: ALL, description: "forest clearing with layered trees", Draw: Forest},

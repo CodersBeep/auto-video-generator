@@ -527,3 +527,12 @@ class MaleReadTests(unittest.TestCase):
         self.assertEqual("tunic", director.clean_look({"rig": "man", "outfit": "sari"}, rig)["outfit"])
         self.assertEqual("long", director.clean_look({"rig": "man", "hair": "long", "beard": True}, rig)["hair"])
         self.assertEqual("long", director.clean_look({"rig": "woman", "hair": "long"}, rig)["hair"])
+
+
+class HeavenPlaceTests(unittest.TestCase):
+    def test_heaven_lines_stand_in_svarga_not_open_sky(self):
+        places = {"sky", "svarga"}
+        entry = director.place_words({"setting": "sky"}, "The golden gates of heaven swing open.", places, set())
+        self.assertEqual("svarga", entry["setting"])
+        flying = director.place_words({"setting": "sky"}, "He flies up toward heaven.", places, set())
+        self.assertEqual("sky", flying["setting"])
