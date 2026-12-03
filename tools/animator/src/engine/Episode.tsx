@@ -170,8 +170,9 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         const heading = opening.sequence;
         const turn = headlineStart(episode.scenes, start, end);
         const title = turn >= 0 && i >= turn && heading?.id !== firstSequence ? heading?.headline : undefined;
-        const insert = scene.insert;
-        const intros = scene.intros ?? [];
+        const overlayBlocked = title || (i === 0 && episode.title) || episode.scenes[i - 1]?.card;
+        const insert = overlayBlocked ? undefined : scene.insert;
+        const intros = overlayBlocked ? [] : scene.intros ?? [];
         if (scene.card || scene.replay || scene.graphic || (!title && !scene.counter && !insert && !intros.length)) return null;
         const colour = cloth(palette(episode.palette), scene.accent ?? opening.accent ?? "#ffd36a");
         const elapsed = (slots[i].from - slots[Math.max(start, turn)].from) / fps;

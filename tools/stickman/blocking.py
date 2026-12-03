@@ -12,7 +12,7 @@ SIDES = {"left", "right"}
 TRAVEL = {"move", "walk-to", "run-to", "climb", "fly", "ascend", "descend", "push"}
 MOTION = re.compile(r"\b(?:walk|run|ran|approach|leave|leav|left|follow|climb|arriv|"
                     r"return|enter|exit|carr|rid|rode|driv|drove|fl(?:y|ies|ew)|cross|swap|circl|"
-                    r"chase|march|travel|step|rush|retreat|advance|depart|push|ascend|descend)\w*\b|\b(?:go|goes|going|went|flees?|fleeing|fled)\b", re.I)
+                    r"chase|march|travel|step|rush|retreat|advance|depart|push|ascend|descend|land(?:s|ed|ing)?)\w*\b|\b(?:go|goes|going|went|flees?|fleeing|fled)\b", re.I)
 CROSS = re.compile(r"\b(?:(?:runs?|ran|walks?|walked|flies|flew|rides?|rode|goes|went|rush\w*)\s+past|swap(?:s|ped|ping)?\s+(?:places|sides)|circl\w+\s+(?:around\s+)?"
                    r"(?:him|her|them|each other|the\s+\w+)|overtak\w+)\b", re.I)
 QUOTE = re.compile(r'"[^"]*"|“[^”]*”|(?<!\w)\x27.*?\x27(?!\w)|‘.*?’')

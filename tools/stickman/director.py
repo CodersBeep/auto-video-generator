@@ -8,8 +8,8 @@ The script planner (ai_episode.py) writes the narration. The director turns it i
 3. Clean-up in code: unknown props become library icons, malformed or dangling actions are dropped, times
    are kept inside the scene, and staging rules are applied (something on screen, movement in every scene,
    varied shot sizes, held props and opened lids carried into the next scene).
-Director v2 (DIRECTOR_PATTERNS, on by default) adds a world plan before staging, one call that gives every line
-a place and a concrete picture, and lets staging answer with a pattern and its slots (patterns.py) instead of a
+Director v2 (DIRECTOR_PATTERNS, on by default) adds a world plan before staging, which gives
+each line a place and a concrete picture, and lets staging answer with a pattern and its slots (patterns.py) instead of a
 full scene; code then choreographs the scene. Lines no pattern fits are still written in full ("freeform").
 
 4. Repair: the animator's checker lists problems in plain words; those scenes are staged again with the
@@ -26,6 +26,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 
 
+import quality
 import blocking
 import counters
 import editing
@@ -51,6 +52,7 @@ SLOTS = ("far-left", "left", "center-left", "center", "center-right", "right", "
 SLOT_X = dict(zip(SLOTS, (120 / 1280, 300 / 1280, 470 / 1280, 0.5, 810 / 1280, 980 / 1280, 1160 / 1280)))
 SHOTS = ("extreme-wide", "establishing", "wide", "medium", "close", "insert")
 SCENES_PER_REQUEST = 4
+WORLD_LINES_PER_REQUEST = 10
 # Director v2: world plan plus patterns. DIRECTOR_PATTERNS=0 stages every scene in full, as v1 did.
 USE_PATTERNS = os.environ.get("DIRECTOR_PATTERNS", "1") != "0"
 PARALLEL_REQUESTS = 3  # staging batches in flight at once; kept low for free-tier rate limits
@@ -217,11 +219,16 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         "Cast Kumbhakarna as a giant, Vibhishana in green, Sugriva as a monkey king, and Lakshmana as a bowman. When the narration explains an idea rather than telling a story, cast one or two presenters "
         f"named {' and '.join(presenters) or 'sam and jo'} who demonstrate it, plus any people it mentions.")
     user = json.dumps({"topic": topic, "title": title or "", "narration": lines})
-    result = ask(settings, system, user, 2500)
+    try:
+        result = ask(settings, system, user, 2500)
+    except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
+        quality.warn(f"Casting request failed ({error}); recovering named figures from narration")
+        result = {"era": "ancient"} if myth_tradition(topic, {}, " ".join(lines)) in HALLS else {}
     era = result.get("era") if isinstance(result, dict) and result.get("era") in ERAS else "modern"
     cast = {}
     tradition = myth_tradition(topic, {}, " ".join([title or "", *lines])).lower()
-    for key, look in (result.get("cast") or {}).items() if isinstance(result, dict) else []:
+    proposed = result.get("cast") if isinstance(result, dict) else None
+    for key, look in proposed.items() if isinstance(proposed, dict) else []:
         name = re.sub(r"[^a-z0-9-]", "", gods.name_key(str(key)))
         if name and name[0].isalpha() and isinstance(look, dict) and len(cast) < 24:
             if name == "ram" and any(re.search(r"\b(?:a|the|his|her) ram\b", line) for line in lines):
@@ -354,7 +361,7 @@ MATERIALS = ("flesh", "stone", "gold")
 # Events that happen under a roof, and the indoor place that matches each outdoor place's culture.
 INDOORS = re.compile(r"\b(feast|wedding|banquet|throne|council|audience|hall|inside|indoors|chamber)\b", re.I)
 INDOOR_FOR = {"asgard": "norse-hall", "jotunheim": "giant-hall", "ancient-courtyard": "palace", "olympus": "palace",
-              "hindu-temple": "indian-palace", "lanka": "indian-palace", "ashram": "indian-palace"}
+              "hindu-temple": "indian-palace", "lanka": "indian-palace", "ashram": "indian-palace", "kailash": "indian-palace"}
 # Rooms: a line that names a part of a building is shown in that room, in the building's style (world/rooms.tsx).
 # First match wins, so "Kubera orders his storehouse opened" is the treasury even though Kubera is a king.
 SPECIAL_ROOM_WORDS = {
@@ -443,6 +450,29 @@ ROOM_EVENT = re.compile(r"\b(?:feast|wedding|banquet|throne|council|audience|lon
                         r"in (?:his|her|their|the|[\w’']+['’]s) hall|inside|indoors|chamber)\b", re.I)
 
 
+INDOOR_CUE = re.compile(
+    r"\b(?:halls?|chambers?|thresholds?|doorways?|hall doors?|lamplight|under the lamps|"
+    r"stone floor|(?:cool|polished) marble|households?|palaces?|courtyards?|indoors)\b", re.I)
+WATER_CUE = re.compile(
+    r"\b(?:sea|ocean|shore|coast|rivers?|riverbanks?|boats?|ships?|longships?|fjords?|"
+    r"sail(?:s|ed|ing)?|landfall)\b", re.I)
+COASTAL = {"sea", "sea-from-above", "shore", "coast", "fjord", "fjord-shore"}
+OUTDOOR_CUE = re.compile(
+    r"\b(?:outdoors|outside in the open|(?:above|over) the (?:white |snowy )?peaks|"
+    r"(?:across|through|into) the (?:forest|woods|snowfields?|desert)|"
+    r"(?:across|on|along|by) the (?:sea|ocean|shore|coast|riverbanks?)|"
+    r"sail(?:s|ed|ing)? (?:across|out|along|into)|"
+    r"(?:in|on|across) the open (?:sea|snow|plains?)|lands? on (?:mount )?(?:kailash|kailasa))\b", re.I)
+
+
+def location_cue(line):
+    if re.search(r"\bcharg\w* (?:at |towards? )?[^.!?]*\bhalls?\b", line, re.I):
+        return "outdoor"
+    cues = [(match.start(), label) for label, pattern in (("indoor", INDOOR_CUE), ("outdoor", OUTDOOR_CUE))
+            for match in pattern.finditer(line) if not verbs.hypothetical(line, match.start())]
+    return max(cues)[1] if cues else None
+
+
 def myth_tradition(topic, cast, narration="", planned=""):
     sources = (topic or "", narration, " ".join(f"{cid} {look.get('role', '')}" for cid, look in cast.items()), planned)
     scores = {name: sum(weight * len(set(re.findall(rf"\b(?:{words})\b", source.lower())))
@@ -457,7 +487,8 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
     candidate = entry.get("setting") or hint.get("setting")
     foreign = set().union(*(owned for name, owned in TRADITION_PLACES.items() if name != tradition))
     prior = previous.get("setting")
-    travel = travel_cue(line)
+    cue = location_cue(line)
+    travel = None if cue == "indoor" else travel_cue(line)
     named = next((place for place, words in REALM_WORDS if words.search(line) and place not in foreign), None)
     if tradition == "Norse" and re.search(r"\bfjords?\b|\bmidgard\b.*\bsea\b|\bsea\b.*\bmidgard\b", line, re.I):
         named = "fjord" if "fjord" in places else "fjord-shore"
@@ -468,6 +499,20 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
     if named == "svarga" and tradition != "Indian" and not re.search(r"\b(?:svarga|swarga)\b", line, re.I):
         named = None
     place = named if named in places else candidate
+    if place in COASTAL and not WATER_CUE.search(line):
+        place = prior if prior in places and prior not in COASTAL else HALLS.get(tradition, "forest")
+    if cue == "outdoor" and indoor_setting(place, entry if place == candidate else {}):
+        if FLIGHT.search(line) and "sky" in places:
+            place = "sky"
+        else:
+            place = travel_setting(OUTDOOR_CUE.search(line), tradition, places)
+    if (cue != "indoor" and place not in COASTAL and "sea" in places
+            and re.search(r"\b(?:sea|ocean|shore|coast)\b", line, re.I)
+            and re.search(r"\b(?:over|across|along|toward|on|at|to)\b", line, re.I)):
+        sea_setting = "sea-from-above" if FLIGHT.search(line) or re.search(r"\bsweeps? over\b", line, re.I) else "sea"
+        place = sea_setting if sea_setting in places else "sea"
+    if WATER_CUE.search(line) and cue != "indoor" and re.search(r"\b(?:sails?|sailed|sailing|on the (?:open )?sea)\b", line, re.I):
+        place = "sea" if "sea" in places else place
     if place in foreign:
         place = prior if prior in places and prior not in foreign else None
         if hint.get("setting") == "sky" and not travel and tradition in LANDMARK_DEFAULT:
@@ -481,8 +526,8 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
             place = next((key for key in ("forest", "mountains", "riverbank", "sea") if key in places), "plain")
 
     named_room = None if travel else special_room(line, rooms)
-    indoor = not travel and not re.search(r"\b(?:would|what if)\b", line, re.I) and (
-        named_room or ROOM_EVENT.search(line) or BED.search(line) or re.search(r"\bwakes?\b.*\b(?:beside|bed)\b", line, re.I)
+    indoor = cue != "outdoor" and not travel and not re.search(r"\b(?:would|what if)\b", line, re.I) and (
+        cue == "indoor" or named_room or ROOM_EVENT.search(line) or BED.search(line) or re.search(r"\bwakes?\b.*\b(?:beside|bed)\b", line, re.I)
         or hint.get("setting") == "palace" and tradition in HALLS)
     if indoor:
         if GODS_COUNCIL.search(line):
@@ -490,7 +535,7 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
         elif tradition == "Norse" and (GIANTS_HALL.search(line) or place in ("jotunheim", "giant-hall")
                                        or prior == "giant-hall" and not named):
             place = "giant-hall" if "giant-hall" in places else "norse-hall"
-        elif place not in INDOOR_PLACES and place != "underworld":
+        elif not indoor_setting(place, entry if place == candidate and entry.get("recipe") else {}) and place != "underworld":
             place = INDOOR_FOR.get(place, HALLS.get(tradition, "cave"))
     if place not in places and place != "plain":
         place = next((key for key in ("cave", "forest", "mountains") if key in places), "plain")
@@ -506,16 +551,24 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
         for key in ("room", "site", "recipe", "empty"):
             entry.pop(key, None)
     entry["setting"] = place
+    if indoor and named == "kailash" and place == "indian-palace":
+        entry.setdefault("site", "kailash-household")
     if named_room:
         entry.pop("recipe", None)
         entry.pop("empty", None)
         entry["room"] = named_room
-    elif not entry.get("recipe"):
+    elif not entry.get("recipe") and not (indoor and RIVER.search(line)):
         place_words(entry, line, places, rooms)
     if not named_room and indoor and not BED.search(line) and re.search(r"\bwakes?\b.*\bbeside\b", line, re.I) and "bedchamber" in rooms:
         entry["room"] = "bedchamber"
     if indoor and not entry.get("room") and place == prior and previous.get("room") not in (None, "garden", "gate"):
         entry["room"] = previous["room"]
+    if cue == "indoor" and re.search(r"\bcourtyards?\b", line, re.I) and tradition in HALLS:
+        entry.pop("room", None)
+        material = {"Indian": "sandstone", "Greek": "marble", "Norse": "timber"}[tradition]
+        entry["recipe"] = {"structure": "courtyard", "material": material}
+        if tradition == "Indian" and (named == "kailash" or previous.get("setting") == "kailash"):
+            entry["recipe"].update(features=["mountains"], view="snow")
     if indoor and entry.get("room") in ("gate", "garden"):
         entry.pop("room")
     return entry
@@ -658,6 +711,8 @@ def travel_setting(cue, tradition, places):
         terrain = ("snowfield-road", "mountains")
     elif re.search(r"\b(?:roads?|highways?|hills?)\b", route, re.I):
         terrain = ("hill-road", "mountains")
+    elif re.search(r"\b(?:forest|woods)\b", route, re.I):
+        terrain = ({"Norse": "norse-pine-forest", "Greek": "greek-grove"}.get(tradition, "forest"), "forest")
     elif tradition == "Norse":
         terrain = ("mountains", "norse-pine-forest", "forest")
     else:
@@ -939,7 +994,7 @@ def hook_subject(line, cast):
     return None
 
 
-def resolve_world(plan, rows, cast, tradition, places, rooms):
+def resolve_world(plan, rows, cast, tradition, places, rooms, *, chapter_starts=()):
     """Repair both fresh and saved plans before continuity can carry a backdrop across a cut."""
     previous = {}
     previous_group = previous_location = None
@@ -966,13 +1021,13 @@ def resolve_world(plan, rows, cast, tradition, places, rooms):
                         entry[key] = previous[key]
                     else:
                         entry.pop(key, None)
-        story_place(entry, line, hint, previous, tradition, places, rooms)
-        if inherited:
+        if inherited and not location_cue(line) and not (inherited.get("setting") in COASTAL and not WATER_CUE.search(line)):
             for key in location_fields:
                 if key in inherited:
                     entry[key] = inherited[key]
                 else:
                     entry.pop(key, None)
+        story_place(entry, line, hint, previous, tradition, places, rooms)
         if root:
             locations[root] = entry
         previous = entry
@@ -984,7 +1039,7 @@ def resolve_world(plan, rows, cast, tradition, places, rooms):
     elapsed = 0
     total = sum(row[2] for row in rows if not row[4])
     limit = min(25, total / 2)
-    for sid, line, duration, _, graphic in rows:
+    for index, (sid, line, duration, _, graphic) in enumerate(rows):
         if graphic:
             current = None
             continue
@@ -992,7 +1047,7 @@ def resolve_world(plan, rows, cast, tradition, places, rooms):
         sequence = dict(entry.get("sequence") or {})
         group = sequence.get("id")
         place = tuple(entry.get(key) for key in ("setting", "room", "site", "recipe"))
-        opening = (current is None or group != original or place != location
+        opening = (current is None or index in chapter_starts or group != original or place != location
                    or elapsed + duration > 25
                    or elapsed + duration > limit and elapsed >= 12 and not DOWN.search(line))
         if opening:
@@ -1107,11 +1162,67 @@ def anchor_hook(plan, rows, cast):
 
 
 def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, require_presence=False, chapter_starts=()):
-    """Where each line happens and what the viewer sees: {scene id: {"setting", "time", "picture"}}.
+    """Plan bounded batches, preserving the final physical state between calls."""
+    options = dict(story_format=story_format, require_presence=require_presence)
+    if not story_format or (not chapter_starts and len(rows) <= WORLD_LINES_PER_REQUEST):
+        return plan_world_batch(settings, topic, rows, cast, era, catalog, **options)
+    from packaging import HOOK_BEATS
 
-    One call for the whole script, so sequences follow the story and each
-    line gets a concrete picture that staging acts out and the vision check judges against.
-    """
+    boundaries = sorted({0, len(rows), *(i for i in chapter_starts if HOOK_BEATS < i < len(rows))})
+    places = {name for name, spec in catalog["settings"].items() if era in spec["eras"] and name != "plain"}
+    rooms = catalog.get("rooms", {})
+    tradition = myth_tradition(topic, cast, " ".join(row[1] for row in rows))
+    plan, prior = {}, {}
+    for start, end in zip(boundaries, boundaries[1:]):
+        for index in range(start, end, WORLD_LINES_PER_REQUEST):
+            batch = rows[index:min(index + WORLD_LINES_PER_REQUEST, end)]
+            chapter_cut = index == start and index in chapter_starts
+            part = plan_world_batch(settings, topic, batch, cast, era, catalog, **options,
+                                    prior=prior, chapter_cut=chapter_cut, defer_resolution=True)
+            first = next((part.get(row[0], {}) for row in batch if not row[4]), {})
+            continuation = first.get("sequence", {}).get("id") if first.get("resume_sequence") else None
+            for sid, entry in part.items():
+                sequence = entry.get("sequence")
+                if not sequence:
+                    continue
+                local_id = sequence["id"]
+                new_id = (prior["sequence"] if continuation == local_id and not chapter_cut else
+                          f"batch-{index + 1}-{local_id}")
+                entry["sequence"] = {**sequence, "id": new_id}
+                if anchor := sequence.get("anchor"):
+                    entry["sequence"]["anchor"] = f"batch-{index + 1}-{anchor}"
+                entry.pop("resume_sequence", None)
+            plan.update(part)
+            for sid, line, _, hint, graphic in batch:
+                if graphic:
+                    continue
+                entry = plan.setdefault(sid, {})
+                if not entry.get("setting") and prior.get("setting"):
+                    entry.update({key: prior[key] for key in SEQUENCE_PLACE if key in prior})
+                resolved = story_place(dict(entry), line, hint, prior, tradition, places, rooms)
+                presence = entry.get("presence")
+                if presence is not None:
+                    present = [who for who in presence["present"]
+                               if who not in presence.get("leaves", {}) and who not in presence.get("transforms", {})]
+                    rests = {who: pose for who, pose in presence.get("postures", {}).items() if who in present}
+                    rests.update({who: {"pose": "lie", "on": "ground"}
+                                  for who in presence.get("falls", []) if who in present})
+                else:
+                    present = list(verbs.mentions(line, cast)) or prior.get("present", [])
+                    rests = {who: pose for who, pose in prior.get("postures", {}).items() if who in present}
+                prior = {**{key: resolved[key] for key in SEQUENCE_PLACE if key in resolved},
+                         "sequence": entry.get("sequence", {}).get("id"), "present": present,
+                         "postures": rests, "holds": entry.get("holds", prior.get("holds", {})),
+                         "looks": entry.get("looks", prior.get("looks", {})), "last_line": line}
+    plan = resolve_world(plan, rows, cast, tradition, places, rooms, chapter_starts=chapter_starts)
+    requirements.bind_sites(plan, rows)
+    return plan
+
+
+def plan_world_batch(settings, topic, rows, cast, era, catalog, *, story_format=True, require_presence=False,
+                     prior=None, chapter_cut=False, defer_resolution=False):
+    """Request and validate the world plan for one batch."""
+    prior = prior or {}
     places = {name: f"{spec['name']}. {spec['description']}" if spec.get("name") else spec["description"]
               for name, spec in catalog["settings"].items()
               if era in spec["eras"] and name != "plain"}
@@ -1154,7 +1265,10 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
         "promise of arrival does not move the scene there. Match the culture: Indian stories in Indian places, "
         "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
         "audiences happen indoors (a hall or palace), journeys and battles outdoors. For overland travel, use a "
-        "road or trail that matches the terrain named in the line. Use a coast for landfall and an open sea for sailing. "
+        "road or trail that matches the terrain named in the line. A hall, household, palace, chamber, doorway, "
+        "threshold, lamplight or stone floor calls for an interior of the tradition. Use a courtyard for courtyard action. "
+        "On Kailash, use an Indian hall or hermitage for household scenes. Use sea, shore or river settings only "
+        "when the line mentions water travel, sea, shore, river, or a boat. "
         "Each side of the story keeps "
         "its own places: the gods' hall is never the giants' or demons' hall, so a viewer always knows whose home "
         "a scene is in.\n"
@@ -1218,16 +1332,18 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
     if not lines:
         return {}
     request = {"topic": topic, "lines": lines}
-    if chapter_starts:
-        request["chapter_starts"] = [rows[index][0] for index in chapter_starts if index < len(rows)]
-        system = system.replace("15–25 seconds per sequence, about 8–12 sequences in three minutes",
-                                "10–12 seconds per sequence, usually two narration lines")
+    if defer_resolution:
+        request["previous_end_state"] = prior
+        request["chapter_starts_here"] = chapter_cut
         system += (
-            "\nKeep longer action sequences intact where needed. Start a new sequence at each chapter_starts line. "
-            "Use compact picture descriptions and omit optional fields when they add no information."
+            "\nUse previous_end_state for the physical continuity of this batch. If it opens in the same "
+            "uninterrupted scene, reuse the previous sequence ID for the first sequence with its place, "
+            "present cast and postures. At a chapter card use a new sequence ID, preserving physical state "
+            "when the story continues there. List only changes to looks and carried objects. "
+            "Use return_to only for anchors defined earlier in this reply."
         )
     opening = lines[0]
-    subject = hook_subject(opening["narration"], cast) if require_presence else None
+    subject = hook_subject(opening["narration"], cast) if require_presence and not prior else None
     if subject:
         system += f"\nThe opening line {opening['id']} describes {subject}. Include {subject} in its starting cast."
     result = None
@@ -1235,6 +1351,19 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
         try:
             result = ask(settings, system, json.dumps(request), 480 * len(lines) + 1800)
             problems = []
+            first_group = None
+            if prior.get("sequence") and not chapter_cut and isinstance(result, dict):
+                reply_lines = result.get("lines")
+                if isinstance(reply_lines, list) and reply_lines and isinstance(reply_lines[0], dict):
+                    first_group = reply_lines[0].get("sequence")
+            if first_group and first_group == prior.get("sequence") and isinstance(result.get("sequences"), list):
+                carry = {key: prior[key] for key in SEQUENCE_PLACE if key in prior and key != "setting"}
+                carry.update(place=prior["setting"], cast=prior["present"], postures=prior["postures"])
+                fields = {*SEQUENCE_PLACE, "return_to"}
+                definitions = [{**{k: v for k, v in item.items() if k not in fields}, **carry}
+                               if isinstance(item, dict) and item.get("id") == first_group else item
+                               for item in result["sequences"]]
+                result = {**result, "sequences": definitions}
             sequences = sequence_plan(result, rows, cast, places, rooms, recipes,
                                       require_presence=require_presence, problems=problems)
             has_presence = isinstance(result, dict) and isinstance(result.get("lines"), list) and any(
@@ -1250,24 +1379,23 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
                 ]
                 request["previous_plan"] = result
                 continue
-        except (ValueError, KeyError, TypeError, URLError, TimeoutError, OSError) as error:
+        except (ValueError, RuntimeError, KeyError, TypeError, URLError, TimeoutError, OSError) as error:
             if require_presence or (story_format and isinstance(error, ValueError) and result is not None):
                 request["fix_these_problems"] = str(error)
                 if result is not None:
                     request["previous_plan"] = result
                 continue
-            print(f"World plan failed ({type(error).__name__}: {error}); staging without it", flush=True)
+            quality.warn(f"World plan failed for {lines[0]['id']} ({error}); using narration cues")
             return {}
         break
     else:
-        # Presence planning failed three times. Keep the video: use the last plan's places and sequences without
-        # planned presence (staging falls back to who the lines name), or no plan at all (fallback sequences).
-        print(f"World plan could not establish physical presence ({request['fix_these_problems']}); "
-              "staging from the plan's places and sequences without it", flush=True)
-        require_presence = False
-        sequences = sequence_plan(result, rows, cast, places, rooms, recipes) if result is not None else {}
-        if not sequences:
-            return {}
+        # Use the last plan's valid places and pictures. Local staging recovers the cast from narration.
+        quality.warn(f"World plan could not establish physical presence for {lines[0]['id']}–{lines[-1]['id']} "
+                     f"({request['fix_these_problems']}); using local staging")
+        if isinstance(result, dict) and isinstance(result.get("lines"), list):
+            result = {**result, "lines": [{k: v for k, v in item.items() if k != "presence"}
+                                         if isinstance(item, dict) else item for item in result["lines"]]}
+        sequences = sequence_plan(result, rows, cast, places, rooms, recipes)
     if isinstance(result, dict) and isinstance(result.get("sequences"), list):
         purposes = " ".join(str(item.get("purpose", "")) for item in result["sequences"] if isinstance(item, dict))
         tradition = myth_tradition(topic, cast, " ".join(row[1] for row in rows), purposes)
@@ -1311,7 +1439,8 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
             plan[item["id"]] = entry
         changes[item["id"]] = item
     # Story state runs forward through every line, graphics included: a disguise lasts until the story changes it.
-    rig, looks, holds, site_recipes = catalog["rig_options"], {}, {}, {}
+    rig = catalog["rig_options"]
+    looks, holds, site_recipes = dict(prior.get("looks", {})), dict(prior.get("holds", {})), {}
     for entry in plan.values():
         if entry.get("site") and entry.get("recipe"):
             site_recipes.setdefault(entry["site"], (entry["recipe"], entry["setting"]))
@@ -1372,15 +1501,20 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
             plan[row[0]] = entry
         if entry.get("beat"):
             object_words(entry["beat"], row[1], catalog)
-        if looks:
+        if looks or prior.get("looks") or defer_resolution and item.get("looks"):
             plan.setdefault(row[0], {})["looks"] = {w: dict(v) for w, v in looks.items()}
-        if holds:
+        if holds or prior.get("holds") or defer_resolution and item.get("holds"):
             plan.setdefault(row[0], {})["holds"] = dict(holds)
     for sid, sequence in sequences.items():
         entry = plan.setdefault(sid, {})
         for field in SEQUENCE_PLACE:
             entry.pop(field, None)
         entry.update(sequence)
+    if defer_resolution:
+        first = plan.get(opening["id"], {})
+        if prior.get("sequence") and first.get("sequence", {}).get("id") == prior["sequence"]:
+            first["resume_sequence"] = True
+        return plan
     plan = resolve_world(plan, rows, cast, tradition, places, rooms) if story_format else plan
     requirements.bind_sites(plan, rows)
     return plan
@@ -1552,8 +1686,7 @@ def safe_normalise(raw, row, cast, era, catalog):
         afloat(scene, cast, catalog)
         return scene
     except Exception as error:  # noqa: BLE001 - model output is untrusted; any shape may arrive
-        print(f"Could not clean up scene {row[0]} ({type(error).__name__}: {error}); keeping the earlier version",
-              flush=True)
+        quality.warn(f"Could not clean up scene {row[0]} ({type(error).__name__}: {error}); using available staging")
         return None
 
 
@@ -1567,7 +1700,11 @@ INDOOR_PLACES = {"palace", "indian-palace", "plum-royal-hall", "norse-hall", "gi
 
 
 def indoor_setting(place, setting):
-    return (place in INDOOR_PLACES or (setting.get("recipe") or {}).get("structure") in {"hall", "palace", "cave"}
+    if recipe := setting.get("recipe"):
+        return recipe.get("structure") in {"hall", "palace", "cave"}
+    if setting.get("room") in {"garden", "gate"}:
+        return False
+    return (place in INDOOR_PLACES
             or setting.get("room") in SPECIAL_ROOM_WORDS
             or setting.get("room") in {"bedchamber", "throne", "feast-hall", "treasury", "kitchen", "shrine"})
 
@@ -1576,7 +1713,7 @@ def indoors(scene, catalog):
     room = scene["setting"].get("room")
     if room:
         return not catalog.get("rooms", {}).get(room, {}).get("outdoor")
-    return scene["setting"]["id"] in INDOOR_PLACES
+    return indoor_setting(scene["setting"]["id"], scene["setting"])
 
 
 def afloat(scene, cast, catalog):
@@ -2292,6 +2429,8 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
     script = [(s["id"], s.get("narration", ""), s.get("duration", 1), {}, s.get("graphic")) for s in scenes]
     exclusions = story.form_exclusions(script, copy.deepcopy(cast))
     planned = {row[0]: row[3] for row in scene_ensemble_rows(scenes, cast)}
+    tradition = myth_tradition("", cast, " ".join(row[1] for row in script))
+    catalog = manifest() if tradition in HALLS else None
     problems, rides, grounded = [], {}, set()
     previous = None
     scene_group = split_group = None
@@ -2321,6 +2460,30 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
             if row_hint.get("presence") is not None:
                 hint["down"] = row_hint.get("down", hint["down"])
                 hint["falling"] = row_hint.get("falling", hint["falling"])
+        if catalog and "setting" in scene:
+            setting = scene["setting"]
+            place = setting["id"]
+            cue = location_cue(line)
+            inside = indoor_setting(place, setting)
+            courtyard = re.search(r"\bcourtyards?\b", line, re.I)
+            fits_courtyard = (setting.get("recipe") or {}).get("structure") == "courtyard"
+            if (cue == "indoor" and not (fits_courtyard if courtyard else inside) or cue == "outdoor" and inside
+                    or place in COASTAL and not WATER_CUE.search(line)):
+                problems.append((sid, f"scene {sid}: narrated location disagrees with {place}"))
+                corrected = story_place({**setting, "setting": place}, line, {},
+                                        {"setting": previous["setting"]["id"]} if previous else {},
+                                        tradition, catalog["settings"], catalog.get("rooms", {}))
+                scene["setting"] = {key: value for key, value in corrected.items() if key != "setting"}
+                scene["setting"]["id"] = corrected["setting"]
+                if scene["setting"] != setting:
+                    story.remove_objects(scene, {p["id"] for p in scene["props"] if p["kind"] in FOOTING})
+                    for actor in scene["actors"]:
+                        if isinstance(actor.get("at"), dict):
+                            actor["at"].pop("y", None)
+                    scene["transition_in"] = "dissolve"
+                    if group:
+                        split_group = f"{group}-{sid}-location"
+                        scene["sequence"] = {**scene["sequence"], "id": split_group}
         same_place = previous and all(previous["setting"].get(k) == scene["setting"].get(k)
                                       for k in ("id", "room", "recipe"))
         retired = set(exclusions.get(sid, ())) | set(hint.get("retired_forms", ()))
@@ -3137,25 +3300,35 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             done = [f"{row[0]} ({row[3].get('beat', {}).get('pattern') or row[3]['required']['tag']})" for row in batch if row[0] in staged]
             print(f"Choreographed {', '.join(done)}", flush=True)
         if to_stage:
-            try:
-                raw = stage(settings, system, topic, to_stage, earlier, script=script)
-            except ValueError as error:
-                print(f"Staging failed for {to_stage[0][0]}-{to_stage[-1][0]} ({error}); retrying once", flush=True)
-                raw = stage(settings, system, topic, to_stage, earlier, script=script)
+            raw = []
+            for attempt in range(2):
+                try:
+                    raw = stage(settings, system, topic, to_stage, earlier, script=script)
+                    break
+                except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
+                    quality.warn(f"Staging {to_stage[0][0]}–{to_stage[-1][0]} failed ({error}); "
+                                 + ("retrying" if attempt == 0 else "using local staging"))
             staged.update({row[0]: scene for row, r in zip(to_stage, raw)
                            for scene in [safe_normalise(r, row, cast, era, catalog)] if scene})
             used = [r.get("pattern") for r in raw if isinstance(r, dict) and patterns.is_pattern(r)]
             if USE_PATTERNS:
                 print(f"Patterns for {to_stage[0][0]}-{to_stage[-1][0]}: {', '.join(used) or 'none'}"
                       f" ({len(to_stage) - len(used)} freeform)", flush=True)
+        missing = [sid for sid, _, _, _, graphic in batch if not graphic and sid not in staged]
+        if missing:
+            quality.warn(f"Using local staging for {', '.join(missing)}")
         print(f"Staged scenes {batch[0][0]}-{batch[-1][0]}", flush=True)
+
         def fallback(sid, text, duration, hint, graphic):
             # A graphic line keeps its chart; any other line the model left out (or wrote in an unusable shape)
             # becomes the plain scene an empty staging gives: the line's subject as an icon.
             if graphic:
                 return {"id": sid, "narration": text, "duration": duration, "graphic": graphic,
                         "transition_in": "dissolve"}
-            return normalise(requirements.choreograph(hint, duration) or {}, sid, text, duration, hint, cast, era, catalog)
+            scene = safe_normalise({}, (sid, text, duration, hint), cast, era, catalog)
+            if scene is not None:
+                return scene
+            return normalise({}, sid, text, duration, {"setting": hint.get("setting")}, cast, era, catalog)
 
         return [staged.get(row[0]) or fallback(*row) for row in batch]
 
@@ -3209,7 +3382,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         for sid in [sid for sid in by_scene if sid in locked and sid in index]:
             # An action scene is mended where it stands, never re-written: that would lose the action.
             fix_by_removal(episode["scenes"][index[sid]], by_scene.pop(sid), catalog)
-        failing = [sid for sid in by_scene if sid in index and not episode["scenes"][index[sid]].get("graphic")]
+        failing = [sid for sid in by_scene if sid in index and not episode["scenes"][index[sid]].get("graphic")
+                   and not any(a["do"] == "orbit" for a in episode["scenes"][index[sid]].get("timeline", []))]
         groups = [failing[i:i + SCENES_PER_REQUEST] for i in range(0, len(failing), SCENES_PER_REQUEST)]
 
         def restage(group):
@@ -3218,8 +3392,8 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                 raw = stage(settings, system, topic, to_stage,
                             [describe(s) for s in episode["scenes"][:index[group[0]]]],
                             problems=[p for sid in group for p in by_scene[sid]], script=script)
-            except ValueError as error:
-                print(f"Repair request failed ({error})", flush=True)
+            except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
+                quality.warn(f"Repair request failed ({error}); keeping staged scenes")
                 return []
             return [(row[0], scene) for row, r in zip(to_stage, raw)
                     for scene in [safe_normalise(r, row, cast, era, catalog)] if scene]
@@ -3230,12 +3404,24 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                     episode["scenes"][index[sid]] = scene
         apply_rules(episode["scenes"], rows_by_id, cast)
 
-    repair(episode, restage_scenes, catalog, cast=cast, rows=rows_by_id)
+    def checked_repair():
+        best = copy.deepcopy(episode["scenes"])
+        try:
+            repair(episode, restage_scenes, catalog, cast=cast, rows=rows_by_id)
+        except (ValueError, RuntimeError, OSError) as error:
+            if not is_story:
+                raise
+            quality.warn(f"Staging review failed ({error}); keeping the staged version")
+            episode["scenes"] = best
+
+    checked_repair()
     # Vision check: rendered stills of each scene are judged against its line; weak scenes are restaged.
     import vision
     def restage_for_vision(weak):
         # An action scene keeps its choreography: a free restage loses the action it was planned to show.
-        kept = sorted(set(weak) & locked, key=lambda sid: int(re.sub(r"\D", "", sid) or 0))
+        orbits = {scene["id"] for scene in episode["scenes"]
+                  if any(action["do"] == "orbit" for action in scene.get("timeline", []))}
+        kept = sorted(set(weak) & locked,  key=lambda sid: int(re.sub(r"\D", "", sid) or 0))
         if kept:
             print(f"Kept the choreography of {', '.join(kept)} ({', '.join(world[s]['beat']['pattern'] for s in kept)})",
                   flush=True)
@@ -3251,7 +3437,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
                 episode["scenes"][index[sid]] = candidate
                 repaired.add(sid)
         weak = {sid: found for sid, found in weak.items()
-                if sid not in locked and sid not in repaired and not rows_by_id[sid][3].get("required")}
+                if sid not in locked and sid not in orbits and sid not in repaired and not rows_by_id[sid][3].get("required")}
         if not weak and not repaired:
             return set()
         # Restaged scenes pass the checker (missing icons, impossible staging) before they are judged again.
@@ -3265,12 +3451,17 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         return set(weak) | repaired
 
     pictures = {sid: entry["picture"] for sid, entry in world.items() if entry.get("picture")}
-    episode, log = vision.improve(episode, restage_for_vision, expect=pictures)
+    best = copy.deepcopy(episode)
+    try:
+        episode, log = vision.improve(episode, restage_for_vision, expect=pictures)
+    except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
+        quality.warn(f"Vision review failed ({error}); keeping checked staging")
+        episode, log = best, []
     if vision_log is not None:
         vision_log.extend(log)
     if log:
         apply_rules(episode["scenes"], rows_by_id, cast)
-        repair(episode, restage_scenes, catalog, cast=cast, rows=rows_by_id)
+        checked_repair()
     if is_story:
         for scene in episode["scenes"]:
             scene.pop("character_titles", None)
@@ -3307,6 +3498,9 @@ def hold_establishing(scene, cast, catalog):
     if scene.get("sequence"):
         scene["sequence"] = {"id": f'{scene["id"]}-static', "purpose": scene["narration"][:160],
                              "cast": [actor["id"] for actor in actors]}
+    if scene.get("speaker") not in {actor["id"] for actor in actors}:
+        scene.pop("speaker", None)
+        scene.pop("speaker_from", None)
     for key in ("graphic", "card", "replay", "key", "looks", "counter", "character_titles"):
         scene.pop(key, None)
     scene.update(actors=actors, props=[], timeline=[], transition_in="dissolve",
@@ -3316,9 +3510,22 @@ def hold_establishing(scene, cast, catalog):
 def repair(episode, restage_scenes, catalog, *, cast=None, rows=None):
     """Restage with checker feedback, then simplify individual scenes that still fail."""
     cast = cast if cast is not None else episode["cast"]
+    def install_actions():
+        if episode.get("format") != "story":
+            return
+        prior = None
+        for scene in episode["scenes"]:
+            if any(scene.get(key) for key in ("card", "graphic", "replay")):
+                continue
+            prior = myth_actions.stage_orbit(scene, cast, prior) or prior
+            myth_actions.stage_companions(scene, cast, catalog["props"])
+            scene["timeline"].sort(key=lambda action: action["t"])
+
+    rebuilt = set()
     for round_ in range(3):
         if staging_preflight(episode["scenes"], cast, rows=rows):
             staging_preflight(episode["scenes"], cast, rows=rows, repair=True)
+        install_actions()
         problems = check(episode, cast=cast, **({"rows": rows} if rows else {}))
         if not problems:
             break
@@ -3344,28 +3551,50 @@ def repair(episode, restage_scenes, catalog, *, cast=None, rows=None):
                 if sid in index:
                     fix_by_removal(episode["scenes"][index[sid]], found, catalog)
     remaining = check(episode, cast=cast, **({"rows": rows} if rows else {}))
-    for _ in range(len(episode["scenes"])):
+    for _ in range(len(episode["scenes"]) + 1):
         failing = {sid for sid, _ in remaining if sid is not None}
         if not failing:
             break
+        rebuilding = False
         for scene in episode["scenes"]:
             if scene["id"] in failing:
-                print(f"Holding an establishing composition for scene {scene['id']}", flush=True)
+                sid = scene["id"]
+                row = rows.get(sid) if rows else None
+                hint = row[3] if row else {}
+                beat = hint.get("beat") or {}
+                if sid not in rebuilt and beat.get("pattern") in patterns.ACTION:
+                    eras = catalog["settings"].get(hint.get("setting"), {}).get("eras", [])
+                    era = next(iter(eras), "ancient")
+                    candidate = safe_normalise(dict(beat), row[:4], cast, era, catalog)
+                    if candidate:
+                        rebuilt.add(sid)
+                        rebuilding = True
+                        scene.clear()
+                        scene.update(candidate)
+                        quality.warn(f"Rebuilt scene {sid} with its {beat['pattern']} choreography")
+                        continue
+                orbit = any(cue["do"] == "orbit" for cue in scene.get("timeline", []))
+                quality.warn(f"Simplifying scene {sid}" +
+                             (" while preserving its orbit" if orbit else " to an establishing composition"))
                 hold_establishing(scene, episode["cast"], catalog)
-                row = rows.get(scene["id"]) if rows else None
                 if row and row[3].get("presence") is not None:
                     hint = row[3]
                     blocking.cast_scene(scene, hint["presence"], cast,
                                         set(hint.get("down", ())) | set(hint.get("retired_forms", ())))
         if rows:
             staging_preflight(episode["scenes"], cast, rows=rows, repair=True)
+        install_actions()
         for before, after in zip(episode["scenes"], episode["scenes"][1:]):
             if (before["id"] in failing and after.get("transition_in") == "continue"
                     and before.get("sequence", {}).get("id") != after.get("sequence", {}).get("id")):
                 after["transition_in"] = "dissolve"
         updated = check(episode, cast=cast, **({"rows": rows} if rows else {}))
-        if updated == remaining:
+        if updated == remaining and not rebuilding:
             break
         remaining = updated
     if remaining:
-        raise ValueError("The director could not stage a drawable episode:\n  " + "\n  ".join(p for _, p in remaining))
+        message = "Remaining staging issues: " + "; ".join(p for _, p in remaining)
+        if episode.get("format") == "story":
+            quality.warn(message)
+        else:
+            raise ValueError(message)

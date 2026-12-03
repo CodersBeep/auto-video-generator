@@ -103,6 +103,19 @@ class LongFormTests(unittest.TestCase):
         self.assertEqual(23, len(episode["scenes"]))
         self.assertEqual(outline()[20], episode["scenes"][-1]["narration"])
 
+    def test_long_form_keeps_the_draft_when_the_reviewer_is_unavailable(self):
+        model = ChapterModel()
+        output = StringIO()
+        with (patch.object(ai_episode, "provider_settings", return_value=SETTINGS),
+              patch.object(ai_episode, "ANIMATOR_ENGINE", True),
+              patch.object(ai_episode, "complete", side_effect=model),
+              patch.object(ai_episode, "reviewed", side_effect=TimeoutError("review unavailable")),
+              redirect_stdout(output)):
+            beats = ai_episode.generate_episode("A myth", 82, pack=packs.get("general"), minutes=9, chapters=2)
+        self.assertEqual(outline()[:21], [line for _, line in beats])
+        self.assertEqual(21, model.written)
+        self.assertEqual(2, output.getvalue().count("Quality warning:"))
+
     def test_outline_can_choose_an_existing_hook_type(self):
         model = ChapterModel()
         metadata = {}

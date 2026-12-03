@@ -292,13 +292,18 @@ RUN_OUTPUT = None  # set by main() once the output path is known, for the spend 
 
 def run():
     """main(), plus the run's model spend: printed, saved as <video>.cost.json, and a clean stop over budget."""
+    import quality
     import spend
+    quality.warnings.clear()
     try:
         main()
     except spend.BudgetExceeded as error:
-        spend.report(RUN_OUTPUT and RUN_OUTPUT.with_suffix(".cost.json"))
         sys.exit(f"{error}")
-    spend.report(RUN_OUTPUT and RUN_OUTPUT.with_suffix(".cost.json"))
+    finally:
+        print(f"Quality warnings: {len(quality.warnings)}", flush=True)
+        for warning in dict.fromkeys(quality.warnings):
+            print(f"  {warning}", flush=True)
+        spend.report(RUN_OUTPUT and RUN_OUTPUT.with_suffix(".cost.json"))
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ import {random} from "remotion";
 import {Clouds, Layer, type SettingProps, Sky} from "./kit";
 import {Glints, Glow, LightPool, LightShaft, Reflect, TiledFloor, Valance, Vignette, daylight, flicker} from "./lighting";
 import {type Palette, mix} from "./palette";
+import {SEAT_PROPS} from "./seats";
 import {Brazier, Dust, FIRE_GLOW, NearDressing, Pillar, WallCarving, Window, WindowShaft} from "./rich-room";
 
 /**
@@ -273,7 +274,7 @@ function Outdoor({p, time, t, cam, s, children, far, back, ground, lit, lights, 
 }
 
 type Dressing = Record<"wall" | "floor" | "front", React.ReactNode>;
-type RoomProps = SettingProps & {s: Style; empty?: boolean; dressing: Dressing; seed: string; tradition: Tradition};
+type RoomProps = SettingProps & {hasBed?: boolean; s: Style; empty?: boolean; dressing: Dressing; seed: string; tradition: Tradition};
 
 const NIGHT_DIM = "#8f8aa8", NIGHT_FLOOR = "#8c88a2";
 
@@ -383,10 +384,24 @@ function FeastHall(props: RoomProps) {
       <Valance x0={-80} x1={1360} top={80} drop={26} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
     </>}
       lights={<>
-        {[200, 640, 1080].map((x, i) => <Window key={x} id={`fh-w${i}`} x={x} s={s} time={time} w={170} top={140} bottom={384}
-          fill="url(#room-sky)" />)}
-        <WindowShaft id="fh-s1" x={200} dir={1} colour={day.window} opacity={0.2 * day.window_strength} y1={170} />
-        <WindowShaft id="fh-s2" x={1080} dir={-1} colour={day.window} opacity={0.2 * day.window_strength} y1={170} />
+        {tradition === "Norse" ? <>
+          <g data-detail="smoke-hole">
+            <path d="M552 106L598 82H682L728 106L684 127H596Z" fill={s.trim} stroke={s.shade} strokeWidth={6} />
+            <path d="M605 117Q640 72 672 117Z" fill={day.window} opacity={0.58} />
+            <path d={`M620 209Q${660 + 12 * Math.sin(t)} 169 642 117`} fill="none"
+              stroke={p.mist} strokeWidth={16} opacity={0.23} />
+          </g>
+          {[205, 1075].map(x => <g key={x} data-detail="wall-shield" transform={`translate(${x} 258)`}>
+            <circle r={55} fill={s.cloth} stroke={s.metal} strokeWidth={5} />
+            <path d="M-50 0H50M0-50V50" stroke={s.trim} strokeWidth={5} />
+            <circle r={13} fill={s.metal} />
+          </g>)}
+        </> : <>
+          {[200, 640, 1080].map((x, i) => <Window key={x} id={`fh-w${i}`} x={x} s={s} time={time} w={170} top={140} bottom={384}
+            fill="url(#room-sky)" />)}
+          <WindowShaft id="fh-s1" x={200} dir={1} colour={day.window} opacity={0.2 * day.window_strength} y1={170} />
+          <WindowShaft id="fh-s2" x={1080} dir={-1} colour={day.window} opacity={0.2 * day.window_strength} y1={170} />
+        </>}
         {/* The lamps, and the long glow the table gives back to the wall. */}
         <Glow id="fh-g1" x={420} y={226} r={190 * fl(0)} colour={lamp} opacity={0.55} />
         <Glow id="fh-g2" x={860} y={226} r={190 * fl(1)} colour={lamp} opacity={0.55} />
@@ -399,8 +414,11 @@ function FeastHall(props: RoomProps) {
       onFloor={<>
         <LightPool id="fh-p1" x={420} y={630} rx={260} colour={lamp} opacity={0.6 * fl(0)} />
         <LightPool id="fh-p2" x={860} y={630} rx={260} colour={lamp} opacity={0.6 * fl(1)} />
-        <LightPool id="fh-p3" x={400} y={680} rx={280} ry={60} colour={day.window} opacity={0.55 * day.window_strength} />
-        <LightPool id="fh-p4" x={900} y={680} rx={280} ry={60} colour={day.window} opacity={0.55 * day.window_strength} />
+        {tradition === "Norse" ? <LightPool id="fh-smoke-light" x={640} y={663} rx={120}
+          colour={day.window} opacity={0.28 * day.window_strength} /> : <>
+          <LightPool id="fh-p3" x={400} y={680} rx={280} ry={60} colour={day.window} opacity={0.55 * day.window_strength} />
+          <LightPool id="fh-p4" x={900} y={680} rx={280} ry={60} colour={day.window} opacity={0.55 * day.window_strength} />
+        </>}
         <Glints t={t} seed={5} spots={[[330, 612, 6], [960, 640, 6], [640, 700, 7]]} />
       </>}
       front={<NearDressing id="fh-fg" cam={props.cam} s={s} t={t} time={time} items={["pillar-r"]} />} />
@@ -564,6 +582,9 @@ function Kitchen(props: RoomProps) {
 
 function Bedchamber(props: RoomProps) {
   const {s, t, p, time} = props;
+  const bedStyle = props.tradition === "Greek" ? "greek" : props.tradition === "Indian" ? "indian"
+    : props.tradition === "Norse" ? "norse" : "plain";
+  const Bed = SEAT_PROPS[`${bedStyle}-bed`].Draw;
   const day = daylight(time), lamp = day.lamp;
   const night = time === "night";
   const k = night ? 0.9 : day.window_strength;
@@ -571,7 +592,7 @@ function Bedchamber(props: RoomProps) {
   return (
     <Interior {...props} lit dim={night ? NIGHT_DIM : "#b3896a"} floorDim={night ? NIGHT_FLOOR : "#b08a6c"} back={<>
       <WallCarving s={s} skip={[0, 0]} niches={false} />
-      {/* Wall-mounted canopy and curtains leave the bed footprint open for a seat prop. */}
+      {/* The canopy sits above the bed at the back of the room. */}
       <path data-detail="bed-canopy" d="M700 140H1184V176Q942 220 700 176Z" fill={s.cloth} stroke={s.metal} strokeWidth={4}/>
       <path d="M710 177Q745 300 705 378L759 378Q782 260 750 181ZM1134 181Q1102 260 1125 378H1179Q1139 300 1174 177Z"
         fill={mix(s.cloth, p.bone, 0.24)} stroke={s.metal} strokeWidth={3} />
@@ -594,6 +615,9 @@ function Bedchamber(props: RoomProps) {
         <Dust t={t} x0={300} x1={640} y0={200} y1={540} n={9} seed="bm" colour={night ? "#cfe0ff" : "#fff2cc"} />
       </>}
       onFloor={<>
+        {!props.hasBed && <g data-detail="bed" transform="translate(943 582) scale(1.35)">
+          <Bed p={p} t={t} era="ancient" open={() => 0} />
+        </g>}
           <LightPool id="bd-p1" x={560} y={640} rx={240} colour={lamp} opacity={0.6 * fl(0)} />
         <LightPool id="bd-p2" x={460} y={680} rx={260} ry={60} colour={day.window} opacity={0.6 * k} />
       </>}
@@ -875,7 +899,7 @@ export const ROOM_IDS = Object.keys(ROOMS);
 
 /** A place drawn as one of its rooms, in the place's style. */
 export function RoomView({room, place, empty, tradition, seed = place, ...props}: SettingProps & {
-  room: string; place: string; empty?: boolean; tradition?: Tradition; seed?: string;
+  room: string; place: string; empty?: boolean; hasBed?: boolean; tradition?: Tradition; seed?: string;
 }) {
   const r = ROOMS[room];
   const inferred = STYLE_OF[place];

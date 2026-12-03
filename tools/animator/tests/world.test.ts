@@ -439,3 +439,14 @@ test("resting furniture draws a visible support aligned with the actor", () => {
     assert.match(markup, /<(rect|path|ellipse)\b/, kind);
   }
 });
+
+test("myth rooms draw their furnishings and period architecture without actors", () => {
+  const hall = roomSvg("feast-hall", "Norse");
+  assert.match(hall, /data-detail="smoke-hole"/);
+  assert.match(hall, /data-detail="wall-shield"/);
+  assert.doesNotMatch(hall, /id="fh-w\d/);
+  const bedchamber = roomSvg("bedchamber", "Greek");
+  assert.match(bedchamber, /data-detail="bed"/);
+  assert.match(bedchamber, /data-detail="robe-peg-rail"/);
+  assert.match(roomSvg("hermitage", "Indian"), /data-detail="scroll-shelf"/);
+});

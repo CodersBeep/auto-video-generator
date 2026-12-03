@@ -54,7 +54,7 @@ const workAreas: Partial<Record<keyof typeof inventory, readonly [string, number
   "cave-dwelling": ["hide", 632, 424],
   prison: ["chain", 394, 508],
   "weaving-room": ["loom", 871, 558],
-  hermitage: ["scrolls", 415, 491],
+  hermitage: ["scroll-shelf", 415, 491],
   "ship-cabin": ["oars", 866, 480],
   library: ["desk", 633, 558],
 };
@@ -75,6 +75,11 @@ function Pieces({tradition, s, p, colour, time, pieces}: Omit<FurnishingProps, "
     : tradition === "Greek"
     ? "M-15 -89H15L12 -68Q38 -56 31 -37Q25 -15 11 -6L15 0H-15L-11 -6Q-25 -15 -31 -37Q-38 -56 -12 -68Z"
     : "M-22 -78H22L17 -62Q35 -52 33 -24L25 0H-25L-33 -24Q-35 -52 -17 -62Z";
+  const scrolls = (wall: boolean) => <>{[-1,0,1].map((i) => <g key={i} transform={`translate(${i*36} ${-19+Math.abs(i)*11}) rotate(${i*9})`}>
+      <rect x="-25" y="-53" width="51" height="50" rx="5" fill={edge}/><ellipse cx="24" cy="-28" rx="9" ry="24" fill={earth}/><path d="M-19 -43H14M-19 -35H10M-19 -27H14" stroke={wood} strokeWidth="2"/></g>)}
+      <rect data-detail={wall ? "scroll-shelf" : "scroll-tray"} x={-75} y={-21} width={150}
+        height={wall ? 10 : 21} fill={wood}/>
+      {wall && <path d="M-61 -12v22l18 -22M61 -12v22l-18 -22" fill={wood}/>}</>;
   const objects = {
     urn: () => <><path d={jar} fill={earth} stroke={edge} strokeWidth="3"/><path d="M-30 -42Q0 -32 30 -42M-30 -36Q0 -26 30 -36" fill="none" stroke={gold} strokeWidth="3"/>
       {tradition === "Greek" && <path d="M-15 -75Q-54 -79 -33 -39M15 -75Q54 -79 33 -39" fill="none" stroke={earth} strokeWidth="6"/>}</>,
@@ -93,7 +98,9 @@ function Pieces({tradition, s, p, colour, time, pieces}: Omit<FurnishingProps, "
     standard: () => <><path d="M-75 -160H75" stroke={gold} strokeWidth="7"/><path d="M-64 -155H64V-22L0 0L-64 -22Z" fill={cloth} stroke={gold} strokeWidth="3"/></>,
     hanging: () => <><rect x="-71" y="-145" width="142" height="133" rx="2" fill={cloth} stroke={edge} strokeWidth="4"/>
       <path d="M-77 -151H77M-67 -12V0M-45 -12V0M-22 -12V0M0 -12V0M22 -12V0M45 -12V0M67 -12V0" stroke={gold} strokeWidth="4"/></>,
-    robe: () => <><path d="M-18 -150H18" stroke={wood} strokeWidth="10"/><path d="M0 -147L-50 -125L-68 -80L-42 -69L-33 -91L-41 0H43L34 -91L45 -70L68 -85L48 -126Z" fill={cloth} stroke={edge} strokeWidth="3"/>
+    robe: () => <><rect data-detail="robe-peg-rail" x={-73} y={-177} width={146} height={14} rx={4} fill={wood}/>
+      {[-58, 58].map(x => <circle key={x} cx={x} cy={-170} r={3} fill={gold}/>)}
+      <path d="M0 -170V-147M-18 -150H18" stroke={wood} strokeWidth="10"/><path d="M0 -147L-50 -125L-68 -80L-42 -69L-33 -91L-41 0H43L34 -91L45 -70L68 -85L48 -126Z" fill={cloth} stroke={edge} strokeWidth="3"/>
       <path d="M-33 -47Q0 -39 34 -47M-16 -133Q0 -107 16 -133" fill="none" stroke={gold} strokeWidth="4"/></>,
     shield: () => <><path d={tradition === "Indian" ? "M0 -117A56 56 0 1 1 0 -5A56 56 0 1 1 0 -117Z" : tradition === "Greek" ? "M0 -125Q64 -125 63 -67Q61 -14 0 -3Q-61 -14 -63 -67Q-64 -125 0 -125Z" : "M0 -130A64 64 0 1 1 0 -2A64 64 0 1 1 0 -130Z"} fill={cloth} stroke={gold} strokeWidth="8"/>
       <circle cy="-64" r="18" fill={gold}/>{tradition === "Indian" && [-1,1].flatMap(x => [-1,1].map(y => <circle key={`${x}/${y}`} cx={x*26} cy={-64+y*24} r="6" fill={gold}/>))}</>,
@@ -126,8 +133,8 @@ function Pieces({tradition, s, p, colour, time, pieces}: Omit<FurnishingProps, "
     loom: () => <><path d="M-72 0V-158H72V0M-71 -47H71" fill="none" stroke={wood} strokeWidth="9"/>
       {Array.from({length: 13}, (_,i) => <path key={i} d={`M${-60+i*10} -153V-37`} stroke={edge} strokeWidth="2"/>)}
       <rect x="-62" y="-103" width="124" height="57" fill={cloth}/><path d="M-20 -110l70 -11l-70 -3Z" fill={gold}/></>,
-    scrolls: () => <>{[-1,0,1].map((i) => <g key={i} transform={`translate(${i*36} ${-19-Math.abs(i)*9}) rotate(${i*14})`}>
-      <rect x="-25" y="-53" width="51" height="50" rx="5" fill={edge}/><ellipse cx="24" cy="-28" rx="9" ry="24" fill={earth}/><path d="M-19 -43H14M-19 -35H10M-19 -27H14" stroke={wood} strokeWidth="2"/></g>)}</>,
+    scrolls: () => scrolls(false),
+    "scroll-shelf": () => scrolls(true),
     desk: () => <><path d="M-68 0V-66M68 0V-66" stroke={wood} strokeWidth="9"/><path d="M-81 -71L-63 -90H63L81 -71Z" fill={edge}/><path d="M-81 -71H81V-61H-81Z" fill={wood}/>
       <path d="M-47 -76L-30 -88H29L19 -76Z" fill={p.bone}/><path d="M32 -83L53 -119Q63 -99 32 -83" fill={gold}/></>,
     map: () => <><path d="M-69 0V-66M69 0V-66" stroke={wood} strokeWidth="9"/><path d="M-82 -63L-66 -102H66L82 -63Z" fill={edge}/><path d="M-61 -70L-46 -97H46L61 -70Z" fill={p.bone}/><path d="M-44 -75Q-21 -96 -8 -85T25 -86L41 -78" fill="none" stroke={leaf} strokeWidth="3"/></>,

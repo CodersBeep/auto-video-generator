@@ -285,7 +285,7 @@ ICONIC_CREATURES = {
     "sleipnir": ("sleipnir", "eight legged horse"),
     "cerberus": ("cerberus", "kerberos", "three headed hound"),
     "pegasus": ("pegasus", "winged horse", "pegasos"),
-    "swan": ("swan", "hamsa"), "peacock": ("peacock",),
+    "swan": ("swan", "hamsa"), "peacock": ("peacock", "mayura"),
     "owl": ("owl",), "eagle": ("eagle",),
     "huginn": ("huginn", "hugin"), "muninn": ("muninn", "munin"),
     "goat-drawn-chariot": ("goat drawn chariot", "chariot drawn by goats", "tanngrisnir", "tanngnjostr"),

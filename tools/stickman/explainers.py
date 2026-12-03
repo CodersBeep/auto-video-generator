@@ -1,7 +1,7 @@
 """Script-driven inserts, timed independently of camera cues and narration."""
 import re
 import unicodedata
-from collections import Counter
+from collections import Counter, deque
 from functools import lru_cache
 
 import graphics
@@ -17,7 +17,7 @@ PLACES = {
         "Niflheim": (0.25, 0.77), "Helheim": (0.54, 0.77),
     },
     "Indian": {
-        "Ayodhya": (82.2, 26.8), "Lanka|Sri Lanka": (80.7, 7.5), "Mount Kailash|Kailash": (81.3, 31.1),
+        "Ayodhya": (82.2, 26.8), "Lanka|Sri Lanka": (80.7, 7.5), "Mount Kailash|Kailash|Kailasa": (81.3, 31.1),
         "Hastinapura|Hastinapur": (78, 29.2), "Kurukshetra": (76.8, 30), "Indraprastha": (77.2, 28.6),
         "Dwarka|Dvaraka": (69, 22.2), "Panchavati": (73.8, 20),
         "Kishkindha": (76.5, 15.3), "Rameswaram|Rameshwaram": (79.3, 9.3),
@@ -293,12 +293,45 @@ def schedule(scenes, cast, tradition, world):
 
 
 def refit(scenes):
-    """Refit full-frame inserts after narration retiming or chapter packaging."""
+    """Move inserts past titles, headlines and overlapping chapter transitions."""
     elapsed, last = 0, float("-inf")
-    for scene in scenes:
-        if (insert := scene.pop("insert", None)) and (fitted := timing(scene, insert, insert["start"])):
-            start = elapsed + fitted["start"]
-            if insert["type"] != "object" or start - last >= SPACING - 1e-6:
-                scene["insert"] = fitted
-                last = start
+    pending = deque()
+    introductions = {}
+    heading = None
+    first_sequence = next((s["sequence"]["id"] for s in scenes if s.get("sequence")), None)
+    for index, scene in enumerate(scenes):
+        if insert := scene.pop("insert", None):
+            pending.append((index, insert))
+        for intro in scene.pop("intros", []):
+            introductions.setdefault(intro["person"], (index, intro))
+        if index == 0 or scene.get("transition_in") != "continue":
+            heading = scene.get("sequence")
+        blocked = (index == 0 or any(scene.get(k) for k in ("card", "graphic", "replay"))
+                   or scenes[index - 1].get("card")
+                   or heading and heading.get("id") != first_sequence and heading.get("headline"))
+        if not blocked:
+            visible = {actor["id"] for actor in scene.get("actors", []) if not actor.get("hidden")}
+            for cid in [person for person in introductions if person in visible]:
+                origin, intro = introductions[cid]
+                if fitted := timing(scene, intro, intro["start"] if origin == index else 0.15):
+                    scene.setdefault("intros", []).append(fitted)
+                    introductions.pop(cid)
+        if not blocked and pending:
+            origin, insert = pending[0]
+            if insert["type"] == "intro" and origin != index:
+                pending.popleft()
+            else:
+                start_at = insert["start"] if origin == index else 0.15
+                if scene.get("intros"):
+                    after = max(intro["start"] + intro["duration"] for intro in scene["intros"])
+                    start_at = max(start_at, after)
+                fitted = timing(scene, insert, start_at)
+                if fitted is None:
+                    elapsed += scene["duration"]
+                    continue
+                start = elapsed + fitted["start"]
+                if insert["type"] != "object" or start - last >= SPACING - 1e-6:
+                    scene["insert"] = fitted
+                    last = start
+                    pending.popleft()
         elapsed += scene["duration"]

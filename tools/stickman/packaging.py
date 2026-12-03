@@ -142,3 +142,7 @@ def package_story(episode, title, question, *, chapters=None):
             "transition_in": "dissolve" if chapters else "cut",
             "card": {"title": question, "calm": True},
         })
+
+    from explainers import refit
+
+    refit(episode["scenes"])

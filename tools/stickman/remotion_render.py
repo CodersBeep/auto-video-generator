@@ -16,6 +16,7 @@ from pathlib import Path
 import subprocess
 
 import packaging
+import quality
 import patterns
 import performance
 import sound
@@ -396,17 +397,77 @@ def render_episode(source, work, output, args):
 
     episode = json.loads(Path(source).read_text(encoding="utf-8"))
     packaging.silence_story_titles(episode)
-    found = prepare(episode)
-    if found:
-        raise ValueError("The episode needs fixing:\n  " + "\n  ".join(found))
-    prepared = work / "prepared.json"
-    prepared.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
-    found = problems(prepared)
-    if found:
-        raise ValueError("The animator cannot draw this episode:\n  " + "\n  ".join(found))
+    from explainers import refit
+
+    refit(episode["scenes"])
+    chaptered = any(scene.get("card", {}).get("chapter") for scene in episode["scenes"])
+    recover = chaptered or getattr(args, "minutes", None) is not None
+
+    def validate_staging(path):
+        def validate():
+            found = prepare(episode)
+            path.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
+            return found + problems(path)
+
+        found = validate()
+        if found and recover:
+            from director import hold_establishing, manifest
+            from myth_actions import stage_orbit
+
+            catalog = manifest()
+            scenes = episode["scenes"]
+
+            def failures(issues):
+                by_scene = {}
+                for issue in issues:
+                    match = re.match(r"scene ([a-z0-9-]+):", issue)
+                    if match:
+                        sid = match[1]
+                    elif (match := re.match(r"scenes\.(\d+)\b", issue)) and int(match[1]) < len(scenes):
+                        sid = scenes[int(match[1])]["id"]
+                    else:
+                        continue
+                    by_scene.setdefault(sid, []).append(issue)
+                return by_scene
+
+            def break_invalid_holds():
+                for before, scene in zip(scenes, scenes[1:]):
+                    if scene.get("transition_in") == "continue" and (
+                            before.get("card") or before.get("graphic") or before.get("replay")
+                            or before.get("sequence", {}).get("id") != scene.get("sequence", {}).get("id")):
+                        scene["transition_in"] = "dissolve"
+
+            quality.warn("Final animator check needed local scene recovery: " + "; ".join(found))
+            failing = failures(found)
+            for scene in scenes:
+                issues = failing.get(scene["id"])
+                if not issues or scene.get("card"):
+                    continue
+                scene.pop("insert", None)
+                scene.pop("intros", None)
+                if all(any(word in issue for word in ("insert", "intro", "journey", "relationship")) for issue in issues):
+                    continue
+                hold_establishing(scene, episode["cast"], catalog)
+                stage_orbit(scene, episode["cast"])
+            break_invalid_holds()
+            found = validate()
+            if found:
+                quality.warn("Using a minimal composition for scenes the animator still rejects")
+                failing = failures(found)
+                for scene in scenes:
+                    if scene["id"] in failing and not scene.get("card"):
+                        base = {key: scene[key] for key in ("id", "narration", "duration")}
+                        scene.clear()
+                        scene.update(base, setting={"id": "plain"}, transition_in="cut",
+                                     camera=[{"t": 0, "shot": "establishing"}])
+                break_invalid_holds()
+                found = validate()
+        if found:
+            raise ValueError("The animator cannot draw this episode:\n  " + "\n  ".join(found))
+
+    validate_staging(work / "prepared.json")
     scenes = episode["scenes"]
 
-    chaptered = any(scene.get("card", {}).get("chapter") for scene in scenes)
     rate = CHAPTER_RATE if chaptered else RATE
 
     def narrate(text, voice, scene=None):
@@ -521,15 +582,16 @@ def render_episode(source, work, output, args):
         added = packaging.package(scenes, getattr(args, "title", None) or episode.get("title"))
         voices = [by_id.get(scene["id"]) for scene in scenes]
         print(f"Packaged the episode: {', '.join(added)}", flush=True)
-    from explainers import refit
-
     refit(scenes)
     marker = episode.setdefault("packaging", {})
     if (not marker.get("climax") and (moment := packaging.climax(scenes))
             and packaging.DRAMA.get(moment["key"].get("pattern"), 0) >= 3):
         marker["climax"] = moment["id"]
     staged = work / "episode.json"
-    staged.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
+    if recover:
+        validate_staging(staged)
+    else:
+        staged.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
 
     picture = work / "picture.mp4"
     animator("video", staged, picture)
@@ -605,7 +667,12 @@ def render_episode(source, work, output, args):
     rendered.replace(output)
 
     import youtube_packaging
-    youtube_packaging.write(episode, staged, output, animator, thumbnails=not getattr(args, "no_thumbnails", False))
+    from spend import BudgetExceeded
+
+    try:
+        youtube_packaging.write(episode, staged, output, animator, thumbnails=not getattr(args, "no_thumbnails", False))
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError, BudgetExceeded) as error:
+        quality.warn(f"Video rendered, but YouTube packaging failed ({error})")
 
 
 if __name__ == "__main__":

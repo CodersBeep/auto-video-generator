@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 import graphics
 import packs
+import quality
 import verbs
 from editorial import check_copy, check_figures
 
@@ -648,12 +649,24 @@ def story_outline(settings, topic, title, target, metadata=None, *, minutes=None
             + " ".join((LONG_FORM_EXPLANATION, LONG_FORM_VOICE, LONG_FORM_ENDING))
         )
     request = json.dumps({"topic": topic, "title": title, "target": target, "full_story_minimum": minimum})
-    crowded = None
+    crowded = usable = None
     plan = None
     for _ in range(3):
-        result = complete(settings, [{"role": "system", "content": system}, {"role": "user", "content": request}],
-                          4096, response_format={"type": "json_object"})
+        try:
+            result = complete(settings, [{"role": "system", "content": system}, {"role": "user", "content": request}],
+                              4096, response_format={"type": "json_object"})
+        except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
+            if minutes is None:
+                raise
+            quality.warn(f"Story outline request failed ({error})")
+            continue
         problem = outline_problem(result, target, minimum)
+        if minutes is not None and isinstance(result, dict):
+            entries = result.get("outline")
+            if (isinstance(entries, list) and len(entries) >= 3
+                    and all(isinstance(line, str) and line.strip() for line in entries)
+                    and entries[-1].endswith("?")):
+                usable = result
         if minutes is not None and (not problem or problem.startswith(CROWDED)):
             problem = chapter_plan_problem(result, target) or problem
         if not problem:
@@ -662,9 +675,18 @@ def story_outline(settings, topic, title, target, metadata=None, *, minutes=None
         if problem.startswith(CROWDED):
             crowded = result
         request += f"\nYour last outline was rejected: {problem} Fix that and return the whole outline again."
-    if plan is None and crowded:
+    if plan is None and crowded and minutes is None:
         print("Keeping an outline with crowded entries at the requested shot target", flush=True)
         plan = {**crowded, "abridged": True}
+    if plan is None and usable:
+        quality.warn("Keeping the usable story outline after length or chapter validation failed")
+        plan = {**usable, "abridged": True}
+        if chapter_plan_problem(plan, len(plan["outline"])):
+            count = len(plan["outline"])
+            size = max(3, (count + 4) // 5)
+            plan["chapters"] = [{"name": "The story" if start == 0 else f"Part {start // size + 1}",
+                                 "beats": min(size, count - start)}
+                                for start in range(0, count, size)]
     if plan is None:
         raise ValueError("Could not plan a complete story at the requested shot depth")
     if metadata is not None:
@@ -1192,8 +1214,10 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
         plan["outline"] = outline
     planned_count = len(outline) if is_story and isinstance(outline, list) else shot_count
     named_chapters = plan.get("chapters", []) if minutes is not None else []
-    if minutes is not None and (not named_chapters or (chapters and chapters > len(named_chapters))):
-        raise ValueError(f"The outline has {len(named_chapters)} chapters. Choose a chapter limit within that range.")
+    if minutes is not None and not named_chapters:
+        raise ValueError("The outline has no usable chapters")
+    if named_chapters and chapters and chapters > len(named_chapters):
+        quality.warn(f"Requested {chapters} chapters. The outline has {len(named_chapters)}, so rendering them all")
     if len(beats) >= planned_count and not named_chapters:
         beats = beats[:planned_count]
         original = beats
@@ -1311,6 +1335,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
             system += (" Use the response schema keys beat_1, beat_2, and so on, in numeric order. "
                        "These keys restart at beat_1 on every request. They are local to the batch.")
         hard_rejection = None
+        best_candidate = None
         for attempt in range(3):
             try:
                 messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
@@ -1325,6 +1350,7 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 candidate = beats + chapter
                 if is_story and len(candidate) == planned_count:
                     candidate[-1] = (candidate[-1][0], outline[-1])
+                best_candidate = candidate
                 if general:
                     finished = len(candidate) == planned_count
                     if not is_story:
@@ -1340,18 +1366,21 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                                 chapter_review = {
                                     "chapter": index + 1, "name": purpose, "abridged": plan["abridged"],
                                     "canon_rulings": plan["canon_rulings"], "outline": outline[start:start + chapter_count],
-                                    "hook_type": plan["hook_type"],
+                                    "hook_type": plan.get("hook_type"),
                                     "context": [line for _, line in context],
                                 }
                                 candidate = candidate[:start] + reviewed(
                                     settings, topic, candidate[start:], finished, pack, plan=chapter_review)
                         else:
                             candidate = reviewed(settings, topic, candidate, finished, pack, rewrite_ok=attempt < 2, plan=plan)
-                    except ValueError as error:
+                    except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
                         if is_story and isinstance(error, ReviewRejected) and error.hard:
                             hard_rejection = error
-                        prompt += f"\nRevise this rejected batch ({error}): " + json.dumps(chapter)
-                        raise
+                        if named_chapters and not isinstance(error, ValueError):
+                            quality.warn(f"Chapter {index + 1} review unavailable ({error}); keeping the draft")
+                        else:
+                            prompt += f"\nRevise this rejected batch ({error}): " + json.dumps(chapter)
+                            raise
                 if not outline:
                     proposed = result.get("outline")
                     if not isinstance(proposed, str) or not proposed.strip() or len(proposed) > 1200:
@@ -1420,22 +1449,17 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         generate_batch(index, purpose, first, chapter_count, written)
                         generate_batch(index, purpose, count - first, chapter_count, written + first)
                         return
-                    if named_chapters and (hard_rejection or isinstance(error, ReviewRejected)):
+                    if named_chapters and best_candidate and not (
+                            isinstance(error, ReviewRejected) and "off topic" in error.reason.lower()):
                         rejection = hard_rejection or error
-                        if not getattr(rejection, "draft", None):
-                            raise rejection
-                        if blocking_rejection(rejection):
-                            # An invented clause the editor quoted: cut it from its line instead of losing the video.
-                            cut = excise_quoted(getattr(rejection, "reason", reason), rejection.draft)
-                            if cut is None:
-                                raise rejection
-                            print(f"Cutting the editor's quoted invention from chapter {index + 1}: "
-                                  f"{str(getattr(rejection, 'reason', reason))[:160]}", flush=True)
-                            rejection.draft = cut
-                        print(f"Keeping chapter {index + 1}'s last draft after review (style note): "
-                              f"{reason[:200]}", flush=True)
-                        beats[:] = beats[:len(beats) - written] + list(rejection.draft)  # the chapter's reviewed draft
-                        if checkpoint is not None:
+                        draft = getattr(rejection, "draft", None)
+                        if draft:
+                            if blocking_rejection(rejection):
+                                draft = excise_quoted(rejection.reason, draft) or draft
+                            best_candidate = beats[:len(beats) - written] + list(draft)
+                        quality.warn(f"Keeping chapter {index + 1}'s best draft after review ({reason[:200]})")
+                        beats[:] = best_candidate
+                        if checkpoint:
                             checkpoint({"outline": outline, "beats": list(beats)})
                         return
                     if is_story and (hard_rejection or isinstance(error, ReviewRejected)):
@@ -1475,7 +1499,17 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                 remaining = count - written
                 requests = (remaining + batch_limit - 1) // batch_limit
                 batch_count = (remaining + requests - 1) // requests
-                generate_batch(index, purpose, batch_count, count, written)
+                try:
+                    generate_batch(index, purpose, batch_count, count, written)
+                except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
+                    if not named_chapters:
+                        raise
+                    quality.warn(f"Chapter {index + 1} draft failed ({error}); using the corresponding outline beats")
+                    fallback_shot = next((shot for shot in catalog if shot.startswith("scene-")), next(iter(catalog)))
+                    end = chapter_start + written + batch_count
+                    beats.extend((fallback_shot, line) for line in outline[len(beats):end])
+                    if checkpoint:
+                        checkpoint({"outline": outline, "beats": list(beats)})
                 if is_story and plan.get("closed"):
                     return beats
                 written += batch_count

@@ -28,6 +28,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import quality
 import ai_episode
 import remotion_render
 
@@ -348,8 +349,7 @@ def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None, exp
                     _judge_only(judge_scenes, episode, round_, restaged)
                 verdicts = {**verdicts, **fresh}
             except Exception as error:  # noqa: BLE001 - the check is optional; it must never cost the video
-                print(f"Vision check stopped ({type(error).__name__}: {error}); keeping the best scenes so far",
-                      flush=True)
+                quality.warn(f"Vision check stopped ({type(error).__name__}: {error}); keeping the best scenes so far")
                 break
             log.append({"round": round_, "scores": {sid: v["score"] for sid, v in verdicts.items()},
                         "verdicts": verdicts})

@@ -2,6 +2,7 @@
 import re
 
 import gods
+from posture import ANIMAL_RIGS
 import story
 import verbs
 
@@ -9,6 +10,8 @@ ORBIT = re.compile(r"\b(?:circumambulat\w*|pradakshina|walk\w*\s+(?:slowly\s+)?a
 WORLD = re.compile(r"\b(?:circl\w*\s+(?:around )?(?:the|our) world|(?:rac\w*|travel\w*|journey\w*|sail\w*|fl\w*|rid\w*|rode|walk\w*)\s+(?:all the way )?(?:across|around|round) (?:the|our) world)\b", re.I)
 RIDE = re.compile(r"\b(?:mounts|mounted|mounting|rides?|riding|rode|astride|(?:flies|flew|flying|streaks? past|races?)\s+on)\b", re.I)
 MOTION = {"move", "walk-to", "run-to", "jump", "fly", "ascend", "descend", "climb", "hide", "pose", "stand-up", "sit"}
+COMPANION_ACTION = re.compile(
+    r"\s*[,–—]?\s*(?:scurr\w*|stumbl\w*|runs?|trots?|flies|flaps?|limps?|pads?|waits?|watches?)\b", re.I)
 AIRBORNE = {"peacock", "pegasus", "garuda-mount", "celestial-chariot", "swan", "eagle", "owl"}
 MOUNTS = {
     "kartikeya": ("peacock",), "skanda": ("peacock",), "murugan": ("peacock",),
@@ -132,26 +135,7 @@ def stage(scenes, cast, catalog):
                     cues.append({"t": round(scene["duration"] * 0.25, 3), "do": "move", "who": walker,
                                  "to": {"x": round(start["x"] + delta, 3)}, "duration": 0.9})
 
-        orbit = next((cue for cue in ORBIT.finditer(line) if not verbs.hypothetical(line, cue.start())
-                      or re.search(r"\bbegins? to\s*$", line[:cue.start()], re.I)), None)
-        if orbit and not WORLD.search(line):
-            cid = subject(line, orbit, cast, actors, previous_orbit[0] if previous_orbit else None)
-            if cid in actors:
-                remainder = line[orbit.end():]
-                targets = [name for name in verbs.mentions(remainder, cast) if name in actors and name != cid]
-                if not targets and previous_orbit and previous_orbit[0] == cid:
-                    targets = [name for name in previous_orbit[1] if name in actors]
-                if not targets and re.search(r"\b(?:them|him|her|parents?|mother|father|couple)\b", remainder, re.I):
-                    targets = [name for name, a in actors.items() if name != cid and a.get("pose") in {"sit", "sit-ground", "kneel"}]
-                if targets:
-                    previous_orbit = cid, targets
-                    actors[cid].update(pose="stand")
-                    actors[cid].pop("on", None)
-                    scene["allow_crossing"] = True
-                    scene["camera"] = [{"t": 0, "shot": "establishing"}]
-                    scene["timeline"] = [a for a in cues if a.get("who") != cid or a["do"] not in MOTION | {"orbit"}]
-                    scene["timeline"].append({"t": 0, "do": "orbit", "who": cid, "around": targets,
-                                              "duration": round(scene["duration"] - 0.1, 3)})
+        previous_orbit = stage_orbit(scene, cast, previous_orbit) or previous_orbit
         ride = RIDE.search(line)
         cid = subject(line, ride, cast, actors) if ride else None
         if cid not in actors and len(actors) == 1 and WORLD.search(line):
@@ -174,10 +158,112 @@ def stage(scenes, cast, catalog):
                 place_rider(scene, actor, kind, bool(ride and ride[0].lower().startswith("mount")),
                             bool(re.search(r"\bstreaks? past\b", line, re.I)))
                 riding[cid] = kind
+        stage_companions(scene, cast, catalog)
         for cue in scene["timeline"]:
             if cue["do"] == "wake" and cue.get("who") in actors:
                 meditating.discard(cue["who"])
         scene["timeline"].sort(key=lambda a: a["t"])
+
+
+def stage_orbit(scene, cast, previous=None):
+    """Install the animator's native orbit around visible, stationary targets."""
+    line = scene["narration"]
+    cue = next((cue for cue in ORBIT.finditer(line) if not verbs.hypothetical(line, cue.start())
+                or re.search(r"\bbegins? to\s*$", line[:cue.start()], re.I)), None)
+    if not cue or WORLD.search(line):
+        return None
+    actors = {actor["id"]: actor for actor in scene["actors"] if not actor.get("hidden")}
+    remainder = line[cue.end():]
+    preceding = line[:cue.start()]
+    bow = re.search(r"\bbows?\b", preceding, re.I)
+    named = verbs.mentions(preceding[:bow.start()], cast) if bow else []
+    cid = named[-1] if named else subject(line, cue, cast, actors, previous[0] if previous else None)
+    if cid not in actors:
+        return None
+    targets = [name for name in verbs.mentions(remainder, cast) if name in actors and name != cid]
+    if not targets and bow:
+        targets = [name for name in verbs.mentions(preceding[bow.end():], cast) if name in actors and name != cid]
+    if not targets and previous and previous[0] == cid:
+        targets = [name for name in previous[1] if name in actors]
+    if not targets and re.search(r"\b(?:them|him|her|parents?|mother|father|couple)\b", remainder, re.I):
+        targets = [name for name, actor in actors.items()
+                   if name != cid and actor.get("pose") in {"sit", "sit-ground", "kneel"}]
+    if not targets:
+        return None
+    for name in [cid, *targets]:
+        actors[name].pop("entry", None)
+    actors[cid].update(pose="stand")
+    actors[cid].pop("on", None)
+    if bow and re.search(r"\bseated\b", preceding, re.I):
+        for name in targets:
+            if not actors[name].get("on"):
+                actors[name]["pose"] = "sit-ground"
+    scene["allow_crossing"] = True
+    scene["camera"] = [{"t": 0, "shot": "establishing"}]
+    scene["timeline"] = [action for action in scene["timeline"] if not (
+        action.get("who") in {cid, *targets} and action["do"] in MOTION | {"orbit"})]
+    duration = scene["duration"]
+    start = round(min(0.85, duration * 0.18), 3) if bow else 0
+    if bow and not any(action["do"] == "bow" and action.get("who") == cid and action["t"] < start
+                       for action in scene["timeline"]):
+        scene["timeline"].append({"t": 0, "do": "bow", "who": cid, "duration": start})
+    scene["timeline"].append({"t": start, "do": "orbit", "who": cid, "around": targets,
+                              "duration": round(max(0.01, duration - start - 0.1), 3)})
+    scene["timeline"].sort(key=lambda action: action["t"])
+    return cid, targets
+
+
+def stage_companions(scene, cast, catalog):
+    """Give a narrated companion a visible prop or frame its existing animal rig."""
+    line = scene["narration"]
+    visible = {actor["id"]: actor for actor in scene["actors"] if not actor.get("hidden")}
+    named = verbs.mentions(line, cast)
+    for cid in named:
+        look = cast[cid]
+        if cid not in visible or look.get("rig") not in ANIMAL_RIGS:
+            continue
+        labels = [cid.replace("-", " "), look.get("name", "")]
+        for label in filter(None, labels):
+            if re.search(rf"\b{re.escape(label)}\b{COMPANION_ACTION.pattern}", line, re.I):
+                scene["camera"] = [{"t": 0, "shot": "close", "on": cid, "follow": True}]
+                break
+    creatures = {kind: list(aliases) for kind, aliases in gods.ICONIC_CREATURES.items()
+                 if kind in catalog and kind not in {"bifrost", "goat-drawn-chariot", "cat-drawn-chariot"}}
+    for cid, look in cast.items():
+        if look.get("creature") in creatures:
+            creatures[look["creature"]].append(cid.replace("-", " "))
+    for kind, aliases in creatures.items():
+        names = "|".join(re.escape(alias) for alias in sorted(set(aliases), key=len, reverse=True))
+        cue = re.search(rf"\b(?:{names})\b", line, re.I)
+        if not cue or verbs.hypothetical(line, cue.start()):
+            continue
+        prop = next((p for p in scene["props"] if p["kind"] == kind), None)
+        if not prop and any(cid in visible and cast[cid].get("rig") in ANIMAL_RIGS
+                            and cid.replace("-", " ") in aliases for cid in named):
+            continue
+        if not prop:
+            if len(scene["props"]) >= 30:
+                occupied = {actor.get(key) for actor in visible.values() for key in ("on", "holding")}
+                expendable = next((p["id"] for p in reversed(scene["props"])
+                                   if p["kind"] not in creatures and p["id"] not in occupied), None)
+                if expendable is None:
+                    continue
+                story.remove_objects(scene, {expendable})
+            name = next((cid for cid in named if cast[cid].get("creature") == kind), f"companion-{kind}")
+            prop = {"id": name, "kind": kind, "at": {"x": 0.36}}
+            scene["props"].append(prop)
+        prop["scale"] = max(prop.get("scale", 1), 4 if kind == "mouse" else 1.25)
+        action_cue = COMPANION_ACTION.match(line[cue.end():])
+        if action_cue and not any(actor.get("on") == prop["id"] for actor in visible.values()):
+            if (not re.search(r"\b(?:waits|watches)\b", action_cue[0], re.I)
+                    and not any(action.get("who") == prop["id"] and action["do"] in MOTION
+                                for action in scene["timeline"])):
+                prop["at"] = {"x": 0.32}
+                scene["timeline"].append({"t": 0, "do": "move", "who": prop["id"], "to": {"x": 0.64},
+                                          "duration": round(max(0.1, scene["duration"] * 0.7), 3),
+                                          **({"path": "bounce", "height": 0.025}
+                                             if re.search(r"\bstumbl\w*\b", line[cue.end():], re.I) else {})})
+            scene["camera"] = [{"t": 0, "shot": "close", "on": prop["id"], "follow": True}]
 
 
 def separate_seats(scene, actors):

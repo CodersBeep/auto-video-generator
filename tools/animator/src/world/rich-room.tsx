@@ -107,6 +107,19 @@ export function Window({id, x, s, time, fill, w = 150, top = 128, bottom = 470, 
   time: string; fill?: string; w?: number; top?: number; bottom?: number; strength?: number}) {
   const day = daylight(time);
   const k = strength ?? day.window_strength;
+  if (s.arch === "timber") {
+    const width = Math.min(w, 92), height = Math.min(bottom - top, 112), y = top + 28;
+    return <g data-detail="shuttered-opening">
+      <Glow id={`${id}-halo`} x={x} y={y + height / 2} r={width} colour={day.window} opacity={0.24 * k} />
+      <rect x={x - width / 2 - 7} y={y - 7} width={width + 14} height={height + 14} fill={s.trim} />
+      <rect x={x - width / 2} y={y} width={width} height={height} fill={fill ?? day.window} />
+      {[-1, 1].map(side => <g key={side} transform={`translate(${x + side * width / 2} ${y}) scale(${side} 1)`}>
+        <path d={`M0 0L32 8V${height - 8}L0 ${height}Z`} fill={s.shade} stroke={s.trim} strokeWidth={4} />
+        <path d={`M10 4V${height - 4}M21 6V${height - 6}M1 20L31 25M1 ${height - 20}L31 ${height - 25}`}
+          fill="none" stroke={s.trim} strokeWidth={3} />
+      </g>)}
+    </g>;
+  }
   const iw = w - 32, bars = Math.max(1, Math.round(iw / 40));
   return (
     <g>
