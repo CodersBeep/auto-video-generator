@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import remotion_render
@@ -19,6 +20,46 @@ def preview(*args, engine="remotion"):
 
 
 class RemotionEngineTests(unittest.TestCase):
+    def test_story_closing_card_holds_question_through_spoken_cta(self):
+        question = "What would you have done?"
+        title = "Pandora's Jar"
+        cta = remotion_render.packaging.story_cta(title)
+        episode = {"title": title, "format": "story", "scenes": [{"id": "opening", "duration": 3.0}]}
+        remotion_render.packaging.package_story(episode, title, question)
+
+        def speak(binary, text, voice):
+            return [[0.1 + i * 0.1, 0.18 + i * 0.1, word] for i, word in enumerate(text.split())]
+
+        class PictureReady(Exception):
+            pass
+
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            source = work / "source.json"
+            source.write_text(json.dumps(episode), encoding="utf-8")
+            args = SimpleNamespace(edge_tts="mock-tts", subtitles=True, ffprobe="ffprobe", ffmpeg="ffmpeg")
+            with (patch.object(remotion_render, "prepare", return_value=[]),
+                  patch.object(remotion_render, "problems", return_value=[]),
+                  patch.object(remotion_render, "speak", side_effect=speak) as tts,
+                  patch.object(remotion_render.subprocess, "check_output", side_effect=["1.2", "3.4"]),
+                  patch.object(remotion_render.subprocess, "run") as ffmpeg,
+                  patch.object(remotion_render, "animator", side_effect=PictureReady),
+                  self.assertRaises(PictureReady)):
+                remotion_render.render_episode(source, work, work / "output.mp4", args)
+            rendered = json.loads((work / "episode.json").read_text(encoding="utf-8"))
+
+        self.assertCountEqual([question, cta], [call.args[1] for call in tts.call_args_list])
+        self.assertIn("apad=pad_dur=0.7", " ".join(ffmpeg.call_args.args[0]))
+        self.assertEqual(2, len(rendered["scenes"]))
+        end = rendered["scenes"][-1]
+        self.assertEqual(question, end["card"]["title"])
+        self.assertEqual(question, end["narration"])
+        self.assertAlmostEqual(1.9, end["captions"][0]["start"])
+        self.assertAlmostEqual(2.0, end["captions"][0]["words"][0]["t"])
+        self.assertEqual(cta, " ".join(page["lines"][0] for page in end["captions"]))
+        self.assertAlmostEqual(5.3, end["card"]["subscribe_at"])
+        self.assertGreater(end["duration"], end["card"]["subscribe_at"] + 0.45)
+
     def test_an_input_is_required(self):
         result = preview("out.mp4")
         self.assertNotEqual(0, result.returncode)

@@ -80,7 +80,8 @@ function Shot({episode, scene, context}: {
 }) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm} />;
+  if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
+    subscribeAt={scene.card.subscribe_at} />;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
   if (!scene.replay || !source) return <Scene episode={episode} scene={scene} context={context} showTitles={episode.format !== "story"} />;
   // The cold open pushes in on the climax as it plays: the first image of the video is already moving.
@@ -167,7 +168,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
       })}
       {episode.scenes.map((scene, i) => (
         <Sequence key={`captions-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
-          {!scene.card?.calm && <Captions scene={scene} />}
+          {(!scene.card?.calm || scene.card.subscribe_at !== undefined) && <Captions scene={scene} />}
         </Sequence>
       ))}
     </AbsoluteFill>
