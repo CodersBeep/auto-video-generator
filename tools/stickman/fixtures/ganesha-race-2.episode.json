@@ -1,0 +1,2621 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "ganesha": {
+      "rig": "large",
+      "outfit": "robe",
+      "hair": "bald",
+      "headwear": "mukut",
+      "skin": "tan",
+      "colour": "saffron",
+      "accent": "red",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "elephant",
+      "groups": [
+        "brothers",
+        "sons",
+        "gods"
+      ],
+      "major": true,
+      "name": "Ganesha",
+      "role": "elephant-headed remover of obstacles",
+      "extra_arms": 2,
+      "tradition": "indian",
+      "iconography": "ganesha",
+      "force_accent": "#ffd36a",
+      "item": "modak"
+    },
+    "kartikeya": {
+      "rig": "man",
+      "outfit": "armour",
+      "hair": "curly",
+      "headwear": "crown",
+      "skin": "tan",
+      "colour": "#61429b",
+      "accent": "gold",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "sons",
+        "gods"
+      ],
+      "major": true,
+      "name": "Kartikeya",
+      "role": "war god, also called Skanda",
+      "aura": true,
+      "force_accent": "#ff8739"
+    },
+    "shiva": {
+      "rig": "man",
+      "outfit": "tunic",
+      "hair": "long",
+      "headwear": "jata",
+      "skin": "blue-grey",
+      "colour": "brown",
+      "accent": "grey",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "major": true,
+      "name": "Shiva",
+      "role": "Lord of Kailasa, father",
+      "force_accent": "#76baff",
+      "attachments": [
+        "serpent",
+        "third-eye"
+      ],
+      "insignia": [
+        "tiger-skin",
+        "rudraksha"
+      ],
+      "tradition": "indian",
+      "iconography": "shiva",
+      "item": "trishul"
+    },
+    "parvati": {
+      "rig": "woman",
+      "outfit": "sari",
+      "hair": "bun",
+      "headwear": "mukut",
+      "skin": "medium",
+      "colour": "green",
+      "accent": "red",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "major": true,
+      "name": "Parvati",
+      "role": "Goddess, mother, also called Uma",
+      "tradition": "indian",
+      "iconography": "parvati",
+      "force_accent": "#ffd36a",
+      "item": "lotus"
+    },
+    "narada": {
+      "rig": "slim",
+      "outfit": "robe",
+      "hair": "bun",
+      "headwear": "none",
+      "skin": "medium",
+      "colour": "white",
+      "accent": "saffron",
+      "hair_colour": "grey",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "sages"
+      ],
+      "major": true,
+      "name": "Narada",
+      "role": "wandering sage with veena"
+    },
+    "mayura": {
+      "rig": "raven",
+      "outfit": "casual",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "blue-green",
+      "colour": "teal",
+      "accent": "blue",
+      "hair_colour": "night",
+      "beard": false,
+      "glasses": false,
+      "major": false,
+      "name": "Mayura",
+      "role": "Kartikeya's shimmering peacock mount"
+    }
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "narration": "Picture one ripe mango on a silver tray in the high hall of Kailasa, glowing gold under the lamps.",
+      "duration": 8.4,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [],
+      "props": [
+        {
+          "id": "pedestal",
+          "at": "center",
+          "kind": "pedestal",
+          "scale": 0.9
+        },
+        {
+          "id": "tray",
+          "at": "center",
+          "kind": "tray",
+          "scale": 0.6,
+          "on": "pedestal"
+        },
+        {
+          "id": "mango",
+          "at": "center",
+          "kind": "icon",
+          "icon": "mango",
+          "scale": 0.4,
+          "on": "tray"
+        },
+        {
+          "id": "lamp-left",
+          "at": "center-left",
+          "kind": "lamp",
+          "scale": 0.5
+        },
+        {
+          "id": "lamp-right",
+          "at": "center-right",
+          "kind": "lamp",
+          "scale": 0.5
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "effect",
+          "kind": "glow",
+          "from": "mango",
+          "amount": 3
+        },
+        {
+          "t": 3.0,
+          "do": "effect",
+          "kind": "sparkle",
+          "from": "mango",
+          "amount": 4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s1",
+        "purpose": "Picture one ripe mango on a silver tray in the high hall of Kailasa, glowing gold under the lamps.",
+        "cast": []
+      },
+      "transition_in": "dissolve"
+    },
+    {
+      "id": "s2",
+      "narration": "Elephant-headed Ganesha and war god Kartikeya both want it, and their eyes turn to the hall doors.",
+      "duration": 7.6,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "ganesha",
+          "at": "center-left",
+          "holding": "ganesha-modak",
+          "extra_holding": [
+            "ganesha-hand-0",
+            "ganesha-hand-1",
+            "ganesha-hand-2"
+          ]
+        },
+        {
+          "id": "kartikeya",
+          "at": "right"
+        }
+      ],
+      "props": [
+        {
+          "id": "mango",
+          "at": "center",
+          "kind": "icon",
+          "icon": "mango"
+        },
+        {
+          "id": "hall-door",
+          "at": "center-right",
+          "kind": "icon",
+          "icon": "hall door"
+        },
+        {
+          "id": "pedestal",
+          "at": "center",
+          "kind": "pedestal",
+          "scale": 1.1
+        },
+        {
+          "id": "tray",
+          "at": "center",
+          "kind": "tray",
+          "scale": 1.0,
+          "on": "pedestal"
+        },
+        {
+          "id": "lamp-left",
+          "at": "center-left",
+          "kind": "lamp",
+          "scale": 0.8
+        },
+        {
+          "id": "lamp-right",
+          "at": "center-right",
+          "kind": "lamp",
+          "scale": 0.8
+        },
+        {
+          "id": "ganesha-modak",
+          "kind": "modak",
+          "at": "center-left",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-0",
+          "kind": "pasha",
+          "at": "center-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-1",
+          "kind": "lotus",
+          "at": "center-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-2",
+          "kind": "parashu",
+          "at": "center-left",
+          "scale": 0.76,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "show",
+          "who": "ganesha"
+        },
+        {
+          "t": 0.2,
+          "do": "show",
+          "who": "kartikeya"
+        },
+        {
+          "t": 1.0,
+          "do": "reach",
+          "who": "ganesha",
+          "target": "mango"
+        },
+        {
+          "t": 1.0,
+          "do": "reach",
+          "who": "kartikeya",
+          "target": "mango"
+        },
+        {
+          "t": 2.8,
+          "do": "look-at",
+          "who": "ganesha",
+          "target": "hall-door"
+        },
+        {
+          "t": 2.8,
+          "do": "look-at",
+          "who": "kartikeya",
+          "target": "hall-door"
+        },
+        {
+          "t": 3.0,
+          "do": "emote",
+          "who": "ganesha",
+          "emotion": "curious"
+        },
+        {
+          "t": 3.0,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "determined"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s1",
+        "purpose": "Picture one ripe mango on a silver tray in the high hall of Kailasa, glowing gold under the lamps.",
+        "cast": []
+      },
+      "transition_in": "continue",
+      "accent": "#ffd36a",
+      "intros": [
+        {
+          "type": "intro",
+          "person": "ganesha",
+          "name": "Ganesha",
+          "role": "elephant-headed remover of obstacles",
+          "start": 0.15,
+          "duration": 2.5
+        },
+        {
+          "type": "intro",
+          "person": "kartikeya",
+          "name": "Kartikeya",
+          "role": "war god, also called Skanda",
+          "start": 0.15,
+          "duration": 2.5
+        }
+      ]
+    },
+    {
+      "id": "chapter-1",
+      "narration": "",
+      "duration": 2.5,
+      "transition_in": "dissolve",
+      "card": {
+        "title": "1. The Golden Fruit",
+        "chapter": true
+      }
+    },
+    {
+      "id": "s3",
+      "narration": "The Golden Fruit. Only a race around the world will settle it.",
+      "duration": 5.6,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s1-chapter-2",
+        "purpose": "Picture one ripe mango on a silver tray in the high hall of Kailasa, glowing gold under the lamps.",
+        "cast": []
+      },
+      "transition_in": "dissolve",
+      "insert": {
+        "type": "journey",
+        "world": "abstract",
+        "places": [
+          {
+            "label": "Mount Kailash",
+            "x": 0.24,
+            "y": 0.64
+          },
+          {
+            "label": "World circuit",
+            "x": 0.76,
+            "y": 0.34
+          }
+        ],
+        "start": 0.15,
+        "duration": 4
+      }
+    },
+    {
+      "id": "s4",
+      "narration": "This tale is told in the Shiva Purana, set in the household of Lord Shiva on snowy Kailasa.",
+      "duration": 8.0,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "shiva",
+          "at": "center-left",
+          "facing": "right",
+          "holding": "shiva-trishul"
+        }
+      ],
+      "props": [
+        {
+          "id": "thing",
+          "at": "right",
+          "kind": "book"
+        },
+        {
+          "id": "shiva-trishul",
+          "at": "center-left",
+          "kind": "trishul"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "look-at",
+          "who": "shiva",
+          "target": "thing"
+        },
+        {
+          "t": 3.2,
+          "do": "walk-to",
+          "who": "shiva",
+          "target": "thing",
+          "duration": 2.04
+        },
+        {
+          "t": 6.0,
+          "do": "emote",
+          "who": "shiva",
+          "emotion": "neutral"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s4",
+        "purpose": "This tale is told in the Shiva Purana, set in the household of Lord Shiva on snowy Kailasa.",
+        "cast": [
+          "shiva"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#76baff",
+      "intros": [
+        {
+          "type": "intro",
+          "person": "shiva",
+          "name": "Shiva",
+          "role": "Lord of Kailasa, father",
+          "start": 0.15,
+          "duration": 2.5
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "narration": "Narada, the wandering sage who carries his veena across three worlds, walks in with the fruit.",
+      "duration": 7.2,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "shiva",
+          "at": "center-left",
+          "facing": "left",
+          "holding": "shiva-trishul"
+        },
+        {
+          "id": "narada",
+          "at": "far-left",
+          "facing": "right",
+          "holding": "mango",
+          "pose": "stand"
+        }
+      ],
+      "props": [
+        {
+          "id": "mango",
+          "at": "far-left",
+          "kind": "icon",
+          "icon": "{'kind': 'icon', 'icon': 'mango'}",
+          "scale": 0.3
+        },
+        {
+          "id": "veena",
+          "kind": "veena",
+          "at": "left"
+        },
+        {
+          "id": "thing",
+          "at": "right",
+          "kind": "book"
+        },
+        {
+          "id": "shiva-trishul",
+          "at": "center-left",
+          "kind": "trishul"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "do": "move",
+          "who": "narada",
+          "path": "line",
+          "to": {
+            "x": 0.25
+          },
+          "stride": 0.1008,
+          "duration": 7.2,
+          "ease": "linear"
+        },
+        {
+          "t": 0,
+          "do": "move",
+          "who": "shiva",
+          "path": "line",
+          "to": {
+            "x": 0.1
+          },
+          "stride": 0.1008,
+          "duration": 7.2,
+          "ease": "linear"
+        },
+        {
+          "t": 5.5,
+          "do": "emote",
+          "who": "shiva",
+          "emotion": "curious"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "shiva",
+            "narada"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s4",
+        "purpose": "This tale is told in the Shiva Purana, set in the household of Lord Shiva on snowy Kailasa.",
+        "cast": [
+          "shiva"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 4.83,
+        "word": "walks",
+        "pattern": null
+      },
+      "accent": "#ffd36a",
+      "resting_postures": {
+        "narada": [
+          "stand",
+          "none"
+        ]
+      },
+      "intros": [
+        {
+          "type": "intro",
+          "person": "narada",
+          "name": "Narada",
+          "role": "wandering sage with veena",
+          "start": 0.15,
+          "duration": 2.5
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "narration": "He places it before Shiva and says whoever eats this fruit gains wisdom no scripture can hold.",
+      "duration": 7.6,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "narada",
+          "at": "far-left",
+          "holding": "mango",
+          "pose": "stand"
+        },
+        {
+          "id": "shiva",
+          "at": "center-left",
+          "holding": "shiva-trishul"
+        }
+      ],
+      "props": [
+        {
+          "id": "mango",
+          "at": "center",
+          "kind": "icon",
+          "icon": "{'kind': 'icon', 'icon': 'mango'}"
+        },
+        {
+          "id": "veena",
+          "kind": "veena",
+          "at": "left"
+        },
+        {
+          "id": "thing",
+          "at": "right",
+          "kind": "book"
+        },
+        {
+          "id": "shiva-trishul",
+          "at": "center-left",
+          "kind": "trishul"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "put-down",
+          "who": "narada"
+        },
+        {
+          "t": 2.0,
+          "do": "talk-to",
+          "who": "narada",
+          "target": "shiva",
+          "duration": 4.5
+        },
+        {
+          "t": 2.5,
+          "do": "look-at",
+          "who": "shiva",
+          "target": "mango"
+        },
+        {
+          "t": 2.84,
+          "do": "talk-to",
+          "who": "shiva",
+          "target": "narada",
+          "duration": 2.2
+        },
+        {
+          "t": 6.0,
+          "do": "emote",
+          "who": "shiva",
+          "emotion": "curious"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "shiva",
+            "narada"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s4",
+        "purpose": "This tale is told in the Shiva Purana, set in the household of Lord Shiva on snowy Kailasa.",
+        "cast": [
+          "shiva"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 2.84,
+        "word": "says",
+        "pattern": null
+      },
+      "accent": "#76baff",
+      "resting_postures": {
+        "narada": [
+          "stand",
+          "none"
+        ]
+      }
+    },
+    {
+      "id": "s7",
+      "narration": "Shiva turns the fruit in his palm, then looks at Goddess Parvati beside him, asking who should have it.",
+      "duration": 8.4,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "shiva",
+          "at": "center-right",
+          "facing": "left",
+          "holding": "mango"
+        },
+        {
+          "id": "parvati",
+          "at": "right",
+          "facing": "left",
+          "holding": "parvati-lotus"
+        },
+        {
+          "id": "narada",
+          "at": "center-left",
+          "facing": "shiva",
+          "pose": "sit-ground"
+        }
+      ],
+      "props": [
+        {
+          "id": "mango",
+          "at": "center-right",
+          "kind": "icon",
+          "icon": "{'kind': 'icon', 'icon': 'mango'}",
+          "scale": 0.3
+        },
+        {
+          "id": "parvati-lotus",
+          "kind": "lotus",
+          "at": "right",
+          "scale": 1,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.4,
+          "do": "hold-up",
+          "who": "shiva"
+        },
+        {
+          "t": 0.8,
+          "do": "look-at",
+          "who": "shiva",
+          "target": "mango"
+        },
+        {
+          "t": 3.2,
+          "do": "look-at",
+          "who": "shiva",
+          "target": "parvati"
+        },
+        {
+          "t": 3.8,
+          "do": "talk-to",
+          "who": "shiva",
+          "target": "parvati",
+          "duration": 3.5
+        },
+        {
+          "t": 4.5,
+          "do": "emote",
+          "who": "parvati",
+          "emotion": "curious"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s7",
+        "purpose": "Shiva turns the fruit in his palm, then looks at Goddess Parvati beside him, asking who should have it.",
+        "cast": [
+          "shiva",
+          "parvati"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#76baff",
+      "resting_postures": {
+        "narada": [
+          "sit-ground",
+          "ground"
+        ]
+      },
+      "intros": [
+        {
+          "type": "intro",
+          "person": "parvati",
+          "name": "Parvati",
+          "role": "Goddess, mother, also called Uma",
+          "start": 0.15,
+          "duration": 2.5
+        }
+      ]
+    },
+    {
+      "id": "s8",
+      "narration": "Parvati, also called Uma, suggests the fruit should go to the son who proves himself best.",
+      "duration": 7.2,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "parvati",
+          "at": "right",
+          "holding": "parvati-lotus"
+        },
+        {
+          "id": "shiva",
+          "at": "center-right",
+          "holding": "mango"
+        },
+        {
+          "id": "narada",
+          "at": "center-left",
+          "pose": "sit-ground"
+        }
+      ],
+      "props": [
+        {
+          "id": "mango",
+          "at": "center",
+          "kind": "icon",
+          "icon": "mango"
+        },
+        {
+          "id": "parvati-lotus",
+          "kind": "lotus",
+          "at": "right",
+          "scale": 1,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "do": "move",
+          "who": "shiva",
+          "path": "line",
+          "to": {
+            "x": 0.1
+          },
+          "stride": 0.1008,
+          "duration": 7.2,
+          "ease": "linear"
+        },
+        {
+          "t": 0.2,
+          "do": "show",
+          "who": "parvati"
+        },
+        {
+          "t": 0.5,
+          "do": "pick-up",
+          "who": "shiva",
+          "target": "mango"
+        },
+        {
+          "t": 1.2,
+          "do": "look-at",
+          "who": "narada",
+          "target": "parvati"
+        },
+        {
+          "t": 1.8,
+          "do": "talk-to",
+          "who": "parvati",
+          "target": "shiva",
+          "duration": 4.0
+        },
+        {
+          "t": 2.5,
+          "do": "look-at",
+          "who": "shiva",
+          "target": "parvati"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "shiva",
+            "narada"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s7",
+        "purpose": "Shiva turns the fruit in his palm, then looks at Goddess Parvati beside him, asking who should have it.",
+        "cast": [
+          "shiva",
+          "parvati"
+        ]
+      },
+      "transition_in": "continue",
+      "accent": "#ffd36a",
+      "resting_postures": {
+        "narada": [
+          "sit-ground",
+          "ground"
+        ]
+      }
+    },
+    {
+      "id": "s9",
+      "narration": "Ganesha, the elephant-headed son and remover of obstacles, and Kartikeya, the war god, step forward across the cool marble.",
+      "duration": 8.4,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "ganesha",
+          "at": {
+            "x": 0.09
+          },
+          "facing": "right",
+          "holding": "ganesha-modak",
+          "extra_holding": [
+            "ganesha-hand-0",
+            "ganesha-hand-1",
+            "ganesha-hand-2"
+          ]
+        },
+        {
+          "id": "kartikeya",
+          "at": {
+            "x": 0.295
+          },
+          "facing": "right"
+        },
+        {
+          "id": "shiva",
+          "at": "center-right",
+          "holding": "shiva-trishul"
+        },
+        {
+          "id": "parvati",
+          "at": "right",
+          "holding": "parvati-lotus"
+        },
+        {
+          "id": "narada",
+          "at": "center-left",
+          "facing": "ganesha",
+          "pose": "sit-ground"
+        }
+      ],
+      "props": [
+        {
+          "id": "ganesha-modak",
+          "kind": "modak",
+          "at": "far-left",
+          "scale": 0.8
+        },
+        {
+          "id": "shiva-trishul",
+          "kind": "trishul",
+          "at": "far-right",
+          "scale": 0.8
+        },
+        {
+          "id": "parvati-lotus",
+          "kind": "lotus",
+          "at": "right",
+          "scale": 0.8
+        },
+        {
+          "id": "mango",
+          "at": "center",
+          "kind": "icon",
+          "icon": "mango"
+        },
+        {
+          "id": "ganesha-hand-0",
+          "kind": "pasha",
+          "at": {
+            "x": 0.09
+          },
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-1",
+          "kind": "lotus",
+          "at": {
+            "x": 0.09
+          },
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-2",
+          "kind": "parashu",
+          "at": {
+            "x": 0.09
+          },
+          "scale": 0.76,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 4.0,
+          "do": "emote",
+          "who": "ganesha",
+          "emotion": "determined"
+        },
+        {
+          "t": 4.2,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "determined"
+        },
+        {
+          "t": 4.24,
+          "do": "move",
+          "who": "ganesha",
+          "to": "right",
+          "duration": 3.96
+        },
+        {
+          "t": 5.0,
+          "do": "look-at",
+          "who": "shiva",
+          "target": "ganesha"
+        },
+        {
+          "t": 5.2,
+          "do": "look-at",
+          "who": "parvati",
+          "target": "kartikeya"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "ganesha",
+            "kartikeya",
+            "shiva",
+            "parvati",
+            "narada"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s7",
+        "purpose": "Shiva turns the fruit in his palm, then looks at Goddess Parvati beside him, asking who should have it.",
+        "cast": [
+          "shiva",
+          "parvati"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 5.42,
+        "word": "step",
+        "pattern": null
+      },
+      "accent": "#ffd36a",
+      "resting_postures": {
+        "narada": [
+          "sit-ground",
+          "ground"
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "narration": "Shiva declares whoever circles the world first takes the fruit. Both brothers turn toward the open gate.",
+      "duration": 7.6,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "shiva",
+          "at": "right",
+          "pose": "stand",
+          "facing": "left",
+          "holding": "shiva-trishul"
+        },
+        {
+          "id": "ganesha",
+          "at": "center-left",
+          "facing": "right",
+          "holding": "ganesha-modak",
+          "extra_holding": [
+            "ganesha-hand-0",
+            "ganesha-hand-1",
+            "ganesha-hand-2"
+          ]
+        },
+        {
+          "id": "kartikeya",
+          "at": "center",
+          "facing": "right"
+        },
+        {
+          "id": "narada",
+          "at": "center-right",
+          "facing": "shiva",
+          "pose": "sit-ground"
+        }
+      ],
+      "props": [
+        {
+          "id": "table",
+          "at": "far-right",
+          "kind": "table"
+        },
+        {
+          "id": "gate",
+          "at": "far-left",
+          "kind": "icon",
+          "icon": "open gate",
+          "scale": 1.5
+        },
+        {
+          "id": "shiva-trishul",
+          "kind": "trishul",
+          "at": "right",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-modak",
+          "kind": "modak",
+          "at": "center-left",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-0",
+          "kind": "pasha",
+          "at": "center-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-1",
+          "kind": "lotus",
+          "at": "center-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-2",
+          "kind": "parashu",
+          "at": "center-left",
+          "scale": 0.76,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.4,
+          "do": "talk-to",
+          "who": "shiva",
+          "target": "kartikeya",
+          "duration": 3.0
+        },
+        {
+          "t": 2.0,
+          "do": "point-at",
+          "who": "shiva",
+          "target": "gate"
+        },
+        {
+          "t": 4.2,
+          "do": "pose",
+          "who": "ganesha",
+          "pose": "determined"
+        },
+        {
+          "t": 4.4,
+          "do": "look-at",
+          "who": "ganesha",
+          "target": "gate"
+        },
+        {
+          "t": 4.6,
+          "do": "look-at",
+          "who": "kartikeya",
+          "target": "gate"
+        },
+        {
+          "t": 5.0,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "determined"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s10",
+        "purpose": "Shiva declares whoever circles the world first takes the fruit. Both brothers turn toward the open gate.",
+        "cast": [
+          "shiva",
+          "ganesha",
+          "kartikeya"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#76baff",
+      "resting_postures": {
+        "narada": [
+          "sit-ground",
+          "ground"
+        ]
+      },
+      "insert": {
+        "type": "journey",
+        "world": "abstract",
+        "places": [
+          {
+            "label": "Mount Kailash",
+            "x": 0.24,
+            "y": 0.64
+          },
+          {
+            "label": "World circuit",
+            "x": 0.76,
+            "y": 0.34
+          }
+        ],
+        "traveler": "shiva",
+        "start": 0.15,
+        "duration": 4
+      }
+    },
+    {
+      "id": "chapter-2",
+      "narration": "",
+      "duration": 2.5,
+      "transition_in": "dissolve",
+      "card": {
+        "title": "2. Around the World",
+        "chapter": true
+      }
+    },
+    {
+      "id": "s11",
+      "narration": "Kartikeya, the war god, also called Skanda, climbs onto Mayura, his peacock, whose feathers shimmer blue and green.",
+      "duration": 8.0,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "kartikeya",
+          "at": "far-left",
+          "facing": "right"
+        },
+        {
+          "id": "mayura",
+          "at": "center-right",
+          "facing": "kartikeya"
+        },
+        {
+          "id": "narada",
+          "at": "right",
+          "facing": "kartikeya",
+          "pose": "stand"
+        },
+        {
+          "id": "shiva",
+          "at": "left",
+          "facing": "kartikeya",
+          "holding": "shiva-trishul"
+        }
+      ],
+      "props": [
+        {
+          "id": "peacock",
+          "at": "center-left",
+          "kind": "peacock",
+          "facing": "right"
+        },
+        {
+          "id": "shiva-trishul",
+          "kind": "trishul",
+          "at": "left",
+          "scale": 1,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "do": "move",
+          "who": "narada",
+          "path": "line",
+          "to": {
+            "x": 0.25
+          },
+          "stride": 0.112,
+          "duration": 8.0,
+          "ease": "linear"
+        },
+        {
+          "t": 0,
+          "do": "move",
+          "who": "shiva",
+          "path": "line",
+          "to": {
+            "x": 0.1
+          },
+          "stride": 0.112,
+          "duration": 8.0,
+          "ease": "linear"
+        },
+        {
+          "t": 0.3,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "determined"
+        },
+        {
+          "t": 0.6,
+          "do": "walk-to",
+          "who": "kartikeya",
+          "target": "peacock",
+          "duration": 2.5
+        },
+        {
+          "t": 3.04,
+          "do": "move",
+          "who": "kartikeya",
+          "to": "right",
+          "duration": 2.63
+        },
+        {
+          "t": 3.2,
+          "do": "sit",
+          "who": "kartikeya",
+          "on": "peacock"
+        },
+        {
+          "t": 4.0,
+          "do": "effect",
+          "kind": "sparkle",
+          "from": "peacock",
+          "amount": 18
+        },
+        {
+          "t": 5.0,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "happy"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "kartikeya",
+            "mayura",
+            "narada",
+            "shiva"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s10-chapter-10",
+        "purpose": "Shiva declares whoever circles the world first takes the fruit. Both brothers turn toward the open gate.",
+        "cast": [
+          "shiva",
+          "ganesha",
+          "kartikeya"
+        ]
+      },
+      "transition_in": "dissolve",
+      "key": {
+        "t": 3.34,
+        "word": "climbs",
+        "pattern": null
+      },
+      "accent": "#ff8739",
+      "resting_postures": {
+        "narada": [
+          "stand",
+          "none"
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "narration": "The peacock beats its wings and lifts above the white peaks, wind rushing past his face.",
+      "duration": 7.2,
+      "setting": {
+        "id": "sky",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "kartikeya",
+          "at": {
+            "x": 0.45,
+            "y": 0.5
+          },
+          "pose": "sit",
+          "facing": "right",
+          "on": "peacock"
+        }
+      ],
+      "props": [
+        {
+          "id": "peacock",
+          "at": {
+            "x": 0.45,
+            "y": 0.55
+          },
+          "kind": "peacock",
+          "scale": 1.3
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "determined"
+        },
+        {
+          "t": 0.5,
+          "do": "effect",
+          "kind": "feathers",
+          "from": "peacock",
+          "amount": 8
+        },
+        {
+          "t": 0.8,
+          "do": "move",
+          "who": "peacock",
+          "to": {
+            "x": 0.6,
+            "y": 0.35
+          },
+          "duration": 5.0,
+          "path": "arc"
+        },
+        {
+          "t": 1.5,
+          "do": "effect",
+          "kind": "rays",
+          "from": {
+            "x": 0.3,
+            "y": 0.5
+          },
+          "amount": 6
+        },
+        {
+          "t": 3.0,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "happy"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s12",
+        "purpose": "The peacock beats its wings and lifts above the white peaks, wind rushing past his face.",
+        "cast": []
+      },
+      "transition_in": "dissolve",
+      "accent": "#ff8739"
+    },
+    {
+      "id": "s13",
+      "narration": "Kartikeya sweeps over forests and rivers, racing the sun to the glittering rim of the sea.",
+      "duration": 7.2,
+      "setting": {
+        "id": "sea",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "kartikeya",
+          "at": {
+            "x": 0.2,
+            "y": 0.35
+          },
+          "pose": "sit",
+          "facing": "right",
+          "on": "peacock"
+        },
+        {
+          "id": "ganesha",
+          "at": "far-left",
+          "facing": "right",
+          "on": "ledge",
+          "holding": "ganesha-modak",
+          "extra_holding": [
+            "ganesha-hand-0",
+            "ganesha-hand-1",
+            "ganesha-hand-2"
+          ]
+        }
+      ],
+      "props": [
+        {
+          "id": "peacock",
+          "at": {
+            "x": 0.2,
+            "y": 0.35
+          },
+          "kind": "peacock",
+          "scale": 1.2
+        },
+        {
+          "id": "sun",
+          "at": {
+            "x": 0.8,
+            "y": 0.2
+          },
+          "kind": "icon",
+          "icon": "sun",
+          "float": true,
+          "scale": 1.8
+        },
+        {
+          "id": "ledge",
+          "at": "far-left",
+          "kind": "rock",
+          "scale": 1.2
+        },
+        {
+          "id": "mushika",
+          "at": "center-left",
+          "kind": "mouse",
+          "on": "ledge2"
+        },
+        {
+          "id": "ledge2",
+          "at": "center-left",
+          "kind": "rock",
+          "scale": 0.8
+        },
+        {
+          "id": "ganesha-modak",
+          "kind": "modak",
+          "at": "far-left",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-0",
+          "kind": "pasha",
+          "at": "far-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-1",
+          "kind": "lotus",
+          "at": "far-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-2",
+          "kind": "parashu",
+          "at": "far-left",
+          "scale": 0.76,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.0,
+          "do": "hide",
+          "who": "ganesha"
+        },
+        {
+          "t": 0.0,
+          "do": "hide",
+          "who": "mushika"
+        },
+        {
+          "t": 0.0,
+          "do": "hide",
+          "who": "ledge"
+        },
+        {
+          "t": 0.0,
+          "do": "hide",
+          "who": "ledge2"
+        },
+        {
+          "t": 0.2,
+          "do": "move",
+          "who": "peacock",
+          "to": {
+            "x": 0.7,
+            "y": 0.3
+          },
+          "duration": 6.5,
+          "path": "arc"
+        },
+        {
+          "t": 0.3,
+          "do": "effect",
+          "kind": "leaves",
+          "from": "peacock",
+          "amount": 3
+        },
+        {
+          "t": 3.0,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "determined"
+        },
+        {
+          "t": 5.0,
+          "do": "effect",
+          "kind": "sparkle",
+          "from": "sun",
+          "amount": 4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s13",
+        "purpose": "Kartikeya sweeps over forests and rivers, racing the sun to the glittering rim of the sea.",
+        "cast": [
+          "kartikeya"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#ff8739"
+    },
+    {
+      "id": "s14",
+      "narration": "Ganesha, the elephant-headed son, stands at the threshold, his small mouse, Mushika, waiting beside him in the lamplight.",
+      "duration": 8.0,
+      "setting": {
+        "id": "sea",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "ganesha",
+          "at": "far-left",
+          "facing": "right",
+          "on": "ledge",
+          "holding": "ganesha-modak",
+          "extra_holding": [
+            "ganesha-hand-0",
+            "ganesha-hand-1",
+            "ganesha-hand-2"
+          ]
+        },
+        {
+          "id": "kartikeya",
+          "at": {
+            "x": 0.2,
+            "y": 0.35
+          },
+          "on": "peacock"
+        }
+      ],
+      "props": [
+        {
+          "id": "peacock",
+          "at": {
+            "x": 0.7,
+            "y": 0.3
+          },
+          "kind": "peacock",
+          "scale": 1.2
+        },
+        {
+          "id": "ledge",
+          "at": "far-left",
+          "kind": "rock",
+          "scale": 1.2,
+          "hidden": true
+        },
+        {
+          "id": "ledge2",
+          "at": "center-left",
+          "kind": "rock",
+          "scale": 0.8,
+          "hidden": true
+        },
+        {
+          "id": "mushika",
+          "at": "center-left",
+          "kind": "mouse",
+          "on": "ledge2",
+          "hidden": true
+        },
+        {
+          "id": "ganesha-modak",
+          "kind": "modak",
+          "at": "far-left",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-0",
+          "kind": "pasha",
+          "at": "far-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-1",
+          "kind": "lotus",
+          "at": "far-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-2",
+          "kind": "parashu",
+          "at": "far-left",
+          "scale": 0.76,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "show",
+          "who": "ledge"
+        },
+        {
+          "t": 0.3,
+          "do": "show",
+          "who": "ganesha"
+        },
+        {
+          "t": 1.5,
+          "do": "show",
+          "who": "ledge2"
+        },
+        {
+          "t": 1.5,
+          "do": "show",
+          "who": "mushika"
+        },
+        {
+          "t": 1.5,
+          "do": "effect",
+          "kind": "sparkle",
+          "from": "mushika",
+          "amount": 3
+        },
+        {
+          "t": 3.0,
+          "do": "look-at",
+          "who": "ganesha",
+          "target": "mushika"
+        },
+        {
+          "t": 4.5,
+          "do": "emote",
+          "who": "ganesha",
+          "emotion": "curious"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s13",
+        "purpose": "Kartikeya sweeps over forests and rivers, racing the sun to the glittering rim of the sea.",
+        "cast": [
+          "kartikeya"
+        ]
+      },
+      "transition_in": "continue",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s15",
+      "narration": "The mouse scurries forward, stumbling on the stones, and Ganesha's great body rocks as bells ring.",
+      "duration": 7.2,
+      "setting": {
+        "id": "sea",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "ganesha",
+          "at": "far-left",
+          "on": "ledge",
+          "holding": "ganesha-modak",
+          "extra_holding": [
+            "ganesha-hand-0",
+            "ganesha-hand-1",
+            "ganesha-hand-2"
+          ]
+        },
+        {
+          "id": "kartikeya",
+          "at": {
+            "x": 0.2,
+            "y": 0.35
+          },
+          "on": "peacock"
+        }
+      ],
+      "props": [
+        {
+          "id": "mushika",
+          "at": "center-left",
+          "kind": "mouse",
+          "on": "ledge2"
+        },
+        {
+          "id": "ledge",
+          "at": "far-left",
+          "kind": "rock",
+          "scale": 1.2
+        },
+        {
+          "id": "ledge2",
+          "at": "center-left",
+          "kind": "rock",
+          "scale": 0.8
+        },
+        {
+          "id": "peacock",
+          "at": {
+            "x": 0.7,
+            "y": 0.3
+          },
+          "kind": "peacock",
+          "scale": 1.2
+        },
+        {
+          "id": "ganesha-modak",
+          "kind": "modak",
+          "at": "far-left",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-0",
+          "kind": "pasha",
+          "at": "far-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-1",
+          "kind": "lotus",
+          "at": "far-left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-2",
+          "kind": "parashu",
+          "at": "far-left",
+          "scale": 0.76,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "move",
+          "who": "mushika",
+          "to": "center",
+          "duration": 3.0,
+          "path": "bounce"
+        },
+        {
+          "t": 1.5,
+          "do": "effect",
+          "kind": "dust",
+          "from": "mushika",
+          "amount": 3
+        },
+        {
+          "t": 2.2,
+          "do": "effect",
+          "kind": "shockwave",
+          "from": "ganesha",
+          "amount": 2,
+          "colour": "#ffd36a"
+        },
+        {
+          "t": 5.0,
+          "do": "effect",
+          "kind": "sparkle",
+          "from": "ganesha",
+          "amount": 4,
+          "colour": "#ffd36a"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s13",
+        "purpose": "Kartikeya sweeps over forests and rivers, racing the sun to the glittering rim of the sea.",
+        "cast": [
+          "kartikeya"
+        ]
+      },
+      "transition_in": "continue",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s16",
+      "narration": "Ganesha watches his brother's peacock shrink into the sky, his trunk drooping and his shoulders sinking.",
+      "duration": 7.2,
+      "setting": {
+        "id": "sea",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "ganesha",
+          "at": "left",
+          "pose": "stand",
+          "facing": "right",
+          "on": "ledge",
+          "holding": "ganesha-modak",
+          "extra_holding": [
+            "ganesha-hand-0",
+            "ganesha-hand-1",
+            "ganesha-hand-2"
+          ]
+        }
+      ],
+      "props": [
+        {
+          "id": "ledge",
+          "at": "left",
+          "kind": "rock",
+          "scale": 1.3
+        },
+        {
+          "id": "peacock",
+          "at": {
+            "x": 0.6,
+            "y": 0.4
+          },
+          "kind": "peacock",
+          "scale": 1.0
+        },
+        {
+          "id": "ganesha-modak",
+          "kind": "modak",
+          "at": "left",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-0",
+          "kind": "pasha",
+          "at": "left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-1",
+          "kind": "lotus",
+          "at": "left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-2",
+          "kind": "parashu",
+          "at": "left",
+          "scale": 0.76,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "look-at",
+          "who": "ganesha",
+          "target": "peacock"
+        },
+        {
+          "t": 0.3,
+          "do": "move",
+          "who": "peacock",
+          "to": {
+            "x": 0.95,
+            "y": 0.1
+          },
+          "duration": 5.0,
+          "path": "line"
+        },
+        {
+          "t": 2.0,
+          "do": "emote",
+          "who": "ganesha",
+          "emotion": "sad"
+        },
+        {
+          "t": 3.5,
+          "do": "pose",
+          "who": "ganesha",
+          "pose": "cower"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s16",
+        "purpose": "Ganesha watches his brother's peacock shrink into the sky, his trunk drooping and his shoulders sinking.",
+        "cast": [
+          "ganesha"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s17",
+      "narration": "He pauses, breathes slowly, and looks at the seated Lord Shiva and Goddess Parvati, calm and watchful.",
+      "duration": 7.6,
+      "setting": {
+        "id": "sea",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "ganesha",
+          "at": "left",
+          "on": "boat-ganesha",
+          "holding": "ganesha-modak",
+          "extra_holding": [
+            "ganesha-hand-0",
+            "ganesha-hand-1",
+            "ganesha-hand-2"
+          ]
+        },
+        {
+          "id": "shiva",
+          "at": "center-right",
+          "facing": "ganesha",
+          "on": "boat-shiva",
+          "holding": "shiva-trishul"
+        },
+        {
+          "id": "parvati",
+          "at": "center-left",
+          "facing": "ganesha",
+          "on": "boat-parvati",
+          "holding": "parvati-lotus"
+        }
+      ],
+      "props": [
+        {
+          "id": "boat-ganesha",
+          "kind": "boat",
+          "at": "center"
+        },
+        {
+          "id": "boat-shiva",
+          "kind": "boat",
+          "at": "center-right"
+        },
+        {
+          "id": "boat-parvati",
+          "kind": "boat",
+          "at": "center-left"
+        },
+        {
+          "id": "ledge",
+          "at": "left",
+          "kind": "rock",
+          "scale": 1.3
+        },
+        {
+          "id": "peacock",
+          "at": {
+            "x": 0.6,
+            "y": 0.4
+          },
+          "kind": "peacock",
+          "scale": 1.0
+        },
+        {
+          "id": "ganesha-modak",
+          "kind": "modak",
+          "at": "left",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-0",
+          "kind": "pasha",
+          "at": "left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-1",
+          "kind": "lotus",
+          "at": "left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-2",
+          "kind": "parashu",
+          "at": "left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "shiva-trishul",
+          "kind": "trishul",
+          "at": "center-right",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "parvati-lotus",
+          "kind": "lotus",
+          "at": "center-left",
+          "scale": 1,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "pose",
+          "who": "ganesha",
+          "pose": "stand"
+        },
+        {
+          "t": 0.5,
+          "do": "emote",
+          "who": "ganesha",
+          "emotion": "neutral"
+        },
+        {
+          "t": 2.81,
+          "do": "look-at",
+          "who": "shiva",
+          "target": "parvati",
+          "duration": 0.6
+        },
+        {
+          "t": 4.5,
+          "do": "emote",
+          "who": "ganesha",
+          "emotion": "determined"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing",
+          "frame": [
+            "shiva",
+            "parvati"
+          ]
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s16-s17",
+        "purpose": "Ganesha watches his brother's peacock shrink into the sky, his trunk drooping and his shoulders sinking.",
+        "cast": [
+          "ganesha"
+        ]
+      },
+      "transition_in": "dissolve",
+      "key": {
+        "t": 2.81,
+        "word": "looks",
+        "pattern": null
+      },
+      "accent": "#76baff"
+    },
+    {
+      "id": "s18",
+      "narration": "Ganesha bows to his seated parents, Shiva and Parvati, then begins to circle them slowly across the stone floor.",
+      "duration": 8.4,
+      "setting": {
+        "id": "sea",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "ganesha",
+          "at": "left",
+          "on": "boat-ganesha",
+          "holding": "ganesha-modak",
+          "extra_holding": [
+            "ganesha-hand-0",
+            "ganesha-hand-1",
+            "ganesha-hand-2"
+          ]
+        },
+        {
+          "id": "shiva",
+          "at": "center-right",
+          "facing": "ganesha",
+          "on": "boat-shiva",
+          "holding": "shiva-trishul"
+        },
+        {
+          "id": "parvati",
+          "at": "center-left",
+          "facing": "ganesha",
+          "on": "boat-parvati",
+          "holding": "parvati-lotus"
+        }
+      ],
+      "props": [
+        {
+          "id": "boat-ganesha",
+          "kind": "boat",
+          "at": "center"
+        },
+        {
+          "id": "boat-shiva",
+          "kind": "boat",
+          "at": "center-right"
+        },
+        {
+          "id": "boat-parvati",
+          "kind": "boat",
+          "at": "center-left"
+        },
+        {
+          "id": "ledge",
+          "at": "left",
+          "kind": "rock",
+          "scale": 1.3
+        },
+        {
+          "id": "peacock",
+          "at": {
+            "x": 0.6,
+            "y": 0.4
+          },
+          "kind": "peacock",
+          "scale": 1.0
+        },
+        {
+          "id": "ganesha-modak",
+          "kind": "modak",
+          "at": "left",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-0",
+          "kind": "pasha",
+          "at": "left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-1",
+          "kind": "lotus",
+          "at": "left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "ganesha-hand-2",
+          "kind": "parashu",
+          "at": "left",
+          "scale": 0.76,
+          "scripted": true
+        },
+        {
+          "id": "shiva-trishul",
+          "kind": "trishul",
+          "at": "center-right",
+          "scale": 1,
+          "scripted": true
+        },
+        {
+          "id": "parvati-lotus",
+          "kind": "lotus",
+          "at": "center-left",
+          "scale": 1,
+          "scripted": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 1.68,
+          "do": "bow",
+          "who": "ganesha",
+          "duration": 1.5
+        },
+        {
+          "t": 7.2,
+          "do": "emote",
+          "who": "ganesha",
+          "emotion": "happy"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s16-s17",
+        "purpose": "Ganesha watches his brother's peacock shrink into the sky, his trunk drooping and his shoulders sinking.",
+        "cast": [
+          "ganesha"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 1.68,
+        "word": "bows",
+        "pattern": null
+      },
+      "accent": "#ffd36a"
+    },
+    {
+      "id": "s19",
+      "narration": "Kartikeya completes his great circuit and lands on Kailasa, his peacock's wings heavy with dust from the roads below.",
+      "duration": 8.4,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "kartikeya",
+          "at": {
+            "x": 0.3,
+            "y": 0.2
+          },
+          "pose": "sit",
+          "facing": "right",
+          "on": "peacock"
+        }
+      ],
+      "props": [
+        {
+          "id": "peacock",
+          "at": {
+            "x": 0.3,
+            "y": 0.2
+          },
+          "kind": "peacock",
+          "scale": 1.0,
+          "facing": "right"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.2,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "determined"
+        },
+        {
+          "t": 0.4,
+          "do": "move",
+          "who": "peacock",
+          "to": "center-left",
+          "duration": 4.5,
+          "path": "arc"
+        },
+        {
+          "t": 4.8,
+          "do": "effect",
+          "kind": "dust",
+          "from": "center-left"
+        },
+        {
+          "t": 5.4,
+          "do": "effect",
+          "kind": "feathers",
+          "from": "peacock"
+        },
+        {
+          "t": 6.0,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "happy"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s19",
+        "purpose": "Kartikeya completes his great circuit and lands on Kailasa, his peacock's wings heavy with dust from the roads below.",
+        "cast": [
+          "kartikeya"
+        ]
+      },
+      "transition_in": "dissolve",
+      "accent": "#ff8739"
+    },
+    {
+      "id": "s20",
+      "narration": "Kartikeya strides toward the hall, expecting the fruit to be waiting, but the hall is quieter than he expected.",
+      "duration": 8.4,
+      "setting": {
+        "id": "kailash",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "kartikeya",
+          "at": {
+            "x": 0.3,
+            "y": 0.2
+          }
+        }
+      ],
+      "props": [
+        {
+          "id": "peacock",
+          "at": "center",
+          "kind": "peacock"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.3,
+          "do": "stand-up",
+          "who": "kartikeya"
+        },
+        {
+          "t": 1.49,
+          "do": "move",
+          "who": "kartikeya",
+          "to": "left",
+          "duration": 2.33
+        },
+        {
+          "t": 2.0,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "smug"
+        },
+        {
+          "t": 4.6,
+          "do": "emote",
+          "who": "kartikeya",
+          "emotion": "curious"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "establishing"
+        }
+      ],
+      "looks": {},
+      "sequence": {
+        "id": "s19",
+        "purpose": "Kartikeya completes his great circuit and lands on Kailasa, his peacock's wings heavy with dust from the roads below.",
+        "cast": [
+          "kartikeya"
+        ]
+      },
+      "transition_in": "continue",
+      "key": {
+        "t": 1.79,
+        "word": "strides",
+        "pattern": null
+      },
+      "accent": "#ff8739"
+    }
+  ],
+  "tradition": "Indian",
+  "format": "story",
+  "caption_names": [
+    "Ganesha",
+    "Kartikeya",
+    "Shiva",
+    "Parvati",
+    "Narada",
+    "Mayura"
+  ],
+  "title": "The Race Ganesha Won Without Running"
+}

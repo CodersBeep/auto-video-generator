@@ -12,7 +12,7 @@ import verbs
 
 
 CATALOG = director.manifest()
-REFERENCE = Path(__file__).resolve().parents[2] / "ref" / "ganesha-race-2.episode.json"
+REFERENCE = Path(__file__).resolve().parent / "fixtures" / "ganesha-race-2.episode.json"
 
 
 @unittest.skipUnless(REFERENCE.is_file(), "local Ganesha replay is unavailable")
