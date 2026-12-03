@@ -70,7 +70,7 @@ VERBS = [
     # What the line has someone do with their body or voice: the verbs the writer uses most, after the ones above.
     ("eat", re.compile(r"\b(eats?|ate|eating|devours?|devoured|swallows?|swallowed|gobbles?|gobbled|gulps?|gulped|"
                        r"munch\w*|chews?|chewed|feasts?\s+on|bites?\s+into|bit\s+into|scoops?\s+up)\b", re.I)),
-    ("fall-down", re.compile(r"\b(collapses?|collapsed|faints|fainted|slumps?|slumped|crumples?|crumpled|topples?|"
+    ("fall-down", re.compile(r"\b(collapses?|collapsed|faints|fainted|slumps?|slumped|(?<!face )crumpl(?:es?|ed)|topples?|"
                              r"toppled|keels?\s+over|drops?\s+dead|falls?\s+(?:down|dead|limp|lifeless|"
                              r"unconscious|to\s+the\s+(?:ground|floor|earth|grass|sand|snow))|sinks?\s+(?:to|into|down)\s+"
                              r"(?:the\s+)?(?:ground|grass|floor|earth|sand|snow))\b", re.I)),
@@ -201,6 +201,7 @@ GROUPS = {
     "kauravas": r"kauravas",
     "brothers": r"(?:(?:the|his|her|their)\s+)?(?:(?:two|three|four|five|six|seven)\s+)?brothers",
     "husbands": r"husbands",
+    "sons": r"(?:(?:the|his|her|their)\s+)?sons",
     "sages": r"sages|rishis",
     "gods": r"gods|deities",
     "vanaras": r"vanaras|monkeys",
@@ -227,6 +228,7 @@ def group_members(group, cast, narration=""):
             "kauravas": bool(words.intersection(KAURAVAS)),
             "husbands": pandava and any("draupadi" in name.split("-") for name in cast),
             "brothers": "brother" in words,
+            "sons": "son" in words or bool(re.search(r"\bson of\b", look.get("role", ""), re.I)),
             "sages": bool(words & {"sage", "rishi", "drona", "dronacharya", "vyasa", "narada", "vashishta", "vishvamitra"}),
             "gods": bool(gods.DIVINE.search(cid)) or "ares" in words,
             "vanaras": look.get("head") == "monkey" or bool(words & {"vanara", "monkey"}),

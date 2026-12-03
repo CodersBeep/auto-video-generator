@@ -1082,6 +1082,78 @@ class SavedEpisodeStagingTests(unittest.TestCase):
 
 
 class SavedMountainContinuityTests(unittest.TestCase):
+    def test_v8_saved_lines_restore_the_journey_and_reunion(self):
+        cast = {**SavedEpisodeStagingTests.cast, "duryodhana": {"rig": "man"}}
+        lines = [
+            "The Mahabharata's Mahaprasthanika Parva shows Yudhishthira walking north over sand, stones and snow, a dog at his heels.",
+            "Draupadi falls on the climb. Bhima asks why; Yudhishthira says she loved Arjuna more than the others.",
+            "Sahadeva falls next. Yudhishthira says he thought himself the wisest, and wisdom without humility left him.",
+            "Nakula falls, and Yudhishthira says he was too proud of his beauty.",
+            "Arjuna falls. Yudhishthira says he boasted of defeating all enemies in a day, and broke that promise.",
+            "Bhima falls. Yudhishthira names his gluttony and his pride in his strength, then walks on without looking back.",
+            "Alone now, Yudhishthira climbs the mountain, and the scruffy dog keeps pace through the silent cold.",
+            "Indra arrives in a radiant chariot, offering heaven, but the dog must stay behind.",
+            "Yudhishthira refuses to enter heaven without the dog: abandoning a faithful companion is not righteous.",
+            "The scruffy dog transforms into Dharma, god of righteousness and Yudhishthira's father, praising his loyalty.",
+            "In heaven, Yudhishthira sees Duryodhana enjoying glory, and asks to be taken where his brothers are.",
+            "His face crumples at the cries. Gods reveal the test; he embraces Draupadi and brothers. Faithfulness outlasts reward.",
+        ]
+        groups = ("walk",) * 3 + ("falls",) * 3 + ("mountain",) * 4 + ("heaven",) * 2
+        party = ["yudhishthira", "dog", "draupadi", "sahadeva", "nakula", "arjuna", "bhima"]
+        actors = [
+            party, party, party, ["nakula", "yudhishthira"], ["arjuna", "yudhishthira"],
+            ["bhima", "yudhishthira"], party[:2], ["indra", *party[:2]], ["indra", *party[:2]],
+            ["indra", "dog", "dharma", "yudhishthira"], ["yudhishthira", "indra", "duryodhana", "bhima"],
+            ["yudhishthira", "indra", "dharma", "duryodhana", "nakula"],
+        ]
+        scenes = [
+            {"id": f"s{i + 2}", "narration": line, "duration": 8,
+             "setting": {"id": "svarga" if group == "heaven" else "snowy-mountain-path"},
+             "sequence": {"id": group, "cast": party if group == "walk" else ids},
+             "actors": [{"id": cid, "at": "left"} for cid in ids],
+             "props": [], "timeline": [], "camera": [{"t": 0, "shot": "wide"}]}
+            for i, (line, group, ids) in enumerate(zip(lines, groups, actors))
+        ]
+        scenes[7]["props"] = [{"id": "lightning", "kind": "lightning", "at": "right"}]
+        scenes[-2]["actors"][-1]["pose"] = "lie"
+        scenes[-1]["actors"][-1]["pose"] = "lie"
+        scenes[-1]["timeline"] = [{"t": 2, "do": "fall-down", "who": "yudhishthira"}]
+        scenes[4]["actors"][0]["pose"] = "lie"
+        director.apply_rules(scenes, cast=cast)
+        self.assertEqual([1, 2, 3, 4, 5], [s["counter"]["count"] for s in scenes[1:6]])
+        self.assertTrue(all(s["counter"]["label"] == "FALLEN" for s in scenes[1:6]))
+        self.assertNotIn("counter", scenes[6])
+        self.assertTrue({"arjuna", "bhima", "dog"} <= {a["id"] for a in scenes[3]["actors"]})
+        for scene, cid in zip(scenes[1:6], party[2:]):
+            actor = next(a for a in scene["actors"] if a["id"] == cid)
+            self.assertEqual("stand", actor.get("pose", "stand"))
+            self.assertTrue(any(cue["do"] == "fall-down" and cue["who"] == cid for cue in scene["timeline"]))
+        for scene in scenes[7:10]:
+            indra = next(a for a in scene["actors"] if a["id"] == "indra")
+            self.assertTrue(any(p["id"] == indra["on"] and p["kind"] == "celestial-chariot"
+                                for p in scene["props"]))
+        self.assertNotIn("bhima", {a["id"] for a in scenes[-2]["actors"]})
+        reunion = scenes[-1]
+        self.assertTrue(set(party[2:]) <= {a["id"] for a in reunion["actors"] if a.get("pose") == "stand"})
+        self.assertFalse(any(a["do"] == "fall-down" for a in reunion["timeline"]))
+        self.assertEqual({"yudhishthira", *party[2:]},
+                         {a["who"] for a in reunion["timeline"] if a["do"] == "embrace"})
+
+    def test_afterlife_contact_resolves_family_groups(self):
+        cast = {"king": {"rig": "man"}, "prince": {"rig": "man", "groups": ["sons"]}}
+        for line, setting in (("The king sees his sons.", "underworld"),
+                              ("The king speaks to his sons.", "svarga"),
+                              ("His sons are waiting.", "mountain-pass"),
+                              ("His sons are restored.", "mountain-pass")):
+            with self.subTest(line=line):
+                rows = [("fall", "Prince falls.", 4, {"setting": "mountain-pass"}, None),
+                        ("memory", "The king sees his sons.", 4, {"setting": "mountain-pass"}, None),
+                        ("return", line, 4, {"setting": setting}, None)]
+                _, memory, returned = director.ensemble_rows(rows, cast)
+                self.assertIn("prince", memory[3]["down"])
+                self.assertIn("prince", returned[3]["recovered"])
+                self.assertNotIn("prince", returned[3]["down"])
+
     def test_fall_solo_walk_rule_reveal_and_reunion(self):
         cast = {cid: {"rig": rig} for cid, rig in (
             ("yudhishthira", "man"), ("draupadi", "woman"), ("bhima", "large"),

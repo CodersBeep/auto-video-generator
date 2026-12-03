@@ -12,6 +12,17 @@ class SpectacleTests(unittest.TestCase):
             "s1", narration, 6, {}, cast, "ancient", director.manifest()
         )
 
+    def test_vehicle_mentions_replace_icons_and_board_the_named_rider(self):
+        for word, kind in (("chariot", "horse-drawn-chariot"), ("ship", "longship"), ("boat", "boat"),
+                           ("cart", "cart"), ("vimana", "celestial-chariot"), ("horse", "saddle-horse")):
+            with self.subTest(vehicle=word):
+                scene = self.stage(f"Orpheus arrives on a radiant {word}." if word == "vimana"
+                                   else f"Orpheus's {word} arrives.",
+                                   actors=[{"id": "orpheus", "at": "left"}],
+                                   props=[{"id": "ride", "kind": "icon", "icon": word, "at": "right"}])
+                self.assertEqual(kind, next(p["kind"] for p in scene["props"] if p["id"] == scene["actors"][0]["on"]))
+                self.assertFalse(any(p.get("icon") == word for p in scene["props"]))
+
     def test_descending_chariot_upgrades_existing_prop_and_keeps_its_rider(self):
         scene = self.stage("A glowing chariot descends from the clouds.",
                            actors=[{"id": "driver", "at": "right", "on": "car"}],

@@ -1064,7 +1064,8 @@
         "ancient",
         "medieval"
       ],
-      "floats": true
+      "floats": true,
+      "carriesRiders": true
     },
     "sea-serpent": {
       "description": "huge sea serpent rising from the water in coils (Jormungandr, the serpent Hanuman meets)",

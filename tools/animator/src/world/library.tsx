@@ -281,7 +281,7 @@ export const LIBRARY: Record<string, PropShape> = {
       <rect x={-4} y={-300} width={8} height={230} fill={wood} />
       {stripes.map((c, i) => <rect key={i} x={-90 + i * 36} y={-286} width={36} height={170} fill={c} opacity={0.95} />)}
     </g>;
-  }, {eras: OLD, parts: {top: {x: -60, y: -70}, deck: {x: 60, y: -70}}}),
+  }, {eras: OLD, carriesRiders: true, parts: {top: {x: -60, y: -70}, deck: {x: 60, y: -70}}}),
   "sea-serpent": prop(260, "huge sea serpent rising from the water in coils (Jormungandr, the serpent Hanuman meets)", ({p, t}) => {
     const green = mix(p.jade, p.deep, 0.35), belly = mix(p.jade, p.bone, 0.4), s = Math.sin(t * 1.3) * 6;
     return <g>

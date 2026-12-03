@@ -35,12 +35,18 @@ def _plural(word):
     return bool(word and (word in {"children", "men", "women"} or word.endswith("s") and len(word) > 3))
 
 
-def stage(scenes):
+def stage(scenes, falls=None):
     """Annotate beats in a held sequence, using an explicit total anywhere in that sequence."""
+    falls = falls or {}
+    fallen_count = 0
     for sequence, entries in groupby(scenes, lambda scene: scene.get("sequence", {}).get("id")):
         if not sequence:
+            fallen_count = 0
             continue
         beats = list(entries)
+        named_falls = [bool(falls.get(scene["id"])) for scene in beats]
+        if not any(named_falls):
+            fallen_count = 0
         lines = [scene.get("narration", "").lower() for scene in beats]
         serial = any(SERIAL.search(line) for line in lines)
         fractions = [FRACTION.search(line) for line in lines]
@@ -62,8 +68,8 @@ def stage(scenes):
             if fraction and _plural(fraction[3]):
                 totals[_unit(fraction[3])] = (_number(fraction[2]), fraction[3])
             groups.append(entries)
-        current = None
-        for scene, line, entries, matches, fraction in zip(beats, lines, groups, orders, fractions):
+        current = ("fallen", fallen_count, None, "fallen") if fallen_count else None
+        for scene, line, entries, matches, fraction, named_fall in zip(beats, lines, groups, orders, fractions, named_falls):
             scene.pop("counter", None)
             fallen = bool(FALL.search(line))
             unit = None
@@ -91,9 +97,14 @@ def stage(scenes):
                     if unit is None and not totals:
                         unit = "fallen" if fallen else "step"
                 value = ORDINAL[match[0].split()[-1]]
+            elif named_fall and not serial:
+                unit = "fallen"
+                value = fallen_count + 1
             elif serial and (fallen or SERIAL_ACTION.search(line)):
                 unit = next(iter(totals)) if len(totals) == 1 else "fallen" if fallen else "item"
                 value = (current[1] if current and current[0] == unit else 0) + 1
+            if named_fall:
+                fallen_count += 1
             if unit:
                 total, label = totals.get(unit, (None, unit + "s"))
                 if stated_total is not None:

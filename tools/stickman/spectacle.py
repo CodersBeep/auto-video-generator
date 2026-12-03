@@ -15,7 +15,7 @@ JOURNEY = re.compile(
     r"tower\w*|behold\w*|gaze\w*|marvel\w*|stretch\w*)\b", re.I)
 VEHICLE = re.compile(r"\b(chariots?|vimanas?|rathas?)\b", re.I)
 CELESTIAL = re.compile(
-    r"\b(divine|celestial|heavenly|glow\w*|flying|vimanas?|hover\w*|float\w*|"
+    r"\b(divine|celestial|heavenly|glow\w*|radiant|flying|vimanas?|hover\w*|float\w*|"
     r"hang\w* above|above the snow|in the sky|from the (?:sky|clouds|heavens))\b", re.I)
 DOWN = re.compile(r"\b(descend\w*|came down|comes down|swoop\w* down|"
                   r"appear\w* (?:high |up )?(?:in|from|above) (?:the )?(?:(?:night|open) )?(?:sky|clouds|heavens?))\b", re.I)
@@ -24,9 +24,9 @@ UP = re.compile(r"\b(ascend\w*|rise\w* (?:into|toward|to)|"
                 r"\b(?:up(?:ward)?s?|(?:to|into|towards?) (?:the )?(?:heavens?|svarga|olympus|asgard)))\b", re.I)
 DRIVER = re.compile(r"\b(driver|charioteer)\b")
 CHARIOTS = {"chariot", "horse-drawn-chariot", "vimana", "ratha", "celestial-chariot"}
-VEHICLE_WORDS = re.compile(r"\b(chariots?|vimanas?|rathas?|carts?|boats?|ships?|longships?)\b", re.I)
-BOARDING = re.compile(r"\b(?:in|on|from|aboard|rid(?:e|es|ing)|rode|driv(?:e|es|ing)|drove)\b", re.I)
-CRAFT = CHARIOTS | {"cart", "boat", "longship"}
+VEHICLE_WORDS = re.compile(r"\b(chariots?|vimanas?|rathas?|carts?|boats?|ships?|longships?|horses?)\b", re.I)
+BOARDING = re.compile(r"\b(?:in|on|from|aboard|sail\w*|rid(?:e|es|ing)|rode|driv(?:e|es|ing)|drove)\b", re.I)
+CRAFT = CHARIOTS | {"cart", "boat", "longship", "saddle-horse"}
 DISEMBARK = re.compile(r"\b(?:disembark\w*|dismount\w*|(?:step\w*|climb\w*|jump\w*|leap\w*|get\w*|got)\s+(?:down|off|out of)|(?:steps?|stepped|walks?|walked)\s+onto (?:the )?(?:ground|shore))\b", re.I)
 CARRY = re.compile(r"\b(?:carr(?:y|ies|ied|ying)|tak(?:e|es|ing)|took|lift\w*)\b", re.I)
 SLOTS = {"far-left": 120, "left": 300, "center-left": 470, "center": 640,
@@ -125,6 +125,48 @@ def _ground_passengers(scene, prop, clause):
     return blocked
 
 
+def matches_vehicle(kind, word):
+    if word in {"chariot", "vimana", "ratha"}:
+        return kind in CHARIOTS
+    return kind in {"ship": {"longship", "boat"}, "horse": {"saddle-horse"}}.get(word, {word})
+
+
+def vehicle_mentions(narration):
+    for mention in VEHICLE_WORDS.finditer(narration):
+        if mention[0].lower().rstrip("s") == "horse" and VEHICLE.search(narration):
+            before = narration[:mention.start()]
+            if not re.search(r"\b(?:on|mount\w*|rid\w*|rode)\s+(?:(?:a|the|his|her|their)\s+)?$", before, re.I):
+                continue
+        yield mention
+
+
+def ensure_vehicles(scene, narration):
+    """Replace vehicle icons or supply full-size props for literal vehicle mentions."""
+    missing = []
+    for mention in vehicle_mentions(narration):
+        word = mention[0].lower().rstrip("s")
+        if any(matches_vehicle(prop["kind"], word) for prop in scene["props"]):
+            continue
+        missing.append(word)
+        kind = {"chariot": "horse-drawn-chariot", "ratha": "horse-drawn-chariot",
+                "vimana": "celestial-chariot", "ship": "longship", "horse": "saddle-horse"}.get(word, word)
+        clause = re.split(r"[.!?;,]", narration[:mention.start()])[-1]
+        if word in {"chariot", "ratha"} and CELESTIAL.search(clause):
+            kind = "celestial-chariot"
+        icon = next((prop for prop in scene["props"] if prop["kind"] == "icon"
+                     and re.search(rf"\b{word}s?\b", prop.get("icon", ""), re.I)), None)
+        if icon is not None:
+            icon.update(kind=kind, at="right")
+            for field in ("icon", "float", "on"):
+                icon.pop(field, None)
+        else:
+            used = {item["id"] for item in scene["actors"] + scene["props"]}
+            pid = kind if kind not in used else next(
+                f"{kind}-{n}" for n in range(1, len(used) + 2) if f"{kind}-{n}" not in used)
+            scene["props"].append({"id": pid, "kind": kind, "at": "right"})
+    return missing
+
+
 def _mount(scene, clauses, converted=None, cast=None):
     for actor in scene["actors"]:
         if disembarks(actor, " ".join(clauses)):
@@ -150,11 +192,9 @@ def _mount(scene, clauses, converted=None, cast=None):
         boarding = list(drivers)
         arrives = False
         for clause in clauses:
-            for mention in VEHICLE_WORDS.finditer(clause):
+            for mention in vehicle_mentions(clause):
                 word = mention[0].lower().rstrip("s")
-                matches = (chariots
-                           if word in {"chariot", "vimana", "ratha"} else
-                           [item for item in vehicles if item["kind"] == word or word == "ship" and item["kind"] in {"longship", "boat"}])
+                matches = [item for item in vehicles if matches_vehicle(item["kind"], word)]
                 if len(matches) > 1:
                     moving = {cue.get("who") for cue in scene["timeline"] if cue["do"] in {"ascend", "descend"}}
                     active = [item for item in matches if item["id"] in moving]
@@ -227,7 +267,7 @@ def _mount(scene, clauses, converted=None, cast=None):
                 continue
             if index >= 2 and actor.get("on") != prop["id"]:
                 continue
-            pose = "sit" if index or len(riders) == 1 and actor.get("pose") == "sit" and actor not in boarding else "stand"
+            pose = "sit" if kind == "saddle-horse" or index or len(riders) == 1 and actor.get("pose") == "sit" and actor not in boarding else "stand"
             seat(scene, actor, prop, pose)
         grounded.update(blocked)
     return grounded
@@ -258,10 +298,24 @@ def board_named(scene, narration=None, *, cast=None):
     return _mount(scene, re.split(r"[.!?;]+", narration or scene["narration"]), cast=cast)
 
 
+def stage_chariot(scene, prop, line, *, ascent=False, hook=False):
+    at = prop["at"]
+    x = at["x"] if isinstance(at, dict) else SLOTS.get(at, 980) / 1280
+    x = min(0.78, max(0.24, x))
+    prop.update(aura=True, scale=min(1.15, max(0.8, prop.get("scale", 1))))
+    air, near = {"x": x, "y": 0.39}, {"x": x, "y": 0.68}
+    arrival = ARRIVAL.search(line)
+    if arrival or ascent:
+        _flight(scene, prop, "descend" if arrival else "ascend", air, near)
+    else:
+        prop["at"] = air if hook else near
+
+
 def stage(scene, narration, cast, catalog, *, hook=False):
     setting = scene["setting"]
     if scene.get("graphic"):
         return
+    ensure_vehicles(scene, narration)
     vast = setting["id"] in VAST
     clauses = re.split(r"[.!?;]+", narration)
     if setting.get("room") and not hook:
@@ -287,18 +341,8 @@ def stage(scene, narration, cast, catalog, *, hook=False):
             prop.update(kind="celestial-chariot", aura=True)
             prop.pop("on", None)
             prop.pop("era", None)
-            at = prop["at"]
-            x = at["x"] if isinstance(at, dict) else SLOTS.get(at, 980) / 1280
-            x = min(0.78, max(0.24, x))
-            prop["scale"] = min(1.15, max(0.8, prop.get("scale", 1)))
-            air, near = {"x": x, "y": 0.39}, {"x": x, "y": 0.68}
-            arrival = ARRIVAL.search(vehicle_line)
             ascent = UP.search(PURPOSE.split(vehicle_line, maxsplit=1)[0])
-            if arrival or ascent:
-                direction = "descend" if arrival else "ascend"
-                _flight(scene, prop, direction, air, near)
-            else:
-                prop["at"] = air if hook else near
+            stage_chariot(scene, prop, vehicle_line, ascent=bool(ascent), hook=hook)
             riders = [a for a in scene["actors"] if a.get("on") == prop["id"]]
             driver = next((a for a in named_gods if _named(a, vehicle_line)), None)
             if driver is None:

@@ -9,7 +9,10 @@ export function Card({title, p, calm = false, overlay = false, subscribeAt}: {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
-  const rise = ease("out", Math.min(1, t / 0.8));
+  const question = calm && !overlay;
+  const riseFrames = question ? Math.max(1, Math.floor(0.3 * fps)) : 0.8 * fps;
+  const rise = ease("out", Math.min(1, frame / riseFrames));
+  const opacity = question ? 0.8 + 0.2 * rise : rise;
   return (
     <AbsoluteFill style={{background: overlay ? undefined : `radial-gradient(ellipse at 50% 45%, ${p.bone} 0%, ${p.honey} 70%, ${p.clay} 125%)`}}>
       {!calm && !overlay && <svg viewBox="0 0 1920 1080" width="100%" height="100%" style={{position: "absolute"}}>
@@ -22,7 +25,7 @@ export function Card({title, p, calm = false, overlay = false, subscribeAt}: {
       <AbsoluteFill style={{justifyContent: overlay ? "flex-start" : "center", alignItems: "center",
         padding: overlay ? "5% 10% 0" : "0 12%"}}>
         <div style={{position: "relative", fontFamily: "Georgia, 'DejaVu Serif', serif", fontWeight: 700, fontSize: overlay ? 72 : calm ? 76 : 96, lineHeight: 1.1,
-          color: overlay ? p.bone : p.night, textShadow: overlay ? "0 2px 10px #000" : undefined, textAlign: "center", opacity: rise, transform: `translateY(${(1 - rise) * 30}px)`}}>
+          color: overlay ? p.bone : p.night, textShadow: overlay ? "0 2px 10px #000" : undefined, textAlign: "center", opacity, transform: `translateY(${(1 - rise) * 30}px)`}}>
           {title}
           {subscribeAt !== undefined && t >= subscribeAt &&
             <div style={{position: "absolute", top: "100%", left: 0, right: 0, marginTop: 32,
