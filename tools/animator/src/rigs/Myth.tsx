@@ -1,4 +1,5 @@
 import React from "react";
+import {light, outline} from "./finish";
 import {type Palette, cloth, mix} from "../world/palette";
 
 /**
@@ -136,12 +137,14 @@ export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t
   const gold = cloth(p, "gold"), goldShade = mix(gold, p.shadow, 0.3), jewel = cloth(p, "red");
   if (kind === "mukut") {
     // Kirita mukut of Hindu gods and kings: a jewelled band, a broad domed crown rising in tiers, a lotus finial.
-    return <g>
-      <path fill={gold} d={`M${-rx * 0.88} ${-ry * 0.5} L${rx * 0.72} ${-ry * 0.56} L${rx * 0.66} ${-ry * 0.95}
+    return <g data-detail="mukut">
+      <path fill={gold} {...outline(gold)} d={`M${-rx * 0.88} ${-ry * 0.5} L${rx * 0.72} ${-ry * 0.56} L${rx * 0.66} ${-ry * 0.95}
         C${rx * 0.62} ${-ry * 1.35} ${rx * 0.25} ${-ry * 1.6} ${-rx * 0.08} ${-ry * 1.65}
         C${-rx * 0.45} ${-ry * 1.6} ${-rx * 0.8} ${-ry * 1.35} ${-rx * 0.84} ${-ry * 0.92} Z`} />
       <path fill={goldShade} opacity={0.5} d={`M${-rx * 0.88} ${-ry * 0.5} L${-rx * 0.25} ${-ry * 0.52} L${-rx * 0.15} ${-ry * 1.64}
         C${-rx * 0.5} ${-ry * 1.58} ${-rx * 0.8} ${-ry * 1.35} ${-rx * 0.84} ${-ry * 0.92} Z`} />
+      <path d={`M${rx * 0.11} ${-ry * 1.46} Q${rx * 0.5} ${-ry * 1.32} ${rx * 0.56} ${-ry * 0.91}`}
+        stroke={light(gold)} strokeWidth={3} fill="none" />
       <path d={`M${-rx * 0.86} ${-ry * 0.72} L${rx * 0.7} ${-ry * 0.78}`} stroke={goldShade} strokeWidth={4} />
       {[-0.6, -0.25, 0.1, 0.45].map((x) => <path key={x} fill={gold} d={`M${rx * (x - 0.13)} ${-ry * 0.95}
         Q${rx * x} ${-ry * 1.25} ${rx * (x + 0.13)} ${-ry * 0.95} Z`} stroke={goldShade} strokeWidth={1.5} />)}
@@ -156,7 +159,7 @@ export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t
     // Shiva's matted locks piled high, a crescent moon tucked in, and the river Ganga springing from the top.
     const locks = p.night, moon = p.bone, river = cloth(p, "blue");
     return <g>
-      <path fill={locks} d={`M${-rx * 0.8} ${-ry * 0.45} C${-rx * 0.95} ${-ry * 1.3} ${-rx * 0.45} ${-ry * 2.05} ${-rx * 0.05} ${-ry * 2.0}
+      <path fill={locks} {...outline(locks)} d={`M${-rx * 0.8} ${-ry * 0.45} C${-rx * 0.95} ${-ry * 1.3} ${-rx * 0.45} ${-ry * 2.05} ${-rx * 0.05} ${-ry * 2.0}
         C${rx * 0.4} ${-ry * 1.95} ${rx * 0.55} ${-ry * 1.2} ${rx * 0.5} ${-ry * 0.6} Z`} />
       {[-0.5, -0.15, 0.2].map((x) => <path key={x} d={`M${rx * x} ${-ry * 0.7} Q${rx * (x + 0.12)} ${-ry * 1.3} ${rx * x} ${-ry * 1.85}`}
         stroke={mix(locks, "#ffffff", 0.15)} strokeWidth={2} fill="none" />)}
@@ -187,7 +190,7 @@ export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t
       C${x - rx * 0.4} ${y - ry * 0.75} ${x - rx * 0.45} ${y - ry * 0.5} ${x - rx * 0.25} ${y - ry * 0.1} Z`} />;
     return <g>
       {wing(-rx * 0.65, -ry * 0.55, 1)}
-      <path fill={steel} d={`M${rx * 0.78} ${-ry * 0.3} C${rx * 0.85} ${-ry * 1.3} ${-rx * 1.2} ${-ry * 1.35} ${-rx * 1.05} ${-ry * 0.2}
+      <path fill={steel} {...outline(steel)} d={`M${rx * 0.78} ${-ry * 0.3} C${rx * 0.85} ${-ry * 1.3} ${-rx * 1.2} ${-ry * 1.35} ${-rx * 1.05} ${-ry * 0.2}
         L${-rx * 0.9} ${ry * 0.05} L${rx * 0.78} ${-ry * 0.3} Z`} />
       <path fill={steelShade} opacity={0.6} d={`M${-rx * 1.05} ${-ry * 0.2} C${-rx * 1.15} ${-ry * 0.9} ${-rx * 0.6} ${-ry * 1.2} ${-rx * 0.2} ${-ry * 1.18}
         C${-rx * 0.5} ${-ry * 0.9} ${-rx * 0.6} ${-ry * 0.4} ${-rx * 0.9} ${ry * 0.05} Z`} />

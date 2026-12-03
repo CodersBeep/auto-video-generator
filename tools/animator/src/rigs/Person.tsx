@@ -12,10 +12,8 @@ import {Creatures} from "./Creatures";
 import {Monster} from "./Monsters";
 import {ExtraArms, Serpent, Tail, monkeyFur, mythHeadwear} from "./Myth";
 
-/**
- * Characters in the flat Icarus style: no outlines, shading by darker shapes, one palette.
- * The skeleton (body.ts) gives joint positions; this file dresses them.
- */
+import {light, outline, shade} from "./finish";
+import {Braid, Mantle, wardrobe} from "./DressDetails";
 
 type Garment = {
   sleeve: "none" | "short" | "long";
@@ -42,7 +40,7 @@ const GARMENTS: Record<string, Garment> = {
 
 type Face = Omit<ProfileExpression, "blink">;
 
-const neutral: Face = {eye: 1, arc: 0, ring: 0, brow: 0, raise: 0, browOpacity: 0, curve: 0, open: 0, mouthOpacity: 0};
+const neutral: Face = {eye: 1, arc: 0, ring: 0, brow: 0, raise: 0, browOpacity: 0.48, curve: 0, open: 0, mouthOpacity: 0};
 const FACES = {
   neutral,
   happy: {...neutral, arc: 1, curve: 0.85, mouthOpacity: 0.85},
@@ -72,6 +70,13 @@ const line = (a: Point, b: Point, c: Point) => `M${a.x} ${a.y} L${b.x} ${b.y} L$
 const seg = (a: Point, b: Point) => `M${a.x} ${a.y} L${b.x} ${b.y}`;
 const lerpP = (a: Point, b: Point, p: number): Point => ({x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p});
 
+function armBand(a: Point, b: Point, position: number, width: number) {
+  const {x, y} = lerpP(a, b, position);
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  const dx = Math.sin(angle) * width / 2, dy = -Math.cos(angle) * width / 2;
+  return `M${x - dx} ${y - dy} Q${x + Math.cos(angle) * 2} ${y + Math.sin(angle) * 2} ${x + dx} ${y + dy}`;
+}
+
 /**
  * A tapered translucent streak along a path, thin at its start and full width at the end: the blur a fast swing leaves.
  * Drawn as one polygon from the path's normals.
@@ -91,7 +96,11 @@ function Streak({points, width, colour, opacity}: {points: Point[]; width: numbe
 }
 
 function Limb({path, colour, width, arm}: {path: string; colour: string; width: number; arm?: "front" | "back"}) {
-  return <path data-arm={arm} d={path} stroke={colour} strokeWidth={width} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
+  return <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+    <path d={path} stroke={shade(colour)} strokeWidth={width + 2} />
+    <path data-arm={arm} d={path} stroke={colour} strokeWidth={width} />
+    <path d={path} stroke={light(colour)} strokeWidth={width * 0.24} transform="translate(1 -1)" />
+  </g>;
 }
 
 /** Point a share of the way down a leg (hip → knee → ankle). */
@@ -142,6 +151,7 @@ export function Person({look: given, state, p: palette, t}: {look: LookSpec; sta
   const costume = state.costume ?? given.costume ?? [];
   const outfit = costume.includes("dress") ? "dress" : costume.includes("robe") ? "robe"
     : costume.includes("armour") ? "armour" : given.outfit;
+  const style = wardrobe(given);
   const {look, p} = materialised({...given, attachments, outfit,
     colour: costume.includes("dress") ? "white" : given.colour,
     headwear: costume.includes("veil") ? "none" : given.headwear}, palette);
@@ -192,23 +202,29 @@ export function Person({look: given, state, p: palette, t}: {look: LookSpec; sta
       {state.blur > 0.05 && <SpeedLines state={state} p={p} height={height} fly={false} />}
       {!hovering && <ellipse cx={0} cy={2} rx={46 + 60 * lie} ry={8} fill={p.shadow} opacity={0.25} />}
       <g transform={`translate(${-40 * lie} ${-state.body.hips * lie}) rotate(${-90 * lie})`}>
-        <Standing look={look} state={state} p={p} t={t} />
+        <Standing style={style} look={look} state={state} p={p} t={t} />
       </g>
     </g>
   );
 }
 
-function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Palette; t: number}) {
+function Standing({style, look, state, p, t}: {style: ReturnType<typeof wardrobe>; look: LookSpec; state: ActorState; p: Palette; t: number}) {
   const body = state.body;
   const j: Joints = joints(body, state.pose);
-  const garment = GARMENTS[look.outfit];
+  const baseGarment = GARMENTS[look.outfit];
+  const garment = style === "greek" && look.outfit === "robe" && !state.costume?.includes("robe")
+    ? {...baseGarment, sleeve: "short" as const} : baseGarment;
   const skin = look.head === "monkey" ? monkeyFur(p) : look.head !== "human" && look.head !== "elephant" ? furOf(look.head, p) : p.skin[look.skin];
   const skinShade = mix(skin, p.shadow, 0.28);
   const top = cloth(p, look.colour);
   const topShade = mix(top, p.shadow, 0.3);
   const accent = cloth(p, look.accent);
+  const metal = look.material === "flesh" ? cloth(p, "gold") : accent;
+  const regalia = style === "indian" || look.aura || look.headwear === "crown";
+  const bridal = state.costume?.includes("dress");
+  const dhoti = style === "indian" && !bridal && look.outfit === "tunic";
   const trousers = cloth(p, garment.trousers ?? look.colour);
-  const legColour = garment.legs === "trousers" ? trousers : skin;
+  const legColour = dhoti ? top : garment.legs === "trousers" ? trousers : skin;
   const legShade = mix(legColour, p.shadow, 0.3);
   const shoe = look.outfit === "spacesuit" ? mix(top, p.ink, 0.2) : p.ink;
   const hairColour = cloth(p, look.rig === "elder" && look.hair_colour === "night" ? "grey" : look.hair_colour);
@@ -231,11 +247,20 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
       <g>
         <Limb arm={front ? "front" : "back"} path={line(s, e, h)}
           colour={garment.sleeve === "long" ? sleeveColour : bare} width={w} />
-        {garment.sleeve === "short" && <line x1={s.x} y1={s.y} x2={sleeveEnd.x} y2={sleeveEnd.y}
-          stroke={sleeveColour} strokeWidth={w + 3} strokeLinecap="round" />}
-        {look.outfit === "armour" && <line x1={cuffStart.x} y1={cuffStart.y} x2={cuffEnd.x} y2={cuffEnd.y}
-          stroke={mix(accent, p.shadow, front ? 0 : 0.3)} strokeWidth={w + 2} strokeLinecap="round" />}
-        <circle cx={h.x} cy={h.y} r={w * 0.62} fill={bare} />
+        {garment.sleeve === "short" && <Limb path={seg(s, sleeveEnd)} colour={sleeveColour} width={w + 3} />}
+        {garment.sleeve !== "none" && <path d={garment.sleeve === "short"
+          ? armBand(s, e, 0.62, w + 2) : armBand(e, h, 0.88, w - 1)}
+          fill="none" stroke={front ? accent : shade(accent)} strokeWidth={2.8} strokeLinecap="round" />}
+        {look.outfit === "armour" && <Limb path={seg(cuffStart, cuffEnd)}
+          colour={front ? accent : shade(accent)} width={w + 2} />}
+        {front && regalia && garment.sleeve !== "long" && <path data-detail="armlet"
+          d={armBand(s, e, 0.81, w + 1)} fill="none" stroke={metal} strokeWidth={3.7} strokeLinecap="round" />}
+        {front && look.rig === "large" && garment.sleeve !== "long" && look.outfit !== "armour" &&
+          <path data-detail="skin-bands" d={`${armBand(e, h, 0.24, w * 0.7)} ${armBand(e, h, 0.34, w * 0.55)}`}
+            stroke={shade(bare)} strokeWidth={1.7} strokeLinecap="round" fill="none" />}
+        <circle cx={h.x} cy={h.y} r={w * 0.62} fill={bare} {...outline(bare)} />
+        <path d={`M${h.x - w * 0.25} ${h.y - w * 0.25} q${w * 0.3} ${-w * 0.24} ${w * 0.56} 0`}
+          fill="none" stroke={light(bare)} strokeWidth={w * 0.14} strokeLinecap="round" />
       </g>
     );
   };
@@ -245,10 +270,11 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
     return (
       <g>
         <Limb path={line(j.hip, knee, ankle)} colour={colour} width={body.limb} />
+        {dhoti && <Limb path={seg(j.hip, knee)} colour={colour} width={body.limb * 1.5} />}
         {look.outfit === "armour" && <Limb path={seg(lerpP(knee, ankle, 0.15), lerpP(knee, ankle, 0.85))}
           colour={mix(accent, p.shadow, front ? 0 : 0.3)} width={body.limb + 2} />}
         <ellipse cx={ankle.x + 7} cy={ankle.y + 2} rx={body.limb * 0.95} ry={body.limb * 0.45}
-          fill={front ? shoe : mix(shoe, p.shadow, 0.3)} />
+          fill={front ? shoe : shade(shoe)} {...outline(shoe)} />
       </g>
     );
   };
@@ -265,8 +291,8 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
     const colour = look.outfit === "armour" ? accent : top;
     const hemFront = {x: front.x + flare + trail, y: front.y}, hemBack = {x: back.x - flare + trail, y: back.y};
     skirt = (
-      <g>
-        <path fill={colour} d={`M${waistB.x} ${waistB.y} L${waistF.x} ${waistF.y}
+      <g data-detail={dhoti ? "dhoti" : "hem"}>
+        <path fill={colour} {...outline(colour)} d={`M${waistB.x} ${waistB.y} L${waistF.x} ${waistF.y}
           Q${front.x + flare * 0.7} ${(waistF.y + front.y) / 2} ${hemFront.x} ${hemFront.y}
           L${hemBack.x} ${hemBack.y} Q${back.x - flare * 0.6} ${(waistB.y + back.y) / 2} ${waistB.x} ${waistB.y} Z`} />
         {look.outfit === "armour"
@@ -274,9 +300,14 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
               const a = lerpP(waistB, waistF, f), b = lerpP(hemBack, hemFront, f);
               return <path key={f} d={seg(a, b)} stroke={mix(accent, p.shadow, 0.35)} strokeWidth={2.5} />;
             })
-          : <path fill={topShade} opacity={0.5} d={`M${(waistB.x + waistF.x) / 2} ${waistB.y} L${waistF.x} ${waistF.y}
-              Q${front.x + flare * 0.7} ${(waistF.y + front.y) / 2} ${hemFront.x} ${hemFront.y}
-              L${(front.x + back.x) / 2 + 4} ${(front.y + back.y) / 2} Z`} />}
+          : <>
+            <path fill={shade(colour)} d={`M${waistB.x} ${waistB.y}
+              Q${back.x - flare * 0.6} ${(waistB.y + back.y) / 2} ${hemBack.x} ${hemBack.y}
+              L${lerpP(hemBack, hemFront, 0.36).x} ${lerpP(hemBack, hemFront, 0.36).y} Z`} />
+            <path d={seg(lerpP(waistB, waistF, 0.60), lerpP(hemBack, hemFront, 0.69))}
+              stroke={light(colour)} strokeWidth={3.5} />
+          </>}
+        <path d={seg(hemBack, hemFront)} stroke={shade(accent)} strokeWidth={3} strokeLinecap="round" />
       </g>
     );
   }
@@ -286,15 +317,37 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
   const torsoColour = look.outfit === "armour" ? cloth(p, look.colour === "clay" ? "bronze" : look.colour) : top;
   const torso = (
     <g transform={`translate(${j.hip.x} ${j.hip.y + breathe * 0.3}) rotate(${j.lean})`}>
-      <path fill={torsoColour} d={`M${-H} 0 L${H + B * 0.3} 0 C${H + B} ${-T * 0.3} ${C + B * 0.5} ${-T * 0.62} ${C * 0.85} ${-T}
+      <path data-detail={style === "greek" && look.outfit === "robe" ? "chiton" : undefined} fill={torsoColour} {...outline(torsoColour)} d={`M${-H} 0 L${H + B * 0.3} 0 C${H + B} ${-T * 0.3} ${C + B * 0.5} ${-T * 0.62} ${C * 0.85} ${-T}
         L${-C * 0.9} ${-T} C${-C * 1.02} ${-T * 0.6} ${-H} ${-T * 0.3} ${-H} 0 Z`} />
       <path fill={mix(torsoColour, p.shadow, 0.3)} opacity={0.45} d={`M${-H} 0 L${-H * 0.2} 0 L${-C * 0.3} ${-T}
         L${-C * 0.9} ${-T} C${-C * 1.02} ${-T * 0.6} ${-H} ${-T * 0.3} ${-H} 0 Z`} />
-      {garment.belt && <path d={`M${-H - 1} -6 L${H + B * 0.35 + 1} -6`} stroke={look.outfit === "spacesuit" ? p.ink : accent}
-        strokeWidth={6} />}
-      {look.outfit === "sari" && <path fill={accent} opacity={0.9} d={`M${-C * 0.9} ${-T} L${-C * 0.2} ${-T}
-        L${H + B * 0.3} ${-T * 0.25} L${H * 0.6} -4 Z`} />}
-      {look.outfit === "robe" && <path d={`M${-C * 0.6} ${-T} L${H + B * 0.3} ${-T * 0.15}`} stroke={accent} strokeWidth={9} />}
+      <path fill={light(torsoColour)} d={`M${C * 0.33} ${-T + 2} H${C * 0.75}
+        Q${C * 0.93} ${-T * 0.78} ${C + B * 0.36} ${-T * 0.48}
+        Q${C * 0.56} ${-T * 0.69} ${C * 0.33} ${-T + 2}Z`} />
+      {(!bridal && (look.outfit === "sari" || style === "indian" || look.outfit === "robe")) && <g
+        data-detail={look.outfit === "sari" ? "saree-drape" : style === "indian" ? "angavastram" : "himation"}>
+        <path d={`M${-C * 0.91} ${-T} Q${-C * 0.48} ${-T - 6} ${-C * 0.14} ${-T}
+          Q${C * 0.12} ${-T * 0.48} ${H + B * 0.29} ${-T * 0.28}
+          L${H * 0.8} ${-T * 0.11} Q${-C * 0.46} ${-T * 0.46} ${-C * 0.91} ${-T}Z`}
+          fill={accent} {...outline(accent)} />
+        <path d={`M${-C * 0.64} ${-T + 4} Q${-C * 0.32} ${-T * 0.6} ${H * 0.8} ${-T * 0.24}`}
+          stroke={light(accent)} strokeWidth={2.5} fill="none" />
+        {style === "greek" && <path d={`M${C * 0.42} ${-T * 0.55} Q${C * 0.22} ${-T * 0.37} ${H * 0.3} ${-T * 0.25}`}
+          stroke={shade(torsoColour)} strokeWidth={2.5} fill="none" />}
+        <circle cx={-C * 0.42} cy={-T + 7} r={4.3} fill={metal} {...outline(metal)} />
+      </g>}
+      {garment.belt && <g data-detail="buckle">
+        <path d={`M${-H - 1} -6 L${H + B * 0.35 + 1} -6`} stroke={shade(accent)} strokeWidth={8} />
+        <path d={`M${-H - 1} -6 L${H + B * 0.35 + 1} -6`} stroke={look.outfit === "spacesuit" ? p.ink : accent}
+          strokeWidth={5} />
+        <rect x={H * 0.42} y={-10.5} width={9} height={9} rx={1.8} fill={metal} {...outline(metal)} />
+        <path d={`M${H * 0.42 + 2} -6 h5`} stroke={shade(metal)} strokeWidth={2} />
+      </g>}
+      {regalia && !state.costume?.includes("necklace") && <g data-detail="necklace">
+        <path d={`M${-C * 0.26} ${-T + 2} Q${C * 0.3} ${-T + 25} ${C * 0.76} ${-T + 2}`}
+          fill="none" stroke={metal} strokeWidth={3.8} />
+        <circle cx={C * 0.29} cy={-T + 15} r={4.3} fill={light(metal)} {...outline(metal)} />
+      </g>}
       {(look.outfit === "suit" || look.outfit === "jacket" || look.outfit === "coat") && (
         <g>
           <path fill={p.bone} d={`M${C * 0.3} ${-T} L${C * 0.85} ${-T} L${C * 0.7} ${-T * 0.7} Z`} />
@@ -304,7 +357,7 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
       )}
       {look.outfit === "uniform" && [0.3, 0.5, 0.7].map((f) => <circle key={f} cx={C * 0.72} cy={-T * f} r={2.6} fill={accent} />)}
       {look.outfit === "spacesuit" && <rect x={-C * 0.2} y={-T * 0.7} width={C * 0.8} height={T * 0.3} rx={4} fill={accent} />}
-      {state.costume?.includes("necklace") && <g transform={`translate(${C * 0.2} ${-T}) scale(${C / 22})`}>
+      {state.costume?.includes("necklace") && <g data-costume="necklace" transform={`translate(${C * 0.2} ${-T}) scale(${C / 22})`}>
         <path d="M-17 4 Q1 36 17 4" fill="none" stroke="#dda63d" strokeWidth={4} />
         <path d="M0 18 6 24 0 33 -6 24 Z" fill="#ffce64" stroke="#b87823" strokeWidth={2} />
       </g>}
@@ -315,6 +368,10 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
 
   return (
     <g>
+      {style === "norse" && !bridal && !state.costume?.includes("cloak") &&
+        <g transform={`translate(${j.shoulder.x} ${j.shoulder.y}) rotate(${j.lean})`}>
+          <Mantle kind="norse-cloak" colour={topShade} trim={accent} length={T * 1.38} trail={trail} />
+        </g>}
       {state.costume?.includes("cloak") && <g transform={`translate(${j.shoulder.x} ${j.shoulder.y}) rotate(${j.lean})`}>
         <path d="M7 -6 Q-24 -14 -35 9 L-55 123 -43 111 -40 131 -30 115 -24 129 -17 110 -7 118 7 12 Z" fill={p.deep} />
         <path d="M-12 3 -40 111 M-4 9 -30 116 M3 13 -17 110" stroke={p.stone} opacity={0.7} strokeWidth={3} />
@@ -335,7 +392,7 @@ function Standing({look, state, p, t}: {look: LookSpec; state: ActorState; p: Pa
       {skirt}
       {torso}
       <Limb path={seg({x: j.shoulder.x + 2, y: j.shoulder.y + 6}, j.neck)} colour={skin} width={body.headRx * 0.55} />
-      <Head look={look} state={state} p={p} t={t} at={j.head} tilt={j.headTilt} skin={skin} hair={hairColour} />
+      <Head style={style} look={look} state={state} p={p} t={t} at={j.head} tilt={j.headTilt} skin={skin} hair={hairColour} />
       {look.attachments.includes("serpent") && <Serpent shoulder={j.shoulder} p={p} t={t} />}
       {arm(true)}
       {state.smear > 0 && state.smearFrom && <Smear state={state} p={p} />}
@@ -356,7 +413,7 @@ function Smear({state, p}: {state: ActorState; p: Palette}) {
   );
 }
 
-function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state: ActorState; p: Palette; t: number;
+function Head({style, look, state, p, t, at, tilt, skin, hair}: {style: ReturnType<typeof wardrobe>; look: LookSpec; state: ActorState; p: Palette; t: number;
   at: Point; tilt: number; skin: string; hair: string}) {
   const rx = state.body.headRx, ry = state.body.headRy;
   const ink = p.night;
@@ -373,40 +430,61 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
   const mouth = {x: rx * 0.72, y: ry * (look.beard ? 0.34 : 0.48)};
   const sway = Math.sin(t * 2.3) * 3 + Math.max(-9, Math.min(9, (-state.vx * state.facing / state.scale) * 0.045)) * 2.4;
 
-  const cap = `M${rx * 0.62} ${-ry * 0.52} C${rx * 0.42} ${-ry * 1.28} ${-rx * 1.2} ${-ry * 1.08} ${-rx * 1.04} ${ry * 0.28}
-    L${-rx * 0.62} ${ry * 0.46} C${-rx * 0.52} ${-ry * 0.08} ${-rx * 0.08} ${-ry * 0.44} ${rx * 0.62} ${-ry * 0.52} Z`;
+  const gold = look.material === "flesh" ? cloth(p, "gold") : accent;
+  const hairLight = light(hair);
+  const curls = look.hair === "curly" || (look.hair === "short" && style === "greek");
+  const braid = (style === "indian" || style === "norse") && look.hair === "long";
+  const braidedBeard = look.beard && (style === "norse" || (look.rig === "large" && style === "plain"));
+  const cap = `M${rx * 0.73} ${-ry * 0.55} C${rx * 0.58} ${-ry * 1.36} ${-rx * 1.27} ${-ry * 1.26} ${-rx * 1.07} ${ry * 0.25}
+    Q${-rx * 0.86} ${ry * 0.63} ${-rx * 0.55} ${ry * 0.43}
+    C${-rx * 0.48} ${-ry * 0.08} ${-rx * 0.02} ${-ry * 0.56} ${rx * 0.73} ${-ry * 0.55} Z`;
   const back: Record<string, React.ReactElement> = {
-    long: <path fill={hair} d={`M${-rx * 0.5} ${-ry * 0.7} C${-rx * 1.5} ${-ry * 0.2} ${-rx * 1.3 + sway * 0.3} ${ry * 1.4}
+    long: <path fill={hair} {...outline(hair)} d={`M${-rx * 0.5} ${-ry * 0.7} C${-rx * 1.5} ${-ry * 0.2} ${-rx * 1.3 + sway * 0.3} ${ry * 1.4}
       ${-rx * 1.15 + sway * 0.4} ${ry * 2.05} L${-rx * 0.15} ${ry * 1.8} C${-rx * 0.3} ${ry * 1.0} ${-rx * 0.2} ${ry * 0.5}
       ${-rx * 0.1} ${ry * 0.2} Z`} />,
-    ponytail: <path fill={hair} d={`M${-rx * 0.85} ${-ry * 0.35} C${-rx * 1.7} ${-ry * 0.2} ${-rx * 1.9 + sway} ${ry * 0.9}
+    ponytail: <path fill={hair} {...outline(hair)} d={`M${-rx * 0.85} ${-ry * 0.35} C${-rx * 1.7} ${-ry * 0.2} ${-rx * 1.9 + sway} ${ry * 0.9}
       ${-rx * 1.5 + sway} ${ry * 1.35} C${-rx * 1.45} ${ry * 0.7} ${-rx * 1.2} ${ry * 0.1} ${-rx * 0.85} ${ry * 0.05} Z`} />,
   };
-  const front: Record<string, React.ReactElement | null> = {
-    short: <path fill={hair} d={cap} />,
-    long: <path fill={hair} d={cap} />,
-    ponytail: <path fill={hair} d={cap} />,
-    bun: <g><path fill={hair} d={cap} /><circle cx={-rx * 0.8} cy={-ry * 0.78} r={rx * 0.4} fill={hair} /></g>,
-    curly: <g><path fill={hair} d={cap} />{[[0.4, -0.95], [-0.1, -1.05], [-0.6, -0.9], [-0.95, -0.5], [-1.05, 0], [-0.85, 0.35]]
-      .map(([cx, cy], i) => <circle key={i} cx={rx * cx} cy={ry * cy} r={rx * 0.36} fill={hair} />)}</g>,
-    bald: look.rig === "elder"
-      ? <path fill={hair} d={`M${-rx * 0.95} ${-ry * 0.25} C${-rx * 1.1} ${ry * 0.1} ${-rx * 0.8} ${ry * 0.45} ${-rx * 0.55} ${ry * 0.4}
-          L${-rx * 0.7} ${-ry * 0.1} Z`} />
-      : null,
-  };
+  const front = look.hair === "bald" ? look.rig === "elder" &&
+    <path fill={hair} {...outline(hair)} d={`M${-rx * 0.95} ${-ry * 0.25} Q${-rx * 1.07} ${ry * 0.4} ${-rx * 0.55} ${ry * 0.4} L${-rx * 0.7} ${-ry * 0.1}Z`} />
+    : <g>
+      {look.hair === "bun" && look.headwear !== "jata" && <g data-detail="topknot"
+        transform={`translate(${-rx * 0.62} ${-ry * (style === "indian" ? 1.11 : 0.78)})`}>
+        <circle r={rx * 0.43} fill={hair} {...outline(hair)} />
+        <path d={`M${-rx * 0.25} 0 Q0 ${-rx * 0.56} ${rx * 0.27} ${-rx * 0.07}`}
+          fill="none" stroke={hairLight} strokeWidth={2} />
+      </g>}
+      <path fill={hair} {...outline(hair)} d={cap} />
+      {curls ? <g data-detail="curls">
+        {[[0.37, -0.8], [-0.05, -0.98], [-0.5, -0.88], [-0.85, -0.6], [-0.94, -0.2]].map(([x, y], i) =>
+          <g key={i} transform={`translate(${x * rx} ${y * ry}) scale(${rx / 25})`}>
+            <circle r={6.8} fill={hair} {...outline(hair)} />
+            <path d="M-4 0 C-4 -6 5 -6 4 -1 Q3 2 0 0" stroke={hairLight} strokeWidth={1.6} fill="none" />
+          </g>)}
+      </g> : <path fill={hairLight} d={`M${-rx * 0.99} ${-ry * 0.16} Q${-rx * 1.03} ${-ry * 1.07} ${rx * 0.39} ${-ry * 0.8}
+        Q${-rx * 0.65} ${-ry * 0.8} ${-rx * 0.99} ${-ry * 0.16}Z`} />}
+    </g>;
+  const faceShape = `M${rx * 0.85} ${-ry * 0.5} C${rx * 0.99} ${-ry * 0.33} ${rx * 0.92} ${-ry * 0.16} ${rx} ${-ry * 0.05}
+    L${rx * 1.22} ${ry * 0.17} Q${rx * 1.28} ${ry * 0.22} ${rx * 0.95} ${ry * 0.31}
+    Q${rx * 1.02} ${ry * 0.68} ${rx * 0.52} ${ry * 0.89}
+    C${-rx * 0.35} ${ry * 1.34} ${-rx * 1.08} ${ry * 0.62} ${-rx} ${-ry * 0.18}
+    C${-rx * 0.9} ${-ry * 1.22} ${rx * 0.52} ${-ry * 1.23} ${rx * 0.85} ${-ry * 0.5} Z`;
   const headwear: Record<string, React.ReactElement | null> = {
     none: null,
-    crown: <path fill={cloth(p, "gold")} d={`M${-rx * 0.75} ${-ry * 0.62} L${rx * 0.6} ${-ry * 0.68} L${rx * 0.62} ${-ry * 1.25}
-      L${rx * 0.3} ${-ry * 0.95} L0 ${-ry * 1.38} L${-rx * 0.32} ${-ry * 0.98} L${-rx * 0.7} ${-ry * 1.3} Z`} />,
+    crown: <g data-detail="crown"><path fill={gold} {...outline(gold)} d={`M${-rx * 0.75} ${-ry * 0.62} L${rx * 0.6} ${-ry * 0.68} L${rx * 0.62} ${-ry * 1.25}
+      L${rx * 0.3} ${-ry * 0.95} L0 ${-ry * 1.38} L${-rx * 0.32} ${-ry * 0.98} L${-rx * 0.7} ${-ry * 1.3} Z`} />
+      <path d={`M${-rx * 0.7} ${-ry * 0.75} L${rx * 0.58} ${-ry * 0.81}`} stroke={light(gold)} strokeWidth={3} />
+      <path d={`M0 ${-ry * 1.08} l${rx * 0.15} ${ry * 0.14} -${rx * 0.15} ${ry * 0.13} -${rx * 0.15} ${-ry * 0.13}Z`}
+        fill={accent} {...outline(accent)} /></g>,
     helmet: <g>
       <path fill={accent} d={`M${rx * 0.82} ${-ry * 0.2} C${rx * 0.9} ${-ry * 1.35} ${-rx * 1.3} ${-ry * 1.35} ${-rx * 1.1} ${ry * 0.4}
         L${-rx * 0.55} ${ry * 0.4} L${-rx * 0.5} ${-ry * 0.15} L${rx * 0.4} ${-ry * 0.25} L${rx * 0.5} ${ry * 0.25} L${rx * 0.82} ${ry * 0.2} Z`} />
       <path fill={cloth(p, "red")} d={`M${rx * 0.3} ${-ry * 1.0} C0 ${-ry * 1.75} ${-rx * 1.3} ${-ry * 1.6} ${-rx * 1.4} ${-ry * 0.6}
         C${-rx * 1.0} ${-ry * 1.1} ${-rx * 0.3} ${-ry * 1.25} ${rx * 0.3} ${-ry * 1.0} Z`} />
     </g>,
-    laurel: <g>{Array.from({length: 7}, (_, i) => {
+    laurel: <g data-detail="laurel"><path d={`M${-rx * 0.97} ${-ry * 0.64} Q0 ${-ry * 0.93} ${rx * 0.61} ${-ry * 0.65}`} stroke={gold} strokeWidth={2} fill="none" />{Array.from({length: 7}, (_, i) => {
       const x = rx * (0.55 - i * 0.24), y = -ry * (0.62 + 0.1 * Math.sin((i / 6) * Math.PI));
-      return <ellipse key={i} cx={x} cy={y} rx={6} ry={3} transform={`rotate(${-30 + i * 10} ${x} ${y})`} fill={cloth(p, "green")} />;
+      return <ellipse key={i} cx={x} cy={y} rx={6} ry={3} transform={`rotate(${-30 + i * 10} ${x} ${y})`} fill={i % 2 ? light(cloth(p, "green")) : cloth(p, "green")} {...outline(cloth(p, "green"), 1.4)} />;
     })}</g>,
     hat: <g>
       <ellipse cx={-rx * 0.1} cy={-ry * 0.62} rx={rx * 1.55} ry={ry * 0.16} fill={accent} />
@@ -449,16 +527,32 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
 
   return (
     <g transform={`translate(${at.x} ${at.y}) rotate(${tilt})`}>
-      {!covered && back[look.hair]}
+      {!covered && (braid
+        ? <Braid hair={hair} tie={gold} links={10} transform={`translate(${-rx * 0.84} ${ry * 0.07}) rotate(${14 + sway * 0.5}) scale(${rx / 25})`} />
+        : back[look.hair])}
       {look.headwear === "hood" && headwear.hood}
-      <ellipse cx={0} cy={0} rx={rx} ry={ry} fill={skin} />
-      <path fill={skin} d={`M${rx * 0.95} ${-ry * 0.18} Q${rx * 1.02} 0 ${rx * 1.26} ${ry * 0.15}
-        Q${rx * 1.29} ${ry * 0.20} ${rx * 0.92} ${ry * 0.36} Z`} />
+      <path data-detail="profile" d={faceShape} fill={skin} {...outline(skin)} />
+      <path fill={look.attachments.includes("split-face") ? p.skin.dark : shade(skin)}
+        d={`M${-rx * 0.93} ${-ry * 0.35} Q${-rx * 0.86} ${ry * 0.98} ${rx * 0.55} ${ry * 0.84}
+          C${-rx * 0.42} ${ry * 1.29} ${-rx * 1.1} ${ry * 0.52} ${-rx * 0.93} ${-ry * 0.35} Z`} />
       {look.attachments.includes("split-face") && <path fill={p.skin.dark}
-        d={`M0 ${-ry} A${rx} ${ry} 0 0 0 0 ${ry} Z`} />}
-      <ellipse cx={-rx * 0.35} cy={ry * 0.12} rx={rx * 0.15} ry={ry * 0.17} fill={mix(skin, p.shadow, 0.18)} />
-      {look.beard && <path fill={hair} d={`M${rx * 0.96} ${ry * 0.3} C${rx * 0.9} ${ry * 1.35} ${-rx * 0.2} ${ry * 1.15} ${-rx * 0.3} ${ry * 0.3}
-        L${-rx * 0.05} ${ry * 0.25} C${rx * 0.2} ${ry * 0.6} ${rx * 0.6} ${ry * 0.6} ${rx * 0.96} ${ry * 0.3} Z`} />}
+        d={`M0 ${-ry * 0.94} C${-rx * 1.31} ${-ry * 1.04} ${-rx * 1.34} ${ry * 0.98} 0 ${ry * 0.99} Z`} />}
+      <path fill={light(skin)} d={`M${rx * 0.2} ${-ry * 0.48}
+        Q${rx * 0.8} ${-ry * 0.67} ${rx * 0.86} ${-ry * 0.31}
+        Q${rx * 0.89} ${-ry * 0.09} ${rx * 1.12} ${ry * 0.16}
+        Q${rx * 0.86} ${ry * 0.13} ${rx * 0.72} ${-ry * 0.31} Z`} />
+      {look.rig === "large" && <path data-detail="skin-bands" fill="none" stroke={shade(skin)}
+        strokeWidth={rx * 0.055} strokeLinecap="round" opacity={0.66}
+        d={`M${rx * 0.04} ${ry * 0.42} q${rx * 0.16} ${ry * 0.12} ${rx * 0.3} ${ry * 0.08}
+             M${rx * 0.01} ${ry * 0.55} q${rx * 0.17} ${ry * 0.13} ${rx * 0.32} ${ry * 0.09}`} />}
+      {braidedBeard && <Braid hair={hair} tie={gold} links={4}
+        transform={`translate(${rx * 0.29} ${ry * 0.9}) rotate(${9 + sway * 0.28}) scale(${rx / 25})`} />}
+      {look.beard && <g>
+        <path fill={hair} {...outline(hair)} d={`M${rx * 0.96} ${ry * 0.3} C${rx * 0.9} ${ry * 1.35} ${-rx * 0.2} ${ry * 1.15} ${-rx * 0.3} ${ry * 0.3}
+          L${-rx * 0.05} ${ry * 0.25} C${rx * 0.2} ${ry * 0.6} ${rx * 0.6} ${ry * 0.6} ${rx * 0.96} ${ry * 0.3} Z`} />
+        <path d={`M${-rx * 0.15} ${ry * 0.49} Q${rx * 0.1} ${ry * 1.14} ${rx * 0.68} ${ry * 0.69}`}
+          stroke={hairLight} strokeWidth={2} fill="none" />
+      </g>}
       {look.beard && profile.mouthOpacity > 0 && <ellipse cx={mouth.x} cy={mouth.y} rx={rx * 0.18}
         ry={rx * (0.08 + 0.10 * profile.open)} fill={skin} opacity={profile.mouthOpacity} />}
       <ProfileFace rx={rx} eye={eye} mouth={mouth} face={profile} ink={ink} />
@@ -470,9 +564,20 @@ function Head({look, state, p, t, at, tilt, skin, hair}: {look: LookSpec; state:
         <circle cx={eye.x + 1} cy={eye.y} r={rx * 0.3} />
         <path d={`M${eye.x - rx * 0.28} ${eye.y - 1} L${-rx * 0.15} ${eye.y - 3}`} />
       </g>}
-      {!covered && front[look.hair]}
+      {!covered && front}
+      {(!covered || look.headwear === "hood") && <g data-detail="ear">
+        <ellipse cx={-rx * 0.35} cy={ry * 0.12} rx={rx * 0.2} ry={ry * 0.22} fill={skin} {...outline(skin)} />
+        <path d={`M${-rx * 0.44} ${ry * 0.1} q${rx * 0.13} ${-ry * 0.18} ${rx * 0.15} ${ry * 0.05}`}
+          fill="none" stroke={shade(skin)} strokeWidth={rx * 0.062} strokeLinecap="round" />
+        {(style === "indian" || look.aura || look.headwear === "crown") &&
+          <circle cx={-rx * 0.36} cy={ry * 0.36} r={rx * 0.12} fill="none" stroke={gold} strokeWidth={rx * 0.083} />}
+      </g>}
+      {style === "indian" && !look.attachments.includes("third-eye") &&
+        (look.aura || ["mukut", "peacock-crown", "jata"].includes(look.headwear)) &&
+        <path data-detail="tilak" d={`M${rx * 0.73} ${-ry * 0.45} q${rx * 0.18} ${ry * 0.11} 0 ${ry * 0.22}Z`}
+          fill={look.material === "flesh" ? cloth(p, "red") : accent} />}
       {(state.costume?.includes("veil") || state.veilToss !== undefined) &&
-        <g opacity={state.veilToss === undefined ? 1 : 1 - state.veilToss ** 3}
+        <g data-costume="veil" opacity={state.veilToss === undefined ? 1 : 1 - state.veilToss ** 3}
           transform={state.veilToss === undefined
             ? `translate(0 ${-(state.veilLift ?? 0) * ry * 1.4}) scale(1 ${1 - (state.veilLift ?? 0) * 0.48})`
             : `translate(${-rx * 7 * state.veilToss} ${-ry * 5 * Math.sin(state.veilToss * 2.2)}) rotate(${-120 * state.veilToss})`}>

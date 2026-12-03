@@ -1,4 +1,5 @@
 import React from "react";
+import {light as highlight, outline} from "./finish";
 import {monkeyFur, type FaceState} from "./Myth";
 import {cloth, mix, type Palette} from "../world/palette";
 
@@ -48,7 +49,7 @@ export function ProfileFace({rx, eye, mouth, face, ink}: {
           {face.ring > 0 && <ellipse cx={eye.x} cy={eye.y} rx={r * (1 + 0.24 * face.ring)}
             ry={eyeHeight * (1 + 0.23 * face.ring)} fill="#fff" />}
           <ellipse cx={eye.x} cy={eye.y} rx={r} ry={eyeHeight} fill={ink} />
-          <circle cx={eye.x - r * 0.27} cy={eye.y - eyeHeight * 0.28} r={r * 0.18 * face.blink} fill="#fff" />
+          <circle cx={eye.x - r * 0.27} cy={eye.y - eyeHeight * 0.28} r={r * 0.25 * face.blink} fill="#fff" />
         </g>
         <path d={`M${eye.x - r} ${eye.y} Q${eye.x} ${eye.y + r * (0.35 - 1.65 * face.arc)} ${eye.x + r} ${eye.y}`}
           opacity={1 - dot} stroke={ink} strokeWidth={rx * 0.047} strokeLinecap="round" fill="none" />
@@ -80,7 +81,7 @@ export function AnimalHead({kind, rx, ry, p, face}: {kind: string; rx: number; r
 
   const behind: Record<string, React.ReactNode> = {
     bear: <>{[-0.55, -0.05].map((x) => <g key={x}>
-      <circle cx={rx * x} cy={-ry * 0.82} r={rx * 0.3} fill={fur} />
+      <circle cx={rx * x} cy={-ry * 0.82} r={rx * 0.3} fill={fur} {...outline(fur)} />
       <circle cx={rx * x} cy={-ry * 0.82} r={rx * 0.15} fill={shade} />
     </g>)}</>,
     lion: <>
@@ -115,7 +116,7 @@ export function AnimalHead({kind, rx, ry, p, face}: {kind: string; rx: number; r
     boar: <>
       <path fill={shade} d={`M${rx * 0.3} ${-ry * 0.05} L${rx * 1.45} ${ry * 0.15} L${rx * 1.5} ${ry * 0.7} L${rx * 0.4} ${ry * 0.75} Z`} />
       <ellipse cx={rx * 1.5} cy={ry * 0.42} rx={rx * 0.12} ry={ry * 0.3} fill={mix(shade, "#e7a6a0", 0.5)} />
-      <path fill={p.bone} d={`M${rx * 1.0} ${ry * 0.7} C${rx * 1.05} ${ry * 0.2} ${rx * 1.3} ${-ry * 0.05} ${rx * 1.25} ${-ry * 0.2}
+      <path data-detail="tusk" fill={p.bone} {...outline(p.bone)} d={`M${rx * 1.0} ${ry * 0.7} C${rx * 1.05} ${ry * 0.2} ${rx * 1.3} ${-ry * 0.05} ${rx * 1.25} ${-ry * 0.2}
         C${rx * 1.15} ${ry * 0.1} ${rx * 0.95} ${ry * 0.3} ${rx * 0.85} ${ry * 0.7} Z`} />
     </>,
     horse: <>
@@ -129,7 +130,7 @@ export function AnimalHead({kind, rx, ry, p, face}: {kind: string; rx: number; r
   };
 
   const top: Record<string, React.ReactNode> = {
-    bull: <>{[1, -1].map((side) => <path key={side} fill={p.bone} stroke={mix(p.bone, p.shadow, 0.3)} strokeWidth={1.5}
+    bull: <>{[1, -1].map((side) => <path key={side} data-detail="horn" fill={side > 0 ? p.bone : mix(p.bone, p.shadow, 0.22)} {...outline(p.bone)}
       d={`M${rx * (side > 0 ? 0.25 : -0.45)} ${-ry * 0.7} C${rx * (side > 0 ? 0.6 : -1.1)} ${-ry * 1.0} ${rx * (side > 0 ? 0.9 : -1.4)}
         ${-ry * 1.4} ${rx * (side > 0 ? 0.7 : -1.2)} ${-ry * 1.7} C${rx * (side > 0 ? 0.6 : -0.8)} ${-ry * 1.3} ${rx * (side > 0 ? 0.3 : -0.5)}
         ${-ry * 1.0} ${rx * (side > 0 ? 0.0 : -0.2)} ${-ry * 0.85} Z`} />)}
@@ -143,7 +144,9 @@ export function AnimalHead({kind, rx, ry, p, face}: {kind: string; rx: number; r
   return (
     <g>
       {behind[kind]}
-      <ellipse cx={0} cy={0} rx={rx * (kind === "horse" ? 0.95 : 1.02)} ry={ry * 1.02} fill={fur} />
+      <ellipse cx={0} cy={0} rx={rx * (kind === "horse" ? 0.95 : 1.02)} ry={ry * 1.02} fill={fur} {...outline(fur)} />
+      <path d={`M${-rx * 0.65} ${-ry * 0.53} Q${-rx * 0.1} ${-ry * 1.01} ${rx * 0.64} ${-ry * 0.57}
+        Q${-rx * 0.03} ${-ry * 0.74} ${-rx * 0.65} ${-ry * 0.36}Z`} fill={highlight(fur)} />
       {kind === "bird" && <ellipse cx={rx * 0.35} cy={ry * 0.1} rx={rx * 0.5} ry={ry * 0.55} fill={light} opacity={0.5} />}
       {top[kind]}
       {snout[kind]}
@@ -170,7 +173,7 @@ export function ProfileElephantHead({rx, ry, skin, p, t, face}: {rx: number; ry:
         <path fill={inner} opacity={0.75} d={`M${-rx * 0.3} ${-ry * 0.55} C${-rx * 1.3} ${-ry * 0.95} ${-rx * 1.6} ${ry * 0.4}
           ${-rx * 1.0} ${ry * 1.05} C${-rx * 0.7} ${ry * 1.15} ${-rx * 0.35} ${ry * 0.7} ${-rx * 0.3} ${ry * 0.2} Z`} />
       </g>
-      <ellipse cx={-rx * 0.05} cy={-ry * 0.05} rx={R} ry={Ry} fill={hide} />
+      <ellipse cx={-rx * 0.05} cy={-ry * 0.05} rx={R} ry={Ry} fill={hide} {...outline(hide)} />
       <ellipse cx={rx * 0.35} cy={-ry * 0.72} rx={rx * 0.55} ry={ry * 0.32} fill={mix(hide, "#ffffff", 0.12)} />
       <path fill={hide} d={`M${rx * 0.55} ${ry * 0.05} C${rx * 1.25} ${ry * 0.35} ${rx * 1.05 + sway * 0.3} ${ry * 1.3}
         ${tipX} ${tipY} C${tipX + rx * 0.25} ${tipY + ry * 0.15} ${tipX + rx * 0.35} ${tipY - ry * 0.2} ${tipX + rx * 0.12} ${tipY - ry * 0.3}
@@ -198,9 +201,9 @@ export function ProfileMonkeyHead({rx, ry, p, face}: {rx: number; ry: number; p:
     <g>
       <circle cx={-rx * 0.55} cy={-ry * 0.05} r={rx * 0.38} fill={furShade} />
       <circle cx={-rx * 0.55} cy={-ry * 0.05} r={rx * 0.22} fill={mix(muzzle, "#e7a6a0", 0.4)} />
-      <ellipse cx={0} cy={0} rx={rx * 1.02} ry={ry * 1.02} fill={fur} />
+      <ellipse cx={0} cy={0} rx={rx * 1.02} ry={ry * 1.02} fill={fur} {...outline(fur)} />
       {/* Pale face mask around the eye, then the muzzle pushing forward and down. */}
-      <ellipse cx={rx * 0.42} cy={-ry * 0.12} rx={rx * 0.42} ry={ry * 0.36} fill={muzzle} />
+      <ellipse cx={rx * 0.42} cy={-ry * 0.12} rx={rx * 0.42} ry={ry * 0.36} fill={muzzle} {...outline(muzzle)} />
       <path fill={muzzle} d={`M${rx * 0.05} ${ry * 0.15} C${rx * 0.3} ${-ry * 0.05} ${rx * 1.25} ${ry * 0.05} ${rx * 1.32} ${ry * 0.45}
         C${rx * 1.35} ${ry * 0.95} ${rx * 0.5} ${ry * 1.05} ${rx * 0.1} ${ry * 0.75} Z`} />
       <path d={`M${rx * 0.1} ${ry * 0.2} C${rx * 0.5} ${ry * 0.45} ${rx * 0.4} ${ry * 0.85} ${rx * 0.1} ${ry * 0.75}`} fill={furShade} opacity={0.35} />

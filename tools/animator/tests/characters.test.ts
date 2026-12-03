@@ -154,3 +154,48 @@ test("Pandora's reach renders one arm path on each side while the joint angles e
   assert.notEqual(paths(1), paths(1.3));
   assert.notEqual(paths(1.3), paths(1.6));
 });
+
+function rigMarkup(spec: Parameters<typeof Look.parse>[0], actor: object = {}, t = 1) {
+  const look = Look.parse(spec);
+  const shot = scene({actors: [{id: "figure", at: "center", ...actor}]});
+  const state = evaluate(shot, 600, t, {cast: {figure: look}}).actors[0];
+  return renderToStaticMarkup(createElement(Person, {look, state, p: palette("aegean"), t}));
+}
+
+test("myth wardrobes use distinct profile and garment details", () => {
+  const examples = [
+    [{rig: "woman", outfit: "sari", headwear: "mukut", hair: "long"},
+      ["saree-drape", "mukut", "tilak", "braid", "necklace"]],
+    [{rig: "man", outfit: "tunic", headwear: "mukut", hair: "bun"},
+      ["dhoti", "angavastram", "topknot"]],
+    [{rig: "woman", outfit: "robe", headwear: "laurel", hair: "curly"},
+      ["chiton", "himation", "curls", "laurel"]],
+    [{rig: "large", outfit: "armour", headwear: "winged-helmet", hair: "long", beard: true},
+      ["norse-cloak", "braid", "buckle", "skin-bands"]],
+  ] as const;
+  for (const [look, details] of examples) {
+    const svg = rigMarkup(look);
+    for (const detail of ["profile", "ear", ...details]) assert.ok(svg.includes(`data-detail="${detail}"`), detail);
+    assert.match(svg, /data-face="brow"/);
+    assert.doesNotMatch(svg, /data-face="mouth"|NaN|<filter/);
+  }
+  assert.equal(rigMarkup(examples[3][0]).match(/data-detail="braid"/g)?.length, 2);
+});
+
+test("costume pieces sit over the richer rig in a kneeling pose", () => {
+  const svg = rigMarkup({rig: "large", outfit: "armour", headwear: "winged-helmet", hair: "long", beard: true,
+    costume: ["dress", "necklace", "veil"]}, {pose: "kneel"});
+  assert.match(svg, /data-costume="necklace"/);
+  assert.ok(svg.indexOf('data-costume="veil"') > svg.indexOf('data-detail="profile"'));
+  assert.doesNotMatch(svg, /data-detail="norse-cloak"|data-detail="necklace"|NaN/);
+});
+
+test("horned, tusked and animal rigs render soft contours", () => {
+  assert.match(rigMarkup({rig: "large", head: "bull"}), /data-detail="horn"/);
+  assert.match(rigMarkup({rig: "large", head: "boar"}), /data-detail="tusk"/);
+  for (const rig of ["goat", "horse", "ox", "deer", "wolf", "dog", "raven"]) {
+    const svg = rigMarkup({rig});
+    assert.match(svg, /paint-order="stroke fill"/, rig);
+    assert.doesNotMatch(svg, /NaN|<filter/, rig);
+  }
+});
