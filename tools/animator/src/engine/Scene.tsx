@@ -73,15 +73,15 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
   const cam = cameraAt(scene, state, t);
   const flash = flashAt(scene, t, fps);
 
-  // Draw back to front: by z, then props and standing actors before flyers, then lower on screen in front.
-  const haloProps = [...state.props.values()].filter(prop =>
-    (prop.spec.aura || auraIds.has(prop.spec.id)) && prop.opacity > 0);
-  const glowingChariots = new Set(haloProps.filter(prop => prop.spec.kind === "celestial-chariot").map(prop => prop.spec.id));
   const zOf = new Map(scene.actors.map((a) => [a.id, a.z]));
   const auraIds = new Set(scene.actors.filter((a) => a.aura).map((a) => a.id));
   for (const action of scene.timeline) {
     if ((action.do === "ascend" || action.do === "descend") && t >= action.t) auraIds.add(action.who);
   }
+  // Draw back to front: by z, then props and standing actors before flyers, then lower on screen in front.
+  const haloProps = [...state.props.values()].filter(prop =>
+    (prop.spec.aura || auraIds.has(prop.spec.id)) && prop.opacity > 0);
+  const glowingChariots = new Set(haloProps.filter(prop => prop.spec.kind === "celestial-chariot").map(prop => prop.spec.id));
   const holders = new Map(state.actors.filter((a) => a.holding).map((a) => [a.holding!, a]));
   const things = [
     ...[...state.props.values()].map((prop) => ({key: `prop-${prop.spec.id}`, z: prop.spec.z,
