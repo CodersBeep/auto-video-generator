@@ -415,5 +415,21 @@ class QuotedCanonTests(unittest.TestCase):
         self.assertNotIn("Gods reveal the trial", " ".join(line for _, line in closed))
 
 
+
+
+class StyleNoteTests(unittest.TestCase):
+    def test_a_hook_objection_after_repairs_keeps_the_draft(self):
+        import ai_episode
+        rejection = ai_episode.ReviewRejected(
+            "The hook 'Heaven had a door no dog could pass' states a dilemma but shows no clean drawable image.",
+            [1], "voice")
+        self.assertFalse(ai_episode.blocking_rejection(rejection))
+
+    def test_canon_and_repeats_still_block(self):
+        import ai_episode
+        self.assertTrue(ai_episode.blocking_rejection(ai_episode.ReviewRejected("Beat 8 repeats the event in beat 1", [8], "repetition")))
+        self.assertTrue(ai_episode.blocking_rejection(ai_episode.ReviewRejected("Text 'x y z' misstates the canonical event.")))
+
+
 if __name__ == "__main__":
     unittest.main()

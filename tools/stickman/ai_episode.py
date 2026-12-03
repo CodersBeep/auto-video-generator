@@ -781,11 +781,19 @@ def canon_rejection(rejection):
         re.search(r"canon|misstat|contradict|invent", str(rejection.reason), re.I))
 
 
+def blocking_rejection(rejection):
+    """Objections that must never reach the screen: a canon error, a repeated event or a retired character back.
+    Everything else (hook wording, compression, drawability, a missing resting point) is a style note once the
+    repairs are spent."""
+    return canon_rejection(rejection) or rejection.issue in ("repetition", "retired_character") or (
+        rejection.issue is None and bool(re.search(r"repeat|duplicat|same event|reappear|retired", str(rejection.reason), re.I)))
+
+
 def close_story_prefix(rejection, plan):
     draft = rejection.draft
     if not rejection.beats:
         rejection.beats = tuple(quoted_beats(rejection.reason, draft))
-    if not canon_rejection(rejection) or not rejection.beats:
+    if not blocking_rejection(rejection) or not rejection.beats:
         raise rejection
     cut = min(rejection.beats) - 1
     if cut < 2:
@@ -1116,13 +1124,18 @@ def generate_episode(topic, shot_count, pack=None, saved=None, checkpoint=None, 
                         return
                     if is_story and (hard_rejection or isinstance(error, ReviewRejected)):
                         rejection = hard_rejection or error
-                        if canon_rejection(rejection) and len(rejection.draft) == planned_count:
+                        if not getattr(rejection, "draft", None):
+                            raise rejection
+                        if blocking_rejection(rejection):
+                            # Cut before the offending beat once the whole draft exists; a cut mid-story would leave
+                            # a stub below the story floor, and an objection naming no locatable beat fails.
+                            if len(rejection.draft) != planned_count:
+                                raise rejection
                             beats[:] = close_story_prefix(rejection, plan)
                             plan.update(closed=True, abridged=True)
-                        elif rejection.voice or rejection.hard:
-                            raise rejection
                         else:
-                            print(f"Keeping chapter {index + 1}'s last draft after review: {reason[:200]}", flush=True)
+                            print(f"Keeping chapter {index + 1}'s last draft after review (style note): "
+                                  f"{reason[:200]}", flush=True)
                             beats[:] = rejection.draft
                         if checkpoint is not None:
                             checkpoint({"outline": outline, "beats": list(beats)})
