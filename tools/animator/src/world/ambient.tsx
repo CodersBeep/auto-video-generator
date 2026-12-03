@@ -10,7 +10,7 @@ import type {Palette} from "./palette";
  * Drawn on their own parallax layers (birds far behind, motes and snow in front), so any camera move shows depth.
  */
 
-type Kind = "embers" | "snow" | "motes" | "fireflies" | "birds" | "sand" | "wisps" | "leaves";
+type Kind = "embers" | "smoke" | "snow" | "motes" | "fireflies" | "birds" | "sand" | "wisps" | "leaves";
 
 /** What moves in each place. A place not listed here has no ambient life (plain paper, graphics). */
 export const AMBIENT: Record<string, Kind[]> = {
@@ -36,12 +36,15 @@ export const AMBIENT: Record<string, Kind[]> = {
   "hill-road": ["birds"], "desert-road": ["sand"], "snowfield-road": ["snow"], "rocky-coast": ["birds"],
   // Rooms (world/rooms) draw their own life by room, whichever place they belong to.
   throne: ["motes"], "feast-hall": ["motes"], treasury: ["motes"], kitchen: ["embers", "motes"],
-  bedchamber: ["motes"], shrine: ["embers", "motes"], garden: ["birds", "motes", "fireflies", "leaves"], gate: ["birds"],
+  "council-hall": ["motes"], forge: ["embers", "smoke"], cottage: ["motes", "smoke"],
+  "cave-dwelling": ["motes", "smoke"], prison: ["motes"], "weaving-room": ["motes"],
+  hermitage: ["motes"], "ship-cabin": ["motes"], library: ["motes"],
+  bedchamber: ["motes"], shrine: ["embers", "motes", "smoke"], garden: ["birds", "motes", "fireflies", "leaves"], gate: ["birds"],
 };
 
 /** Birds go to roost at night and fireflies only come out after dark. */
 const DAYLIGHT: Partial<Record<Kind, string[]>> = {birds: ["dawn", "day", "dusk"], fireflies: ["night", "dusk"]};
-const DEPTH: Record<Kind, number> = {embers: 1.1, snow: 1.2, motes: 1.15, fireflies: 1.05, birds: 0.35, sand: 1.1,
+const DEPTH: Record<Kind, number> = {smoke: .5, embers: 1.1, snow: 1.2, motes: 1.15, fireflies: 1.05, birds: 0.35, sand: 1.1,
   wisps: 1.05, leaves: 1.12};
 
 const W = 1280, H = 720;
@@ -57,6 +60,20 @@ function Particles({kind, t, p, seed, sparse}: {kind: Kind; t: number; p: Palett
         return <circle key={i} cx={x} cy={H - 40 - life * 480} r={1.6 + 1.8 * r(i, "s")}
           fill={i % 3 ? p.honey : p.cloth.orange} opacity={0.85 * (1 - life) * (0.6 + 0.4 * Math.sin(t * 9 + i))} />;
       })}</>;
+    case "smoke": {
+      const origins: Record<string, readonly (readonly [number, number])[]> = {
+        shrine: [[300, 470], [980, 470]],
+        forge: [[1155, 568]],
+        cottage: [[430, 478]],
+        "cave-dwelling": [[108, 568]],
+      };
+      return <>{origins[seed]?.flatMap(([x, y], j) => Array.from({length: 5}, (_, i) => {
+        const life = wrap(t * .24 + i / 5 + j * .3, 1);
+        return <ellipse key={`${j}/${i}`} cx={x + life * 21 * Math.sin(t * .8 + j + i)}
+          cy={y - life * 142} rx={4 + life * 12} ry={7 + life * 15} fill={p.bone}
+          opacity={.19 * Math.sin(life * Math.PI)}/>;
+      }))}</>;
+    }
     case "snow":
       return <>{Array.from({length: sparse ? 16 : 36}, (_, i) => {
         const fall = 28 + 30 * r(i, "f");

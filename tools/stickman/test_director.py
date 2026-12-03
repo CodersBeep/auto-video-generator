@@ -1376,6 +1376,26 @@ class SavedMountainContinuityTests(unittest.TestCase):
 
 
 class MythLocationRegressionTests(unittest.TestCase):
+    def test_named_myth_rooms_override_a_held_plan(self):
+        catalogue = CATALOG
+        lines = {
+            "Krishna waits in his hut.": "cottage",
+            "Krishna enters the forge.": "forge",
+            "The council listens to Krishna.": "council-hall",
+            "Krishna enters a prison.": "prison",
+            "At the sage’s hermitage, Krishna rests.": "hermitage",
+            "Krishna waits in the cave.": "cave-dwelling",
+            "Krishna pauses beside the loom.": "weaving-room",
+            "Below the deck, Krishna secures the cargo.": "ship-cabin",
+            "Krishna reads in the library.": "library",
+        }
+        rows = [(str(i), line, 2, {"setting": "forest"}, None) for i, line in enumerate(lines)]
+        plan = {sid: {"setting": "forest", "sequence": {"id": "held"}} for sid, *_ in rows}
+        director.resolve_world(plan, rows, {"krishna": {"rig": "man"}}, "Indian",
+                               catalogue["settings"], catalogue["rooms"])
+        self.assertEqual([plan[sid].get("room") for sid, *_ in rows], list(lines.values()))
+
+
     def test_held_plan_is_repaired_in_three_traditions(self):
         cases = [
             ("Thor", {"thor": {"rig": "large"}, "freyja": {"rig": "woman"}, "heimdall": {"rig": "man"}},

@@ -1,8 +1,8 @@
 import {headlineStart} from "../src/engine/Episode";
-import {Episode, Scene} from "../src/spec/schema";
+import {Episode, Scene, type Tradition} from "../src/spec/schema";
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {gradeForTime} from "../src/engine/Finish";
@@ -12,6 +12,8 @@ import {createRequire} from "node:module";
 import {createElement, type ReactElement} from "react";
 import {Sky} from "../src/world/kit";
 import {AMBIENT, Ambient} from "../src/world/ambient";
+import {ADDITIONAL_ROOMS} from "../src/world/furnishings";
+import {ROOMS, ROOM_TRADITIONS, RoomView} from "../src/world/rooms";
 import {Recipe} from "../src/world/recipe";
 
 import {cameraAt, episodeShots, layerCamera, layerTransform} from "../src/engine/camera";
@@ -356,5 +358,61 @@ test("scenery settings render reusable vectors at distinct depths in all four li
   const readme = readFileSync(path.join(root, "public/scenery/README.md"), "utf-8");
   for (const pack of ["nashki-fantasy-world", "kenney-background-elements", "kenney-background-elements-redux", "glitch-alpine-svg"]) {
     assert.ok(readme.includes(`(${pack}/`), pack);
+  }
+});
+
+const roomCamera = {cx: 640, cy: 360, zoom: 1};
+
+function roomSvg(room: string, tradition: Tradition, seed = "review-sequence", time = "day", empty = false, t = 0) {
+  return renderToStaticMarkup(createElement("svg", {
+    xmlns: "http://www.w3.org/2000/svg", width: 1280, height: 720, viewBox: "0 0 1280 720",
+  }, createElement(RoomView, {
+    room, tradition, place: "village", seed, time, empty, t, p: palette("aegean"), cam: roomCamera, children: null,
+  })));
+}
+
+test("all room traditions have furnished SVG stills with a clear staging floor", () => {
+  const output = process.env.ROOM_STILLS_DIR;
+  if (output) mkdirSync(output, {recursive: true});
+  for (const room of Object.keys(ROOMS)) {
+    const variants = ROOM_TRADITIONS.map(tradition => {
+      const svg = roomSvg(room, tradition);
+      const label = `${room}/${tradition}`;
+      assert.ok((svg.match(/data-detail=/g) ?? []).length >= 8, label);
+      assert.match(svg, /data-furnishings="wall"/, label);
+      assert.match(svg, /data-furnishings="floor"/, label);
+      const furniture = [...svg.matchAll(/<use[^>]*data-zone="(left|right)"[^>]*transform="translate\((\d+) (\d+)\) scale\(([\d.]+)\)"/g)];
+      assert.ok(furniture.length >= (room === "garden" ? 5 : 6), label);
+      for (const [, side, x, y, scale] of furniture) {
+        const edge = Number(x) + 90 * Number(scale) * (side === "left" ? 1 : -1);
+        assert.ok(side === "left" ? edge < 225 : edge > 1055, label);
+        assert.ok(Number(y) < 600, label);
+      }
+      const ids = [...svg.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
+      assert.equal(new Set(ids).size, ids.length, label);
+      for (const [, reference] of svg.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(reference), `${label}: ${reference}`);
+      if (output) writeFileSync(path.join(output, `${room}-${tradition.toLowerCase()}.svg`), svg);
+      return svg;
+    });
+    assert.equal(new Set(variants).size, ROOM_TRADITIONS.length, room);
+  }
+});
+
+test("room dressing varies by sequence, stays static between frames, and follows daylight", () => {
+  const furnishings = (svg: string) => svg.match(/<use[^>]*data-detail=[^>]*>/g);
+  const hall = roomSvg("feast-hall", "Norse", "first");
+  assert.match(hall, /data-seating-line="225 620 1055 620"/);
+  assert.match(hall, /data-detail="horn"/);
+  assert.deepEqual(furnishings(hall), furnishings(roomSvg("feast-hall", "Norse", "first", "day", false, 3)));
+  assert.notDeepEqual(furnishings(hall), furnishings(roomSvg("feast-hall", "Norse", "second")));
+  assert.doesNotMatch(hall, /id="room-sconce-/);
+  assert.match(roomSvg("feast-hall", "Norse", "first", "night"), /id="room-sconce-/);
+  assert.doesNotMatch(roomSvg("treasury", "Indian", "first", "day", true), /data-detail="(?:coffer|jewels)"/);
+});
+
+test("manifest advertises the nine additional rooms in all four traditions", () => {
+  for (const room of Object.keys(ADDITIONAL_ROOMS)) {
+    assert.deepEqual(manifest().rooms[room].traditions, ROOM_TRADITIONS);
+    assert.equal(manifest().rooms[room].outdoor, false);
   }
 });

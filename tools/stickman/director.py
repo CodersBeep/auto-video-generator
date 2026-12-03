@@ -355,6 +355,27 @@ INDOOR_FOR = {"asgard": "norse-hall", "jotunheim": "giant-hall", "ancient-courty
               "hindu-temple": "indian-palace", "lanka": "indian-palace", "ashram": "indian-palace"}
 # Rooms: a line that names a part of a building is shown in that room, in the building's style (world/rooms.tsx).
 # First match wins, so "Kubera orders his storehouse opened" is the treasury even though Kubera is a king.
+SPECIAL_ROOM_WORDS = {
+    "council-hall": r"councils?(?! (?:member|elder))|council chambers?",
+    "forge": r"(?:the|his|her|their|a) forge|forges? where|smithy|armou?ry|smith(?:'s|’s) workshop",
+    "cottage": r"huts?|cottages?|kutir|longhouse|peasant house",
+    "cave-dwelling": r"cave dwellings?|(?:in|inside|into) (?:his|her|their|the|a) (?:cave|grotto)",
+    "prison": r"prisons?|dungeons?|prison cells?",
+    "weaving-room": r"weaving rooms?|(?:at|to|beside|over) (?:her|his|the|a) loom",
+    "hermitage": r"hermitages?|sage(?:'s|’s) retreat",
+    "ship-cabin": r"ship(?:'s|’s) cabin|ship cabins?|ship decks?|(?:on|below) (?:the )?deck",
+    "library": r"librar(?:y|ies)|scriptori(?:um|a)",
+}
+SPECIAL_ROOM_PATTERNS = [(room, re.compile(rf"\b(?:{words})\b", re.I))
+                         for room, words in SPECIAL_ROOM_WORDS.items()]
+
+
+def special_room(line, rooms):
+    return next((room for room, words in SPECIAL_ROOM_PATTERNS
+                 if room in rooms and any(not verbs.hypothetical(line, match.start())
+                                          for match in words.finditer(line))), None)
+
+
 ROOM_WORDS = [
     ("treasury", r"store-?house|storeroom|treasur\w*|vaults?|coffers?|granar\w*|riches"),
     ("kitchen", r"kitchens?|cooks?|cooked|cooking|ovens?|hearth"),
@@ -457,8 +478,9 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
         if place not in places:
             place = next((key for key in ("forest", "mountains", "riverbank", "sea") if key in places), "plain")
 
+    named_room = None if travel else special_room(line, rooms)
     indoor = not travel and not re.search(r"\b(?:would|what if)\b", line, re.I) and (
-        ROOM_EVENT.search(line) or BED.search(line) or re.search(r"\bwakes?\b.*\b(?:beside|bed)\b", line, re.I)
+        named_room or ROOM_EVENT.search(line) or BED.search(line) or re.search(r"\bwakes?\b.*\b(?:beside|bed)\b", line, re.I)
         or hint.get("setting") == "palace" and tradition in HALLS)
     if indoor:
         if GODS_COUNCIL.search(line):
@@ -482,9 +504,13 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
         for key in ("room", "site", "recipe", "empty"):
             entry.pop(key, None)
     entry["setting"] = place
-    if not entry.get("recipe"):
+    if named_room:
+        entry.pop("recipe", None)
+        entry.pop("empty", None)
+        entry["room"] = named_room
+    elif not entry.get("recipe"):
         place_words(entry, line, places, rooms)
-    if indoor and not BED.search(line) and re.search(r"\bwakes?\b.*\bbeside\b", line, re.I) and "bedchamber" in rooms:
+    if not named_room and indoor and not BED.search(line) and re.search(r"\bwakes?\b.*\bbeside\b", line, re.I) and "bedchamber" in rooms:
         entry["room"] = "bedchamber"
     if indoor and not entry.get("room") and place == prior and previous.get("room") not in (None, "garden", "gate"):
         entry["room"] = previous["room"]
@@ -912,7 +938,7 @@ def resolve_world(plan, rows, cast, tradition, places, rooms):
         location = tuple(entry.get(key) for key in location_fields)
         root = sequence_root(group)
         inherited = None
-        if not travel_cue(line) and not moves_place(line):
+        if not travel_cue(line) and not moves_place(line) and not special_room(line, rooms):
             if group and root != group:
                 inherited = locations.get(root)
             if inherited is None and group != previous_group and event_continues(group, previous_group, line):
@@ -1524,6 +1550,7 @@ INDOOR_PLACES = {"palace", "indian-palace", "plum-royal-hall", "norse-hall", "gi
 
 def indoor_setting(place, setting):
     return (place in INDOOR_PLACES or (setting.get("recipe") or {}).get("structure") in {"hall", "palace", "cave"}
+            or setting.get("room") in SPECIAL_ROOM_WORDS
             or setting.get("room") in {"bedchamber", "throne", "feast-hall", "treasury", "kitchen", "shrine"})
 
 

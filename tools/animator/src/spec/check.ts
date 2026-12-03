@@ -14,7 +14,7 @@ import {PALETTES} from "../world/palette";
 import {SIGN_KINDS} from "../world/signs";
 import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
-import {ROOMS} from "../world/rooms";
+import {ROOMS, ROOM_TRADITIONS} from "../world/rooms";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
 function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, context?: ShotContext): string | undefined {
@@ -186,7 +186,7 @@ export function manifest() {
     props: Object.fromEntries(Object.entries(PROPS).map(([id, p]) => [id,
       {description: p.description, parts: Object.keys(p.parts), height: p.height, eras: p.eras ?? ["ancient", "medieval", "modern", "future"],
         floats: FLOATS.has(id), ...(p.carriesRiders ? {carriesRiders: true} : {})}])),
-    rooms: Object.fromEntries(Object.entries(ROOMS).map(([id, r]) => [id, {description: r.description, outdoor: Boolean(r.outdoor)}])),
+    rooms: Object.fromEntries(Object.entries(ROOMS).map(([id, r]) => [id, {description: r.description, outdoor: Boolean(r.outdoor), traditions: ROOM_TRADITIONS}])),
     recipe_options: RECIPE_OPTIONS,
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,

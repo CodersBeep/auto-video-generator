@@ -2774,36 +2774,174 @@
   },
   "rooms": {
     "throne": {
-      "description": "throne room: a dais and great seat, pillars and banners (a ruler giving orders, an audience)",
-      "outdoor": false
+      "description": "throne room: a dais, canopy, pillars and banners (a ruler giving orders, an audience)",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
     },
     "feast-hall": {
       "description": "feast hall: a long table laid with food, or bare when the food is gone",
-      "outdoor": false
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
     },
     "treasury": {
       "description": "treasury or storehouse: a vault door open on heaped gold, shelves of coins and gems, or bare and dusty when empty",
-      "outdoor": false
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
     },
     "kitchen": {
       "description": "kitchen: a hearth with a steaming pot, hanging pans, jars, sacks of grain",
-      "outdoor": false
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
     },
     "bedchamber": {
-      "description": "bedchamber: a canopied bed and a window on the sky (sleep, dreams, secrets at night)",
-      "outdoor": false
+      "description": "bedchamber: a canopy, storage chest and a window on the sky (sleep, dreams, secrets at night)",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
     },
     "shrine": {
       "description": "shrine: a god's image in a niche, lamps on the steps, incense (prayer, vows, offerings)",
-      "outdoor": false
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
     },
     "garden": {
       "description": "garden: flowering trees, a walled garden with a pool (walks, meetings, rest)",
-      "outdoor": true
+      "outdoor": true,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
+    },
+    "council-hall": {
+      "description": "Council Hall — deliberations, councils of the gods, and war plans around a map table",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
+    },
+    "forge": {
+      "description": "Armoury and Forge — smithy, anvil, bellows, and racks of weapons",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
+    },
+    "cottage": {
+      "description": "Hut and Cottage — Indian kutir, Greek peasant house, or Norse longhouse",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
+    },
+    "cave-dwelling": {
+      "description": "Cave Dwelling — a rocky shelter with a fire ring, pots, and stores",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
+    },
+    "prison": {
+      "description": "Prison Cell — barred stone chamber with fetters and a water pitcher",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
+    },
+    "weaving-room": {
+      "description": "Weaving Room — loom, warp threads, yarn, and baskets",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
+    },
+    "hermitage": {
+      "description": "Sage's Hermitage — a secluded dwelling with manuscripts, mats, and ritual vessels",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
+    },
+    "ship-cabin": {
+      "description": "Ship Cabin — timber hull, oars, rigging, cargo, and a view of the sea",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
+    },
+    "library": {
+      "description": "Library and Scriptorium — scrolls, tablets, manuscripts, and a writing desk",
+      "outdoor": false,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
     },
     "gate": {
       "description": "city gate: walls and towers around a great open gate (arrivals, departures, sieges)",
-      "outdoor": true
+      "outdoor": true,
+      "traditions": [
+        "Indian",
+        "Greek",
+        "Norse",
+        "other"
+      ]
     }
   },
   "recipe_options": {
