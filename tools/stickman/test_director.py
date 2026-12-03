@@ -380,7 +380,11 @@ class DirectTests(unittest.TestCase):
         rows = [("s1", "a", 4, {}, None), ("s2", "b", 4, {}, None)]
         with patch.object(director, "ask", return_value=reply):
             plan = director.plan_world(("https://x", "k", "m"), "Ganesha", rows, {"ganesha": {}}, "ancient", CATALOG)
-        self.assertEqual({"s1": {"setting": "hindu-temple", "picture": "ganesha eats"}}, plan)
+        self.assertEqual("hindu-temple", plan["s1"]["setting"])
+        self.assertEqual("ganesha eats", plan["s1"]["picture"])
+        self.assertNotIn("time", plan["s1"])
+        self.assertIn(plan["s2"]["setting"], CATALOG["settings"])
+        self.assertTrue(plan["s2"]["sequence"]["id"])
 
     def test_story_state_runs_forward_until_the_story_changes_it(self):
         reply = {"lines": [
@@ -910,7 +914,9 @@ class SequenceTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.reply = copy.deepcopy(original)
                 mutate(self.reply)
-                self.assertTrue(all("sequence" not in entry for entry in self.plan().values()))
+                plan = self.plan()
+                self.assertTrue(all(entry["sequence"]["id"] in {row[0] for row in self.rows}
+                                    for entry in plan.values()))
 
     def test_consecutive_falls_keep_the_party_walking_and_keep_fallen_actors_on_set(self):
         plan = self.plan()
@@ -1258,6 +1264,64 @@ class SavedMountainContinuityTests(unittest.TestCase):
         self.assertEqual(("dog", "dharma"), (reveal["who"], reveal["target"]))
         self.assertFalse({"dog", "dog-1"} & actors[4])
         self.assertIn("draupadi", actors[5])
+
+
+class MythLocationRegressionTests(unittest.TestCase):
+    def test_held_plan_is_repaired_in_three_traditions(self):
+        cases = [
+            ("Thor", {"thor": {"rig": "large"}, "freyja": {"rig": "woman"}, "heimdall": {"rig": "man"}},
+             "ancient-courtyard", [
+                 "Would the strongest god in Asgard wear a bride's veil to win back his stolen hammer?",
+                 "In the Poetic Edda's Thrymskviða, Thor wakes in Asgard to find Mjolnir gone from beside him.",
+                 "The gods gather in council, and Heimdall proposes that Thor be dressed as the bride.",
+                 "Thor, veiled as a bride, drives a goat-drawn chariot toward Jötunheim, where Thrym hides Mjolnir eight leagues deep.",
+                 "The disguised Thor devours an ox at the giants' feast.",
+                 "Thrym lifts the veil to kiss the bride, but Loki explains her fiery eyes are sleeplessness.",
+             ], ["asgard", "norse-hall", "norse-hall", "jotunheim", "giant-hall", "giant-hall"]),
+            ("Olympus", {"zeus": {"rig": "man"}, "hera": {"rig": "woman"}},
+             "norse-hall", [
+                 "Would the king of the gods in Olympus forgive a thief?",
+                 "The gods gather in council on Olympus.",
+                 "Zeus wakes in his bed on Olympus.",
+                 "In the realm of Hades, a shade waits by the gate.",
+             ], ["olympus", "palace", "palace", "underworld"]),
+            ("Nachiketa", {"nachiketa": {"rig": "child"}, "yama": {"rig": "man"}},
+             "ancient-courtyard", [
+                 "Imagine a boy asking a question in Svarga.",
+                 "The gods hold a banquet in Svarga.",
+                 "Nachiketa sleeps in his bed.",
+                 "In Lanka, a messenger waits by the shore.",
+             ], ["svarga", "indian-palace", "indian-palace", "lanka"]),
+        ]
+        for topic, cast, wrong, lines, expected in cases:
+            with self.subTest(topic=topic):
+                rows = [(f"s{i}", line, 6, {"story": True}, None) for i, line in enumerate(lines, 1)]
+                reply = {"sequences": [{"id": "whole-story", "place": wrong, "cast": list(cast),
+                                        "time": "day", "weather": "calm", "purpose": "the story"}],
+                         "lines": [{"id": sid, "sequence": "whole-story"} for sid, *_ in rows]}
+                with patch.object(director, "ask", return_value=reply) as ask:
+                    plan = director.plan_world(None, topic, rows, cast, "ancient", CATALOG)
+                self.assertIn("Available settings by tradition", ask.call_args.args[1])
+                self.assertEqual(expected, [plan[sid]["setting"] for sid, *_ in rows])
+                ids = [plan[sid]["sequence"]["id"] for sid, *_ in rows]
+                self.assertTrue(all(ids))
+                self.assertLessEqual(max(ids.count(group) for group in ids), len(lines) / 2)
+                for i in range(1, len(ids)):
+                    if expected[i - 1] != expected[i]:
+                        self.assertNotEqual(ids[i - 1], ids[i])
+                protagonist, distractor = list(cast)[:2]
+                shot = director.normalise({"actors": [{"id": distractor}]}, *rows[0][:3],
+                                          plan["s1"], cast, "ancient", CATALOG)
+                self.assertEqual([protagonist], [actor["id"] for actor in shot["actors"]])
+
+    def test_named_norse_places_use_the_available_library(self):
+        lines = ["Thor waits in Valhalla.", "Thor stands by Bifrost.",
+                 "Thor enters Jötunheim.", "Thor waits by the Midgard sea."]
+        rows = [(f"s{i}", line, 5, {}, None) for i, line in enumerate(lines, 1)]
+        with patch.object(director, "ask", return_value={}):
+            plan = director.plan_world(None, "Thor", rows, {"thor": {}}, "ancient", CATALOG)
+        self.assertEqual(["asgard", "asgard", "norse-hall", "fjord-shore"],
+                         [plan[sid]["setting"] for sid, *_ in rows])
 
 
 if __name__ == "__main__":

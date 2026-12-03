@@ -325,6 +325,18 @@ def validate_chapter(result, count, previous_shot, pack, downgrade=False):
     return beats
 
 
+MISSING_BEAT = re.compile(
+    r"\bmissing (?:an? |the )?(?:outline |plot |canonical |required )?(?:beat|event|plot point)\b|"
+    r"\b(?:outline|plot) beat\b[^.!?]{0,240}\b(?:missing|omitt\w*|never (?:shows?|states?|depicts?)|does not show)\b|"
+    r"\b(?:script|draft|narration|sequence)\b[^.!?]{0,100}\b(?:never (?:shows?|states?|depicts?)|skips?|omits?)\b",
+    re.I,
+)
+
+
+def missing_beat(issue, reason):
+    return issue == "missing_beat" or bool(MISSING_BEAT.search(str(reason)))
+
+
 class ReviewRejected(ValueError):
     """The editor's verdict, with the 1-based beats it wants changed (empty when it named none)."""
 
@@ -332,8 +344,8 @@ class ReviewRejected(ValueError):
         super().__init__(f"Editorial review rejected the script: {reason}")
         self.reason = reason
         self.beats = tuple(beats)
-        self.issue = issue
-        self.hard = issue in ("repetition", "canon", "retired_character", "ending", "bookend", "undrawable") or issue is None and bool(
+        self.issue = "missing_beat" if issue in (None, "style", "compound", "voice") and missing_beat(issue, reason) else issue
+        self.hard = self.issue == "missing_beat" or issue in ("repetition", "canon", "retired_character", "ending", "bookend", "undrawable") or issue is None and bool(
             re.search(r"repeat|duplicat|retell|same event|canon|invent|contradict|wrong (?:name|ending)|"
                       r"ending|after .* (?:death|reveal|left|died|over)|reappear|retired|unsupported (?:speech|action)",
                       str(reason), re.I))
@@ -563,6 +575,8 @@ def story_findings(result, rulings, size, abridged):
                 and isinstance(entry.get("issue"), str) and isinstance(entry.get("reason"), str)]
     if not findings:
         return None
+    findings = [{**entry, "issue": "missing_beat"} if entry["issue"] in (None, *STYLE_ISSUES)
+                 and missing_beat(entry["issue"], entry["reason"]) else entry for entry in findings]
     return [entry for entry in findings if not (
         (abridged and entry["issue"] in STYLE_ISSUES)
         or (entry["issue"] in CANON_ISSUES and isinstance(entry.get("fact"), str)
@@ -587,7 +601,10 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
                    "For hard rejections, set issue to repetition, canon, retired_character, ending, or bookend. "
                    "Name the earliest offending beat and all other offending beat numbers. For a missing canonical "
                    "ending, flag the beat where the true outcome should be shown. Mark minor notes as style. "
-                   "Judge coverage against story_plan.outline. An accurate summary of later events is allowed. "
+                   "Judge coverage against story_plan.outline. Use issue missing_beat when the script skips a required "
+                   "plot event. Flag the narration slot where it belongs (not the outline index). For an unfinished "
+                   "batch, flag only omissions in the part of the story already reached. "
+                   "An accurate summary of later events is allowed. "
                    "In an abridged plan, the agreed canonical resting point is the outcome. Omitted events outside "
                    "the outline are allowed, and multiple related actions in a drawable beat are a style note. "
                    "Honor previous canon_rulings, including paraphrases of the same fact in the same context. "
@@ -626,7 +643,7 @@ def review_explainer(settings, topic, beats, finished=True, pack=None, plan=None
             if rejection:
                 raise rejection
             return
-        if abridged and result.get("issue") in ("style", "compound"):
+        if abridged and result.get("issue") in STYLE_ISSUES and not missing_beat(result.get("issue"), result.get("reason")):
             print(f"Keeping abridged story with a style note: {result.get('reason', '')}", flush=True)
             return
     if not isinstance(result, dict) or result.get("passed") is not True:
@@ -670,6 +687,11 @@ def repair_beats(settings, topic, beats, rejection, pack, finished, plan=None):
         if 1 in flagged:
             rules.append(STORY_HOOK + " Open with a spoken hook over a clean establishing image of the hero and any companion. "
                          "The opening image has no fall, fight or death.")
+    if missing_beat(rejection.issue, rejection.reason):
+        rules.append("Restore the missing outline event explicitly at its chronological point. Use the existing "
+                     "shot slots and keep the shot count fixed. If space is needed, combine two nearby minor "
+                     "beats into one drawable line so the missing event can have its own line. Preserve other "
+                     "required events, the opening hook and the closing question.")
     if 1 in flagged and pack.hook_question:
         rules.append("Beat 1 must remain a question that the last beat answers.")
     if finished and len(beats) in flagged and pack.answer_ending:
@@ -696,6 +718,8 @@ def repair_beats(settings, topic, beats, rejection, pack, finished, plan=None):
         raise ValueError(f"The repair did not rewrite beats {flagged}")
     invalid = {n: len(line.split()) for n, line in rewrites.items()
                if not 3 <= len(line.split()) <= word_limit}
+    if invalid and missing_beat(rejection.issue, rejection.reason):
+        raise ValueError(f"Missing beat repair produced invalid word counts: {invalid}")
     if invalid and pack.format == "story":
         retry = {**request, "rewrite": list(invalid), "previous_rewrites": [
             {"beat": n, "narration": rewrites[n], "word_count": count} for n, count in invalid.items()
@@ -785,7 +809,7 @@ def blocking_rejection(rejection):
     """Objections that must never reach the screen: a canon error, a repeated event or a retired character back.
     Everything else (hook wording, compression, drawability, a missing resting point) is a style note once the
     repairs are spent."""
-    return canon_rejection(rejection) or rejection.issue in ("repetition", "retired_character") or (
+    return missing_beat(rejection.issue, rejection.reason) or canon_rejection(rejection) or rejection.issue in ("repetition", "retired_character") or (
         rejection.issue is None and bool(re.search(r"repeat|duplicat|same event|reappear|retired", str(rejection.reason), re.I)))
 
 
@@ -815,12 +839,44 @@ def reviewed(settings, topic, beats, finished, pack, repairs=1, rewrite_ok=False
     With `rewrite_ok` (the caller can still write the batch again), an objection to half the lines or more is
     raised instead of patched: patching that many lines keeps a script the editor found broadly wrong.
     """
-    for attempt in range(repairs + 1):
+    attempt = missing_attempts = 0
+    while True:
         try:
             review_explainer(settings, topic, beats, finished, pack, plan)
             return beats
         except ReviewRejected as rejection:
             rejection.draft = beats
+            if pack.format == "story" and missing_beat(rejection.issue, rejection.reason):
+                flagged = set(rejection.beats)
+                if not flagged:
+                    match = re.search(r"\boutline beat (\d+)\b", str(rejection.reason), re.I)
+                    if match and 1 <= int(match[1]) <= len(beats):
+                        flagged.add(int(match[1]))
+                if flagged:
+                    neighbours = {nearby for number in flagged for nearby in (number - 1, number + 1)
+                                  if 1 < nearby < len(beats)}
+                    rejection.beats = tuple(sorted(flagged | neighbours))
+                else:
+                    rejection.beats = tuple(range(2, len(beats))) or tuple(range(1, len(beats) + 1))
+                while missing_attempts < 2:
+                    missing_attempts += 1
+                    print(f"Repairing missing beat (attempt {missing_attempts}): {rejection.reason}", flush=True)
+                    try:
+                        repaired = repair_beats(settings, topic, beats, rejection, pack, finished, plan)
+                        if [line for _, line in repaired] == [line for _, line in beats]:
+                            raise ValueError("repair left the narration unchanged")
+                    except (ValueError, KeyError, TypeError, URLError, TimeoutError) as error:
+                        print(f"Missing beat repair failed: {error}", flush=True)
+                    else:
+                        beats = repaired
+                        break
+                else:
+                    if rejection.issue == "missing_beat":
+                        print(f"Keeping the story after two repair attempts; missing beat: {rejection.reason}", flush=True)
+                        return beats
+                    print(f"Missing beat after two repair attempts: {rejection.reason}", flush=True)
+                    raise
+                continue
             if pack.format == "story" and rejection.hard and not rejection.beats and attempt < repairs:
                 rejection.beats = tuple(range(1, len(beats) + 1))
             if pack.format != "story" and ANIMATOR_ENGINE and rewrite_ok and attempt == 0 and len(rejection.beats) * 2 >= len(beats):
@@ -845,7 +901,7 @@ def reviewed(settings, topic, beats, finished, pack, repairs=1, rewrite_ok=False
                     print(f"Keeping the story after a style note: {rejection.reason}", flush=True)
                     return beats
                 raise rejection from None
-    return beats
+            attempt += 1
 
 
 def choose_format(settings, topic, title, pack):

@@ -263,5 +263,46 @@ class StoryFaithfulnessTests(unittest.TestCase):
                                     True, pack, repairs=0)
 
 
+class MissingOutlineBeatTests(unittest.TestCase):
+    def test_legacy_style_verdict_repairs_omitted_plot_points(self):
+        cases = [
+            ("Thor", "Loki flies to Thrym in falcon shape, searching for the stolen hammer.",
+             "Thrym demands Freyja as his bride before he will return Mjolnir.",
+             "Outline beat 4 requires Thrym to admit he hid Mjolnir eight leagues beneath the earth "
+             "and demand Freyja as his bride. The script shows only the flight and never states the demand."),
+            ("Persephone", "Hermes descends to the underworld.",
+             "Persephone eats the pomegranate seeds Hades offers her.",
+             "Outline beat 2 requires Persephone to eat the seeds. The script never shows it."),
+            ("Nachiketa", "Yama returns to his hall.",
+             "Yama grants Nachiketa three boons for waiting outside his home.",
+             "Outline beat 2 requires Yama to grant three boons. The script omits the grant."),
+        ]
+        for topic, original, replacement, reason in cases:
+            with self.subTest(topic=topic):
+                shot = "scene-wide~gear~hammer~A choice~Hero = protagonist~ancient"
+                beats = [(shot, "What would you do to keep an impossible promise?"),
+                         (shot, original), (shot, "What choice would you make?")]
+                verdict = ai_episode.ReviewRejected(reason, [2], "style")
+                self.assertTrue(ai_episode.blocking_rejection(verdict))
+                with patch("ai_episode.review_explainer", side_effect=[verdict, None]), \
+                     patch("ai_episode.complete", return_value={"beats": [{"beat": 2, "narration": replacement}]}) as repair, \
+                     patch("ai_episode.check_story_events"):
+                    result = ai_episode.reviewed(SETTINGS, topic, beats, True, GENERAL.with_format("story"))
+                self.assertEqual([beats[0], (shot, replacement), beats[2]], result)
+                self.assertIn("keep the shot count fixed", repair.call_args.args[1][0]["content"])
+
+    def test_keeps_draft_only_after_two_failed_attempts_and_logs_missing_beat(self):
+        beats = [("scene", "What did Thor find?"), ("scene", "Loki flies north."),
+                 ("scene", "Would you follow him?")]
+        verdict = ai_episode.ReviewRejected("Thrym's demand is missing", [2], "missing_beat")
+        with patch("ai_episode.review_explainer", side_effect=verdict), \
+             patch("ai_episode.repair_beats", side_effect=ValueError("unusable")) as repair, \
+             patch("builtins.print") as log:
+            result = ai_episode.reviewed(SETTINGS, "Thor", beats, True, GENERAL.with_format("story"))
+        self.assertEqual(2, repair.call_count)
+        self.assertEqual(beats, result)
+        self.assertIn("missing beat: Thrym's demand is missing", log.call_args.args[0])
+
+
 if __name__ == "__main__":
     unittest.main()
