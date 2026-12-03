@@ -510,6 +510,24 @@
       ],
       "floats": false
     },
+    "celestial-chariot": {
+      "description": "Golden flying chariot (vimana or ratha) with a domed canopy, a spoked wheel and a deck for riders. Add aura for luminous rings.",
+      "parts": [
+        "top",
+        "deck",
+        "seat",
+        "rail"
+      ],
+      "height": 250,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false,
+      "carriesRiders": true
+    },
     "cliff": {
       "description": "tall bare sea cliff; people can stand on its top edge to look out or leap",
       "parts": [
@@ -2037,6 +2055,8 @@
     "hide",
     "show",
     "move",
+    "descend",
+    "ascend",
     "tilt",
     "scale",
     "shake",
@@ -2180,6 +2200,7 @@
     "wings"
   ],
   "shots": [
+    "extreme-wide",
     "establishing",
     "wide",
     "medium",

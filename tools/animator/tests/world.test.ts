@@ -5,9 +5,18 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {gradeForTime} from "../src/engine/Finish";
 import {check, manifest} from "../src/spec/check";
-import {propEra} from "../src/world/props";
+import {createRequire} from "node:module";
+import {createElement, type ReactElement} from "react";
+import {Sky} from "../src/world/kit";
+import {cameraAt} from "../src/engine/camera";
+import {evaluate} from "../src/engine/timeline";
+import {propEra, propShape} from "../src/world/props";
 import {recolour} from "../src/world/icon";
 import {palette} from "../src/world/palette";
+
+const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
+  renderToStaticMarkup: (node: ReactElement) => string;
+};
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const episode = (scene: object, extra: object = {}) => ({
@@ -91,4 +100,35 @@ test("icon props need their SVG and icons take the palette's colours", () => {
 test("graphic scenes need no setting", () => {
   const graphic = check(episode({graphic: {type: "stat", items: [{label: "500", value: "sacks"}]}}));
   assert.deepEqual(graphic.problems, []);
+});
+
+test("celestial chariot is a rideable prop with a broad wheel and deck and seat anchors", () => {
+  const shape = propShape("celestial-chariot");
+  assert.ok(shape.carriesRiders && shape.coversRiders);
+  assert.ok(shape.parts.seat.y < shape.parts.deck.y);
+  const markup = renderToStaticMarkup(createElement("svg", null, createElement(shape.Draw, {p: palette("aegean"), era: "ancient", open: () => 0, t: 0})));
+  assert.match(markup, /<circle r="43"/);
+  assert.match(markup, /M-34 0 H34/);
+});
+
+test("shared sky paints large concentric discs for night, day and dusk", () => {
+  for (const time of ["night", "day", "dusk"]) {
+    const markup = renderToStaticMarkup(createElement("svg", null, createElement(Sky, {p: palette("aegean"), time, t: 0, id: "test"})));
+    const radius = time === "night" ? 108 : 93;
+    for (const r of [radius, radius + 15, radius + 34]) assert.match(markup, new RegExp(`cx="960"[^>]+r="${r}"`));
+    assert.doesNotMatch(markup, /cx="976"/);
+  }
+});
+
+test("an extreme wide opener keeps the landscape in frame until the first cut", () => {
+  const {episode: parsed, problems} = check(episode({
+    setting: {id: "mountains"}, actors: [{id: "ann", at: "left"}],
+    camera: [{t: 0, shot: "extreme-wide"}, {t: 2, shot: "medium", on: "ann", ease: "cut"}],
+  }));
+  assert.deepEqual(problems, []);
+  const s = parsed!.scenes[0];
+  const zoom = (t: number) => cameraAt(s, evaluate(s, 620, t), t).zoom;
+  assert.equal(zoom(0), 0.65);
+  assert.ok(zoom(1.9) < 0.7);
+  assert.ok(zoom(2) > 1);
 });

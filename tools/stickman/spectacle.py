@@ -1,0 +1,132 @@
+"""Stage celestial arrivals and departures, and open landscape beats at full scale."""
+
+import re
+
+from gods import DIVINE
+
+VAST = {
+    "mountains", "snow-path", "snowy-path", "mount-meru", "glacier-mouth", "jotunheim",
+    "desert", "sandstone-pass", "sea", "sea-from-above", "sea-cliff", "fjord-shore",
+    "sky", "svarga", "olympus", "asgard",
+}
+JOURNEY = re.compile(
+    r"\b(journey\w*|travel\w*|trek\w*|climb\w*|cross\w*|walk\w*|sail\w*|wander\w*|"
+    r"arriv\w*|reach\w*|approach\w*|descend\w*|ascend\w*|appear\w*|awe\w*|vast|"
+    r"tower\w*|behold\w*|gaze\w*|marvel\w*|stretch\w*)\b", re.I)
+VEHICLE = re.compile(r"\b(chariots?|vimanas?|rathas?)\b", re.I)
+CELESTIAL = re.compile(
+    r"\b(divine|celestial|heavenly|glow\w*|flying|vimanas?|hover\w*|float\w*|"
+    r"hang\w* above|above the snow|in the sky|from the (?:sky|clouds|heavens))\b", re.I)
+DOWN = re.compile(r"\b(descend\w*|came down|comes down|swoop\w* down|"
+                  r"appear\w* (?:high |up )?(?:in|from|above) (?:the )?(?:(?:night|open) )?(?:sky|clouds|heavens?))\b", re.I)
+UP = re.compile(r"\b(ascend\w*|rise\w* (?:into|toward|to)|"
+                r"(?:carr(?:y|ies|ied|ying)|tak(?:e|es|ing)|took|lift\w*)[^.!?;]*?"
+                r"\b(?:to|into|towards?) (?:the )?(?:heavens?|svarga|olympus|asgard))\b", re.I)
+DRIVER = re.compile(r"\b(driver|charioteer)\b")
+VEHICLE_KINDS = {"chariot", "cart", "vimana", "ratha", "celestial-chariot"}
+SLOTS = {"far-left": 120, "left": 300, "center-left": 470, "center": 640,
+         "center-right": 810, "right": 980, "far-right": 1160}
+
+
+def _named(actor, line):
+    name = re.escape(actor["id"].replace("-", " "))
+    return re.search(rf"\b{name}\b", line, re.I)
+
+
+def _vehicle(scene):
+    for prop in scene["props"]:
+        if prop["kind"] in VEHICLE_KINDS or (prop["kind"] == "icon" and VEHICLE.search(prop.get("icon", ""))):
+            return prop
+    if len(scene["props"]) >= 12:
+        return None
+    used = {thing["id"] for thing in scene["actors"] + scene["props"]}
+    name = "celestial-chariot"
+    suffix = 1
+    while name in used:
+        name = f"celestial-chariot-{suffix}"
+        suffix += 1
+    prop = {"id": name, "kind": "celestial-chariot", "at": "right"}
+    scene["props"].append(prop)
+    return prop
+
+
+def _flight(scene, subject, direction, air, near):
+    if any(a["who"] == subject["id"] and a["do"] in ("descend", "ascend")
+           for a in scene["timeline"] if "who" in a):
+        return
+    subject["at"], goal = (air, near) if direction == "descend" else (near, air)
+    scene["timeline"] = [a for a in scene["timeline"] if not (
+        a.get("who") == subject["id"] and a["do"] in ("move", "walk-to", "run-to"))]
+    scene["timeline"].insert(0, {"t": 0, "do": direction, "who": subject["id"], "to": goal,
+                                 "duration": round(min(4, scene["duration"] * 0.65), 2)})
+
+
+def stage(scene, narration, cast, catalog):
+    setting = scene["setting"]
+    if scene.get("graphic") or setting.get("room"):
+        return
+    vast = setting["id"] in VAST
+    clauses = re.split(r"[.!?;]+", narration)
+    beat = next((line for line in clauses if DOWN.search(line) or UP.search(line)), "")
+    named_gods = [a for a in scene["actors"] if DIVINE.search(a["id"]) and
+                  not cast.get(a["id"], {}).get("giant") and not a.get("hidden")]
+    deity = next((a for a in named_gods if _named(a, beat)), None)
+    generic_god = re.search(r"\b(god|goddess|deity|angel)\b", beat, re.I)
+    if deity is None and generic_god:
+        deity = next((a for a in scene["actors"] if _named(a, beat) and not a.get("hidden")), None)
+        if deity is None and len(named_gods) == 1:
+            deity = named_gods[0]
+    direction = "descend" if DOWN.search(beat) else "ascend"
+    vehicle_line = next((line for line in clauses if VEHICLE.search(line) and
+                         (DOWN.search(line) or UP.search(line) or CELESTIAL.search(line))), "")
+    if vehicle_line and "celestial-chariot" in catalog["props"]:
+        prop = _vehicle(scene)
+        if prop is not None:
+            prop.update(kind="celestial-chariot", aura=True)
+            prop.pop("on", None)
+            prop.pop("era", None)
+            at = prop["at"]
+            x = at["x"] if isinstance(at, dict) else SLOTS.get(at, 980) / 1280
+            x = min(0.78, max(0.24, x))
+            prop["scale"] = min(1.15, max(0.8, prop.get("scale", 1)))
+            air, near = {"x": x, "y": 0.39}, {"x": x, "y": 0.68}
+            if DOWN.search(vehicle_line) or UP.search(vehicle_line):
+                direction = "descend" if DOWN.search(vehicle_line) else "ascend"
+                _flight(scene, prop, direction, air, near)
+            else:
+                prop["at"] = near
+            riders = [a for a in scene["actors"] if a.get("on") == prop["id"]]
+            driver = next((a for a in named_gods if _named(a, vehicle_line)), None)
+            if driver is None:
+                driver = next((a for a in scene["actors"] if DRIVER.search(a["id"])), None)
+            if driver is None and not riders and len(scene["actors"]) < 6:
+                used = {thing["id"] for thing in scene["actors"] + scene["props"]}
+                driver_id = next((name for name in cast if DRIVER.search(name) and name not in used
+                                  and not cast[name].get("creature")), None)
+                if driver_id:
+                    driver = {"id": driver_id, "at": prop["at"]}
+                    scene["actors"].append(driver)
+            if driver and driver not in riders and not driver.get("on") and not riders:
+                driver["on"] = prop["id"]
+                riders.append(driver)
+            if carried := UP.search(vehicle_line):
+                passenger = next((a for a in scene["actors"] if not a.get("on") and _named(a, carried[0])), None)
+                if passenger:
+                    passenger.update(on=prop["id"], pose="sit" if riders else "stand")
+                    riders.append(passenger)
+            for actor in riders:
+                if actor.get("pose") != "sit":
+                    actor["pose"] = "stand"
+                actor["scale"] = min(actor.get("scale", 1), prop["scale"] * 0.56)
+                scene["timeline"] = [a for a in scene["timeline"] if not (
+                    a.get("who") == actor["id"] and a["do"] in ("move", "walk-to", "run-to"))]
+    elif deity and not deity.get("on"):
+        at = deity["at"]
+        x = at["x"] if isinstance(at, dict) else SLOTS.get(at, 640) / 1280
+        deity["aura"] = True
+        water = catalog["settings"].get(setting["id"], {}).get("water")
+        near = {"x": x, "y": 0.72} if water else at if isinstance(at, str) else {"x": x, "y": 0.8}
+        _flight(scene, deity, direction, {"x": x, "y": 0.32}, near)
+
+    if vast and (JOURNEY.search(narration) or vehicle_line):
+        scene["camera"][0] = {"t": 0, "shot": "extreme-wide"}

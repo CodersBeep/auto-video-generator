@@ -167,6 +167,7 @@ function keepTogether(state: SceneState, refs: string[], zoom: number, safe: num
 
 function frameOn(state: SceneState, on: string | undefined, shot: string, angle?: string, safe = 0,
                  group?: string[], at?: {x: number; y: number}): Camera {
+  if (shot === "extreme-wide") return {cx: STAGE.width / 2, cy: 345, zoom: 0.65};
   let zoom = STAGE.width / VIEW_WIDTH[shot];
   // A sign is read, not glanced at: its whole board stays in frame (above the caption zone) whatever the shot size.
   const sign = on && shot !== "establishing" && !group?.length ? state.props.get(on.split(".")[0]) : undefined;
@@ -230,6 +231,7 @@ function frameOn(state: SceneState, on: string | undefined, shot: string, angle?
 }
 
 function insideStage({cx, cy, zoom}: Camera): Camera {
+  if (zoom < 1) return {cx, cy, zoom};
   const halfW = STAGE.width / zoom / 2;
   const halfH = STAGE.height / zoom / 2;
   return {cx: clamp(cx, halfW, STAGE.width - halfW), cy: clamp(cy, halfH, STAGE.height - halfH), zoom};
@@ -246,6 +248,7 @@ function references(key: CameraKey): string[] {
 
 function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: number, safe: number): ShotPlan | undefined {
   const key = keys[i];
+  if (key.shot === "extreme-wide") return;
   const refs = references(key);
   if (!refs.some(ref => state.actors.some(actor => actor.id === ref.split(".")[0]))) return;
   // Replay with the same bodies the caller evaluated. Rig is the only cast field the timeline reads.
@@ -349,7 +352,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number): Camera
   }
   const kick = Math.min(1, shake + impactShake(scene, t)) * 14;
   const sign = key.on && key.shot !== "establishing" ? state.props.get(key.on.split(".")[0]) : undefined;
-  const refs = plan || key.frame?.length ? references(key)
+  const refs = key.shot === "extreme-wide" ? [] : plan || key.frame?.length ? references(key)
     : sign && SIGN_KINDS.includes(sign.spec.kind as never) ? [sign.spec.id] : [];
   const fixed = refs.length > 0;
   const moved = {

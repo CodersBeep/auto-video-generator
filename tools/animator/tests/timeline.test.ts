@@ -207,3 +207,42 @@ test("clasp reaches with both actors, holds both hands at one world point, then 
   }
   assert.ok(gap(hands(3)) > 100);
 });
+
+test("a celestial chariot eases down and back up with both rider anchors locked through its bob", () => {
+  const s = scene({
+    props: [{id: "car", kind: "celestial-chariot", at: {x: 0.7, y: 0.4}}],
+    actors: [{id: "driver", on: "car", at: "right"}, {id: "guest", on: "car", at: "right", pose: "sit"}],
+    timeline: [
+      {t: 0, do: "descend", who: "car", to: "right", duration: 2},
+      {t: 3, do: "ascend", who: "car", to: {x: 0.7, y: 0.4}, duration: 2},
+    ],
+  });
+  for (const t of [0, 0.5, 1, 2, 3, 4, 5]) {
+    const state = evaluate(s, 620, t);
+    const car = state.props.get("car")!;
+    const [driver, guest] = state.actors;
+    assert.deepEqual({x: driver.x, y: driver.y}, propPoint(car, "top"));
+    assert.equal(guest.x, propPoint(car, "seat").x);
+    assert.ok(guest.y > propPoint(car, "seat").y);
+  }
+  const base = (t: number) => evaluate(s, 620, t).props.get("car")!.base;
+  assert.ok(base(0.5) - base(0) < (base(2) - base(0)) / 4);
+  assert.ok(Math.abs(base(2) - 620) < 6);
+  assert.ok(Math.abs(base(5) - base(0)) < 6);
+  assert.notEqual(base(2), base(3));
+});
+
+test("an upright god descends without switching to a walking or winged rig", () => {
+  const s = scene({
+    actors: [{id: "god", at: {x: 0.5, y: 0.32}}],
+    timeline: [
+      {t: 0, do: "descend", who: "god", to: "center", duration: 2},
+      {t: 3, do: "ascend", who: "god", to: {x: 0.5, y: 0.32}, duration: 2},
+    ],
+  });
+  const actor = (t: number) => evaluate(s, 620, t).actors[0];
+  assert.equal(actor(2).y, 620);
+  assert.equal(actor(1).gaitAmount, 0);
+  assert.equal(actor(1).mode, "stand");
+  assert.ok(Math.abs(actor(5).y - actor(0).y) < 1e-6);
+});

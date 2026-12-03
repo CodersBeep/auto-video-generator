@@ -73,8 +73,14 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
   const flash = flashAt(scene, t, fps);
 
   // Draw back to front: by z, then props and standing actors before flyers, then lower on screen in front.
+  const haloProps = [...state.props.values()].filter(prop =>
+    (prop.spec.aura || auraIds.has(prop.spec.id)) && prop.opacity > 0);
+  const glowingChariots = new Set(haloProps.filter(prop => prop.spec.kind === "celestial-chariot").map(prop => prop.spec.id));
   const zOf = new Map(scene.actors.map((a) => [a.id, a.z]));
   const auraIds = new Set(scene.actors.filter((a) => a.aura).map((a) => a.id));
+  for (const action of scene.timeline) {
+    if ((action.do === "ascend" || action.do === "descend") && t >= action.t) auraIds.add(action.who);
+  }
   const holders = new Map(state.actors.filter((a) => a.holding).map((a) => [a.holding!, a]));
   const things = [
     ...[...state.props.values()].map((prop) => ({key: `prop-${prop.spec.id}`, z: prop.spec.z,
@@ -147,13 +153,14 @@ export function Scene({episode, scene, offset = 0}: {episode: EpisodeSpec; scene
         <Place room={room} recipe={recipe} place={scene.setting.id} empty={scene.setting.empty} p={p} time={scene.setting.time} t={t} cam={cam}>
           {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
           {mist && <HorizonMist ground={place.ground} night={scene.setting.time === "night"} t={t} />}
-          {[...state.props.values()].filter((prop) => prop.spec.aura && prop.opacity > 0).map((prop) => {
+          {haloProps.map((prop) => {
             const shape = propShape(prop.spec.kind);
             return <g key={prop.spec.id} opacity={prop.opacity} transform={propTransform(prop)}>
               <DivineHalo y={-shape.height * 0.65} radius={Math.max(65, shape.height, (shape.width ?? 0) * 0.65)} t={t} />
             </g>;
           })}
-          {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0)
+          {state.actors.filter((actor) => (episode.cast[actor.id].aura || auraIds.has(actor.id)) && actor.opacity > 0
+            && !glowingChariots.has(actor.seat ?? ""))
             .map((actor) => <ActorHalo key={actor.id} actor={actor} t={t} />)}
           {things.filter((thing) => !hidden.has(thing.key))
             .map((thing) => <g key={thing.key} opacity={opacity.get(thing.key) ?? 1}>{thing.node}</g>)}

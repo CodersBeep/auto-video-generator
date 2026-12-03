@@ -11,9 +11,20 @@ export const Layer = ({cam, depth, children}: {cam: Camera; depth: number; child
   <g transform={layerTransform(cam, depth)}>{children}</g>
 );
 
+/** Broad pale discs with low-contrast bands, painted on the sky layer. */
+export function SkyDisc({x, y, night}: {x: number; y: number; night: boolean}) {
+  const radius = night ? 108 : 93;
+  const colour = night ? "#dce6ef" : "#ffedbf";
+  return <g>
+    <circle cx={x} cy={y} r={radius + 34} fill={colour} opacity={0.09} />
+    <circle cx={x} cy={y} r={radius + 15} fill={colour} opacity={0.16} />
+    <circle cx={x} cy={y} r={radius} fill={colour} opacity={night ? 0.76 : 0.96} />
+  </g>;
+}
+
 /** Sky gradient with the sun (or the moon and stars at night). `id` keeps gradient ids unique per setting. */
-export function Sky({p, time, t, id, sunX = 960, sunY, tint}: {p: Palette; time: string; t: number; id: string;
-  sunX?: number; sunY?: number; tint?: string}) {
+export function Sky({p, time, t, id, sunX = 960, sunY, tint, compact = false}: {p: Palette; time: string; t: number; id: string;
+  sunX?: number; sunY?: number; tint?: string; compact?: boolean}) {
   let [top, horizon] = p.sky[time] ?? p.sky.day;
   if (tint) [top, horizon] = [mix(top, tint, 0.3), mix(horizon, tint, 0.2)];
   const night = time === "night";
@@ -36,9 +47,11 @@ export function Sky({p, time, t, id, sunX = 960, sunY, tint}: {p: Palette; time:
           r={0.8 + random(`star-r-${i}`) * 1.4} fill="#f4efe0"
           opacity={0.5 + 0.5 * Math.sin(t * (1 + random(`star-s-${i}`) * 2) + i)} />
       ))}
-      <circle cx={sunX} cy={y} r={170} fill={`url(#${id}-glow)`} />
-      <circle cx={sunX} cy={y} r={night ? 44 : 58} fill={night ? "#e8e4d0" : p.bone} />
-      {night && <circle cx={sunX + 16} cy={y - 10} r={38} fill={top} opacity={0.85} />}
+      {compact ? <>
+        <circle cx={sunX} cy={y} r={170} fill={`url(#${id}-glow)`} />
+        <circle cx={sunX} cy={y} r={night ? 44 : 58} fill={night ? "#e8e4d0" : p.bone} />
+        {night && <circle cx={sunX + 16} cy={y - 10} r={38} fill={top} opacity={0.85} />}
+      </> : <SkyDisc x={sunX} y={y} night={night} />}
     </>
   );
 }

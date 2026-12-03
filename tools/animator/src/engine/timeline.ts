@@ -221,8 +221,9 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       y = top ? propPoint(prop, "top").y : topOf(prop);
       if (a.pose === "sit") {
         // Seated on a prop: the hips rest on its top, the feet hang toward the floor.
-        x = prop.x;
-        y = topOf(prop) - joints(body, POSES.sit).hip.y * a.scale;
+        const seat = shape.parts.seat ? propPoint(prop, "seat") : {x: prop.x, y: topOf(prop)};
+        x = seat.x;
+        y = seat.y - joints(body, POSES.sit).hip.y * a.scale;
       }
     }
     return {
@@ -343,7 +344,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
 
     const prop = props.get(action.who);
     if (prop) {
-      if (action.do === "move") {
+      if (action.do === "move" || action.do === "descend" || action.do === "ascend") {
         const from = {x: prop.x, y: prop.base};
         const to = destination(action.to);
         // A floating symbol moved to a stage slot keeps floating rather than dropping to the floor.
@@ -352,7 +353,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         }
         const duration = action.duration ?? Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / 260);
         const r = rawProgress(action.t, duration, t);
-        const at = pathPoint(action.path, from, to, r, ease(action.ease, r), action.height, pointsOf(action.via));
+        const at = pathPoint(action.do === "move" ? action.path : "line", from, to, r, ease(action.ease, r), action.height, pointsOf(action.via));
         prop.x = at.x;
         prop.base = at.y;
         if (propShape(prop.spec.kind).carriesRiders) {
@@ -446,17 +447,19 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.gaitPhase = (t - action.t) * 6;
         break;
       }
+      case "descend":
+      case "ascend":
       case "move": {
         const from = {x: actor.x, y: actor.y};
         const to = destination(action.to);
         // A person moved along the ground walks there, at no more than a natural walking pace.
-        const walking = actor.mode === "stand" && actor.pose.lie < 0.5 && Math.abs(to.y - from.y) < 40
+        const walking = action.do === "move" && actor.mode === "stand" && actor.pose.lie < 0.5 && Math.abs(to.y - from.y) < 40
           && Math.abs(to.x - from.x) > 20 && (action.path === "line" || action.path === "curve");
         const natural = walking ? Math.abs(to.x - from.x) / (WALK_SPEED * PACE_LIMIT * actor.scale) : 0;
         const duration = Math.max(action.duration ?? Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / 260), natural);
         const r = rawProgress(action.t, duration, t);
         const eased = ease(action.ease, r);
-        const at = pathPoint(action.path, from, to, r, eased, action.height, pointsOf(action.via));
+        const at = pathPoint(action.do === "move" ? action.path : "line", from, to, r, eased, action.height, pointsOf(action.via));
         actor.x = at.x;
         actor.y = at.y;
         actor.tilt += action.spin * (action.path === "fall" ? r : eased);
@@ -740,7 +743,9 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           const seat = props.get(action.on)!;
           actor.seat = action.on;
           const sitting = joints(actor.body, POSES.sit);
-          const goal = {x: seat.x - actor.facing * 6 * actor.scale, y: topOf(seat) - sitting.hip.y * actor.scale};
+          const anchor = propShape(seat.spec.kind).parts.seat ? propPoint(seat, "seat")
+            : {x: seat.x - actor.facing * 6 * actor.scale, y: topOf(seat)};
+          const goal = {x: anchor.x, y: anchor.y - sitting.hip.y * actor.scale};
           actor.x += (goal.x - actor.x) * p;
           actor.y += (goal.y - actor.y) * p;
           toPose(POSES.sit, p);
@@ -992,6 +997,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   for (const {creature, boat, progress} of grapples.values()) {
     const {amount} = grappleAt(progress, boat, creature);
     grips.set(creature.spec.id, gripInCreature(creature, hullContact(boat, creature), amount));
+  }
+  for (const prop of props.values()) {
+    if (prop.spec.kind !== "celestial-chariot") continue;
+    const bob = 5 * Math.sin(t * 2.2);
+    prop.base += bob;
+    for (const rider of actors) if (rider.seat === prop.spec.id) rider.y += bob;
   }
   for (const {actor, partner, amount} of clasps) claspHands(actor, partner, amount);
   for (const actor of actors) {
