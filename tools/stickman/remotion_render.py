@@ -475,6 +475,10 @@ def render_episode(source, work, output, args):
         added = packaging.package(scenes, getattr(args, "title", None) or episode.get("title"))
         voices = [by_id.get(scene["id"]) for scene in scenes]
         print(f"Packaged the episode: {', '.join(added)}", flush=True)
+    marker = episode.setdefault("packaging", {})
+    if (not marker.get("climax") and (moment := packaging.climax(scenes))
+            and packaging.DRAMA.get(moment["key"].get("pattern"), 0) >= 3):
+        marker["climax"] = moment["id"]
     staged = work / "episode.json"
     staged.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
 
@@ -531,6 +535,9 @@ def render_episode(source, work, output, args):
     rendered = work / "preview.mp4"
     subprocess.run(mux_args(args.ffmpeg, picture, mixed, normalization, rendered), check=True)
     rendered.replace(output)
+
+    import youtube_packaging
+    youtube_packaging.write(episode, staged, output, animator, thumbnails=not getattr(args, "no_thumbnails", False))
 
 
 if __name__ == "__main__":

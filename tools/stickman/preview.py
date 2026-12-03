@@ -113,6 +113,7 @@ def main():
     parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--subtitles", action=argparse.BooleanOptionalAction, default=True,
                         help="draw timed narration captions (enabled by default)")
+    parser.add_argument("--no-thumbnails", action="store_true", help="skip thumbnail PNGs and still write YouTube metadata")
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--topic", help="write, stage and render an episode about this topic")
     inputs.add_argument("--auto-topic", action="store_true", help="pick a matching trend from YouTube")
@@ -156,6 +157,8 @@ def main():
         if is_story and len(saved_director.get("scenes", [])) > len(scene_beats):
             direct_options.pop("saved")
         episode = direct(topic, scene_beats, pack, vision_log=vision_log, **direct_options)
+        if not episode.get("title"):
+            episode["title"] = direct_options.get("title") or topic
         if is_story:
             from packaging import package_story
 

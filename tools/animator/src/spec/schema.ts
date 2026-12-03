@@ -311,7 +311,7 @@ export const Scene = z.object({
   counter: z.object({count: z.number().int().min(1), total: z.number().int().min(1).optional(),
     label: overlayCopy(3, 24), label_first: z.boolean().optional()}).refine(({count, total}) => total === undefined || count <= total).optional(),
   /** The beat the scene turns on, as the planner marks it; not used when drawing. */
-  key: z.object({t: seconds, word: z.string().optional()}).optional(),
+  key: z.object({t: seconds, pattern: z.string().nullish(), word: z.string().optional()}).optional(),
   captions: z.array(Caption).default([]),
 });
 
@@ -321,6 +321,7 @@ export const Episode = z.object({
   palette: z.string().default("aegean"),
   format: z.literal("story").optional(),
   title: z.string().optional(),
+  packaging: z.object({climax: id.optional()}).optional(),
   /** The finishing layer over story scenes: soft grade, vignette, grain. */
   finish: z.boolean().default(true),
   cast: z.record(id, Look).default({}),

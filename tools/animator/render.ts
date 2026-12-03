@@ -6,6 +6,7 @@
  *   tsx render.ts video    <episode.json> <out.mp4>             render the silent picture track
  *   tsx render.ts still    <episode.json> <scene-id> <seconds> <out.png>
  *   tsx render.ts stills   <episode.json> <out-dir> <scene-id>@<seconds> ...   many frames, one bundle
+ *   tsx render.ts thumbnails <episode.json> <youtube.json> <output-prefix>
  *
  * Audio (voice, music, loudness) stays in preview.py, which muxes it onto the video.
  */
@@ -80,6 +81,22 @@ async function main() {
       await renderStill({serveUrl, composition: comp, inputProps, frame, chromiumOptions, output: args[3]});
       return;
     }
+    case "thumbnails": {
+      const [file, metadata, prefix] = args;
+      const episode = load(file);
+      const words: unknown = JSON.parse(readFileSync(metadata, "utf-8")).thumbnail_words;
+      if (!Array.isArray(words) || words.length !== 3 || words.some(word => typeof word !== "string" || !word.trim())) {
+        throw new Error("Expected three thumbnail_words in the YouTube metadata");
+      }
+      const serveUrl = await bundle({entryPoint: path.join(here, "src/index.ts")});
+      for (const [index, phrase] of words.entries()) {
+        const inputProps = {episode, words: phrase, variant: index + 1};
+        const comp = await selectComposition({serveUrl, id: "Thumbnail", inputProps, chromiumOptions});
+        const output = path.resolve(`${prefix}.thumb-${index + 1}.png`);
+        await renderStill({serveUrl, composition: comp, inputProps, frame: 0, imageFormat: "png", chromiumOptions, output});
+      }
+      return;
+    }
     case "stills": {
       const [file, dir, ...shots] = args;
       const episode = load(file);
@@ -97,7 +114,7 @@ async function main() {
       return;
     }
     default:
-      console.error("usage: render.ts check|manifest|video|still|stills ...");
+      console.error("usage: render.ts check|manifest|video|still|stills|thumbnails ...");
       process.exit(2);
   }
 }
