@@ -1,4 +1,4 @@
-"""Narrate with Ava via edge-tts and save word boundaries for choreography and captions."""
+"""Narrate via Edge TTS and save word boundaries for choreography and captions."""
 
 import asyncio
 import json
@@ -23,17 +23,18 @@ async def synthesize(voice, rate, pitch, text, media):
     return words
 
 
-async def main(voice, rate, text, media, timings, ffmpeg="ffmpeg", reveal_word=None):
-    planned = narration.phrases(text, reveal_word)
+async def main(voice, rate, text, media, timings, ffmpeg="ffmpeg", reveal_word=None, *, storytelling=False):
+    planned = narration.phrases(text, reveal_word, storytelling=storytelling)
     if len(planned) == 1 and not planned[0][1]:
-        words = await synthesize(voice, rate, "+0Hz", text, media)
+        delivery, pitch = narration.delivery(text, rate, False, storytelling=storytelling)
+        words = await synthesize(voice, delivery, pitch, text, media)
     else:
         with tempfile.TemporaryDirectory(dir=Path(media).parent) as folder:
             clips = []
             for i, (phrase, pause, emphasis) in enumerate(planned):
                 path = Path(folder) / f"{i}.mp3"
-                delivery = f"{int(rate.rstrip('%')) - 3:+d}%" if emphasis else rate
-                boundaries = await synthesize(voice, delivery, "-4Hz" if emphasis else "+0Hz", phrase, path)
+                delivery, pitch = narration.delivery(phrase, rate, emphasis, storytelling=storytelling)
+                boundaries = await synthesize(voice, delivery, pitch, phrase, path)
                 if not boundaries:
                     raise ValueError("edge-tts returned no word boundaries for a phrase")
                 clips.append((path, boundaries, pause))
@@ -42,4 +43,6 @@ async def main(voice, rate, text, media, timings, ffmpeg="ffmpeg", reveal_word=N
 
 
 if __name__ == "__main__":
-    asyncio.run(main(*sys.argv[1:]))
+    args = sys.argv[1:]
+    storytelling = len(args) > 7 and args[-1] == "--storytelling"
+    asyncio.run(main(*(args[:-1] if storytelling else args), storytelling=storytelling))

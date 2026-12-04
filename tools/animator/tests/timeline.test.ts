@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import {check} from "../src/spec/check";
 import {captionNameWords, captionWordColour} from "../src/engine/Captions";
 import {Episode, Scene} from "../src/spec/schema";
-import {carryAtEnd, evaluate, faceOf} from "../src/engine/timeline";
+import {actorView, carryAtEnd, evaluate, faceOf, standingFrame} from "../src/engine/timeline";
 import {titleOpacity} from "../src/engine/CharacterTitles";
-import {handWorld, joints, POSES} from "../src/rigs/body";
+import {BODIES, handWorld, joints, POSES, projectedJoints, reachAngles} from "../src/rigs/body";
 import {propPoint} from "../src/engine/layout";
+import {propShape} from "../src/world/props";
 import {cameraAt, episodeShots} from "../src/engine/camera";
 import {pathPoint} from "../src/engine/paths";
 import {blinkAt, breathAt} from "../src/engine/life";
@@ -14,6 +15,51 @@ import {blinkAt, breathAt} from "../src/engine/life";
 import {savedEpisode, savedScene} from "./saved-episode";
 
 const scene = (extra: object) => Scene.parse({id: "s", duration: 6, setting: {id: "sea"}, ...extra});
+
+test("walking through three-quarter and front keeps a tilted actor's torch on the projected hand", () => {
+  const s = scene({
+    actors: [{id: "a", at: "left", holding: "torch", tilt: 12}],
+    props: [{id: "torch", kind: "torch", at: "left", scale: 0.5}],
+    timeline: [{t: 0, do: "move", who: "a", to: "right", duration: 4},
+      {t: 1, do: "turn-to-view", who: "a", view: "three-quarter", duration: 1},
+      {t: 2, do: "turn-to-view", who: "a", view: "front", duration: 1},
+      {t: 3, do: "turn-to-view", who: "a", view: "profile", duration: 1}],
+  });
+  for (const [time, angle] of [[0, 0], [1.5, 0.275], [2, 0.55], [2.5, 0.775], [3, 1], [3.5, 0.5], [4, 0]]) {
+    const {actors: [actor], props} = evaluate(s, 600, time);
+    const view = actorView(actor);
+    assert.ok(Math.abs(view - angle) < 1e-6);
+    const hand = projectedJoints(actor.body, actor.pose, view).handF;
+    const frame = standingFrame(actor, time);
+    const tilt = frame.tilt / 180 * Math.PI;
+    const item = props.get("torch")!;
+    const x = frame.x + hand.x * frame.sx * Math.cos(tilt) - hand.y * frame.sy * Math.sin(tilt);
+    const y = frame.y + hand.x * frame.sx * Math.sin(tilt) + hand.y * frame.sy * Math.cos(tilt);
+    assert.ok(Math.hypot(item.x - x, item.base - propShape("torch").height * item.scale / 2 - y) < 1e-6);
+  }
+});
+
+test("a held scene carries its last view and an explicit profile resets it at the next boundary", () => {
+  const first = scene({actors: [{id: "a", at: "center"}],
+    timeline: [{t: 0, do: "turn-to-view", who: "a", view: "front"}]});
+  assert.equal(actorView(evaluate(first, 600, 0.8).actors[0]), 1);
+  const carry = carryAtEnd(first, 600);
+  const held = scene({actors: [{id: "a", at: "center"}]});
+  const reset = scene({actors: [{id: "a", at: "center", view: "profile"}]});
+  assert.equal(actorView(evaluate(held, 600, 0, {carry}).actors[0]), 1);
+  assert.equal(actorView(evaluate(reset, 600, 0, {carry}).actors[0]), 0);
+  assert.equal(actorView(evaluate(held, 600, 0).actors[0]), 0);
+});
+
+test("arm targeting solves to the same point the front rig draws", () => {
+  const body = BODIES.woman;
+  const target = {x: 68, y: -155};
+  for (const view of [0, 0.55, 1]) {
+    const pose = {...POSES.idle, armF: reachAngles(body, POSES.idle, target, true, view)};
+    const hand = projectedJoints(body, pose, view).handF;
+    assert.ok(Math.hypot(hand.x - target.x, hand.y - target.y) < 1e-6);
+  }
+});
 
 test("a fall accelerates: it covers a quarter of the drop at half time", () => {
   const at = pathPoint("fall", {x: 0, y: 0}, {x: 100, y: 400}, 0.5, 0.5, 0, []);

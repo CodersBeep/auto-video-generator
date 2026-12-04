@@ -172,6 +172,20 @@ function rigMarkup(spec: Parameters<typeof Look.parse>[0], actor: object = {}, t
   return renderToStaticMarkup(createElement(Person, {look, state, p: palette("aegean"), t}));
 }
 
+test("a front portrait keeps both eyes visible and follows the recorded speech", () => {
+  const look = Look.parse({rig: "woman", outfit: "sari", hair: "bun"});
+  const shot = scene({actors: [{id: "ann", at: "center", view: "front", facing: "left"}],
+    speaker: "ann", voice_levels: [0, 0, 0, 1, 1, 1, 1, 0]});
+  const markup = (t: number) => renderToStaticMarkup(createElement(Person,
+    {look, state: evaluate(shot, 600, t, {cast}).actors[0], p: palette("aegean"), t}));
+  const rest = markup(0);
+  assert.match(rest, /data-view="front"/);
+  assert.equal([...rest.matchAll(/data-detail="front-eye"/g)].length, 2);
+  assert.doesNotMatch(rest, /data-detail="profile"/);
+  assert.doesNotMatch(rest, /scale\(-1 1\)"[^>]*><g data-view=/);
+  assert.match(markup(5 / 24), /data-detail="front-mouth"[^>]*><g>/);
+});
+
 test("myth wardrobes use distinct profile and garment details", () => {
   const examples = [
     [{rig: "woman", outfit: "sari", headwear: "mukut", hair: "long"},

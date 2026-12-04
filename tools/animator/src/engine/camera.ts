@@ -1,8 +1,9 @@
 import {Look, type EpisodeSpec, type SceneSpec} from "../spec/schema";
 import {ease, lerp} from "./ease";
 import {type PlacedProp, type Point, STAGE, propPoint, topOf} from "./layout";
-import {type ActorState, type SceneState, actorCentre, carryAtEnd, evaluate, faceOf, hoverBody, impactShake, type Options} from "./timeline";
-import {BODIES, joints} from "../rigs/body";
+import {type ActorState, type SceneState, actorCentre, actorView, carryAtEnd, evaluate, faceOf, hoverBody, impactShake,
+  type Options} from "./timeline";
+import {BODIES, projectedJoints} from "../rigs/body";
 import {FLYER_SCALE} from "../rigs/Flyer";
 import {propShape} from "../world/props";
 import {CAPTION_ZONE} from "./Captions";
@@ -20,7 +21,7 @@ const FRAME_MARGIN = 20;
 
 /** Top of a standing actor's head (with room for a crown or helmet). */
 function headTop(actor: ActorState): number {
-  return faceOf(actor).y - 48 * actor.scale;
+  return faceOf(actor).y - lerp(48, actor.body.headRy * 2.2, actorView(actor)) * actor.scale;
 }
 
 /** Feet of a standing actor (with a margin for the shadow). */
@@ -81,11 +82,13 @@ function flyerBounds(actor: ActorState, faceOnly: boolean): Bounds {
 function headBounds(actor: ActorState): Bounds {
   if (actor.mode === "fly" && actor.flight === "fast") return flyerBounds(actor, true);
   actor = hoverBody(actor);
-  const j = joints(actor.body, actor.pose);
+  const view = actorView(actor);
+  const j = projectedJoints(actor.body, actor.pose, view);
   const {headRx: rx, headRy: ry} = actor.body;
   // The timeline exposes the head dimensions but not the look. Allow for the tallest headwear
   // (including the peacock feather and its lift on an animal head) and the longest muzzle.
-  return bodyBounds(actor, -2.1 * rx, -2.8 * ry, 2.1 * rx, 2.5 * ry, j.head, j.headTilt);
+  const half = lerp(2.1, 1.42, view) * rx;
+  return bodyBounds(actor, -half, -lerp(2.8, 2.2, view) * ry, half, lerp(2.5, 2.25, view) * ry, j.head, j.headTilt);
 }
 
 type Portrait = "face" | "close";
@@ -96,10 +99,11 @@ function personBounds(actor: ActorState, portrait?: Portrait): Bounds {
   if (actor.pose.lie > 0.5) portrait = undefined;
   if (portrait === "face") return head;
   actor = hoverBody(actor);
-  const j = joints(actor.body, actor.pose);
+  const view = actorView(actor);
+  const j = projectedJoints(actor.body, actor.pose, view);
   const joint = (point: Point, radius: number) => bodyBounds(actor, -radius, -radius, radius, radius, point);
   const {arm, chest, limb, hips} = actor.body;
-  const shoulders = joint(j.shoulder, chest + 5);
+  const shoulders = joint(j.shoulder, chest * (1 + 0.45 * view) + 5);
   const arms = [j.elbowF, j.elbowB, j.handF, j.handB].map(point => joint(point, arm));
   const upper = [head, shoulders, ...arms];
   if (portrait === "close") {
@@ -107,9 +111,10 @@ function personBounds(actor: ActorState, portrait?: Portrait): Bounds {
     const extended = arms.filter(bounds => bounds.bottom <= shoulders.bottom + 0.25 * actor.body.upperArm * actor.scale
       && (bounds.left < shoulders.left || bounds.right > shoulders.right));
     const bounds = merge(upper);
-    return {...bounds, bottom: merge([head, shoulders, ...extended]).bottom};
+    const upperBody = view ? bodyBounds(actor, 0, 0, 0, actor.body.torso * 0.48, j.shoulder) : shoulders;
+    return {...bounds, bottom: merge([head, shoulders, upperBody, ...extended]).bottom};
   }
-  return merge([...upper, joint(j.hip, hips), ...[j.kneeF, j.kneeB].map(point => joint(point, limb)),
+  return merge([...upper, joint(j.hip, hips * (1 + 0.65 * view)), ...[j.kneeF, j.kneeB].map(point => joint(point, limb)),
     ...[j.ankleF, j.ankleB].map(point => bodyBounds(actor, 7 - limb, 2 - limb / 2, 7 + limb, 2 + limb / 2, point))]);
 }
 
@@ -382,7 +387,8 @@ function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: num
     const preferred = frameOn(initial, key.on, shot, key.angle, safe, shot === "insert" ? key.frame : undefined, key.at);
     const subject = initial.actors.find(actor => actor.id === key.on);
     if (key.portrait && subject && shot === "close") {
-      preferred.zoom = key.portrait === "push" ? 3.8 : 3.2;
+      const push = key.portrait === "push";
+      preferred.zoom = lerp(push ? 3.8 : 3.2, push ? 4.5 : 4, actorView(subject));
       const face = faceOf(subject);
       const height = STAGE.height / preferred.zoom;
       preferred.cx = face.x;

@@ -4341,6 +4341,7 @@
     "aegean"
   ],
   "actions": [
+    "turn-to-view",
     "orbit",
     "mount",
     "walk-to",
@@ -4549,6 +4550,11 @@
     "determined",
     "lie",
     "sit-ground"
+  ],
+  "actor_views": [
+    "profile",
+    "three-quarter",
+    "front"
   ],
   "transitions": [
     "cut",

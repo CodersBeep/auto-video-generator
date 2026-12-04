@@ -110,11 +110,17 @@ def main():
     parser.add_argument("output", type=Path)
     # Same setting as the Java app's narration (TTS_BINARY in the environment or the repo .env).
     parser.add_argument("--edge-tts", default=tts_binary())
+    parser.add_argument("--voice", help="Edge TTS voice for narration, such as hi-IN-SwaraNeural")
+    parser.add_argument("--speaker-voice", action="append", default=[], metavar="ACTOR=VOICE",
+                        help="choose a voice for an actor's dialogue; repeat for more actors")
+    parser.add_argument("--storytelling", action="store_true", help="vary narration pacing and pause at story beats")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--subtitles", action=argparse.BooleanOptionalAction, default=True,
                         help="draw timed narration captions (enabled by default)")
     parser.add_argument("--no-thumbnails", action="store_true", help="skip thumbnail PNGs and still write YouTube metadata")
+    parser.add_argument("--no-youtube-packaging", action="store_true",
+                        help="skip YouTube metadata and thumbnails, including the Claude metadata call")
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--topic", help="write, stage and render an episode about this topic")
     inputs.add_argument("--auto-topic", action="store_true", help="pick a matching trend from YouTube")
@@ -133,6 +139,15 @@ def main():
     parser.add_argument("--pack", choices=sorted(pack.id for pack in packs.of_kind(*packs.PLANNABLE)),
                         help="visual pack for --topic or --auto-topic (detected from the topic by default)")
     args = parser.parse_args()
+    speaker_voices = {}
+    for binding in args.speaker_voice:
+        actor, separator, voice = binding.partition("=")
+        if not separator or not re.fullmatch(r"[a-z][a-z0-9-]*", actor) or not voice.strip():
+            parser.error("--speaker-voice requires an actor ID and voice, such as savitri=hi-IN-SwaraNeural")
+        if actor in speaker_voices:
+            parser.error(f"--speaker-voice was supplied twice for {actor}")
+        speaker_voices[actor] = voice.strip()
+    args.speaker_voices = speaker_voices
     if args.plan_only and args.episode:
         parser.error("--plan-only stages a script; an --episode is already staged")
     if (args.pack or args.video_format or args.title) and not (args.topic or args.auto_topic):

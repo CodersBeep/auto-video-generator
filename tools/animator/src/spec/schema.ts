@@ -15,7 +15,9 @@ export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "tra
 /** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
   "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground"] as const;
-export const RIGS = ["man", "woman", "child", "elder", "large", "slim", "raven", "wolf", "dog", "wyvern", "cyclops", "stone-golem",
+export const HUMAN_RIGS = ["man", "woman", "child", "elder", "large", "slim"] as const;
+export const ACTOR_VIEWS = ["profile", "three-quarter", "front"] as const;
+export const RIGS = [...HUMAN_RIGS, "raven", "wolf", "dog", "wyvern", "cyclops", "stone-golem",
   "giant-spider", "griffin", ...HOOFED_RIGS] as const;
 export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jacket", "coat", "uniform", "spacesuit",
   "casual"] as const;
@@ -105,6 +107,8 @@ export const Actor = z.object({
   meditating: z.boolean().optional(),
   pose: z.enum(POSES).default("stand"),
   facing: z.union([z.enum(["left", "right"]), target]).default("right"),
+  /** Camera-facing body angle for humanoids. Facing still sets blocking and the side of a turn. */
+  view: z.enum(ACTOR_VIEWS).optional(),
   entry: z.enum(["left", "right"]).optional(),
   emotion: z.enum(EMOTIONS).default("neutral"),
   /** Size relative to a person standing at the front of the scene; smaller reads as further away. */
@@ -158,6 +162,7 @@ export const Prop = z.object({
 const base = {t: seconds, duration: z.number().min(0.05).max(60).optional(), ease: z.enum(EASES).default("inOut")};
 
 export const Action = z.discriminatedUnion("do", [
+  z.object({...base, do: z.literal("turn-to-view"), who: id, view: z.enum(ACTOR_VIEWS)}),
   z.object({...base, do: z.literal("orbit"), who: id, around: z.array(id).min(1), duration: z.number().positive()}),
   z.object({...base, do: z.literal("mount"), who: id, target: id, duration: z.number().positive()}),
   /** Walk, run or climb to an actor or prop; walkers stop within arm's reach, climbers end on top. */
@@ -376,6 +381,12 @@ export const Episode = z.object({
   icons: z.record(z.string(), z.string()).default({}),
   scenes: z.array(Scene).min(1),
 }).superRefine((episode, ctx) => {
+  function supportsView(id: string) {
+    const look = episode.cast[id];
+    return look && (HUMAN_RIGS as readonly string[]).includes(look.rig) && look.head === "human" &&
+      look.heads === 1 && look.extra_arms === 0 && !look.attachments.includes("extra-arms");
+  }
+
   episode.scenes.forEach((scene, i) => {
     const things = new Set([...scene.actors.map((a) => a.id), ...scene.props.map((p) => p.id)]);
     const props = new Set(scene.props.map((p) => p.id));
@@ -393,6 +404,8 @@ export const Episode = z.object({
     }
     for (const actor of scene.actors) {
       if (!episode.cast[actor.id]) issue(`actor ${actor.id} is not in the cast`);
+      else if (actor.view && actor.view !== "profile" && !supportsView(actor.id))
+        issue(`camera-facing view for ${actor.id} requires a single-headed, two-armed human rig`);
       if (actor.on && !props.has(actor.on)) issue(`${actor.id} stands on unknown prop ${actor.on}`);
       for (const held of [actor.holding, ...actor.extra_holding]) {
         if (held && !props.has(held)) issue(`${actor.id} holds unknown prop ${held}`);
@@ -412,6 +425,8 @@ export const Episode = z.object({
     }
     if (scene.speaker && !scene.actors.some((a) => a.id === scene.speaker)) issue(`speaker ${scene.speaker} is not in the scene`);
     for (const action of scene.timeline) {
+      if (action.do === "turn-to-view" && (!supportsView(action.who) || !scene.actors.some(actor => actor.id === action.who)))
+        issue("turn-to-view requires a staged single-headed, two-armed human actor");
       if (action.do === "orbit" && action.around.some(id => id === action.who
           || !scene.actors.some(actor => actor.id === id))) issue("orbit requires other actors as targets");
       if (action.do === "mount" && (!props.has(action.target) || !scene.actors.some(actor => actor.id === action.who)))

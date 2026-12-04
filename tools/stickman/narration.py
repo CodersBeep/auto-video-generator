@@ -6,14 +6,29 @@ import subprocess
 SENTENCE_PAUSE = .55
 REVEAL_PAUSE = .9
 MAX_PAUSE = 1.2
+SENTENCE_BREAK = re.compile(r'(?<=[.!?।…])\s+|(?<=[.!?।…]["”’])\s+')
 
 
-def phrases(text, reveal_word=None):
+def phrases(text, reveal_word=None, *, storytelling=False):
     """Return (text, pause before, emphasis) for each synthesis request."""
-    parts = re.split(r'(?<=[.!?])\s+|(?<=[.!?]["”’])\s+', text.strip())
-    planned = [(part, SENTENCE_PAUSE if i else 0, False) for i, part in enumerate(parts) if part]
+    parts = SENTENCE_BREAK.split(text.strip())
+    planned = []
+    for i, part in enumerate(parts):
+        if not part:
+            continue
+        previous = parts[i - 1].rstrip('”’"') if i else ""
+        if storytelling and previous:
+            if previous.endswith(("…", "...")):
+                pause = .72
+            elif previous.endswith("?"):
+                pause = .48
+            else:
+                pause = .28
+        else:
+            pause = SENTENCE_PAUSE if i else 0
+        planned.append((part, pause, storytelling and pause == .72))
     if reveal_word and planned:
-        trigger = reveal_word.strip('.,!?;:…“”"')
+        trigger = reveal_word.strip('.,!?;:।…“”"')
         pattern = re.compile(rf"(?<!\w){re.escape(trigger)}(?!\w)", re.I)
         for i, (part, pause, _) in enumerate(planned):
             match = pattern.search(part)
@@ -29,6 +44,17 @@ def phrases(text, reveal_word=None):
         else:
             planned[0] = (planned[0][0], REVEAL_PAUSE, True)
     return planned
+
+
+def delivery(phrase, rate, emphasis, *, storytelling=False):
+    """Vary the pace and pitch within a read while keeping one narrator's voice."""
+    if emphasis:
+        return f"{int(rate.rstrip('%')) - (5 if storytelling else 3):+d}%", "-4Hz"
+    if storytelling and phrase.rstrip('”’"').endswith("?"):
+        return rate, "+3Hz"
+    if storytelling and len(phrase.split()) <= 5:
+        return f"{int(rate.rstrip('%')) - 2:+d}%", "+0Hz"
+    return rate, "+0Hz"
 
 
 def assemble(ffmpeg, clips, media):

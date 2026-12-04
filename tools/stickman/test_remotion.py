@@ -20,6 +20,32 @@ def preview(*args, engine="remotion"):
 
 
 class RemotionEngineTests(unittest.TestCase):
+    def test_a_speaker_voice_only_changes_their_dialogue(self):
+        episode = {"format": "story", "scenes": [
+            {"id": "spoken", "narration": "Tell me why.", "duration": 4.0, "speaker": "pandora"},
+            {"id": "narrated", "narration": "The door closed.", "duration": 4.0},
+        ]}
+
+        class PictureReady(Exception):
+            pass
+
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            source = work / "source.json"
+            source.write_text(json.dumps(episode), encoding="utf-8")
+            args = SimpleNamespace(edge_tts="mock-tts", subtitles=False, ffprobe="ffprobe", ffmpeg="ffmpeg",
+                                   voice="narrator", speaker_voices={"pandora": "dialogue"})
+            with (patch.object(remotion_render, "prepare", return_value=[]),
+                  patch.object(remotion_render, "problems", return_value=[]),
+                  patch.object(remotion_render, "speak", return_value=[[0.1, 0.5, "word"]]) as tts,
+                  patch.object(remotion_render, "voice_levels", return_value=[]),
+                  patch.object(remotion_render.subprocess, "check_output", return_value="1.2"),
+                  patch.object(remotion_render, "animator", side_effect=PictureReady),
+                  self.assertRaises(PictureReady)):
+                remotion_render.render_episode(source, work, work / "output.mp4", args)
+        self.assertEqual({"Tell me why.": "dialogue", "The door closed.": "narrator"},
+                         {call.args[1]: call.kwargs["voice_name"] for call in tts.call_args_list})
+
     def test_story_closing_card_holds_question_through_spoken_cta(self):
         question = "What would you have done?"
         title = "Pandora's Jar"

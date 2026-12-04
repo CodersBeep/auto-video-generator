@@ -69,6 +69,16 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
 
 `ANIMATOR_CONCURRENCY` sets how many frames render in parallel (default: Remotion's choice).
 
+Render the Hindi Savitri example from the repository root. The narrator and Savitri use separate
+Edge TTS voices. The staged example includes walking turns, seated dialogue, and a prop held through a turn.
+
+```sh
+python3 -B tools/stickman/preview.py storage/temp/savitri-hindi.mp4 \
+  --episode tools/animator/examples/savitri-hindi.json \
+  --voice hi-IN-MadhurNeural --speaker-voice savitri=hi-IN-SwaraNeural \
+  --storytelling --no-youtube-packaging
+```
+
 ## Episode format
 
 `src/spec/schema.ts` defines it. The planner names what happens; the engine works out positions:
@@ -97,6 +107,12 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
     (`stand`, `fly`, or a key pose such as `sit`, `kneel`, `think`, `pray`, `lie`), `scale`, `tilt`,
     `emotion`, `holding` (a prop in hand from the start); `z` overrides draw order; `hidden` starts them
     invisible.
+  - Human actors can set `view` to `profile`, `three-quarter`, or `front`. Use `facing` to set the
+    side of the stage they address. A `turn-to-view` cue changes the drawing angle during a shot.
+    For example, `{"t": 1.2, "do": "turn-to-view", "who": "savitri", "view": "front", "duration": 0.8}`.
+    Start a new scene with the view you want for the cut. A held shot carries the view forward.
+    The angled rig covers single-headed human characters. Creature, extra-arm and flight poses use
+    their existing rigs.
   - `speaker`: the actor voicing the narration; `preview.py` adds `voice_levels` so their mouth follows it.
   - `timeline` (`npx tsx render.ts manifest` lists all 43 actions):
     - Moving: `walk-to`, `run-to`, `climb`, `move` (paths `line`, `arc`, `fall`, `drift`, `bounce`, `curve`
@@ -110,6 +126,8 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
   - Effects: `smoke`, `sparkle`, `dust`, `feathers`, `drips`, `splash`, `glow`, `rays`, `rain`, `leaves`,
     `sparks`, `bubbles`. An effect emits from an actor or prop (following it as it moves) or a fixed place.
   - `camera`: keys with a shot size (`establishing` … `insert`), a subject it follows, and `shake`.
+    Use `portrait: "dialogue"` on a close shot for a tight head-and-shoulders composition, or
+    `portrait: "push"` to move in gently during the hold.
   - `transition_in`: `cut`, `dissolve`, `fade-black`, `fade-white`, `whip` or `wipe`.
 - `duration` is a minimum: `preview.py` lengthens a scene to fit its narration.
 

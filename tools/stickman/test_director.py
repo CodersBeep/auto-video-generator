@@ -20,6 +20,20 @@ def scene(raw, sid="s1", narration="Pandora opened the jar.", duration=5.0, hint
     return director.normalise(raw, sid, narration, duration, hint or {}, CAST, era, CATALOG)
 
 
+class ActorViewTests(unittest.TestCase):
+    def test_normalise_preserves_human_view_and_turn_with_portrait_camera(self):
+        shot = scene({
+            "setting": {"id": "ancient-courtyard"},
+            "actors": [{"id": "pandora", "at": "center", "view": "three-quarter"}],
+            "timeline": [{"t": 1, "do": "turn-to-view", "who": "pandora", "view": "front", "duration": 1.2}],
+            "camera": [{"t": 0, "shot": "close", "on": "pandora", "portrait": "push"}],
+        }, narration="Pandora waited in the courtyard.")
+        self.assertEqual("three-quarter", shot["actors"][0]["view"])
+        self.assertIn({"t": 1, "do": "turn-to-view", "who": "pandora", "view": "front", "duration": 1.2},
+                      shot["timeline"])
+        self.assertEqual("push", shot["camera"][0]["portrait"])
+
+
 class SequencePlanDiagnosticsTests(unittest.TestCase):
     def setUp(self):
         self.rows = [(sid, "The hall is quiet.", 6, {}, None) for sid in ("s1", "s2", "s3")]

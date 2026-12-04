@@ -17,6 +17,7 @@ from statistics import median
 import subprocess
 
 import packaging
+from narration import SENTENCE_BREAK
 import quality
 import patterns
 import performance
@@ -30,6 +31,7 @@ CHAPTER_RATE = "-8%"
 SPEAK = Path(__file__).resolve().parent / "speak.py"
 # Implicit animation times from the animator's timeline.ts and grapple.ts.
 ACTION_DURATION = {
+    "turn-to-view": 0.8,
     "reach": 0.6, "point-at": 0.4, "look-at": 0.3, "emote": 0.25, "open": 0.7, "close": 0.6,
     "pose": 0.45, "tilt": 0.6, "scale": 0.8, "shed": 2, "hide": 0.3, "show": 0.3, "talk-to": 2.5,
     "shrug": 1.1, "wave": 1.6, "nod": 0.9, "bow": 1.5, "celebrate": 1.5, "jump": 0.9,
@@ -60,12 +62,13 @@ def tts_python(binary):
     return parts[1] if Path(parts[0]).name == "env" and len(parts) > 1 else parts[0]
 
 
-def speak(binary, text, voice, ffmpeg="ffmpeg", reveal_word=None, rate=RATE):
+def speak(binary, text, voice, ffmpeg="ffmpeg", reveal_word=None, rate=RATE, voice_name=VOICE, storytelling=False):
     """Narrate with word timings: [[start, end, word]], or None when the edge-tts library cannot be run."""
     timings = voice.with_suffix(".words.json")
     try:
-        pacing = [ffmpeg, reveal_word] if reveal_word else [ffmpeg]
-        subprocess.run([tts_python(binary), str(SPEAK), VOICE, rate, text, str(voice), str(timings), *pacing],
+        pacing = [ffmpeg, reveal_word or "", "--storytelling"] if storytelling else (
+            [ffmpeg, reveal_word] if reveal_word else [ffmpeg])
+        subprocess.run([tts_python(binary), str(SPEAK), voice_name, rate, text, str(voice), str(timings), *pacing],
                        check=True, capture_output=True, timeout=180)
         words = json.loads(timings.read_text(encoding="utf-8"))
     except (OSError, subprocess.SubprocessError, ValueError) as error:
@@ -80,7 +83,7 @@ def sentence_subtitles(words, text, path):
         ms = round(seconds * 1000)
         return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
 
-    sentences = [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]
+    sentences = [s for s in SENTENCE_BREAK.split(text.strip()) if s]
     counts = [len(s.split()) for s in sentences]
     if sum(counts) != len(words):  # the voice read a number or symbol as several words: one cue for the line
         sentences, counts = [text.strip()], [len(words)]
@@ -118,7 +121,7 @@ def word_captions(words, narration):
             return 5
         word, following = texts[i], re.sub(r"[^\w]", "", texts[i + 1].lower())
         bare = re.sub(r"[^\w']", "", word.lower())
-        if re.search(r"[.!?][\"')\]]*$", word):
+        if re.search(r"[.!?।…][\"”’')\]]*$", word):
             return 4
         if re.search(r"[,;:\u2014-][\"')\]]*$", word):
             return 3
@@ -548,11 +551,15 @@ def render_episode(source, work, output, args):
     scenes = episode["scenes"]
 
     rate = CHAPTER_RATE if chaptered else RATE
+    narrator = getattr(args, "voice", None) or VOICE
+    speaker_voices = getattr(args, "speaker_voices", {})
+    storytelling = getattr(args, "storytelling", False)
 
     def narrate(text, voice, scene=None):
         text = text.strip()
         if not text:
             return None
+        voice_name = speaker_voices.get(scene.get("speaker"), narrator) if scene else narrator
         reveal_word = None
         if scene and (sound.reveal(scene) or scene.get("id") in headlines):
             reveal_word = (scene.get("key") or {}).get("word") or next(
@@ -560,10 +567,16 @@ def render_episode(source, work, output, args):
                 text.split()[0])
         extra = {k: v for k, v in (("ffmpeg", args.ffmpeg), ("reveal_word", reveal_word), ("rate", rate))
                  if v != {"ffmpeg": "ffmpeg", "reveal_word": None, "rate": RATE}[k]}
+        if voice_name != VOICE:
+            extra["voice_name"] = voice_name
+        if storytelling:
+            extra["storytelling"] = True
         words = speak(args.edge_tts, text, voice, **extra)
         if words is None:
+            if storytelling:
+                raise RuntimeError(f"Storytelling voice synthesis failed for {voice.stem} with {voice_name}")
             subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
-            subprocess.run([args.edge_tts, "--voice", VOICE, f"--rate={CHAPTER_RATE if chaptered else RATE}",
+            subprocess.run([args.edge_tts, "--voice", voice_name, f"--rate={rate}",
                             "--text", text, "--write-media", str(voice), *subtitles], check=True)
         elif args.subtitles:
             sentence_subtitles(words, text, voice.with_suffix(".srt"))
@@ -680,6 +693,9 @@ def render_episode(source, work, output, args):
     rendered = work / "preview.mp4"
     normalize_and_mux(args.ffmpeg, picture, mixed, rendered)
     rendered.replace(output)
+
+    if getattr(args, "no_youtube_packaging", False):
+        return
 
     import youtube_packaging
     from spend import BudgetExceeded

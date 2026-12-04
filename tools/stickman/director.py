@@ -76,6 +76,7 @@ ACTIONS = {
     **{name: {"who": "actor", "target": "thing"} for name in ("dip", "drop-into", "look-into")},
     **{name: {"who": "actor"} for name in ("drink", "hold-up", "eye-patch")},
     "emote": {"who": "actor", "emotion": "emotion"},
+    "turn-to-view": {"who": "actor", "view": "view"},
     **{name: {"who": "actor"} for name in ("shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray",
                                           "recoil", "strike", "stagger", "embrace", "eat", "kneel", "stand-up", "cower", "fall-down", "knock-back", "sleep", "wake",
                                           "lower-arm", "drop", "shed")},
@@ -106,6 +107,7 @@ GUIDE = """Actions, each {"t": seconds from the scene start, "do": name, ...}; a
   walk-to / run-to {who, target}   climb {who, target: prop}   move {who, to: place or id, path: line|arc|fall|drift|bounce}
   descend / ascend {who, to: place} glide from the current position with a divine halo
   reach / point-at / look-at / talk-to {who, target}   lower-arm {who}   emote {who, emotion}
+  turn-to-view {who, view: profile|three-quarter|front} turns a single-headed human toward or away from camera
   gestures {who}: shrug wave nod bow celebrate jump think pray recoil strike stagger embrace eat
   kneel / stand-up / cower / fall-down / sleep / wake {who}   sit {who, on: prop (optional)}
   pick-up / carry {who, target: prop}   give {who, to: actor}   put-down {who, on: prop (optional)}   drop {who}
@@ -1591,6 +1593,8 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         "the mood; use weather rain or wind only when it helps.\n"
         "- Vary the camera: alternate wide, medium and close across scenes, and add a second camera key to push "
         "in on the key moment.\n"
+        "- On an important human dialogue or reaction shot, set the actor's view to three-quarter or front. "
+        "Use turn-to-view for a visible turn within an established shot. The actor's facing still controls screen direction.\n"
         "- Props: use the kinds below. For anything else, use {\"kind\": \"icon\", \"icon\": \"plain noun\"}. Put small "
         "props on a table, pedestal or chest with \"on\"; never put two characters, or a character and a prop, in the "
         "same spot.\n"
@@ -1951,6 +1955,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                                      for i, cid in enumerate(presence["present"])
                                      if cid not in supplied and cid not in down)]
     actors = []
+    actor_views = catalog.get("actor_views", ())
+    view_actors = set()
     for item in raw_actors:
         if not isinstance(item, dict) or ident(item.get("id")) not in cast or len(actors) >= limit \
                 or ident(item["id"]) in down or "creature" in cast[ident(item["id"])]:
@@ -1978,6 +1984,13 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             actor["scale"] = min(2.5, max(actor.get("scale", 0), gods.GIANT_SCALE))
         if type(item.get("z")) is int:
             actor["z"] = min(5, max(-5, item["z"]))
+        look = cast[actor["id"]]
+        if (look.get("rig") in ("man", "woman", "child", "elder", "large", "slim")
+                and look.get("head", "human") == "human" and look.get("heads", 1) == 1
+                and not look.get("extra_arms") and "extra-arms" not in look.get("attachments", ())):
+            view_actors.add(actor["id"])
+            if item.get("view") in actor_views:
+                actor["view"] = item["view"]
         actors.append(actor)
     actor_ids = {a["id"] for a in actors}
     for actor in actors:
@@ -2018,6 +2031,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
             return value in catalog["emotions"]
         if kind == "pose":
             return value in catalog["poses"]
+        if kind == "view":
+            return value in actor_views
         if kind == "effect":
             return value in catalog["effects"]
         return isinstance(value, (int, float))
@@ -2032,10 +2047,12 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                         and emitter.split(".")[0] in actor_ids and emitter.endswith((".hand", ".feet")))
         if not all((field == "from" and actor_anchor) or points_at(kind, item.get(field)) for field, kind in need.items()):
             continue
+        if item["do"] == "turn-to-view" and ident(item.get("who")) not in view_actors:
+            continue
         action = {"t": round(min(max(0.0, float(item["t"])), duration - 0.3), 2), "do": item["do"]}
         for field, kind in need.items():
             value = item[field]
-            action[field] = value if kind in ("emotion", "pose", "effect", "number") or not isinstance(value, str) \
+            action[field] = value if kind in ("emotion", "pose", "view", "effect", "number") or not isinstance(value, str) \
                 else (value if "." in value else ident(value))
         if isinstance(item.get("duration"), (int, float)) and 0.1 <= item["duration"] <= 20:
             action["duration"] = float(item["duration"])
@@ -2077,6 +2094,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                 key["ease"] = item["ease"]  # "cut" jumps to this key at its time (cut on the action)
             if item.get("angle") == "low":
                 key["angle"] = "low"  # looking up at a god or giant
+            if key["shot"] == "close" and item.get("portrait") in ("dialogue", "push"):
+                key["portrait"] = item["portrait"]
             if isinstance(item.get("shake"), (int, float)) and item["shake"] > 0:
                 key["shake"] = round(min(1.0, float(item["shake"])), 2)  # impacts and quakes jolt the frame
             camera.append(key)
