@@ -188,6 +188,17 @@ class RemotionEngineTests(unittest.TestCase):
         self.assertEqual(pages[1]["start"], pages[0]["end"])
         self.assertEqual({"t": 1.8, "text": "and"}, pages[1]["words"][0])
 
+    def test_preparation_preserves_embedded_artwork_alongside_library_icons(self):
+        svg = '<path fill="#d9a441" d="M0 4h22v8H0z"/>'
+        episode = {
+            "icons": {"silk-band": svg},
+            "scenes": [{"props": [{"kind": "icon", "icon": "silk-band"},
+                                  {"kind": "icon", "icon": "rocket"}]}],
+        }
+        self.assertEqual([], remotion_render.prepare(episode))
+        self.assertEqual(svg, episode["icons"]["silk-band"])
+        self.assertIn("rocket", episode["icons"])
+
     def test_checker_accepts_example_and_names_problems(self):
         self.assertEqual([], remotion_render.problems(EXAMPLE))
         broken = json.loads(EXAMPLE.read_text(encoding="utf-8"))

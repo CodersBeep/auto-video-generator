@@ -5,7 +5,7 @@ import {EMOTIONS, type LookSpec} from "../spec/schema";
 import {blinkAt, breathAt, glintAt, swayAt} from "../engine/life";
 import {actorView, hoverBody, standingFrame, type ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
-import {type Body, type Joints, type Point, blend, extraArm, joints, projectedArmShoulder, projectedJoints} from "./body";
+import {type Body, type Joints, type Point, armShoulder, blend, extraArm, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
 import {propShape} from "../world/props";
 import {Raven} from "./Raven";
@@ -210,35 +210,29 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
   state = hoverBody(state);
   const lie = state.pose.lie;
   const frame = standingFrame(state, t);
-  const view = actorView(state);
-  // Once the far side starts to appear, hand off to the frontal artwork over the same projected joints.
-  const handoff = Math.min(1, view / 0.24);
-  const frontal = handoff * handoff * (3 - 2 * handoff);
+  const frontal = actorView(state) === 1 && look.head === "human";
   const height = state.body.thigh + state.body.shin + state.body.torso;
   return (
     <g transform={`translate(${frame.x} ${frame.y}) rotate(${frame.tilt}) scale(${frame.sx} ${frame.sy})`}>
       {state.blur > 0.05 && <SpeedLines state={state} p={p} height={height} fly={false} />}
       {!hovering && <ellipse cx={0} cy={2} rx={46 + 60 * lie} ry={8} fill={p.shadow} opacity={0.25} />}
       <g transform={`translate(${frame.fallX} ${frame.fallY}) rotate(${frame.fall})`}>
-        {frontal === 0 && <Standing style={style} look={look} state={state} p={p} t={t} blink={blink} breath={breath} trail={sway} />}
-        {frontal > 0 && frontal < 1 && <g opacity={1 - frontal}>
-          <Standing style={style} look={look} state={state} p={p} t={t} blink={blink} breath={breath} trail={sway} view={view} />
-        </g>}
-        {frontal > 0 && <g opacity={frontal}>
-          <FrontPerson look={look} state={state} p={p} t={t} view={view} style={style} trail={sway}
-            face={expressionAt(state, t, blink)} breath={breath} garment={GARMENTS[look.outfit]} />
-        </g>}
+        {frontal
+          ? <FrontPerson look={look} state={state} p={p} t={t} style={style} trail={sway}
+              face={expressionAt(state, t, blink)} breath={breath} garment={GARMENTS[look.outfit]} />
+          : <Standing style={style} look={look} state={state} p={p} t={t} blink={blink}
+              breath={breath} trail={sway} />}
       </g>
     </g>
   );
 }
 
-function Standing({style, look, state, p, t, blink, breath, trail, view = 0}: {
+function Standing({style, look, state, p, t, blink, breath, trail}: {
   style: ReturnType<typeof wardrobe>; look: LookSpec; state: ActorState; p: Palette; t: number;
-  blink: number; breath: number; trail: number; view?: number;
+  blink: number; breath: number; trail: number;
 }) {
   const body = state.body;
-  const j: Joints = projectedJoints(body, state.pose, view);
+  const j: Joints = joints(body, state.pose);
   const baseGarment = GARMENTS[look.outfit];
   const garment = style === "greek" && look.outfit === "robe" && !state.costume?.includes("robe")
     ? {...baseGarment, sleeve: "short" as const} : baseGarment;
@@ -277,7 +271,7 @@ function Standing({style, look, state, p, t, blink, breath, trail, view = 0}: {
   const breathingShoulder = (shoulder: Point) => ({...shoulder, y: shoulder.y + breathe});
   const arm = (front: boolean, index?: number) => {
     const extra = index === undefined ? undefined : extraArm(j, index);
-    const s = breathingShoulder(extra?.shoulder ?? projectedArmShoulder(j, body, view, front));
+    const s = breathingShoulder(extra?.shoulder ?? armShoulder(j, front));
     const e = extra?.elbow ?? (front ? j.elbowF : j.elbowB);
     const h = extra?.hand ?? (front ? j.handF : j.handB);
     const bare = front && !extra ? skin : skinShade;

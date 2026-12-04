@@ -102,7 +102,7 @@
           "at": {
             "x": 0.39
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "yama",
           "emotion": "determined"
         },
@@ -111,7 +111,7 @@
           "at": {
             "x": 0.65
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "savitri",
           "holding": "pasha",
           "scale": 1.19
@@ -132,7 +132,6 @@
           "t": 5.7,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 1.25,
           "view": "front"
         },
         {
@@ -176,7 +175,7 @@
           "at": {
             "x": 0.31
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "aswapati"
         },
         {
@@ -194,7 +193,7 @@
           "at": {
             "x": 0.79
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "savitri"
         }
       ],
@@ -227,7 +226,6 @@
           "t": 3.8,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 0.92,
           "view": "front"
         },
         {
@@ -307,7 +305,7 @@
           "at": {
             "x": 0.47
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "right",
           "emotion": "determined",
           "scale": 1.06
@@ -319,7 +317,6 @@
           "t": 3.45,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 1.05,
           "view": "front"
         },
         {
@@ -365,7 +362,7 @@
           "at": {
             "x": 0.38
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "dyumatsena"
         },
         {
@@ -373,7 +370,7 @@
           "at": {
             "x": 0.24
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "right",
           "holding": "basket"
         },
@@ -426,7 +423,6 @@
           "t": 6.4,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 0.95,
           "view": "front"
         },
         {
@@ -480,7 +476,7 @@
           "at": {
             "x": 0.65
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "right"
         }
       ],
@@ -499,7 +495,6 @@
           "t": 3.7,
           "who": "satyavan",
           "do": "turn-to-view",
-          "duration": 0.86,
           "view": "profile"
         },
         {
@@ -547,7 +542,7 @@
           "at": {
             "x": 0.22
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "right"
         },
         {
@@ -555,7 +550,7 @@
           "at": {
             "x": 0.42
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "right"
         }
       ],
@@ -592,7 +587,6 @@
           "t": 2.1,
           "who": "satyavan",
           "do": "turn-to-view",
-          "duration": 1.15,
           "view": "front"
         },
         {
@@ -606,8 +600,7 @@
           "t": 4.9,
           "who": "satyavan",
           "do": "turn-to-view",
-          "duration": 1.2,
-          "view": "three-quarter"
+          "view": "front"
         },
         {
           "t": 6.7,
@@ -649,7 +642,7 @@
           "at": {
             "x": 0.52
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "right"
         },
         {
@@ -683,7 +676,6 @@
           "t": 2,
           "who": "satyavan",
           "do": "turn-to-view",
-          "duration": 1.15,
           "view": "front"
         },
         {
@@ -749,7 +741,7 @@
           "at": {
             "x": 0.44
           },
-          "view": "three-quarter",
+          "view": "front",
           "pose": "kneel",
           "emotion": "sad",
           "facing": "satyavan"
@@ -805,7 +797,6 @@
           "t": 6.5,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 1.3,
           "view": "front"
         }
       ],
@@ -840,7 +831,7 @@
           "at": {
             "x": 0.32
           },
-          "view": "three-quarter",
+          "view": "front",
           "pose": "kneel",
           "facing": "yama",
           "emotion": "sad"
@@ -928,8 +919,7 @@
           "t": 4.3,
           "who": "yama",
           "do": "turn-to-view",
-          "duration": 1,
-          "view": "three-quarter"
+          "view": "front"
         },
         {
           "t": 4.8,
@@ -1013,14 +1003,12 @@
           "t": 0.9,
           "who": "yama",
           "do": "turn-to-view",
-          "duration": 1.2,
-          "view": "three-quarter"
+          "view": "front"
         },
         {
           "t": 3.8,
           "who": "yama",
           "do": "turn-to-view",
-          "duration": 1.15,
           "view": "front"
         }
       ],
@@ -1052,7 +1040,7 @@
           "at": {
             "x": 0.25
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "right"
         },
         {
@@ -1099,8 +1087,7 @@
           "t": 4.1,
           "who": "yama",
           "do": "turn-to-view",
-          "duration": 0.86,
-          "view": "three-quarter"
+          "view": "front"
         },
         {
           "t": 5.8,
@@ -1112,7 +1099,6 @@
           "t": 7.8,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 1.15,
           "view": "front"
         }
       ],
@@ -1150,7 +1136,7 @@
           "at": {
             "x": 0.34
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "yama"
         },
         {
@@ -1158,7 +1144,7 @@
           "at": {
             "x": 0.69
           },
-          "view": "three-quarter",
+          "view": "front",
           "holding": "pasha",
           "facing": "savitri",
           "scale": 1.12
@@ -1192,7 +1178,6 @@
           "t": 4.7,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 0.86,
           "view": "front"
         },
         {
@@ -1238,7 +1223,7 @@
           "at": {
             "x": 0.52
           },
-          "view": "three-quarter",
+          "view": "front",
           "emotion": "determined",
           "scale": 1.05
         }
@@ -1249,7 +1234,6 @@
           "t": 1.4,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 1.26,
           "view": "front"
         },
         {
@@ -1455,8 +1439,7 @@
           "t": 6.2,
           "who": "yama",
           "do": "turn-to-view",
-          "duration": 1.2,
-          "view": "three-quarter"
+          "view": "front"
         },
         {
           "t": 6.85,
@@ -1495,7 +1478,7 @@
           "at": {
             "x": 0.44
           },
-          "view": "three-quarter",
+          "view": "front",
           "pose": "kneel",
           "facing": "satyavan",
           "emotion": "sad"
@@ -1589,8 +1572,7 @@
           "t": 6.85,
           "who": "satyavan",
           "do": "turn-to-view",
-          "duration": 1.2,
-          "view": "three-quarter"
+          "view": "front"
         },
         {
           "t": 7.75,
@@ -1639,7 +1621,7 @@
           "at": {
             "x": 0.83
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "dyumatsena"
         },
         {
@@ -1647,7 +1629,7 @@
           "at": {
             "x": 0.17
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "right"
         },
         {
@@ -1655,7 +1637,7 @@
           "at": {
             "x": 0.31
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "right"
         }
       ],
@@ -1718,7 +1700,6 @@
           "t": 8.1,
           "who": "satyavan",
           "do": "turn-to-view",
-          "duration": 1.25,
           "view": "front"
         }
       ],
@@ -1761,7 +1742,7 @@
           "at": {
             "x": 0.33
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "dyumatsena"
         },
         {
@@ -1769,7 +1750,7 @@
           "at": {
             "x": 0.745
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "dyumatsena",
           "emotion": "happy"
         },
@@ -1778,7 +1759,7 @@
           "at": {
             "x": 0.85
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "dyumatsena",
           "emotion": "happy"
         }
@@ -1812,7 +1793,6 @@
           "t": 4.0,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 1.15,
           "view": "front"
         },
         {
@@ -1825,7 +1805,6 @@
           "t": 7.1,
           "who": "satyavan",
           "do": "turn-to-view",
-          "duration": 1.15,
           "view": "front"
         }
       ],
@@ -1858,7 +1837,7 @@
           "at": {
             "x": 0.42
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "satyavan",
           "emotion": "happy"
         },
@@ -1867,7 +1846,7 @@
           "at": {
             "x": 0.56
           },
-          "view": "three-quarter",
+          "view": "front",
           "facing": "savitri",
           "emotion": "happy"
         }
@@ -1893,15 +1872,13 @@
           "t": 3.8,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 1.15,
           "view": "front"
         },
         {
           "t": 6.5,
           "who": "savitri",
           "do": "turn-to-view",
-          "duration": 1.17,
-          "view": "three-quarter"
+          "view": "front"
         },
         {
           "t": 7.75,

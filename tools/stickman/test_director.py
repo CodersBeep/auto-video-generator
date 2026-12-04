@@ -21,15 +21,18 @@ def scene(raw, sid="s1", narration="Pandora opened the jar.", duration=5.0, hint
 
 
 class ActorViewTests(unittest.TestCase):
-    def test_normalise_preserves_human_view_and_turn_with_portrait_camera(self):
+    def test_normalise_maps_legacy_angles_and_keeps_portrait_camera(self):
         shot = scene({
             "setting": {"id": "ancient-courtyard"},
             "actors": [{"id": "pandora", "at": "center", "view": "three-quarter"}],
-            "timeline": [{"t": 1, "do": "turn-to-view", "who": "pandora", "view": "front", "duration": 1.2}],
+            "timeline": [{"t": 1, "do": "turn-to-view", "who": "pandora", "view": "profile"},
+                         {"t": 2, "do": "turn-to-view", "who": "pandora", "view": "three-quarter", "duration": 1.2}],
             "camera": [{"t": 0, "shot": "close", "on": "pandora", "portrait": "push"}],
         }, narration="Pandora waited in the courtyard.")
-        self.assertEqual("three-quarter", shot["actors"][0]["view"])
-        self.assertIn({"t": 1, "do": "turn-to-view", "who": "pandora", "view": "front", "duration": 1.2},
+        self.assertEqual("front", shot["actors"][0]["view"])
+        self.assertIn({"t": 1, "do": "turn-to-view", "who": "pandora", "view": "profile"},
+                      shot["timeline"])
+        self.assertIn({"t": 2, "do": "turn-to-view", "who": "pandora", "view": "front"},
                       shot["timeline"])
         self.assertEqual("push", shot["camera"][0]["portrait"])
 

@@ -31,7 +31,6 @@ CHAPTER_RATE = "-8%"
 SPEAK = Path(__file__).resolve().parent / "speak.py"
 # Implicit animation times from the animator's timeline.ts and grapple.ts.
 ACTION_DURATION = {
-    "turn-to-view": 0.8,
     "reach": 0.6, "point-at": 0.4, "look-at": 0.3, "emote": 0.25, "open": 0.7, "close": 0.6,
     "pose": 0.45, "tilt": 0.6, "scale": 0.8, "shed": 2, "hide": 0.3, "show": 0.3, "talk-to": 2.5,
     "shrug": 1.1, "wave": 1.6, "nod": 0.9, "bow": 1.5, "celebrate": 1.5, "jump": 0.9,
@@ -237,7 +236,9 @@ def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, trav
             continue
         verb = action["do"]
         duration = action.get("duration", ACTION_DURATION.get(verb, 0.5))
-        if verb == "effect":
+        if verb == "turn-to-view":
+            duration = 0.0
+        elif verb == "effect":
             kind = action.get("kind")
             duration = action.get("duration", EFFECT_DURATION.get(kind, 0.5))
             if held_next and (kind in {"beam", "shockwave"} or kind == "burst" and action.get("radial")):
@@ -278,14 +279,15 @@ def prepare(episode):
     """Turn the planner-friendly forms into what the animator draws, in place.
 
     A graphic written as {"type", "data", "heading"} is built by graphics.build (with country outlines for
-    maps); an icon prop names a thing in plain words and gets the closest library icon. Every icon used is
-    embedded once in episode["icons"]. Returns problems the planner can fix, in plain words.
+    maps). Keep icons embedded in the episode and resolve other icon names from the library.
+    Returns problems the planner can fix, in plain words.
     """
     import graphics
     import icons
 
     found = []
     used = set()
+    embedded = episode.get("icons", {})
     for scene in episode.get("scenes", []):
         if episode.get("format") == "story":
             scene.pop("character_titles", None)
@@ -305,13 +307,15 @@ def prepare(episode):
             if prop.get("kind") != "icon":
                 continue
             wanted = prop.get("icon", "")
+            if wanted in embedded:
+                continue
             name = wanted if icons.exists(wanted) else icons.resolve(wanted)
             if not name:
                 found.append(f"{where}: no icon looks like {wanted!r}; name a common object")
                 continue
             prop["icon"] = name
             used.add(name)
-    episode["icons"] = {**episode.get("icons", {}), **{name: icons.svg(name) for name in sorted(used)}}
+    episode["icons"] = {**embedded, **{name: icons.svg(name) for name in sorted(used - embedded.keys())}}
     return found
 
 

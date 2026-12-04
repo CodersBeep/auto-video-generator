@@ -16,7 +16,7 @@ export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "tra
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
   "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground"] as const;
 export const HUMAN_RIGS = ["man", "woman", "child", "elder", "large", "slim"] as const;
-export const ACTOR_VIEWS = ["profile", "three-quarter", "front"] as const;
+export const ACTOR_VIEWS = ["profile", "front"] as const;
 export const RIGS = [...HUMAN_RIGS, "raven", "wolf", "dog", "wyvern", "cyclops", "stone-golem",
   "giant-spider", "griffin", ...HOOFED_RIGS] as const;
 export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jacket", "coat", "uniform", "spacesuit",
@@ -41,6 +41,8 @@ export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash
 export const TRANSITIONS = ["cut", "continue", "dissolve", "fade-black", "fade-white", "whip", "wipe"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
+// Keep episodes authored with the old intermediate view renderable.
+const actorView = z.preprocess(view => view === "three-quarter" ? "front" : view, z.enum(ACTOR_VIEWS));
 /** An actor or prop id, optionally with a part: "jar" or "jar.lid". */
 const target = z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/);
 const overlayCopy = (words: number, length: number) => z.string().trim().min(1).max(length)
@@ -107,8 +109,8 @@ export const Actor = z.object({
   meditating: z.boolean().optional(),
   pose: z.enum(POSES).default("stand"),
   facing: z.union([z.enum(["left", "right"]), target]).default("right"),
-  /** Camera-facing body angle for humanoids. Facing still sets blocking and the side of a turn. */
-  view: z.enum(ACTOR_VIEWS).optional(),
+  /** Profile or straight-on artwork. Facing still sets the direction on stage. */
+  view: actorView.optional(),
   entry: z.enum(["left", "right"]).optional(),
   emotion: z.enum(EMOTIONS).default("neutral"),
   /** Size relative to a person standing at the front of the scene; smaller reads as further away. */
@@ -162,7 +164,7 @@ export const Prop = z.object({
 const base = {t: seconds, duration: z.number().min(0.05).max(60).optional(), ease: z.enum(EASES).default("inOut")};
 
 export const Action = z.discriminatedUnion("do", [
-  z.object({...base, do: z.literal("turn-to-view"), who: id, view: z.enum(ACTOR_VIEWS)}),
+  z.object({...base, do: z.literal("turn-to-view"), who: id, view: actorView}),
   z.object({...base, do: z.literal("orbit"), who: id, around: z.array(id).min(1), duration: z.number().positive()}),
   z.object({...base, do: z.literal("mount"), who: id, target: id, duration: z.number().positive()}),
   /** Walk, run or climb to an actor or prop; walkers stop within arm's reach, climbers end on top. */

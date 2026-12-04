@@ -60,9 +60,9 @@ function FrontHat({kind, p, accent}: {kind: LookSpec["headwear"]; p: Palette; ac
   return null;
 }
 
-function FrontHead({look, p, skin, hair, face, gaze, t, indian, view, trail}: {
+function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
   look: LookSpec; p: Palette; skin: string; hair: string; face: ProfileExpression;
-  gaze: number; t: number; indian: boolean; view: number; trail: number;
+  gaze: number; t: number; indian: boolean; trail: number;
 }) {
   const ink = p.ink;
   const gold = cloth(p, look.material === "flesh" ? "gold" : look.accent);
@@ -73,31 +73,20 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, view, trail}: {
   const eyeOpen = Math.max(0.06, face.blink * face.eye * (1 - face.arc * 0.5));
   const mouth = face.open;
   const decorated = indian || look.aura || look.headwear === "mukut" || look.insignia.includes("earrings");
-  const yaw = 1 - view;
-  const axis = yaw * 20;
-  const far = Math.max(0, Math.min(1, (view - 0.22) / 0.49));
-  const farEar = Math.max(0, (view - 0.52) / 0.48);
-  const nearEye = mixNumber(16, -11.5, view);
-  const farEye = mixNumber(28, 11.5, view);
-  const nose = yaw * yaw * 8;
-  const faceShape = `M0 -30 C17 -30 26 -20 27 -6 C27 -3 27 0 ${27 + nose} ${5 * yaw}
-    Q${28 + nose} ${7 * yaw} 26 ${9 * yaw} C26 13 17 23 ${7 + 7 * yaw} 28
-    Q${7 * yaw} 31 ${-7 + 7 * yaw} 28 C-17 23 -27 11 -27 -6 C-26 -20 -17 -30 0 -30Z`;
   return <g data-detail="frontal-head">
     {(look.headwear === "hood" || look.headwear === "headscarf" || veil) && <path
       d="M-24 -24 Q0 -51 24 -24 C37 -6 28 30 39 49 Q17 64 6 40 H-6
         Q-18 62 -38 52 C-26 25 -36 -8 -24 -24Z"
       fill={veil ? p.bone : accent} {...outline(veil ? p.bone : accent)} />}
     {long && (look.hair === "long" && indian
-      ? <Braid hair={hair} tie={gold} links={8} transform={`translate(${-24 + yaw * 8} 16) rotate(${18 + trail * 0.35}) scale(.82)`} />
+      ? <Braid hair={hair} tie={gold} links={8} transform={`translate(-24 16) rotate(${18 + trail * 0.35}) scale(.82)`} />
       : <path d={`M-21 -20 Q-35 0 -30 29 L${-34 + trail * 0.35} 56 Q-20 66 -12 50
         L12 50 Q25 63 ${33 + trail * 0.35} 56 L30 26 Q35 2 21 -20Z`} fill={hair} {...outline(hair)} />)}
-    {!cover && look.hair === "bun" && look.headwear !== "jata" && <g transform={`translate(${-12 * yaw} 0)`}>
+    {!cover && look.hair === "bun" && look.headwear !== "jata" && <g>
       <ellipse cy={-31} rx={17} ry={12} fill={hair} {...outline(hair)} />
       <path d="M-11 -32 Q0 -39 11 -32" stroke={light(hair)} fill="none" strokeWidth={1.5} />
     </g>}
-    {sides.map(side => <g key={side} opacity={side === -1 ? 1 : farEar}
-      transform={side === -1 ? `translate(${15 * yaw} 0) scale(-1 1)` : "scale(1 1)"}>
+    {sides.map(side => <g key={side} transform={`scale(${side} 1)`}>
       <path d="M23 -5 C34 -11 33 11 24 13Z" fill={skin} {...outline(skin)} />
       <path d="M26 0 Q30 -2 27 6" stroke={shade(skin)} strokeWidth={1.5} fill="none" />
       {decorated && <g>
@@ -106,30 +95,27 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, view, trail}: {
         <circle cx={27} cy={20} r={1.7} fill={p.cloth.red} />
       </g>}
     </g>)}
-    <path d={faceShape} fill={skin} {...outline(skin)} />
+    <path d="M0 -30 C17 -30 26 -20 27 -6 C29 11 17 23 7 28 Q0 31 -7 28
+      C-17 23 -29 11 -27 -6 C-26 -20 -17 -30 0 -30Z" fill={skin} {...outline(skin)} />
     <path d="M24 -12 Q28 11 12 24 Q1 32 -10 27 Q7 24 17 11 Q21 4 24 -12Z"
       fill={mix(skin, p.shadow, 0.24)} />
     {!cover && look.hair !== "bald" && <g>
-      <path d={`M-27 -4 Q-33 -28 -13 -32 Q4 -38 19 -29 Q30 -23 27 -4 Q21 -10 20 -18
-        Q${6 + 8 * yaw} -18 ${axis * 0.75} -24 Q${-8 + 10 * yaw} -18 ${-20 + 11 * yaw} -17
-        Q-22 ${-7 + 14 * yaw} -27 ${-4 + 15 * yaw}Z`} fill={hair} {...outline(hair, 1.1)} />
+      <path d="M-27 -4 Q-33 -28 -13 -32 Q4 -38 19 -29 Q30 -23 27 -4 Q21 -10 20 -18
+        Q6 -18 0 -24 Q-8 -18 -20 -17 Q-22 -7 -27 -4Z" fill={hair} {...outline(hair, 1.1)} />
       {look.hair === "curly" ? [-20, -10, 0, 10, 20].map((x, i) =>
         <circle key={x} cx={x} cy={-24 - (2 - Math.abs(i - 2)) * 3} r={7} fill={hair} stroke={light(hair)} strokeWidth={1} />)
         : <path d="M-20 -24 Q-7 -30 0 -27 Q8 -30 18 -25" stroke={light(hair)} fill="none" strokeWidth={1.6} />}
     </g>}
-    {look.beard && <g transform={`translate(${axis * 0.64} 0) scale(${1 - 0.31 * yaw} 1)`}>
+    {look.beard && <g>
       <path d="M-24 8 Q-19 15 -10 14 Q0 10 10 14 Q19 15 24 8
         Q22 25 9 33 L0 36 -9 33 Q-22 25 -24 8Z" fill={hair} {...outline(hair)} />
       <path d="M-16 22 Q0 32 16 22 M-12 28 Q0 35 12 28" stroke={light(hair)} opacity={0.65} fill="none" strokeWidth={1.2} />
       <path d="M-11 10 Q-5 5 0 10 Q5 5 11 10 L8 14 Q3 13 0 12 Q-3 13 -8 14Z" fill={hair} />
     </g>}
     {sides.map(side => {
-      const isFar = side === 1;
-      const x = isFar ? farEye : nearEye;
       const y = -3.6;
       const lift = 10 + face.raise * 22;
-      return <g key={side} opacity={isFar ? far : 1}
-        transform={`translate(${x} 0) scale(${isFar ? 1 - 0.62 * yaw : 1 - 0.08 * yaw} 1)`}>
+      return <g key={side} transform={`translate(${side * 11.5} 0)`}>
         <path d={`M${-side * 5} ${-lift + face.brow * 10} Q0 ${-lift - 3}
           ${side * 6} ${-lift - face.brow * 7}`} fill="none" stroke={hair}
           strokeWidth={2.6} strokeLinecap="round" opacity={0.68 + face.browOpacity * 0.3} />
@@ -141,15 +127,14 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, view, trail}: {
         {look.glasses && <circle cy={y} r={9.1} fill="none" stroke={ink} strokeWidth={1.45} />}
       </g>;
     })}
-    {look.glasses && <path d={`M${nearEye + 7} -4 Q${axis} -6 ${farEye - 7 + 5 * yaw} -4`}
-      opacity={far} fill="none" stroke={ink} strokeWidth={1.45} />}
+    {look.glasses && <path d="M-2.4 -4 Q0 -6 2.4 -4" fill="none" stroke={ink} strokeWidth={1.45} />}
     {look.attachments.includes("eye-patch") && <g data-detail="eye-patch">
       <path d="M-26 -12 L26 2" fill="none" stroke={ink} strokeWidth={2.5} />
-      <ellipse cx={nearEye} cy={-3.6} rx={8.4} ry={6.4} fill={ink} />
+      <ellipse cx={-11.5} cy={-3.6} rx={8.4} ry={6.4} fill={ink} />
     </g>}
-    <path d={`M${axis + 1} -4 L${axis - 2 + 9 * yaw} 5 Q${axis + 3 * yaw} 8 ${axis + 4 - 2 * yaw} 5`}
+    <path d="M1 -4 L-2 5 Q0 8 4 5"
       fill="none" stroke={mix(skin, p.shadow, 0.44)} strokeWidth={1.5} strokeLinecap="round" />
-    <g data-detail="front-mouth" transform={`translate(${axis * 0.88} ${look.beard ? 15 : 15.5}) scale(${1 - 0.48 * yaw} 1)`}>
+    <g data-detail="front-mouth" transform={`translate(0 ${look.beard ? 15 : 15.5})`}>
       {mouth > 0.16
         ? <g>
           <path d={`M-7 0 Q0 -2 7 0 Q6 ${3 + mouth * 10} 0 ${3 + mouth * 10}
@@ -160,16 +145,14 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, view, trail}: {
             stroke={look.beard ? light(hair) : mix(skin, p.shadow, 0.74)} strokeWidth={1.55} strokeLinecap="round" />}
     </g>
     {decorated && !look.attachments.includes("third-eye") &&
-      <path d="M0 -17 L2.1 -13 0 -10 -2.1 -13Z" transform={`translate(${axis} 0)`} fill={p.cloth.red} />}
-    {look.attachments.includes("third-eye") && <g transform={`translate(${axis} 0)`}>
+      <path d="M0 -17 L2.1 -13 0 -10 -2.1 -13Z" fill={p.cloth.red} />}
+    {look.attachments.includes("third-eye") && <g>
       <path d="M0 -20 Q-4 -15 0 -11 Q4 -15 0 -20Z" fill={p.bone} stroke={ink} />
       <circle cy={-15.5} r={1.4} fill={ink} />
     </g>}
-    <g transform={`translate(${4 * yaw} 0) scale(${1 - 0.13 * yaw} 1)`}>
-      {look.headwear === "mukut" || look.headwear === "crown"
-        ? <FrontCrown kind={look.headwear} p={p} gold={gold} />
-        : mythHeadwear(look.headwear, 27, 30, p, t) ?? <FrontHat kind={look.headwear} p={p} accent={accent} />}
-    </g>
+    {look.headwear === "mukut" || look.headwear === "crown"
+      ? <FrontCrown kind={look.headwear} p={p} gold={gold} />
+      : mythHeadwear(look.headwear, 27, 30, p, t) ?? <FrontHat kind={look.headwear} p={p} accent={accent} />}
   </g>;
 }
 
@@ -179,12 +162,12 @@ type Garment = {
 };
 
 /** Frontal projection of the same animated skeleton used by the side rig and held props. */
-export function FrontPerson({look, state, p, t, face, breath, style, view, trail, garment}: {
+export function FrontPerson({look, state, p, t, face, breath, style, trail, garment}: {
   look: LookSpec; state: ActorState; p: Palette; t: number; face: ProfileExpression; breath: number;
-  style: "plain" | "indian" | "greek" | "norse"; view: number; trail: number; garment: Garment;
+  style: "plain" | "indian" | "greek" | "norse"; trail: number; garment: Garment;
 }) {
   const b = state.body;
-  const j = projectedJoints(b, state.pose, view);
+  const j = projectedJoints(b, state.pose, 1);
   const base = cloth(p, look.colour);
   const trim = cloth(p, look.accent);
   const clothShadow = mix(base, p.shadow, 0.32);
@@ -199,14 +182,14 @@ export function FrontPerson({look, state, p, t, face, breath, style, view, trail
   const breathe = breath * (1.55 - 0.8 * state.gaitAmount);
   const shoulder = {...j.shoulder, y: j.shoulder.y + breathe};
   const hip = j.hip;
-  const chest = b.chest * mixNumber(0.91, 1.23, view);
-  const waist = b.hips * mixNumber(0.91, 1.1, view) + b.belly * 0.19;
+  const chest = b.chest * 1.23;
+  const waist = b.hips * 1.1 + b.belly * 0.19;
   const indian = style === "indian";
   const sari = look.outfit === "sari";
   const dhoti = indian && look.outfit === "tunic";
   const gaze = state.lookAt
     ? Math.max(-1, Math.min(1, (state.lookAt.x - state.x) * state.facing / 220))
-    : (1 - view) * 0.5;
+    : 0;
   const torso = `M${shoulder.x - chest} ${shoulder.y + 7}
     Q${shoulder.x - chest * 0.65} ${shoulder.y - 5} ${shoulder.x} ${shoulder.y - 4}
     Q${shoulder.x + chest * 0.65} ${shoulder.y - 5} ${shoulder.x + chest} ${shoulder.y + 7}
@@ -215,14 +198,14 @@ export function FrontPerson({look, state, p, t, face, breath, style, view, trail
     Q${hip.x - waist * 0.9} ${mixNumber(shoulder.y, hip.y, 0.62)} ${shoulder.x - chest} ${shoulder.y + 7}Z`;
 
   const arm = (near: boolean) => {
-    const origin = projectedArmShoulder(j, b, view, near);
+    const origin = projectedArmShoulder(j, b, 1, near);
     const s = {...origin, y: origin.y + breathe};
     const elbow = near ? j.elbowF : j.elbowB;
     const e = {...elbow, y: elbow.y + 0.45 * breathe};
     const h = near ? j.handF : j.handB;
-    const bare = near ? skin : mix(skin, skinShadow, 1 - view * 0.6);
-    const sleeve = near ? base : mix(base, clothShadow, 1 - view * 0.65);
-    const width = b.arm * (near ? 1.03 : 0.93 + 0.1 * view);
+    const bare = near ? skin : mix(skin, skinShadow, 0.4);
+    const sleeve = near ? base : mix(base, clothShadow, 0.35);
+    const width = b.arm * 1.03;
     const bend = `M${s.x} ${s.y} L${e.x} ${e.y} L${h.x} ${h.y}`;
     const shortHem = point(s, e, 0.57);
     const wrist = point(e, h, 0.86);
@@ -255,7 +238,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, view, trail
   };
 
   const leg = (near: boolean) => {
-    const root = {x: hip.x + (near ? 1 : -1) * waist * 0.43 * view, y: hip.y};
+    const root = {x: hip.x + (near ? 1 : -1) * waist * 0.43, y: hip.y};
     const knee = near ? j.kneeF : j.kneeB;
     const ankle = near ? j.ankleF : j.ankleB;
     const bare = garment.legs === "trousers" ? cloth(p, garment.trousers ?? look.colour) : skin;
@@ -263,11 +246,11 @@ export function FrontPerson({look, state, p, t, face, breath, style, view, trail
     const ink = near ? p.ink : shade(p.ink);
     return <g data-leg={near ? "near" : "far"}>
       <path d={`M${root.x} ${root.y} L${knee.x} ${knee.y} L${ankle.x} ${ankle.y}`}
-        fill="none" stroke={near ? legColour : mix(legColour, shade(legColour), 1 - view * 0.5)}
+        fill="none" stroke={near ? legColour : mix(legColour, shade(legColour), 0.5)}
         strokeWidth={b.limb * (dhoti ? 1.37 : 1.04)} strokeLinecap="round" strokeLinejoin="round" />
       {dhoti && <path d={segment(point(root, knee, 0.2), point(knee, ankle, 0.74))}
         fill="none" stroke={light(base)} strokeWidth={2.7} strokeLinecap="round" />}
-      <ellipse cx={ankle.x + 6 * (1 - view)} cy={ankle.y + 2} rx={b.limb * 0.84} ry={b.limb * 0.37}
+      <ellipse cx={ankle.x} cy={ankle.y + 2} rx={b.limb * 0.84} ry={b.limb * 0.37}
         fill={ink} {...outline(ink, 1)} />
     </g>;
   };
@@ -294,7 +277,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, view, trail
     ${lowerRight.x} ${lowerRight.y}`;
   const head = {...j.head, y: j.head.y + breathe};
   const cape = state.costume?.includes("cloak") || style === "norse";
-  return <g data-view={view >= 0.99 ? "front" : "three-quarter"}>
+  return <g data-view="front">
     {cape && <path data-costume="cloak"
       d={`M${shoulder.x - chest} ${shoulder.y} H${shoulder.x + chest}
         L${hip.x + waist * 1.8 + trail} ${hip.y + b.thigh * 0.75}
@@ -346,7 +329,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, view, trail
     </g>}
     <g transform={`translate(${head.x} ${head.y}) rotate(${j.headTilt}) scale(${b.headRx / 27} ${b.headRy / 30})`}>
       <FrontHead look={{...look, costume: state.costume}} p={p} skin={skin} hair={hair}
-        face={face} gaze={gaze} t={t} indian={indian} view={view} trail={trail} />
+        face={face} gaze={gaze} t={t} indian={indian} trail={trail} />
     </g>
     {arm(true)}
   </g>;

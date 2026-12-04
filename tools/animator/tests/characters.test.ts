@@ -186,6 +186,25 @@ test("a front portrait keeps both eyes visible and follows the recorded speech",
   assert.match(markup(5 / 24), /data-detail="front-mouth"[^>]*><g>/);
 });
 
+test("a view cue switches directly from profile to a straight-on face", () => {
+  const look = Look.parse({rig: "man", outfit: "tunic", beard: true, glasses: true});
+  const shot = scene({actors: [{id: "figure", at: "center", view: "profile"}],
+    timeline: [{t: 1, do: "turn-to-view", who: "figure", view: "three-quarter", duration: 1}]});
+  const markup = (t: number) => renderToStaticMarkup(createElement(Person,
+    {look, state: evaluate(shot, 600, t, {cast: {figure: look}}).actors[0], p: palette("aegean"), t}));
+
+  assert.match(markup(1 - 1 / 24), /data-detail="profile"/);
+  assert.doesNotMatch(markup(1 - 1 / 24), /data-detail="front-eye"/);
+  for (const t of [1, 1 + 1 / 24, 1.5, 2]) {
+    const svg = markup(t);
+    assert.match(svg, /data-view="front"/);
+    assert.equal([...svg.matchAll(/data-detail="frontal-head"/g)].length, 1);
+    assert.equal([...svg.matchAll(/data-detail="front-eye"/g)].length, 2);
+    assert.doesNotMatch(svg, /data-detail="profile"/);
+  }
+  assert.match(rigMarkup(look, {view: "three-quarter"}), /data-view="front"/);
+});
+
 test("myth wardrobes use distinct profile and garment details", () => {
   const examples = [
     [{rig: "woman", outfit: "sari", headwear: "mukut", hair: "long"},

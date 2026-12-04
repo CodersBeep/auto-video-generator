@@ -16,19 +16,18 @@ import {savedEpisode, savedScene} from "./saved-episode";
 
 const scene = (extra: object) => Scene.parse({id: "s", duration: 6, setting: {id: "sea"}, ...extra});
 
-test("walking through three-quarter and front keeps a tilted actor's torch on the projected hand", () => {
+test("a walking actor's torch stays on the hand when switching between profile and front", () => {
   const s = scene({
     actors: [{id: "a", at: "left", holding: "torch", tilt: 12}],
     props: [{id: "torch", kind: "torch", at: "left", scale: 0.5}],
     timeline: [{t: 0, do: "move", who: "a", to: "right", duration: 4},
-      {t: 1, do: "turn-to-view", who: "a", view: "three-quarter", duration: 1},
-      {t: 2, do: "turn-to-view", who: "a", view: "front", duration: 1},
-      {t: 3, do: "turn-to-view", who: "a", view: "profile", duration: 1}],
+      {t: 1, do: "turn-to-view", who: "a", view: "front"},
+      {t: 3, do: "turn-to-view", who: "a", view: "profile"}],
   });
-  for (const [time, angle] of [[0, 0], [1.5, 0.275], [2, 0.55], [2.5, 0.775], [3, 1], [3.5, 0.5], [4, 0]]) {
+  for (const [time, angle] of [[0, 0], [1 - 1 / 24, 0], [1, 1], [2, 1], [3 - 1 / 24, 1], [3, 0], [4, 0]]) {
     const {actors: [actor], props} = evaluate(s, 600, time);
     const view = actorView(actor);
-    assert.ok(Math.abs(view - angle) < 1e-6);
+    assert.equal(view, angle);
     const hand = projectedJoints(actor.body, actor.pose, view).handF;
     const frame = standingFrame(actor, time);
     const tilt = frame.tilt / 180 * Math.PI;
@@ -54,7 +53,7 @@ test("a held scene carries its last view and an explicit profile resets it at th
 test("arm targeting solves to the same point the front rig draws", () => {
   const body = BODIES.woman;
   const target = {x: 68, y: -155};
-  for (const view of [0, 0.55, 1]) {
+  for (const view of [0, 1]) {
     const pose = {...POSES.idle, armF: reachAngles(body, POSES.idle, target, true, view)};
     const hand = projectedJoints(body, pose, view).handF;
     assert.ok(Math.hypot(hand.x - target.x, hand.y - target.y) < 1e-6);

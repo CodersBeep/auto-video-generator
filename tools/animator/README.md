@@ -85,6 +85,15 @@ environment or repository `.env`, then pass `--tts-provider elevenlabs --tts-lan
 It reads each scene as a continuous passage and accepts an optional `narration_direction` on the scene
 (for example, `"quietly"`). The returned word timings drive the captions and lip sync.
 
+The [Hindi Fenrir episode](examples/fenrir-hindi.json) uses both character views and includes its
+Gleipnir artwork. Render it to the local output directory with this command.
+
+```sh
+python3 -B tools/stickman/preview.py storage/temp/fenrir-hindi.mp4 \
+  --episode tools/animator/examples/fenrir-hindi.json \
+  --tts-provider elevenlabs --tts-language hi --no-youtube-packaging
+```
+
 ## Episode format
 
 `src/spec/schema.ts` defines it. The planner names what happens; the engine works out positions:
@@ -113,9 +122,10 @@ It reads each scene as a continuous passage and accepts an optional `narration_d
     (`stand`, `fly`, or a key pose such as `sit`, `kneel`, `think`, `pray`, `lie`), `scale`, `tilt`,
     `emotion`, `holding` (a prop in hand from the start); `z` overrides draw order; `hidden` starts them
     invisible.
-  - Human actors can set `view` to `profile`, `three-quarter`, or `front`. Use `facing` to set the
-    side of the stage they address. A `turn-to-view` cue changes the drawing angle during a shot.
-    For example, `{"t": 1.2, "do": "turn-to-view", "who": "savitri", "view": "front", "duration": 0.8}`.
+  - Human actors can set `view` to `profile` or `front`. Use `facing` to set the side of the stage
+    they address. A `turn-to-view` cue switches to the new drawing immediately at `t`.
+    For example, `{"t": 1.2, "do": "turn-to-view", "who": "savitri", "view": "front"}`.
+    Older episodes that specify `three-quarter` render those poses as `front`.
     Start a new scene with the view you want for the cut. A held shot carries the view forward.
     The angled rig covers single-headed human characters. Creature, extra-arm and flight poses use
     their existing rigs.

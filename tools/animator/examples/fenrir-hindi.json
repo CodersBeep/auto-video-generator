@@ -1,0 +1,1927 @@
+{
+  "version": 1,
+  "fps": 24,
+  "format": "story",
+  "palette": "aegean",
+  "tradition": "Norse",
+  "title": "फ़ेनरिर और तीर का वादा",
+  "packaging": {
+    "climax": "the-broken-promise"
+  },
+  "cast": {
+    "tyr": {
+      "rig": "man",
+      "name": "तीर",
+      "outfit": "armour",
+      "colour": "#354b63",
+      "accent": "steel",
+      "headwear": "helmet",
+      "hair": "short",
+      "hair_colour": "ginger",
+      "beard": true,
+      "skin": "light",
+      "tradition": "norse"
+    },
+    "fenrir": {
+      "rig": "wolf",
+      "name": "फ़ेनरिर",
+      "colour": "night",
+      "insignia": [
+        "fenrir"
+      ],
+      "tradition": "norse"
+    },
+    "odin": {
+      "rig": "elder",
+      "name": "ओडिन",
+      "outfit": "coat",
+      "colour": "grey",
+      "accent": "plum",
+      "headwear": "hat",
+      "hair": "long",
+      "hair_colour": "grey",
+      "beard": true,
+      "attachments": [
+        "eye-patch"
+      ],
+      "tradition": "norse"
+    },
+    "thor": {
+      "rig": "large",
+      "name": "थॉर",
+      "outfit": "tunic",
+      "colour": "red",
+      "accent": "steel",
+      "hair": "long",
+      "hair_colour": "ginger",
+      "beard": true,
+      "insignia": [
+        "megingjord"
+      ],
+      "tradition": "norse"
+    },
+    "skirnir": {
+      "rig": "slim",
+      "name": "स्कीर्निर",
+      "outfit": "tunic",
+      "colour": "teal",
+      "accent": "honey",
+      "hair": "long",
+      "hair_colour": "blonde",
+      "tradition": "norse"
+    },
+    "smith": {
+      "rig": "elder",
+      "outfit": "coat",
+      "colour": "clay",
+      "accent": "honey",
+      "headwear": "cap",
+      "hair_colour": "grey",
+      "beard": true,
+      "tradition": "norse"
+    }
+  },
+  "icons": {
+    "gleipnir": "<path fill=\"#d9a441\" d=\"M1 24c2-5 9-10 16-12 5-2 11-2 12 1 2 4-5 8-12 10-5 1-10 0-10-3 0-2 3-4 5-4l1 2c-2 1-2 2 1 2 4 0 13-4 12-6-1-1-5 0-8 1-7 3-12 7-16 12z\"/><path fill=\"#f4ead6\" d=\"M2 24c7-6 18-13 25-12 1 0 2 1 2 2-5-3-16 3-27 12zM13 21c3 0 9-1 13-5l1 1c-4 4-9 5-14 5z\"/>",
+    "gleipnir-bound": "<path fill=\"#d9a441\" d=\"M0 22c8 1 8-7 15-8 5-1 7 3 6 6-2 4-8 4-8 1 0-1 1-3 3-4-6 1-6 10-16 8zm18-5c-3 1-5 4-2 4 4 0 5-3 2-4zm1 4c5-1 8-2 13-2v2c-5 1-9 2-15 2z\"/><path fill=\"#efe0c0\" d=\"M0 23c10 1 8-9 16-9 3 0 4 1 5 3-7-6-11 6-17 7H0zM20 21l12-2v1l-12 2z\"/>"
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "narration": "भेड़िये के दाँतों के बीच तीर का हाथ था। किनारे पर खड़े सारे देवता उसकी ओर देख रहे थे। तीर बस एक ही बात जानता था। फ़ेनरिर ने उस पर भरोसा किया था।",
+      "narration_direction": "low, intimate suspense",
+      "duration": 13.5,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "dusk",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.61
+          },
+          "facing": "right",
+          "scale": 1,
+          "emotion": "determined",
+          "view": "front"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.81
+          },
+          "facing": "left",
+          "scale": 2.25
+        }
+      ],
+      "props": [
+        {
+          "id": "binding",
+          "kind": "icon",
+          "at": {
+            "x": 0.738
+          },
+          "scale": 2.9,
+          "icon": "gleipnir-bound",
+          "z": 3
+        },
+        {
+          "id": "anchor",
+          "kind": "rock",
+          "at": {
+            "x": 0.96
+          },
+          "scale": 1.5,
+          "z": -1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "extreme-wide"
+        },
+        {
+          "t": 4.3,
+          "shot": "close",
+          "on": "tyr",
+          "ease": "cut",
+          "portrait": "push"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "the-only-one",
+      "narration": "कभी यही भेड़िया इतना छोटा था कि उसके खाने का कटोरा उससे बड़ा लगता था। वह लोकी का बेटा था, मगर अस्गार्ड में उसे खाना देने रोज़ सिर्फ़ तीर आता था।",
+      "narration_direction": "calm storytelling",
+      "duration": 13.5,
+      "setting": {
+        "id": "norse-pine-forest",
+        "time": "dawn",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.35
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.63
+          },
+          "facing": "left",
+          "scale": 0.62
+        }
+      ],
+      "props": [
+        {
+          "id": "bowl",
+          "kind": "bowl",
+          "at": {
+            "x": 0.49
+          },
+          "scale": 1.45
+        }
+      ],
+      "timeline": [
+        {
+          "t": 3.8,
+          "do": "reach",
+          "who": "tyr",
+          "target": "bowl"
+        },
+        {
+          "t": 8.2,
+          "do": "lower-arm",
+          "who": "tyr"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium",
+          "frame": [
+            "tyr",
+            "fenrir"
+          ]
+        },
+        {
+          "t": 9.2,
+          "shot": "close",
+          "on": "tyr",
+          "ease": "cut"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "growing",
+      "narration": "तीर के कदमों की आहट आते ही फ़ेनरिर दौड़ पड़ता। फिर एक दिन वह आया, तो तीर को उसके पंजों के निशान अपने पैरों से बड़े दिखे। अगले साल वे और बड़े थे।",
+      "narration_direction": "calm storytelling",
+      "duration": 14,
+      "setting": {
+        "id": "norse-pine-forest",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.25
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "emotion": "curious",
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.81
+          },
+          "facing": "left",
+          "scale": 1.16
+        }
+      ],
+      "props": [
+        {
+          "id": "boulder",
+          "kind": "rest-rock",
+          "at": {
+            "x": 0.11
+          },
+          "scale": 1.25,
+          "z": -1
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0.8,
+          "do": "move",
+          "who": "fenrir",
+          "to": {
+            "x": 0.61
+          },
+          "duration": 3.4
+        },
+        {
+          "t": 6.1,
+          "do": "scale",
+          "who": "fenrir",
+          "scale": 1.68,
+          "duration": 2.7
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        },
+        {
+          "t": 7.5,
+          "shot": "medium",
+          "ease": "cut",
+          "frame": [
+            "tyr",
+            "fenrir"
+          ]
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "prophecy",
+      "narration": "उधर ओडिन तक एक भविष्यवाणी पहुँची। जब दुनिया का आख़िरी युद्ध आएगा, इस भेड़िये के सामने देवता भी गिरेंगे। सभा में किसी ने पूछा… अगर हम उस दिन का इंतज़ार ही न करें तो?",
+      "narration_direction": "measured and ominous",
+      "duration": 14,
+      "setting": {
+        "id": "norse-hall",
+        "time": "night",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "odin",
+          "at": {
+            "x": 0.34
+          },
+          "facing": "right",
+          "scale": 1,
+          "emotion": "fear",
+          "view": "front"
+        },
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.65
+          },
+          "facing": "odin",
+          "scale": 1.12,
+          "emotion": "determined",
+          "view": "profile"
+        }
+      ],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide",
+          "frame": [
+            "odin",
+            "thor"
+          ]
+        },
+        {
+          "t": 5.2,
+          "shot": "close",
+          "on": "odin",
+          "ease": "cut",
+          "portrait": "dialogue"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "first-test",
+      "narration": "वे पहली ज़ंजीर लेकर आए। उसे नाम दिया, लैडिंग। फ़ेनरिर से कहा, देखते हैं तुममें कितना दम है। उसे खेल अच्छा लगा। उसने ख़ुद पंजे आगे कर दिए।",
+      "narration_direction": "steady, with a little amusement",
+      "duration": 13,
+      "setting": {
+        "id": "norse-pine-forest",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.28
+          },
+          "facing": "fenrir",
+          "scale": 1.15,
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.68
+          },
+          "facing": "left",
+          "scale": 1.97
+        }
+      ],
+      "props": [
+        {
+          "id": "iron",
+          "kind": "chains",
+          "at": {
+            "x": 0.54
+          },
+          "scale": 1.28,
+          "z": 1
+        }
+      ],
+      "timeline": [
+        {
+          "t": 5.2,
+          "do": "point-at",
+          "who": "thor",
+          "target": "iron"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        },
+        {
+          "t": 3.1,
+          "shot": "insert",
+          "on": "iron",
+          "ease": "cut"
+        },
+        {
+          "t": 6.5,
+          "shot": "medium",
+          "ease": "cut",
+          "frame": [
+            "thor",
+            "fenrir"
+          ]
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "first-break",
+      "narration": "लोहे की आख़िरी कड़ी बैठते ही फ़ेनरिर ने अपने पैर खींचे। बस एक झटका। ज़ंजीर टूट गई। फ़ेनरिर को लगा, उसने खेल जीत लिया। देवताओं ने एक दूसरे की तरफ़ देखा।",
+      "narration_direction": "start steady, surprise on the break",
+      "duration": 13,
+      "setting": {
+        "id": "norse-pine-forest",
+        "time": "day",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.26
+          },
+          "facing": "fenrir",
+          "scale": 1.15,
+          "emotion": "shock",
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.68
+          },
+          "facing": "left",
+          "scale": 1.97
+        }
+      ],
+      "props": [
+        {
+          "id": "iron",
+          "kind": "chains",
+          "at": {
+            "x": 0.54
+          },
+          "scale": 1.28,
+          "z": 1
+        },
+        {
+          "id": "shard",
+          "kind": "chains",
+          "at": {
+            "x": 0.44
+          },
+          "scale": 0.58,
+          "hidden": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 4.65,
+          "do": "effect",
+          "kind": "burst",
+          "from": "iron",
+          "duration": 0.5,
+          "colour": "#eaaa52",
+          "amount": 18
+        },
+        {
+          "t": 4.67,
+          "do": "hide",
+          "who": "iron",
+          "duration": 0.07
+        },
+        {
+          "t": 4.67,
+          "do": "show",
+          "who": "shard",
+          "duration": 0.08
+        },
+        {
+          "t": 4.67,
+          "do": "move",
+          "who": "shard",
+          "to": {
+            "x": 0.36
+          },
+          "path": "arc",
+          "duration": 0.78
+        },
+        {
+          "t": 4.75,
+          "do": "recoil",
+          "who": "thor"
+        },
+        {
+          "t": 4.75,
+          "do": "move",
+          "who": "fenrir",
+          "to": {
+            "x": 0.73
+          },
+          "duration": 0.85
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        },
+        {
+          "t": 4.45,
+          "shot": "medium",
+          "ease": "cut",
+          "frame": [
+            "thor",
+            "fenrir"
+          ],
+          "shake": 0.4
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "second-test",
+      "narration": "अगली बार वे ड्रोमी लाए। पहले से भारी लोहा। फ़ेनरिर कुछ देर सोचता रहा। फिर बोला, इतनी मज़बूत है, तो इसे तोड़ने की कहानी भी दूर तक जाएगी।",
+      "narration_direction": "curious at first, then quietly proud",
+      "duration": 13.5,
+      "setting": {
+        "id": "norse-pine-forest",
+        "time": "dusk",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.23
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "emotion": "sad",
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.7
+          },
+          "facing": "left",
+          "scale": 2.15
+        }
+      ],
+      "props": [
+        {
+          "id": "iron",
+          "kind": "chains",
+          "at": {
+            "x": 0.52
+          },
+          "scale": 1.85,
+          "z": 1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        },
+        {
+          "t": 2.7,
+          "shot": "insert",
+          "on": "iron",
+          "ease": "cut"
+        },
+        {
+          "t": 5.1,
+          "shot": "medium",
+          "ease": "cut",
+          "frame": [
+            "tyr",
+            "fenrir"
+          ]
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "second-break",
+      "narration": "इस बार लोहा टिका रहा। फ़ेनरिर ने एक बार और ज़ोर लगाया। पत्थर तक काँप गए। और जब ड्रोमी के टुकड़े उड़कर बर्फ़ में गिरे, वहाँ तारीफ़ करने वाला कोई नहीं बचा।",
+      "narration_direction": "rising energy, then a quiet drop",
+      "duration": 13,
+      "setting": {
+        "id": "norse-pine-forest",
+        "time": "dusk",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.21
+          },
+          "facing": "fenrir",
+          "scale": 1.1,
+          "emotion": "fear",
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.67
+          },
+          "facing": "left",
+          "scale": 2.16
+        }
+      ],
+      "props": [
+        {
+          "id": "iron",
+          "kind": "chains",
+          "at": {
+            "x": 0.52
+          },
+          "scale": 1.85,
+          "z": 1
+        },
+        {
+          "id": "shard",
+          "kind": "chains",
+          "at": {
+            "x": 0.5
+          },
+          "scale": 0.72,
+          "hidden": true
+        },
+        {
+          "id": "stone",
+          "kind": "rock",
+          "at": {
+            "x": 0.87
+          },
+          "scale": 1.35,
+          "z": -1
+        }
+      ],
+      "timeline": [
+        {
+          "t": 4.1,
+          "do": "effect",
+          "kind": "dust",
+          "from": "fenrir.feet",
+          "duration": 1.6,
+          "amount": 12
+        },
+        {
+          "t": 5.25,
+          "do": "effect",
+          "kind": "shockwave",
+          "from": "iron",
+          "duration": 0.66,
+          "colour": "#efe0c0"
+        },
+        {
+          "t": 5.3,
+          "do": "hide",
+          "who": "iron",
+          "duration": 0.06
+        },
+        {
+          "t": 5.3,
+          "do": "show",
+          "who": "shard",
+          "duration": 0.08
+        },
+        {
+          "t": 5.3,
+          "do": "move",
+          "who": "shard",
+          "to": {
+            "x": 0.4
+          },
+          "path": "arc",
+          "duration": 0.9
+        },
+        {
+          "t": 5.45,
+          "do": "move",
+          "who": "thor",
+          "to": {
+            "x": 0.13
+          },
+          "duration": 1.25
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium",
+          "frame": [
+            "thor",
+            "fenrir"
+          ]
+        },
+        {
+          "t": 5.25,
+          "shot": "wide",
+          "ease": "cut",
+          "shake": 0.6
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "odin-sends",
+      "narration": "उस रात ओडिन ने लोहे की बात ही छोड़ दी। उसने अपना संदेश लेकर स्कीर्निर को पहाड़ों के नीचे भेजा। वहाँ के कारीगर ऐसी चीज़ें बना लेते थे, जिनके लिए दुनिया में कोई औज़ार नहीं था।",
+      "narration_direction": "calm storytelling",
+      "duration": 14,
+      "setting": {
+        "id": "norse-hall",
+        "time": "night",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "odin",
+          "at": {
+            "x": 0.36
+          },
+          "facing": "right",
+          "scale": 1,
+          "emotion": "determined",
+          "view": "front"
+        },
+        {
+          "id": "skirnir",
+          "at": {
+            "x": 0.64
+          },
+          "facing": "odin",
+          "scale": 1,
+          "view": "profile"
+        }
+      ],
+      "props": [],
+      "timeline": [
+        {
+          "t": 3.1,
+          "do": "nod",
+          "who": "skirnir"
+        },
+        {
+          "t": 7.1,
+          "do": "move",
+          "who": "skirnir",
+          "to": {
+            "x": 0.86
+          },
+          "duration": 3.1
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "close",
+          "on": "odin",
+          "portrait": "dialogue"
+        },
+        {
+          "t": 5.2,
+          "shot": "wide",
+          "ease": "cut"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "under-the-mountain",
+      "narration": "भट्ठी के पास स्कीर्निर ने कहा, ऐसा बंधन चाहिए जिसे फ़ेनरिर तोड़ न सके। कारीगर ने हथौड़ा नीचे रख दिया। बोला, भारी ज़ंजीर तो तुम लोग पहले ही बना चुके हो।",
+      "narration_direction": "hushed wonder, with dry humor",
+      "duration": 14,
+      "setting": {
+        "id": "mountain-forge",
+        "time": "night",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "skirnir",
+          "at": {
+            "x": 0.26
+          },
+          "facing": "smith",
+          "scale": 1,
+          "view": "profile"
+        },
+        {
+          "id": "smith",
+          "at": {
+            "x": 0.68
+          },
+          "facing": "skirnir",
+          "scale": 0.8,
+          "view": "profile"
+        }
+      ],
+      "props": [
+        {
+          "id": "anvil",
+          "kind": "anvil",
+          "at": {
+            "x": 0.48
+          },
+          "scale": 0.87
+        },
+        {
+          "id": "hammer",
+          "kind": "forge-hammer",
+          "at": {
+            "x": 0.55
+          },
+          "scale": 0.46
+        }
+      ],
+      "timeline": [
+        {
+          "t": 1.2,
+          "do": "effect",
+          "kind": "embers",
+          "from": "anvil.top",
+          "duration": 2.4,
+          "amount": 12
+        },
+        {
+          "t": 6.7,
+          "do": "nod",
+          "who": "smith"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        },
+        {
+          "t": 6.9,
+          "shot": "close",
+          "on": "smith",
+          "ease": "cut",
+          "portrait": "dialogue"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "six-impossible-things",
+      "narration": "उसने माँगे बिल्ली के कदमों की आवाज़, किसी औरत की दाढ़ी, और चट्टान की जड़ें। फिर भालू की नसें, मछली की साँस, और चिड़िया की लार। इन्हीं छह चीज़ों से बना ग्लेपनिर।",
+      "narration_direction": "with growing wonder",
+      "duration": 15,
+      "setting": {
+        "id": "mountain-forge",
+        "time": "night",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "smith",
+          "at": {
+            "x": 0.65
+          },
+          "facing": "right",
+          "scale": 0.78,
+          "emotion": "curious",
+          "view": "front"
+        }
+      ],
+      "props": [
+        {
+          "id": "anvil",
+          "kind": "anvil",
+          "at": {
+            "x": 0.35
+          },
+          "scale": 1.05
+        },
+        {
+          "id": "ribbon",
+          "kind": "icon",
+          "at": {
+            "x": 0.34
+          },
+          "scale": 1.05,
+          "icon": "gleipnir",
+          "on": "anvil"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 1.2,
+          "do": "effect",
+          "kind": "sparks",
+          "from": "anvil.top",
+          "duration": 2.4,
+          "amount": 20
+        },
+        {
+          "t": 8.1,
+          "do": "effect",
+          "kind": "glow",
+          "from": "ribbon",
+          "duration": 3.8,
+          "colour": "#eaaa52"
+        },
+        {
+          "t": 9.2,
+          "do": "effect",
+          "kind": "sparkle",
+          "from": "ribbon",
+          "duration": 2.6,
+          "amount": 13
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium",
+          "frame": [
+            "smith",
+            "anvil"
+          ]
+        },
+        {
+          "t": 8.55,
+          "shot": "insert",
+          "on": "ribbon",
+          "ease": "cut"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "silken-band",
+      "narration": "स्कीर्निर उसे हथेली पर रखकर लौटा। छूने में रेशम, देखने में एक पतली सी पट्टी। ओडिन ने दोनों सिरों से खींचा। धागा ज़रा भी नहीं खिंचा। अब उसे आज़माने की बारी फ़ेनरिर की थी।",
+      "narration_direction": "curious, then serious",
+      "duration": 14,
+      "setting": {
+        "id": "norse-hall",
+        "time": "night",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "odin",
+          "at": {
+            "x": 0.67
+          },
+          "facing": "skirnir",
+          "scale": 1,
+          "emotion": "curious",
+          "view": "profile"
+        },
+        {
+          "id": "skirnir",
+          "at": {
+            "x": 0.34
+          },
+          "facing": "odin",
+          "scale": 1,
+          "holding": "ribbon",
+          "view": "profile"
+        }
+      ],
+      "props": [
+        {
+          "id": "ribbon",
+          "kind": "icon",
+          "at": {
+            "x": 0.44
+          },
+          "scale": 0.62,
+          "icon": "gleipnir"
+        }
+      ],
+      "timeline": [
+        {
+          "t": 4.4,
+          "do": "give",
+          "who": "skirnir",
+          "to": "odin",
+          "duration": 1.4
+        },
+        {
+          "t": 6.1,
+          "do": "effect",
+          "kind": "sparkle",
+          "from": "ribbon",
+          "duration": 1.7,
+          "amount": 8
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium",
+          "frame": [
+            "odin",
+            "skirnir"
+          ]
+        },
+        {
+          "t": 7.4,
+          "shot": "insert",
+          "on": "ribbon",
+          "ease": "cut"
+        },
+        {
+          "t": 10.4,
+          "shot": "medium",
+          "ease": "cut",
+          "frame": [
+            "odin",
+            "skirnir"
+          ]
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "island",
+      "narration": "उन्होंने फ़ेनरिर को एक झील के बीचोंबीच, लिंगवी के टापू पर बुलाया। ओडिन ने पट्टी दिखाई। देवता बोले, दो ज़ंजीरें तोड़ चुके हो। ज़रा इसे भी तोड़कर दिखाओ।",
+      "narration_direction": "unhurried, tension underneath",
+      "duration": 13,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "dusk",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "odin",
+          "at": {
+            "x": 0.28
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "holding": "ribbon",
+          "view": "profile"
+        },
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.39
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.71
+          },
+          "facing": "left",
+          "scale": 2.28
+        }
+      ],
+      "props": [
+        {
+          "id": "ribbon",
+          "kind": "icon",
+          "at": {
+            "x": 0.34
+          },
+          "scale": 0.62,
+          "icon": "gleipnir"
+        },
+        {
+          "id": "anchor",
+          "kind": "rock",
+          "at": {
+            "x": 0.91
+          },
+          "scale": 1.45,
+          "z": -1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "extreme-wide"
+        },
+        {
+          "t": 4.7,
+          "shot": "wide",
+          "ease": "cut",
+          "frame": [
+            "odin",
+            "tyr",
+            "fenrir"
+          ]
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "suspicion",
+      "narration": "फ़ेनरिर ने उस पट्टी को देखा। इतनी पतली कि उससे लड़कर नाम भी क्या कमाना? और अगर उसमें कोई चाल थी, तो अपने पंजे देने की वजह ही क्या थी?",
+      "narration_direction": "suspicious, with two distinct questions",
+      "duration": 12,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "dusk",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "odin",
+          "at": {
+            "x": 0.29
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.7
+          },
+          "facing": "left",
+          "scale": 2.45
+        }
+      ],
+      "props": [
+        {
+          "id": "ribbon",
+          "kind": "icon",
+          "at": {
+            "x": 0.47
+          },
+          "scale": 0.65,
+          "icon": "gleipnir"
+        },
+        {
+          "id": "anchor",
+          "kind": "rock",
+          "at": {
+            "x": 0.91
+          },
+          "scale": 1.45,
+          "z": -1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium",
+          "frame": [
+            "odin",
+            "fenrir"
+          ]
+        },
+        {
+          "t": 3.8,
+          "shot": "insert",
+          "on": "ribbon",
+          "ease": "cut"
+        },
+        {
+          "t": 7.4,
+          "shot": "wide",
+          "ease": "cut",
+          "frame": [
+            "odin",
+            "fenrir"
+          ]
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "the-pledge",
+      "narration": "देवताओं ने वादा किया, तुमसे नहीं टूटी तो हम ख़ुद खोल देंगे। फ़ेनरिर ने पलटकर पूछा… किसी एक को मुझ पर उतना भरोसा है, जितना आप सब मुझसे माँग रहे हो?",
+      "narration_direction": "a soft question with a long pause",
+      "duration": 13,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "dusk",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "odin",
+          "at": {
+            "x": 0.26
+          },
+          "facing": "right",
+          "scale": 1,
+          "emotion": "curious",
+          "view": "front"
+        },
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.4
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "emotion": "fear",
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.72
+          },
+          "facing": "left",
+          "scale": 2.37
+        }
+      ],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        },
+        {
+          "t": 7,
+          "shot": "close",
+          "on": "odin",
+          "ease": "cut",
+          "portrait": "push"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "the-price",
+      "narration": "आख़िर फ़ेनरिर ने एक शर्त रखी। तुममें से कोई अपना हाथ मेरे मुँह में रखे। अगर वादा निभाने का इरादा है, तो डर किस बात का? झील के पास कोई नहीं बोला।",
+      "narration_direction": "low, with silence after the question",
+      "duration": 14.5,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "dusk",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "odin",
+          "at": {
+            "x": 0.21
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "emotion": "fear",
+          "view": "profile"
+        },
+        {
+          "id": "thor",
+          "at": {
+            "x": 0.35
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "emotion": "fear",
+          "view": "profile"
+        },
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.46
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.74
+          },
+          "facing": "left",
+          "scale": 2.38
+        }
+      ],
+      "props": [],
+      "timeline": [
+        {
+          "t": 8.9,
+          "do": "turn-to-view",
+          "who": "tyr",
+          "view": "front"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide",
+          "frame": [
+            "odin",
+            "thor",
+            "tyr",
+            "fenrir"
+          ]
+        },
+        {
+          "t": 8.9,
+          "shot": "close",
+          "on": "tyr",
+          "ease": "cut",
+          "portrait": "push"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "one-step",
+      "narration": "फिर एक कदम की आवाज़ आई। वही कदम जो बचपन से फ़ेनरिर खाने के वक़्त पहचानता था। देवताओं के बीच से तीर निकला। फ़ेनरिर ने उसे आते देखा और अपनी जगह खड़ा रहा।",
+      "narration_direction": "gentle and grave",
+      "duration": 14,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "dusk",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.27
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "emotion": "determined",
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.71
+          },
+          "facing": "left",
+          "scale": 2.4
+        }
+      ],
+      "props": [
+        {
+          "id": "anchor",
+          "kind": "rock",
+          "at": {
+            "x": 0.91
+          },
+          "scale": 1.45,
+          "z": -1
+        }
+      ],
+      "timeline": [
+        {
+          "t": 3.4,
+          "do": "move",
+          "who": "tyr",
+          "to": {
+            "x": 0.44
+          },
+          "duration": 3.7
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide",
+          "frame": [
+            "tyr",
+            "fenrir"
+          ]
+        },
+        {
+          "t": 7.6,
+          "shot": "medium",
+          "ease": "cut",
+          "frame": [
+            "tyr",
+            "fenrir"
+          ]
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "the-hand",
+      "narration": "तीर ने हाथ आगे बढ़ाया। फ़ेनरिर ने हल्के से अपने जबड़े बंद किए। उसी पल बाक़ी देवताओं ने ग्लेपनिर उसके पंजों में बाँध दिया। न किसी ने हँसी की। न किसी ने उसकी आँखों में देखा।",
+      "narration_direction": "soft, almost whispered",
+      "duration": 15,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "dusk",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.405
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "emotion": "determined",
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.685
+          },
+          "facing": "left",
+          "scale": 2.42
+        }
+      ],
+      "props": [
+        {
+          "id": "binding",
+          "kind": "icon",
+          "at": {
+            "x": 0.63
+          },
+          "scale": 2.9,
+          "icon": "gleipnir-bound",
+          "z": 3,
+          "hidden": true
+        },
+        {
+          "id": "anchor",
+          "kind": "rock",
+          "at": {
+            "x": 0.89
+          },
+          "scale": 1.45,
+          "z": -1
+        },
+        {
+          "id": "pledge-point",
+          "kind": "rock",
+          "at": {
+            "x": 0.45,
+            "y": 0.61
+          },
+          "scale": 0.2,
+          "hidden": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 1.4,
+          "do": "reach",
+          "who": "tyr",
+          "target": "pledge-point"
+        },
+        {
+          "t": 6.3,
+          "do": "show",
+          "who": "binding",
+          "duration": 0.18
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium",
+          "frame": [
+            "tyr",
+            "fenrir"
+          ]
+        },
+        {
+          "t": 6.55,
+          "shot": "insert",
+          "on": "binding",
+          "ease": "cut"
+        },
+        {
+          "t": 9.25,
+          "shot": "wide",
+          "ease": "cut",
+          "frame": [
+            "tyr",
+            "fenrir"
+          ]
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "the-tightening",
+      "narration": "फ़ेनरिर ने खींचा। रेशम कस गया। उसने फिर खींचा। पट्टी और छोटी हो गई। तब उसने ज़ंजीर की तरफ़ देखना छोड़ दिया। वह अब देवताओं के हाथ देख रहा था। किसी ने गाँठ खोलने के लिए हाथ नहीं बढ़ाया।",
+      "narration_direction": "breathless at first, then stunned",
+      "duration": 15,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "dusk",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.405
+          },
+          "facing": "fenrir",
+          "scale": 1,
+          "emotion": "sad",
+          "view": "profile"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.685
+          },
+          "facing": "left",
+          "scale": 2.42
+        }
+      ],
+      "props": [
+        {
+          "id": "binding",
+          "kind": "icon",
+          "at": {
+            "x": 0.63
+          },
+          "scale": 2.9,
+          "icon": "gleipnir-bound",
+          "z": 3
+        },
+        {
+          "id": "anchor",
+          "kind": "rock",
+          "at": {
+            "x": 0.89
+          },
+          "scale": 1.45,
+          "z": -1
+        }
+      ],
+      "timeline": [
+        {
+          "t": 2.4,
+          "do": "effect",
+          "kind": "dust",
+          "from": "fenrir.feet",
+          "duration": 1.4,
+          "amount": 13
+        },
+        {
+          "t": 4.7,
+          "do": "effect",
+          "kind": "shockwave",
+          "from": "binding",
+          "duration": 0.78,
+          "colour": "#eaaa52"
+        },
+        {
+          "t": 5,
+          "do": "effect",
+          "kind": "dust",
+          "from": "fenrir.feet",
+          "duration": 1.5,
+          "amount": 15
+        },
+        {
+          "t": 5.06,
+          "do": "tilt",
+          "who": "fenrir",
+          "angle": -3,
+          "duration": 0.45
+        },
+        {
+          "t": 5.7,
+          "do": "tilt",
+          "who": "fenrir",
+          "angle": 0,
+          "duration": 0.56
+        },
+        {
+          "t": 7.1,
+          "do": "turn-to-view",
+          "who": "tyr",
+          "view": "front"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide",
+          "frame": [
+            "tyr",
+            "fenrir"
+          ]
+        },
+        {
+          "t": 3.7,
+          "shot": "insert",
+          "on": "binding",
+          "ease": "cut"
+        },
+        {
+          "t": 7.1,
+          "shot": "close",
+          "on": "tyr",
+          "ease": "cut",
+          "portrait": "push"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "the-broken-promise",
+      "narration": "फ़ेनरिर समझ गया। वादा झूठा था। उसने अपने जबड़े भींच लिए। उस शाम देवताओं ने भेड़िये को बाँध तो लिया। मगर तीर अपना दाहिना हाथ वापस नहीं ला सका।",
+      "narration_direction": "quiet and restrained",
+      "duration": 14,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "dusk",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.42
+          },
+          "facing": "right",
+          "scale": 1,
+          "emotion": "sad",
+          "view": "front"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.76
+          },
+          "facing": "left",
+          "scale": 2.35
+        }
+      ],
+      "props": [
+        {
+          "id": "binding",
+          "kind": "icon",
+          "at": {
+            "x": 0.72
+          },
+          "scale": 2.9,
+          "icon": "gleipnir-bound",
+          "z": 3
+        },
+        {
+          "id": "anchor",
+          "kind": "rock",
+          "at": {
+            "x": 0.92
+          },
+          "scale": 1.45,
+          "z": -1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "insert",
+          "on": "anchor"
+        },
+        {
+          "t": 5.25,
+          "shot": "close",
+          "on": "tyr",
+          "ease": "cut",
+          "portrait": "push"
+        }
+      ],
+      "transition_in": "cut",
+      "looks": {
+        "tyr": {
+          "insignia": [
+            "one-hand"
+          ]
+        }
+      }
+    },
+    {
+      "id": "under-the-rock",
+      "narration": "ग्लेपनिर का सिरा उन्होंने एक भारी चट्टान में बाँधकर ज़मीन में गाड़ दिया। फिर नावें किनारे से छूट गईं। टापू पर फ़ेनरिर की आवाज़ बची। वह झील के पार तक सुनाई देती थी।",
+      "narration_direction": "distant, with a sense of loss",
+      "duration": 14,
+      "setting": {
+        "id": "fjord-shore",
+        "time": "night",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.61
+          },
+          "facing": "left",
+          "scale": 2.4
+        }
+      ],
+      "props": [
+        {
+          "id": "binding",
+          "kind": "icon",
+          "at": {
+            "x": 0.56
+          },
+          "scale": 2.9,
+          "icon": "gleipnir-bound",
+          "z": 3
+        },
+        {
+          "id": "anchor",
+          "kind": "rock",
+          "at": {
+            "x": 0.795
+          },
+          "scale": 1.6,
+          "z": -1
+        },
+        {
+          "id": "ship",
+          "kind": "longship",
+          "at": {
+            "x": 0.23,
+            "y": 0.57
+          },
+          "scale": 0.8,
+          "z": -3
+        }
+      ],
+      "timeline": [
+        {
+          "t": 5.2,
+          "do": "move",
+          "who": "ship",
+          "to": {
+            "x": 0.105,
+            "y": 0.57
+          },
+          "duration": 6.6
+        },
+        {
+          "t": 5.3,
+          "do": "effect",
+          "kind": "boat-wake",
+          "from": "ship",
+          "duration": 6.5,
+          "amount": 6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium",
+          "frame": [
+            "fenrir",
+            "anchor"
+          ]
+        },
+        {
+          "t": 4.9,
+          "shot": "extreme-wide",
+          "ease": "cut"
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "what-the-gods-won",
+      "narration": "ओडिन उस दिन भविष्यवाणी को टाल पाया। मिटा नहीं पाया। नॉर्स कथाएँ कहती हैं कि रैग्नारॉक के दिन फ़ेनरिर फिर छूटेगा। और इस बार ओडिन के पास उसे देने के लिए कोई नया वादा नहीं होगा।",
+      "narration_direction": "somber, with resolve on the last line",
+      "duration": 15.5,
+      "setting": {
+        "id": "sea-cliff",
+        "time": "night",
+        "weather": "wind"
+      },
+      "actors": [
+        {
+          "id": "odin",
+          "at": {
+            "x": 0.36
+          },
+          "facing": "right",
+          "scale": 1,
+          "emotion": "sad",
+          "view": "front"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.67
+          },
+          "facing": "left",
+          "scale": 2.57
+        }
+      ],
+      "props": [
+        {
+          "id": "obscuring-rock",
+          "kind": "rock",
+          "at": {
+            "x": 0.84
+          },
+          "scale": 1.1,
+          "z": -1
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "close",
+          "on": "odin",
+          "portrait": "push"
+        },
+        {
+          "t": 7.3,
+          "shot": "wide",
+          "ease": "cut",
+          "frame": [
+            "odin",
+            "fenrir"
+          ]
+        }
+      ],
+      "transition_in": "cut"
+    },
+    {
+      "id": "what-tyr-knew",
+      "narration": "लोगों को सबसे ताक़तवर ज़ंजीर का नाम याद रहा। मुझे उस दिन के कदम याद रहते हैं। सब पीछे हटे, तीर आगे बढ़ा। अब आप बताइए… उस शाम सबसे भारी कीमत तीर ने चुकाई, या फ़ेनरिर ने?",
+      "narration_direction": "warm and reflective, ask the final question gently",
+      "duration": 16,
+      "setting": {
+        "id": "norse-pine-forest",
+        "time": "dawn",
+        "weather": "calm"
+      },
+      "actors": [
+        {
+          "id": "tyr",
+          "at": {
+            "x": 0.39
+          },
+          "facing": "right",
+          "scale": 1,
+          "emotion": "sad",
+          "view": "front"
+        },
+        {
+          "id": "fenrir",
+          "at": {
+            "x": 0.69
+          },
+          "facing": "left",
+          "scale": 0.62
+        }
+      ],
+      "props": [
+        {
+          "id": "bowl",
+          "kind": "bowl",
+          "at": {
+            "x": 0.56
+          },
+          "scale": 1.36
+        }
+      ],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "close",
+          "on": "tyr",
+          "portrait": "push"
+        },
+        {
+          "t": 9.8,
+          "shot": "wide",
+          "ease": "cut",
+          "frame": [
+            "tyr",
+            "fenrir"
+          ]
+        }
+      ],
+      "transition_in": "cut",
+      "looks": {
+        "tyr": {
+          "insignia": [
+            "one-hand"
+          ]
+        }
+      }
+    }
+  ]
+}

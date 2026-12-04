@@ -107,7 +107,7 @@ GUIDE = """Actions, each {"t": seconds from the scene start, "do": name, ...}; a
   walk-to / run-to {who, target}   climb {who, target: prop}   move {who, to: place or id, path: line|arc|fall|drift|bounce}
   descend / ascend {who, to: place} glide from the current position with a divine halo
   reach / point-at / look-at / talk-to {who, target}   lower-arm {who}   emote {who, emotion}
-  turn-to-view {who, view: profile|three-quarter|front} turns a single-headed human toward or away from camera
+  turn-to-view {who, view: profile|front} switches the drawing at that time, without a duration
   gestures {who}: shrug wave nod bow celebrate jump think pray recoil strike stagger embrace eat
   kneel / stand-up / cower / fall-down / sleep / wake {who}   sit {who, on: prop (optional)}
   pick-up / carry {who, target: prop}   give {who, to: actor}   put-down {who, on: prop (optional)}   drop {who}
@@ -1593,8 +1593,8 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         "the mood; use weather rain or wind only when it helps.\n"
         "- Vary the camera: alternate wide, medium and close across scenes, and add a second camera key to push "
         "in on the key moment.\n"
-        "- On an important human dialogue or reaction shot, set the actor's view to three-quarter or front. "
-        "Use turn-to-view for a visible turn within an established shot. The actor's facing still controls screen direction.\n"
+        "- Use profile for action and front for straight-on dialogue or reactions. "
+        "Use turn-to-view on a camera cut to switch the drawing. The actor's facing still controls screen direction.\n"
         "- Props: use the kinds below. For anything else, use {\"kind\": \"icon\", \"icon\": \"plain noun\"}. Put small "
         "props on a table, pedestal or chest with \"on\"; never put two characters, or a character and a prop, in the "
         "same spot.\n"
@@ -1956,6 +1956,10 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                                      if cid not in supplied and cid not in down)]
     actors = []
     actor_views = catalog.get("actor_views", ())
+
+    def normalise_view(value):
+        return "front" if value == "three-quarter" else value
+
     view_actors = set()
     for item in raw_actors:
         if not isinstance(item, dict) or ident(item.get("id")) not in cast or len(actors) >= limit \
@@ -1989,8 +1993,9 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
                 and look.get("head", "human") == "human" and look.get("heads", 1) == 1
                 and not look.get("extra_arms") and "extra-arms" not in look.get("attachments", ())):
             view_actors.add(actor["id"])
-            if item.get("view") in actor_views:
-                actor["view"] = item["view"]
+            view = normalise_view(item.get("view"))
+            if view in actor_views:
+                actor["view"] = view
         actors.append(actor)
     actor_ids = {a["id"] for a in actors}
     for actor in actors:
@@ -2032,7 +2037,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         if kind == "pose":
             return value in catalog["poses"]
         if kind == "view":
-            return value in actor_views
+            return normalise_view(value) in actor_views
         if kind == "effect":
             return value in catalog["effects"]
         return isinstance(value, (int, float))
@@ -2052,9 +2057,11 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         action = {"t": round(min(max(0.0, float(item["t"])), duration - 0.3), 2), "do": item["do"]}
         for field, kind in need.items():
             value = item[field]
-            action[field] = value if kind in ("emotion", "pose", "view", "effect", "number") or not isinstance(value, str) \
+            action[field] = value if kind in ("emotion", "pose", "effect", "number") or not isinstance(value, str) \
                 else (value if "." in value else ident(value))
-        if isinstance(item.get("duration"), (int, float)) and 0.1 <= item["duration"] <= 20:
+        if action["do"] == "turn-to-view":
+            action["view"] = normalise_view(item["view"])
+        elif isinstance(item.get("duration"), (int, float)) and 0.1 <= item["duration"] <= 20:
             action["duration"] = float(item["duration"])
         if item["do"] == "grapple":
             if prop_kinds.get(action["who"]) != "kraken" or prop_kinds.get(action["target"]) != "boat":

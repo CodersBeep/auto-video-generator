@@ -28,15 +28,13 @@ const FAST_FLIGHT = /\b(?:swoop\w*|div(?:e\w*|ing)|dove|soar\w*\s+(?:very\s+)?(?
 
 type AnimalForm = SceneSpec["actors"][number]["form"];
 type View = NonNullable<SceneSpec["actors"][number]["view"]>;
-const VIEW_BLEND: Record<View, number> = {profile: 0, "three-quarter": 0.55, front: 1};
 type Costume = NonNullable<SceneSpec["actors"][number]["costume"]>;
 const birdForm = (form: AnimalForm) => form === "bird" || form === "falcon" || form === "eagle" || form === "swan";
 const formBody = (form: AnimalForm, look?: LookSpec) =>
   BODIES[birdForm(form) ? "raven" : form === "wolf" || (form && isHoofed(form)) ? form : form ? "man" : look?.rig ?? "man"];
 
 export type ActorState = {
-  /** Profile (0), three-quarter (0.55), front (1), or an in-between angle during a turn. */
-  viewBlend?: number;
+  view?: View;
   costume?: Costume;
   form?: AnimalForm;
   veilLift?: number;
@@ -157,7 +155,6 @@ const POSE_ACTIONS = new Set(["reach", "point-at", "lower-arm", "pose", "strike"
 
 const DEFAULT_DURATION: Record<string, number> = {
   reach: 0.6, "point-at": 0.5, "lower-arm": 0.5, "look-at": 0.3, emote: 0.25, open: 0.7, close: 0.6, pose: 0.45,
-  "turn-to-view": 0.8,
   tilt: 0.6, scale: 0.8, shake: 0.5, shed: 2, hide: 0.3, show: 0.3, "talk-to": 2.5,
   shrug: 1.1, wave: 1.6, nod: 0.9, bow: 1.5, celebrate: 1.5, jump: 0.9, think: 2, pray: 2, recoil: 0.8,
   strike: 1.2, stagger: 0.8, embrace: 2, eat: 2,
@@ -246,12 +243,12 @@ function standingHeight(actor: ActorState) {
 }
 
 function usesProjectedRig(actor: ActorState): boolean {
-  return actor.mode === "stand" && !actor.form && actor.viewBlend !== undefined;
+  return actor.mode === "stand" && !actor.form && actor.view !== undefined;
 }
 
 /** Only the humanoid body projects the pose; flight and animal shapes keep their own articulation. */
-export function actorView(actor: ActorState): number {
-  return usesProjectedRig(actor) ? actor.viewBlend ?? 0 : 0;
+export function actorView(actor: ActorState): 0 | 1 {
+  return usesProjectedRig(actor) && actor.view === "front" ? 1 : 0;
 }
 
 /** Conservative bounds around the drawn joints, including the foot rotation during a fall. */
@@ -422,7 +419,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (before && !seatChanged && !startsMounted && !(birdForm(before.form) && a.form === null)) {
       const settling = Math.max(0, 1 - t / 0.2);
       const {orbitDepth: _depth, ...held} = before;
-      return {...held, viewBlend: a.view ? VIEW_BLEND[a.view] : held.viewBlend,
+      return {...held, view: a.view ?? held.view,
         eyesClosed: a.meditating ? 1 : held.eyesClosed, ...(before.veilToss === undefined ? {} : {veilToss: undefined}), costume: a.costume ?? before.costume,
         form: a.form === undefined ? before.form : a.form,
         body: a.form === undefined ? before.body : formBody(a.form, cast[a.id]),
@@ -467,7 +464,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       }
     }
     return {
-      id: a.id, x, y, mode, flight, body, pose, viewBlend: a.view ? VIEW_BLEND[a.view] : before?.viewBlend,
+      id: a.id, x, y, mode, flight, body, pose, view: a.view ?? before?.view,
       costume: a.costume, form: a.form, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
       eyesClosed: (a.meditating || (a.pose === "lie" && mount?.spec.kind.endsWith("-bed"))) ? 1 : 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding && (!carriedHeld.has(a.holding) || seatChanged) ? a.holding : null, bothHands: twoHands, seat: a.on ?? null,
@@ -655,15 +652,11 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const grapples = new Map<string, {creature: PlacedProp; boat: PlacedProp; progress: number}>();
   const falls = new Map<ActorState, {direction: number; progress: number}>();
   const byTime = [...scene.timeline].sort((a, b) => a.t - b.t);
-  // Evaluate turns before other choreography so reach and prop placement use the same angle as the drawing.
+  // Set the view before evaluating reaches and props so they follow the rig shown on this frame.
   for (const action of byTime) {
     if (action.do !== "turn-to-view") continue;
     const actor = actorById(action.who);
-    const from = actor.viewBlend ??= 0;
-    if (action.t <= t) {
-      const amount = progress(action, action.duration ?? DEFAULT_DURATION[action.do], t);
-      actor.viewBlend = from + (VIEW_BLEND[action.view] - from) * amount;
-    }
+    actor.view = action.t <= t ? action.view : actor.view ?? "profile";
   }
   for (const action of byTime) {
     if (action.t > t) break;
@@ -1755,7 +1748,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     for (const actor of actors) {
       const previous = carriedActors.get(actor.id);
       const authored = scene.actors.find(a => a.id === actor.id);
-      if ((previous?.viewBlend ?? 0) !== (actor.viewBlend ?? 0)) {
+      if ((previous ? actorView(previous) : 0) !== actorView(actor)) {
         if (actor.holding) reorientedItems.add(actor.holding);
         continue;
       }
