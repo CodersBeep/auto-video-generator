@@ -1,6 +1,7 @@
 import React from "react";
 import type {LookSpec} from "../spec/schema";
 import {light, outline, shade} from "./finish";
+import {type Palette, cloth} from "../world/palette";
 
 // Existing wardrobe cues work for older casts and remain usable across episodes.
 export function wardrobe(look: LookSpec) {
@@ -37,4 +38,9 @@ export function Mantle({kind, colour, paint = colour, trim, length, trail}: {
     <path d={`M${-45 + trail} ${length - 5} Q${-28 + trail} ${length + 1} ${-14 + trail} ${length - 11}`}
       stroke={trim} strokeWidth={2} fill="none" />
   </g>;
+}
+
+/** Hair colour for a look; an elder's night-black hair greys. */
+export function hairColourOf(look: LookSpec, p: Palette): string {
+  return cloth(p, look.rig === "elder" && look.hair_colour === "night" ? "grey" : look.hair_colour);
 }

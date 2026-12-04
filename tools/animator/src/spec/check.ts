@@ -2,7 +2,7 @@ import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engin
 import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
 import {Recipe, RECIPE_OPTIONS} from "../world/recipe";
-import {Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, HAIR, HEADS, HEADWEAR, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
+import {ACTOR_VIEWS, Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, HAIR, HEADS, HEADWEAR, HUMAN_RIGS, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
   TRANSITIONS} from "./schema";
 
 /** Every action name, read from the schema so the list never drifts. */
@@ -196,10 +196,11 @@ export function manifest() {
     recipe_options: RECIPE_OPTIONS,
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,
-    rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, heads: HEADS},
+    rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, human_rigs: HUMAN_RIGS, heads: HEADS},
     effects: EFFECTS,
     paths: PATHS,
     poses: POSES,
+    actor_views: ACTOR_VIEWS,
     transitions: TRANSITIONS,
     attachments: ["wings"],
     shots: SHOTS,

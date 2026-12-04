@@ -172,6 +172,38 @@ function rigMarkup(spec: Parameters<typeof Look.parse>[0], actor: object = {}, t
   return renderToStaticMarkup(createElement(Person, {look, state, p: palette("aegean"), t}));
 }
 
+test("a front portrait keeps both eyes visible and follows the recorded speech", () => {
+  const look = Look.parse({rig: "woman", outfit: "sari", hair: "bun"});
+  const shot = scene({actors: [{id: "ann", at: "center", view: "front", facing: "left"}],
+    speaker: "ann", voice_levels: [0, 0, 0, 1, 1, 1, 1, 0]});
+  const markup = (t: number) => renderToStaticMarkup(createElement(Person,
+    {look, state: evaluate(shot, 600, t, {cast}).actors[0], p: palette("aegean"), t}));
+  const rest = markup(0);
+  assert.match(rest, /data-view="front"/);
+  assert.equal([...rest.matchAll(/data-detail="front-eye"/g)].length, 2);
+  assert.doesNotMatch(rest, /data-detail="profile"/);
+  assert.match(markup(5 / 24), /data-detail="front-mouth"[^>]*><g>/);
+});
+
+test("a view cue switches directly from profile to a straight-on face", () => {
+  const look = Look.parse({rig: "man", outfit: "tunic", beard: true, glasses: true});
+  const shot = scene({actors: [{id: "figure", at: "center", view: "profile"}],
+    timeline: [{t: 1, do: "turn-to-view", who: "figure", view: "front"}]});
+  const markup = (t: number) => renderToStaticMarkup(createElement(Person,
+    {look, state: evaluate(shot, 600, t, {cast: {figure: look}}).actors[0], p: palette("aegean"), t}));
+
+  assert.match(markup(1 - 1 / 24), /data-detail="profile"/);
+  assert.doesNotMatch(markup(1 - 1 / 24), /data-detail="front-eye"/);
+  for (const t of [1, 1 + 1 / 24, 1.5, 2]) {
+    const svg = markup(t);
+    assert.match(svg, /data-view="front"/);
+    assert.equal([...svg.matchAll(/data-detail="frontal-head"/g)].length, 1);
+    assert.equal([...svg.matchAll(/data-detail="front-eye"/g)].length, 2);
+    assert.doesNotMatch(svg, /data-detail="profile"/);
+  }
+  assert.match(rigMarkup(look, {view: "front"}), /data-view="front"/);
+});
+
 test("myth wardrobes use distinct profile and garment details", () => {
   const examples = [
     [{rig: "woman", outfit: "sari", headwear: "mukut", hair: "long"},

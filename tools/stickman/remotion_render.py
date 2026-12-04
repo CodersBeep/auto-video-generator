@@ -234,7 +234,9 @@ def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, trav
             continue
         verb = action["do"]
         duration = action.get("duration", ACTION_DURATION.get(verb, 0.5))
-        if verb == "effect":
+        if verb == "turn-to-view":
+            duration = 0.0
+        elif verb == "effect":
             kind = action.get("kind")
             duration = action.get("duration", EFFECT_DURATION.get(kind, 0.5))
             if held_next and (kind in {"beam", "shockwave"} or kind == "burst" and action.get("radial")):

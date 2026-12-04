@@ -208,6 +208,40 @@ export function armShoulder(joint: Joints, front: boolean): Point {
   return add(joint.shoulder, rot({x: front ? 4 : -6, y: 4}, joint.lean));
 }
 
+/** Arms swinging toward or away from the camera read shorter across the image in the front view. */
+export const FRONT_ARM_DEPTH = 0.6;
+
+/** The arm root of the front-view figure: out at the edge of the chest rather than on the profile's shoulder. */
+export function frontArmShoulder(joint: Joints, body: Body, near: boolean): Point {
+  return add(joint.shoulder, {x: (near ? 1 : -1) * body.chest * 1.05, y: 4});
+}
+
+/** The arm root in either view. */
+export function viewArmShoulder(joint: Joints, body: Body, front: boolean, near: boolean): Point {
+  return front ? frontArmShoulder(joint, body, near) : armShoulder(joint, near);
+}
+
+/**
+ * The same animated skeleton seen from the front: the spine centres on the feet, the shoulders and hips open
+ * across the image, and arm and leg swing is kept but foreshortened. The profile view returns `joints` as is.
+ */
+export function viewJoints(body: Body, pose: Pose, front: boolean): Joints {
+  const side = joints(body, pose);
+  if (!front) return side;
+  const centred = (point: Point): Point => ({x: 0, y: point.y});
+  const spine = {...side, shoulder: centred(side.shoulder), neck: centred(side.neck),
+    head: centred(side.head), headTilt: side.headTilt * 0.4};
+  const arm = (point: Point, near: boolean) => {
+    const from = armShoulder(side, near);
+    const to = frontArmShoulder(spine, body, near);
+    return {x: to.x + (point.x - from.x) * FRONT_ARM_DEPTH, y: to.y + point.y - from.y};
+  };
+  const leg = (point: Point, direction: number) => ({x: point.x * 0.5 + direction * body.hips * 0.72, y: point.y});
+  return {...spine, elbowF: arm(side.elbowF, true), handF: arm(side.handF, true),
+    elbowB: arm(side.elbowB, false), handB: arm(side.handB, false),
+    kneeF: leg(side.kneeF, 1), ankleF: leg(side.ankleF, 1), kneeB: leg(side.kneeB, -1), ankleB: leg(side.ankleB, -1)};
+}
+
 /** Fan the extra limbs from the moving shoulders while retaining the main elbow and wrist motion. */
 export function extraArm(j: Joints, index: number) {
   const front = index % 2 === 0;
@@ -236,11 +270,11 @@ export function extraArm(j: Joints, index: number) {
  * Arm angles that put the hand on `target` (local coordinates), keeping the elbow below the line from
  * shoulder to hand as a real arm would. Unreachable targets get a straight arm pointing at them.
  */
-export function reachAngles(body: Body, pose: Pose, target: Point, front = true): [number, number] {
+export function reachAngles(body: Body, pose: Pose, target: Point, near = true, frontView = false): [number, number] {
   const lean = pose.lean + body.stoop;
-  const base = joints(body, pose);
-  const s = armShoulder(base, front);
-  const d = rot({x: target.x - s.x, y: target.y - s.y}, -lean); // into the torso's frame
+  const shoulder = viewArmShoulder(viewJoints(body, pose, frontView), body, frontView, near);
+  const depth = frontView ? FRONT_ARM_DEPTH : 1;
+  const d = rot({x: (target.x - shoulder.x) / depth, y: target.y - shoulder.y}, -lean);
   const U = body.upperArm, L = body.foreArm;
   const dist = Math.max(Math.abs(U - L) + 1, Math.min(Math.hypot(d.x, d.y), U + L - 0.5));
   const aim = (Math.atan2(d.x, d.y) * 180) / Math.PI;

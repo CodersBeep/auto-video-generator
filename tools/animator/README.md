@@ -97,6 +97,11 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
     (`stand`, `fly`, or a key pose such as `sit`, `kneel`, `think`, `pray`, `lie`), `scale`, `tilt`,
     `emotion`, `holding` (a prop in hand from the start); `z` overrides draw order; `hidden` starts them
     invisible.
+  - Human actors can set `view` to `profile` (the default) or `front`. `facing` still sets which side of the
+    stage they address. A `turn-to-view` cue switches the drawing at `t`, with no duration, for example
+    `{"t": 1.2, "do": "turn-to-view", "who": "pandora", "view": "front"}`. A held shot carries the view
+    forward; start a new scene with the view you want for the cut. Only single-headed, two-armed human rigs
+    have a front view; creatures, extra arms and flight keep their profile rigs.
   - `speaker`: the actor voicing the narration; `preview.py` adds `voice_levels` so their mouth follows it.
   - `timeline` (`npx tsx render.ts manifest` lists all 43 actions):
     - Moving: `walk-to`, `run-to`, `climb`, `move` (paths `line`, `arc`, `fall`, `drift`, `bounce`, `curve`
@@ -110,6 +115,8 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
   - Effects: `smoke`, `sparkle`, `dust`, `feathers`, `drips`, `splash`, `glow`, `rays`, `rain`, `leaves`,
     `sparks`, `bubbles`. An effect emits from an actor or prop (following it as it moves) or a fixed place.
   - `camera`: keys with a shot size (`establishing` … `insert`), a subject it follows, and `shake`.
+    Use `portrait: "dialogue"` on a close shot for a tight head-and-shoulders composition, or
+    `portrait: "push"` to move in gently during the hold.
   - `transition_in`: `cut`, `dissolve`, `fade-black`, `fade-white`, `whip` or `wipe`.
 - `duration` is a minimum: `preview.py` lengthens a scene to fit its narration.
 

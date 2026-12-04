@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import {check} from "../src/spec/check";
 import {captionNameWords, captionWordColour} from "../src/engine/Captions";
 import {Episode, Scene} from "../src/spec/schema";
-import {carryAtEnd, evaluate, faceOf} from "../src/engine/timeline";
+import {carryAtEnd, evaluate, faceOf, facesFront, standingFrame} from "../src/engine/timeline";
 import {titleOpacity} from "../src/engine/CharacterTitles";
-import {handWorld, joints, POSES} from "../src/rigs/body";
+import {BODIES, handWorld, joints, POSES, reachAngles, viewJoints} from "../src/rigs/body";
 import {propPoint} from "../src/engine/layout";
+import {propShape} from "../src/world/props";
 import {cameraAt, episodeShots} from "../src/engine/camera";
 import {pathPoint} from "../src/engine/paths";
 import {blinkAt, breathAt} from "../src/engine/life";
@@ -14,6 +15,65 @@ import {blinkAt, breathAt} from "../src/engine/life";
 import {savedEpisode, savedScene} from "./saved-episode";
 
 const scene = (extra: object) => Scene.parse({id: "s", duration: 6, setting: {id: "sea"}, ...extra});
+
+test("a walking actor's torch stays on the hand when switching between profile and front", () => {
+  const s = scene({
+    actors: [{id: "a", at: "left", holding: "torch", tilt: 12}],
+    props: [{id: "torch", kind: "torch", at: "left", scale: 0.5}],
+    timeline: [{t: 0, do: "move", who: "a", to: "right", duration: 4},
+      {t: 1, do: "turn-to-view", who: "a", view: "front"},
+      {t: 3, do: "turn-to-view", who: "a", view: "profile"}],
+  });
+  for (const [time, front] of [[0, false], [1 - 1 / 24, false], [1, true], [2, true], [3 - 1 / 24, true], [3, false],
+    [4, false]] as const) {
+    const {actors: [actor], props} = evaluate(s, 600, time);
+    assert.equal(facesFront(actor), front);
+    if (!front) continue; // the profile path is main's handWorld, covered by its own tests
+    const hand = viewJoints(actor.body, actor.pose, true).handF;
+    const frame = standingFrame(actor, time);
+    const tilt = frame.tilt / 180 * Math.PI;
+    const item = props.get("torch")!;
+    const x = frame.x + hand.x * frame.sx * Math.cos(tilt) - hand.y * frame.sy * Math.sin(tilt);
+    const y = frame.y + hand.x * frame.sx * Math.sin(tilt) + hand.y * frame.sy * Math.cos(tilt);
+    assert.ok(Math.hypot(item.x - x, item.base - propShape("torch").height * item.scale / 2 - y) < 1e-6);
+  }
+});
+
+test("a held scene carries its last view and an explicit profile resets it at the next boundary", () => {
+  const first = scene({actors: [{id: "a", at: "center"}],
+    timeline: [{t: 0, do: "turn-to-view", who: "a", view: "front"}]});
+  assert.equal(facesFront(evaluate(first, 600, 0.8).actors[0]), true);
+  const carry = carryAtEnd(first, 600);
+  const held = scene({actors: [{id: "a", at: "center"}]});
+  const reset = scene({actors: [{id: "a", at: "center", view: "profile"}]});
+  assert.equal(facesFront(evaluate(held, 600, 0, {carry}).actors[0]), true);
+  assert.equal(facesFront(evaluate(reset, 600, 0, {carry}).actors[0]), false);
+  assert.equal(facesFront(evaluate(held, 600, 0).actors[0]), false);
+});
+
+test("arm targeting solves to the same point the front rig draws", () => {
+  const body = BODIES.woman;
+  const target = {x: 68, y: -155};
+  for (const front of [false, true]) {
+    const pose = {...POSES.idle, armF: reachAngles(body, POSES.idle, target, true, front)};
+    const hand = viewJoints(body, pose, front).handF;
+    assert.ok(Math.hypot(hand.x - target.x, hand.y - target.y) < 1e-6);
+  }
+});
+
+test("an explicit profile view stages exactly like an actor with no view", () => {
+  const staged = (view?: string) => scene({
+    actors: [{id: "a", at: "left", holding: "torch", tilt: 12, ...(view && {view})}, {id: "b", at: "right"}],
+    props: [{id: "torch", kind: "torch", at: "left", scale: 0.5}],
+    timeline: [{t: 0, do: "run-to", who: "a", target: "b"}, {t: 2.5, do: "fall-down", who: "a"},
+      {t: 4, do: "point-at", who: "a", target: "b"}, {t: 5.5, do: "turn-to-view", who: "b", view: "profile"}],
+  });
+  for (let t = 0; t <= 6; t += 0.25) {
+    const plain = evaluate(staged(), 600, t), profile = evaluate(staged("profile"), 600, t);
+    assert.deepEqual(profile.props.get("torch"), plain.props.get("torch"), `torch at ${t}s`);
+    assert.deepEqual(profile.actors.map(a => a.pose), plain.actors.map(a => a.pose), `poses at ${t}s`);
+  }
+});
 
 test("a fall accelerates: it covers a quarter of the drop at half time", () => {
   const at = pathPoint("fall", {x: 0, y: 0}, {x: 100, y: 400}, 0.5, 0.5, 0, []);

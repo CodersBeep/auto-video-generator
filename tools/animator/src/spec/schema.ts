@@ -15,7 +15,9 @@ export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "tra
 /** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
   "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground"] as const;
-export const RIGS = ["man", "woman", "child", "elder", "large", "slim", "raven", "wolf", "dog", "wyvern", "cyclops", "stone-golem",
+export const HUMAN_RIGS = ["man", "woman", "child", "elder", "large", "slim"] as const;
+export const ACTOR_VIEWS = ["profile", "front"] as const;
+export const RIGS = [...HUMAN_RIGS, "raven", "wolf", "dog", "wyvern", "cyclops", "stone-golem",
   "giant-spider", "griffin", ...HOOFED_RIGS] as const;
 export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jacket", "coat", "uniform", "spacesuit",
   "casual"] as const;
@@ -105,6 +107,8 @@ export const Actor = z.object({
   meditating: z.boolean().optional(),
   pose: z.enum(POSES).default("stand"),
   facing: z.union([z.enum(["left", "right"]), target]).default("right"),
+  /** Profile or straight-on artwork. Facing still sets the direction on stage. */
+  view: z.enum(ACTOR_VIEWS).optional(),
   entry: z.enum(["left", "right"]).optional(),
   emotion: z.enum(EMOTIONS).default("neutral"),
   /** Size relative to a person standing at the front of the scene; smaller reads as further away. */
@@ -157,6 +161,8 @@ export const Prop = z.object({
 const base = {t: seconds, duration: z.number().min(0.05).max(60).optional(), ease: z.enum(EASES).default("inOut")};
 
 export const Action = z.discriminatedUnion("do", [
+  /** Switch an actor's drawing between profile and front at t; it has no duration. */
+  z.object({...base, do: z.literal("turn-to-view"), who: id, view: z.enum(ACTOR_VIEWS)}),
   z.object({...base, do: z.literal("orbit"), who: id, around: z.array(id).min(1), duration: z.number().positive()}),
   z.object({...base, do: z.literal("mount"), who: id, target: id, duration: z.number().positive()}),
   /** Walk, run or climb to an actor or prop; walkers stop within arm's reach, climbers end on top. */
@@ -392,6 +398,8 @@ export const Episode = z.object({
     }
     for (const actor of scene.actors) {
       if (!episode.cast[actor.id]) issue(`actor ${actor.id} is not in the cast`);
+      else if (actor.view === "front" && !hasFrontView(episode.cast[actor.id]))
+        issue(`${actor.id} has no front view: it needs a single-headed, two-armed human rig`);
       if (actor.on && !props.has(actor.on)) issue(`${actor.id} stands on unknown prop ${actor.on}`);
       for (const held of [actor.holding, ...actor.extra_holding]) {
         if (held && !props.has(held)) issue(`${actor.id} holds unknown prop ${held}`);
@@ -411,6 +419,9 @@ export const Episode = z.object({
     }
     if (scene.speaker && !scene.actors.some((a) => a.id === scene.speaker)) issue(`speaker ${scene.speaker} is not in the scene`);
     for (const action of scene.timeline) {
+      if (action.do === "turn-to-view" && (!scene.actors.some(actor => actor.id === action.who)
+          || action.view === "front" && !hasFrontView(episode.cast[action.who])))
+        issue(`turn-to-view needs ${action.who} in the scene with a single-headed, two-armed human rig`);
       if (action.do === "orbit" && action.around.some(id => id === action.who
           || !scene.actors.some(actor => actor.id === id))) issue("orbit requires other actors as targets");
       if (action.do === "mount" && (!props.has(action.target) || !scene.actors.some(actor => actor.id === action.who)))
@@ -446,6 +457,12 @@ export type EpisodeSpec = z.infer<typeof Episode>;
 export type SceneSpec = z.infer<typeof Scene>;
 export type ActionSpec = z.infer<typeof Action>;
 export type LookSpec = z.infer<typeof Look>;
+
+/** Only plain human figures have front artwork; creatures and extra limbs keep their profile rigs. */
+export function hasFrontView(look: LookSpec | undefined): boolean {
+  return !!look && (HUMAN_RIGS as readonly string[]).includes(look.rig) && look.head === "human" &&
+    look.heads === 1 && look.extra_arms === 0 && !look.attachments.includes("extra-arms");
+}
 export type PropSpec = z.infer<typeof Prop>;
 export type ActorSpec = z.infer<typeof Actor>;
 export type PlaceSpec = z.infer<typeof Place>;

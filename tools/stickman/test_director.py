@@ -20,6 +20,27 @@ def scene(raw, sid="s1", narration="Pandora opened the jar.", duration=5.0, hint
     return director.normalise(raw, sid, narration, duration, hint or {}, CAST, era, CATALOG)
 
 
+class ActorViewTests(unittest.TestCase):
+    def test_keeps_views_and_instant_turns_for_human_actors(self):
+        shot = scene({
+            "setting": {"id": "ancient-courtyard"},
+            "actors": [{"id": "pandora", "at": "center", "view": "front"}],
+            "timeline": [{"t": 1, "do": "turn-to-view", "who": "pandora", "view": "profile", "duration": 1.2},
+                         {"t": 2, "do": "turn-to-view", "who": "pandora", "view": "sideways"}],
+            "camera": [{"t": 0, "shot": "close", "on": "pandora", "portrait": "push"}],
+        }, narration="Pandora waited in the courtyard.")
+        self.assertEqual("front", shot["actors"][0]["view"])
+        turns = [a for a in shot["timeline"] if a["do"] == "turn-to-view"]
+        self.assertEqual([{"t": 1, "do": "turn-to-view", "who": "pandora", "view": "profile"}], turns)
+        self.assertEqual("push", shot["camera"][0]["portrait"])
+
+    def test_front_view_needs_a_plain_human_rig(self):
+        self.assertTrue(director.has_front_view(CAST["pandora"], CATALOG))
+        for look in ({"rig": "wolf"}, {"rig": "man", "head": "elephant"}, {"rig": "man", "heads": 3},
+                     {"rig": "woman", "extra_arms": 2}, {"rig": "woman", "attachments": ["extra-arms"]}):
+            self.assertFalse(director.has_front_view(look, CATALOG), look)
+
+
 class SequencePlanDiagnosticsTests(unittest.TestCase):
     def setUp(self):
         self.rows = [(sid, "The hall is quiet.", 6, {}, None) for sid in ("s1", "s2", "s3")]

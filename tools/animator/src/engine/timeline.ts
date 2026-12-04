@@ -1,7 +1,8 @@
 import {isHoofed} from "../rigs/Hoofed";
 import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/schema";
 import {SLOTS} from "../spec/schema";
-import {type Body, BODIES, type Pose, POSES, armShoulder, blend, extraArm, gait, handWorld, joints, reachAngles} from "../rigs/body";
+import {type Body, BODIES, type Pose, POSES, blend, extraArm, gait, handWorld, joints,
+  FRONT_ARM_DEPTH, frontArmShoulder, reachAngles, viewArmShoulder, viewJoints} from "../rigs/body";
 import {propShape} from "../world/props";
 import {ravenGrip} from "../rigs/Raven";
 import {ensembleScale, ICON_LIFT, type PlacedProp, floats, type Point, STAGE, placePoint, placeProps, propPoint, topOf} from "./layout";
@@ -26,12 +27,14 @@ const CREATURE_RIGS = new Set(["raven", "wyvern", "dog", "wolf", "cyclops", "sto
 const FAST_FLIGHT = /\b(?:swoop\w*|div(?:e\w*|ing)|dove|soar\w*\s+(?:very\s+)?(?:fast|swiftly|rapidly|at (?:full |great )?speed))\b/i;
 
 type AnimalForm = SceneSpec["actors"][number]["form"];
+type View = NonNullable<SceneSpec["actors"][number]["view"]>;
 type Costume = NonNullable<SceneSpec["actors"][number]["costume"]>;
 const birdForm = (form: AnimalForm) => form === "bird" || form === "falcon" || form === "eagle" || form === "swan";
 const formBody = (form: AnimalForm, look?: LookSpec) =>
   BODIES[birdForm(form) ? "raven" : form === "wolf" || (form && isHoofed(form)) ? form : form ? "man" : look?.rig ?? "man"];
 
 export type ActorState = {
+  view?: View;
   costume?: Costume;
   form?: AnimalForm;
   veilLift?: number;
@@ -239,10 +242,18 @@ function standingHeight(actor: ActorState) {
   return (b.thigh + b.shin + b.torso + b.neck + 2 * b.headRy) * actor.scale;
 }
 
+/**
+ * Whether the actor is drawn with the front-view rig. Only a standing human body turns to the camera; flight and
+ * animal forms keep their own articulation. Everything else takes the profile path unchanged.
+ */
+export function facesFront(actor: ActorState): boolean {
+  return actor.view === "front" && actor.mode === "stand" && !actor.form;
+}
+
 /** Conservative bounds around the drawn joints, including the foot rotation during a fall. */
 function fallBounds(actor: ActorState) {
   const {body, pose, scale, facing} = actor;
-  const j = joints(body, pose);
+  const j = viewJoints(body, pose, facesFront(actor));
   const lie = pose.lie;
   const angle = -Math.PI / 2 * lie;
   const tilt = actor.tilt * Math.PI / 180;
@@ -285,7 +296,9 @@ export function actorCentre(actor: ActorState): Point {
 export function faceOf(actor: ActorState): Point {
   if (actor.mode === "fly" && actor.flight === "fast") return {x: actor.x, y: actor.y};
   actor = hoverBody(actor);
-  const j = joints(actor.body, actor.pose);
+  const front = facesFront(actor);
+  const j = viewJoints(actor.body, actor.pose, front);
+  if (front) return drawnPoint(j.head, standingFrame({...actor, shake: 0}, 0));
   return {x: actor.x + j.head.x * actor.facing * actor.scale * (1 - actor.pose.lie),
     y: actor.y + j.head.y * actor.scale * (1 - actor.pose.lie) - 24 * actor.scale * actor.pose.lie};
 }
@@ -313,10 +326,32 @@ export function standingFrame(actor: ActorState, t: number) {
   };
 }
 
-const toLocal = (actor: ActorState, pt: Point): Point => ({
-  x: ((pt.x - actor.x) * actor.facing) / actor.scale,
-  y: (pt.y - actor.y) / actor.scale,
-});
+/** A point in the standing rig's local coordinates, placed where the rig draws it on stage. */
+function drawnPoint(point: Point, frame: ReturnType<typeof standingFrame>): Point {
+  const turn = frame.tilt * Math.PI / 180;
+  const fall = frame.fall * Math.PI / 180;
+  const x = (point.x * Math.cos(fall) - point.y * Math.sin(fall) + frame.fallX) * frame.sx;
+  const y = (point.x * Math.sin(fall) + point.y * Math.cos(fall) + frame.fallY) * frame.sy;
+  return {x: frame.x + x * Math.cos(turn) - y * Math.sin(turn), y: frame.y + x * Math.sin(turn) + y * Math.cos(turn)};
+}
+
+/** The inverse of drawnPoint for reach targets; the profile rig keeps its simpler mapping. */
+function toLocal(actor: ActorState, pt: Point): Point {
+  const dx = pt.x - actor.x, dy = pt.y - actor.y;
+  if (!facesFront(actor)) return {x: dx * actor.facing / actor.scale, y: dy / actor.scale};
+  const frame = standingFrame(actor, 0);
+  const turn = frame.tilt * Math.PI / 180, fall = frame.fall * Math.PI / 180;
+  const x = (dx * Math.cos(turn) + dy * Math.sin(turn)) / frame.sx - frame.fallX;
+  const y = (-dx * Math.sin(turn) + dy * Math.cos(turn)) / frame.sy - frame.fallY;
+  return {x: x * Math.cos(fall) + y * Math.sin(fall), y: -x * Math.sin(fall) + y * Math.cos(fall)};
+}
+
+/** Where a held prop sits: the profile rig keeps handWorld, the front rig follows its drawn hand. */
+function gripAt(actor: ActorState, t: number, near = true): Point {
+  if (!facesFront(actor)) return handWorld(actor.body, actor.pose, actor, near);
+  const j = viewJoints(actor.body, actor.pose, true);
+  return drawnPoint(near ? j.handF : j.handB, standingFrame(actor, t));
+}
 
 /** An icon matching the source actor is a staging placeholder in a reveal scene. */
 export function revealStandIn(scene: SceneSpec, prop: SceneSpec["props"][number]) {
@@ -386,7 +421,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (before && !seatChanged && !startsMounted && !(birdForm(before.form) && a.form === null)) {
       const settling = Math.max(0, 1 - t / 0.2);
       const {orbitDepth: _depth, ...held} = before;
-      return {...held, eyesClosed: a.meditating ? 1 : held.eyesClosed, ...(before.veilToss === undefined ? {} : {veilToss: undefined}), costume: a.costume ?? before.costume,
+      return {...held, view: a.view ?? held.view,
+        eyesClosed: a.meditating ? 1 : held.eyesClosed, ...(before.veilToss === undefined ? {} : {veilToss: undefined}), costume: a.costume ?? before.costume,
         form: a.form === undefined ? before.form : a.form,
         body: a.form === undefined ? before.body : formBody(a.form, cast[a.id]),
         pose: a.pose === "sit" && lapSeats.has(a.id) ? POSES.sit : before.poseBase ?? before.pose, talking: 0, mouth: 0, gesture: undefined, looseLag: undefined, revealLight: undefined,
@@ -430,7 +466,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       }
     }
     return {
-      id: a.id, x, y, mode, flight, body, pose, costume: a.costume, form: a.form, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
+      id: a.id, x, y, mode, flight, body, pose, view: a.view ?? before?.view,
+      costume: a.costume, form: a.form, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
       eyesClosed: (a.meditating || (a.pose === "lie" && mount?.spec.kind.endsWith("-bed"))) ? 1 : 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding && (!carriedHeld.has(a.holding) || seatChanged) ? a.holding : null, bothHands: twoHands, seat: a.on ?? null,
       wingLoss: a.wing_loss, smear: 0, smearFrom: null, smearTip: 0, squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: before?.opacity ?? (a.hidden || absentActors.has(a.id) ? 0 : 1), turn: 0,
@@ -456,7 +493,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
 
   const laps = new Map(scene.props.filter(prop => prop.lap).map(prop => [prop.id, prop.lap!]));
   const lapPoint = (actor: ActorState) => {
-    const {hip, kneeF} = joints(actor.body, actor.pose);
+    const {hip, kneeF} = viewJoints(actor.body, actor.pose, facesFront(actor));
     return {x: actor.x + (hip.x + kneeF.x) / 2 * actor.facing * actor.scale,
       y: actor.y + ((hip.y + kneeF.y) / 2 - 9) * actor.scale};
   };
@@ -573,16 +610,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       if (part === "hand") {
         if (actor.mode === "fly" && actor.flight === "fast") return actorCentre(actor);
         const body = hoverBody(actor);
-        const hand = joints(body.body, body.pose).handF;
-        const lie = -Math.PI / 2 * body.pose.lie;
-        const squash = clamp(body.squash, -0.5, 0.6);
-        const x = (hand.x * Math.cos(lie) - hand.y * Math.sin(lie) - 40 * body.pose.lie)
-          * body.facing * body.scale * (1 + 0.22 * squash);
-        const y = (hand.x * Math.sin(lie) + hand.y * Math.cos(lie) - body.body.hips * body.pose.lie)
-          * body.scale * (1 - 0.24 * squash);
-        const tilt = body.tilt * Math.PI / 180;
-        return {x: body.x + x * Math.cos(tilt) - y * Math.sin(tilt),
-          y: body.y + x * Math.sin(tilt) + y * Math.cos(tilt)};
+        const hand = viewJoints(body.body, body.pose, facesFront(body)).handF;
+        return drawnPoint(hand, standingFrame({...body, shake: 0}, time));
       }
       return atFeet && actor.mode === "stand" ? {x: actor.x, y: actor.y} : actorCentre(actor);
     }
@@ -625,8 +654,14 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const grapples = new Map<string, {creature: PlacedProp; boat: PlacedProp; progress: number}>();
   const falls = new Map<ActorState, {direction: number; progress: number}>();
   const byTime = [...scene.timeline].sort((a, b) => a.t - b.t);
+  // Set the view before evaluating reaches and props so they follow the rig shown on this frame.
+  for (const action of byTime) {
+    if (action.do !== "turn-to-view") continue;
+    if (action.t <= t) actorById(action.who).view = action.view;
+  }
   for (const action of byTime) {
     if (action.t > t) break;
+    if (action.do === "turn-to-view") continue;
     const authoredDuration = action.duration ?? (action.do === "shimmer" ? scene.duration - action.t : DEFAULT_DURATION[action.do] ?? 0.5);
     const dur = action.do === "reveal" && action.t < scene.duration ? Math.min(authoredDuration, scene.duration - action.t) : authoredDuration;
     const p = progress(action, dur, t);
@@ -800,7 +835,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           const goal = faceOf(actor);
           lifter.facing = goal.x < lifter.x ? -1 : 1;
           lifter.pose = blend(lifter.pose, {...lifter.pose,
-            armF: reachAngles(lifter.body, lifter.pose, toLocal(lifter, goal))}, amount);
+            armF: reachAngles(lifter.body, lifter.pose, toLocal(lifter, goal), true, facesFront(lifter))}, amount);
         }
         break;
       }
@@ -1001,7 +1036,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         break;
       }
       case "reach": {
-        const angles = reachAngles(actor.body, actor.pose, toLocal(actor, point(action.target)));
+        const angles = reachAngles(actor.body, actor.pose, toLocal(actor, point(action.target)), true, facesFront(actor));
         actor.pose = {...actor.pose, armF: blend({...actor.pose}, {...actor.pose, armF: angles}, p).armF};
         if (action.target !== `${actor.id}.face`) actor.lookAt = point(action.target);
         break;
@@ -1010,10 +1045,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const target = point(action.target);
         if (target.x !== actor.x) actor.facing = target.x < actor.x ? -1 : 1;
         const local = toLocal(actor, target);
-        const shoulder = joints(actor.body, actor.pose).shoulder;
+        const front = facesFront(actor);
+        const joint = viewJoints(actor.body, actor.pose, front);
+        const shoulder = front ? frontArmShoulder(joint, actor.body, true) : joint.shoulder;
         // Aim from the shoulder, far beyond reach, so the arm straightens along the line to the target.
         const far = {x: shoulder.x + (local.x - shoulder.x) * 20, y: shoulder.y + (local.y - shoulder.y) * 20};
-        const angles = reachAngles(actor.body, actor.pose, far);
+        const angles = reachAngles(actor.body, actor.pose, far, true, front);
         actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose, armF: angles}, poseEntry(t - action.t, dur)).armF};
         actor.lookAt = target;
         break;
@@ -1293,7 +1330,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const low = local.y > joints(actor.body, actor.pose).hip.y; // below the hips: bend down for it
         if (raw < 0.55) {
           if (low) toPose({...actor.pose, lean: 38, legF: [30, 40], legB: [10, 44]}, envelope(reachPhase / 2 + 0.25));
-          const angles = reachAngles(actor.body, actor.pose, toLocal(actor, grab));
+          const angles = reachAngles(actor.body, actor.pose, toLocal(actor, grab), true, facesFront(actor));
           actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose, armF: angles}, ease("inOut", reachPhase)).armF};
           actor.lookAt = grab;
         } else {
@@ -1313,14 +1350,14 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const meet = {x: (actor.x + receiver.x) / 2, y: (actorCentre(actor).y + actorCentre(receiver).y) / 2 - 10};
         const arms = envelope(raw);
         actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose,
-          armF: reachAngles(actor.body, actor.pose, toLocal(actor, meet))}, arms).armF};
+          armF: reachAngles(actor.body, actor.pose, toLocal(actor, meet), true, facesFront(actor))}, arms).armF};
         if (receiver.x !== actor.x) {
           receiver.facing = actor.x < receiver.x ? -1 : 1;
           actor.facing = receiver.x < actor.x ? -1 : 1;
         }
         const takeArms = raw < 0.45 ? arms : raw < 1 ? 1 : 0;
         receiver.pose = {...receiver.pose, armF: blend(receiver.pose, {...receiver.pose,
-          armF: reachAngles(receiver.body, receiver.pose, toLocal(receiver, meet))}, takeArms).armF};
+          armF: reachAngles(receiver.body, receiver.pose, toLocal(receiver, meet), true, facesFront(receiver))}, takeArms).armF};
         if (raw >= 1) {
           actor.holding = null;
           if (action.lap) {
@@ -1354,7 +1391,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         actor.facing = into.x < actor.x ? -1 : 1;
         const lean = blend(actor.pose, {...actor.pose, lean: 23}, envelope(raw));
         const grip = {x: into.x, y: into.y - propShape(props.get(actor.holding)!.spec.kind).height * 0.3};
-        toPose({...lean, armF: reachAngles(actor.body, lean, toLocal(actor, grip))}, envelope(raw));
+        toPose({...lean, armF: reachAngles(actor.body, lean, toLocal(actor, grip), true, facesFront(actor))}, envelope(raw));
         break;
       }
       case "pour": {
@@ -1377,10 +1414,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         if (!actor.holding) break;
         const sip = action.do === "drink";
         const amount = sip ? envelope(raw) : p;
-        const face = joints(actor.body, actor.pose).head;
-        const grip = {x: face.x + (sip ? 32 : 54), y: face.y + (sip ? 19 : 8)};
+        const front = facesFront(actor);
+        const face = viewJoints(actor.body, actor.pose, front).head;
+        // Seen from the front the cup comes up to the middle of the mouth, not out past the profile's lips.
+        const grip = {x: face.x + (sip ? (front ? 4 : 32) : 54), y: face.y + (sip ? 19 : 8)};
         toPose({...actor.pose, head: sip ? -13 : actor.pose.head,
-          armF: reachAngles(actor.body, actor.pose, grip)}, amount);
+          armF: reachAngles(actor.body, actor.pose, grip, true, front)}, amount);
         break;
       }
       case "drop-into": {
@@ -1425,7 +1464,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         const arms = envelope(Math.min(1, raw * 1.4) * 0.5 + (raw > 0.7 ? 0.5 * (raw - 0.7) / 0.3 : 0));
         if (low) toPose({...actor.pose, lean: 38, legF: [30, 40], legB: [10, 44]}, arms);
         actor.pose = {...actor.pose, armF: blend(actor.pose, {...actor.pose,
-          armF: reachAngles(actor.body, actor.pose, local)}, Math.min(1, raw / 0.6)).armF};
+          armF: reachAngles(actor.body, actor.pose, local, true, facesFront(actor))}, Math.min(1, raw / 0.6)).armF};
         if (raw >= 0.6) {
           // Let go: the prop rests where it was set, and the arm returns.
           actor.holding = null;
@@ -1639,10 +1678,9 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       prop.base = grip.y + propShape(prop.spec.kind).height * prop.scale;
       continue;
     }
-    const at = {x: actor.x, y: actor.y, facing: actor.facing, scale: actor.scale};
     const hand = actor.bothHands
-      ? midpoint(handWorld(actor.body, actor.pose, at, true), handWorld(actor.body, actor.pose, at, false))
-      : handWorld(actor.body, actor.pose, at, true);
+      ? midpoint(gripAt(actor, clock), gripAt(actor, clock, false))
+      : gripAt(actor, clock);
     const height = propShape(prop.spec.kind).height * prop.scale;
     prop.x = hand.x;
     prop.base = hand.y + height * (actor.bothHands ? 0.25 : 0.5);
@@ -1669,7 +1707,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const height = propShape(prop.spec.kind).height * prop.scale;
     const baseAt = (actor: ActorState) => {
       const bird = actor.body === BODIES.raven;
-      const grip = bird ? ravenGrip(actor) : handWorld(actor.body, actor.pose, actor);
+      const grip = bird ? ravenGrip(actor) : gripAt(actor, clock);
       return {x: grip.x, y: grip.y + height * (bird ? 1 : 0.5)};
     };
     const a = baseAt(from), b = handover.lap ? lapPoint(to) : baseAt(to);
@@ -1707,10 +1745,16 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     }
   }
   if (t === 0 && carry) {
-    // Preserve the rendered boundary even when this line has a cue at time zero.
+    // Preserve the rendered boundary even when this line has a cue at time zero. An actor whose view changes at
+    // the cut is redrawn from scratch: the other rig's pose and its held prop's position no longer apply.
+    const reorientedItems = new Set<string>();
     for (const actor of actors) {
       const previous = carriedActors.get(actor.id);
       const authored = scene.actors.find(a => a.id === actor.id);
+      if (facesFront(actor) !== (!!previous && facesFront(previous))) {
+        if (actor.holding) reorientedItems.add(actor.holding);
+        continue;
+      }
       if (previous && previous.seat === actor.seat && authored?.costume === undefined && authored?.form === undefined &&
           !props.get(actor.holding ?? "")?.spec.scripted &&
           (!previous.holding || props.has(previous.holding) && !props.get(previous.holding)?.spec.scripted)) {
@@ -1721,6 +1765,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       }
     }
     for (const [id, prop] of props) {
+      if (reorientedItems.has(id)) continue;
       const previous = carry.props.get(id);
       if (previous?.spec.kind === prop.spec.kind && previous.spec.icon === prop.spec.icon && previous.spec.text === prop.spec.text) {
         props.set(id, {...previous, spec: prop.spec});
@@ -1742,10 +1787,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const actor = actorById(spec.id);
     if (!actor || !spec.extra_holding.length || scene.looks[spec.id]?.disguised) continue;
     const rig = hoverBody(actor);
-    const j = joints(rig.body, rig.pose);
-    const frame = standingFrame(rig, t + (options.sequenceTime ?? 0));
-    const turn = frame.tilt * Math.PI / 180;
-    const fall = frame.fall * Math.PI / 180;
+    const j = viewJoints(rig.body, rig.pose, facesFront(rig));
+    const frame = standingFrame(rig, clock);
     for (const [index, id] of spec.extra_holding.entries()) {
       if (!id || occupied.has(id) || extraHolders.has(id) || authoredTargets.has(id)) continue;
       const prop = props.get(id);
@@ -1756,11 +1799,9 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         continue;
       }
       const hand = index ? extraArm(j, index - 1).hand : j.handB;
-      const x = (hand.x * Math.cos(fall) - hand.y * Math.sin(fall) + frame.fallX) * frame.sx;
-      const y = (hand.x * Math.sin(fall) + hand.y * Math.cos(fall) + frame.fallY) * frame.sy;
-      prop.x = frame.x + x * Math.cos(turn) - y * Math.sin(turn);
-      prop.base = frame.y + x * Math.sin(turn) + y * Math.cos(turn)
-        + propShape(prop.spec.kind).height * prop.scale / 2;
+      const point = drawnPoint(hand, frame);
+      prop.x = point.x;
+      prop.base = point.y + propShape(prop.spec.kind).height * prop.scale / 2;
     }
   }
   return {actors, props, parts, effects, grips, ground, absentActors, departing, extraHolders};
@@ -1784,8 +1825,10 @@ function claspHands(a: ActorState, b: ActorState, amount: number) {
     const toStage = (pt: Point) => ({x: actor.x + pt.x * sx * cosine - pt.y * sy * sine,
       y: actor.y + pt.x * sx * sine + pt.y * sy * cosine});
     const length = actor.body.upperArm + actor.body.foreArm;
-    const shoulder = toStage(armShoulder(joints(actor.body, actor.pose), front));
-    return {actor, front, shoulder, reach: Math.min(Math.abs(sx), sy) * (length - 1), sx, sy, cosine, sine};
+    const frontView = facesFront(actor);
+    const shoulder = toStage(viewArmShoulder(viewJoints(actor.body, actor.pose, frontView), actor.body, frontView, front));
+    const reach = Math.min(Math.abs(sx) * (frontView ? FRONT_ARM_DEPTH : 1), sy) * (length - 1);
+    return {actor, front, shoulder, reach, sx, sy, cosine, sine};
   });
   const [first, second] = arms;
   const total = first.reach + second.reach;
@@ -1804,7 +1847,7 @@ function claspHands(a: ActorState, b: ActorState, amount: number) {
   for (const {actor, front, cosine, sine, sx, sy} of arms) {
     const dx = meet.x - actor.x, dy = meet.y - actor.y;
     const local = {x: (dx * cosine + dy * sine) / sx, y: (-dx * sine + dy * cosine) / sy};
-    const angles = reachAngles(actor.body, actor.pose, local, front);
+    const angles = reachAngles(actor.body, actor.pose, local, front, facesFront(actor));
     actor.pose = blend(actor.pose, front ? {...actor.pose, armF: angles} : {...actor.pose, armB: angles}, amount);
   }
 }

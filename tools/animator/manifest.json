@@ -4341,6 +4341,7 @@
     "aegean"
   ],
   "actions": [
+    "turn-to-view",
     "orbit",
     "mount",
     "walk-to",
@@ -4486,6 +4487,14 @@
       "deer",
       "boar"
     ],
+    "human_rigs": [
+      "man",
+      "woman",
+      "child",
+      "elder",
+      "large",
+      "slim"
+    ],
     "heads": [
       "human",
       "elephant",
@@ -4549,6 +4558,10 @@
     "determined",
     "lie",
     "sit-ground"
+  ],
+  "actor_views": [
+    "profile",
+    "front"
   ],
   "transitions": [
     "cut",

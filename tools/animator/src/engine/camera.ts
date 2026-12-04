@@ -1,8 +1,9 @@
 import {Look, type EpisodeSpec, type SceneSpec} from "../spec/schema";
 import {ease, lerp} from "./ease";
 import {type PlacedProp, type Point, STAGE, propPoint, topOf} from "./layout";
-import {type ActorState, type SceneState, actorCentre, carryAtEnd, evaluate, faceOf, hoverBody, impactShake, type Options} from "./timeline";
-import {BODIES, joints} from "../rigs/body";
+import {type ActorState, type SceneState, actorCentre, carryAtEnd, evaluate, faceOf, facesFront, hoverBody, impactShake,
+  type Options} from "./timeline";
+import {BODIES, viewJoints} from "../rigs/body";
 import {FLYER_SCALE} from "../rigs/Flyer";
 import {propShape} from "../world/props";
 import {CAPTION_ZONE} from "./Captions";
@@ -20,7 +21,7 @@ const FRAME_MARGIN = 20;
 
 /** Top of a standing actor's head (with room for a crown or helmet). */
 function headTop(actor: ActorState): number {
-  return faceOf(actor).y - 48 * actor.scale;
+  return faceOf(actor).y - (facesFront(actor) ? actor.body.headRy * 2.2 : 48) * actor.scale;
 }
 
 /** Feet of a standing actor (with a margin for the shadow). */
@@ -81,10 +82,13 @@ function flyerBounds(actor: ActorState, faceOnly: boolean): Bounds {
 function headBounds(actor: ActorState): Bounds {
   if (actor.mode === "fly" && actor.flight === "fast") return flyerBounds(actor, true);
   actor = hoverBody(actor);
-  const j = joints(actor.body, actor.pose);
+  const front = facesFront(actor);
+  const j = viewJoints(actor.body, actor.pose, front);
   const {headRx: rx, headRy: ry} = actor.body;
   // The timeline exposes the head dimensions but not the look. Allow for the tallest headwear
   // (including the peacock feather and its lift on an animal head) and the longest muzzle.
+  // A front face has no muzzle and sits centred, so its box is narrower.
+  if (front) return bodyBounds(actor, -1.42 * rx, -2.2 * ry, 1.42 * rx, 2.25 * ry, j.head, j.headTilt);
   return bodyBounds(actor, -2.1 * rx, -2.8 * ry, 2.1 * rx, 2.5 * ry, j.head, j.headTilt);
 }
 
@@ -96,10 +100,12 @@ function personBounds(actor: ActorState, portrait?: Portrait): Bounds {
   if (actor.pose.lie > 0.5) portrait = undefined;
   if (portrait === "face") return head;
   actor = hoverBody(actor);
-  const j = joints(actor.body, actor.pose);
+  const front = facesFront(actor);
+  const j = viewJoints(actor.body, actor.pose, front);
   const joint = (point: Point, radius: number) => bodyBounds(actor, -radius, -radius, radius, radius, point);
   const {arm, chest, limb, hips} = actor.body;
-  const shoulders = joint(j.shoulder, chest + 5);
+  // Seen from the front, the shoulders and hips span the full width of the body.
+  const shoulders = joint(j.shoulder, chest * (front ? 1.45 : 1) + 5);
   const arms = [j.elbowF, j.elbowB, j.handF, j.handB].map(point => joint(point, arm));
   const upper = [head, shoulders, ...arms];
   if (portrait === "close") {
@@ -107,9 +113,10 @@ function personBounds(actor: ActorState, portrait?: Portrait): Bounds {
     const extended = arms.filter(bounds => bounds.bottom <= shoulders.bottom + 0.25 * actor.body.upperArm * actor.scale
       && (bounds.left < shoulders.left || bounds.right > shoulders.right));
     const bounds = merge(upper);
-    return {...bounds, bottom: merge([head, shoulders, ...extended]).bottom};
+    const upperBody = front ? bodyBounds(actor, 0, 0, 0, actor.body.torso * 0.48, j.shoulder) : shoulders;
+    return {...bounds, bottom: merge([head, shoulders, upperBody, ...extended]).bottom};
   }
-  return merge([...upper, joint(j.hip, hips), ...[j.kneeF, j.kneeB].map(point => joint(point, limb)),
+  return merge([...upper, joint(j.hip, hips * (front ? 1.65 : 1)), ...[j.kneeF, j.kneeB].map(point => joint(point, limb)),
     ...[j.ankleF, j.ankleB].map(point => bodyBounds(actor, 7 - limb, 2 - limb / 2, 7 + limb, 2 + limb / 2, point))]);
 }
 
@@ -382,7 +389,9 @@ function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: num
     const preferred = frameOn(initial, key.on, shot, key.angle, safe, shot === "insert" ? key.frame : undefined, key.at);
     const subject = initial.actors.find(actor => actor.id === key.on);
     if (key.portrait && subject && shot === "close") {
-      preferred.zoom = key.portrait === "push" ? 3.8 : 3.2;
+      // A front face is narrower than a profile with its nose and hair, so the portrait sits tighter.
+      const push = key.portrait === "push";
+      preferred.zoom = facesFront(subject) ? (push ? 4.5 : 4) : (push ? 3.8 : 3.2);
       const face = faceOf(subject);
       const height = STAGE.height / preferred.zoom;
       preferred.cx = face.x;

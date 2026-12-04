@@ -3,7 +3,7 @@ import React from "react";
 import {CostumeHem, PatternContext, patternFill} from "../style/patterns";
 import {EMOTIONS, type LookSpec} from "../spec/schema";
 import {blinkAt, breathAt, glintAt, swayAt} from "../engine/life";
-import {hoverBody, standingFrame, type ActorState} from "../engine/timeline";
+import {facesFront, hoverBody, standingFrame, type ActorState} from "../engine/timeline";
 import {type Palette, cloth, mix} from "../world/palette";
 import {type Body, type Joints, type Point, armShoulder, blend, extraArm, joints} from "./body";
 import {FLYER_SCALE, Flyer, FoldedWing} from "./Flyer";
@@ -16,11 +16,13 @@ import {Flame} from "../world/library";
 import {Serpent, Tail, monkeyFur, mythHeadwear} from "./Myth";
 
 import {light, outline, shade} from "./finish";
-import {Braid, Mantle, wardrobe} from "./DressDetails";
+import {Braid, Mantle, hairColourOf, wardrobe} from "./DressDetails";
+import {lerpPoint as lerpP, polyline as line, segment as seg} from "./geometry";
 
 import {Insignia} from "./Insignia";
+import {FrontPerson} from "./FrontPerson";
 
-type Garment = {
+export type Garment = {
   sleeve: "none" | "short" | "long";
   legs: "skin" | "trousers";
   trousers?: string; // palette colour; defaults to the outfit colour
@@ -42,6 +44,13 @@ const GARMENTS: Record<string, Garment> = {
   spacesuit: {sleeve: "long", legs: "trousers", skirt: 0, flare: 0, belt: true},
   casual: {sleeve: "short", legs: "trousers", trousers: "denim", skirt: 0, flare: 0, belt: false},
 };
+
+/** The garment cut for a look, shared by the profile and front rigs so both views wear the same sleeves. */
+function garmentFor(style: ReturnType<typeof wardrobe>, look: LookSpec, state: ActorState): Garment {
+  const garment = GARMENTS[look.outfit];
+  return style === "greek" && look.outfit === "robe" && !state.costume?.includes("robe")
+    ? {...garment, sleeve: "short"} : garment;
+}
 
 type Face = Omit<ProfileExpression, "blink" | "open" | "mouthOpacity">;
 
@@ -71,9 +80,13 @@ const mixFace = (a: Face, b: Face, progress: number): Face => {
   return result;
 };
 
-const line = (a: Point, b: Point, c: Point) => `M${a.x} ${a.y} L${b.x} ${b.y} L${c.x} ${c.y}`;
-const seg = (a: Point, b: Point) => `M${a.x} ${a.y} L${b.x} ${b.y}`;
-const lerpP = (a: Point, b: Point, p: number): Point => ({x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p});
+function expressionAt(state: ActorState, t: number, blink: number): ProfileExpression {
+  const progress = Math.min(1, Math.max(0, (t - state.emotionAt) / 0.25));
+  const face = mixFace(faceAt(state.emotionFrom), faceAt(state.emotion), progress * progress * (3 - 2 * progress));
+  const open = state.mouth < 0.16 ? 0 : state.mouth < 0.52 ? 0.42 : 0.85;
+  return {...face, blink, open, mouthOpacity: open > 0 ? 1 : 0};
+}
+
 
 function armBand(a: Point, b: Point, position: number, width: number) {
   const {x, y} = lerpP(a, b, position);
@@ -202,13 +215,18 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
   state = hoverBody(state);
   const lie = state.pose.lie;
   const frame = standingFrame(state, t);
+  const frontal = facesFront(state) && look.head === "human";
   const height = state.body.thigh + state.body.shin + state.body.torso;
   return (
     <g transform={`translate(${frame.x} ${frame.y}) rotate(${frame.tilt}) scale(${frame.sx} ${frame.sy})`}>
       {state.blur > 0.05 && <SpeedLines state={state} p={p} height={height} fly={false} />}
       {!hovering && <ellipse cx={0} cy={2} rx={46 + 60 * lie} ry={8} fill={p.shadow} opacity={0.25} />}
       <g transform={`translate(${frame.fallX} ${frame.fallY}) rotate(${frame.fall})`}>
-        <Standing style={style} look={look} state={state} p={p} t={t} blink={blink} breath={breath} trail={sway} />
+        {frontal
+          ? <FrontPerson look={look} state={state} p={p} t={t} style={style} trail={sway}
+              face={expressionAt(state, t, blink)} breath={breath} garment={garmentFor(style, look, state)} />
+          : <Standing style={style} look={look} state={state} p={p} t={t} blink={blink}
+              breath={breath} trail={sway} />}
       </g>
     </g>
   );
@@ -220,9 +238,7 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
 }) {
   const body = state.body;
   const j: Joints = joints(body, state.pose);
-  const baseGarment = GARMENTS[look.outfit];
-  const garment = style === "greek" && look.outfit === "robe" && !state.costume?.includes("robe")
-    ? {...baseGarment, sleeve: "short" as const} : baseGarment;
+  const garment = garmentFor(style, look, state);
   const skin = look.head === "monkey" ? monkeyFur(p) : look.head !== "human" && look.head !== "elephant" ? furOf(look.head, p) : p.skin[look.skin];
   const skinShade = mix(skin, p.shadow, 0.28);
   const top = cloth(p, look.colour);
@@ -239,7 +255,7 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
   const legColour = dhoti ? top : garment.legs === "trousers" ? trousers : skin;
   const legShade = mix(legColour, p.shadow, 0.3);
   const shoe = look.outfit === "spacesuit" ? mix(top, p.ink, 0.2) : p.ink;
-  const hairColour = cloth(p, look.rig === "elder" && look.hair_colour === "night" ? "grey" : look.hair_colour);
+  const hairColour = hairColourOf(look, p);
 
   const breathe = breath * (1.55 - 0.8 * state.gaitAmount);
   const glint = regalia || garment.belt || state.costume?.includes("necklace") ? glintAt(state.id, t) : 0;
@@ -486,11 +502,7 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
   const rx = state.body.headRx, ry = state.body.headRy;
   const ink = p.night;
   const accent = cloth(p, look.accent);
-  const progress = Math.min(1, Math.max(0, (t - state.emotionAt) / 0.25));
-  const settle = progress * progress * (3 - 2 * progress);
-  const face = mixFace(faceAt(state.emotionFrom), faceAt(state.emotion), settle);
-  const speech = state.mouth < 0.16 ? 0 : state.mouth < 0.52 ? 0.42 : 0.85;
-  const profile = {...face, blink, open: speech, mouthOpacity: speech > 0 ? 1 : 0};
+  const profile = expressionAt(state, t, blink);
   const eye = {x: rx * 0.61, y: -ry * 0.12};
   const mouth = {x: rx * 0.72, y: ry * (look.beard ? 0.34 : 0.48)};
 
@@ -660,8 +672,8 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
       </g>}
       {look.headwear !== "hood" && hat}
       {look.attachments.includes("third-eye") && <g>
-        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - face.raise * rx} rx={rx * 0.1} ry={rx * 0.22} fill={cloth(p, "red")} />
-        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - face.raise * rx} rx={rx * 0.045} ry={rx * 0.11 * Math.max(0.2, blink)} fill={ink} />
+        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - profile.raise * rx} rx={rx * 0.1} ry={rx * 0.22} fill={cloth(p, "red")} />
+        <ellipse cx={rx * 0.5} cy={-ry * 0.36 - profile.raise * rx} rx={rx * 0.045} ry={rx * 0.11 * Math.max(0.2, blink)} fill={ink} />
       </g>}
     </g>
   );
