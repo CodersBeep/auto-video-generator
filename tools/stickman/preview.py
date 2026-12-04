@@ -110,7 +110,10 @@ def main():
     parser.add_argument("output", type=Path)
     # Same setting as the Java app's narration (TTS_BINARY in the environment or the repo .env).
     parser.add_argument("--edge-tts", default=tts_binary())
-    parser.add_argument("--voice", help="Edge TTS voice for narration, such as hi-IN-SwaraNeural")
+    parser.add_argument("--tts-provider", choices=("edge", "elevenlabs"), default="edge",
+                        help="speech provider for this render")
+    parser.add_argument("--voice", help="Edge TTS voice name or ElevenLabs voice ID for narration")
+    parser.add_argument("--tts-language", metavar="LANG", help="two-letter ElevenLabs language hint, such as hi")
     parser.add_argument("--speaker-voice", action="append", default=[], metavar="ACTOR=VOICE",
                         help="choose a voice for an actor's dialogue; repeat for more actors")
     parser.add_argument("--storytelling", action="store_true", help="vary narration pacing and pause at story beats")
@@ -139,6 +142,9 @@ def main():
     parser.add_argument("--pack", choices=sorted(pack.id for pack in packs.of_kind(*packs.PLANNABLE)),
                         help="visual pack for --topic or --auto-topic (detected from the topic by default)")
     args = parser.parse_args()
+    if args.tts_language is not None and (args.tts_provider != "elevenlabs" or
+                                          not re.fullmatch(r"[a-z]{2}", args.tts_language)):
+        parser.error("--tts-language requires ElevenLabs and a two-letter language code, such as hi")
     speaker_voices = {}
     for binding in args.speaker_voice:
         actor, separator, voice = binding.partition("=")

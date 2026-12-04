@@ -554,31 +554,48 @@ def render_episode(source, work, output, args):
     narrator = getattr(args, "voice", None) or VOICE
     speaker_voices = getattr(args, "speaker_voices", {})
     storytelling = getattr(args, "storytelling", False)
+    eleven_key = None
+    if getattr(args, "tts_provider", "edge") == "elevenlabs":
+        from ai_episode import local_settings
+        import eleven_narration
+
+        settings = local_settings()
+        eleven_key = settings.get("ELEVENLABS_API_KEY", "").strip().strip("\"'")
+        narrator = getattr(args, "voice", None) or settings.get("ELEVENLABS_VOICE_ID", "").strip().strip("\"'")
+        eleven_model = settings.get("ELEVENLABS_MODEL_ID", "").strip().strip("\"'") or eleven_narration.MODEL
+        if not eleven_key or not narrator:
+            raise ValueError("ElevenLabs requires ELEVENLABS_API_KEY and --voice or ELEVENLABS_VOICE_ID")
+        print(f"Narrating with ElevenLabs {eleven_model}", flush=True)
 
     def narrate(text, voice, scene=None):
         text = text.strip()
         if not text:
             return None
         voice_name = speaker_voices.get(scene.get("speaker"), narrator) if scene else narrator
-        reveal_word = None
-        if scene and (sound.reveal(scene) or scene.get("id") in headlines):
-            reveal_word = (scene.get("key") or {}).get("word") or next(
-                (word for word in text.split() if re.search(r"\b(?:reveal|appear|transform|admit|unmask)\w*", word, re.I)),
-                text.split()[0])
-        extra = {k: v for k, v in (("ffmpeg", args.ffmpeg), ("reveal_word", reveal_word), ("rate", rate))
-                 if v != {"ffmpeg": "ffmpeg", "reveal_word": None, "rate": RATE}[k]}
-        if voice_name != VOICE:
-            extra["voice_name"] = voice_name
-        if storytelling:
-            extra["storytelling"] = True
-        words = speak(args.edge_tts, text, voice, **extra)
-        if words is None:
+        if eleven_key:
+            words = eleven_narration.synthesize(
+                eleven_key, voice_name, text, voice, model=eleven_model,
+                language=getattr(args, "tts_language", None), direction=scene.get("narration_direction") if scene else None)
+        else:
+            reveal_word = None
+            if scene and (sound.reveal(scene) or scene.get("id") in headlines):
+                reveal_word = (scene.get("key") or {}).get("word") or next(
+                    (word for word in text.split() if re.search(r"\b(?:reveal|appear|transform|admit|unmask)\w*", word, re.I)),
+                    text.split()[0])
+            extra = {k: v for k, v in (("ffmpeg", args.ffmpeg), ("reveal_word", reveal_word), ("rate", rate))
+                     if v != {"ffmpeg": "ffmpeg", "reveal_word": None, "rate": RATE}[k]}
+            if voice_name != VOICE:
+                extra["voice_name"] = voice_name
             if storytelling:
-                raise RuntimeError(f"Storytelling voice synthesis failed for {voice.stem} with {voice_name}")
-            subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
-            subprocess.run([args.edge_tts, "--voice", voice_name, f"--rate={rate}",
-                            "--text", text, "--write-media", str(voice), *subtitles], check=True)
-        elif args.subtitles:
+                extra["storytelling"] = True
+            words = speak(args.edge_tts, text, voice, **extra)
+            if words is None:
+                if storytelling:
+                    raise ValueError(f"Storytelling voice synthesis failed for {voice.stem} with {voice_name}")
+                subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
+                subprocess.run([args.edge_tts, "--voice", voice_name, f"--rate={rate}",
+                                "--text", text, "--write-media", str(voice), *subtitles], check=True)
+        if words and args.subtitles:
             sentence_subtitles(words, text, voice.with_suffix(".srt"))
         if args.subtitles:
             caption_timeline(voice.with_suffix(".srt"), voice.with_suffix(".tsv"), text)
@@ -594,12 +611,18 @@ def render_episode(source, work, output, args):
            if episode.get("format") == "story" and end.get("id") == "end"
            and (end.get("card") or {}).get("calm") and end.get("narration", "").strip() else None)
     headlines = {scenes[i]["id"] for i in sound.headline_turns(scenes)} if episode.get("format") == "story" else set()
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        jobs = [pool.submit(narrate, scene.get("narration", ""), work / f"voice-{index}.mp3", scene)
-                for index, scene in enumerate(scenes)]
-        cta_job = pool.submit(narrate, cta, work / "voice-cta.mp3") if cta else None
-        narrated = [job.result() for job in jobs]
-        cta_audio = cta_job.result() if cta_job else None
+    reads = [(scene.get("narration", ""), work / f"voice-{index}.mp3", scene)
+             for index, scene in enumerate(scenes)]
+    if cta:
+        reads.append((cta, work / "voice-cta.mp3", None))
+    if eleven_key:
+        # Some plans allow one active request. Stop before submitting another if synthesis fails.
+        narrated = [narrate(*read) for read in reads]
+    else:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            jobs = [pool.submit(narrate, *read) for read in reads]
+            narrated = [job.result() for job in jobs]
+    cta_audio = narrated.pop() if cta else None
     voices = [item[0] if item else None for item in narrated]
 
     fps = episode.get("fps", 24)

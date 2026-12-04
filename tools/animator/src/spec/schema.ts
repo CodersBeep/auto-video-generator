@@ -304,6 +304,8 @@ export const Caption = z.object({
 export const Scene = z.object({
   id,
   narration: z.string().default(""),
+  /** Optional performance cue for a narration provider that accepts audio tags. */
+  narration_direction: z.string().trim().min(1).max(96).regex(/^[^\[\]\r\n]+$/).optional(),
   planned_blocking: z.boolean().optional(),
   allow_crossing: z.boolean().optional(),
   character_titles: z.array(z.object({

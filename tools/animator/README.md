@@ -79,6 +79,12 @@ python3 -B tools/stickman/preview.py storage/temp/savitri-hindi.mp4 \
   --storytelling --no-youtube-packaging
 ```
 
+For expressive narration with ElevenLabs, set `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` in the
+environment or repository `.env`, then pass `--tts-provider elevenlabs --tts-language hi` to the render.
+`--voice` and `--speaker-voice` take ElevenLabs voice IDs in this mode. The default model is Eleven v3.
+It reads each scene as a continuous passage and accepts an optional `narration_direction` on the scene
+(for example, `"quietly"`). The returned word timings drive the captions and lip sync.
+
 ## Episode format
 
 `src/spec/schema.ts` defines it. The planner names what happens; the engine works out positions:
