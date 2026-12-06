@@ -6,6 +6,8 @@ scenes' key actions, not from the topic.
 """
 
 from hashlib import sha256
+from pathlib import Path
+import os
 import re
 
 # How dramatic each kind of key moment is, for picking the cold open.
@@ -27,8 +29,31 @@ STORY_CTAS = (
 )
 
 
+DEFAULT_SERIES = "Myths Retold"
+
+
+def series_names():
+    """(series, channel) for the spoken series line and the closing call to action.
+
+    Set SERIES_NAME and CHANNEL_NAME in the environment or the project's .env. The series defaults to a neutral
+    placeholder and the channel to nothing, so no one else's name is ever spoken.
+    """
+    values = {}
+    path = Path(__file__).resolve().parents[2] / ".env"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key, separator, value = line.partition("=")
+            if separator and not key.lstrip().startswith("#"):
+                values[key.strip()] = value.strip().strip("\"'")
+    values |= {key: os.environ[key] for key in ("SERIES_NAME", "CHANNEL_NAME") if os.environ.get(key)}
+    return values.get("SERIES_NAME") or DEFAULT_SERIES, values.get("CHANNEL_NAME") or ""
+
+
 def story_cta(title):
-    """Choose a repeatable closing line for a story title."""
+    """Choose a repeatable closing line for a story title; it names the channel once one is configured."""
+    channel = series_names()[1]
+    if channel:
+        return f"If you liked this one, subscribe to {channel} and turn on the bell."
     digest = sha256(str(title or "").strip().casefold().encode("utf-8")).digest()
     return STORY_CTAS[digest[0] % len(STORY_CTAS)]
 
@@ -80,12 +105,12 @@ def package(scenes, title=None):
     return added
 
 
-def chapter_starts(chapters):
+def chapter_starts(chapters, hook_beats=HOOK_BEATS):
     """Map each card's insertion point to its numbered title. The spoken hook leads chapter one."""
     offset = 0
     starts = {}
     for number, chapter in enumerate(chapters, 1):
-        starts[HOOK_BEATS if number == 1 else offset] = f'{number}. {chapter["name"]}'
+        starts[hook_beats if number == 1 else offset] = f'{number}. {chapter["name"]}'
         offset += chapter["beats"]
     return starts
 
@@ -106,7 +131,7 @@ def silence_story_titles(episode):
         scenes.pop(index)
 
 
-def package_story(episode, title, question, *, chapters=None):
+def package_story(episode, title, question, *, chapters=None, hook_beats=HOOK_BEATS):
     """Keep the opening scene under the title and voice the closing card as a normal scene."""
     episode["format"] = "story"
     episode["title"] = str(title or "").strip()
@@ -122,7 +147,7 @@ def package_story(episode, title, question, *, chapters=None):
         if actor.get("pose") == "lie":
             actor["pose"] = "stand"
     if chapters:
-        starts = chapter_starts(chapters)
+        starts = chapter_starts(chapters, hook_beats)
         scenes = []
         for index, scene in enumerate(episode["scenes"]):
             if index in starts:
