@@ -208,6 +208,14 @@ def apply(episode, art, folder, generate, *, tradition=None, cost=DEFAULT_COST, 
         for key, empty in (("actors", []), ("props", []), ("timeline", [])):
             if key in scene:
                 scene[key] = empty
+        # Nothing may still point at the actors that are gone: the camera holds the whole picture, no one speaks
+        # on screen, and the scene does not continue the previous shot's staging.
+        scene["camera"] = [{"t": 0, "shot": "wide"}]
+        # A full-frame picture is a cutaway: it leaves the staged sequence, so cuts into and out of it are valid.
+        for key in ("speaker", "speaker_from", "looks", "character_titles", "resting_postures", "intros", "sequence"):
+            scene.pop(key, None)
+        if scene.get("transition_in") == "continue":
+            scene["transition_in"] = "dissolve"
         following = order.index(piece["line"]) + 1
         if following < len(order) and scenes[order[following]].get("transition_in") == "continue":
             scenes[order[following]]["transition_in"] = "cut"

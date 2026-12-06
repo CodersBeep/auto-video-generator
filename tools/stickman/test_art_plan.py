@@ -80,6 +80,10 @@ class ArtPlanTests(unittest.TestCase):
         self.assertNotIn("image", scenes["s2"]["setting"])
         self.assertEqual([], scenes["s2"]["actors"])
         self.assertGreaterEqual(scenes["s2"]["duration"], 6)
+        self.assertEqual([{"t": 0, "shot": "wide"}], scenes["s2"]["camera"])  # no framing on actors that are gone
+        self.assertNotIn("speaker", scenes["s2"])
+        self.assertNotIn("sequence", scenes["s2"])
+        self.assertNotEqual("continue", scenes["s2"].get("transition_in"))
         self.assertEqual("pan-left", scenes["s15"]["setpiece"]["move"])
         self.assertEqual(1, sum("setpiece" in s for s in self.episode["scenes"] if s["id"] in ("s3", "s4")) + 1)
         for name in ("world-kailash-hall", "setpiece-mango", "setpiece-race"):
