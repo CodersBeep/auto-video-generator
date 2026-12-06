@@ -3,6 +3,7 @@ import {random} from "remotion";
 import {Layer, type SettingProps} from "./kit";
 import {mix} from "./palette";
 import type {Setting} from "./settings";
+import {NORSE_FLAT_PLACES} from "./flat-norse";
 
 /**
  * Flat cut-out worlds in the manner of the Knowledge Stream reference: a few shapes, two to four tones, a soft
@@ -10,7 +11,7 @@ import type {Setting} from "./settings";
  */
 
 const ANCIENT = ["ancient", "medieval"];
-const W0 = -480, W1 = 1760; // layer extent, as in the other settings
+export const W0 = -480, W1 = 1760; // layer extent, as in the other settings
 
 /** Paper grain and a soft vignette over the finished picture. One component for every flat world. */
 export function FlatOverlay({id, strength = 1}: {id: string; strength?: number}) {
@@ -33,20 +34,20 @@ export function FlatOverlay({id, strength = 1}: {id: string; strength?: number})
 /** The engine multiplies night, dusk and dawn pictures by these tints; flat colours are lifted to cancel them where they can. */
 
 /** Time of day nudges the flat tones (day is a lift, dusk a warm wash), then pre-compensates the engine's tint. */
-function tone(c: string, time: string, amount = 0.14) {
+export function tone(c: string, time: string, amount = 0.14) {
   const base = time === "day" ? mix(c, "#cfd8ee", amount) : time === "dusk" ? mix(c, "#e0906a", amount)
     : time === "dawn" ? mix(c, "#e8b8c8", amount) : c;
   return base;  // the engine skips its time-of-day tint over flat worlds (Scene.tsx), so no pre-lift is needed
 }
 
-function Gradient({id, top, bottom, y0 = -300, y1 = 1000}: {id: string; top: string; bottom: string; y0?: number; y1?: number}) {
+export function Gradient({id, top, bottom, y0 = -300, y1 = 1000}: {id: string; top: string; bottom: string; y0?: number; y1?: number}) {
   return <>
     <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stopColor={top} /><stop offset="1" stopColor={bottom} /></linearGradient></defs>
     <rect x={W0} y={y0} width={W1 - W0} height={y1 - y0} fill={`url(#${id})`} />
   </>;
 }
 
-function Stars({count, bottom, t, colour = "#f1ecff", seed = "fs"}: {count: number; bottom: number; t: number; colour?: string; seed?: string}) {
+export function Stars({count, bottom, t, colour = "#f1ecff", seed = "fs"}: {count: number; bottom: number; t: number; colour?: string; seed?: string}) {
   return <>{Array.from({length: count}, (_, i) => (
     <circle key={i} cx={random(`${seed}x${i}`) * 1500 - 110} cy={random(`${seed}y${i}`) * bottom - 30}
       r={0.7 + random(`${seed}r${i}`) * 1.3} fill={colour}
@@ -354,3 +355,6 @@ export const FLAT_PLACES: Record<string, Setting> = {
   "asura-camp": {ground: 610, eras: ANCIENT, name: "Asura Camp", traditions: ["Indian"], tags: ["asura", "demon", "war", "camp"], Draw: AsuraCamp,
     description: "Flat cut-out look: a deep red dusk, a black mountain silhouette and a row of dark tents with orange flags and drifting embers; for the asuras, demons, armies gathering and war councils"},
 };
+
+// Norse flat worlds live in flat-norse.tsx (added here so the engine sees one table).
+Object.assign(FLAT_PLACES, NORSE_FLAT_PLACES);

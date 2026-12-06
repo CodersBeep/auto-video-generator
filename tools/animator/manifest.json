@@ -770,6 +770,82 @@
         "Indian"
       ]
     },
+    "yggdrasil-flat": {
+      "description": "Flat cut-out look: Yggdrasil, a giant stylised world tree with a gnarled trunk, wide roots and glowing teal leaf clouds over a dark starry night sky with small worlds as glowing orbs; for the nine worlds, the Norns, creation, fate, Ragnarok and any scene at the world tree",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Yggdrasil, the World Tree",
+      "tags": [
+        "tree",
+        "world",
+        "fate",
+        "night",
+        "cosmos"
+      ],
+      "traditions": [
+        "Norse"
+      ]
+    },
+    "asgard-flat": {
+      "description": "Flat cut-out look: Asgard with golden hall roofs hung with shields and dragon-prow gables under a twilight sky crossed by the rainbow bridge Bifrost, golden stone ground; for the Aesir gathered, Odin's court, Valhalla, Heimdall at the bridge and any scene in the gods' home",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Asgard, Hall of the Gods",
+      "tags": [
+        "asgard",
+        "gods",
+        "hall",
+        "rainbow",
+        "bifrost"
+      ],
+      "traditions": [
+        "Norse"
+      ]
+    },
+    "jotunheim-flat": {
+      "description": "Flat cut-out look: pale blue ice mountains in layers with snowcaps, a washed-out sky with a faint aurora and falling snow over a white snowfield; for the frost giants, Utgard, Thrym, Ymir, Thor's journeys among giants and any harsh cold wilderness",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Jotunheim, Land of Frost Giants",
+      "tags": [
+        "jotunheim",
+        "giants",
+        "ice",
+        "snow",
+        "mountain"
+      ],
+      "traditions": [
+        "Norse"
+      ]
+    },
+    "fjord-flat": {
+      "description": "Flat cut-out look: a still fjord between steep dark cliffs with pine silhouettes, a pale dawn sky with a low sun and a longship on the water, grassy shore in front; for Vikings, voyages, landings, funerals by water and the coast of the north",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Norse Fjord",
+      "tags": [
+        "fjord",
+        "sea",
+        "coast",
+        "longship",
+        "water"
+      ],
+      "traditions": [
+        "Norse"
+      ]
+    },
     "smoke-hole-lodge": {
       "description": "Wooden lodge interior in roof cutaway, with a central smoke hole at x=0.5 around y=0.25. Start a bird below it, then fly up through the centre.",
       "eras": [
@@ -4607,7 +4683,9 @@
       "blue-green",
       "blue-black",
       "deep-blue",
-      "red-brown"
+      "red-brown",
+      "frost",
+      "ash"
     ],
     "rigs": [
       "man",
@@ -4661,7 +4739,20 @@
       "sage": "A sage such as Durvasa: long white beard, hair bun, saffron cloth, rudraksha beads, a staff or garland",
       "deva": "A deva, a generic god: tall gold crown, bare chest with a sash, a coloured dhoti (set colour for variety)",
       "asura": "An asura, a generic demon: red-brown skin, fangs, gold crown, heavier build, a coloured dhoti",
-      "dhanvantari": "Dhanvantari, physician of the gods: four arms, a pot of amrita, white dhoti, gold crown"
+      "dhanvantari": "Dhanvantari, physician of the gods: four arms, a pot of amrita, white dhoti, gold crown",
+      "odin": "Odin the Allfather: one eye under a patch, long grey beard, broad slouch hat, deep blue cloak, two ravens on his shoulders (give him a spear, Gungnir)",
+      "thor": "Thor: broad and red-bearded with long ginger hair, iron gauntlets and the belt of strength (give him the hammer Mjolnir)",
+      "loki": "Loki: lean and sly, slicked black hair, a thin goatee, half-lidded eyes and a smirk, in green and black with a snake-shaped brooch",
+      "freyja": "Freyja: golden hair, the Brisingamen necklace and a cloak of falcon feathers",
+      "frigg": "Frigg, queen of Asgard: a white veil under a gold circlet, blue robe, a ring of household keys at her belt (a spindle fits her)",
+      "tyr": "Tyr, one-handed god of war: a round steel helm, mail shirt, dark cloak, his right hand lost to Fenrir (give him a sword)",
+      "heimdall": "Heimdall, the watchman of the gods: white and gold armour and a gold-trimmed helm, a golden beard (give him the horn Gjallarhorn)",
+      "baldr": "Baldr the radiant: pale gold hair and a gold wreath, white robe, a ring of light behind him",
+      "hel": "Hel, queen of the dead: the left half of her face and robe pale, the right half dark and cracked, a dark crown",
+      "viking": "A Viking warrior or einherjar: round steel helm, mail shirt, braided beard (give a round shield and a spear; set colour for variety)",
+      "jotunn": "A jotunn, a frost giant: huge, rime-pale blue skin, ice crown, icicle beard and a frosted fur mantle",
+      "valkyrie": "A valkyrie: winged steel helm, mail shirt, long fair braid and a white cloak (give a spear and a round shield)",
+      "dwarf-smith": "A dwarf smith: short and broad, leather cap, a long braided beard and a soot-stained apron (give a hammer or tongs)"
     }
   },
   "effects": [

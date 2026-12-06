@@ -12,6 +12,8 @@ import {light, outline, shade} from "./finish";
 import {mythHeadwear} from "./Myth";
 import {Braid, hairColourOf} from "./DressDetails";
 import {Insignia} from "./Insignia";
+import {BrimHat, FalconCloak, FeatherCollar, FrostMantle, FrostMarks, Gauntlet, Circlet, GoldWreath, Goatee, IceCrown, KeyRing, LeatherCap, MailShirt,
+  NorseBeard, NorseHelm, Raven, SmithApron, SplitBody, SplitFace} from "./FrontNorse";
 import {AshLines, Fangs, FrontJata, FrontKirita, FrontSerpent, Prabha, SheshaCoils, SheshaHood} from "./FrontDeity";
 
 const sides = [-1, 1] as const;
@@ -64,21 +66,27 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
   gaze: number; t: number; indian: boolean; trail: number;
 }) {
   const ink = p.ink;
-  const gold = cloth(p, look.material === "flesh" ? "gold" : look.accent);
-  const cover = ["headscarf", "hood", "turban"].includes(look.headwear) || look.costume?.includes("veil");
+  const gold = look.attachments.includes("split-face") ? mix(cloth(p, "steel"), p.ink, 0.55) : cloth(p, look.material === "flesh" ? "gold" : look.accent);
+  const cover = (["headscarf", "hood", "turban"].includes(look.headwear) && !(look.tradition === "norse" && look.headwear === "headscarf"))
+    || look.costume?.includes("veil");
   const accent = cloth(p, look.headwear === "hood" ? look.colour : look.accent);
   const veil = look.costume?.includes("veil");
   const long = !cover && (look.hair === "long" || look.hair === "ponytail");
-  const eyeOpen = Math.max(0.06, face.blink * face.eye * (1 - face.arc * 0.5));
+  const norse = look.tradition === "norse";
+  const sly = look.attachments.includes("sly"), frost = look.attachments.includes("frost");
+  const split = look.attachments.includes("split-face");
+  const eyeOpen = Math.max(0.06, face.blink * face.eye * (1 - face.arc * 0.5)) * (sly ? 0.62 : 1);
   const mouth = face.open;
-  const decorated = indian || look.aura || look.headwear === "mukut" || look.insignia.includes("earrings");
+  const trim = ["gold", "honey", "bronze", "yellow", "white"].includes(look.accent) ? cloth(p, look.accent) : cloth(p, "bronze");
+  const beardLength = look.rig === "elder" ? 76 : look.attachments.includes("apron") ? 86 : frost ? 66 : 54;
+  const decorated = !norse && (indian || look.aura || look.headwear === "mukut" || look.insignia.includes("earrings"));
   return <g data-detail="frontal-head">
     {look.headwear === "jata" && <FrontJata p={p} behind />}
     {(look.headwear === "hood" || look.headwear === "headscarf" || veil) && <path
       d="M-24 -24 Q0 -51 24 -24 C37 -6 28 30 39 49 Q17 64 6 40 H-6
         Q-18 62 -38 52 C-26 25 -36 -8 -24 -24Z"
       fill={veil ? p.bone : accent} {...outline(veil ? p.bone : accent)} />}
-    {long && (look.hair === "long" && indian
+    {long && (look.hair === "long" && (indian || norse && look.rig === "woman")
       ? <Braid hair={hair} tie={gold} links={8} transform={`translate(-24 16) rotate(${18 + trail * 0.35}) scale(.82)`} />
       : <path d={`M-21 -20 Q-35 0 -30 29 L${-34 + trail * 0.35} 56 Q-20 66 -12 50
         L12 50 Q25 63 ${33 + trail * 0.35} 56 L30 26 Q35 2 21 -20Z`} fill={hair} {...outline(hair)} />)}
@@ -99,6 +107,8 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
       C-17 23 -29 11 -27 -6 C-26 -20 -17 -30 0 -30Z" fill={skin} {...outline(skin)} />
     <path d="M24 -12 Q28 11 12 24 Q1 32 -10 27 Q7 24 17 11 Q21 4 24 -12Z"
       fill={mix(skin, p.shadow, 0.24)} />
+    {split && <SplitFace p={p} />}
+    {frost && <FrostMarks />}
     {!cover && look.hair !== "bald" && <g>
       <path d="M-27 -4 Q-33 -28 -13 -32 Q4 -38 19 -29 Q30 -23 27 -4 Q21 -10 20 -18
         Q6 -18 0 -24 Q-8 -18 -20 -17 Q-22 -7 -27 -4Z" fill={hair} {...outline(hair, 1.1)} />
@@ -106,7 +116,9 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
         <circle key={x} cx={x} cy={-24 - (2 - Math.abs(i - 2)) * 3} r={7} fill={hair} stroke={light(hair)} strokeWidth={1} />)
         : <path d="M-20 -24 Q-7 -30 0 -27 Q8 -30 18 -25" stroke={light(hair)} fill="none" strokeWidth={1.6} />}
     </g>}
-    {look.beard && <g>
+    {look.beard && norse && <NorseBeard hair={hair} length={beardLength} p={p} frost={frost}
+      braids={look.rig !== "elder" && !frost} />}
+    {look.beard && !norse && <g>
       <path d={look.rig === "elder"
         ? "M-24 8 Q-19 15 -10 14 Q0 10 10 14 Q19 15 24 8 Q27 34 12 54 L0 62 -12 54 Q-27 34 -24 8Z"
         : "M-24 8 Q-19 15 -10 14 Q0 10 10 14 Q19 15 24 8 Q22 25 9 33 L0 36 -9 33 Q-22 25 -24 8Z"} fill={hair} {...outline(hair)} />
@@ -115,11 +127,12 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
     </g>}
     {sides.map(side => {
       const y = -3.6;
-      const fierce = look.attachments.includes("fangs") ? 1 : 0;
+      const fierce = look.attachments.includes("fangs") || frost ? 1 : 0;
+      const slyLift = sly ? (side === 1 ? 4.5 : -2) : 0;
       const lift = 10 + face.raise * 22;
       return <g key={side} transform={`translate(${side * 11.5} 0)`}>
-        <path d={`M${-side * 5} ${-lift + (face.brow + 0.3 * fierce) * 10 + fierce * 1.5} Q0 ${-lift - 3}
-          ${side * 6} ${-lift - (face.brow + 0.3 * fierce) * 7}`} fill="none" stroke={hair}
+        <path d={`M${-side * 5} ${-lift - slyLift + (face.brow + 0.3 * fierce) * 10 + fierce * 1.5 + (sly ? 3 : 0)} Q0 ${-lift - slyLift - 3}
+          ${side * 6} ${-lift - slyLift - (face.brow + 0.3 * fierce) * 7}`} fill="none" stroke={hair}
           strokeWidth={2.6 + fierce * 1.4} strokeLinecap="round" opacity={0.68 + face.browOpacity * 0.3} />
         <g data-detail="front-eye" transform={`translate(0 ${y}) scale(1 ${eyeOpen})`}>
           <path d="M-7 0 Q0 -6 7 0 Q0 5 -7 0Z" fill={p.cloth.cream} stroke={ink} strokeWidth={1.2} />
@@ -136,16 +149,17 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
     </g>}
     <path d="M1 -4 L-2 5 Q0 8 4 5"
       fill="none" stroke={mix(skin, p.shadow, 0.44)} strokeWidth={1.5} strokeLinecap="round" />
-    <g data-detail="front-mouth" transform={`translate(0 ${look.beard ? 15 : 15.5})`}>
+    <g data-detail="front-mouth" transform={`translate(0 ${look.beard && norse ? 18 : look.beard ? 15 : 15.5})`}>
       {mouth > 0.16
         ? <g>
           <path d={`M-7 0 Q0 -2 7 0 Q6 ${3 + mouth * 10} 0 ${3 + mouth * 10}
             Q-6 ${3 + mouth * 10} -7 0Z`} fill={ink} />
           {mouth > 0.4 && <path d="M-4.5 0 L4.5 0 L3.4 1.9 H-3.4Z" fill={p.cloth.cream} />}
         </g>
-        : <path d={`M-6 0 Q0 ${3 * face.curve} 6 0`} fill="none"
+        : <path d={sly ? `M-6 1.4 Q1 ${1.5 + 2 * face.curve} 7 -2.2` : `M-6 0 Q0 ${3 * face.curve} 6 0`} fill="none"
             stroke={look.beard ? light(hair) : mix(skin, p.shadow, 0.74)} strokeWidth={1.55} strokeLinecap="round" />}
     </g>
+    {sly && look.beard === false && <Goatee hair={hair} />}
     {look.attachments.includes("fangs") && <Fangs p={p} y={look.beard ? 15 : 15.5} />}
     {look.attachments.includes("tilak") && <AshLines p={p} y={look.hair === "bald" ? -22 : -17.5} />}
     {decorated && !look.attachments.includes("third-eye") && !look.attachments.includes("tilak") &&
@@ -154,8 +168,16 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
       <path d="M0 -20 Q-4 -15 0 -11 Q4 -15 0 -20Z" fill={p.bone} stroke={ink} />
       <circle cy={-15.5} r={1.4} fill={ink} />
     </g>}
+    {frost && <IceCrown />}
     {look.headwear === "kirita" ? <FrontKirita p={p} gold={gold} />
       : look.headwear === "jata" ? <FrontJata p={p} />
+      : norse && look.headwear === "helmet" ? <NorseHelm p={p} trim={trim} tint={look.colour === "white" ? mix(cloth(p, "white"), cloth(p, "gold"), 0.28) : undefined} />
+      : norse && look.headwear === "winged-helmet" ? <NorseHelm p={p} trim={trim} winged />
+      : norse && look.headwear === "hat" ? <BrimHat p={p} colour={cloth(p, look.accent)} />
+      : norse && look.headwear === "cap" ? <LeatherCap p={p} colour={cloth(p, "brown")} />
+      : norse && look.headwear === "headscarf" ? <Circlet p={p} gem={cloth(p, "blue")} />
+      : norse && look.headwear === "diadem" ? <Circlet p={p} gem={cloth(p, "green")} />
+      : norse && look.headwear === "laurel" ? <GoldWreath p={p} />
       : look.headwear === "mukut" || look.headwear === "crown"
       ? <FrontCrown kind={look.headwear} p={p} gold={gold} />
       : mythHeadwear(look.headwear, 27, 30, p, t) ?? <FrontHat kind={look.headwear} p={p} accent={accent} />}
@@ -239,6 +261,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
       {garment.sleeve !== "long" && (indian || look.outfit === "armour") &&
         <path d={`M-1 ${-width / 2} Q2 0 -1 ${width / 2}`}
           transform={`translate(${wrist.x} ${wrist.y}) rotate(${handAngle + 90})`} stroke={gold} strokeWidth={2.35} />}
+      {look.attachments.includes("gauntlets") && <Gauntlet from={e} to={h} width={width} p={p} />}
       <g transform={`translate(${h.x} ${h.y}) rotate(${handAngle})`}>
         <ellipse rx={width * (0.57 + opening * 0.22)} ry={width * 0.69} fill={bare} {...outline(bare, 1.1)} />
         <path d={`M${-width * 0.31} ${width * 0.1} q${width * 0.4} ${-width * 0.26} ${width * 0.65} 0`}
@@ -287,6 +310,9 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
     ${lowerRight.x} ${lowerRight.y}`;
   const head = {...j.head, y: j.head.y + breathe};
   const cape = state.costume?.includes("cloak") || style === "norse";
+  const falcon = look.attachments.includes("falcon-cloak");
+  const cloakColour = style === "norse" ? mix(cloth(p, look.accent === "steel" || look.accent === "gold" ? look.colour : look.accent), p.shadow, 0.18) : p.deep;
+  const clip = React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const tiger = look.insignia.includes("tiger-skin");
   const marks = look.insignia.filter(mark => mark !== "tiger-skin" && mark !== "rudraksha");
   const hoodAt = {x: head.x, y: head.y};
@@ -295,11 +321,12 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
     {look.attachments.includes("shesha") && <SheshaCoils p={p} />}
     {look.attachments.includes("shesha") && <SheshaHood head={hoodAt} p={p} />}
     {look.attachments.includes("prabha") && <Prabha centre={ring} radius={Math.max(76, (hip.y - head.y) * 0.62)} gold={gold} p={p} />}
-    {cape && <path data-costume="cloak"
+    {falcon && <FalconCloak shoulder={shoulder} hip={hip} chest={chest} waist={waist} p={p} />}
+    {cape && !falcon && <path data-costume="cloak"
       d={`M${shoulder.x - chest} ${shoulder.y} H${shoulder.x + chest}
         L${hip.x + waist * 1.8 + trail} ${hip.y + b.thigh * 0.75}
         Q${hip.x} ${hip.y + b.thigh * 0.66} ${hip.x - waist * 1.8 + trail} ${hip.y + b.thigh * 0.75}Z`}
-      fill={paint("body", p.deep)} stroke={trim} strokeWidth={2.2} />}
+      fill={paint("body", cloakColour)} stroke={style === "norse" ? shade(cloakColour) : trim} strokeWidth={2.2} />}
     {leg(false)}
     {leg(true)}
     {look.attachments.includes("shesha") && <SheshaCoils p={p} front />}
@@ -351,7 +378,16 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
       <path d={`M${-waist} 0 Q0 4 ${waist} 0`} stroke={paint("band", trim)} strokeWidth={5.1} fill="none" />
       <rect x={-4.5} y={-3} width={9} height={8} rx={1.3} fill={gold} {...outline(gold, 1)} />
     </g>}
-    {["suit", "coat", "jacket", "armour", "spacesuit", "uniform"].includes(look.outfit) &&
+    {style === "norse" && look.outfit === "armour" && <MailShirt id={`${clip}m`} torso={torso} shoulder={shoulder} hip={hip}
+      chest={chest} waist={waist} p={p} trim={trim} />}
+    {look.attachments.includes("apron") && <SmithApron shoulder={shoulder} hip={hip} chest={chest} waist={waist} p={p} />}
+    {look.attachments.includes("split-face") && <SplitBody id={`${clip}s`} torso={torso} centre={hip.x}
+      skirt={`M${waistLeft.x} ${waistLeft.y} L${waistRight.x} ${waistRight.y} L${lowerRight.x} ${lowerRight.y} Q${hemMiddle.x} ${clothBottom + 6} ${lowerLeft.x} ${lowerLeft.y}Z`}
+      top={shoulder.y - 8} bottom={clothBottom + 10} p={p} />}
+    {look.attachments.includes("keys") && <KeyRing hip={hip} waist={waist} p={p} />}
+    {falcon && <FeatherCollar shoulder={shoulder} chest={chest} p={p} />}
+    {look.attachments.includes("frost") && <FrostMantle shoulder={shoulder} chest={chest} />}
+    {["suit", "coat", "jacket", "armour", "spacesuit", "uniform"].includes(look.outfit) && !(style === "norse" && look.outfit === "armour") &&
       <FrontUniform look={look} p={p} shoulder={shoulder} hip={hip} chest={chest} trim={trim} royal={royalArmour} />}
     {look.attachments.includes("serpent") && <FrontSerpent shoulder={shoulder} p={p} t={t} />}
     {tiger && <g data-detail="rudraksha" transform={`translate(${shoulder.x} ${shoulder.y})`}>
@@ -375,6 +411,8 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
       <FrontHead look={{...look, costume: state.costume}} p={p} skin={skin} hair={hair}
         face={face} gaze={gaze} t={t} indian={indian} trail={trail} />
     </g>
+    {look.attachments.includes("ravens") && ([-1, 1] as const).map(side => <g key={side}
+      transform={`translate(${shoulder.x + side * (chest * 0.82 + 12)} ${shoulder.y + 9})`}><Raven side={-side as -1 | 1} p={p} t={t} /></g>)}
     {arm(true)}
   </g>;
 }

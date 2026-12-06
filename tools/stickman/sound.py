@@ -143,12 +143,13 @@ AMBIENCE_FOR = {
     "world-tree-grove": "birds", "riverbank": "stream", "kitchen": "fire", "gate": "wind",
     "forest": "birds", "cedar-grove": "birds", "garden": "birds",
     "milk-ocean": "sea", "sky-clouds": "wind", "forest-dark": "birds", "asura-camp": "fire",
+    "yggdrasil-flat": "wind", "jotunheim-flat": "wind", "fjord-flat": "sea",
 }
 QUIET_PLACES = {
     "norse-hall", "giant-hall", "ashram", "hindu-temple", "battlefield", "lanka", "olympus",
     "underworld", "cliff-monastery", "caravanserai", "ruined-amphitheater", "castle-ward",
     "kailash", "indian-palace", "plum-royal-hall", "mount-meru", "shrine", "throne", "feast-hall",
-    "svarga-flat", "cosmic-void",
+    "svarga-flat", "cosmic-void", "asgard-flat",
 }
 INDOOR = re.compile(r"\b(?:halls?|marble|stone floor|threshold)\b", re.I)
 OUTDOOR = re.compile(r"\b(?:open air|snowy path|outdoors|lands? on|takes? flight|flies|flew|lifts? above|sweeps? over)\b", re.I)

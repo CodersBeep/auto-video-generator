@@ -25,9 +25,10 @@ function markup(preset: string, actor: object = {}, extra: Record<string, unknow
 }
 
 test("every deity preset resolves and may be drawn from the front", () => {
-  assert.deepEqual(Object.keys(PRESETS).sort(),
+  const indian = Object.keys(PRESETS).filter(name => PRESETS[name].locked.tradition === "indian");
+  assert.deepEqual(indian.sort(),
     ["asura", "deva", "dhanvantari", "indra", "lakshmi", "sage", "shiva", "vishnu", "vishnu-shesha"]);
-  for (const name of Object.keys(PRESETS)) {
+  for (const name of indian) {
     const look = Look.parse({preset: name});
     assert.equal(look.preset, name);
     assert.equal(look.tradition, "indian");
@@ -120,6 +121,6 @@ test("the bundled deity lineup checks clean and covers every preset", () => {
   const episode = Episode.parse(JSON.parse(readFileSync(new URL("../examples/deities.json", import.meta.url), "utf-8")));
   assert.deepEqual(check(episode).problems, []);
   const used = new Set(Object.values(episode.cast).map(look => look.preset));
-  for (const name of Object.keys(PRESETS)) assert.ok(used.has(name), name);
+  for (const name of Object.keys(PRESETS).filter(name => PRESETS[name].locked.tradition === "indian")) assert.ok(used.has(name), name);
   assert.ok(Object.values(POSES).length > 0);
 });

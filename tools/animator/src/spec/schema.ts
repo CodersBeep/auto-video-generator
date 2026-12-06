@@ -26,7 +26,9 @@ export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as con
 export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf", "turban", "hood", "cap", "mukut",
   "peacock-crown", "snakes", "winged-helmet", "jata", "veil", "diadem", "crescent", "kirita"] as const;
 export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue", "blue-grey", "blue-green", "blue-black", "deep-blue",
-  "red-brown"] as const;
+  "red-brown",
+  // Norse: the frost giant's rime-pale skin and the ash-pale skin of the dead.
+  "frost", "ash"] as const;
 /** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
 /** Animal heads (rigs/AnimalHeads): Jambavan the bear, Garuda the bird, Nandi and the Minotaur, Narasimha, Varaha, Hayagriva. */
 export const HEADS = ["human", "elephant", "monkey", "bear", "bird", "bull", "lion", "boar", "horse"] as const;
@@ -36,7 +38,10 @@ export const MATERIALS = ["flesh", "stone", "gold"] as const;
 export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent", "split-face",
   // Front-view deity details (rigs/FrontDeity): bare chest with a sash, tilak lines, Shiva's blue throat, Shesha's
   // hood and coils behind a figure, a golden halo ring, fangs.
-  "bare-chest", "tilak", "blue-throat", "shesha", "prabha", "fangs"] as const;
+  "bare-chest", "tilak", "blue-throat", "shesha", "prabha", "fangs",
+  // Front-view Norse details (rigs/FrontNorse): Odin's ravens, Freyja's falcon-feather cloak, Frigg's keys, Thor's
+  // iron gauntlets, the frost giant's ice, the smith's apron, Loki's sly look and the dead half of Hel.
+  "ravens", "falcon-cloak", "keys", "gauntlets", "frost", "apron", "sly"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
 export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
   "stagger", "embrace", "eat"] as const;
