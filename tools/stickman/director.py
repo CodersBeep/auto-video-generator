@@ -1872,8 +1872,7 @@ def scenery_props(scene, catalog):
 def has_front_view(look, catalog):
     """Mirror of hasFrontView in the animator schema: plain single-headed, two-armed human figures."""
     return (look.get("rig") in catalog["rig_options"]["human_rigs"] and look.get("head", "human") == "human"
-            and look.get("heads", 1) == 1 and not look.get("extra_arms")
-            and "extra-arms" not in look.get("attachments", ()))
+            and look.get("heads", 1) == 1 and look.get("extra_arms", 0) <= 2)
 
 
 def normalise(raw, sid, narration, duration, hint, cast, era, catalog):

@@ -11,6 +11,7 @@ const ACTIONS = Action.options.flatMap((o) => {
   return "options" in field ? [...field.options] : [field.value];
 });
 import {PALETTES} from "../world/palette";
+import {PRESETS} from "../rigs/presets";
 import {SIGN_KINDS} from "../world/signs";
 import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
@@ -196,7 +197,7 @@ export function manifest() {
     recipe_options: RECIPE_OPTIONS,
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,
-    rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, human_rigs: HUMAN_RIGS, heads: HEADS},
+    rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, human_rigs: HUMAN_RIGS, heads: HEADS, presets: Object.fromEntries(Object.entries(PRESETS).map(([id, preset]) => [id, preset.description]))},
     effects: EFFECTS,
     paths: PATHS,
     poses: POSES,

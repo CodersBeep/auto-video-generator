@@ -4551,7 +4551,8 @@
       "jata",
       "veil",
       "diadem",
-      "crescent"
+      "crescent",
+      "kirita"
     ],
     "skins": [
       "light",
@@ -4562,7 +4563,9 @@
       "blue",
       "blue-grey",
       "blue-green",
-      "blue-black"
+      "blue-black",
+      "deep-blue",
+      "red-brown"
     ],
     "rigs": [
       "man",
@@ -4605,7 +4608,18 @@
       "lion",
       "boar",
       "horse"
-    ]
+    ],
+    "presets": {
+      "vishnu": "Vishnu: deep blue skin, tall gold kirita, yellow dhoti, four arms, a golden halo ring behind him",
+      "vishnu-shesha": "Vishnu under the many-headed hood of the serpent Shesha, coiled round his feet",
+      "shiva": "Shiva: blue-grey skin, blue throat, matted hair bun with a crescent moon, a serpent round the neck, tiger-skin dhoti, rudraksha",
+      "indra": "Indra: gold kirita, white and gold armour, holds the vajra",
+      "lakshmi": "Lakshmi: red sari, gold crown and ornaments, a lotus in her hand",
+      "sage": "A sage such as Durvasa: long white beard, hair bun, saffron cloth, rudraksha beads, a staff or garland",
+      "deva": "A deva, a generic god: tall gold crown, bare chest with a sash, a coloured dhoti (set colour for variety)",
+      "asura": "An asura, a generic demon: red-brown skin, fangs, gold crown, heavier build, a coloured dhoti",
+      "dhanvantari": "Dhanvantari, physician of the gods: four arms, a pot of amrita, white dhoti, gold crown"
+    }
   },
   "effects": [
     "smoke",

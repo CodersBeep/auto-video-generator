@@ -25,6 +25,28 @@ class IconographyTests(unittest.TestCase):
                         if item := entry.get("item"):
                             self.assertEqual(item, look["item"])
 
+    def test_deities_and_generic_roles_pick_the_animators_front_view_presets(self):
+        options = self.catalog["rig_options"]
+        for name, preset in (("vishnu", "vishnu"), ("lord-shiva", "shiva"), ("indra", "indra"), ("lakshmi", "lakshmi"),
+                             ("dhanvantari", "dhanvantari"), ("durvasa", "sage"), ("asuras", "asura")):
+            with self.subTest(name=name):
+                look = gods.apply(name, {"rig": "man"}, options, "indian")
+                self.assertEqual(preset, look.get("preset"))
+                self.assertIn(preset, options["presets"])
+        self.assertEqual("deva", gods.apply("guard", {"rig": "man", "role": "a deva of heaven"}, options, "indian")["preset"])
+        # A sage in a Greek story is not an Indian sage.
+        self.assertNotIn("preset", gods.apply("old-sage", {"rig": "elder", "role": "wise sage"}, options, "greek"))
+        self.assertNotIn("preset", gods.apply("zeus", {"rig": "elder"}, options, "greek"))
+
+    def test_vishnu_sits_under_shesha_when_the_script_names_the_serpent(self):
+        cast = {"vishnu": gods.apply("vishnu", {"rig": "man"}, self.catalog["rig_options"], "indian")}
+        gods.plot_items(cast, ["Vishnu rests on Shesha above the ocean of milk."])
+        self.assertEqual("vishnu-shesha", cast["vishnu"]["preset"])
+
+    def test_vishnu_holds_the_discus_and_conch_on_his_raised_hands(self):
+        self.assertEqual("mace", gods.ICONOGRAPHY["vishnu"]["item"])
+        self.assertEqual(["shankha", "chakra"], gods.ICONOGRAPHY["vishnu"]["extra_items"])
+
     def test_epithets_find_existing_cast_members(self):
         cast = {"lord-shiva": gods.apply("lord-shiva", {"rig": "man"}),
                 "odin": gods.apply("odin", {"rig": "man"})}

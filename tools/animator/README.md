@@ -102,6 +102,11 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
     `{"t": 1.2, "do": "turn-to-view", "who": "pandora", "view": "front"}`. A held shot carries the view
     forward; start a new scene with the view you want for the cut. Only single-headed, two-armed human rigs
     have a front view; creatures, extra arms and flight keep their profile rigs.
+  - Cast entries can name a deity `preset` (`src/rigs/presets.ts`, listed in the manifest under `rig_options.presets`):
+    `vishnu`, `vishnu-shesha`, `shiva`, `indra`, `lakshmi`, `sage`, `deva`, `asura`, `dhanvantari`. The preset fills the
+    design (skin, crown, arms, ornaments, stature) when the episode is parsed; `deva` and `asura` keep a given
+    `colour` so a row of them wears different dhotis. They are drawn front-on (flat, symmetric, gold ornaments);
+    the front rig also allows up to two extra arms (Vishnu, Dhanvantari), `examples/deities.json` shows all of them.
   - `speaker`: the actor voicing the narration; `preview.py` adds `voice_levels` so their mouth follows it.
   - `timeline` (`npx tsx render.ts manifest` lists all 43 actions):
     - Moving: `walk-to`, `run-to`, `climb`, `move` (paths `line`, `arc`, `fall`, `drift`, `bounce`, `curve`

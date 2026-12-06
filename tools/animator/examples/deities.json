@@ -1,0 +1,411 @@
+{
+ "version": 1,
+ "fps": 24,
+ "palette": "aegean",
+ "cast": {
+  "vishnu": {
+   "preset": "vishnu-shesha",
+   "name": "Vishnu"
+  },
+  "vishnu-plain": {
+   "preset": "vishnu",
+   "name": "Vishnu"
+  },
+  "shiva": {
+   "preset": "shiva",
+   "name": "Shiva"
+  },
+  "indra": {
+   "preset": "indra",
+   "name": "Indra"
+  },
+  "lakshmi": {
+   "preset": "lakshmi",
+   "name": "Lakshmi"
+  },
+  "durvasa": {
+   "preset": "sage",
+   "name": "Durvasa"
+  },
+  "deva": {
+   "preset": "deva",
+   "colour": "red"
+  },
+  "asura": {
+   "preset": "asura",
+   "colour": "teal"
+  },
+  "dhanvantari": {
+   "preset": "dhanvantari",
+   "name": "Dhanvantari"
+  }
+ },
+ "scenes": [
+  {
+   "id": "vishnu",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "vishnu",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace",
+     "extra_holding": [
+      "lotus",
+      "shankha",
+      "chakra"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    },
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "shankha",
+     "kind": "shankha",
+     "at": "center",
+     "scale": 0.45
+    },
+    {
+     "id": "chakra",
+     "kind": "chakra",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "vishnu"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "vishnu-plain",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "vishnu-plain",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace",
+     "extra_holding": [
+      "lotus",
+      "shankha",
+      "chakra"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    },
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "shankha",
+     "kind": "shankha",
+     "at": "center",
+     "scale": 0.45
+    },
+    {
+     "id": "chakra",
+     "kind": "chakra",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "vishnu-plain"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "shiva",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "shiva",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "trishul"
+    }
+   ],
+   "props": [
+    {
+     "id": "trishul",
+     "kind": "trishul",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "shiva"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "indra",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "indra",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "vajra"
+    }
+   ],
+   "props": [
+    {
+     "id": "vajra",
+     "kind": "vajra",
+     "at": "center",
+     "scale": 0.5
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "indra"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "lakshmi",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "lakshmi",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "lotus"
+    }
+   ],
+   "props": [
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.45
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "lakshmi"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "durvasa",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "durvasa",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "staff"
+    }
+   ],
+   "props": [
+    {
+     "id": "staff",
+     "kind": "staff",
+     "at": "center",
+     "scale": 0.9
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "durvasa"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "deva",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "deva",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace"
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.5
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "deva"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "asura",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "asura",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace"
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "asura"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "dhanvantari",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "dhanvantari",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "pot",
+     "extra_holding": [
+      "lotus",
+      "shankha",
+      "chakra"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "pot",
+     "kind": "water-pot",
+     "at": "center",
+     "scale": 0.55
+    },
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "shankha",
+     "kind": "shankha",
+     "at": "center",
+     "scale": 0.45
+    },
+    {
+     "id": "chakra",
+     "kind": "chakra",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "dhanvantari"
+    }
+   ],
+   "timeline": []
+  }
+ ]
+}

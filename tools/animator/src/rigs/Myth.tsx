@@ -118,6 +118,8 @@ export function Serpent({shoulder, p, t}: {shoulder: {x: number; y: number}; p: 
 /** Headwear of the gods: drawn in Head's frame, `lift` raises it for heads with taller crania. */
 export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t: number): React.ReactElement | null {
   const gold = cloth(p, "gold"), goldShade = mix(gold, p.shadow, 0.3), jewel = cloth(p, "red");
+  // The tall kirita is only drawn in full from the front; the profile wears the same mukut.
+  if (kind === "kirita") kind = "mukut";
   if (kind === "mukut") {
     // Kirita mukut of Hindu gods and kings: a jewelled band, a broad domed crown rising in tiers, a lotus finial.
     return <g data-detail="mukut">

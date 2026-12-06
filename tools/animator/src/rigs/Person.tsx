@@ -649,7 +649,7 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
           <circle cx={-rx * 0.36} cy={ry * 0.36} r={rx * 0.12} fill="none" stroke={gold} strokeWidth={rx * 0.083} />}
       </g>}
       {style === "indian" && !look.attachments.includes("third-eye") &&
-        (look.aura || ["mukut", "peacock-crown", "jata"].includes(look.headwear)) &&
+        (look.aura || ["mukut", "kirita", "peacock-crown", "jata"].includes(look.headwear)) &&
         <path data-detail="tilak" d={`M${rx * 0.73} ${-ry * 0.45} q${rx * 0.18} ${ry * 0.11} 0 ${ry * 0.22}Z`}
           fill={look.material === "flesh" ? cloth(p, "red") : accent} />}
       {(state.costume?.includes("veil") || state.veilToss !== undefined) &&
