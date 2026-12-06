@@ -11,7 +11,23 @@ import edge_tts
 import narration
 
 
+GATE = None  # at most a few sentence requests in flight: the service closes connections it finds greedy
+
+
 async def synthesize(voice, rate, pitch, text, media):
+    global GATE
+    GATE = GATE or asyncio.Semaphore(3)
+    async with GATE:
+        for attempt in range(3):
+            try:
+                return await request(voice, rate, pitch, text, media)
+            except edge_tts.exceptions.EdgeTTSException:
+                if attempt == 2:
+                    raise
+                await asyncio.sleep(1 + attempt)
+
+
+async def request(voice, rate, pitch, text, media):
     words = []
     with open(media, "wb") as out:
         async for chunk in edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, boundary="WordBoundary").stream():
@@ -24,20 +40,24 @@ async def synthesize(voice, rate, pitch, text, media):
 
 
 async def main(voice, rate, text, media, timings, ffmpeg="ffmpeg", reveal_word=None):
-    planned = narration.phrases(text, reveal_word)
+    pacing = narration.settings()
+    planned = narration.phrases(text, reveal_word, pacing["NARRATION_SENTENCE_PAUSE"], pacing["NARRATION_REVEAL_PAUSE"])
     if len(planned) == 1 and not planned[0][1]:
         words = await synthesize(voice, rate, "+0Hz", text, media)
     else:
         with tempfile.TemporaryDirectory(dir=Path(media).parent) as folder:
-            clips = []
+            jobs = []
             for i, (phrase, pause, emphasis) in enumerate(planned):
                 path = Path(folder) / f"{i}.mp3"
                 delivery = f"{int(rate.rstrip('%')) - 3:+d}%" if emphasis else rate
-                boundaries = await synthesize(voice, delivery, "-4Hz" if emphasis else "+0Hz", phrase, path)
+                jobs.append(synthesize(voice, delivery, "-4Hz" if emphasis else "+0Hz", phrase, path))
+            results = await asyncio.gather(*jobs)  # sentences are independent takes: ask for them together
+            clips = []
+            for i, ((phrase, pause, emphasis), boundaries) in enumerate(zip(planned, results)):
                 if not boundaries:
                     raise ValueError("edge-tts returned no word boundaries for a phrase")
-                clips.append((path, boundaries, pause))
-            words = narration.assemble(ffmpeg, clips, media)
+                clips.append((Path(folder) / f"{i}.mp3", boundaries, pause))
+            words = narration.assemble(ffmpeg, clips, media, pacing["NARRATION_MAX_PAUSE"])
     Path(timings).write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
 
 

@@ -195,5 +195,68 @@ class SequenceTimingTests(unittest.TestCase):
         self.assertEqual(friend["duration"], fall["t"])
         self.assertAlmostEqual(friend["stride"] / friend["duration"], 0.014, places=5)
 
+class SingleTakeLineTests(unittest.TestCase):
+    def render(self, scenes, speak, probe):
+        class PictureReady(Exception):
+            pass
+
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            source = work / "source.json"
+            source.write_text(json.dumps({"title": "T", "format": "story", "scenes": scenes}), encoding="utf-8")
+            args = SimpleNamespace(edge_tts="mock-tts", subtitles=False, ffprobe="ffprobe", ffmpeg="ffmpeg")
+            with (patch.object(remotion_render, "prepare", return_value=[]),
+                  patch.object(remotion_render, "problems", return_value=[]),
+                  patch.object(remotion_render, "speak", side_effect=speak) as tts,
+                  patch.object(remotion_render.subprocess, "check_output", side_effect=probe),
+                  patch.object(remotion_render.subprocess, "run") as ffmpeg,
+                  patch.object(remotion_render, "animator", side_effect=PictureReady),
+                  self.assertRaises(PictureReady)):
+                remotion_render.render_episode(source, work, work / "output.mp4", args)
+            return json.loads((work / "episode.json").read_text(encoding="utf-8")), tts, ffmpeg
+
+    @staticmethod
+    def shots(*texts):
+        return [{"id": f"s2{'ab'[i]}", "duration": 4.0, "narration": text, "setting": {"id": "plain"},
+                 "sequence": {"id": f"s2{'ab'[i]}", "group": "s2"}} for i, text in enumerate(texts)]
+
+    def test_a_line_split_into_shots_is_narrated_once_and_sliced_by_its_words(self):
+        texts = ["The gods churned the sea.", "A mountain was the stick."]
+
+        def speak(binary, text, voice, **options):
+            self.assertEqual(" ".join(texts), text)  # one request for the whole line
+            words, at = [], .1
+            for word in text.split():
+                words.append([round(at, 3), round(at + .3, 3), word.strip(".")])
+                at += .4 + (.6 if word.endswith(".") else 0)
+            return words
+
+        def probe(command, **options):
+            return {"voice-line-0.mp3": "7.0", "voice-0.mp3": "2.7", "voice-1.mp3": "4.3"}[Path(command[-1]).name]
+
+        rendered, tts, ffmpeg = self.render(self.shots(*texts), speak, probe)
+        self.assertEqual(1, tts.call_count)
+        first, second = rendered["scenes"]
+        # Slice boundary is in the silence between "sea." and "A": the first shot ends on its slice, not +0.45.
+        self.assertAlmostEqual(2.7, first["duration"], delta=.05)
+        self.assertEqual(["A", "mountain"], [w[2] for w in second["words"][:2]])
+        self.assertLess(second["words"][0][0], .5)
+        cuts = [call.args[0] for call in ffmpeg.call_args_list if "-ss" in call.args[0]]
+        self.assertEqual(2, len(cuts))
+
+    def test_a_take_that_cannot_be_split_falls_back_to_one_clip_per_shot(self):
+        texts = ["The gods churned the sea.", "A mountain was the stick."]
+        calls = []
+
+        def speak(binary, text, voice, **options):
+            calls.append(text)
+            return [[.1, .4, "unrelated"], [.5, .8, "words"]] if len(calls) == 1 else [
+                [.1 + i * .3, .3 + i * .3, w.strip(".")] for i, w in enumerate(text.split())]
+
+        rendered, _, _ = self.render(self.shots(*texts), speak, ["3.0", "3.0", "3.0"])
+        self.assertEqual([" ".join(texts), *texts], calls)
+        self.assertEqual(2, len(rendered["scenes"]))
+
+
 if __name__ == "__main__":
     unittest.main()
