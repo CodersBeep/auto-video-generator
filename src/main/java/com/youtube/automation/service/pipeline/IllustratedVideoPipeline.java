@@ -5,6 +5,8 @@ import com.youtube.automation.constants.AppConstants;
 import com.youtube.automation.exception.ResourceNotFoundException;
 import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
+import com.youtube.automation.controller.ImageBridgeController;
+import com.youtube.automation.service.image.ImageGenerationService;
 import com.youtube.automation.service.storage.StorageService;
 import com.youtube.automation.util.ProcessRunner;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,12 @@ public class IllustratedVideoPipeline {
     private final PipelineJobStateService states;
     private final StorageService storage;
     private final RenderGate gate;
+    private final ImageGenerationService images;
+
+    @Value("${server.port:8080}")
+    private int serverPort;
+    @Value("${app.images.estimated-cost-usd:0.04}")
+    private String imageCostUsd;
 
     @Value("${app.illustrated.python:python3}")
     private String python;
@@ -68,11 +76,17 @@ public class IllustratedVideoPipeline {
                 command.addAll(List.of("--title", job.getTitle()));
             }
             log.info("Starting code-drawn episode for job {} with {} shots", jobId, shots);
-            Process process = new ProcessBuilder(command)
+            ProcessBuilder builder = new ProcessBuilder(command)
                     .directory(Path.of(".").toAbsolutePath().normalize().toFile())
                     .redirectErrorStream(true)
-                    .redirectOutput(logFile.toFile())
-                    .start();
+                    .redirectOutput(logFile.toFile());
+            if (images.isEnabled()) {
+                // The director plans backdrops and signature pictures and asks this app to generate them.
+                builder.environment().put("IMAGE_GENERATOR_URL",
+                        "http://127.0.0.1:" + serverPort + ImageBridgeController.PATH);
+                builder.environment().put("IMAGE_COST_USD", imageCostUsd);
+            }
+            Process process = builder.start();
             boolean finished;
             try {
                 finished = process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);

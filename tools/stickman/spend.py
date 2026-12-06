@@ -87,6 +87,19 @@ def record(model, input_tokens, output_tokens, purpose="", cache_written=0, cach
     return cost
 
 
+def charge(cost, purpose="image"):
+    """Count a non-token cost (one generated image) against this video's budget. False, and nothing counted,
+    when it would pass VIDEO_BUDGET_USD."""
+    with _lock:
+        if _run["cost"] + cost > budget():
+            return False
+        _run["cost"] += cost
+        _run["calls"] += 1
+        _run["by_model"]["images"][0] += 1
+        _run["by_model"]["images"][3] += cost
+    return True
+
+
 def summary():
     """This run's spend as a dict (for <video>.cost.json)."""
     with _lock:

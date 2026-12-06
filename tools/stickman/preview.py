@@ -181,6 +181,10 @@ def main():
 
             package_story(episode, direct_options.get("title") or topic, None if preview else beats[-1][1],
                           chapters=chapters)
+        if is_story:
+            import art_plan
+
+            art_plan.add_images(episode, staged.parent)  # no-op unless image generation is enabled
         staged.write_text(json.dumps(episode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"Saved the staged episode to {staged}", flush=True)
         save_vision_log(vision_log, staged.with_name(staged.name.replace(".episode.json", ".vision.json")))
