@@ -42,7 +42,8 @@ export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "th
   "stagger", "embrace", "eat"] as const;
 export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
-  "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave"] as const;
+  "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave",
+  "light-cone", "radiant-burst", "dark-entity", "arch-inset"] as const;
 export const TRANSITIONS = ["cut", "continue", "dissolve", "fade-black", "fade-white", "whip", "wipe"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");

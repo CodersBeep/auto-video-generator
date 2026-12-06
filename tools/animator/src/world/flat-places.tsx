@@ -251,28 +251,43 @@ function ForestDark({time, t, cam, children}: SettingProps) {
 
 function CosmicVoid({time, t, cam, children}: SettingProps) {
   const ground = 600;
-  const top = tone("#0a0614", time, 0.06), mid = tone("#2a1840", time, 0.08);
+  // Near-black purple with long smoky swirl bands, as in the Halahala shots of the reference: the light is a
+  // faint violet haze low in the frame, never a lit indigo sky.
+  const top = tone("#020006", time, 0.03), mid = tone("#08040f", time, 0.04);
+  const band = (i: number) => {
+    const y = 90 + i * 78, a = 26 + 18 * (i % 3), ph = i * 1.7 + t * 0.07;
+    let d = `M${W0} ${y}`;
+    for (let x = W0; x <= W1; x += 160) d += ` Q${x + 80} ${y + Math.sin(ph + x / 260) * a * 2} ${x + 160} ${y + Math.sin(ph + (x + 160) / 260) * a}`;
+    return d;
+  };
   return <>
     <Layer cam={cam} depth={0}>
       <Gradient id="cv-sky" top={top} bottom={mid} y1={ground} />
-      <defs><radialGradient id="cv-glow" cx="0.5" cy="0.62" r="0.5"><stop stopColor="#8a5cc0" stopOpacity={0.35} /><stop offset="1" stopColor="#8a5cc0" stopOpacity={0} /></radialGradient></defs>
+      <defs>
+        <radialGradient id="cv-glow" cx="0.5" cy="0.6" r="0.55"><stop stopColor="#4a2478" stopOpacity={0.16} /><stop offset="1" stopColor="#5a2f8a" stopOpacity={0} /></radialGradient>
+        <filter id="cv-smoke" x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation="14" /></filter>
+      </defs>
       <rect x={W0} y={-300} width={W1 - W0} height={1100} fill="url(#cv-glow)" />
+      <g filter="url(#cv-smoke)" fill="none" strokeLinecap="round">
+        {Array.from({length: 7}, (_, i) => <path key={i} d={band(i)} stroke={i % 2 ? "#1c0f33" : "#120a22"}
+          strokeWidth={34 + 12 * (i % 3)} opacity={0.55} />)}
+      </g>
     </Layer>
     <Layer cam={cam} depth={0.12}>
-      {Array.from({length: 11}, (_, i) => {
-        const r = 120 + i * 82;
-        return <ellipse key={i} cx={640} cy={430} rx={r * 1.6} ry={r * 0.42} fill="none" stroke="#b79ae0"
-          strokeWidth={1.2} opacity={0.32 * (1 - i / 12)} transform={`rotate(${Math.sin(t * 0.08 + i) * 1.2} 640 430)`} />;
+      {Array.from({length: 9}, (_, i) => {
+        const r = 150 + i * 96;
+        return <ellipse key={i} cx={640} cy={430} rx={r * 1.6} ry={r * 0.42} fill="none" stroke="#7a5aa8"
+          strokeWidth={1.2} opacity={0.16 * (1 - i / 10)} transform={`rotate(${Math.sin(t * 0.08 + i) * 1.2} 640 430)`} />;
       })}
-      <Stars count={110} bottom={620} t={t} colour="#d9c8ff" seed="cv" />
+      <Stars count={60} bottom={620} t={t} colour="#bfa8e8" seed="cv" />
     </Layer>
     <Layer cam={cam} depth={0.4}>
-      {Array.from({length: 34}, (_, i) => <circle key={i} cx={((random(`dx${i}`) * 1700 - 200 + t * (2 + (i % 4))) % 1700)} cy={random(`dy${i}`) * 700}
-        r={1.2 + random(`dr${i}`) * 2.2} fill="#c9a8f0" opacity={0.12 + 0.18 * random(`do${i}`)} />)}
+      {Array.from({length: 26}, (_, i) => <circle key={i} cx={((random(`dx${i}`) * 1700 - 200 + t * (2 + (i % 4))) % 1700)} cy={random(`dy${i}`) * 700}
+        r={1.2 + random(`dr${i}`) * 2.2} fill="#a98ad6" opacity={0.08 + 0.14 * random(`do${i}`)} />)}
     </Layer>
     <Layer cam={cam} depth={1}>
-      <rect x={W0} y={ground} width={W1 - W0} height={500} fill="#0b0716" opacity={0.55} />
-      <ellipse cx={640} cy={ground + 6} rx={900} ry={26} fill="#a67fe0" opacity={0.1} />
+      <rect x={W0} y={ground} width={W1 - W0} height={500} fill="#020106" opacity={0.7} />
+      <ellipse cx={640} cy={ground + 6} rx={900} ry={26} fill="#7a50b8" opacity={0.07} />
       {children}
     </Layer>
     <FlatOverlay id="cv" strength={1.2} />

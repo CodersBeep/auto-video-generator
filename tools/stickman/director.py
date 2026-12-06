@@ -1638,6 +1638,11 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         "- Show abstract things (troubles, ideas, magic, hope) with effects such as smoke, sparks, glow or sparkle, or a "
         "large icon (scale 1.5 or more) with \"float\": true so it hangs in the air as a symbol, never with tiny "
         "props. An icon for a real thing (a camel, a car) stands on the ground: leave float out.\n"
+        "- Atmosphere effects for big moments (use sparingly, at most one per scene, from a point or an actor's feet): "
+        "light-cone (a pale spotlight from above onto a god or hero), radiant-burst (light and rays bursting from a "
+        "point: a treasure rising, a goddess arriving), dark-entity (a huge dark shape with glowing violet eyes "
+        "filling the frame, for poison or a monster; no actors, on cosmic-void), arch-inset (a gold arch framing a "
+        "small glowing vignette on a dark swirl; no actors, on cosmic-void).\n"
         + sign_rule +
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"

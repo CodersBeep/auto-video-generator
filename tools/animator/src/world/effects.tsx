@@ -3,6 +3,7 @@ import {random} from "remotion";
 import type {EffectState} from "../engine/timeline";
 import {Feather} from "../rigs/Wings";
 import {type Palette} from "./palette";
+import {AtmosphereEffect, ATMOSPHERE_KINDS} from "./atmosphere";
 
 type Particle = {personal?: boolean; ground?: number; i: number; age: number; life: number; x: number; y: number; seed: string; r: (k: string) => number};
 type Kind = {
@@ -122,6 +123,7 @@ function Continuous({effect, t, p}: {effect: EffectState; t: number; p: Palette}
   const {x, y} = effect.originAt(t);
   const envelope = Math.min(1, age / 0.4, (effect.duration - age) / 0.5);
   const colour = effect.colour ?? "#ffd58c";
+  if (ATMOSPHERE_KINDS.includes(effect.kind)) return <AtmosphereEffect effect={effect} t={t} />;
   if (effect.kind === "glow") {
     // Big enough to spill past the thing it shines from, with a near-white core, so "a light remains" reads at
     // a glance even at dusk; it breathes slowly rather than flickering.
@@ -224,4 +226,4 @@ export function Effect({effect, t, p}: {effect: EffectState; t: number; p: Palet
 }
 
 /** Effects that give off light: drawn after time-of-day shading so they stay bright at night. */
-export const LIGHT_EFFECTS = new Set(["rays", "glow", "sparks", "sparkle", "burst"]);
+export const LIGHT_EFFECTS = new Set(["rays", "glow", "sparks", "sparkle", "burst", "light-cone", "radiant-burst"]);
