@@ -72,10 +72,57 @@ class CueTests(unittest.TestCase):
             sound.bed("ffmpeg", Path("."), 0, 1, 0, 5, scene, speech=[(1, 2)], beats=beats)
         graph = ffmpeg.call_args.args[0]
         filtergraph = graph[graph.index("-filter_complex") + 1]
-        self.assertIn("1-0.683772*min(clip((t-(0.700000))/0.300000", filtergraph)
+        self.assertIn("(1-0.683772*min(clip((t-(0.400000))/0.600000", filtergraph)
         self.assertIn("1+.6*clip(min(clip((t-(0.900000))/2.850000", filtergraph)
         self.assertIn("1-.97*clip", filtergraph)
         self.assertEqual("loudnorm=I=-14:TP=-1:LRA=7", sound.LOUDNESS_TARGET)
+
+    def test_bed_is_silent_in_pauses_and_under_the_voice_while_speaking(self):
+        speech = [(0.5, 2.0), (2.2, 3.0), (4.5, 6.0)]  # a short breath, then a real pause of 1.5 s
+        self.assertEqual([(3.0, 4.5)], sound.pause_gaps(speech))
+        gate = sound.pause_gate(speech)
+        self.assertEqual("0", sound.pause_gate([(0, 1), (1.2, 2)]), "a breath between words is not a pause")
+
+        def value(expression, t):
+            expression = expression.replace("clip", "CLIP").replace("min(", "MIN(").replace("max(", "MAX(")
+            return eval(expression, {"t": t, "CLIP": lambda x, a, b: max(a, min(b, x)), "MIN": min, "MAX": max})
+
+        level = sound.bed_level(speech)
+        self.assertAlmostEqual(sound.DUCK_GAIN, value(level, 2.1), places=3)  # the breath keeps the dipped bed
+        self.assertAlmostEqual(sound.DUCK_GAIN, value(level, 5.0), places=3)
+        self.assertLess(value(level, 3.7), 0.001, "silent in the middle of the pause")
+        self.assertEqual(1, value(gate, 3.7))
+        self.assertEqual(0, value(gate, 4.5))
+        self.assertGreater(value(level, 0.0), .85, "the opening has not ducked yet")
+        self.assertAlmostEqual(1, value(level, 9.0), places=3, msg="the outro comes back up")
+        self.assertEqual("1", sound.bed_level([]), "a scene nobody speaks in keeps its full bed")
+
+    def test_pause_rules_are_configurable(self):
+        with unittest.mock.patch.dict(sound.os.environ, {"SOUND_PAUSE_MIN": "2", "SOUND_PAUSE_DB": "30"}):
+            self.assertEqual(2, sound.setting("PAUSE_MIN", .45))
+            self.assertAlmostEqual(10 ** (-30 / 20), 10 ** (-sound.setting("PAUSE_DB", 60) / 20))
+        self.assertEqual(.45, sound.setting("PAUSE_MIN", .45))
+
+    def test_nearby_speech_includes_the_lines_around_a_silent_scene(self):
+        windows = [(0.5, 2.0), (12.0, 14.0)]
+        local = sound.nearby_speech(windows, 5.0, 3.0)
+        self.assertEqual([(-4.5, -3.0), (7.0, 9.0)], local)
+        self.assertEqual(1, len(sound.pause_gaps(local)))
+
+    def test_only_big_events_are_heard_and_they_are_spaced(self):
+        walk = {"duration": 6, "camera": [{"t": 0, "frame": ["a"]}],
+                "timeline": [{"t": 0, "do": "walk-to", "who": "a", "duration": 3}, {"t": 4, "do": "eat", "who": "a"}]}
+        self.assertTrue(sound.cues(walk), "the scene itself has footsteps and a clink")
+        self.assertEqual([[]], sound.cue_sequence([walk], [6]))
+        with unittest.mock.patch.object(sound, "MINOR_EFFECTS", True):
+            self.assertTrue(sound.cue_sequence([walk], [6])[0])
+        hits = {"duration": 6, "timeline": [{"t": 1, "do": "knock-back"}]}
+        self.assertEqual([(1, "impact")], sound.cue_sequence([hits], [6])[0][:1])
+        close = [dict(hits, duration=2), dict(hits, duration=2)]
+        spaced = sound.cue_sequence(close, [2, 2])
+        self.assertEqual([(1, "impact")], spaced[0][:1])
+        self.assertEqual([], [c for c in spaced[1] if c[0] + 2 - 1 < sound.EFFECT_SPACING],
+                         "effects keep their distance across a cut")
 
     def test_grapple_splash_lands_at_hull_contact(self):
         scene = {"duration": 6, "timeline": [{"t": 1, "do": "grapple", "who": "kraken",

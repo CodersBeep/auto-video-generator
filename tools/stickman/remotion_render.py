@@ -439,7 +439,8 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
         fade = min(sound.AMBIENCE_FADE, length / 2)
         bed, music_mood = sound.bed(
             ffmpeg, work, index, count, start, length, scene, music_moods[index], start - piece_start,
-            speech=[(a - start, b - start) for a, b in speech if a - sound.DUCK_RAMP < start + length and b + sound.DUCK_RAMP > start],
+            speech=sound.nearby_speech(speech, start, length),
+            span=(speech[0][0] - start, speech[-1][1] - start) if speech else None,
             beats=[(t - start, reveal) for t, reveal in music_beats if t - sound.SWELL_LEAD < start + length and t + sound.SWELL_TAIL > start],
             surroundings=(previous, ambiences[index], following), fade_in=fade, fade_out=fade, track=track,
             voice_level=voice_level, music_end=index + 1 == piece_end,
