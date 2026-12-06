@@ -49,9 +49,44 @@ class ArtPlanTests(unittest.TestCase):
         plan = art_plan.validate(PLAN, self.episode, art_plan.chapters_of(self.episode))
         self.assertEqual(["kailash-hall", "world-road"], [w["id"] for w in plan["worlds"]])
         self.assertIn("no people", plan["worlds"][0]["prompt"])
-        self.assertEqual(["mango", "race"], [p["id"] for p in plan["setpieces"]])
+        # adjacent scenes are allowed (gap 1 = different scenes); only the same scene twice is refused
+        self.assertEqual(["mango", "too-close", "race"], [p["id"] for p in plan["setpieces"]])
         self.assertEqual("push-in", plan["setpieces"][0]["move"])
         self.assertEqual({"x": 1.0, "y": 0.5}, plan["setpieces"][0]["focus"])
+
+    def test_backdrops_are_off_by_default_and_the_prompt_stops_asking_for_worlds(self):
+        self.assertFalse(art_plan.backdrops_enabled({}))
+        self.assertTrue(art_plan.backdrops_enabled({"ART_PLAN_BACKDROPS": "1"}))
+        self.assertNotIn("Worlds:", art_plan.SETPIECES_SYSTEM)
+        self.assertIn("Worlds:", art_plan.SYSTEM)
+        plan = art_plan.validate(PLAN, self.episode, art_plan.chapters_of(self.episode), backdrops=False)
+        self.assertEqual([], plan["worlds"])
+        seen = []
+        with self.settings():
+            art_plan.plan(self.episode, ("x",), ask=lambda s, system, u, t: seen.append(system) or PLAN)
+        self.assertEqual([art_plan.SETPIECES_SYSTEM], seen)
+        with self.settings(ART_PLAN_BACKDROPS="1"):
+            art_plan.plan(self.episode, ("x",), ask=lambda s, system, u, t: seen.append(system) or PLAN)
+        self.assertEqual(art_plan.SYSTEM, seen[1])
+
+    def test_short_videos_get_at_most_four_setpieces(self):
+        pieces = [{"id": f"p{n}", "line": f"s{n}", "prompt": "A signature tableau of a great moment"}
+                  for n in range(1, 8)]
+        long_plan = art_plan.validate({"setpieces": pieces}, self.episode, art_plan.chapters_of(self.episode))
+        self.assertEqual(5, len(long_plan["setpieces"]))
+        short = copy.deepcopy(self.episode)
+        short["scenes"] = short["scenes"][:12]
+        short_plan = art_plan.validate({"setpieces": pieces}, short, art_plan.chapters_of(short))
+        self.assertEqual(4, len(short_plan["setpieces"]))
+
+    def test_saved_worlds_are_skipped_while_backdrops_are_off(self):
+        with self.settings():
+            saved = art_plan.validate(copy.deepcopy(PLAN), self.episode, art_plan.chapters_of(self.episode))
+            stats = art_plan.apply(self.episode, saved, self.folder,
+                                   fake_generator(self.folder, self.calls))
+        self.assertEqual(0, stats["worlds"])
+        self.assertEqual(["SETPIECE"] * 3, [c[1] for c in self.calls])
+        self.assertFalse(any("image" in s.get("setting", {}) for s in self.episode["scenes"]))
 
     def test_bad_model_json_skips_the_step(self):
         for answer in ({"nonsense": 1}, ["x"], {"worlds": [{"prompt": "short"}], "setpieces": []}):
@@ -66,10 +101,10 @@ class ArtPlanTests(unittest.TestCase):
         self.assertEqual("s1", seen[0]["chapters"][0]["lines"][0]["id"])
 
     def test_scenes_get_backdrops_and_setpiece_lands_on_its_scene(self):
-        with self.settings(IMAGE_GENERATOR_URL="x"):
+        with self.settings(IMAGE_GENERATOR_URL="x", ART_PLAN_BACKDROPS="1"):
             stats = art_plan.add_images(self.episode, self.folder, ("x",), ask=lambda *a: PLAN,
                                         generate=fake_generator(self.folder, self.calls))
-        self.assertEqual({"worlds": 2, "setpieces": 2, "missing": []}, stats)
+        self.assertEqual({"worlds": 2, "setpieces": 3, "missing": []}, stats)
         scenes = {s["id"]: s for s in self.episode["scenes"]}
         self.assertEqual({"src": "images/world-kailash-hall.png", "ground": 0.72}, scenes["s1"]["setting"]["image"])
         self.assertEqual("kailash", scenes["s1"]["setting"]["id"])  # library setting stays as the fallback
@@ -85,10 +120,9 @@ class ArtPlanTests(unittest.TestCase):
         self.assertNotIn("sequence", scenes["s2"])
         self.assertNotEqual("continue", scenes["s2"].get("transition_in"))
         self.assertEqual("pan-left", scenes["s15"]["setpiece"]["move"])
-        self.assertEqual(1, sum("setpiece" in s for s in self.episode["scenes"] if s["id"] in ("s3", "s4")) + 1)
         for name in ("world-kailash-hall", "setpiece-mango", "setpiece-race"):
             self.assertTrue((self.folder / "images" / f"{name}.png").is_file())
-        self.assertEqual(["BACKDROP", "BACKDROP", "SETPIECE", "SETPIECE"], [c[1] for c in self.calls])
+        self.assertEqual(["BACKDROP", "BACKDROP", "SETPIECE", "SETPIECE", "SETPIECE"], [c[1] for c in self.calls])
         self.assertEqual("Indian", self.calls[0][2])
 
     def test_disabled_leaves_episode_identical_and_asks_no_model(self):
@@ -104,7 +138,7 @@ class ArtPlanTests(unittest.TestCase):
 
     def test_failed_generation_keeps_library_settings(self):
         before = copy.deepcopy(self.episode)
-        with self.settings(IMAGE_GENERATOR_URL="x"):
+        with self.settings(IMAGE_GENERATOR_URL="x", ART_PLAN_BACKDROPS="1"):
             art_plan.add_images(self.episode, self.folder, ("x",), ask=lambda *a: PLAN, generate=lambda *a: None)
         self.assertEqual(before, self.episode)
 
@@ -112,11 +146,11 @@ class ArtPlanTests(unittest.TestCase):
         with patch.object(spend, "_budget", 0.05), patch.dict(
                 spend._run, {"cost": 0.0, "calls": 0, "input": 0, "output": 0,
                              "by_model": spend.defaultdict(lambda: [0, 0, 0, 0.0])}):
-            with self.settings(IMAGE_GENERATOR_URL="x", IMAGE_COST_USD="0.04"):
+            with self.settings(IMAGE_GENERATOR_URL="x", IMAGE_COST_USD="0.04", ART_PLAN_BACKDROPS="1"):
                 stats = art_plan.add_images(self.episode, self.folder, ("x",), ask=lambda *a: PLAN,
                                             generate=fake_generator(self.folder, self.calls))
         self.assertEqual({"worlds": 1, "setpieces": 0,
-                          "missing": ["world-world-road", "setpiece-mango", "setpiece-race"]}, stats)
+                          "missing": ["world-world-road", "setpiece-mango", "setpiece-too-close", "setpiece-race"]}, stats)
         self.assertEqual(1, len(self.calls))
 
 
@@ -144,21 +178,21 @@ class FillOverDaysTests(unittest.TestCase):
             calls.append(prompt)
             return day_one(prompt, kind, tradition) if len(calls) <= 2 else None
 
-        with patch("ai_episode.local_settings", return_value={}):
+        with patch("ai_episode.local_settings", return_value={"ART_PLAN_BACKDROPS": "1"}):
             stats = art_plan.add_images(self.episode, self.folder, ("x",), ask=lambda *a: copy.deepcopy(PLAN),
                                         generate=quota_of_two, name=self.staged.name)
-        self.assertEqual(2, len(stats["missing"]))
+        self.assertEqual(3, len(stats["missing"]))
         self.staged.write_text(json.dumps(self.episode))
         self.assertTrue((self.folder / "ganesha.art-plan.json").is_file())
         self.assertTrue((self.folder / "ganesha.base.json").is_file())
 
         day_two, charged = [], []
-        with patch("ai_episode.local_settings", return_value={}):
+        with patch("ai_episode.local_settings", return_value={"ART_PLAN_BACKDROPS": "1"}):
             missing = art_plan.fill(self.staged, fake_generator(self.folder, day_two),
                                     charge=lambda cost, label: charged.append(label) or True)
         self.assertEqual([], missing)
-        self.assertEqual(2, len(day_two))  # only the two missing pictures were made
-        self.assertEqual(2, len(charged))  # pictures from day one cost nothing again
+        self.assertEqual(3, len(day_two))  # only the three missing pictures were made
+        self.assertEqual(3, len(charged))  # pictures from day one cost nothing again
         scenes = {s["id"]: s for s in json.loads(self.staged.read_text())["scenes"]}
         self.assertEqual("images/setpiece-mango.png", scenes["s2"]["setpiece"]["src"])
         self.assertEqual("images/setpiece-race.png", scenes["s15"]["setpiece"]["src"])
@@ -166,5 +200,5 @@ class FillOverDaysTests(unittest.TestCase):
 
     def test_fill_without_a_saved_plan_reports_nothing_planned(self):
         self.staged.write_text(json.dumps(self.episode))
-        with patch("ai_episode.local_settings", return_value={}):
+        with patch("ai_episode.local_settings", return_value={"ART_PLAN_BACKDROPS": "1"}):
             self.assertIsNone(art_plan.fill(self.staged, lambda *a: None))

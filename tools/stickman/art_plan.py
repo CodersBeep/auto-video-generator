@@ -24,32 +24,59 @@ from urllib.request import Request, urlopen
 MOVES = ("push-in", "pan-left", "pan-right", "still")
 MAX_WORLDS = 6
 MIN_SETPIECES, MAX_SETPIECES = 3, 5
+SHORT_VIDEO_SCENES, SHORT_MAX_SETPIECES = 15, 4  # videos under 15 scenes get at most 4 signature pictures
 SETPIECE_HOLD = 6.0  # seconds a signature picture stays on screen at least
-SETPIECE_GAP = 2     # scenes between two signature pictures at least
+SETPIECE_GAP = 1     # scene-index distance between two signature pictures at least (1 = different scenes)
 DEFAULT_COST = 0.016
 BACKDROP_GROUND = 0.78  # the ground line the image service asks backdrops for
 
-SYSTEM = """You are the art director of an illustrated mythology video. Backdrops and signature pictures are made \
-by an image model; the characters that act and speak are separate animated figures that stand in front of the \
-backdrops, so backdrops must be EMPTY places.
+def backdrops_enabled(config=None):
+    """Image-model backdrops behind the acting rigs are off unless ART_PLAN_BACKDROPS=1 (busy painted places clash
+    with the flat vector rigs; the reference channel uses simple flat backgrounds and pictures only for big moments)."""
+    if config is None:
+        import ai_episode
+        config = ai_episode.local_settings()
+    return str(config.get("ART_PLAN_BACKDROPS", "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def max_setpieces(episode):
+    scenes = sum(1 for scene in episode.get("scenes", []) if not scene.get("card"))
+    return SHORT_MAX_SETPIECES if scenes < SHORT_VIDEO_SCENES else MAX_SETPIECES
+
+
+_INTRO = """You are the art director of an illustrated mythology video. Signature pictures are made \
+by an image model; the characters that act and speak are separate flat animated figures on simple vector \
+backgrounds."""
+
+_WORLDS_INTRO = """ Backdrops are made by the image model too and the figures stand in front of them, so backdrops must \
+be EMPTY places."""
+
+_WORLDS = """Worlds: one per chapter or run of chapters that share a place (3-6 worlds in total, every chapter \
+covered once). Each prompt describes an EMPTY place with no people, gods, animals or creatures: the architecture or \
+landscape, palette, time of day, light and mood, concretely, in the painted storybook style of the tradition. Wide \
+side-on view with open floor or ground across the lower third where figures will stand.
+
+"""
+
+_SETPIECES = """Setpieces: 3 to 5 signature moments of the whole story, spread across it, each on a different scene (pick \
+the scene whose narration tells that moment); adjacent scenes are allowed when both are big moments. Each prompt is \
+the full tableau, iconographically correct for the tradition and faithful to the myth: name every figure, what each \
+holds, wears, their colours and what they are doing. Examples of the accuracy wanted: Shiva with a blue throat \
+holding the poison; Vasuki coiled round Mount Mandara, which stands on Kurma the turtle in the ocean of milk; Rahu \
+as a giant severed head swallowing the sun. No text, no letters, no borders. move is the slow camera move over the \
+picture and focus the point of interest (0,0 top left, 1,1 bottom right)."""
+
+_JSON = """
 
 Reply with JSON only:
-{"worlds": [{"id": "short-slug", "chapters": [1], "prompt": "..."}],
- "setpieces": [{"id": "short-slug", "line": "<a scene id from the input>", "prompt": "...",
+{%s"setpieces": [{"id": "short-slug", "line": "<a scene id from the input>", "prompt": "...",
                 "move": "push-in|pan-left|pan-right|still", "focus": {"x": 0.5, "y": 0.5}}]}
 
-Worlds: one per chapter or run of chapters that share a place (3-6 worlds in total, every chapter covered once). \
-Each prompt describes an EMPTY place with no people, gods, animals or creatures: the architecture or landscape, \
-palette, time of day, light and mood, concretely, in the painted storybook style of the tradition. Wide side-on \
-view with open floor or ground across the lower third where figures will stand.
+"""
 
-Setpieces: 3 to 5 signature moments of the whole story, spread across it, each on a different scene (pick the scene \
-whose narration tells that moment). Each prompt is the full tableau, iconographically correct for the tradition \
-and faithful to the myth: name every figure, what each holds, wears, their colours and what they are doing. \
-Examples of the accuracy wanted: Shiva with a blue throat holding the poison; Vasuki coiled round Mount Mandara, \
-which stands on Kurma the turtle in the ocean of milk; Rahu as a giant severed head swallowing the sun. \
-No text, no letters, no borders. move is the slow camera move over the picture and focus the point of interest \
-(0,0 top left, 1,1 bottom right)."""
+SYSTEM = (_INTRO + _WORLDS_INTRO + _JSON % '"worlds": [{"id": "short-slug", "chapters": [1], "prompt": "..."}],\n '
+          + _WORLDS + _SETPIECES)
+SETPIECES_SYSTEM = _INTRO + _JSON % "" + _SETPIECES
 
 
 def clean(text, limit=700):
@@ -87,14 +114,14 @@ def request_for(episode, chapters):
                          for number, scenes in chapters]}
 
 
-def validate(raw, episode, chapters):
+def validate(raw, episode, chapters, backdrops=True):
     """Clamped plan {"worlds": [...], "setpieces": [...]} or None when the model's answer is unusable."""
     if not isinstance(raw, dict):
         return None
     numbers = {number for number, _ in chapters}
     scenes = {scene["id"]: number for number, group in chapters for scene in group}
     worlds, covered = [], set()
-    for item in raw.get("worlds") or []:
+    for item in (raw.get("worlds") or []) if backdrops else []:
         if not isinstance(item, dict) or len(worlds) >= MAX_WORLDS:
             continue
         prompt = clean(item.get("prompt"))
@@ -106,8 +133,9 @@ def validate(raw, episode, chapters):
                        "prompt": prompt + " Empty place with no people, figures or animals, no text."})
     setpieces, used = [], []
     order = list(scenes)
+    limit = max_setpieces(episode)
     for item in raw.get("setpieces") or []:
-        if not isinstance(item, dict) or len(setpieces) >= MAX_SETPIECES:
+        if not isinstance(item, dict) or len(setpieces) >= limit:
             continue
         line, prompt = item.get("line"), clean(item.get("prompt"), 1200)
         if line not in scenes or len(prompt) < 20:
@@ -141,18 +169,19 @@ def plan(episode, settings, ask=None):
     chapters = chapters_of(episode)
     if not chapters:
         return None
+    backdrops = backdrops_enabled()
     try:
-        raw = ask(settings, SYSTEM, json.dumps(request_for(episode, chapters), ensure_ascii=False), 4000)
+        raw = ask(settings, SYSTEM if backdrops else SETPIECES_SYSTEM, json.dumps(request_for(episode, chapters), ensure_ascii=False), 4000)
     except (ValueError, TimeoutError, spend.BudgetExceeded, OSError) as error:
         print(f"Art plan skipped: {error}", flush=True)
         return None
-    result = validate(raw, episode, chapters)
+    result = validate(raw, episode, chapters, backdrops)
     if result is None:
         print("Art plan skipped: the model's plan had no usable worlds or setpieces", flush=True)
     return result
 
 
-def apply(episode, art, folder, generate, *, tradition=None, cost=DEFAULT_COST, charge=None):
+def apply(episode, art, folder, generate, *, tradition=None, cost=DEFAULT_COST, charge=None, backdrops=None):
     """Generate the planned pictures and put them in the episode. `generate(prompt, kind, tradition)` returns
     {"file", "ground", ...} or None; `charge(cost, label)` returns False once the video budget is spent."""
     folder = Path(folder)
@@ -160,6 +189,8 @@ def apply(episode, art, folder, generate, *, tradition=None, cost=DEFAULT_COST, 
     chapters = dict(chapters_of(episode))
     scenes = {scene["id"]: scene for group in chapters.values() for scene in group}
     stats = {"worlds": 0, "setpieces": 0, "missing": []}
+    if backdrops is None:
+        backdrops = backdrops_enabled()
 
     def make(prompt, kind, name):
         target = images / f"{name}.png"
@@ -182,7 +213,7 @@ def apply(episode, art, folder, generate, *, tradition=None, cost=DEFAULT_COST, 
             print(f"Image {name} failed: {error}", flush=True)
             return None
 
-    for world in art["worlds"]:
+    for world in (art["worlds"] if backdrops else []):  # a saved plan's worlds are skipped while backdrops are off
         made = make(world["prompt"], "BACKDROP", f"world-{world['id']}")
         if not made:
             stats["missing"].append(f"world-{world['id']}")

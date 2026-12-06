@@ -283,11 +283,15 @@ def prepare(episode):
     import graphics
     import icons
 
+    import ai_episode
+    keep_cards = str(ai_episode.local_settings().get("STORY_NAME_CARDS", "")).strip().lower() in {"1", "true", "yes"}
     found = []
     used = set()
     for scene in episode.get("scenes", []):
         if episode.get("format") == "story":
             scene.pop("character_titles", None)
+            if not keep_cards:
+                scene.pop("intros", None)
         where = f"scene {scene.get('id', '?')}"
         graphic = scene.get("graphic")
         if isinstance(graphic, dict) and "data" in graphic:
@@ -478,6 +482,7 @@ def render_episode(source, work, output, args):
 
     episode = json.loads(Path(source).read_text(encoding="utf-8"))
     packaging.silence_story_titles(episode)
+    packaging.drop_name_labels(episode)
     from explainers import refit
 
     refit(episode["scenes"])

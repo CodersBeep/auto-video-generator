@@ -1,5 +1,6 @@
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import packaging
 import remotion_render
@@ -31,6 +32,18 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(["s1", "s2", "end"], [s["id"] for s in scenes])
         self.assertEqual("A Quiet Tale", scenes[-1]["card"]["title"])
 
+
+    def test_stories_drop_intro_cards_and_name_titles_unless_asked(self):
+        for format_, kept in (("story", False), ("explainer", True)):
+            episode = {"format": format_, "scenes": [
+                {"id": "s1", "character_titles": [{"name": "VISHNU"}],
+                 "intros": [{"type": "intro", "person": "vishnu", "name": "Vishnu", "role": "preserver god"}]}]}
+            packaging.drop_name_labels(episode)
+            self.assertEqual(kept, "intros" in episode["scenes"][0])
+        episode = {"format": "story", "scenes": [{"id": "s1", "intros": [{"person": "vishnu"}]}]}
+        with patch("ai_episode.local_settings", return_value={"STORY_NAME_CARDS": "1"}):
+            packaging.drop_name_labels(episode)
+        self.assertIn("intros", episode["scenes"][0])
 
     def test_story_preserves_the_establishing_image_and_voices_the_question_card(self):
         opening = scene("s1", "fall")

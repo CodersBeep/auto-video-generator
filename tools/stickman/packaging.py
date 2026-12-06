@@ -106,12 +106,27 @@ def silence_story_titles(episode):
         scenes.pop(index)
 
 
+def drop_name_labels(episode):
+    """Stories carry no on-screen name labels (user decision 2026-12-03: subtitles kept, name labels dropped).
+
+    Two mechanisms draw them: scene["character_titles"] (name titles) and scene["intros"] (the character intro cards
+    "Vishnu - preserver god" that explainers.schedule adds). 039faf3 dropped the first only, so the intro cards
+    kept appearing in stories. STORY_NAME_CARDS=1 in .env or the environment brings the intro cards back."""
+    if episode.get("format") != "story":
+        return
+    import ai_episode
+    keep_cards = str(ai_episode.local_settings().get("STORY_NAME_CARDS", "")).strip().lower() in {"1", "true", "yes"}
+    for scene in episode.get("scenes", []):
+        scene.pop("character_titles", None)
+        if not keep_cards:
+            scene.pop("intros", None)
+
+
 def package_story(episode, title, question, *, chapters=None):
     """Keep the opening scene under the title and voice the closing card as a normal scene."""
     episode["format"] = "story"
     episode["title"] = str(title or "").strip()
-    for scene in episode["scenes"]:
-        scene.pop("character_titles", None)
+    drop_name_labels(episode)
     opening = episode["scenes"][0]
     prohibited = {"fall-down", "knock-back", "strike", "stagger", "grapple", "sleep"}
     opening["timeline"] = [action for action in opening.get("timeline", [])
