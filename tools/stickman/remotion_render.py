@@ -26,7 +26,12 @@ import sound
 ANIMATOR = Path(os.environ.get("ANIMATOR_DIR", Path(__file__).resolve().parents[1] / "animator"))
 TAIL = 0.45  # seconds of picture after the last word of each scene
 MAX_GAP = 0.6
-VOICE = "en-US-AvaMultilingualNeural"
+VOICE = "en-US-AvaMultilingualNeural"  # fallback only; the narrator comes from narration.settings()
+
+
+def narrator():
+    import narration
+    return narration.settings()["NARRATION_VOICE"]
 RATE = narration.DEFAULTS["NARRATION_RATE"]  # the pacing numbers live in narration.settings()
 CHAPTER_RATE = RATE
 SPEAK = Path(__file__).resolve().parent / "speak.py"
@@ -68,7 +73,7 @@ def speak(binary, text, voice, ffmpeg="ffmpeg", reveal_word=None, rate=RATE):
     timings = voice.with_suffix(".words.json")
     try:
         pacing = [ffmpeg, reveal_word] if reveal_word else [ffmpeg]
-        subprocess.run([tts_python(binary), str(SPEAK), VOICE, rate, text, str(voice), str(timings), *pacing],
+        subprocess.run([tts_python(binary), str(SPEAK), narrator(), rate, text, str(voice), str(timings), *pacing],
                        check=True, capture_output=True, timeout=180)
         words = json.loads(timings.read_text(encoding="utf-8"))
     except (OSError, subprocess.SubprocessError, ValueError) as error:
@@ -635,7 +640,7 @@ def render_episode(source, work, output, args):
         words = speak(args.edge_tts, text, voice, **delivery(reveal_for(scene, text)))
         if words is None:
             subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
-            subprocess.run([args.edge_tts, "--voice", VOICE, f"--rate={rate}",
+            subprocess.run([args.edge_tts, "--voice", narrator(), f"--rate={rate}",
                             "--text", text, "--write-media", str(voice), *subtitles], check=True)
         finish(text, voice, words)
         return voice, words

@@ -14,7 +14,8 @@ import subprocess
 from pathlib import Path
 
 DEFAULTS = {
-    "NARRATION_RATE": "-18%",           # edge-tts speaking rate (Ava runs about 180 wpm at 0%)
+    "NARRATION_VOICE": "en-IN-PrabhatNeural",  # user choice 2026-12-06 (was en-US-AvaMultilingualNeural)
+    "NARRATION_RATE": "-5%",            # Prabhat, measured with the pauses: -8% 138 wpm, 0% 149; reference 140-148
     "NARRATION_SENTENCE_PAUSE": "0.7",  # silence between sentences of one line, seconds
     "NARRATION_REVEAL_PAUSE": "1.3",    # silence before the reveal word
     "NARRATION_LINE_GAP": "0.6",        # picture held after the last word of a line (the beat between lines)
@@ -38,6 +39,10 @@ def settings(environ=None):
     values.update({k: v for k, v in (os.environ if environ is None else environ).items() if k in values})
     out = {}
     for key, value in values.items():
+        if key == "NARRATION_VOICE":
+            value = value.strip()
+            out[key] = value if re.fullmatch(r"[a-z]{2}-[A-Z]{2}-\w+Neural", value) else DEFAULTS[key]
+            continue
         if key == "NARRATION_RATE":
             value = value.strip()
             out[key] = (value if value[:1] in "+-" else "+" + value) if re.fullmatch(r"[+-]?\d{1,2}%", value) \
