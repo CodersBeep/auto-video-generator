@@ -10,13 +10,14 @@
  *
  * Audio (voice, music, loudness) stays in preview.py, which muxes it onto the video.
  */
-import {readFileSync} from "node:fs";
+import {readFileSync, rmSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {bundle} from "@remotion/bundler";
 import {renderMedia, renderStill, selectComposition} from "@remotion/renderer";
 import {Episode} from "./src/spec/schema";
 import {check, manifest} from "./src/spec/check";
+import {stageImages} from "./src/spec/images";
 import {sceneFrames} from "./src/engine/Episode";
 
 /**
@@ -29,17 +30,24 @@ const chromiumOptions = gl === "default" ? {} : {gl};
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+/** Public folder holding the staged backdrop pictures for the episode being rendered (see src/spec/images.ts). */
+let publicDir: string | undefined;
+process.on("exit", () => { if (publicDir) rmSync(publicDir, {recursive: true, force: true}); });
+
 function load(file: string) {
   const {episode, problems} = check(JSON.parse(readFileSync(file, "utf-8")));
   if (!episode || problems.length) {
     console.error(JSON.stringify({problems}, null, 2));
     process.exit(1);
   }
-  return episode;
+  // Pictures are named relative to the episode file; copy the ones that exist next to the bundle.
+  const staged = stageImages(episode, path.dirname(path.resolve(file)));
+  publicDir = staged.publicDir;
+  return staged.episode;
 }
 
 async function composition(episode: unknown) {
-  const serveUrl = await bundle({entryPoint: path.join(here, "src/index.ts")});
+  const serveUrl = await bundle({entryPoint: path.join(here, "src/index.ts"), publicDir});
   const inputProps = {episode};
   const comp = await selectComposition({serveUrl, id: "Episode", inputProps});
   return {serveUrl, comp, inputProps};
@@ -85,12 +93,13 @@ async function main() {
     case "thumbnails": {
       const [file, metadata, prefix] = args;
       // Portraits can use saved staging even if a video-only asset is missing.
-      const episode = Episode.parse(JSON.parse(readFileSync(file, "utf-8")));
+      const parsed = Episode.parse(JSON.parse(readFileSync(file, "utf-8")));
+      const {episode, publicDir: staging} = stageImages(parsed, path.dirname(path.resolve(file)));
       const words: unknown = JSON.parse(readFileSync(metadata, "utf-8")).thumbnail_words;
       if (!Array.isArray(words) || words.length !== 3 || words.some(word => typeof word !== "string" || !word.trim())) {
         throw new Error("Expected three thumbnail_words in the YouTube metadata");
       }
-      const serveUrl = await bundle({entryPoint: path.join(here, "src/index.ts")});
+      const serveUrl = await bundle({entryPoint: path.join(here, "src/index.ts"), publicDir: staging});
       for (const [index, phrase] of words.entries()) {
         const inputProps = {episode, words: phrase, variant: index + 1};
         const comp = await selectComposition({serveUrl, id: "Thumbnail", inputProps, chromiumOptions});

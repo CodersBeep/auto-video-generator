@@ -11,6 +11,7 @@ import {propEra, propShape} from "../world/props";
 import {Icon} from "../world/icon";
 import {Infographic} from "../graphics/Infographic";
 import {Ambient} from "../world/ambient";
+import {ImagePlace, SetpiecePlace} from "../world/image-place";
 import {setting} from "../world/settings";
 import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
@@ -32,8 +33,13 @@ const SHADE: Record<string, {colour: string}> = {
 const NO_HORIZON = new Set(["plain", "space", "norse-hall", "giant-hall", "mountain-forge",
   "smoke-hole-lodge", "cave", "underworld", "world-tree-well"]);
 
+/** An image backdrop declares its own ground line, as a fraction of the frame height. */
+export function imageGround(scene: SceneSpec): number | undefined {
+  return scene.setting.image ? scene.setting.image.ground * STAGE.height : undefined;
+}
+
 export function sceneGround(scene: SceneSpec): number {
-  return scene.setting.room || scene.setting.recipe ? 620 : setting(scene.setting.id).ground;
+  return imageGround(scene) ?? (scene.setting.room || scene.setting.recipe ? 620 : setting(scene.setting.id).ground);
 }
 
 function propTransform({x, base, tilt, scale, spec}: PlacedProp) {
@@ -91,10 +97,12 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
   // A room stands on its own floor (no water), whatever the place outside it is like.
   const parsed = scene.setting.recipe ? Recipe.safeParse(scene.setting.recipe) : undefined;
   const recipe = parsed?.success ? parsed.data : undefined;
-  const place = room || recipe ? {...setting(scene.setting.id), ground: 620, water: false} : setting(scene.setting.id);
+  const painted = !!scene.setting.image || !!scene.setpiece;
+  const libraryPlace = room || recipe ? {...setting(scene.setting.id), ground: 620, water: false} : setting(scene.setting.id);
+  const place = imageGround(scene) === undefined ? libraryPlace : {...libraryPlace, ground: imageGround(scene)!, water: false};
   const outdoors = recipe ? ["land", "courtyard", "temple"].includes(recipe.structure)
     : room ? ROOMS[room].outdoor : !Object.hasOwn(INDOOR, scene.setting.id) && !NO_HORIZON.has(scene.setting.id);
-  const mist = night && outdoors && scene.setting.haze !== 0;
+  const mist = !painted && night && outdoors && scene.setting.haze !== 0;
   const state = evaluate(scene, place.ground, t, {cast: episode.cast, ...context?.options});
   const swatches = tradition && !scene.graphic ? state.actors.flatMap(actor => {
     const look = {...episode.cast[actor.id], ...scene.looks[actor.id]};
@@ -249,12 +257,14 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
           </filter>
         </defs>
         {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <PatternContext.Provider value={{tradition, scope}}>
-        {cam.blur ? <>
+        {scene.setpiece ? <SetpiecePlace {...scene.setpiece} t={t} duration={scene.duration} cam={cam}>{foreground}</SetpiecePlace>
+        : scene.setting.image ? <ImagePlace src={scene.setting.image.src} cam={cam}>{foreground}</ImagePlace>
+        : cam.blur ? <>
           <g style={{filter: `blur(${cam.blur}px)`}}><Place {...placeProps}>{null}</Place></g>
           <g transform={layerTransform(cam, 1)}>{foreground}</g>
         </> : <Place {...placeProps}>{foreground}</Place>}
-        <Ambient setting={room ?? scene.setting.id} recipe={recipe} weather={scene.setting.weather}
-          time={scene.setting.time} t={clock} cam={cam} p={p} />
+        {!painted && <Ambient setting={room ?? scene.setting.id} recipe={recipe} weather={scene.setting.weather}
+          time={scene.setting.time} t={clock} cam={cam} p={p} />}
         {scene.setting.weather === "rain" && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20} fill="#9aa3ad" style={{mixBlendMode: "multiply"}} />
         )}
