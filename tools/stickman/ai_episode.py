@@ -207,6 +207,10 @@ def groq_shot_schema(pack, count, previous_shot=None):
     return {"type": "json_schema", "json_schema": {"name": "shot_batch", "strict": True, "schema": schema}}
 
 
+OUTLINE_TOKENS = 4096
+LONG_OUTLINE_TOKENS = 10000  # with the 6000 thinking room this reaches the 16000 cap in claude_call
+
+
 def complete(settings, messages, max_tokens=4096, response_format=None):
     endpoint, key, model = settings
     if endpoint == CLAUDE:
@@ -697,8 +701,11 @@ def story_outline(settings, topic, title, target, metadata=None, *, minutes=None
     plan = None
     for _ in range(3):
         try:
+            # A long-form outline (about 8 chapters, 80 lines) needs more room than a short one; Haiku spent the
+            # whole 4096 + 6000 thinking allowance on it and returned nothing (2026-12-06).
             result = complete(settings, [{"role": "system", "content": system}, {"role": "user", "content": request}],
-                              4096, response_format={"type": "json_object"})
+                              OUTLINE_TOKENS if minutes is None else LONG_OUTLINE_TOKENS,
+                              response_format={"type": "json_object"})
         except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
             if minutes is None:
                 raise
