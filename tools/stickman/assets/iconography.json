@@ -384,6 +384,7 @@
       "queen of olympus",
       "the ox eyed queen"
     ],
+    "item": "staff",
     "companions": [
       "peacock"
     ],
@@ -426,7 +427,7 @@
       "owl"
     ],
     "look": {},
-    "offhand": "aegis"
+    "offhand": "shield"
   },
   "apollo": {
     "tradition": "greek",

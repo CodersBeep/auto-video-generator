@@ -24,7 +24,9 @@ export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jac
   "casual"] as const;
 export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as const;
 export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf", "turban", "hood", "cap", "mukut",
-  "peacock-crown", "snakes", "winged-helmet", "jata", "veil", "diadem", "crescent", "kirita"] as const;
+  "peacock-crown", "snakes", "winged-helmet", "jata", "veil", "diadem", "crescent", "kirita",
+  // Greek front-view headwear (rigs/FrontGreek).
+  "corinthian", "gold-laurel", "stephane", "petasos", "ivy-wreath", "flower-wreath", "wheat-crown", "iron-crown"] as const;
 export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue", "blue-grey", "blue-green", "blue-black", "deep-blue",
   "red-brown"] as const;
 /** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
@@ -36,7 +38,9 @@ export const MATERIALS = ["flesh", "stone", "gold"] as const;
 export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent", "split-face",
   // Front-view deity details (rigs/FrontDeity): bare chest with a sash, tilak lines, Shiva's blue throat, Shesha's
   // hood and coils behind a figure, a golden halo ring, fangs.
-  "bare-chest", "tilak", "blue-throat", "shesha", "prabha", "fangs"] as const;
+  "bare-chest", "tilak", "blue-throat", "shesha", "prabha", "fangs",
+  // Greek front-view details (rigs/FrontGreek): Athena's aegis, a himation drape, Hera's peacock fan, Apollo's sun.
+  "aegis", "himation", "peacock-fan", "sunburst"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
 export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
   "stagger", "embrace", "eat"] as const;

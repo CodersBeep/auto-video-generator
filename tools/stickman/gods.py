@@ -259,8 +259,41 @@ INDIAN_ROLES = [
 SHESHA = re.compile(r"\b(?:shesha|sheshanaga|ananta|serpent bed|ocean of milk|milk ocean|kshira)", re.I)
 
 
+# Greek gods have a front-view preset of the same name (animator rigs/presets-greek). Generic Greek figures, by
+# name or by role, pick up the hero, titan, nymph or citizen look, but only in a Greek story.
+GREEK_PRESETS = ("zeus", "hera", "athena", "poseidon", "hades", "apollo", "artemis", "hermes", "aphrodite", "ares",
+                 "demeter", "dionysus", "persephone", "prometheus", "heracles")
+GREEK_NAMED_PRESETS = [
+    ("hero", r"(?:^|-)(?:achilles|hector|odysseus|ulysses|theseus|jason|agamemnon|menelaus|leonidas|ajax|diomedes|"
+             r"hoplites?|spartans?)(?:$|-)"),
+    ("titan", r"(?:^|-)(?:titans?|cronus|kronos|atlas|oceanus|hyperion|iapetus|coeus)(?:$|-)"),
+    ("nymph", r"(?:^|-)(?:nymphs?|naiads?|dryads?|oreads?|nereids?|oceanids?)(?:$|-)"),
+]
+GREEK_ROLES = [
+    ("titan", r"\btitans?\b"),
+    ("nymph", r"\b(?:nymphs?|naiads?|dryads?|nereids?)\b"),
+    ("hero", r"\b(?:heroe?s?|hoplites?|warriors?|soldiers?)\b"),
+    ("citizen", r"\b(?:citizens?|villagers?|townsfolk|townspeople|commoners?|mortals?|farmers?)\b"),
+]
+
+
+def greek_preset_for(name, cid, role):
+    if cid in GREEK_PRESETS:
+        return cid
+    key = name_key(name)
+    for preset, pattern in GREEK_NAMED_PRESETS:
+        if re.search(pattern, key):
+            return preset
+    for preset, pattern in GREEK_ROLES:
+        if re.search(pattern, role, re.I):
+            return preset
+    return None
+
+
 def preset_for(name, cid, look, tradition):
-    """The animator's deity preset for a figure, or None. Generic roles only count in an Indian story."""
+    """The animator's deity preset for a figure, or None. Generic roles only count in a story of their own tradition."""
+    if cid in GREEK_PRESETS and ICONOGRAPHY[cid]["tradition"] == "greek":
+        return cid
     if cid in DEITY_PRESETS:
         return DEITY_PRESETS[cid]
     key = name_key(name)
@@ -268,6 +301,8 @@ def preset_for(name, cid, look, tradition):
         if re.search(pattern, key):
             return preset
     role = f"{look.get('role', '')} {look.get('name', '')}"
+    if tradition == "greek" or look.get("tradition") == "greek":
+        return greek_preset_for(name, cid, role)
     if tradition == "indian":
         for preset, pattern in INDIAN_ROLES:
             if re.search(pattern, role, re.I):

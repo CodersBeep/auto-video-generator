@@ -53,6 +53,11 @@ function garmentFor(style: ReturnType<typeof wardrobe>, look: LookSpec, state: A
     ? {...garment, sleeve: "short"} : garment;
 }
 
+const GREEK_PROFILE_HEADWEAR: Record<string, string> = {
+  corinthian: "helmet", "gold-laurel": "laurel", stephane: "diadem", petasos: "winged-helmet",
+  "ivy-wreath": "laurel", "flower-wreath": "laurel", "wheat-crown": "laurel", "iron-crown": "crown",
+};
+
 type Face = Omit<ProfileExpression, "blink" | "open" | "mouthOpacity">;
 
 const neutral: Face = {eye: 1, arc: 0, ring: 0, brow: 0, raise: 0, browOpacity: 0.48, curve: 0};
@@ -586,8 +591,10 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
   };
   const covered = look.headwear === "headscarf" || look.headwear === "hood" || look.headwear === "turban"
     || look.headwear === "snakes";
-  const myth = mythHeadwear(look.headwear, rx, ry, p, t);
-  const hat = myth ?? headwear[look.headwear] ?? null;
+  // Greek front-view headwear stands in as its nearest profile cousin.
+  const worn = GREEK_PROFILE_HEADWEAR[look.headwear] ?? look.headwear;
+  const myth = mythHeadwear(worn, rx, ry, p, t);
+  const hat = myth ?? headwear[worn] ?? null;
 
   if (look.head !== "human") {
     // Animal heads draw their own face; headwear sits higher on the elephant's domed cranium.

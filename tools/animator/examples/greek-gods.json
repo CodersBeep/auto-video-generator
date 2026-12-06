@@ -1,0 +1,724 @@
+{
+ "version": 1,
+ "fps": 24,
+ "palette": "aegean",
+ "cast": {
+  "zeus": {
+   "preset": "zeus",
+   "name": "Zeus"
+  },
+  "hera": {
+   "preset": "hera",
+   "name": "Hera"
+  },
+  "athena": {
+   "preset": "athena",
+   "name": "Athena"
+  },
+  "poseidon": {
+   "preset": "poseidon",
+   "name": "Poseidon"
+  },
+  "hades": {
+   "preset": "hades",
+   "name": "Hades"
+  },
+  "apollo": {
+   "preset": "apollo",
+   "name": "Apollo"
+  },
+  "artemis": {
+   "preset": "artemis",
+   "name": "Artemis"
+  },
+  "hermes": {
+   "preset": "hermes",
+   "name": "Hermes"
+  },
+  "aphrodite": {
+   "preset": "aphrodite",
+   "name": "Aphrodite"
+  },
+  "ares": {
+   "preset": "ares",
+   "name": "Ares"
+  },
+  "demeter": {
+   "preset": "demeter",
+   "name": "Demeter"
+  },
+  "dionysus": {
+   "preset": "dionysus",
+   "name": "Dionysus"
+  },
+  "persephone": {
+   "preset": "persephone",
+   "name": "Persephone"
+  },
+  "prometheus": {
+   "preset": "prometheus",
+   "name": "Prometheus"
+  },
+  "heracles": {
+   "preset": "heracles",
+   "name": "Heracles"
+  },
+  "hero": {
+   "preset": "hero",
+   "name": "Hero"
+  },
+  "titan": {
+   "preset": "titan",
+   "name": "Titan"
+  },
+  "nymph": {
+   "preset": "nymph",
+   "name": "Nymph"
+  },
+  "citizen": {
+   "preset": "citizen",
+   "name": "Citizen"
+  }
+ },
+ "scenes": [
+  {
+   "id": "zeus",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "zeus",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "lightning"
+    }
+   ],
+   "props": [
+    {
+     "id": "lightning",
+     "kind": "lightning",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "zeus"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "hera",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "hera",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "staff"
+    }
+   ],
+   "props": [
+    {
+     "id": "staff",
+     "kind": "staff",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "hera"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "athena",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "athena",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "spear",
+     "extra_holding": [
+      "shield"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "spear",
+     "kind": "spear",
+     "at": "center",
+     "scale": 0.8
+    },
+    {
+     "id": "shield",
+     "kind": "shield",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "athena"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "poseidon",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "poseidon",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "trident"
+    }
+   ],
+   "props": [
+    {
+     "id": "trident",
+     "kind": "trident",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "poseidon"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "hades",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "hades",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "bident"
+    }
+   ],
+   "props": [
+    {
+     "id": "bident",
+     "kind": "bident",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "hades"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "apollo",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "apollo",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "lyre"
+    }
+   ],
+   "props": [
+    {
+     "id": "lyre",
+     "kind": "lyre",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "apollo"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "artemis",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "artemis",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "bow"
+    }
+   ],
+   "props": [
+    {
+     "id": "bow",
+     "kind": "bow",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "artemis"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "hermes",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "hermes",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "caduceus"
+    }
+   ],
+   "props": [
+    {
+     "id": "caduceus",
+     "kind": "caduceus",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "hermes"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "aphrodite",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "aphrodite",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "shell"
+    }
+   ],
+   "props": [
+    {
+     "id": "shell",
+     "kind": "shell",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "aphrodite"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "ares",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "ares",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "spear",
+     "extra_holding": [
+      "shield"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "spear",
+     "kind": "spear",
+     "at": "center",
+     "scale": 0.8
+    },
+    {
+     "id": "shield",
+     "kind": "shield",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "ares"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "demeter",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "demeter",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "wheat"
+    }
+   ],
+   "props": [
+    {
+     "id": "wheat",
+     "kind": "wheat",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "demeter"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "dionysus",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "dionysus",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "thyrsus",
+     "extra_holding": [
+      "grapes"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "thyrsus",
+     "kind": "thyrsus",
+     "at": "center",
+     "scale": 0.8
+    },
+    {
+     "id": "grapes",
+     "kind": "grapes",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "dionysus"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "persephone",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "persephone",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "pomegranate"
+    }
+   ],
+   "props": [
+    {
+     "id": "pomegranate",
+     "kind": "pomegranate",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "persephone"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "prometheus",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "prometheus",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "torch"
+    }
+   ],
+   "props": [
+    {
+     "id": "torch",
+     "kind": "torch",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "prometheus"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "heracles",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "heracles",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "club"
+    }
+   ],
+   "props": [
+    {
+     "id": "club",
+     "kind": "club",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "heracles"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "hero",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "spear",
+     "extra_holding": [
+      "shield"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "spear",
+     "kind": "spear",
+     "at": "center",
+     "scale": 0.8
+    },
+    {
+     "id": "shield",
+     "kind": "shield",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "hero"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "titan",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "titan",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "titan"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "nymph",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "nymph",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "nymph"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "citizen",
+   "duration": 3,
+   "setting": {
+    "id": "olympus-flat",
+    "time": "day"
+   },
+   "actors": [
+    {
+     "id": "citizen",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "citizen"
+    }
+   ],
+   "timeline": []
+  }
+ ]
+}
