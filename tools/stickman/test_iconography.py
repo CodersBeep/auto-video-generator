@@ -36,7 +36,7 @@ class IconographyTests(unittest.TestCase):
         self.assertEqual("deva", gods.apply("guard", {"rig": "man", "role": "a deva of heaven"}, options, "indian")["preset"])
         # A sage in a Greek story is not an Indian sage.
         self.assertNotIn("preset", gods.apply("old-sage", {"rig": "elder", "role": "wise sage"}, options, "greek"))
-        self.assertNotIn("preset", gods.apply("zeus", {"rig": "elder"}, options, "greek"))
+        self.assertEqual("zeus", gods.apply("zeus", {"rig": "elder"}, options, "greek")["preset"])
 
     def test_vishnu_sits_under_shesha_when_the_script_names_the_serpent(self):
         cast = {"vishnu": gods.apply("vishnu", {"rig": "man"}, self.catalog["rig_options"], "indian")}

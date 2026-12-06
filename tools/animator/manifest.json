@@ -770,6 +770,64 @@
         "Indian"
       ]
     },
+    "olympus-flat": {
+      "description": "Flat cut-out look: Mount Olympus, a pale blue and gold sky with a bright sun, a white marble temple of tall fluted columns with gold capitals standing on clouds, and a pale marble floor; for the Greek gods' assembly, Zeus's court, divine councils and anyone in the Greek heavens",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Mount Olympus, Home of the Gods",
+      "tags": [
+        "olympus",
+        "gods",
+        "heaven",
+        "clouds",
+        "marble"
+      ],
+      "traditions": [
+        "Greek"
+      ]
+    },
+    "underworld-flat": {
+      "description": "Flat cut-out look: the Greek Underworld, a near-black violet cavern with stalactites, the dark teal river Styx, the dim palace of Hades in the distance, pale asphodel flowers on the ground and drifting ghost wisps; for Hades, Persephone below, the dead, Charon, Cerberus, katabasis and any journey to the land of the dead",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "The Underworld, Realm of Hades",
+      "tags": [
+        "underworld",
+        "hades",
+        "death",
+        "river",
+        "dark"
+      ],
+      "traditions": [
+        "Greek"
+      ]
+    },
+    "aegean-sea-flat": {
+      "description": "Flat cut-out look: the deep blue Aegean under a bright sky, white wave strokes, white islands with whitewashed houses on the horizon and a pale sandy shore in front; for Poseidon, Greek sailors and voyages, Odysseus, Theseus, the shore, harbours and any Greek sea scene",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "The Aegean Sea",
+      "tags": [
+        "sea",
+        "aegean",
+        "islands",
+        "ocean",
+        "coast",
+        "voyage"
+      ],
+      "traditions": [
+        "Greek"
+      ]
+    },
     "smoke-hole-lodge": {
       "description": "Wooden lodge interior in roof cutaway, with a central smoke hole at x=0.5 around y=0.25. Start a bird below it, then fly up through the centre.",
       "eras": [
@@ -4594,7 +4652,15 @@
       "veil",
       "diadem",
       "crescent",
-      "kirita"
+      "kirita",
+      "corinthian",
+      "gold-laurel",
+      "stephane",
+      "petasos",
+      "ivy-wreath",
+      "flower-wreath",
+      "wheat-crown",
+      "iron-crown"
     ],
     "skins": [
       "light",
@@ -4661,7 +4727,26 @@
       "sage": "A sage such as Durvasa: long white beard, hair bun, saffron cloth, rudraksha beads, a staff or garland",
       "deva": "A deva, a generic god: tall gold crown, bare chest with a sash, a coloured dhoti (set colour for variety)",
       "asura": "An asura, a generic demon: red-brown skin, fangs, gold crown, heavier build, a coloured dhoti",
-      "dhanvantari": "Dhanvantari, physician of the gods: four arms, a pot of amrita, white dhoti, gold crown"
+      "dhanvantari": "Dhanvantari, physician of the gods: four arms, a pot of amrita, white dhoti, gold crown",
+      "zeus": "Zeus: long white beard and hair, gold laurel crown, white chiton with a blue himation, holds the thunderbolt",
+      "hera": "Hera: queen of Olympus in a purple peplos, tall gold stephane with peacock eyes and a peacock fan behind her, sceptre",
+      "athena": "Athena: gold Corinthian helmet with a red crest, bronze aegis with the Gorgon's face over a white chiton, spear and round shield",
+      "poseidon": "Poseidon: sea-green beard and hair, gold crown, bare chest, a sea-blue himation over a sea-green robe, trident",
+      "hades": "Hades: pale, black beard and hair, a black iron crown with violet stones, a black robe with a purple himation, bident",
+      "apollo": "Apollo: golden curls under a gold laurel, a blazing sun disc behind his head, white and gold chiton, golden lyre",
+      "artemis": "Artemis: silver crescent diadem, a green hunting tunic, a quiver over her shoulder and a bow",
+      "hermes": "Hermes: a winged petasos, winged sandals, a short golden chiton, the caduceus",
+      "aphrodite": "Aphrodite: long golden hair with a wreath of flowers, a rose-pink robe, a scallop shell",
+      "ares": "Ares: steel Corinthian helmet with a dark crimson crest, blood-dark armour, a black beard, spear and shield",
+      "demeter": "Demeter: a crown of wheat, a wheat-gold robe with an olive himation, a sheaf of wheat",
+      "dionysus": "Dionysus: dark curls under an ivy and grape wreath, a bare chest, a purple robe, thyrsus and grapes",
+      "persephone": "Persephone: a wreath of spring flowers, a deep violet robe with a pomegranate-red himation, a pomegranate",
+      "prometheus": "Prometheus, the Titan who brought fire: huge, bare-chested, curly beard, a brown robe with a red himation, a torch",
+      "heracles": "Heracles: a lion-skin hood and hide knotted at the chest, short tunic, thick curly beard, the club",
+      "hero": "A Greek hero or hoplite: crested bronze Corinthian helmet, bronze breastplate, a red tunic, a round shield",
+      "titan": "A Titan: colossal, bare-chested, a long grey beard and hair, a rough brown cloth",
+      "nymph": "A nymph: long hair with a wreath of flowers, a pale green chiton",
+      "citizen": "A mortal Greek citizen: a plain chiton and no ornament (set rig, colour and hair for variety)"
     }
   },
   "effects": [

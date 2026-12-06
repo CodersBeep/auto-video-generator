@@ -6,6 +6,8 @@
  * `locked` fields are the figure's identity and always win. `defaults` only fill what the cast entry leaves out,
  * so a row of devas can wear different dhoti colours while sharing the same crown and bare chest.
  */
+import {GREEK_PRESETS} from "./presets-greek";
+
 export type Preset = {
   description: string;
   locked: Record<string, unknown>;
@@ -14,7 +16,7 @@ export type Preset = {
 
 const earrings = ["earrings"];
 
-export const PRESETS: Record<string, Preset> = {
+const INDIAN_PRESETS: Record<string, Preset> = {
   vishnu: {
     description: "Vishnu: deep blue skin, tall gold kirita, yellow dhoti, four arms, a golden halo ring behind him",
     locked: {
@@ -100,6 +102,9 @@ export const PRESETS: Record<string, Preset> = {
     },
   },
 };
+
+/** Indian deities above; Greek gods and heroes live in presets-greek. */
+export const PRESETS: Record<string, Preset> = {...INDIAN_PRESETS, ...GREEK_PRESETS};
 
 export const PRESET_NAMES = Object.keys(PRESETS) as [string, ...string[]];
 

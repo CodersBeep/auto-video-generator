@@ -15,6 +15,9 @@ const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server"
   renderToStaticMarkup: (node: import("react").ReactElement) => string;
 };
 
+/** The Indian deity presets; the Greek ones are covered in greek.test.ts. */
+const INDIAN = Object.keys(PRESETS).filter(name => PRESETS[name].locked.tradition === "indian");
+
 const scene = (extra: object) => Scene.parse({id: "s", duration: 6, setting: {id: "svarga"}, ...extra});
 
 function markup(preset: string, actor: object = {}, extra: Record<string, unknown> = {}, t = 1) {
@@ -25,9 +28,9 @@ function markup(preset: string, actor: object = {}, extra: Record<string, unknow
 }
 
 test("every deity preset resolves and may be drawn from the front", () => {
-  assert.deepEqual(Object.keys(PRESETS).sort(),
+  assert.deepEqual(INDIAN.sort(),
     ["asura", "deva", "dhanvantari", "indra", "lakshmi", "sage", "shiva", "vishnu", "vishnu-shesha"]);
-  for (const name of Object.keys(PRESETS)) {
+  for (const name of INDIAN) {
     const look = Look.parse({preset: name});
     assert.equal(look.preset, name);
     assert.equal(look.tradition, "indian");
@@ -109,7 +112,7 @@ test("deities are drawn larger than life and in profile too", () => {
   const [god, mortal] = evaluate(shot, 600, 1, {cast: {god: Look.parse({preset: "vishnu"}), mortal: Look.parse({rig: "man"})}}).actors;
   assert.ok(god.body.torso > mortal.body.torso * 1.15);
   assert.equal(god.headroom, 3.1);
-  for (const name of Object.keys(PRESETS)) {
+  for (const name of INDIAN) {
     const svg = markup(name, {view: "profile"});
     assert.match(svg, /data-detail="profile"/, name);
     assert.doesNotMatch(svg, /NaN|data-view="front"/, name);
@@ -120,6 +123,6 @@ test("the bundled deity lineup checks clean and covers every preset", () => {
   const episode = Episode.parse(JSON.parse(readFileSync(new URL("../examples/deities.json", import.meta.url), "utf-8")));
   assert.deepEqual(check(episode).problems, []);
   const used = new Set(Object.values(episode.cast).map(look => look.preset));
-  for (const name of Object.keys(PRESETS)) assert.ok(used.has(name), name);
+  for (const name of INDIAN) assert.ok(used.has(name), name);
   assert.ok(Object.values(POSES).length > 0);
 });
