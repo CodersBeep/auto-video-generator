@@ -1,4 +1,5 @@
 import {isHoofed} from "../rigs/Hoofed";
+import {TORTOISE_BACK} from "../rigs/Tortoise";
 import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/schema";
 import {SLOTS} from "../spec/schema";
 import {type Body, BODIES, type Pose, POSES, blend, extraArm, frontExtraArm, gait, stature, handWorld, joints,
@@ -1707,6 +1708,13 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (!actor.bothHands) actor.smearTip = (height * 0.5) / actor.scale;
   }
   for (const [id, owner] of laps) placeOnLap(props.get(id)!, actorById(owner));
+  // A prop standing on an actor rides its back: Mount Mandara on Kurma's shell follows him wherever he goes.
+  for (const prop of props.values()) {
+    const carrier = prop.spec.on && !props.has(prop.spec.on) ? actors.find(a => a.id === prop.spec.on) : undefined;
+    if (!carrier || cast[carrier.id]?.rig !== "tortoise") continue;
+    prop.x = carrier.x + TORTOISE_BACK.x * carrier.scale * carrier.facing;
+    prop.base = carrier.y + TORTOISE_BACK.y * carrier.scale + 4 * prop.scale;
+  }
   for (const handover of handovers) {
     const prop = props.get(handover.prop)!;
     const from = actorById(handover.from), to = actorById(handover.to);
