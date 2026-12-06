@@ -4626,7 +4626,11 @@
     "boat-wake",
     "burst",
     "beam",
-    "shockwave"
+    "shockwave",
+    "light-cone",
+    "radiant-burst",
+    "dark-entity",
+    "arch-inset"
   ],
   "paths": [
     "line",
