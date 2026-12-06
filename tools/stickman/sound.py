@@ -142,15 +142,17 @@ AMBIENCE_FOR = {
     "snowy-mountain-path": "wind", "chariot-battlefield": "crowd", "world-tree-well": "stream",
     "world-tree-grove": "birds", "riverbank": "stream", "kitchen": "fire", "gate": "wind",
     "forest": "birds", "cedar-grove": "birds", "garden": "birds",
+    "milk-ocean": "sea", "sky-clouds": "wind", "forest-dark": "birds", "asura-camp": "fire",
 }
 QUIET_PLACES = {
     "norse-hall", "giant-hall", "ashram", "hindu-temple", "battlefield", "lanka", "olympus",
     "underworld", "cliff-monastery", "caravanserai", "ruined-amphitheater", "castle-ward",
     "kailash", "indian-palace", "plum-royal-hall", "mount-meru", "shrine", "throne", "feast-hall",
+    "svarga-flat", "cosmic-void",
 }
 INDOOR = re.compile(r"\b(?:halls?|marble|stone floor|threshold)\b", re.I)
 OUTDOOR = re.compile(r"\b(?:open air|snowy path|outdoors|lands? on|takes? flight|flies|flew|lifts? above|sweeps? over)\b", re.I)
-NIGHT_AMBIENCE = {"cedar-grove": "crickets", "reed-marsh": "crickets", "terraced-fields": "crickets", "garden": "crickets", "riverbank": "crickets", "forest": "crickets", "village": "crickets", "ashram": "crickets", "ancient-courtyard": "crickets"}
+NIGHT_AMBIENCE = {"cedar-grove": "crickets", "reed-marsh": "crickets", "terraced-fields": "crickets", "garden": "crickets", "riverbank": "crickets", "forest": "crickets", "forest-dark": "crickets", "village": "crickets", "ashram": "crickets", "ancient-courtyard": "crickets"}
 AMBIENCES.update({name: SOUNDS[name][0] for name in ("crowd", "rain")})
 AMBIENCES["birds"] = tone(
     "0.19*sin(2*PI*(2700*t+5*sin(2*PI*2*t)))*exp(-16*mod(t,1.6))*sin(PI*mod(t,1.6)/1.6)^0.3", 8)

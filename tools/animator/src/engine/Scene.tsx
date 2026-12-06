@@ -13,6 +13,7 @@ import {Infographic} from "../graphics/Infographic";
 import {Ambient} from "../world/ambient";
 import {ImagePlace, SetpiecePlace} from "../world/image-place";
 import {setting} from "../world/settings";
+import {FLAT_PLACES} from "../world/flat-places";
 import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
 import {cameraAt, layerTransform, type ShotContext} from "./camera";
@@ -102,7 +103,9 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
   const place = imageGround(scene) === undefined ? libraryPlace : {...libraryPlace, ground: imageGround(scene)!, water: false};
   const outdoors = recipe ? ["land", "courtyard", "temple"].includes(recipe.structure)
     : room ? ROOMS[room].outdoor : !Object.hasOwn(INDOOR, scene.setting.id) && !NO_HORIZON.has(scene.setting.id);
-  const mist = !painted && night && outdoors && scene.setting.haze !== 0;
+  // Flat worlds carry their own time-of-day colours, like the reference's flat vector places: no multiply tint, no mist.
+  const flat = Object.hasOwn(FLAT_PLACES, scene.setting.id) && !room && !recipe;
+  const mist = !painted && !flat && night && outdoors && scene.setting.haze !== 0;
   const state = evaluate(scene, place.ground, t, {cast: episode.cast, ...context?.options});
   const swatches = tradition && !scene.graphic ? state.actors.flatMap(actor => {
     const look = {...episode.cast[actor.id], ...scene.looks[actor.id]};
@@ -268,7 +271,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         {scene.setting.weather === "rain" && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20} fill="#9aa3ad" style={{mixBlendMode: "multiply"}} />
         )}
-        {SHADE[scene.setting.time] && (
+        {SHADE[scene.setting.time] && !flat && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20}
             fill={SHADE[scene.setting.time].colour} style={{mixBlendMode: "multiply"}} />
         )}

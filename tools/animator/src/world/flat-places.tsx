@@ -31,16 +31,12 @@ export function FlatOverlay({id, strength = 1}: {id: string; strength?: number})
 }
 
 /** The engine multiplies night, dusk and dawn pictures by these tints; flat colours are lifted to cancel them where they can. */
-const ENGINE_SHADE: Record<string, [number, number, number]> = {night: [164, 177, 216], dusk: [251, 227, 208], dawn: [241, 226, 238]};
 
 /** Time of day nudges the flat tones (day is a lift, dusk a warm wash), then pre-compensates the engine's tint. */
 function tone(c: string, time: string, amount = 0.14) {
   const base = time === "day" ? mix(c, "#cfd8ee", amount) : time === "dusk" ? mix(c, "#e0906a", amount)
     : time === "dawn" ? mix(c, "#e8b8c8", amount) : c;
-  const shade = ENGINE_SHADE[time];
-  if (!shade) return base;
-  const out = [1, 3, 5].map((i, k) => Math.min(255, Math.round(parseInt(base.slice(i, i + 2), 16) * 255 / shade[k])));
-  return "#" + out.map((v) => v.toString(16).padStart(2, "0")).join("");
+  return base;  // the engine skips its time-of-day tint over flat worlds (Scene.tsx), so no pre-lift is needed
 }
 
 function Gradient({id, top, bottom, y0 = -300, y1 = 1000}: {id: string; top: string; bottom: string; y0?: number; y1?: number}) {

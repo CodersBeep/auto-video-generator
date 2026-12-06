@@ -3540,7 +3540,27 @@ def finish_myth_staging(episode, world=None, tradition=None):
     if episode.get("format") == "story":
         import packaging
         packaging.drop_name_labels(episode)  # stories carry no name cards, so they must not hold a scene's staging
+        flat_places(episode)
         hero_pass(episode)
+
+
+# Library places and the flat, reference-style world that stands in for them in stories (animator flat-places.tsx).
+FLAT_PLACE = {"svarga": "svarga-flat", "sky": "sky-clouds", "forest": "forest-dark"}
+MILK_OCEAN = re.compile(r"\b(?:ocean of milk|milk(?:y)? ocean|kshira\w*|churn\w*)\b", re.I)
+
+
+def flat_places(episode):
+    """Stories stand in simple flat worlds like the reference video. The swap is the same for every scene, so held
+    sequences ('continue' needs the same place on both sides) stay intact. The shore becomes the ocean of milk only in
+    a story about the churning."""
+    places = manifest()["settings"]
+    swap = {old: new for old, new in FLAT_PLACE.items() if new in places}
+    if "milk-ocean" in places and MILK_OCEAN.search(" ".join(s.get("narration", "") for s in episode["scenes"])):
+        swap["rocky-coast"] = "milk-ocean"
+    for scene in episode["scenes"]:
+        setting = scene.get("setting") or {}
+        if setting.get("id") in swap and not setting.get("image"):
+            setting["id"] = swap[setting["id"]]
 
 
 def hero_pass(episode):
