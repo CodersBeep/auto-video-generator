@@ -288,6 +288,22 @@ class PlaceTests(unittest.TestCase):
         self.assertEqual("rocky-coast", world["s2"]["setting"])
         self.assertFalse(world["s2"]["continue"])
 
+    def test_a_passage_with_the_king_of_the_gods_is_set_in_his_world_not_on_a_road(self):
+        """The plan took "on a road" as travel; Indra, Zeus and Odin at home stand in heaven, Olympus and Asgard."""
+        cast = {"indra": {"rig": "man", "role": "king of the gods"}, "durvasa": {"rig": "elder", "role": "sage"}}
+        rows = [("s1", "Sage Durvasa, famous for his temper, meets Indra, king of the gods, on a road.", 6, {"story": True}, None),
+                ("s2", "Durvasa gives Indra a garland of flowers.", 4, {"story": True}, None)]
+        plan = {sid: {"setting": "hill-road", "sequence": {"id": "garland-road", "cast": ["durvasa", "indra"]}} for sid, *_ in rows}
+        world = director.resolve_world(plan, rows, cast, "Indian", self.places, CATALOG.get("rooms", {}))
+        self.assertEqual(["svarga", "svarga"], [world[sid]["setting"] for sid, *_ in rows])
+
+    def test_a_god_on_a_real_journey_keeps_the_road(self):
+        cast = {"thor": {"rig": "large", "role": "Allfather's son"}, "odin": {"rig": "elder", "role": "Allfather"}}
+        rows = [("s1", "Odin, the Allfather, travels to the giants along a mountain road.", 6, {"story": True}, None)]
+        plan = {"s1": {"setting": "hill-road", "sequence": {"id": "a", "cast": ["odin"]}}}
+        world = director.resolve_world(plan, rows, cast, "Norse", self.places, CATALOG.get("rooms", {}))
+        self.assertNotEqual("asgard", world["s1"]["setting"])
+
 
 if __name__ == "__main__":
     unittest.main()

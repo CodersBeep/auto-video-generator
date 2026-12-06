@@ -77,6 +77,9 @@ def profile_ids(scene, catalog):
     """Figures the scene needs in profile: travelling, fighting, riding, or talking to another character."""
     ids = {a["id"] for a in scene["actors"]}
     timeline = scene.get("timeline", [])
+    if scene.get("team") in ("pull", "clash", "victims"):
+        return ids  # teams that pull, face off or are pointed at stand in profile, facing the action
+    pointing = {a["id"] for a in scene["actors"] if a.get("pose") == "point"}  # an arm out reads from the side only
     fighting = (any(cue["do"] in FIGHTING or cue["do"] == "effect" and cue.get("kind") == "beam" for cue in timeline)
                 or bool(FIGHT_WORDS.search(scene.get("narration", ""))))
     if fighting:
@@ -86,7 +89,7 @@ def profile_ids(scene, catalog):
     out = {cue.get("who") for cue in timeline if cue["do"] in MOVING} | {
         cue.get("who") for cue in timeline if cue["do"] == "carry"}
     out |= {a["id"] for a in scene["actors"] if props.get(a.get("on"), {}).get("kind") in rides}
-    return (out | interplay(scene)) & ids
+    return (out | interplay(scene) | pointing) & ids
 
 
 def front_views(scene, cast, can_front, catalog):

@@ -266,5 +266,114 @@ class SoundHoldTests(unittest.TestCase):
         self.assertIsNone(sound.hold_key({}))
 
 
+class DirectionTests(unittest.TestCase):
+    """The shots of a churning, a curse and a trampled garland, from the saved myth test render (churning-v3)."""
+    CAST = {**CAST, "lakshmi": {"rig": "woman", "name": "Lakshmi", "major": True}}
+
+    def plans(self, narration, previous=None, cast=None, **extra):
+        scene = parent(narration, **extra)
+        scene["actors"] = []
+        return shotlist.plan(scene, cast if cast is not None else copy.deepcopy(self.CAST), CATALOG, previous)
+
+    def test_gods_and_demons_churning_are_a_team_pulling_not_an_icon_of_a_wave(self):
+        (plan,) = self.plans("On that day, gods and demons churned the ocean of milk.")
+        self.assertEqual(("team", "pull", ["deva", "asura"]), (plan["type"], plan["team"]["kind"], plan["team"]["groups"]))
+
+    def test_the_model_choosing_an_object_for_a_plural_agent_is_overruled(self):
+        scene = parent("The gods and the asuras pull on the serpent with all their strength.",
+                       [{"type": "object", "subject": "snake"}])
+        scene["actors"] = []
+        (plan,) = shotlist.plan(scene, copy.deepcopy(self.CAST), CATALOG)
+        self.assertEqual("team", plan["type"])
+
+    def test_a_sentence_about_a_thing_stays_an_object(self):
+        (plan,) = self.plans("The moon, the tradition says, rose pale over the waves.")
+        self.assertNotEqual("team", plan["type"])
+
+    def test_the_churning_shot_has_two_facing_rows_and_a_rope_round_the_mountain(self):
+        cast = copy.deepcopy(self.CAST)
+        scene = parent("On that day, gods and demons churned the ocean of milk. The sea gave up its treasures.")
+        scene["actors"] = []
+        episode = {"format": "story", "tradition": "Indian", "cast": cast, "scenes": [scene]}
+        shotlist.expand(episode, CATALOG, lambda look: True)
+        shot = episode["scenes"][0]
+        self.assertEqual("pull", shot["team"])
+        self.assertEqual(["tug-rope"], [p["kind"] for p in shot["props"]])
+        sides = {a["facing"] for a in shot["actors"]}
+        self.assertEqual({"left", "right"}, sides)
+        self.assertEqual({"deva", "asura"}, {a["id"].split("-")[0] for a in shot["actors"]})
+        self.assertTrue(all(cast[a["id"]].get("extra") for a in shot["actors"]), "no line treats the rows as named cast")
+        self.assertEqual("s1", shot["line"])
+
+    def test_a_curse_points_at_the_cursed_and_the_loss_is_a_symbol_not_the_sage_again(self):
+        first, second = self.plans("Durvasa curses the gods, and their strength and fortune begin to drain away. "
+                                   "Like water through their fingers.")
+        self.assertEqual(("team", "victims", "durvasa"), (first["type"], first["team"]["kind"], first["team"]["agent"]))
+        self.assertEqual(("team", "fade"), (second["type"], second["team"]["kind"]))
+
+    def test_the_curse_names_a_person_and_the_gesture_is_an_arm_out(self):
+        (plan,) = self.plans("Durvasa curses Indra.")
+        self.assertEqual("point-at", plan["gesture"])
+
+    def test_a_third_shot_of_the_same_loss_becomes_a_light_symbol(self):
+        shots = self.plans("The gods grow weak, their strength drains away. Their fortune fades. "
+                           "Their glory ebbs like water through their fingers.")
+        kinds = [(s["type"], (s["team"] or {}).get("kind") or s["effect"]) for s in shots]
+        self.assertEqual(len(kinds), len(set(kinds)), kinds)
+
+    def test_no_two_shots_in_a_row_show_the_same_symbol(self):
+        shots = self.plans("The healer rose from the sea with a pot, glowing. The moon rose, shining over the waves. "
+                           "Lakshmi appeared, radiant.")
+        symbols = [s["effect"] for s in shots if s["type"] == "symbol"]
+        self.assertTrue(all(a != b for a, b in zip(shots, shots[1:]) if a["type"] == b["type"] == "symbol"
+                            for a, b in [(a["effect"], b["effect"])]) or len(symbols) < 2, symbols)
+        for before, after in zip(shots, shots[1:]):
+            self.assertNotEqual(shotlist.signature(before)[:2], shotlist.signature(after)[:2])
+
+    def test_the_same_person_is_not_the_subject_of_two_shots_in_a_row_across_lines(self):
+        previous = ("character", ("durvasa",), "medium")
+        (plan,) = self.plans("Durvasa stands firm and silent.", previous)
+        self.assertNotEqual(("character", ("durvasa",)), shotlist.signature(plan)[:2])
+
+    def test_a_staged_line_left_whole_counts_as_the_shot_before_the_next_line(self):
+        whole = parent("Durvasa stands firm and silent.")
+        whole["actors"] = [{"id": "durvasa", "at": {"x": 0.5}}]
+        whole["camera"] = [{"t": 0, "shot": "medium"}]
+        second = parent("Durvasa waits, still and silent.")
+        second.update(id="s2")
+        second["actors"] = [{"id": "durvasa", "at": {"x": 0.5}}]
+        episode = {"format": "story", "cast": copy.deepcopy(self.CAST), "scenes": [whole, second]}
+        with patch.object(shotlist, "splittable", return_value=True), \
+                patch.object(shotlist, "expand_scene", side_effect=[(None, None), (None, None)]) as expand_scene:
+            shotlist.expand(episode, CATALOG, lambda look: True)
+        self.assertEqual(("character", ("durvasa",), "medium"), expand_scene.call_args_list[1].args[3])
+
+    def test_a_creature_that_tramples_is_shown_by_its_foot_on_the_garland(self):
+        scene = parent("The elephant shakes the garland down and tramples it into the dust. The flowers crushed under its feet.",
+                       setting={"id": "svarga", "time": "day"})
+        scene["actors"] = []
+        episode = {"format": "story", "tradition": "Indian", "cast": copy.deepcopy(self.CAST), "scenes": [scene]}
+        shotlist.expand(episode, CATALOG, lambda look: True)
+        first, second = episode["scenes"]
+        self.assertEqual(("detail", {"airavata", "garland"}), (first["shot_kind"], {p["kind"] for p in first["props"]}))
+        self.assertEqual("airavata.foot", first["camera"][0]["on"])
+        self.assertEqual("garland", second["props"][0]["kind"], "the flowers crushed are the garland")
+        self.assertEqual([], second["actors"], "not the sage who happens to be first in the line's cast")
+
+    def test_the_owner_rides_the_elephant_he_hangs_the_garland_on(self):
+        (plan,) = self.plans("Indra hangs it on his elephant.")
+        self.assertEqual(("person", "indra"), plan["subject"])
+        self.assertEqual(("prop", "airavata"), plan["partner"])
+
+    def test_symbols_last_the_whole_shot_so_the_void_is_never_empty_under_the_voice(self):
+        scene = parent("First it gave up a poison so strong that the world began to burn.")
+        scene["actors"] = []
+        episode = {"format": "story", "cast": copy.deepcopy(self.CAST), "scenes": [scene]}
+        shotlist.expand(episode, CATALOG, lambda look: True)
+        shot = episode["scenes"][0]
+        effect = shot["timeline"][0]
+        self.assertGreaterEqual(effect["duration"], shot["duration"])
+
+
 if __name__ == "__main__":
     unittest.main()
