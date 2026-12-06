@@ -3569,16 +3569,33 @@ def hero_pass(episode):
     catalog = manifest()
     before = copy.deepcopy(episode["scenes"])
     hero.stage_episode(episode, lambda look: has_front_view(look, catalog), catalog)
+    revert_new_problems(episode, before, "Hero staging")
+    # Scale rhythm: peaks as face close-ups, no three cuts at one scale in a row. Checked on its own so a refused
+    # camera change does not take the hero staging with it.
+    staged_scenes = copy.deepcopy(episode["scenes"])
+    if hero.scale_rhythm(episode):
+        refused = revert_new_problems(episode, staged_scenes, "Scale rhythm", quiet=True)
+        if refused:
+            # A face close-up that clips an action goes back to an upper-body close before giving up on the change.
+            episode["scenes"] = copy.deepcopy(staged_scenes)
+            hero.scale_rhythm(episode, softened=refused)
+            revert_new_problems(episode, staged_scenes, "Scale rhythm")
+
+
+def revert_new_problems(episode, before, label, quiet=False):
+    """Scenes the checker finds new problems in go back to `before`. Returns their ids."""
     if episode["scenes"] == before:
-        return
+        return set()
     try:
         known = {problem for _, problem in check({**episode, "scenes": before}, cast=episode["cast"])}
         failing = {sid for sid, problem in check(episode, cast=episode["cast"]) if sid and problem not in known}
     except (OSError, ValueError, RuntimeError):
-        return
+        return set()
     if failing:
-        quality.warn(f"Hero staging reverted in {', '.join(sorted(failing))}")
+        if not quiet:
+            quality.warn(f"{label} reverted in {', '.join(sorted(failing))}")
         episode["scenes"] = [old if new["id"] in failing else new for old, new in zip(before, episode["scenes"])]
+    return failing
 
 
 def hold_establishing(scene, cast, catalog):

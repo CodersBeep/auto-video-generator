@@ -351,7 +351,7 @@ export const Scene = z.object({
   /** A timed picture overlay. The scene and narration continue underneath. */
   insert: Insert.optional(),
   intros: z.array(Insert.options[3]).optional(),
-  actors: z.array(Actor).max(10).default([]),
+  actors: z.array(Actor).max(24).default([]),
   /** Appearance changes for this scene only, by actor id: Thor in a bridal veil, a figure turned to stone. */
   looks: z.record(id, LookOverride).default({}),
   props: z.array(Prop).max(30).default([]),
