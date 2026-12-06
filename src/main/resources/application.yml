@@ -94,6 +94,13 @@ springdoc:
 # Sensitive values must be supplied via environment variables in real envs.
 # -----------------------------------------------------------------------------
 app:
+  gemini-image:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_IMAGE_MODEL:gemini-nano-banana-2.1}
+    enabled: ${GEMINI_IMAGE_ENABLED:}
+    endpoint: https://generativelanguage.googleapis.com/v1beta/interactions
+    style-refs-dir: ./assets/style-refs
+
   storage:
     base-dir: ${STORAGE_BASE_DIR:./storage}
     jobs-dir: ${STORAGE_BASE_DIR:./storage}/jobs

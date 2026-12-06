@@ -40,7 +40,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         MusicProperties.class,
         YoutubeProperties.class,
         ScriptGenerationProperties.class,
-        SchedulerProperties.class
+        SchedulerProperties.class,
+        com.youtube.automation.config.properties.GeminiImageProperties.class
 })
 public class YoutubeAutomationApplication {
 

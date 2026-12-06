@@ -92,3 +92,11 @@ and `rain` recordings as beds.
 | wonder/rise-of-the-early-dawn.ogg (whole, 102 s) | OGA, "Rise of the early dawn", antonioraymond71 | CC0 | https://opengameart.org/content/rise-of-the-early-dawn |
 
 Greek-style music is still missing. Greek episodes use the general score.
+
+## Generated images (backdrops and set pieces)
+
+When `GEMINI_API_KEY` is set, chapter backdrops and full-frame set pieces are drawn by Google's Gemini
+image model (id from `GEMINI_IMAGE_MODEL`). They are cached under `<storage>/assets/generated/`, and
+`manifest.jsonl` there records file, model, prompt, kind and date for every new image. Generated
+images are subject to Google's terms for the Gemini API and its generated-content policy; check them
+before publishing. Optional style references go in `assets/style-refs/` (own or CC0 images only).
