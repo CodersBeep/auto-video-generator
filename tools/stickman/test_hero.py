@@ -42,7 +42,7 @@ class FrontViewTests(unittest.TestCase):
 
     def test_qualifying_figures_face_the_camera_by_default(self):
         found = self.stage(make("Indra waits in heaven.", [("indra", {}), ("shiva", {}), ("vishnu", {})]))
-        self.assertEqual({"indra": "front", "shiva": "front", "vishnu": "profile"}, found)
+        self.assertEqual({"indra": "front", "shiva": "front", "vishnu": "front"}, found)  # four arms front-on since the deity rigs
 
     def test_travel_fighting_riding_and_talk_stay_in_profile(self):
         walk = make("Indra walks to Shiva.", [("indra", {}), ("shiva", {})],
