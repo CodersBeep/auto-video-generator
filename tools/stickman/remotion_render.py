@@ -683,11 +683,19 @@ def render_episode(source, work, output, args):
     in_line = {index for first, last in lines for index in range(first, last + 1)}
     continuing = {index for first, last in lines for index in range(first, last)}  # all but a line's last shot
     narrated = [None] * len(scenes)
+    gemini = {}  # scene index (or "cta") -> (voice, words): every line of the episode, in a few requests
+    if pace["NARRATION_ENGINE"] == "gemini":
+        import gemini_tts
+
+        wanted = [(index, scene.get("narration", "")) for index, scene in enumerate(scenes)] \
+            + ([("cta", cta)] if cta else [])
+        gemini = gemini_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish)
     with ThreadPoolExecutor(max_workers=3) as pool:
         jobs = {index: pool.submit(narrate, scene.get("narration", ""), work / f"voice-{index}.mp3", scene)
-                for index, scene in enumerate(scenes) if index not in in_line}
-        line_jobs = {group: pool.submit(narrate_line, *group) for group in lines}
-        cta_job = pool.submit(narrate, cta, work / "voice-cta.mp3") if cta else None
+                for index, scene in enumerate(scenes) if index not in in_line and index not in gemini}
+        line_jobs = {group: pool.submit(narrate_line, *group) for group in lines
+                     if not all(index in gemini for index in range(group[0], group[1] + 1))}
+        cta_job = pool.submit(narrate, cta, work / "voice-cta.mp3") if cta and "cta" not in gemini else None
         for index, job in jobs.items():
             narrated[index] = job.result()
         for (first, last), job in line_jobs.items():
@@ -700,7 +708,10 @@ def render_episode(source, work, output, args):
                         for index in range(first, last + 1)}
             for index, item in done.items():
                 narrated[index] = item
-        cta_audio = cta_job.result() if cta_job else None
+        cta_audio = cta_job.result() if cta_job else gemini.get("cta")
+        for index, item in gemini.items():
+            if index != "cta":
+                narrated[index] = item
     voices = [item[0] if item else None for item in narrated]
 
     fps = episode.get("fps", 24)
