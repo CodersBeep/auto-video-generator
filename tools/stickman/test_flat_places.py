@@ -48,3 +48,11 @@ class OceanPassageTests(unittest.TestCase):
         episode = {"scenes": [scene("s1", "sea", "Hanuman leapt across the sea.")]}
         director.flat_places(episode)
         self.assertEqual("sea", episode["scenes"][0]["setting"]["id"])
+
+
+class GreekPlacesTests(unittest.TestCase):
+    def test_greek_stories_stand_on_olympus_and_the_aegean(self):
+        episode = {"tradition": "Greek", "scenes": [scene("s1", "olympus", "Zeus ruled Olympus."),
+                                                     scene("s2", "sea", "Odysseus sailed the sea.")]}
+        director.flat_places(episode)
+        self.assertEqual(["olympus-flat", "aegean-sea-flat"], [s["setting"]["id"] for s in episode["scenes"]])

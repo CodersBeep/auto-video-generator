@@ -3686,7 +3686,10 @@ def shot_pass(episode):
 
 
 # Library places and the flat, reference-style world that stands in for them in stories (animator flat-places.tsx).
-FLAT_PLACE = {"svarga": "svarga-flat", "sky": "sky-clouds", "forest": "forest-dark"}
+FLAT_PLACE = {"svarga": "svarga-flat", "sky": "sky-clouds", "forest": "forest-dark",
+              "olympus": "olympus-flat", "underworld": "underworld-flat"}
+# Sea places by tradition, for stories that are not the churning.
+TRADITION_SEA = {"greek": "aegean-sea-flat"}
 MILK_OCEAN = re.compile(r"\b(?:ocean of milk|milk(?:y)? ocean|kshira\w*|churn\w*)\b", re.I)
 
 
@@ -3699,6 +3702,8 @@ def flat_places(episode):
     churning = "milk-ocean" in places and MILK_OCEAN.search(" ".join(s.get("narration", "") for s in episode["scenes"]))
     if churning:
         swap.update({sea: "milk-ocean" for sea in OCEAN_PLACES})
+    elif (sea := TRADITION_SEA.get(str(episode.get("tradition", "")).lower())) and sea in places:
+        swap.update({old: sea for old in ("sea", "sea-cliff", "rocky-coast")})
     for scene in episode["scenes"]:
         setting = scene.get("setting") or {}
         if setting.get("id") in swap and not setting.get("image"):
