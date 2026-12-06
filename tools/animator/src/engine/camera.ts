@@ -92,7 +92,7 @@ function headBounds(actor: ActorState): Bounds {
   return bodyBounds(actor, -2.1 * rx, -2.8 * ry, 2.1 * rx, 2.5 * ry, j.head, j.headTilt);
 }
 
-type Portrait = "face" | "close";
+type Portrait = "face" | "close" | "medium";
 
 function personBounds(actor: ActorState, portrait?: Portrait): Bounds {
   if (actor.mode === "fly" && actor.flight === "fast") return flyerBounds(actor, portrait === "face");
@@ -116,6 +116,11 @@ function personBounds(actor: ActorState, portrait?: Portrait): Bounds {
     const upperBody = front ? bodyBounds(actor, 0, 0, 0, actor.body.torso * 0.48, j.shoulder) : shoulders;
     return {...bounds, bottom: merge([head, shoulders, upperBody, ...extended]).bottom};
   }
+  if (portrait === "medium") {
+    // Head to knees. The crown allowance may rise above the painted stage, which no camera can show: clamp it there.
+    const bounds = merge([...upper, joint(j.hip, hips * (front ? 1.65 : 1)), ...[j.kneeF, j.kneeB].map(point => joint(point, limb))]);
+    return {...bounds, top: Math.max(bounds.top, 0)};
+  }
   return merge([...upper, joint(j.hip, hips * (front ? 1.65 : 1)), ...[j.kneeF, j.kneeB].map(point => joint(point, limb)),
     ...[j.ankleF, j.ankleB].map(point => bodyBounds(actor, 7 - limb, 2 - limb / 2, 7 + limb, 2 + limb / 2, point))]);
 }
@@ -133,6 +138,10 @@ function propBounds(prop: PlacedProp, part?: string): Bounds {
     return around({x: prop.x + point.x, y: prop.base + point.y}, 0);
   })));
 }
+
+/** A followed medium shot frames head to knees (the hero framing); other follows and wides keep the whole body. */
+const followPortrait = (key?: {shot: string; follow?: boolean; frame?: string[]}): Portrait | undefined =>
+  key?.follow && key.shot === "medium" ? "medium" : undefined;
 
 function groupBounds(state: SceneState, refs: string[], portrait?: Portrait, fullBody = false): Bounds | undefined {
   const bounds: Bounds[] = [];
@@ -225,8 +234,8 @@ function protectForeground(state: SceneState, camera: Camera, safe: number, subj
   return fitGroup(merge(subject ? [subject, ...bodies] : bodies), wide, safe, true);
 }
 
-function keepTogether(state: SceneState, refs: string[], zoom: number, safe: number): Camera | undefined {
-  const bounds = groupBounds(state, refs);
+function keepTogether(state: SceneState, refs: string[], zoom: number, safe: number, portrait?: Portrait): Camera | undefined {
+  const bounds = groupBounds(state, refs, portrait);
   if (!bounds) return undefined;
   const {left, right, top, bottom} = bounds;
   return fitGroup(bounds, {cx: (left + right) / 2, cy: (top + bottom) / 2 + STAGE.height / zoom * safe / 2, zoom}, safe);
@@ -287,7 +296,7 @@ function subjectCamera(state: SceneState, on: string | undefined, shot: string, 
 }
 
 function frameOn(state: SceneState, on: string | undefined, shot: string, angle?: string, safe = 0,
-                 group?: string[], at?: {x: number; y: number}, fill?: number): Camera {
+                 group?: string[], at?: {x: number; y: number}, fill?: number, portrait?: Portrait): Camera {
   if (shot === "extreme-wide") return {cx: STAGE.width / 2, cy: 345, zoom: 0.65};
   if (isSubjectShot(shot)) return subjectCamera(state, on, shot, fill, safe);
   let zoom = STAGE.width / VIEW_WIDTH[shot];
@@ -303,7 +312,7 @@ function frameOn(state: SceneState, on: string | undefined, shot: string, angle?
       cy: (bounds.top + bounds.bottom) / 2 + STAGE.height / zoom * safe / 2, zoom};
     return {...fitGroup(bounds, focus, safe), blur: 6};
   }
-  const grouped = group?.length ? keepTogether(state, group, zoom, safe) : undefined;
+  const grouped = group?.length ? keepTogether(state, group, zoom, safe, portrait) : undefined;
   if (grouped) return grouped;
   let cx = STAGE.width / 2;
   let cy = STAGE.height / 2;
@@ -617,14 +626,45 @@ function interpolateCamera(from: Camera, to: Camera, progress: number): Camera {
 
 /** Camera at time t, with the active key's slow push (`push`) applied over its span. */
 export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context?: ShotContext): Camera {
-  const cam = baseCameraAt(scene, state, t, context);
+  const cam = withPush(scene, state, t, baseCameraAt(scene, state, t, context));
+  const keys = [...scene.camera].sort((a, b) => a.t - b.t);
+  const key = keys[activeKey(keys, t)];
+  // Safety net: a character shot that shows no head and no prop is a blank frame. Show the establishing frame instead.
+  if (key && !key.at && ["close", "medium", "wide", "insert"].includes(key.shot) && emptyFrame(state, cam)) {
+    if (!warnedBlank.has(scene.id)) {
+      warnedBlank.add(scene.id);
+      console.warn(`quality warning: scene ${scene.id} framed no actor head or prop at ${t.toFixed(2)}s; using the establishing frame`);
+    }
+    return frameOn(state, undefined, "establishing", undefined, scene.captions.length ? CAPTION_ZONE : 0);
+  }
+  return cam;
+}
+
+const warnedBlank = new Set<string>();
+
+/** True when actors or props are on stage but none of their heads or bodies falls inside the frame. */
+export function emptyFrame(state: SceneState, cam: Camera): boolean {
+  const halfW = STAGE.width / cam.zoom / 2;
+  const halfH = STAGE.height / cam.zoom / 2;
+  const inside = (b: Bounds) => b.right > cam.cx - halfW && b.left < cam.cx + halfW && b.bottom > cam.cy - halfH && b.top < cam.cy + halfH;
+  const actors = state.actors.filter(actor => actor.opacity > 0);
+  const props = [...state.props.values()].filter(prop => prop.opacity > 0);
+  if (!actors.length && !props.length) return false;
+  return !actors.some(actor => inside(headBounds(actor))) && !props.some(prop => inside(propBounds(prop)));
+}
+
+function withPush(scene: SceneSpec, state: SceneState, t: number, cam: Camera): Camera {
   const keys = [...scene.camera].sort((a, b) => a.t - b.t);
   const i = activeKey(keys, t);
   const push = keys[i].push;
   if (!push) return cam;
   const end = keys[i + 1]?.t ?? scene.duration;
   const progress = ease("inOut", clamp((t - keys[i].t) / Math.max(0.01, end - keys[i].t), 0, 1));
-  return {...cam, zoom: cam.zoom * (1 + push * progress)};
+  const pushed = {...cam, zoom: cam.zoom * (1 + push * progress)};
+  if (!keys[i].follow) return pushed;
+  // A followed subject must stay inside the frame as the push closes in on it.
+  const bounds = groupBounds(state, references(keys[i]), followPortrait(keys[i]), !followPortrait(keys[i]));
+  return bounds ? fitGroup(bounds, pushed, scene.captions.length ? CAPTION_ZONE : 0, !followPortrait(keys[i])) : pushed;
 }
 
 /** Camera at time t, retaining the current shot's subjects until the next key takes over. */
@@ -665,7 +705,7 @@ function baseCameraAt(scene: SceneSpec, state: SceneState, t: number, context?: 
   const safe = scene.captions.length ? CAPTION_ZONE : 0;
   const key = keys[i];
   const plan = key.follow ? undefined : planShot(scene, state, keys, i, safe);
-  const current = plan?.camera ?? frameOn(state, key.on, key.shot, key.angle, safe, key.frame, key.at);
+  const current = plan?.camera ?? frameOn(state, key.on, key.shot, key.angle, safe, key.frame, key.at, undefined, followPortrait(key));
   let cam = context?.previousCamera
     ? interpolateCamera(context.previousCamera, current, ease("inOut", clamp(t / scene.duration, 0, 1))) : current;
   if (key.portrait === "push" && plan) {
@@ -680,7 +720,7 @@ function baseCameraAt(scene: SceneSpec, state: SceneState, t: number, context?: 
     const start = next.t - span;
     if (t > start) {
       const target = planShot(scene, state, keys, i + 1, safe)?.camera
-        ?? frameOn(state, next.on, next.shot, next.angle, safe, next.frame, next.at, next.fill);
+        ?? frameOn(state, next.on, next.shot, next.angle, safe, next.frame, next.at, next.fill, followPortrait(next));
       const p = ease(next.ease, (t - start) / span);
       cam = interpolateCamera(current, target, p);
       shake = lerp(shake, next.shake, p);
@@ -697,7 +737,7 @@ function baseCameraAt(scene: SceneSpec, state: SceneState, t: number, context?: 
     cy: cam.cy + kick * Math.sin(t * 29 + 1) + (fixed ? 0 : 3 * Math.sin(t * 0.53 + 1.3)),
     zoom: cam.zoom * (fixed ? 1 : 1 + 0.035 * Math.min(1, t / Math.max(scene.duration, 1))),
   };
-  const live = refs.length ? groupBounds(state, refs, plan?.portrait, key.follow || plan?.fullBody) : undefined;
+  const live = refs.length ? groupBounds(state, refs, plan?.portrait ?? followPortrait(key), (key.follow && !followPortrait(key)) || plan?.fullBody) : undefined;
   // Check the actual pose too, covering off-grid frames and velocity-dependent tilt.
   const bounds = plan && live ? merge([plan.bounds, live]) : plan?.bounds ?? live;
   // If a cue points to someone who has not entered or has already disappeared,
@@ -714,10 +754,12 @@ function baseCameraAt(scene: SceneSpec, state: SceneState, t: number, context?: 
 
 /** Checks declared action subjects at a sampled point before rendering. */
 export function clipsFrame(scene: SceneSpec, state: SceneState, group: string[], t: number, context?: ShotContext): boolean {
+  const mastered = !!context?.master && !scene.camera[0]?.follow;
   const keys = [...scene.camera].sort((a, b) => a.t - b.t);
   const i = activeKey(keys, t);
-  const plan = context?.master ? undefined : planShot(scene, state, keys, i, scene.captions.length ? CAPTION_ZONE : 0);
-  const bounds = groupBounds(state, group, plan?.portrait, context?.master ? true : plan?.fullBody);
+  const plan = mastered || keys[i].follow ? undefined : planShot(scene, state, keys, i, scene.captions.length ? CAPTION_ZONE : 0);
+  const followed = followPortrait(keys[i]);
+  const bounds = groupBounds(state, group, plan?.portrait ?? followed, mastered ? true : plan?.fullBody);
   if (!bounds) return false;
   const {cx, cy, zoom} = cameraAt(scene, state, t, context);
   const halfW = STAGE.width / zoom / 2;

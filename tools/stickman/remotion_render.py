@@ -274,6 +274,18 @@ def animator(*args, capture=False):
                           capture_output=capture, text=True)
 
 
+def drop_stray_stands(scene):
+    """The table a line staged to show one thing on (id "stand") goes when nothing in the scene uses it any more,
+    as when the garland was lifted off it in an earlier line and the table was carried on alone."""
+    if not scene.get("props") or scene.get("card") or scene.get("graphic") or scene.get("replay"):
+        return
+    from director import STAGING_FURNITURE, references
+
+    used = references({**scene, "props": [p for p in scene["props"] if p.get("id") != "stand"]})
+    scene["props"] = [p for p in scene["props"]
+                      if not (p.get("id") == "stand" and p.get("kind") in STAGING_FURNITURE and "stand" not in used)]
+
+
 def prepare(episode):
     """Turn the planner-friendly forms into what the animator draws, in place.
 
@@ -294,6 +306,7 @@ def prepare(episode):
             if not keep_cards:
                 scene.pop("intros", None)
         where = f"scene {scene.get('id', '?')}"
+        drop_stray_stands(scene)
         graphic = scene.get("graphic")
         if isinstance(graphic, dict) and "data" in graphic:
             try:
@@ -479,6 +492,16 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
     return mixed
 
 
+def establishing_only(scene):
+    """The scene's own setting, people and props under one establishing shot with no staged action or hero framing."""
+    for key in ("insert", "intros", "sequence"):
+        scene.pop(key, None)
+    scene["timeline"] = []
+    scene["camera"] = [{"t": 0, "shot": "establishing"}]
+    if scene.get("transition_in") == "continue":
+        scene["transition_in"] = "dissolve"
+
+
 def render_episode(source, work, output, args):
     from preview import caption_timeline  # imported here: preview imports this module lazily
 
@@ -539,6 +562,15 @@ def render_episode(source, work, output, args):
                 stage_orbit(scene, episode["cast"])
             break_invalid_holds()
             found = validate()
+            if found:
+                # First keep the scene's own place and people under a plain establishing frame; only a scene that is
+                # still rejected loses them (a flat cream frame is the worst outcome, a wide shot of the set is fine).
+                quality.warn("Showing the establishing frame for scenes the animator still rejects")
+                for scene in scenes:
+                    if scene["id"] in failures(found) and not scene.get("card"):
+                        establishing_only(scene)
+                break_invalid_holds()
+                found = validate()
             if found:
                 quality.warn("Using a minimal composition for scenes the animator still rejects")
                 failing = failures(found)
