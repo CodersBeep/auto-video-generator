@@ -1026,6 +1026,42 @@ def hook_subject(line, cast):
     return None
 
 
+# The gods' own world, by tradition. A passage whose cast includes the ruler of the gods is set there, not on a generic
+# road: the plan took "on a road" in the line as overland travel, but the story has Indra, Zeus or Odin at home.
+GODS_HOME = {"Indian": "svarga", "Greek": "olympus", "Norse": "asgard"}
+GOD_KING = re.compile(r"\b(?:king|queen|ruler|lord|chief|father|master)\s+of\s+(?:the\s+)?(?:gods|devas|heavens?|olympians|"
+                      r"aesir|immortals|sky)\b|\ballfather\b|\bsky[- ]?father\b", re.I)
+WAYSIDE = {"hill-road", "desert-road", "snowfield-road", "plain", "mountains", "forest", "norse-pine-forest", "greek-grove",
+           "village", "desert", "snowy-mountain-path", "sandstone-pass"}
+EARTHLY = re.compile(r"\b(?:disguis\w+|wanderer|travell?er|mortals?|on earth|earthly|human|beggar|stranger)\b", re.I)
+
+
+def gods_home(plan, rows, cast, tradition, places):
+    """Put a passage with the ruler of the gods at the gods' own place (heaven, Olympus, Asgard) when the plan set it
+    on a generic wayside and nothing in the passage is a journey or a visit to the mortal world."""
+    home = GODS_HOME.get(tradition)
+    if home not in places:
+        return
+    lines = {}
+    for sid, line, _, _, graphic in rows:
+        group = (plan.get(sid, {}).get("sequence") or {}).get("id")
+        if group and not graphic:
+            lines.setdefault(group, []).append((sid, line))
+    for group, members in lines.items():
+        text = " ".join(line for _, line in members)
+        entries = [plan[sid] for sid, _ in members]
+        if (any(e.get("setting") not in WAYSIDE for e in entries) or travel_cue(text) or moves_place(text)
+                or EARTHLY.search(text) or any(e.get("recipe") or e.get("site") for e in entries)):
+            continue
+        named = set(verbs.mentions(text, cast)) | set((entries[0].get("sequence") or {}).get("cast") or ())
+        if any(GOD_KING.search(f"{cast[c].get('role', '')} {cast[c].get('name', '')}") for c in named if c in cast) \
+                or GOD_KING.search(text):
+            for entry in entries:
+                entry["setting"] = home
+                for key in ("room", "site", "recipe", "empty"):
+                    entry.pop(key, None)
+
+
 def resolve_world(plan, rows, cast, tradition, places, rooms, *, chapter_starts=()):
     """Repair both fresh and saved plans before continuity can carry a backdrop across a cut."""
     previous = {}
@@ -1064,6 +1100,7 @@ def resolve_world(plan, rows, cast, tradition, places, rooms, *, chapter_starts=
             locations[root] = entry
         previous = entry
         previous_group, previous_location = group, location
+    gods_home(plan, rows, cast, tradition, places)
     anchor_hook(plan, rows, cast)
 
     used, anchors = set(), {}
@@ -1297,7 +1334,8 @@ def plan_world_batch(settings, topic, rows, cast, era, catalog, *, story_format=
         "promise of arrival does not move the scene there. Match the culture: Indian stories in Indian places, "
         "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
         "audiences happen indoors (a hall or palace), journeys and battles outdoors. For overland travel, use a "
-        "road or trail that matches the terrain named in the line. A hall, household, palace, chamber, doorway, "
+        "road or trail that matches the terrain named in the line; a road is for a journey, so a line that only meets or talks "
+        "with the king of the gods \"on a road\" is still the gods' own world (heaven, Olympus, Asgard). A hall, household, palace, chamber, doorway, "
         "threshold, lamplight or stone floor calls for an interior of the tradition. Use a courtyard for courtyard action. "
         "On Kailash, use an Indian hall or hermitage for household scenes. Use sea, shore or river settings only "
         "when the line mentions water travel, sea, shore, river, or a boat. "
@@ -1608,6 +1646,10 @@ STORY_SHOTS = (
     "  place: the setting alone, to establish it (no subject).\n"
     "  symbol: an abstract line shown as an effect (\"effect\": light-cone, radiant-burst, dark-entity or "
     "arch-inset): poison spreading, something rising in light, a blessing.\n"
+    "  A sentence whose subject is a plural group doing something (gods and demons churning or pulling, an army "
+    "marching, the gods cursed) is NEVER an object or symbol: the code stages the rows of those figures doing it, so "
+    "leave the shot as a character shot of the leader or omit the group. Never repeat the same subject, symbol or "
+    "picture in two shots in a row, across lines too: show the other person, the thing acted on, or a symbol.\n"
     "  frame: wide, medium or close. Vary it: never two shots in a row with the same subject and frame, and use a "
     "detail or object shot for the decisive noun. The camera pushes in slowly on every shot, so add no camera keys. "
     "Set \"blend\": true on a shot that shows the same figure changed (a before and after).\n"
@@ -3601,6 +3643,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         if not weak and not repaired:
             return set()
         # Restaged scenes pass the checker (missing icons, impossible staging) before they are judged again.
+        asked = copy.deepcopy({sid: episode["scenes"][index[sid]] for sid in weak if sid in index})
         restage_scenes(weak)
         try:
             repair(episode, restage_scenes, catalog, cast=cast, rows=rows_by_id)
@@ -3608,12 +3651,19 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             # Still undrawable: the vision loop keeps each scene's best judged version, and the final repair
             # after it removes whatever is left.
             print(f"Restaged scenes still have problems: {error}", flush=True)
-        return set(weak) | repaired
+        # Only a scene the repair actually changed is judged again (a reply that restates the same staging is no repair).
+        changed = {sid for sid, old in asked.items() if episode["scenes"][index[sid]] != old}
+        return changed | repaired
 
     pictures = {sid: entry["picture"] for sid, entry in world.items() if entry.get("picture")}
     best = copy.deepcopy(episode)
     try:
-        episode, log = vision.improve(episode, restage_for_vision, expect=pictures)
+        # The reviewer judges what ships: sentence shots, flat places and hero staging are applied to a copy first,
+        # so a critique of a shot reaches the staged line it was cut from and a restage that the finishing
+        # passes would throw away is seen as no repair.
+        episode, log = vision.improve(
+            episode, restage_for_vision, expect=pictures,
+            finish=(lambda shown: finish_myth_staging(shown, world, tradition)) if is_story else None)
     except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
         quality.warn(f"Vision review failed ({error}); keeping checked staging")
         episode, log = best, []

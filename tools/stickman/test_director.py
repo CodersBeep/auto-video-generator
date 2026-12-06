@@ -472,7 +472,7 @@ class DirectTests(unittest.TestCase):
         answers = iter([cast, world])  # a restage call would run out of answers and fail
         calls = []
 
-        def improve(episode, restage, expect=None):
+        def improve(episode, restage, expect=None, finish=None):
             calls.append(restage({"s1": ["Thor and Thrym stand apart"]}))
             return episode, [{"round": 0}]
 

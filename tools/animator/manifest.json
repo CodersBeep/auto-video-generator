@@ -2157,6 +2157,18 @@
       ],
       "floats": false
     },
+    "tug-rope": {
+      "description": "a long taut rope across the whole stage, wound round a mountain post in the middle; two teams of figures stand either side holding it at hand height (the churning of the ocean with the serpent as rope, any tug of war or haul)",
+      "parts": [],
+      "height": 260,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
     "ring": {
       "description": "a gold ring with a stone (a token, a magic ring, a signet)",
       "parts": [],
