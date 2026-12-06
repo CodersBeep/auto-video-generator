@@ -1,4 +1,5 @@
 import {Hoofed, isHoofed} from "./Hoofed";
+import {Tortoise} from "./Tortoise";
 import React from "react";
 import {CostumeHem, PatternContext, patternFill} from "../style/patterns";
 import {EMOTIONS, type LookSpec} from "../spec/schema";
@@ -193,6 +194,7 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
       <shape.Draw p={p} t={t} open={() => 0} era="ancient" />
     </g>;
   }
+  if (look.rig === "tortoise") return <Tortoise look={look} state={state} p={p} t={t} />;
   if (look.rig === "raven") return <Raven state={state} p={p} t={t} />;
   if (look.rig === "cyclops" || look.rig === "stone-golem" || look.rig === "giant-spider" || look.rig === "griffin") {
     return <Monster rig={look.rig} state={state} p={p} t={t} />;

@@ -279,6 +279,8 @@ def apply(name, look, rig_options=None, tradition=None):
     """The cast entry with the figure's defining look and signature item; others are returned unchanged."""
     if name == "ram" and look.get("rig") == "ram":
         return look
+    if kurma := tortoise(name, look, (rig_options or {}).get("rigs")):
+        return kurma
     cid = cast_identity(name, look, tradition)
     found = figure(cid or name, tradition)
     canonical, item = found or ({}, None)
@@ -347,10 +349,33 @@ CREATURE_RIGS = [("wolf", r"fenrir|fenris|skoll|hati|garm|wolf"), ("dog", r"(^|-
                  ("griffin", r"griffin|gryphon"), ("giant-spider", r"spider|arachne-spider")]
 
 
+# Kurma, Vishnu's tortoise avatar, and any tortoise or turtle: the animator's giant tortoise rig, never a humanoid.
+TORTOISE_NAME = re.compile(r"(?:^|-)(?:kurma|kurmavatara|tortoises?|turtles?)(?:$|-)", re.I)
+TORTOISE_ROLE = re.compile(r"(?:tortoise|turtle)\s+(?:avatar|form|incarnation)|^(?:the |a |an )?(?:giant |divine |great |cosmic )?"
+                           r"(?:tortoise|turtle)\b", re.I)
+
+
+def tortoise(name, look, rigs=None):
+    """The cast entry for a tortoise (by name or role), or None. Kurma is divine: a crown and a golden glow."""
+    if rigs is not None and "tortoise" not in rigs:
+        return None
+    look = look or {}
+    if not (TORTOISE_NAME.search(name_key(name)) or TORTOISE_ROLE.search(look.get("role", "") or "")):
+        return None
+    out = {**look, "rig": "tortoise", "attachments": []}
+    for field in ("head", "hair", "beard", "outfit", "extra_arms", "heads", "insignia", "item", "preset"):
+        out.pop(field, None)
+    if re.search(r"kurma|vishnu|divine|avatar", f"{name} {look.get('role', '')}", re.I):
+        out.update(aura=True, headwear="crown", skin="blue-green")
+    return out
+
+
 def creature(name, look=None, rigs=()):
     """The cast entry for a creature: {"creature": prop kind} for a monster drawn as a prop, the creature's rig for one
     that acts, or None for a person. A named god or hero (gods.FIGURES) is never a creature."""
     key = name_key(name)
+    if kurma := tortoise(name, look, rigs):
+        return kurma
     for kind, aliases in ICONIC_CREATURES.items():
         if key in map(name_key, aliases):
             if kind in {"huginn", "muninn"} and "raven" in rigs:

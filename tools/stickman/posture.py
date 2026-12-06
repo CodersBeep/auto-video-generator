@@ -14,7 +14,7 @@ SUPPORTS = {
     "kneel": ("ground", "cushion"),
     "lie": ("ground", "bed"),
 }
-ANIMAL_RIGS = {"dog", "wolf", "raven", "wyvern", "griffin", "giant-spider",
+ANIMAL_RIGS = {"tortoise", "dog", "wolf", "raven", "wyvern", "griffin", "giant-spider",
                "goat", "ram", "sheep", "ox", "horse", "deer", "boar"}
 SEATS = {"throne", "bench", "stool", "cushion", "bed", "rock", "log"}
 TRAVEL = {"walk-to", "run-to", "move", "climb", "push", "fly", "ascend", "descend"}

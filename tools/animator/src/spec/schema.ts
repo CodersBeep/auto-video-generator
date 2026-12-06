@@ -19,7 +19,7 @@ export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug"
 export const HUMAN_RIGS = ["man", "woman", "child", "elder", "large", "slim"] as const;
 export const ACTOR_VIEWS = ["profile", "front"] as const;
 export const RIGS = [...HUMAN_RIGS, "raven", "wolf", "dog", "wyvern", "cyclops", "stone-golem",
-  "giant-spider", "griffin", ...HOOFED_RIGS] as const;
+  "giant-spider", "griffin", "tortoise", ...HOOFED_RIGS] as const;
 export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jacket", "coat", "uniform", "spacesuit",
   "casual"] as const;
 export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as const;
@@ -447,7 +447,9 @@ export const Episode = z.object({
     }
     for (const prop of scene.props) {
       if (prop.lap && !scene.actors.some(a => a.id === prop.lap)) issue(`${prop.id} rests on unknown lap ${prop.lap}`);
-      if (prop.on && !props.has(prop.on)) issue(`${prop.id} stands on unknown prop ${prop.on}`);
+      if (prop.on && !props.has(prop.on) && !scene.actors.some(a => a.id === prop.on)) {
+        issue(`${prop.id} stands on unknown prop or actor ${prop.on}`);
+      }
     }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : undefined,
       "target" in a ? a.target : undefined, "from" in a ? a.from : undefined, "to" in a ? a.to : undefined,

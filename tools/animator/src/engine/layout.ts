@@ -39,8 +39,10 @@ export function placeProps(scene: SceneSpec, ground: number): Map<string, Placed
     if (depth > scene.props.length) throw new Error(`props in scene ${scene.id} stand on each other in a loop`);
     let {x, y: base} = placePoint(prop.at, ground);
     if (floats(prop)) base -= ICON_LIFT;
-    if (prop.on) {
-      const under = visit(scene.props.find((p) => p.id === prop.on)!, depth + 1);
+    // A prop can also stand on an actor (the mountain on Kurma's shell); the timeline follows the actor.
+    const support = prop.on ? scene.props.find((p) => p.id === prop.on) : undefined;
+    if (support) {
+      const under = visit(support, depth + 1);
       base = topOf(under);
       if (typeof prop.at === "string" && prop.at === under.spec.at) x = under.x;
     }

@@ -30,6 +30,8 @@ export const BODIES: Record<string, Body> = {
     upperArm: 25, foreArm: 30, limb: 8, arm: 7, stoop: 0},
   griffin: {thigh: 26, shin: 26, torso: 40, neck: 17, headRx: 22, headRy: 27, chest: 32, hips: 26, belly: 0,
     upperArm: 29, foreArm: 23, limb: 10, arm: 9, stoop: 0},
+  tortoise: {thigh: 12, shin: 12, torso: 70, neck: 14, headRx: 22, headRy: 20, chest: 60, hips: 50, belly: 0,
+    upperArm: 20, foreArm: 18, limb: 12, arm: 10, stoop: 0},
   goat: hoofed, ram: hoofed, sheep: hoofed, ox: hoofed, horse: hoofed, deer: hoofed, boar: hoofed,
   wolf: {thigh: 27, shin: 24, torso: 34, neck: 14, headRx: 18, headRy: 23, chest: 28, hips: 20, belly: 0,
     upperArm: 23, foreArm: 22, limb: 8, arm: 6, stoop: 0},
