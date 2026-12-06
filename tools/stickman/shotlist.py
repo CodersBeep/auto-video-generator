@@ -1,0 +1,555 @@
+"""Sentence shots for story videos, the way the reference (Knowledge Stream) is cut.
+
+The reference puts one picture on screen per sentence: 4 to 7 seconds, a slow dissolve to the next, the whole passage
+held in one place. The picture shows what the sentence is about, which is often a thing and not a person: a garland,
+the moon, a pot glowing, a foot on flowers, Shiva's blue throat. A line of narration is therefore cut into one shot
+per sentence (or per clause when a sentence runs long), and each shot has a type:
+
+* character: one or two figures, one pose and at most one gesture
+* object: a prop or treasure alone, large and lit
+* detail: an extreme close-up on a face, throat, hand, foot or prop
+* place: the set alone, establishing
+* symbol: an atmosphere effect (light-cone, radiant-burst, dark-entity, arch-inset) for an abstract line
+
+How a line becomes shots. A staged line is one scene with one narration, and one voice clip is made per scene. This
+module splits that scene after the director has staged it: every piece of the narration becomes its own scene with its
+own voice clip, so each shot ends where its words end and the engine's own fitting (fit_duration) trims it to the
+voice. The shots of a line share the line's setting (the place is held; they dissolve into each other), and are
+separate sequences, so the engine's "same sequence means continue" rule does not apply to them. `sequence.group`
+keeps the line's sequence id for the score (sound.moods holds one mood across a group).
+
+The director model picks the type and subject of each piece (director.stage_prompt asks for `shots`). Everything it
+may forget is enforced here in code (`plan`): split pieces, valid subjects, one gesture, no repeated subject and
+framing in a row, a slow push on every shot.
+"""
+import copy
+import re
+
+TYPES = ("character", "object", "detail", "place", "symbol")
+FRAMES = ("wide", "medium", "close")
+SYMBOLS = ("light-cone", "radiant-burst", "dark-entity", "arch-inset")
+BACKDROP_SYMBOLS = {"dark-entity", "arch-inset"}  # full-frame, no actors, on the cosmic void
+VOID = "cosmic-void"
+GESTURES = ("nod", "bow", "pray", "think", "shrug", "wave", "recoil", "celebrate", "hold-up", "point-at", "talk-to")
+NEEDS_TARGET = {"point-at", "talk-to"}
+TRAVEL_GESTURES = ("walk-to", "run-to")
+POSES = ("stand", "kneel", "pray", "cower", "bow", "think", "determined", "arms-crossed", "point", "cheer",
+         "surprised", "hold", "listen")
+TRAVEL_WORDS = re.compile(r"\b(?:walks?|walked|runs?|ran|rush\w*|march\w*|travel\w*|journey\w*|goes|went|"
+                          r"flees?|fled|arriv\w+|heads?|headed|approach\w*)\b", re.I)
+MIN_WORDS, MAX_WORDS, MIN_PIECE = 5, 12, 4
+WORDS_PER_SECOND = 2.5
+SHOT_MIN, SHOT_MAX = 2.4, 8.0
+CLAUSE = re.compile(r",\s+(?:and then|and|but|which|while|until|yet|so|then)\s+|;\s+|\s+[—-]{1,2}\s+")
+DROPPED_LEAD = re.compile(r"^(?:and then|and|then|so)\s+", re.I)
+ABBREVIATIONS = ("mr", "mrs", "dr", "st", "vs", "no")
+
+# Words that tell the fallback which thing a sentence is about when the model did not say.
+PROP_WORDS = {"pot": "amrita-pot", "moon": "moon", "garland": "garland", "garlands": "garland", "lotus": "lotus", "conch": "conch", "chakra": "chakra",
+              "discus": "chakra", "necklace": "necklace", "mountain": "mountain", "cauldron": "cauldron",
+              "crown": "crown", "gem": "gem", "jewel": "gem", "tree": "tree", "elephant": "airavata",
+              "horse": "white-horse", "trident": "trident", "bow": "bow", "sword": "sword", "mace": "mace",
+              "snake": "snake", "serpent": "snake", "rope": "snake", "chest": "chest", "lamp": "lamp",
+              "flame": "sacred-flame", "coins": "coins", "scroll": "scroll", "book": "book", "key": "key"}
+ICON_WORDS = {"cow": "cow", "bees": "bee", "bee": "bee",
+              "sun": "sun", "star": "star", "ocean": "wave"}
+SYMBOL_WORDS = [
+    ("dark-entity", re.compile(r"\b(?:poison\w*|halahala|venom\w*|darkness|dread|plague|doom)\b", re.I)),
+    ("radiant-burst", re.compile(r"\b(?:rose|rises?|rising|emerged?|shone|shines?|blaz\w+|glow\w*|radian\w+|"
+                                 r"appeared|appears)\b", re.I)),
+    ("light-cone", re.compile(r"\b(?:blessed?|blessing|boon|favou?r|grace)\b", re.I)),
+]
+DETAIL_WORDS = re.compile(r"\b(?:throat|neck|foot|feet|hand|hands|eyes?|face|fist|trampl\w+|stepped|crush\w*)\b", re.I)
+PLACE_WORDS = re.compile(r"\b(?:heaven\w*|world|worlds|realm|sky|ocean|sea|ground|palace|forest|city)\b", re.I)
+CHANGE_WORDS = re.compile(r"\b(?:becomes?|turns?|transforms?|changes?|grows?|until)\b", re.I)
+
+
+def words(text):
+    return len(text.split())
+
+
+def estimate(text):
+    return round(min(SHOT_MAX, max(SHOT_MIN, words(text) / WORDS_PER_SECOND + 0.6)), 2)
+
+
+def ident(value):
+    return value if isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9-]*", value) else None
+
+
+def sentences(text):
+    parts = re.split(r"(?<=[.!?])[\"'”’]?\s+(?=[\"'“‘]?[A-Z0-9])", text.strip())
+    out = []
+    for part in parts:
+        if out and re.search(rf"\b(?:{'|'.join(ABBREVIATIONS)})\.$", out[-1], re.I):
+            out[-1] += " " + part
+        elif part:
+            out.append(part)
+    return out
+
+
+def clauses(sentence):
+    """A sentence over MAX_WORDS cut at its clause breaks, each piece at least MIN_WORDS words."""
+    if words(sentence) <= MAX_WORDS:
+        return [sentence]
+    ends = sentence[-1] if sentence[-1] in ".!?" else ""
+    pieces, rest = [], sentence
+    while words(rest) > MAX_WORDS:
+        cut = next((m for m in CLAUSE.finditer(rest)
+                    if words(rest[:m.start()]) >= MIN_WORDS and words(rest[m.end():]) >= MIN_PIECE), None)
+        if cut is None:
+            break
+        pieces.append(rest[:cut.start()].rstrip(" ,;"))
+        lead = cut.group(0)
+        rest = rest[cut.end():] if DROPPED_LEAD.match(lead.lstrip(", ;")) or not lead.strip(", ;—-") else (
+            lead.strip(", ;—-") + " " + rest[cut.end():])
+    pieces.append(rest)
+    out = []
+    for piece in pieces:
+        piece = piece.strip()
+        piece = piece[:1].upper() + piece[1:]
+        out.append(piece if piece[-1:] in ".!?\"'”" else piece + (ends or "."))
+    # A tail too short to stand alone (", which tramples it") stays with the clause before it.
+    merged = []
+    for piece in out:
+        if merged and words(piece) < MIN_PIECE:
+            merged[-1] = merged[-1].rstrip(".!?") + ", " + piece[:1].lower() + piece[1:]
+        else:
+            merged.append(piece)
+    return merged
+
+
+def split_line(text):
+    """The pieces of a narration line, one per shot: sentences, with long ones cut at their clauses."""
+    pieces = []
+    for sentence in sentences(text or ""):
+        pieces.extend(clauses(sentence))
+    merged = []
+    for piece in pieces:  # a fragment ("And it did.") is not a shot of its own
+        if merged and words(piece) < MIN_PIECE:
+            merged[-1] += " " + piece
+        else:
+            merged.append(piece)
+    if len(merged) > 1 and words(merged[0]) < MIN_PIECE:
+        merged[1] = merged[0] + " " + merged[1]
+        merged.pop(0)
+    return merged or [text.strip()]
+
+
+# --- The model's plan ----------------------------------------------------------------------------------------
+
+def clean_shots(raw):
+    """The model's `shots` list reduced to known fields. Anything else is dropped."""
+    out = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            out.append({})
+            continue
+        shot = {}
+        if item.get("type") in TYPES:
+            shot["type"] = item["type"]
+        for key in ("subject", "with", "effect", "pose", "gesture", "target", "icon"):
+            if isinstance(item.get(key), str) and item[key].strip():
+                shot[key] = item[key].strip().lower() if key != "icon" else item[key].strip()
+        if item.get("frame") in FRAMES:
+            shot["frame"] = item["frame"]
+        if item.get("blend") is True:
+            shot["blend"] = True
+        out.append(shot)
+    return out
+
+
+def capability(catalog):
+    """What the animator can draw beyond the baseline, from its manifest. Missing names fall back to older shots."""
+    shots, transitions = set(catalog.get("shots", ())), set(catalog.get("transitions", ()))
+    return {"object": "object" in shots, "detail": "detail" in shots, "blend": "double-exposure" in transitions,
+            "push": "push" in catalog.get("camera_options", {})}
+
+
+# --- Resolving subjects ---------------------------------------------------------------------------------------
+
+ALIASES = {"pot": "amrita-pot", "amrita": "amrita-pot", "kumbha": "amrita-pot", "horse": "white-horse",
+           "elephant": "airavata", "moon": "moon"}
+PERSON_PARTS = {"face": "face", "head": "face", "throat": "throat", "neck": "throat", "hand": "hand", "hands": "hand",
+                "feet": "feet", "foot": "feet"}
+PUSH_BY = 0.06
+
+
+def entity(name, cast, catalog):
+    """What a subject name is: ("person", id), ("prop", kind), ("icon", icon) or None. A cast creature is its prop."""
+    base = (name or "").split(".")[0]
+    if not base:
+        return None
+    look = cast.get(base)
+    if look is not None:
+        if look.get("creature"):
+            return ("prop", look["creature"]) if look["creature"] in catalog["props"] else None
+        return ("person", base)
+    if base in catalog["props"]:
+        return ("prop", base)
+    if ALIASES.get(base) in catalog["props"]:
+        return ("prop", ALIASES[base])
+    import icons
+    found = base if icons.exists(base) else icons.resolve(base.replace("-", " "))
+    return ("icon", found) if found else None
+
+
+def mentioned_at(piece, cast):
+    import verbs
+    best = {}
+    for cid, look in cast.items():
+        if look.get("extra") or look.get("creature"):
+            continue
+        at = verbs._named(piece, cid)
+        if at >= 0:
+            best[cid] = at
+    return sorted(best, key=best.get)
+
+
+def object_at(piece):
+    """(position, kind, name) of the first thing the sentence names that is shown as an object."""
+    found = []
+    for table, kind in ((PROP_WORDS, "prop"), (ICON_WORDS, "icon")):
+        for word, name in table.items():
+            if m := re.search(rf"\b{word}\b", piece, re.I):
+                found.append((m.start(), kind, name))
+    return min(found) if found else None
+
+
+def derive(piece, cast, scene_ids):
+    """The fallback plan for a piece the model left out: what the sentence is about, by its words."""
+    people = mentioned_at(piece, cast)
+    thing = object_at(piece)
+    first_person = next((verbs_at(piece, cid) for cid in people[:1]), 10 ** 6)
+    if DETAIL_WORDS.search(piece) and people and not thing:
+        return {"type": "detail", "subject": people[-1] if len(people) > 1 else people[0]}
+    for effect, pattern in SYMBOL_WORDS:
+        if pattern.search(piece) and not (people and first_person < pattern.search(piece).start() and effect != "dark-entity"):
+            return {"type": "symbol", "effect": effect}
+    if thing and thing[0] < first_person:
+        return {"type": "object", "subject": thing[2]}
+    if people:
+        return {"type": "character", "subject": people[0], **({"with": people[1]} if len(people) > 1 else {})}
+    if thing:
+        return {"type": "object", "subject": thing[2]}
+    if scene_ids:
+        return {"type": "character", "subject": scene_ids[0]}
+    return {"type": "place"}
+
+
+def verbs_at(piece, cid):
+    import verbs
+    return verbs._named(piece, cid)
+
+
+def resolve(item, piece, cast, catalog, scene_ids):
+    """A complete, drawable shot plan for one piece: type, subject entities, frame. Never raises."""
+    item = dict(item or {})
+    if item.get("type") not in TYPES:
+        item = {**derive(piece, cast, scene_ids), **{k: v for k, v in item.items() if k != "type"}}
+    kind = item["type"]
+    subject = entity(item.get("subject"), cast, catalog) or (
+        entity(item.get("icon"), cast, catalog) if item.get("icon") else None)
+    partner = entity(item.get("with"), cast, catalog)
+    if kind == "character":
+        if subject is None or subject[0] != "person":
+            # A character shot of a thing is an object shot; a character shot with no one in it is the place.
+            if subject and subject[0] in ("prop", "icon"):
+                kind = "object"
+            else:
+                person = next(iter(mentioned_at(piece, cast) or scene_ids), None)
+                subject = ("person", person) if person else None
+                kind = "character" if subject else "place"
+    if kind in ("object", "detail") and subject is None:
+        thing = object_at(piece)
+        if thing:
+            subject = entity(thing[2], cast, catalog)
+        if subject is None and kind == "detail" and (people := mentioned_at(piece, cast) or scene_ids):
+            subject = ("person", people[0])
+        if subject is None:
+            kind = "place"
+    if kind == "symbol":
+        effect = item.get("effect") if item.get("effect") in SYMBOLS else next(
+            (name for name, pattern in SYMBOL_WORDS if pattern.search(piece)), "radiant-burst")
+        item["effect"] = effect
+    plan = {"type": kind, "subject": subject, "frame": item.get("frame") if item.get("frame") in FRAMES else None,
+            "pose": item.get("pose") if item.get("pose") in POSES else None,
+            "gesture": item.get("gesture"), "target": item.get("target"),
+            "partner": partner if partner and partner[0] in ("person", "prop") else None,
+            "effect": item.get("effect"), "part": (item.get("subject") or "").partition(".")[2] or None,
+            "blend": bool(item.get("blend")), "text": piece}
+    return plan
+
+
+# --- The rules that hold when the model forgets ---------------------------------------------------------------
+
+def signature(plan):
+    people = tuple(sorted(x[1] for x in (plan["subject"], plan["partner"]) if x))
+    return plan["type"], people, plan["frame"]
+
+
+def default_frame(plan, previous):
+    options = {"character": ("medium", "close", "wide"), "object": ("medium", "close", "wide"),
+               "detail": ("close", "medium", "wide"), "place": ("wide", "medium", "close"),
+               "symbol": ("wide", "medium", "close")}[plan["type"]]
+    return options[0] if previous is None or previous[0] != plan["type"] else options[1]
+
+
+def one_gesture(plan, piece):
+    """At most one gesture per character shot; walking and running only when the sentence is about travel."""
+    gesture = plan.get("gesture")
+    if plan["type"] != "character" or not gesture:
+        plan["gesture"] = None
+        return
+    if gesture in TRAVEL_GESTURES:
+        if not TRAVEL_WORDS.search(piece):
+            gesture = None
+    elif gesture not in GESTURES:
+        gesture = None
+    if gesture in NEEDS_TARGET and not (plan["partner"] or plan["target"]):
+        gesture = None
+    plan["gesture"] = gesture
+
+
+def plan(scene, cast, catalog, previous=None):
+    """The ordered shot plans for a scene's narration, rules applied. `previous` is the signature of the shot before."""
+    pieces = split_line(scene["narration"])
+    given = scene.get("shots") or []
+    scene_ids = [a["id"] for a in scene.get("actors", []) if a["id"] in cast and not a.get("hidden")
+                 and not cast[a["id"]].get("creature")]
+    plans = [resolve(given[i] if i < len(given) else {}, piece, cast, catalog, scene_ids)
+             for i, piece in enumerate(pieces)]
+    out = []
+    for item in plans:
+        one_gesture(item, item["text"])
+        if item["type"] == "symbol" and item["effect"] in BACKDROP_SYMBOLS:
+            item["subject"] = item["partner"] = None
+        if item["type"] == "place":
+            item["subject"] = item["partner"] = None
+        item["frame"] = item["frame"] or default_frame(item, previous)
+        if previous is not None and signature(item) == previous:
+            item["frame"] = next(f for f in FRAMES if (item["type"], signature(item)[1], f) != previous)
+        if (out and signature(item) == signature(out[-1]) and item["type"] != "symbol"
+                and item["frame"] == out[-1]["frame"]):
+            item["frame"] = next(f for f in FRAMES if f != out[-1]["frame"])
+        out.append(item)
+        previous = signature(item)
+    return out
+
+
+# --- Building the scenes --------------------------------------------------------------------------------------
+
+LETTERS = "abcdefghijklmnopqrstuvwxyz"
+PROP_HEIGHT = 300  # object shots draw the prop about this tall (pixels of the 720-high frame)
+PUSH = {"wide": "medium", "medium": "close", "close": "close", "extreme-wide": "establishing", "establishing": "wide"}
+
+
+def push(key, capable, amount=PUSH_BY):
+    if capable["push"]:
+        key["push"] = amount
+    return key
+
+
+def camera_for(item, on, frame_ids, length, capable, person, part=None, fill=None):
+    """Opening key with a slow push: the engine's own `push` when the manifest has it, else a second, tighter key
+    that the engine drifts to over the shot. Object and detail shots fall back to close and insert on an older engine."""
+    kind, frame = item["type"], item["frame"]
+    if kind == "place":
+        return [push({"t": 0, "shot": "extreme-wide"}, capable)] if capable["push"] else [
+            {"t": 0, "shot": "extreme-wide"}, {"t": round(length * 0.8, 2), "shot": "establishing"}]
+    if kind == "symbol":
+        return [{"t": 0, "shot": "wide" if item["effect"] in BACKDROP_SYMBOLS else "establishing"}]
+    if kind == "detail":
+        if capable["detail"]:
+            return [push({"t": 0, "shot": "detail", "on": f"{on}.{part}" if part else on,
+                          **({"fill": fill} if fill else {})}, capable)]
+        if person:
+            return [{"t": 0, "shot": "insert", "on": on}]  # an insert with no frame is the face portrait
+        return [{"t": 0, "shot": "close", "on": on, "frame": [on]}]
+    if kind == "object":
+        if capable["object"]:
+            return [push({"t": 0, "shot": "object", "on": on, **({"fill": fill} if fill else {})}, capable)]
+        first = {"t": 0, "shot": "medium" if frame != "close" else "close", "on": on}
+        return [first, {"t": round(length * 0.8, 2), "shot": "close", "on": on}] if frame != "close" else [first]
+    start = {"wide": "wide", "medium": "medium", "close": "close"}[frame]
+    keys = [{"t": 0, "shot": start, "on": on, "frame": frame_ids, "follow": True}]
+    if start == "close":
+        keys[0]["portrait"] = "push"
+    elif capable["push"]:
+        push(keys[0], capable)
+    elif start != PUSH[start] and length >= 3.0:
+        keys.append({"t": round(length * 0.75, 2), "shot": PUSH[start], "on": on, "frame": frame_ids, "follow": True})
+    return keys
+
+
+def object_prop(subject, scale_hint=1.0, catalog=None, capable=None):
+    kind, name = subject
+    if kind == "prop":
+        spec = (catalog or {}).get("props", {}).get(name, {})
+        if capable and capable["object"]:
+            at = {"x": 0.5, "y": 0.42} if spec.get("floats") and name == "moon" else {"x": 0.5}
+            return {"kind": name, "scale": 1.4 if name == "moon" else 1.0, "at": at}
+        scale = min(4.0, max(0.5, PROP_HEIGHT / spec.get("height", 100) * scale_hint))
+        return {"kind": name, "scale": round(scale, 2)}
+    return {"kind": "icon", "icon": name, "scale": round(min(4.0, 2.4 * scale_hint), 2)}
+
+
+def build_scene(parent, item, index, count, length, cast, catalog, capable, can_front, parent_group):
+    sid = f'{parent["id"]}{LETTERS[index]}'
+    scene = {"id": sid, "narration": item["text"], "duration": length,
+             "setting": copy.deepcopy(parent["setting"]), "actors": [], "props": [], "timeline": [], "looks": {},
+             "shot_kind": item["type"]}
+    if parent.get("accent"):
+        scene["accent"] = parent["accent"]
+    kind, subject, partner = item["type"], item["subject"], item["partner"]
+    on, person, part, fill = None, False, None, None
+    frame_ids = []
+    if kind == "character":
+        person = True
+        figures = [subject[1]] + ([partner[1]] if partner and partner[0] == "person" else [])
+        spots = [0.5] if len(figures) == 1 else [0.4, 0.6]
+        for cid, x in zip(figures, spots):
+            pose = item["pose"] if cid == figures[0] and item["pose"] else "stand"
+            actor = {"id": cid, "at": {"x": x}, "pose": pose, "scale": (1.15 if len(figures) == 1 else 0.8) * (0.75 if cast.get(cid, {}).get("rig") == "large" else 1),
+                     "facing": "right" if len(figures) == 1 or x < 0.5 else "left"}
+            if len(figures) == 2:
+                actor["facing"] = figures[1 - figures.index(cid)]
+            before = next((a for a in parent.get("actors", []) if a["id"] == cid), {})
+            if before.get("emotion"):
+                actor["emotion"] = before["emotion"]
+            if parent.get("looks", {}).get(cid):
+                scene["looks"][cid] = copy.deepcopy(parent["looks"][cid])
+            scene["actors"].append(actor)
+        if partner and partner[0] == "prop":  # a mount or a held thing
+            prop = {"id": partner[1], "kind": partner[1], "at": {"x": 0.5}, "scale": 1.0}
+            if catalog["props"][partner[1]].get("carriesRiders"):
+                prop.update(scale=1.15)
+                scene["actors"][0].update(on=prop["id"], pose="sit", at={"x": 0.5}, scale=0.55)
+            else:
+                scene["actors"][0]["holding"] = prop["id"]
+            scene["props"].append(prop)
+        frame_ids = [a["id"] for a in scene["actors"]] + [p["id"] for p in scene["props"] if p["id"] in
+                                                         {a.get("on") for a in scene["actors"]}]
+        on = figures[0]
+        if (cue := item["gesture"]):
+            who, other = figures[0], (figures[1] if len(figures) > 1 else item["target"])
+            action = {"t": round(min(0.9, length * 0.2), 2), "do": cue, "who": who}
+            if cue in NEEDS_TARGET:
+                action["target"] = other
+            if cue in TRAVEL_GESTURES:
+                action["target"] = other
+            if cue == "hold-up" and not scene["actors"][0].get("holding"):
+                action = None
+            if action:
+                scene["timeline"].append(action)
+    elif kind in ("object", "detail") and subject and subject[0] in ("prop", "icon"):
+        spec = catalog["props"].get(subject[1], {}) if subject[0] == "prop" else {}
+        part = item["part"] if item["part"] in spec.get("parts", ()) else None
+        prop = {"id": subject[1] if subject[0] == "prop" else "focus", "at": {"x": 0.5},
+                **object_prop(subject, 1.6 if kind == "detail" else 1.0, catalog, capable)}
+        if prop["kind"] != "icon" and kind == "object":
+            prop["aura"] = True  # a treasure stands in its own soft light
+        if prop["kind"] == "icon" and kind == "object":
+            scene["timeline"].append({"t": 0.2, "do": "effect", "kind": "glow", "from": "focus", "amount": 20,
+                                      "colour": "#ffd27a", "duration": round(max(1.0, length * 0.7), 2)})
+        scene["props"].append(prop)
+        if (kind == "detail" and part == "foot" and capable["detail"]
+                and re.search(r"garland|flowers?", parent["narration"], re.I) and "garland" in catalog["props"]):
+            # The foot comes down on what the line is about: the garland lies at the elephant's feet.
+            prop["at"] = "center-left"
+            prop["scale"] = 1.2
+            scene["props"].append({"id": "garland", "kind": "garland", "at": {"x": 0.408}, "scale": 1, "z": 1})
+        on, fill = prop["id"], (0.6 if kind == "detail" else None)
+    elif kind in ("object", "detail") and subject and subject[0] == "person":
+        person = True
+        scene["actors"].append({"id": subject[1], "at": {"x": 0.5}, "pose": "stand", "facing": "right",
+                                "scale": 1.4 if kind == "detail" else 1.15})
+        on = subject[1]
+        part = PERSON_PARTS.get(item["part"] or "", "face") if kind == "detail" else None
+    elif kind == "symbol":
+        effect = item["effect"]
+        if effect in BACKDROP_SYMBOLS and VOID in catalog["settings"]:
+            scene["setting"] = {"id": VOID}
+        scene["timeline"].append({"t": 0.1, "do": "effect", "kind": effect, "from": {"x": 0.5, "y": 0.6},
+                                  "amount": 40, "duration": round(max(1.5, length * 0.75), 2)})
+    water = catalog["settings"].get(scene["setting"].get("id"), {}).get("water") and not scene["setting"].get("room")
+    if water:  # people never stand on water: the shore line, as hold_establishing puts it
+        for actor in scene["actors"]:
+            actor["at"]["y"] = 0.58
+    present = [a["id"] for a in scene["actors"]]
+    scene["presence"] = {
+        "present": present, "enters": {}, "leaves": {}, "falls": [], "transforms": {}, "moves": [],
+        "dialogue": [present[:2]] if len(present) == 2 and any(c["do"] == "talk-to" for c in scene["timeline"]) else [],
+        "facing": [], "postures": {a["id"]: {"pose": a.get("pose", "stand"), "on": "none"} for a in scene["actors"]},
+        "posture_changes": {}}
+    cam = camera_for(item, on, frame_ids or ([on] if on else []), length, capable, person, part, fill)
+    scene["camera"] = cam
+    people = [a["id"] for a in scene["actors"]]
+    scene["sequence"] = {"id": sid, "purpose": item["text"][:160],
+                         "cast": people, "group": parent_group}
+    return scene
+
+
+def lengths(parent, pieces):
+    """Planned seconds per piece: the line's planned time shared by word count, within the shot range."""
+    total = max(1, sum(words(p) for p in pieces))
+    planned = max(parent.get("duration", 0), sum(estimate(p) for p in pieces))
+    return [round(min(SHOT_MAX, max(SHOT_MIN, planned * words(p) / total)), 2) for p in pieces]
+
+
+def splittable(scene):
+    """Scenes the pass leaves alone: cards, graphics, replays, choreographed beats and inserts."""
+    import patterns
+    if any(scene.get(key) for key in ("card", "graphic", "replay", "insert", "setpiece")):
+        return False
+    if (scene.get("key") or {}).get("pattern") in patterns.ACTION:
+        return False
+    if any(a.get("do") == "orbit" for a in scene.get("timeline", [])):
+        return False
+    return bool(scene.get("narration", "").strip()) and not scene.get("counter")
+
+
+def expand_scene(scene, cast, catalog, previous, can_front):
+    """The scene as its sentence shots, with the transition into each, and the last shot's signature. None leaves
+    the scene as staged."""
+    capable = capability(catalog)
+    shots = plan(scene, cast, catalog, previous)
+    if len(shots) == 1 and shots[0]["type"] == "character" and not scene.get("shots"):
+        return None, None  # one sentence about people: the director's own staging (hero rules) already shows it
+    pieces = [s["text"] for s in shots]
+    group = (scene.get("sequence") or {}).get("id") or scene["id"]
+    out = []
+    for i, (item, length) in enumerate(zip(shots, lengths(scene, pieces))):
+        built = build_scene(scene, item, i, len(shots), length, cast, catalog, capable, can_front, group)
+        if i == 0:
+            built["transition_in"] = "dissolve" if scene.get("transition_in") == "continue" else scene.get(
+                "transition_in", "dissolve")
+            heading = {k: v for k, v in (scene.get("sequence") or {}).items() if k in ("headline", "headline_at", "subline")}
+            if heading.get("headline_at") == scene["id"]:
+                heading["headline_at"] = built["id"]
+            built["sequence"].update(heading)
+        else:
+            blend = (capable["blend"] and shots[i - 1]["subject"] == item["subject"] and item["subject"]
+                     and item["type"] == "character" == shots[i - 1]["type"]
+                     and (item["blend"] or CHANGE_WORDS.search(item["text"])))
+            built["transition_in"] = "double-exposure" if blend else "dissolve"
+        out.append(built)
+    return out, signature(shots[-1])
+
+
+def expand(episode, catalog, can_front):
+    """Replace every splittable story scene by its sentence shots. Returns {line id: [new scene ids]}."""
+    if episode.get("format") != "story":
+        return {}
+    cast, result, scenes, previous = episode["cast"], {}, [], None
+    for scene in episode["scenes"]:
+        built, signed = expand_scene(scene, cast, catalog, previous, can_front) if splittable(scene) else (None, None)
+        if not built:
+            scene.pop("shots", None)
+            scenes.append(scene)
+            previous = None
+            continue
+        result[scene["id"]] = [s["id"] for s in built]
+        scenes.extend(built)
+        previous = signed
+    episode["scenes"] = scenes
+    return result

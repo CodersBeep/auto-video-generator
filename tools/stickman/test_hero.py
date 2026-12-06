@@ -72,8 +72,9 @@ class FrontViewTests(unittest.TestCase):
 
     def test_prompt_asks_for_hero_shots_in_story_format_only(self):
         story = director.stage_prompt(CATALOG, "ancient", CAST, story_format=True)
-        self.assertIn("one hero, two at most", story)
-        self.assertNotIn("one hero, two at most", director.stage_prompt(CATALOG, "ancient", CAST))
+        self.assertIn("two at most", story)
+        self.assertIn("front-on", story)
+        self.assertNotIn("STORY SHOTS", director.stage_prompt(CATALOG, "ancient", CAST))
 
 
 class ComposeTests(unittest.TestCase):

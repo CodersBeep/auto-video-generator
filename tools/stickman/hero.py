@@ -152,8 +152,11 @@ def partner_of(scene, lead, ids):
     return next((cid for cid in links if cid != lead), None)
 
 
-def keeps_composition(scene):
-    """Travel, seats and mounts are staged as written."""
+def keeps_composition(scene, shots=True):
+    """Travel, seats and mounts are staged as written, and so are sentence shots (shotlist.py), except that a row of
+    figures is still laid out as a row (`shots=False`)."""
+    if shots and scene.get("shot_kind"):
+        return True
     if any(cue["do"] in MOVING for cue in scene.get("timeline", [])):
         return True
     presence = scene.get("presence") or {}
@@ -219,7 +222,7 @@ def crowd(scene, cast, can_front, catalog):
     together = bool(TOGETHER_WORDS.search(line))
     # An army line is about the multitude, whoever leads it; a line of people pulling a rope is about the row.
     named = named_lead(scene, cast) if not (army or together) else []
-    if not groups or named or (keeps_composition(scene) and not (army or together)) or (scene.get("intros") and not (army or together)):
+    if not groups or named or (keeps_composition(scene, shots=False) and not (army or together)) or (scene.get("intros") and not (army or together)):
         return False
     originals = {a["id"]: a for a in scene["actors"]}
     if army:
@@ -405,8 +408,8 @@ def scale_rhythm(episode, softened=()):
         return False
 
     for scene in episode["scenes"]:
-        if not staged(scene):
-            run, last, prior = 0, None, None
+        if not staged(scene) or scene.get("shot_kind"):
+            run, last, prior = 0, None, None  # a sentence shot has its own framing and breaks the run
             continue
         if scene.get("transition_in") == "continue" and last is not None:
             continue

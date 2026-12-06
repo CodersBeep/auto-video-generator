@@ -1098,8 +1098,10 @@ class RepairFallbackTests(unittest.TestCase):
                                       saved=planner["director"], settings=("unused",))
         stage.assert_not_called()
         self.assertEqual("Indian", episode["tradition"])
-        self.assertEqual(14, len(episode["scenes"]))
-        self.assertEqual("continue", episode["scenes"][4]["transition_in"])
+        # Sentence shots (shotlist.py) cut each line into a picture per sentence, so the 14 lines are at least 14 scenes.
+        lines = {scene["id"].rstrip("abcdefghijklmnopqrstuvwxyz") for scene in episode["scenes"]}
+        self.assertEqual(14, len(lines))
+        self.assertGreaterEqual(len(episode["scenes"]), 14)
         self.assertEqual([], director.check(episode))
 
     @unittest.skipUnless(INSTALLED, "animator not installed")

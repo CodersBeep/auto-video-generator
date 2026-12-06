@@ -1,0 +1,218 @@
+import copy
+import unittest
+from unittest.mock import patch
+
+import director
+import shotlist
+import sound
+
+CATALOG = director.manifest()
+CAST = {
+    "indra": {"rig": "man", "name": "Indra", "major": True},
+    "durvasa": {"rig": "elder", "name": "Durvasa", "major": True},
+    "shiva": {"rig": "man", "name": "Shiva", "major": True},
+    "airavata": {"creature": "airavata", "name": "Airavata"},
+}
+
+
+def parent(narration, shots=None, **extra):
+    scene = {"id": "s1", "narration": narration, "duration": 8.0, "setting": {"id": "svarga", "time": "day"},
+             "actors": [{"id": "indra", "at": {"x": 0.5}}], "props": [], "timeline": [], "camera": [], "looks": {},
+             "transition_in": "dissolve", "sequence": {"id": "heaven", "purpose": "x", "cast": ["indra"]}, **extra}
+    if shots is not None:
+        scene["shots"] = shots
+    return scene
+
+
+class SplitTests(unittest.TestCase):
+    def test_one_shot_per_sentence(self):
+        pieces = shotlist.split_line("Durvasa offered Indra a garland. Indra tossed it onto the elephant.")
+        self.assertEqual(["Durvasa offered Indra a garland.", "Indra tossed it onto the elephant."], pieces)
+
+    def test_long_sentence_is_cut_at_a_clause_and_a_short_tail_stays(self):
+        pieces = shotlist.split_line("Durvasa curses the proud gods, and Lakshmi leaves all the worlds behind her.")
+        self.assertEqual(["Durvasa curses the proud gods.", "Lakshmi leaves all the worlds behind her."], pieces)
+        tail = shotlist.split_line("The sage gives Indra a garland, and Indra sets it on his head, which tramples it.")
+        self.assertTrue(all(len(p.split()) >= shotlist.MIN_PIECE for p in tail), tail)
+
+    def test_fragments_are_not_shots_of_their_own(self):
+        self.assertEqual(1, len(shotlist.split_line("Heaven fell. And it did.")))
+
+    def test_short_line_stays_whole(self):
+        self.assertEqual(["Indra rides through heaven."], shotlist.split_line("Indra rides through heaven."))
+
+
+class PlanTests(unittest.TestCase):
+    def plan(self, narration, shots, **extra):
+        return shotlist.plan(parent(narration, shots, **extra), CAST, CATALOG)
+
+    def test_model_types_are_kept_and_subjects_resolved(self):
+        plans = self.plan("The moon rose out of the waves. Shiva drank the poison.",
+                          shotlist.clean_shots([{"type": "object", "subject": "moon"},
+                                                {"type": "detail", "subject": "shiva.throat"}]))
+        self.assertEqual(("prop", "moon"), plans[0]["subject"])
+        self.assertEqual(("person", "shiva"), plans[1]["subject"])
+        self.assertEqual("throat", plans[1]["part"])
+
+    def test_missing_plan_is_derived_from_the_nouns(self):
+        plans = self.plan("Durvasa offered a garland to Indra. The poison spread across the ocean.", None)
+        self.assertEqual("character", plans[0]["type"])
+        self.assertEqual(("symbol", "dark-entity"), (plans[1]["type"], plans[1]["effect"]))
+
+    def test_a_thing_named_before_any_person_is_an_object(self):
+        plans = self.plan("The garland fell to the ground and Indra watched.", None)
+        self.assertEqual(("object", ("prop", "garland")), (plans[0]["type"], plans[0]["subject"]))
+
+    def test_at_most_one_gesture_and_no_walking_without_travel(self):
+        plans = self.plan("Durvasa waits in the hall.", [{"type": "character", "subject": "durvasa",
+                                                          "gesture": "walk-to"}])
+        self.assertIsNone(plans[0]["gesture"])
+        plans = self.plan("Durvasa walks towards Indra across the hall.",
+                          [{"type": "character", "subject": "durvasa", "with": "indra", "gesture": "walk-to"}])
+        self.assertEqual("walk-to", plans[0]["gesture"])
+        plans = self.plan("Durvasa nods.", [{"type": "character", "subject": "durvasa", "gesture": "point-at"}])
+        self.assertIsNone(plans[0]["gesture"])  # a pointing gesture needs someone to point at
+
+    def test_no_two_shots_in_a_row_share_subject_and_framing(self):
+        shots = [{"type": "character", "subject": "indra", "frame": "medium"}] * 3
+        plans = self.plan("Indra looks up at the sky. Indra frowns at the clouds. Indra sighs very deeply now.", shots)
+        keys = [shotlist.signature(p) for p in plans]
+        self.assertTrue(all(a != b for a, b in zip(keys, keys[1:])), keys)
+        # ...also across the line boundary
+        first = shotlist.plan(parent("Indra looks up at the sky.", [{"type": "character", "subject": "indra",
+                                                                    "frame": "medium"}]), CAST, CATALOG)
+        again = shotlist.plan(parent("Indra frowns at the clouds.", [{"type": "character", "subject": "indra",
+                                                                     "frame": "medium"}]), CAST, CATALOG,
+                              previous=shotlist.signature(first[0]))
+        self.assertNotEqual(shotlist.signature(first[0]), shotlist.signature(again[0]))
+
+    def test_unknown_things_fall_back_to_a_place(self):
+        plans = self.plan("Nothing at all happens here today.", [{"type": "object", "subject": "zzzqqq"}])
+        self.assertEqual("place", plans[0]["type"])
+
+
+class ExpandTests(unittest.TestCase):
+    def episode(self, *scenes, story=True):
+        return {"cast": CAST, "scenes": list(scenes), **({"format": "story"} if story else {})}
+
+    def test_story_line_becomes_one_scene_per_sentence_in_one_place(self):
+        line = parent("Durvasa offered Indra a garland. The elephant stepped on it.",
+                      [{"type": "character", "subject": "durvasa", "with": "garland", "gesture": "hold-up"},
+                       {"type": "detail", "subject": "airavata.foot"}])
+        episode = self.episode(line)
+        made = shotlist.expand(episode, CATALOG, lambda look: True)
+        scenes = episode["scenes"]
+        self.assertEqual({"s1": ["s1a", "s1b"]}, made)
+        self.assertEqual(["s1a", "s1b"], [s["id"] for s in scenes])
+        self.assertEqual(["Durvasa offered Indra a garland.", "The elephant stepped on it."],
+                         [s["narration"] for s in scenes])
+        self.assertEqual({"svarga"}, {s["setting"]["id"] for s in scenes})
+        self.assertEqual(["dissolve", "dissolve"], [s["transition_in"] for s in scenes])
+        self.assertEqual(["s1a", "s1b"], [s["sequence"]["id"] for s in scenes])  # never a continue pair
+        self.assertEqual({"heaven"}, {s["sequence"]["group"] for s in scenes})
+        self.assertEqual(1, len([c for c in scenes[0]["timeline"]]))
+        self.assertEqual("detail", scenes[1]["camera"][0]["shot"])
+        self.assertEqual("airavata.foot", scenes[1]["camera"][0]["on"])
+        self.assertEqual([], scenes[1]["actors"])
+        self.assertTrue(all(c.get("push") for s in scenes for c in s["camera"][:1] if s["shot_kind"] != "detail" or True))
+
+    def test_non_story_and_protected_scenes_are_untouched(self):
+        line = parent("Durvasa offered Indra a garland. The elephant stepped on it.")
+        plain = self.episode(copy.deepcopy(line), story=False)
+        self.assertEqual({}, shotlist.expand(plain, CATALOG, lambda look: True))
+        self.assertEqual(1, len(plain["scenes"]))
+        for key in ("card", "graphic", "replay", "insert"):
+            protected = self.episode({**copy.deepcopy(line), key: {"x": 1}})
+            self.assertEqual({}, shotlist.expand(protected, CATALOG, lambda look: True), key)
+        action = self.episode({**copy.deepcopy(line), "key": {"t": 1, "pattern": "strike", "word": "x"}})
+        self.assertEqual({}, shotlist.expand(action, CATALOG, lambda look: True))
+
+    def test_one_sentence_about_people_keeps_the_directors_staging(self):
+        episode = self.episode(parent("Indra rides through heaven sure of it."))
+        self.assertEqual({}, shotlist.expand(episode, CATALOG, lambda look: True))
+        self.assertEqual(["s1"], [s["id"] for s in episode["scenes"]])
+
+    def test_symbol_on_the_void_has_no_actors_and_blend_uses_double_exposure(self):
+        line = parent("Halahala, a deadly poison, threatens all creation. Shiva drinks it and his neck turns blue "
+                      "for all time.",
+                      [{"type": "symbol", "effect": "dark-entity"},
+                       {"type": "character", "subject": "shiva"}])
+        line["actors"] = [{"id": "shiva", "at": {"x": 0.5}}]
+        episode = self.episode(line)
+        shotlist.expand(episode, CATALOG, lambda look: True)
+        first, second = episode["scenes"]
+        self.assertEqual("cosmic-void", first["setting"]["id"])
+        self.assertEqual([], first["actors"])
+        self.assertEqual("dark-entity", first["timeline"][0]["kind"])
+        self.assertEqual("dissolve", second["transition_in"])
+        two = self.episode(parent("Shiva sits in silence. Shiva turns blue for all time and forever.",
+                                  [{"type": "character", "subject": "shiva", "frame": "wide"},
+                                   {"type": "character", "subject": "shiva", "frame": "close", "blend": True}]))
+        shotlist.expand(two, CATALOG, lambda look: True)
+        self.assertEqual("double-exposure", two["scenes"][1]["transition_in"])
+
+    def test_old_engine_falls_back_to_the_nearest_shot(self):
+        old = copy.deepcopy(CATALOG)
+        old["shots"] = [s for s in old["shots"] if s not in ("object", "detail")]
+        old["transitions"] = [t for t in old["transitions"] if t != "double-exposure"]
+        old.pop("camera_options", None)
+        line = parent("The moon rose out of the waves. Shiva drank the poison and his throat burned.",
+                      [{"type": "object", "subject": "moon"},
+                       {"type": "detail", "subject": "shiva.throat", "blend": True}])
+        episode = self.episode(line)
+        shotlist.expand(episode, old, lambda look: True)
+        moon, throat = episode["scenes"]
+        self.assertEqual("medium", moon["camera"][0]["shot"])
+        self.assertEqual("close", moon["camera"][1]["shot"])  # the slow push is a second, tighter key
+        self.assertEqual("insert", throat["camera"][0]["shot"])  # the face portrait
+        self.assertEqual("dissolve", throat["transition_in"])
+
+    def test_shot_pass_restores_a_line_whose_shots_the_checker_rejects(self):
+        line = parent("Durvasa offered Indra a garland. The elephant stepped on it.",
+                      [{"type": "character", "subject": "durvasa"}, {"type": "detail", "subject": "airavata.foot"}])
+        episode = self.episode(line)
+        original = copy.deepcopy(episode["scenes"])
+
+        def check(ep, cast=None, rows=None):
+            return [("s1b", "scene s1b: something is undrawable")] if len(ep["scenes"]) == 2 else []
+
+        with patch.object(director, "check", check):
+            director.shot_pass(episode)
+        self.assertEqual([s["id"] for s in original], [s["id"] for s in episode["scenes"]])
+        self.assertNotIn("shots", episode["scenes"][0])
+
+
+class PromptTests(unittest.TestCase):
+    def test_story_prompt_teaches_the_shot_grammar_and_other_formats_do_not(self):
+        story = director.stage_prompt(CATALOG, "ancient", {}, story_format=True)
+        other = director.stage_prompt(CATALOG, "ancient", {}, story_format=False)
+        for word in ("STORY SHOTS", "airavata.foot", "shiva.throat", "dark-entity", "one picture per sentence"):
+            self.assertIn(word, story)
+        self.assertNotIn("STORY SHOTS", other)
+        self.assertIn("transition_in: dissolve within a place", other)
+
+    def test_stage_request_carries_the_pieces_for_story_lines_only(self):
+        seen = []
+
+        def ask(settings, system, request, tokens):
+            seen.append(request)
+            return {"scenes": []}
+
+        with patch.object(director, "ask", ask):
+            director.stage(None, "", "t", [("s1", "The first sentence is right here. Another sentence follows it there.", 5, {"story": True}),
+                                           ("s2", "Plain line of text.", 5, {})], [])
+        import json
+        lines = json.loads(seen[0])["lines"]
+        self.assertEqual(2, len(lines[0]["pieces"]))
+        self.assertNotIn("pieces", lines[1])
+
+
+class SoundHoldTests(unittest.TestCase):
+    def test_mood_is_held_across_the_shots_of_one_line(self):
+        self.assertEqual("heaven", sound.hold_key({"sequence": {"id": "s1a", "group": "heaven"}}))
+        self.assertEqual("s2", sound.hold_key({"sequence": {"id": "s2"}}))
+        self.assertIsNone(sound.hold_key({}))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -41,6 +41,7 @@ import packs
 import patterns
 import posture
 import requirements
+import shotlist
 import signs
 import story
 import verbs
@@ -1590,6 +1591,53 @@ def kit_rules(text, plan=False):
                    if (name in PLAN_KITS) == plan and re.search(trigger, text, re.I))
 
 
+STORY_SHOTS = (
+    "- STORY SHOTS. A story is cut like a picture book read aloud: one picture per sentence, each held 3-7 seconds, "
+    "dissolving into the next, the whole passage in ONE place. Each line comes with \"pieces\" (its sentences and "
+    "clauses, already cut). Give the scene a \"shots\" list with exactly one entry per piece, in order. Each entry: "
+    "{\"type\", \"subject\", \"frame\", and only when needed \"with\", \"pose\", \"gesture\", \"effect\"}.\n"
+    "  Types, chosen by what the SENTENCE IS ABOUT (a noun like garland, pot, moon, horse or poison is an object "
+    "or symbol shot, not people standing about):\n"
+    "  character: one figure, two at most (\"subject\": a cast id; \"with\": the second cast id, or a prop for a "
+    "mount or a held thing). One pose and at most ONE gesture (nod, bow, pray, think, shrug, recoil, hold-up, "
+    "point-at, talk-to). No walking or running unless the sentence is about travel.\n"
+    "  object: one prop or treasure alone, large and lit (\"subject\": a prop kind, a cast creature, or a plain "
+    "noun for an icon: moon, pot, horse).\n"
+    "  detail: an extreme close-up of the part that matters: \"subject\" \"shiva.throat\", \"airavata.foot\", "
+    "\"durvasa.face\", or a prop.\n"
+    "  place: the setting alone, to establish it (no subject).\n"
+    "  symbol: an abstract line shown as an effect (\"effect\": light-cone, radiant-burst, dark-entity or "
+    "arch-inset): poison spreading, something rising in light, a blessing.\n"
+    "  frame: wide, medium or close. Vary it: never two shots in a row with the same subject and frame, and use a "
+    "detail or object shot for the decisive noun. The camera pushes in slowly on every shot, so add no camera keys. "
+    "Set \"blend\": true on a shot that shows the same figure changed (a before and after).\n"
+    "  Keep every shot of a line in the line's one place (the hint's setting). Cut to a new place only when the "
+    "story moves. Do not stage actors, props or a timeline for the line: the shots are the staging.\n"
+    "  Worked examples (sentence -> shot):\n"
+    "  \"One day he met Indra, the king of the gods, riding his great white elephant Airavata.\" -> "
+    "{\"type\": \"character\", \"subject\": \"indra\", \"with\": \"airavata\", \"frame\": \"wide\"} "
+    "(Indra seated on the elephant, the heaven spires behind).\n"
+    "  \"Durvasa offered him a gift, a garland of heavenly flowers.\" -> {\"type\": \"character\", "
+    "\"subject\": \"durvasa\", \"with\": \"garland\", \"gesture\": \"hold-up\", \"frame\": \"medium\"} "
+    "(the sage holds out the garland).\n"
+    "  \"The flowers were fragrant, bees came buzzing.\" -> {\"type\": \"object\", \"subject\": "
+    "\"airavata\", \"frame\": \"medium\"} (the elephant's head, the garland on it).\n"
+    "  \"The elephant stepped on it.\" -> {\"type\": \"detail\", \"subject\": \"airavata.foot\", "
+    "\"frame\": \"close\"} (a giant foot crushing flowers).\n"
+    "  \"Then he looked at Indra.\" -> {\"type\": \"character\", \"subject\": \"indra\", \"frame\": "
+    "\"medium\"}; the curse that follows -> {\"type\": \"character\", \"subject\": \"durvasa\", \"gesture\": "
+    "\"point-at\", \"with\": \"indra\", \"frame\": \"medium\"}.\n"
+    "  \"Halahala, the poison of the ocean.\" -> {\"type\": \"symbol\", \"effect\": \"dark-entity\"}. "
+    "\"And Shiva's throat turned blue forever.\" -> {\"type\": \"detail\", \"subject\": \"shiva.throat\", "
+    "\"frame\": \"close\", \"blend\": true}. \"The moon rose out of the waves.\" -> {\"type\": "
+    "\"object\", \"subject\": \"moon\", \"frame\": \"medium\"}. \"A man walked out of the ocean carrying "
+    "a golden pot.\" -> {\"type\": \"object\", \"subject\": \"pot\", \"frame\": \"medium\"}.\n"
+    "- Use the hint's presence.present as the cast of the line; anyone else the line mentions stays off screen. "
+    "Gods and plain human figures are drawn front-on. A crowd of gods or asuras is one tidy row of identical "
+    "figures.\n"
+)
+
+
 def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
     places = {name: f"{spec['name']}. {spec['description']}" if spec.get("name") else spec["description"]
               for name, spec in catalog["settings"].items()
@@ -1622,14 +1670,7 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         "the mood; use weather rain or wind only when it helps.\n"
         "- Vary the camera: alternate wide, medium and close across scenes, and add a second camera key to push "
         "in on the key moment.\n"
-        + ("- Plan each shot around one hero, two at most: the person the line is about, drawn large and centred in a "
-           "medium or close shot, facing the camera (\"view\": \"front\") in an iconic pose. Gods and other plain "
-           "two-armed human figures stand front-on. Use profile only while someone walks, runs, fights, rides, or "
-           "talks to another character (then both face each other). A crowd of gods or asuras is a tidy row of "
-           "identical figures, not a mixed line-up. Anyone else the line names but who is not acting waits off "
-           "screen for a later shot. Keep the backdrop simple, and set the place the line names: ocean lines at "
-           "the shore, forest lines in the forest.\n"
-           if story_format else
+        + (STORY_SHOTS if story_format else
            "- Use profile for action and front for straight-on dialogue or reactions; switch with turn-to-view on a "
            "camera cut. The actor's facing still sets their direction on screen.\n") +
         "- Props: use the kinds below. For anything else, use {\"kind\": \"icon\", \"icon\": \"plain noun\"}. Put small "
@@ -1646,14 +1687,7 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         + sign_rule +
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
-        + ("- A sequence is one held shot. The first line stages its opening composition. On a line with continue "
-         "in its hint, list the actors and props referenced by the new cues using their established ids. "
-         "Cue only the new action, reaction or arrival. The director preserves placement, poses and held props. Use a timed show with an effect for a magical "
-         "arrival. Use hide for a departure. Add no camera changes or transitions.\n"
-         "- When a line centers on a story object, include that object as a separately named prop so the editor "
-         "can frame it. Keep its id across the held sequence.\n"
-         "- Between sequences, open on the wide master.\n"
-         if story_format else
+        + ("" if story_format else
          "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
          "cut otherwise.\n") +
         "- Set \"speaker\" to a character's id only when the line is that character's own words.\n"
@@ -1809,7 +1843,8 @@ def stage(settings, system, topic, lines, previous, problems=None, script=None):
     `script` is every line of the episode, so batches staged at the same time still know the whole story.
     """
     request = {"topic": topic, **({"whole_script": script} if script else {}), "previous_scenes": previous[-3:],
-               "lines": [{"id": sid, "narration": text, "duration": duration, **({"hint": hint} if hint else {})}
+               "lines": [{"id": sid, "narration": text, "duration": duration, **({"hint": hint} if hint else {}),
+                          **({"pieces": shotlist.split_line(text)} if hint.get("story") else {})}
                          for sid, text, duration, hint in lines]}
     if problems:
         request["fix_these_problems"] = problems
@@ -1881,7 +1916,15 @@ def has_front_view(look, catalog):
 
 
 def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
-    """A scene the animator can draw, built from whatever the model returned."""
+    """A scene the animator can draw, built from whatever the model returned. A story line keeps the model's sentence
+    shots (shotlist.py) for the pass that splits it."""
+    scene = _normalise(raw, sid, narration, duration, hint, cast, era, catalog)
+    if hint.get("story") and isinstance(raw, dict) and raw.get("shots"):
+        scene["shots"] = shotlist.clean_shots(raw["shots"])
+    return scene
+
+
+def _normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     raw = raw if isinstance(raw, dict) else {}
     settings = catalog["settings"]
     sequence = hint.get("sequence")
@@ -2992,6 +3035,8 @@ def check(episode, *, cast=None, rows=None):
     found += [(None, problem) for problem in remotion_render.problems(path)]
     ids = [s["id"] for s in episode["scenes"]]
     out = staging_preflight(episode["scenes"], cast if cast is not None else episode["cast"], rows=rows)
+    shots = {s["id"] for s in episode["scenes"] if s.get("shot_kind")}
+    out = [(sid, problem) for sid, problem in out if not (sid in shots and PROSE_CHECKS.search(problem))]
     for _, problem in found:
         match = re.match(r"scene ([a-z0-9-]+):", problem) or re.match(r"scenes\.(\d+)", problem)
         sid = None
@@ -3544,8 +3589,50 @@ def finish_myth_staging(episode, world=None, tradition=None):
     if episode.get("format") == "story":
         import packaging
         packaging.drop_name_labels(episode)  # stories carry no name cards, so they must not hold a scene's staging
+        shot_pass(episode)
         flat_places(episode)
         hero_pass(episode)
+
+
+# Preflight notes that read the line's prose ("sage scene", "narrated location") rather than what is drawn: a shot of one
+# sentence inherits the context of the shots around it, so they cannot fail a shot.
+PROSE_CHECKS = re.compile(r"stage the resting postures|narrated location disagrees")
+
+
+def shot_pass(episode):
+    """Cut each story line into one shot per sentence (shotlist.py). Lines whose new shots the checker finds new
+    problems in keep the single scene they were staged as."""
+    catalog = manifest()
+    before = copy.deepcopy(episode["scenes"])
+    made = shotlist.expand(episode, catalog, lambda look: has_front_view(look, catalog))
+    if not made:
+        return made
+    parent = {new: line for line, ids in made.items() for new in ids}
+    try:
+        known = {problem for _, problem in check({**episode, "scenes": before}, cast=episode["cast"])}
+        # A shot inherits the problems its line already had (the checker names scenes in the text).
+        failing = {sid for sid, problem in check(episode, cast=episode["cast"])
+                   if sid and not PROSE_CHECKS.search(problem)
+                   and re.sub(rf"\bscene {sid}\b", f"scene {parent.get(sid, sid)}", problem) not in known}
+    except (OSError, ValueError, RuntimeError):
+        return made
+    broken = {line for line, ids in made.items() if failing & set(ids)}
+    if broken:
+        quality.warn(f"Sentence shots reverted in {', '.join(sorted(broken))}")
+        original = {scene["id"]: scene for scene in before}
+        scenes = []
+        for scene in episode["scenes"]:
+            line = next((line for line, ids in made.items() if scene["id"] in ids), None)
+            if line in broken:
+                if scene["id"] == made[line][0]:
+                    scenes.append(original[line])
+            else:
+                scenes.append(scene)
+        episode["scenes"] = scenes
+        made = {line: ids for line, ids in made.items() if line not in broken}
+    for scene in episode["scenes"]:
+        scene.pop("shots", None)
+    return made
 
 
 # Library places and the flat, reference-style world that stands in for them in stories (animator flat-places.tsx).

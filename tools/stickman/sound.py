@@ -544,6 +544,12 @@ def mood(scene):
     return "calm"
 
 
+def hold_key(scene):
+    """What a scene's mood is held with: its sequence, or the line it was cut from (sentence shots, shotlist.py)."""
+    sequence = scene.get("sequence") or {}
+    return sequence.get("group") or sequence.get("id")
+
+
 def moods(scenes):
     """Hold the score through each sequence and let chapter cards introduce the next cue."""
     raw = [mood(scene) for scene in scenes]
@@ -558,10 +564,10 @@ def moods(scenes):
     start = 0
     while start < len(scenes):
         scene = scenes[start]
-        sequence = (scene.get("sequence") or {}).get("id")
+        sequence = hold_key(scene)
         end = start + 1
         while (sequence and end < len(scenes) and end not in turns and not scenes[end].get("card")
-               and (scenes[end].get("sequence") or {}).get("id") == sequence):
+               and hold_key(scenes[end]) == sequence):
             end += 1
         choices = ([mood(dict(shot, sequence=None)) for shot in scenes[start:end]]
                    if start in interiors else raw[start:end])
