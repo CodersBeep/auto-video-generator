@@ -670,6 +670,106 @@
         "landing"
       ]
     },
+    "milk-ocean": {
+      "description": "Flat cut-out look: the cosmic ocean of milk, a pure white ocean with thin ripple rings under a starry indigo night sky. For the churning of the ocean, Vishnu on the waters and any ocean-of-milk or primordial sea scene (people can stand on it)",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Ocean of Milk",
+      "tags": [
+        "ocean",
+        "sea",
+        "milk",
+        "churning"
+      ],
+      "traditions": [
+        "Indian"
+      ]
+    },
+    "sky-clouds": {
+      "description": "Flat cut-out look: an indigo starry sky with a row of lavender cartoon clouds on the horizon and plain white ground; for gods in the heavens above the world, divine announcements, prayers and the sky at night",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Starry Sky of Clouds",
+      "tags": [
+        "sky",
+        "clouds",
+        "stars",
+        "night"
+      ]
+    },
+    "svarga-flat": {
+      "description": "Flat cut-out look: heaven (Svarga, Indra's court) with a pale pink-gold sky, a bright sun with rays, tall golden spires and lavender clouds in front; for the gods' assembly, Indra, devas and anyone in heaven or paradise",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Svarga, Golden Heaven",
+      "tags": [
+        "heaven",
+        "gods",
+        "clouds"
+      ],
+      "traditions": [
+        "Indian"
+      ]
+    },
+    "forest-dark": {
+      "description": "Flat cut-out look: a dark green forest of tall tree trunks over a dark ground with tiny glowing flowers and fireflies; for sages, hermits, curses, wandering in the woods and the wild",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Dark Forest",
+      "tags": [
+        "forest",
+        "sage",
+        "night"
+      ],
+      "traditions": [
+        "Indian"
+      ]
+    },
+    "cosmic-void": {
+      "description": "Flat cut-out look: near-black purple space with faint swirling rings and drifting dust; for monsters, poison, primordial darkness, destruction and cosmic dread",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Cosmic Void",
+      "tags": [
+        "monster",
+        "poison",
+        "dark",
+        "cosmos"
+      ]
+    },
+    "asura-camp": {
+      "description": "Flat cut-out look: a deep red dusk, a black mountain silhouette and a row of dark tents with orange flags and drifting embers; for the asuras, demons, armies gathering and war councils",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Asura Camp",
+      "tags": [
+        "asura",
+        "demon",
+        "war",
+        "camp"
+      ],
+      "traditions": [
+        "Indian"
+      ]
+    },
     "smoke-hole-lodge": {
       "description": "Wooden lodge interior in roof cutaway, with a central smoke hole at x=0.5 around y=0.25. Start a bird below it, then fly up through the centre.",
       "eras": [
