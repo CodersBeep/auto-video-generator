@@ -9,7 +9,7 @@ import {PRESET_NAMES, expandPreset} from "../rigs/presets";
  */
 
 export const SLOTS = ["far-left", "left", "center-left", "center", "center-right", "right", "far-right"] as const;
-export const SHOTS = ["extreme-wide", "establishing", "wide", "medium", "close", "insert"] as const;
+export const SHOTS = ["extreme-wide", "establishing", "wide", "medium", "close", "insert", "object", "detail"] as const;
 export const EMOTIONS = ["neutral", "happy", "sad", "angry", "shock", "fear", "curious", "determined", "smug",
   "laughing"] as const;
 export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "travel", "walk", "exit", "cut"] as const;
@@ -44,7 +44,7 @@ export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as cons
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
   "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave",
   "light-cone", "radiant-burst", "dark-entity", "arch-inset"] as const;
-export const TRANSITIONS = ["cut", "continue", "dissolve", "fade-black", "fade-white", "whip", "wipe"] as const;
+export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
 /** An actor or prop id, optionally with a part: "jar" or "jar.lid". */
@@ -277,6 +277,14 @@ export const CameraKey = z.object({
   shake: z.number().min(0).max(1).default(0),
   /** "low" looks up at the subject so a god or giant looms: the face rides high in the frame, the ground drops out. */
   angle: z.enum(["low"]).optional(),
+  /**
+   * For shots "object" and "detail": the share of the frame height the target fills (object default 0.5, detail 0.8).
+   * `on` names the target: a prop ("amrita-pot", "airavata.foot") or an actor part ("shiva.face", "shiva.throat",
+   * "shiva.hand", "shiva.feet"). These shots frame only the target and ignore its neighbours.
+   */
+  fill: z.number().min(0.2).max(0.95).optional(),
+  /** A slow continuous push-in over the key's span: the zoom grows by this fraction by the key's end (0.06 = 6%). */
+  push: z.number().min(0).max(0.3).optional(),
 });
 
 /** A full-frame infographic, as built by tools/stickman/graphics.py (plus a heading). */
@@ -448,6 +456,9 @@ export const Episode = z.object({
       if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref) && !things.has(ref.split(".")[0])) {
         issue(`${ref} is not in scene ${scene.id}`);
       }
+    }
+    for (const key of scene.camera) {
+      if ((key.shot === "object" || key.shot === "detail") && !key.on) issue(`a ${key.shot} shot needs "on" (the prop or actor part it frames)`);
     }
     if (scene.speaker && !scene.actors.some((a) => a.id === scene.speaker)) issue(`speaker ${scene.speaker} is not in the scene`);
     for (const action of scene.timeline) {

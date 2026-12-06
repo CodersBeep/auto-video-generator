@@ -17,6 +17,7 @@ import {MYTH_FLOATS, MYTH_PROPS} from "./myth-props";
 import {NATURE_FLOATS, NATURE_PROPS} from "./nature-props";
 import {EVERYDAY_PROPS} from "./everyday-props";
 import {COMMON_PROPS} from "./common-props";
+import {HERO_PROPS} from "./hero-props";
 
 /** Local coordinates: (0, 0) is the middle of the prop's base, y grows downward, so the top is -height. */
 export type PropShape = {
@@ -158,6 +159,7 @@ export const PROPS: Record<string, PropShape> = {
   ...NATURE_PROPS,
   ...EVERYDAY_PROPS,
   ...COMMON_PROPS,
+  ...HERO_PROPS,
   // Drawn by the scene from the episode's icon SVGs; listed so it has a size and can be held or placed.
   icon: {height: 80, description: "an icon from the library, for any thing no prop covers (name it in icon)", parts: {},
     Draw: () => <g />},
@@ -172,7 +174,7 @@ export function propShape(kind: string): PropShape {
 const PERIODS = ["ancient", "medieval", "modern", "future"];
 
 /** Things that may rest on water. */
-export const FLOATS = new Set(["boat", "canoe", "longship", "rock", "cliff", "temple-cliff", "feather", "swan", "sea-serpent", "kraken", "hydra", ...MYTH_FLOATS, ...NATURE_FLOATS]);
+export const FLOATS = new Set(["boat", "canoe", "longship", "rock", "cliff", "temple-cliff", "feather", "swan", "sea-serpent", "kraken", "hydra", ...MYTH_FLOATS, ...NATURE_FLOATS, "moon"]);
 
 /**
  * The period a prop is drawn in: its own era if given, otherwise the first period the setting and the prop

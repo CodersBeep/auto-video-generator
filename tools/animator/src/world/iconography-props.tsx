@@ -214,7 +214,7 @@ export const ICONIC_CREATURE_PROPS: Record<string, PropShape> = {
   buffalo: prop(195, "Yama's dark water buffalo", ({p,t}) =>
     <g transform="scale(1.65)"><Hoofed kind="ox" coat={p.night} buffalo stride={Math.sin(t * 4) * 0.16} /></g>,
     {...rider(-138), width: 250}),
-  airavata: prop(139, "Indra's white elephant Airavata", ({p,t}) => <Elephant p={p} t={t} />, {...rider(-120, -18), width: 245}),
+  airavata: prop(139, "Indra's white elephant Airavata", ({p,t}) => <Elephant p={p} t={t} />, {...rider(-120, -18), parts: {seat: {x: -18, y: -120}, foot: {x: 43, y: -9}, head: {x: 84, y: -95}, trunk: {x: 118, y: -30}}, width: 245}),
   "garuda-mount": bird("garuda-mount", 170, 2.25),
   swan: bird("swan", 70),
   eagle: bird("eagle", 60),

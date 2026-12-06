@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "shiva": {"preset": "shiva", "name": "Shiva"},
+    "indra": {"preset": "indra", "name": "Indra"}
+  },
+  "scenes": [
+    {
+      "id": "amrita",
+      "duration": 5,
+      "setting": {"id": "cosmic-void", "time": "night"},
+      "actors": [],
+      "props": [{"id": "pot", "kind": "amrita-pot", "at": "center", "aura": true}],
+      "camera": [{"t": 0, "shot": "object", "on": "pot", "push": 0.06}]
+    },
+    {
+      "id": "moon",
+      "duration": 5,
+      "setting": {"id": "milk-ocean", "time": "night"},
+      "actors": [],
+      "props": [{"id": "moon", "kind": "moon", "at": {"x": 0.5, "y": 0.42}, "scale": 1.4}],
+      "timeline": [],
+      "camera": [{"t": 0, "shot": "object", "on": "moon", "fill": 0.55, "push": 0.06}],
+      "transition_in": "dissolve"
+    },
+    {
+      "id": "throat",
+      "duration": 5,
+      "setting": {"id": "svarga-flat", "time": "day"},
+      "actors": [{"id": "shiva", "at": "center", "view": "front"}, {"id": "indra", "at": "center-right", "view": "front"}],
+      "props": [],
+      "timeline": [],
+      "camera": [{"t": 0, "shot": "detail", "on": "shiva.throat"}],
+      "transition_in": "double-exposure"
+    },
+    {
+      "id": "shiva-face",
+      "duration": 5,
+      "setting": {"id": "svarga-flat", "time": "day"},
+      "actors": [{"id": "shiva", "at": "center", "view": "front"}],
+      "props": [],
+      "timeline": [],
+      "camera": [{"t": 0, "shot": "medium", "on": "shiva", "push": 0.06}],
+      "transition_in": "double-exposure"
+    },
+    {
+      "id": "foot",
+      "duration": 5,
+      "setting": {"id": "svarga-flat", "time": "day"},
+      "actors": [],
+      "props": [{"id": "elephant", "kind": "airavata", "at": "center-left", "scale": 1.2},
+        {"id": "garland", "kind": "garland", "at": {"x": 0.408}, "scale": 1, "z": 1}],
+      "timeline": [],
+      "camera": [{"t": 0, "shot": "detail", "on": "elephant.foot", "fill": 0.6}]
+    },
+    {
+      "id": "horse",
+      "duration": 5,
+      "setting": {"id": "svarga-flat", "time": "day"},
+      "actors": [],
+      "props": [{"id": "horse", "kind": "white-horse", "at": "center"}],
+      "timeline": [],
+      "camera": [{"t": 0, "shot": "object", "on": "horse"}]
+    }
+  ]
+}

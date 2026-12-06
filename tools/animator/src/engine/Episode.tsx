@@ -28,8 +28,8 @@ export function totalFrames(episode: EpisodeSpec): number {
 
 /** Seconds each transition takes. Overlapping ones run over the end of the outgoing scene. */
 const LENGTH: Record<string, number> = {cut: 0, continue: 0, dissolve: 0.5, "fade-black": 0.35, "fade-white": 0.3, whip: 0.35,
-  wipe: 0.5};
-const OVERLAPS = new Set(["dissolve", "whip", "wipe"]);
+  wipe: 0.5, "double-exposure": 1.5};
+const OVERLAPS = new Set(["dissolve", "double-exposure", "whip", "wipe"]);
 
 type Edge = {kind: string; frames: number};
 
@@ -47,6 +47,9 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
     const p = ease("inOut", frame / enter.frames);
     switch (enter.kind) {
       case "dissolve": style.opacity = p; break;
+      // A slow overprint: the incoming picture rises over the outgoing one, which lingers underneath, so the two
+      // are both visible for most of the 1.5 s (Shiva dissolving into Shiva).
+      case "double-exposure": style.opacity = ease("inOut", p); break;
       case "whip":
         style.transform = `translateX(${(1 - p) * 100}%)`;
         style.filter = `blur(${Math.sin(Math.PI * p) * 18}px)`;

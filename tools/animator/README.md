@@ -122,7 +122,19 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
   - `camera`: keys with a shot size (`establishing` … `insert`), a subject it follows, and `shake`.
     Use `portrait: "dialogue"` on a close shot for a tight head-and-shoulders composition, or
     `portrait: "push"` to move in gently during the hold.
-  - `transition_in`: `cut`, `dissolve`, `fade-black`, `fade-white`, `whip` or `wipe`.
+  - Non-person shots (the reference's object and detail pictures), set in `camera` keys:
+    - `{"shot": "object", "on": "amrita-pot"}`: one prop or treasure as the subject, large and centred (50% of the
+      frame height by default; `fill` changes it), neighbours ignored. New props for it: `amrita-pot` (glowing kumbha
+      with light rays), `moon`, `white-horse`; `garland`, `conch`, `airavata` and the rest work too. Add `aura: true`
+      to a prop for a halo.
+    - `{"shot": "detail", "on": "shiva.throat"}`: an extreme close-up that frames only its target and fills 80% of the
+      frame height (`fill` 0.2-0.95). Actor parts: `face`, `throat`, `hand`, `feet`. Prop parts: `airavata.foot`,
+      `airavata.head`, `airavata.trunk`, `amrita-pot.mouth`, or any part the manifest lists. It crops neighbours on
+      purpose, so the checker does not test it for clipped actions (it only needs `on`).
+    - `"push": 0.06` on any camera key: a slow continuous push-in over the key's span (zoom +6% by its end).
+  - `transition_in`: `cut`, `dissolve` (0.5 s), `double-exposure` (1.5 s overprint: the outgoing picture lingers
+    semi-transparent over the incoming one, for before-and-after such as Shiva dissolving into Shiva), `fade-black`,
+    `fade-white`, `whip` or `wipe`. `examples/object-detail.json` shows all of them.
 - `duration` is a minimum: `preview.py` lengthens a scene to fit its narration.
 
 Examples: `pandora-jar.json` (phase 0 proof), `icarus-benchmark.json` (three Icarus shots rebuilt as data),

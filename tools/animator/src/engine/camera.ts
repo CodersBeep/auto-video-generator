@@ -232,9 +232,64 @@ function keepTogether(state: SceneState, refs: string[], zoom: number, safe: num
   return fitGroup(bounds, {cx: (left + right) / 2, cy: (top + bottom) / 2 + STAGE.height / zoom * safe / 2, zoom}, safe);
 }
 
+const SUBJECT_SHOTS = new Set(["object", "detail"]);
+const isSubjectShot = (shot: string) => SUBJECT_SHOTS.has(shot);
+/** Frame height an object or detail shot fills unless the key says otherwise. */
+const DEFAULT_FILL: Record<string, number> = {object: 0.5, detail: 0.8};
+
+/** The part of an actor a detail shot frames: a box around it, in stage pixels. */
+function actorPartBounds(actor: ActorState, part: string): Bounds {
+  const s = actor.scale, {headRx: rx, headRy: ry} = actor.body;
+  const face = faceOf(actor);
+  const j = viewJoints(actor.body, actor.pose, facesFront(actor));
+  switch (part) {
+    case "throat": {
+      // Jaw to collar: the neck with the chin above it, centred just under the face.
+      const c = {x: face.x, y: face.y + 1.0 * ry * s};
+      return around(c, 1.25 * rx * s, 1.5 * ry * s);
+    }
+    case "hand": case "hands": return merge([j.handF, j.handB].map(p => around(bodyPoint(actor, p), 22 * s)));
+    case "feet": case "foot": return merge([j.ankleF, j.ankleB].map(p => around(bodyPoint(actor, {x: p.x + 6, y: p.y}), 30 * s)));
+    default: return around(face, 1.2 * rx * s, 1.3 * ry * s);
+  }
+}
+
+/**
+ * An object or detail shot: frames only the named target, large and centred, whatever stands beside it. A prop is
+ * framed whole (or at its named part, such as an elephant's foot); an actor part is "face", "throat", "hand" or
+ * "feet". The target fills `fill` of the frame height (width permitting). Neighbours are ignored on purpose, so
+ * the picture crops other figures rather than widening to keep them.
+ */
+function subjectCamera(state: SceneState, on: string | undefined, shot: string, fill?: number, safe = 0): Camera {
+  const [id, part = ""] = (on ?? "").split(".");
+  const actor = state.actors.find(a => a.id === id && a.opacity > 0);
+  const prop = state.props.get(id);
+  let bounds: Bounds | undefined;
+  if (actor) bounds = actorPartBounds(actor, part);
+  else if (prop?.opacity) {
+    bounds = propBounds(prop);
+    if (part && propShape(prop.spec.kind).parts[part]) {
+      const at = propPoint(prop, part);
+      // A named part (a foot, a mouth) is a small region round its anchor, a third of the prop at most.
+      const reach = Math.min(0.45 * (bounds.right - bounds.left), 0.45 * (bounds.bottom - bounds.top), 110);
+      bounds = around(at, reach);
+    }
+  }
+  if (!bounds) return frameOn(state, undefined, "establishing", undefined, safe);
+  const share = fill ?? DEFAULT_FILL[shot];
+  const h = Math.max(bounds.bottom - bounds.top, 1), w = Math.max(bounds.right - bounds.left, 1);
+  const zoom = clamp(Math.min(STAGE.height * share / h, STAGE.width * 0.9 / w), 1, 9);
+  // An object sits above the caption strip; a detail fills the frame and lets the captions overlay it.
+  const lift = shot === "object" ? STAGE.height / zoom * safe / 2 : 0;
+  const centred = {cx: (bounds.left + bounds.right) / 2, cy: (bounds.top + bounds.bottom) / 2 + lift, zoom};
+  // A detail may sit on the edge of the painted stage (a foot on the ground): keep it centred rather than slide it.
+  return shot === "detail" ? centred : insideStage(centred);
+}
+
 function frameOn(state: SceneState, on: string | undefined, shot: string, angle?: string, safe = 0,
-                 group?: string[], at?: {x: number; y: number}): Camera {
+                 group?: string[], at?: {x: number; y: number}, fill?: number): Camera {
   if (shot === "extreme-wide") return {cx: STAGE.width / 2, cy: 345, zoom: 0.65};
+  if (isSubjectShot(shot)) return subjectCamera(state, on, shot, fill, safe);
   let zoom = STAGE.width / VIEW_WIDTH[shot];
   // A sign is read, not glanced at: its whole board stays in frame (above the caption zone) whatever the shot size.
   const sign = on && shot !== "establishing" && !group?.length ? state.props.get(on.split(".")[0]) : undefined;
@@ -324,7 +379,7 @@ function references(key: CameraKey): string[] {
 
 function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: number, safe: number): ShotPlan | undefined {
   const key = keys[i];
-  if (key.shot === "extreme-wide") return;
+  if (key.shot === "extreme-wide" || isSubjectShot(key.shot)) return;
   const refs = references(key);
   if (!refs.some(ref => state.actors.some(actor => actor.id === ref.split(".")[0]))) return;
   // Replay with the same bodies the caller evaluated. Rig is the only cast field the timeline reads.
@@ -560,8 +615,26 @@ function interpolateCamera(from: Camera, to: Camera, progress: number): Camera {
     ...(from.blur || to.blur ? {blur: lerp(from.blur ?? 0, to.blur ?? 0, progress)} : {})};
 }
 
-/** Camera at time t, retaining the current shot's subjects until the next key takes over. */
+/** Camera at time t, with the active key's slow push (`push`) applied over its span. */
 export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context?: ShotContext): Camera {
+  const cam = baseCameraAt(scene, state, t, context);
+  const keys = [...scene.camera].sort((a, b) => a.t - b.t);
+  const i = activeKey(keys, t);
+  const push = keys[i].push;
+  if (!push) return cam;
+  const end = keys[i + 1]?.t ?? scene.duration;
+  const progress = ease("inOut", clamp((t - keys[i].t) / Math.max(0.01, end - keys[i].t), 0, 1));
+  return {...cam, zoom: cam.zoom * (1 + push * progress)};
+}
+
+/** Camera at time t, retaining the current shot's subjects until the next key takes over. */
+function baseCameraAt(scene: SceneSpec, state: SceneState, t: number, context?: ShotContext): Camera {
+  {
+    // An object or detail shot frames its target alone, even inside a held sequence that otherwise keeps one master view.
+    const keys = [...scene.camera].sort((a, b) => a.t - b.t);
+    const key = keys[activeKey(keys, t)];
+    if (isSubjectShot(key.shot)) return subjectCamera(state, key.on, key.shot, key.fill, scene.captions.length ? CAPTION_ZONE : 0);
+  }
   if (context?.master && !scene.camera[0]?.follow) {
     const {start, end, duration} = context.master;
     const progress = clamp(((context.options.sequenceTime ?? 0) + t) / duration, 0, 1);
@@ -607,7 +680,7 @@ export function cameraAt(scene: SceneSpec, state: SceneState, t: number, context
     const start = next.t - span;
     if (t > start) {
       const target = planShot(scene, state, keys, i + 1, safe)?.camera
-        ?? frameOn(state, next.on, next.shot, next.angle, safe, next.frame, next.at);
+        ?? frameOn(state, next.on, next.shot, next.angle, safe, next.frame, next.at, next.fill);
       const p = ease(next.ease, (t - start) / span);
       cam = interpolateCamera(current, target, p);
       shake = lerp(shake, next.shake, p);

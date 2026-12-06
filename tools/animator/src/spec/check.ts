@@ -205,6 +205,18 @@ export function manifest() {
     transitions: TRANSITIONS,
     attachments: ["wings"],
     shots: SHOTS,
+    shot_notes: {
+      object: "a single prop or treasure as the subject: `on` names the prop, it is framed large and centred (fill 0.5 of the frame height by default; set `fill`), neighbours ignored. Use for the pot of amrita, the moon, the white horse, a garland, the conch. Add the prop's `aura: true` for a glow.",
+      detail: "an extreme close-up that frames ONLY its target and fills 0.8 of the frame height (set `fill`): `on` is an actor part (`shiva.face`, `shiva.throat`, `shiva.hand`, `shiva.feet`) or a prop part (`airavata.foot`, `airavata.head`, `amrita-pot.mouth`). It deliberately crops everything else, so the checker does not test it for clipped actions.",
+    },
+    camera_options: {
+      push: "a slow continuous push-in over the key's span on any shot: 0.06 grows the zoom 6% by the key's end (the reference's default calm motion).",
+      fill: "for object and detail shots: the share of the frame height the target fills (0.2-0.95).",
+    },
+    transition_notes: {
+      dissolve: "a 0.5 s cross-fade between pictures in one place",
+      "double-exposure": "a slow 1.5 s overprint: the outgoing picture lingers semi-transparent over the incoming one (Shiva dissolving into Shiva; before and after)",
+    },
     emotions: EMOTIONS,
   };
 }
