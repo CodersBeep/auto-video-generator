@@ -69,7 +69,7 @@ class ArtPlanTests(unittest.TestCase):
         with self.settings(IMAGE_GENERATOR_URL="x"):
             stats = art_plan.add_images(self.episode, self.folder, ("x",), ask=lambda *a: PLAN,
                                         generate=fake_generator(self.folder, self.calls))
-        self.assertEqual({"worlds": 2, "setpieces": 2}, stats)
+        self.assertEqual({"worlds": 2, "setpieces": 2, "missing": []}, stats)
         scenes = {s["id"]: s for s in self.episode["scenes"]}
         self.assertEqual({"src": "images/world-kailash-hall.png", "ground": 0.72}, scenes["s1"]["setting"]["image"])
         self.assertEqual("kailash", scenes["s1"]["setting"]["id"])  # library setting stays as the fallback
@@ -111,9 +111,56 @@ class ArtPlanTests(unittest.TestCase):
             with self.settings(IMAGE_GENERATOR_URL="x", IMAGE_COST_USD="0.04"):
                 stats = art_plan.add_images(self.episode, self.folder, ("x",), ask=lambda *a: PLAN,
                                             generate=fake_generator(self.folder, self.calls))
-        self.assertEqual({"worlds": 1, "setpieces": 0}, stats)
+        self.assertEqual({"worlds": 1, "setpieces": 0,
+                          "missing": ["world-world-road", "setpiece-mango", "setpiece-race"]}, stats)
         self.assertEqual(1, len(self.calls))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(REFERENCE.is_file(), "Ganesha fixture is unavailable")
+class FillOverDaysTests(unittest.TestCase):
+    """A day's free image quota covers part of the plan; later days make only the missing pictures."""
+
+    def setUp(self):
+        self.episode = json.loads(REFERENCE.read_text())
+        self.work = tempfile.TemporaryDirectory()
+        self.folder = Path(self.work.name)
+        self.staged = self.folder / "ganesha.episode.json"
+
+    def tearDown(self):
+        self.work.cleanup()
+
+    def test_quota_runs_out_then_fill_completes_without_remaking_pictures(self):
+        calls, day_one = [], fake_generator(self.folder, [])
+
+        def quota_of_two(prompt, kind, tradition):
+            calls.append(prompt)
+            return day_one(prompt, kind, tradition) if len(calls) <= 2 else None
+
+        with patch("ai_episode.local_settings", return_value={}):
+            stats = art_plan.add_images(self.episode, self.folder, ("x",), ask=lambda *a: copy.deepcopy(PLAN),
+                                        generate=quota_of_two, name=self.staged.name)
+        self.assertEqual(2, len(stats["missing"]))
+        self.staged.write_text(json.dumps(self.episode))
+        self.assertTrue((self.folder / "ganesha.art-plan.json").is_file())
+        self.assertTrue((self.folder / "ganesha.base.json").is_file())
+
+        day_two, charged = [], []
+        with patch("ai_episode.local_settings", return_value={}):
+            missing = art_plan.fill(self.staged, fake_generator(self.folder, day_two),
+                                    charge=lambda cost, label: charged.append(label) or True)
+        self.assertEqual([], missing)
+        self.assertEqual(2, len(day_two))  # only the two missing pictures were made
+        self.assertEqual(2, len(charged))  # pictures from day one cost nothing again
+        scenes = {s["id"]: s for s in json.loads(self.staged.read_text())["scenes"]}
+        self.assertEqual("images/setpiece-mango.png", scenes["s2"]["setpiece"]["src"])
+        self.assertEqual("images/setpiece-race.png", scenes["s15"]["setpiece"]["src"])
+        self.assertEqual("images/world-kailash-hall.png", scenes["s1"]["setting"]["image"]["src"])
+
+    def test_fill_without_a_saved_plan_reports_nothing_planned(self):
+        self.staged.write_text(json.dumps(self.episode))
+        with patch("ai_episode.local_settings", return_value={}):
+            self.assertIsNone(art_plan.fill(self.staged, lambda *a: None))

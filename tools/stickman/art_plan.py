@@ -26,7 +26,8 @@ MAX_WORLDS = 6
 MIN_SETPIECES, MAX_SETPIECES = 3, 5
 SETPIECE_HOLD = 6.0  # seconds a signature picture stays on screen at least
 SETPIECE_GAP = 2     # scenes between two signature pictures at least
-DEFAULT_COST = 0.04
+DEFAULT_COST = 0.016
+BACKDROP_GROUND = 0.78  # the ground line the image service asks backdrops for
 
 SYSTEM = """You are the art director of an illustrated mythology video. Backdrops and signature pictures are made \
 by an image model; the characters that act and speak are separate animated figures that stand in front of the \
@@ -158,9 +159,13 @@ def apply(episode, art, folder, generate, *, tradition=None, cost=DEFAULT_COST, 
     images = folder / "images"
     chapters = dict(chapters_of(episode))
     scenes = {scene["id"]: scene for group in chapters.values() for scene in group}
-    stats = {"worlds": 0, "setpieces": 0}
+    stats = {"worlds": 0, "setpieces": 0, "missing": []}
 
     def make(prompt, kind, name):
+        target = images / f"{name}.png"
+        if target.is_file():  # made on an earlier day: reuse it, no call and no charge
+            ground = 1.0 if kind == "SETPIECE" else BACKDROP_GROUND
+            return {"src": f"images/{name}.png", "ground": ground}
         if charge and not charge(cost, f"image {name}"):
             print(f"Image budget reached; skipping {name}", flush=True)
             return None
@@ -170,7 +175,6 @@ def apply(episode, art, folder, generate, *, tradition=None, cost=DEFAULT_COST, 
             if not source or not source.is_file():
                 return None
             images.mkdir(parents=True, exist_ok=True)
-            target = images / f"{name}.png"
             if source.resolve() != target.resolve():
                 shutil.copyfile(source, target)
             return {"src": f"images/{name}.png", "ground": made.get("ground", 0.7)}
@@ -181,6 +185,7 @@ def apply(episode, art, folder, generate, *, tradition=None, cost=DEFAULT_COST, 
     for world in art["worlds"]:
         made = make(world["prompt"], "BACKDROP", f"world-{world['id']}")
         if not made:
+            stats["missing"].append(f"world-{world['id']}")
             continue
         stats["worlds"] += 1
         for number in world["chapters"]:
@@ -192,6 +197,8 @@ def apply(episode, art, folder, generate, *, tradition=None, cost=DEFAULT_COST, 
     for piece in art["setpieces"]:
         made = make(piece["prompt"], "SETPIECE", f"setpiece-{piece['id']}")
         scene = scenes.get(piece["line"])
+        if not made:
+            stats["missing"].append(f"setpiece-{piece['id']}")
         if not made or not scene:
             continue
         stats["setpieces"] += 1
@@ -232,8 +239,17 @@ def http_generator(url):
     return generate
 
 
-def add_images(episode, folder, settings=None, *, generate=None, ask=None):
-    """The whole step. Does nothing (and calls no model) unless an image generator is available."""
+def saved_paths(folder, name):
+    """(art plan, episode before pictures) kept beside a staged episode so later days can fill missing pictures."""
+    stem = name[:-len(".episode.json")] if name and name.endswith(".episode.json") else (name or "episode")
+    return Path(folder) / f"{stem}.art-plan.json", Path(folder) / f"{stem}.base.json"
+
+
+def add_images(episode, folder, settings=None, *, generate=None, ask=None, name=None):
+    """The whole step. Does nothing (and calls no model) unless an image generator is available.
+
+    The plan and the episode as the director left it are saved beside the staged episode, so `fill` can make the
+    pictures the day's free image quota did not cover and put them in, with the same prompts and file names."""
     import ai_episode
     import spend
     if episode.get("format") != "story":
@@ -247,11 +263,66 @@ def add_images(episode, folder, settings=None, *, generate=None, ask=None):
     art = plan(episode, settings, ask)
     if art is None:
         return None
+    plan_path, base_path = saved_paths(folder, name)
+    plan_path.write_text(json.dumps(art, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    base_path.write_text(json.dumps(episode, ensure_ascii=False) + "\n", encoding="utf-8")
     try:
         cost = float(config.get("IMAGE_COST_USD") or DEFAULT_COST)
     except ValueError:
         cost = DEFAULT_COST
     stats = apply(episode, art, folder, generate, tradition=episode.get("tradition") or None, cost=cost,
                   charge=spend.charge)
-    print(f"Art plan: {stats['worlds']} backdrops, {stats['setpieces']} signature pictures", flush=True)
+    report(stats)
     return stats
+
+
+def report(stats):
+    missing = stats["missing"]
+    print(f"Art plan: {stats['worlds']} backdrops, {stats['setpieces']} signature pictures"
+          + (f"; {len(missing)} still missing ({', '.join(missing)}): run `art_plan.py fill` again tomorrow"
+             if missing else "; all pictures ready"), flush=True)
+
+
+def default_url(config):
+    port = config.get("SERVER_PORT") or "8080"
+    return config.get("IMAGE_GENERATOR_URL") or f"http://127.0.0.1:{port}/api/v1/internal/images"
+
+
+def fill(staged, generate=None, *, cost=None, charge=None):
+    """Make the planned pictures that are still missing and rewrite the staged episode from its saved base.
+    Returns the names still missing (empty when the episode is complete), or None when nothing was planned."""
+    import ai_episode
+    staged = Path(staged)
+    plan_path, base_path = saved_paths(staged.parent, staged.name)
+    if not plan_path.is_file() or not base_path.is_file():
+        print(f"No saved art plan beside {staged}", flush=True)
+        return None
+    config = ai_episode.local_settings()
+    generate = generate or http_generator(default_url(config))
+    if generate is None:
+        print("Image generation is not available (is the app running with an image provider?)", flush=True)
+        generate = lambda *_: None  # still re-applies the pictures already made
+    episode = json.loads(base_path.read_text(encoding="utf-8"))
+    art = json.loads(plan_path.read_text(encoding="utf-8"))
+    if cost is None:
+        try:
+            cost = float(config.get("IMAGE_COST_USD") or DEFAULT_COST)
+        except ValueError:
+            cost = DEFAULT_COST
+    stats = apply(episode, art, staged.parent, generate, tradition=episode.get("tradition") or None, cost=cost,
+                  charge=charge)
+    staged.write_text(json.dumps(episode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    report(stats)
+    return stats["missing"]
+
+
+if __name__ == "__main__":
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(description="Make a staged episode's missing art-plan pictures.")
+    parser.add_argument("command", choices=["fill"])
+    parser.add_argument("episode", type=Path, help="the staged *.episode.json")
+    arguments = parser.parse_args()
+    missing = fill(arguments.episode)
+    sys.exit(2 if missing is None else (1 if missing else 0))
