@@ -3646,12 +3646,44 @@ def flat_places(episode):
     a story about the churning."""
     places = manifest()["settings"]
     swap = {old: new for old, new in FLAT_PLACE.items() if new in places}
-    if "milk-ocean" in places and MILK_OCEAN.search(" ".join(s.get("narration", "") for s in episode["scenes"])):
-        swap["rocky-coast"] = "milk-ocean"
+    churning = "milk-ocean" in places and MILK_OCEAN.search(" ".join(s.get("narration", "") for s in episode["scenes"]))
+    if churning:
+        swap.update({sea: "milk-ocean" for sea in OCEAN_PLACES})
     for scene in episode["scenes"]:
         setting = scene.get("setting") or {}
         if setting.get("id") in swap and not setting.get("image"):
             setting["id"] = swap[setting["id"]]
+    if churning:
+        hold_the_ocean(episode["scenes"])
+
+
+# Places that are the open sea; in the churning they are all the one ocean of milk.
+OCEAN_PLACES = ("rocky-coast", "sea", "sea-cliff", "sea-from-above", "fjord-shore")
+# Lines that really are indoors, so the ocean passage lets them leave the water.
+NAMED_INDOORS = re.compile(r"\b(?:palace|halls?|court|throne|heaven\w*|svarga|swarga|temple|home|house|chamber)\b", re.I)
+
+
+def hold_the_ocean(scenes):
+    """The reference holds the white ocean through the churning: poison, treasures and the pot all rise out of it.
+    An indoor scene in the middle of that passage stays at the ocean unless its line names an indoor place; a held
+    continuation follows the scene it continues, so 'continue' keeps one place on both sides."""
+    last, moved = None, None
+    for scene in scenes:
+        setting = scene.get("setting") or {}
+        place = setting.get("id")
+        held = scene.get("transition_in") == "continue"
+        if held and moved and place == moved[0]:
+            setting["id"] = moved[1]
+        elif (not held and last == "milk-ocean" and not setting.get("image") and indoor_setting(place, setting)
+              and not NAMED_INDOORS.search(scene.get("narration", ""))):
+            moved = (place, "milk-ocean")
+            setting["id"] = "milk-ocean"
+            for key in ("room", "recipe"):
+                setting.pop(key, None)
+        else:
+            moved = None
+        if setting.get("id") != "cosmic-void":  # a symbol shot on the void does not end the ocean passage
+            last = setting.get("id")
 
 
 def hero_pass(episode):

@@ -31,3 +31,20 @@ class FlatPlacesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OceanPassageTests(unittest.TestCase):
+    def test_the_churning_holds_the_white_ocean(self):
+        episode = {"scenes": [scene("s1", "sea", "They began to churn the ocean."),
+                              scene("s2", "cosmic-void", "Poison rose."),
+                              scene("s3", "indian-palace", "Shiva drank the poison."),
+                              scene("s3b", "indian-palace", "His throat turned blue.", "continue"),
+                              scene("s4", "indian-palace", "Back in the palace, the gods rejoiced.")]}
+        director.flat_places(episode)
+        self.assertEqual(["milk-ocean", "cosmic-void", "milk-ocean", "milk-ocean", "indian-palace"],
+                         [s["setting"]["id"] for s in episode["scenes"]])
+
+    def test_other_stories_keep_their_sea(self):
+        episode = {"scenes": [scene("s1", "sea", "Hanuman leapt across the sea.")]}
+        director.flat_places(episode)
+        self.assertEqual("sea", episode["scenes"][0]["setting"]["id"])
