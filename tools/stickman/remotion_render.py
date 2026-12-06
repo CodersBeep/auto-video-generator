@@ -17,6 +17,7 @@ from statistics import median
 import subprocess
 
 import packaging
+import narration
 import quality
 import patterns
 import performance
@@ -25,8 +26,9 @@ import sound
 ANIMATOR = Path(os.environ.get("ANIMATOR_DIR", Path(__file__).resolve().parents[1] / "animator"))
 TAIL = 0.45  # seconds of picture after the last word of each scene
 MAX_GAP = 0.6
-VOICE, RATE = "en-US-AvaMultilingualNeural", "-4%"
-CHAPTER_RATE = "-8%"
+VOICE = "en-US-AvaMultilingualNeural"
+RATE = narration.DEFAULTS["NARRATION_RATE"]  # the pacing numbers live in narration.settings()
+CHAPTER_RATE = RATE
 SPEAK = Path(__file__).resolve().parent / "speak.py"
 # Implicit animation times from the animator's timeline.ts and grapple.ts.
 ACTION_DURATION = {
@@ -205,6 +207,14 @@ def retime(scene, words):
     return True
 
 
+def line_gap(scene, pace):
+    """Seconds of picture after a line's last word: the beat before the next line, longer after the series line."""
+    text = scene.get("narration", "").lower()
+    names = [name.lower() for name in packaging.series_names() if name]
+    named = any(name in text for name in names) or "let's begin" in text
+    return max(TAIL if not named else 0.0, pace["NARRATION_SERIES_GAP" if named else "NARRATION_LINE_GAP"])
+
+
 def narration_max_gap():
     try:
         gap = float(os.environ.get("NARRATION_MAX_GAP", MAX_GAP))
@@ -213,8 +223,14 @@ def narration_max_gap():
     return max(TAIL, gap) if math.isfinite(gap) else MAX_GAP
 
 
-def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, travel_shift=0.0, held_next=False):
-    """Trim the trailing hold after narration and keep the staged beats in view."""
+def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, travel_shift=0.0, held_next=False,
+                 tail=None, continuous=False):
+    """Trim the trailing hold after narration and keep the staged beats in view.
+
+    `tail` is the picture held after the last word (the beat before the next line). A `continuous` shot is one
+    slice of a line's single take: it ends where its slice ends, because the next shot starts on the next word.
+    """
+    tail = TAIL if tail is None else tail
     if max_gap is None:
         max_gap = narration_max_gap()
     planned = scene["duration"]
@@ -256,8 +272,11 @@ def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, trav
             staged_end = max(staged_end, planned + travel_shift)
         staged_end = max(staged_end, action["t"] + duration + frame_margin)
     audio_end = audio_length + 1 / fps if audio_length is not None else 0.0
-    scene["duration"] = round(max(0.5, spoken + TAIL, audio_end, staged_end,
-                                  min(planned, spoken + max_gap)), 9)
+    if continuous:
+        scene["duration"] = round(max(0.5, spoken, staged_end), 9)
+    else:
+        scene["duration"] = round(max(0.5, spoken + tail, audio_end, staged_end,
+                                      min(planned, spoken + max_gap)), 9)
     falls = {cue["who"]: cue["t"] for cue in scene.get("timeline", []) if cue["do"] == "fall-down"}
     for cue in scene.get("timeline", []):
         if "stride" in cue:
@@ -556,28 +575,37 @@ def render_episode(source, work, output, args):
     validate_staging(work / "prepared.json")
     scenes = episode["scenes"]
 
-    rate = CHAPTER_RATE if chaptered else RATE
+    pace = narration.settings()
+    rate = pace["NARRATION_RATE"]
+
+    def reveal_for(scene, text):
+        if scene and (sound.reveal(scene) or scene.get("id") in headlines):
+            return (scene.get("key") or {}).get("word") or next(
+                (word for word in text.split() if re.search(r"\b(?:reveal|appear|transform|admit|unmask)\w*", word, re.I)),
+                text.split()[0])
+        return None
+
+    def delivery(reveal_word):
+        return {k: v for k, v in (("ffmpeg", args.ffmpeg), ("reveal_word", reveal_word), ("rate", rate))
+                if v != {"ffmpeg": "ffmpeg", "reveal_word": None, "rate": RATE}[k]}
+
+    def finish(text, voice, words):
+        """Subtitles and captions for one clip, from its word timings."""
+        if args.subtitles and words:
+            sentence_subtitles(words, text, voice.with_suffix(".srt"))
+        if args.subtitles:
+            caption_timeline(voice.with_suffix(".srt"), voice.with_suffix(".tsv"), text)
 
     def narrate(text, voice, scene=None):
         text = text.strip()
         if not text:
             return None
-        reveal_word = None
-        if scene and (sound.reveal(scene) or scene.get("id") in headlines):
-            reveal_word = (scene.get("key") or {}).get("word") or next(
-                (word for word in text.split() if re.search(r"\b(?:reveal|appear|transform|admit|unmask)\w*", word, re.I)),
-                text.split()[0])
-        extra = {k: v for k, v in (("ffmpeg", args.ffmpeg), ("reveal_word", reveal_word), ("rate", rate))
-                 if v != {"ffmpeg": "ffmpeg", "reveal_word": None, "rate": RATE}[k]}
-        words = speak(args.edge_tts, text, voice, **extra)
+        words = speak(args.edge_tts, text, voice, **delivery(reveal_for(scene, text)))
         if words is None:
             subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
-            subprocess.run([args.edge_tts, "--voice", VOICE, f"--rate={CHAPTER_RATE if chaptered else RATE}",
+            subprocess.run([args.edge_tts, "--voice", VOICE, f"--rate={rate}",
                             "--text", text, "--write-media", str(voice), *subtitles], check=True)
-        elif args.subtitles:
-            sentence_subtitles(words, text, voice.with_suffix(".srt"))
-        if args.subtitles:
-            caption_timeline(voice.with_suffix(".srt"), voice.with_suffix(".tsv"), text)
+        finish(text, voice, words)
         return voice, words
 
     def probe_length(voice):
@@ -585,16 +613,56 @@ def render_episode(source, work, output, args):
             [args.ffprobe, "-v", "error", "-show_entries", "format=duration",
              "-of", "default=nw=1:nk=1", str(voice)], text=True))
 
+    def narrate_line(first, last):
+        """One take for a line whose shots are scenes first..last; each shot gets its slice of the take.
+
+        Returns {scene index: (voice, words)}, or None when the take cannot be split reliably (the shots are then
+        narrated one by one).
+        """
+        members = scenes[first:last + 1]
+        texts = [scene["narration"].strip() for scene in members]
+        reveal_word = next((w for scene, text in zip(members, texts) if (w := reveal_for(scene, text))), None)
+        take = work / f"voice-line-{first}.mp3"
+        words = speak(args.edge_tts, " ".join(texts), take, **delivery(reveal_word))
+        firsts = narration.first_words(texts, words) if words else None
+        if not firsts:
+            return None
+        cuts = narration.cut_times(words, firsts, probe_length(take))
+        paths = [work / f"voice-{index}.mp3" for index in range(first, last + 1)]
+        narration.slice_audio(args.ffmpeg, take, cuts, paths)
+        out = {}
+        for index, voice_path, text, shot_words in zip(range(first, last + 1), paths, texts,
+                                                       narration.slice_words(words, firsts, cuts)):
+            finish(text, voice_path, shot_words)
+            out[index] = (voice_path, shot_words)
+        return out
+
     end = scenes[-1]
     cta = (packaging.story_cta(episode.get("title"))
            if episode.get("format") == "story" and end.get("id") == "end"
            and (end.get("card") or {}).get("calm") and end.get("narration", "").strip() else None)
     headlines = {scenes[i]["id"] for i in sound.headline_turns(scenes)} if episode.get("format") == "story" else set()
+    lines = [group for group in narration.line_groups(scenes) if not (cta and scenes[group[1]] is end)]
+    in_line = {index for first, last in lines for index in range(first, last + 1)}
+    continuing = {index for first, last in lines for index in range(first, last)}  # all but a line's last shot
+    narrated = [None] * len(scenes)
     with ThreadPoolExecutor(max_workers=3) as pool:
-        jobs = [pool.submit(narrate, scene.get("narration", ""), work / f"voice-{index}.mp3", scene)
-                for index, scene in enumerate(scenes)]
+        jobs = {index: pool.submit(narrate, scene.get("narration", ""), work / f"voice-{index}.mp3", scene)
+                for index, scene in enumerate(scenes) if index not in in_line}
+        line_jobs = {group: pool.submit(narrate_line, *group) for group in lines}
         cta_job = pool.submit(narrate, cta, work / "voice-cta.mp3") if cta else None
-        narrated = [job.result() for job in jobs]
+        for index, job in jobs.items():
+            narrated[index] = job.result()
+        for (first, last), job in line_jobs.items():
+            done = job.result()
+            if done is None:
+                quality.warn(f"Line {scenes[first]['id']} to {scenes[last]['id']}: the one-take narration could not "
+                             "be split by words; narrating its shots one by one")
+                continuing -= set(range(first, last))
+                done = {index: narrate(scenes[index]["narration"], work / f"voice-{index}.mp3", scenes[index])
+                        for index in range(first, last + 1)}
+            for index, item in done.items():
+                narrated[index] = item
         cta_audio = cta_job.result() if cta_job else None
     voices = [item[0] if item else None for item in narrated]
 
@@ -650,8 +718,14 @@ def render_episode(source, work, output, args):
         next_scene = scenes[index + 1] if index + 1 < len(scenes) else {}
         held_next = bool(scene.get("sequence") and next_scene.get("transition_in") == "continue"
                          and next_scene.get("sequence", {}).get("id") == scene["sequence"]["id"])
-        fit_duration(scene, spoken, audio_length=audio_length, fps=fps, max_gap=max_gap,
-                     travel_shift=travel_shift, held_next=held_next)
+        if index in continuing:
+            # A slice of a line's one take: the shot lasts exactly as long as its slice, so the next shot starts on
+            # the next word and the voice never gaps or doubles at the cut.
+            fit_duration(scene, audio_length, fps=fps, max_gap=max_gap, travel_shift=travel_shift,
+                         held_next=held_next, continuous=True)
+        else:
+            fit_duration(scene, spoken, audio_length=audio_length, fps=fps, max_gap=max_gap,
+                         travel_shift=travel_shift, held_next=held_next, tail=line_gap(scene, pace))
         if scene.get("card", {}).get("calm"):
             scene["duration"] = max(scene["duration"], packaging.END_LENGTH)
         if words:
