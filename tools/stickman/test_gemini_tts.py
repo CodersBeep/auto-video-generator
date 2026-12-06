@@ -108,22 +108,46 @@ class CacheKeyTests(unittest.TestCase):
 class SqueezeTests(unittest.TestCase):
     def test_long_silences_shrink_and_later_words_move_up(self):
         words = [[0, .5, "a"], [.6, 1.0, "b"], [3.0, 3.4, "c"], [3.5, 4.0, "d"]]
-        keep, cursor, shifted = gemini_tts.squeeze(words, {}, 1.0)
+        keep, shifted = gemini_tts.squeeze(words, [(1.0, 3.0)], [], .3, 1.0)
         self.assertEqual([[0, .5, "a"], [.6, 1.0, "b"], [2.0, 2.4, "c"], [2.5, 3.0, "d"]], shifted)
-        self.assertEqual([(0.0, 1.5)], keep)
-        self.assertEqual(2.5, cursor)
+        self.assertEqual([(0.0, 1.5), (2.5, None)], keep)
 
-    def test_a_line_start_gap_gets_its_own_limit(self):
-        words = [[0, .5, "a"], [1.5, 2.0, "b"], [3.0, 3.5, "c"]]
-        _, _, shifted = gemini_tts.squeeze(words, {1: .3}, 2.0)
-        self.assertEqual(.8, shifted[1][0])
-        self.assertEqual(2.3, shifted[2][0])
+    def test_a_line_start_silence_gets_its_own_limit(self):
+        words = [[0, .5, "a"], [2.0, 2.5, "b"], [3.0, 3.5, "c"]]
+        keep, shifted = gemini_tts.squeeze(words, [(.5, 2.0)], [1], .3, 2.0)
+        self.assertEqual([[0, .5, "a"], [.8, 1.3, "b"], [1.8, 2.3, "c"]], shifted)
+        self.assertEqual([(0.0, .65), (1.85, None)], keep)
 
-    def test_short_gaps_are_untouched(self):
+    def test_short_silences_are_untouched(self):
         words = [[0, .5, "a"], [.9, 1.2, "b"]]
-        keep, _, shifted = gemini_tts.squeeze(words, {}, 1.8)
-        self.assertEqual([], keep)
+        keep, shifted = gemini_tts.squeeze(words, [(.5, .9)], [], .3, 1.8)
+        self.assertEqual([(0.0, None)], keep)
         self.assertEqual(words, shifted)
+
+    def test_a_word_inside_a_removed_stretch_lands_at_its_start(self):
+        words = [[0, .5, "a"], [2.0, 2.2, "b"], [4.0, 4.5, "c"]]
+        _, shifted = gemini_tts.squeeze(words, [(1.0, 3.0)], [], .3, 1.0)
+        self.assertEqual(1.5, shifted[1][0])
+
+
+class CutTests(unittest.TestCase):
+    def test_a_cut_moves_to_the_middle_of_the_nearest_real_silence(self):
+        cuts = gemini_tts.refine_cuts([0, 4.0, 9.0, 12.0], [(4.4, 5.0), (8.9, 9.1), (11.9, 12.0)])
+        self.assertEqual([0, 4.7, 9.0, 12.0], cuts)
+
+    def test_a_cut_with_no_silence_in_reach_stays(self):
+        self.assertEqual([0, 4.0, 9.0], gemini_tts.refine_cuts([0, 4.0, 9.0], [(7.0, 7.5)]))
+
+
+class SnapTests(unittest.TestCase):
+    def test_words_that_run_into_a_pause_are_pulled_out_of_it(self):
+        words = [[0, 1.0, "a"], [1.15, 2.6, "b"], [2.6, 3.0, "c"]]
+        snapped = align.snap_words(words, [(1.2, 2.2)])
+        self.assertEqual([[0, 1.0, "a"], [2.2, 2.6, "b"], [2.6, 3.0, "c"]], snapped)
+
+    def test_a_word_ending_inside_a_pause_ends_where_the_pause_starts(self):
+        words = [[0, 1.6, "a"], [2.4, 3.0, "b"]]
+        self.assertEqual([[0, 1.2, "a"], [2.4, 3.0, "b"]], align.snap_words(words, [(1.2, 2.2)]))
 
 
 class RequestTests(unittest.TestCase):

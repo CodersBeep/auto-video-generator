@@ -92,6 +92,37 @@ def map_words(script, heard):
     return words
 
 
+def snap_words(words, silences):
+    """Pull word edges out of the silences the audio really has (whisper lets a word run into the pause after it).
+
+    `silences` is [(start, end)]. A word that starts inside a silence starts where the silence ends; one that ends
+    inside a silence ends where it starts. A word is never moved before the previous word's start or shortened to
+    nothing.
+    """
+    out, previous = [], 0.0
+    for a, b, word in words:
+        start, end = a, b
+        for low, high in silences:
+            if low - .12 <= start < high - .02:
+                start = high
+            if low + .02 < end < high - .02 and low > start + .04:
+                end = low
+        if end < start or start < previous:
+            start, end = max(a, previous), max(b, a, previous)
+        out.append([round(start, 3), round(end, 3), word])
+        previous = start
+    return out
+
+
+def silences(ffmpeg, audio, noise="-38dB", length=.15):
+    """[(start, end)] of the quiet stretches in an audio file, from ffmpeg's silencedetect."""
+    done = subprocess.run([ffmpeg, "-hide_banner", "-i", str(audio), "-af", f"silencedetect=noise={noise}:d={length}",
+                           "-f", "null", "-"], capture_output=True, text=True)
+    starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", done.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", done.stderr)]
+    return list(zip(starts, ends))
+
+
 def aligner_python():
     """The interpreter that can run a recogniser, or None."""
     chosen = os.environ.get("NARRATION_ALIGN_PYTHON")

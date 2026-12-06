@@ -156,39 +156,58 @@ def request_pcm(model, voice, style, text, key, interval=20.0, sleep=time.sleep,
     raise GeminiError("Gemini TTS failed")
 
 
-def squeeze(words, limits, default):
-    """Where the take is quieter for longer than allowed: [(keep from, keep to)] and the words shifted to match.
+def squeeze(words, quiet, starts, line_limit, default):
+    """Shorten the audio's own over-long silences: ([(from, to)] to keep, the words moved to match).
 
-    `limits` maps a word index to the longest silence allowed before that word (a line start); `default` applies
-    to every other gap. An over-long gap keeps its first and last half-allowance and drops the middle.
+    `quiet` is [(start, end)] of detected silences; one that lies at a line start (the first word of a line, from
+    `starts`, begins near it) may last `line_limit` seconds, any other `default`. A longer silence keeps its first
+    and last half-allowance and loses the middle. `to` is None for the last piece (to the end of the audio).
     """
-    keep, cursor, shifted, removed = [], 0.0, [], 0.0
-    for i, (a, b, word) in enumerate(words):
-        if i:
-            before, allowed = words[i - 1][1], limits.get(i, default)
-            if a - before > allowed:
-                keep.append((cursor, before + allowed / 2))
-                cursor = a - allowed / 2
-                removed += (a - before) - allowed
-        shifted.append([round(a - removed, 3), round(b - removed, 3), word])
-    return keep, cursor, shifted
+    cuts = []
+    for low, high in quiet:
+        allowed = line_limit if any(low - .4 <= words[i][0] <= high + .4 for i in starts) else default
+        if high - low > allowed:
+            cuts.append((low + allowed / 2, high - allowed / 2))
+
+    def moved(t):
+        return t - sum(max(0.0, min(t, b) - a) for a, b in cuts)
+
+    keep, cursor = [], 0.0
+    for a, b in cuts:
+        keep.append((cursor, a))
+        cursor = b
+    return keep + [(cursor, None)], [[round(moved(a), 3), round(moved(b), 3), w] for a, b, w in words]
 
 
-def squeeze_audio(ffmpeg, source, words, limits, default, out):
-    """Write `source` with its over-long silences shortened to `out`; returns the words shifted to match."""
-    keep, cursor, shifted = squeeze(words, limits, default)
-    if not keep:
+def squeeze_audio(ffmpeg, source, words, quiet, starts, line_limit, default, out):
+    """Write `source` with its over-long silences shortened to `out`; returns the words moved to match."""
+    keep, shifted = squeeze(words, quiet, starts, line_limit, default)
+    if len(keep) == 1:
         subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(source), "-c:a", "pcm_s16le", str(out)], check=True)
         return words
-    pieces = keep + [(cursor, None)]
     graph = []
-    for i, (a, b) in enumerate(pieces):
+    for i, (a, b) in enumerate(keep):
         end = f":end={b:.4f}" if b is not None else ""
         graph.append(f"[0:a]atrim=start={a:.4f}{end},asetpts=PTS-STARTPTS[s{i}]")
-    graph.append("".join(f"[s{i}]" for i in range(len(pieces))) + f"concat=n={len(pieces)}:v=0:a=1[out]")
+    graph.append("".join(f"[s{i}]" for i in range(len(keep))) + f"concat=n={len(keep)}:v=0:a=1[out]")
     subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(source), "-filter_complex", ";".join(graph),
                     "-map", "[out]", "-c:a", "pcm_s16le", str(out)], check=True)
     return shifted
+
+
+def refine_cuts(cuts, quiet, reach=.8):
+    """Move each inner cut to the middle of the real silence nearest to it (within `reach` seconds).
+
+    Word times from the recogniser are good to about a tenth of a second, which is enough to find the pause between
+    two lines but not to cut inside it; the audio's own silences are exact.
+    """
+    out = list(cuts)
+    for i in range(1, len(cuts) - 1):
+        near = [(abs((a + b) / 2 - cuts[i]), (a + b) / 2) for a, b in quiet
+                if b - a >= .12 and abs((a + b) / 2 - cuts[i]) <= reach]
+        if near:
+            out[i] = round(min(near)[1], 3)
+    return out if all(a < b for a, b in zip(out, out[1:])) else list(cuts)
 
 
 def take_for(text, pace, key, ffmpeg, work, name, aligner=None, requester=request_pcm):
@@ -213,6 +232,7 @@ def take_for(text, pace, key, ffmpeg, work, name, aligner=None, requester=reques
             words = None
     if words is None or len(words) != len(text.split()):
         words = (aligner or align.align)(text, wav)
+        words = align.snap_words(words, align.silences(ffmpeg, wav))
         words_path.write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
     return wav, words
 
@@ -242,11 +262,16 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, aligner=None, requeste
         counts = [len(t.split()) for _, t in chunk]
         firsts = [sum(counts[:i]) for i in range(len(counts))]
         # A line start keeps a short natural beat (the picture adds its own hold); other pauses are capped.
-        limits = {first: max(.1, pace["NARRATION_LINE_GAP"] / 2) for first in firsts if first}
+        line_limit = max(.1, pace["NARRATION_LINE_GAP"] / 2)
         squeezed = work / f"gemini-take-{number}-tight.wav"
-        words = squeeze_audio(ffmpeg, wav, words, limits, pace["NARRATION_MAX_PAUSE"], squeezed)
+        words = squeeze_audio(ffmpeg, wav, words, align.silences(ffmpeg, wav), [f for f in firsts if f], line_limit,
+                              pace["NARRATION_MAX_PAUSE"], squeezed)
         length = (probe or _probe)(ffmpeg, squeezed)
-        cuts = narration.cut_times(words, firsts, length)
+        quiet = align.silences(ffmpeg, squeezed)
+        words = align.snap_words(words, quiet)
+        cuts = refine_cuts(narration.cut_times(words, firsts, length), quiet)
+        words = [[max(a, cuts[i]), max(b, cuts[i]), w] for i, (first, end) in enumerate(zip(firsts, firsts[1:] + [len(words)]))
+                 for a, b, w in words[first:end]]
         paths = [work / f"voice-{k}.mp3" for k, _ in chunk]
         narration.slice_audio(ffmpeg, squeezed, cuts, paths)
         for (k, t), path, shot_words in zip(chunk, paths, narration.slice_words(words, firsts, cuts)):
