@@ -64,6 +64,21 @@ for (const key of ["man", "woman", "child", "elder", "large", "slim"]) {
   BODIES[key].headRy *= HEAD_SCALE;
 }
 
+const staged = new Map<string, Body>();
+
+/** A body taller or shorter by `stature` (gods are drawn larger than life); the same object every time. */
+export function stature(key: string, factor: number): Body {
+  const base = BODIES[key];
+  if (!base || Math.abs(factor - 1) < 1e-6) return base;
+  const id = `${key}@${factor}`;
+  let body = staged.get(id);
+  if (!body) {
+    body = Object.fromEntries(Object.entries(base).map(([name, value]) => [name, value * factor])) as Body;
+    staged.set(id, body);
+  }
+  return body;
+}
+
 export type Pose = {
   lean: number; head: number;
   armB: [number, number]; armF: [number, number];
@@ -263,6 +278,24 @@ export function extraArm(j: Joints, index: number) {
     Math.hypot(upper.x, upper.y) * 0.94), j.lean));
   const hand = add(elbow, rot(dir(side * (159 - row * 44) + delta(fore, front ? 83 : 2),
     Math.hypot(fore.x, fore.y) * 0.94), j.lean));
+  return {shoulder, elbow, hand};
+}
+
+/**
+ * The extra arms of a many-armed figure seen from the front: raised out to each side of the head like the
+ * iconography of Vishnu, the first on the near side and the second on the far side, a further pair above them.
+ * The main arms keep their own animation (they carry the held props and gestures); these follow the swing a little.
+ */
+export function frontExtraArm(j: Joints, body: Body, index: number) {
+  const near = index % 2 === 0;
+  const row = Math.floor(index / 2);
+  const side = near ? 1 : -1;
+  const shoulder = add(frontArmShoulder(j, body, near), {x: side * 1.5, y: -3 - row * 6});
+  const sway = ((near ? j.handF : j.handB).x - shoulder.x) * 0.06;
+  const upper = dir(side * (122 - row * 18), body.upperArm * 0.95);
+  const elbow = add(shoulder, {x: upper.x * FRONT_ARM_DEPTH + sway, y: upper.y});
+  const fore = dir(side * (168 - row * 22), body.foreArm * 0.95);
+  const hand = add(elbow, {x: fore.x * FRONT_ARM_DEPTH * 1.6, y: fore.y});
   return {shoulder, elbow, hand};
 }
 

@@ -1,7 +1,7 @@
 import {isHoofed} from "../rigs/Hoofed";
 import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/schema";
 import {SLOTS} from "../spec/schema";
-import {type Body, BODIES, type Pose, POSES, blend, extraArm, gait, handWorld, joints,
+import {type Body, BODIES, type Pose, POSES, blend, extraArm, frontExtraArm, gait, stature, handWorld, joints,
   FRONT_ARM_DEPTH, frontArmShoulder, reachAngles, viewArmShoulder, viewJoints} from "../rigs/body";
 import {propShape} from "../world/props";
 import {ravenGrip} from "../rigs/Raven";
@@ -30,11 +30,15 @@ type AnimalForm = SceneSpec["actors"][number]["form"];
 type View = NonNullable<SceneSpec["actors"][number]["view"]>;
 type Costume = NonNullable<SceneSpec["actors"][number]["costume"]>;
 const birdForm = (form: AnimalForm) => form === "bird" || form === "falcon" || form === "eagle" || form === "swan";
-const formBody = (form: AnimalForm, look?: LookSpec) =>
-  BODIES[birdForm(form) ? "raven" : form === "wolf" || (form && isHoofed(form)) ? form : form ? "man" : look?.rig ?? "man"];
+const formBody = (form: AnimalForm, look?: LookSpec) => {
+  const key = birdForm(form) ? "raven" : form === "wolf" || (form && isHoofed(form)) ? form : form ? "man" : look?.rig ?? "man";
+  return form ? BODIES[key] : stature(key, look?.stature ?? 1);
+};
 
 export type ActorState = {
   view?: View;
+  /** Head heights above the head centre that the headwear reaches: tall crowns and topknots need more room in a frame. */
+  headroom?: number;
   costume?: Costume;
   form?: AnimalForm;
   veilLift?: number;
@@ -442,7 +446,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const restingPose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
     const basePose = startsMounted && a.pose === "sit" ? {...restingPose, lean: 12} : restingPose;
     const pose = a.extra_holding[0] && !twoHands && (a.pose === "stand" || a.pose === "fly")
-      ? {...basePose, armB: [-26, 103] as [number, number]} : basePose;
+      ? {...basePose, armB: (a.view === "front" ? [-24, 52] : [-26, 103]) as [number, number]} : basePose;
     let {x, y} = placePoint(a.at, ground);
     // A flyer at a named spot hovers in the frame above the ground, never at or below it (the sky's ground is off-frame).
     if (mode === "fly" && typeof a.at === "string") y = Math.min(y - 140, 470);
@@ -467,6 +471,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     }
     return {
       id: a.id, x, y, mode, flight, body, pose, view: a.view ?? before?.view,
+      headroom: look && (look.headwear === "kirita" || look.headwear === "jata") ? 3.1 : undefined,
       costume: a.costume, form: a.form, scale, tilt: a.tilt, facing: 1, gaitKind: "walk", gaitAmount: 0,
       gaitPhase: 0, lookAt: null, emotion: a.emotion, emotionFrom: a.emotion, emotionAt: -10,
       eyesClosed: (a.meditating || (a.pose === "lie" && mount?.spec.kind.endsWith("-bed"))) ? 1 : 0, eyePatch: a.eye_patch, mouth: 0, talking: 0, holding: a.holding && (!carriedHeld.has(a.holding) || seatChanged) ? a.holding : null, bothHands: twoHands, seat: a.on ?? null,
@@ -1798,7 +1803,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         prop.opacity = 0;
         continue;
       }
-      const hand = index ? extraArm(j, index - 1).hand : j.handB;
+      const hand = index ? (facesFront(rig) ? frontExtraArm(j, rig.body, index - 1) : extraArm(j, index - 1)).hand : j.handB;
       const point = drawnPoint(hand, frame);
       prop.x = point.x;
       prop.base = point.y + propShape(prop.spec.kind).height * prop.scale / 2;

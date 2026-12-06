@@ -88,7 +88,7 @@ function headBounds(actor: ActorState): Bounds {
   // The timeline exposes the head dimensions but not the look. Allow for the tallest headwear
   // (including the peacock feather and its lift on an animal head) and the longest muzzle.
   // A front face has no muzzle and sits centred, so its box is narrower.
-  if (front) return bodyBounds(actor, -1.42 * rx, -2.2 * ry, 1.42 * rx, 2.25 * ry, j.head, j.headTilt);
+  if (front) return bodyBounds(actor, -1.42 * rx, -(actor.headroom ?? 2.2) * ry, 1.42 * rx, 2.25 * ry, j.head, j.headTilt);
   return bodyBounds(actor, -2.1 * rx, -2.8 * ry, 2.1 * rx, 2.5 * ry, j.head, j.headTilt);
 }
 

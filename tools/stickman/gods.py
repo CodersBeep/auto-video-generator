@@ -242,6 +242,39 @@ def figure(name, tradition=None):
     return {**legacy, **entry["look"], "tradition": entry["tradition"]}, entry.get("item", item)
 
 
+# Front-facing deity looks drawn by the animator (tools/animator/src/rigs/presets.ts): a cast entry names one and the
+# renderer fills in the crown, skin, arms and ornaments.
+DEITY_PRESETS = {"vishnu": "vishnu", "shiva": "shiva", "indra": "indra", "lakshmi": "lakshmi"}
+NAMED_PRESETS = [
+    ("dhanvantari", r"(?:^|-)dhanvantari(?:$|-)"),
+    ("sage", r"(?:^|-)(?:durvasa|durvasas)(?:$|-)"),
+    ("asura", r"(?:^|-)(?:asuras?|daityas?|danavas?)(?:$|-)"),
+    ("deva", r"(?:^|-)(?:devas?|devatas?)(?:$|-)"),
+]
+INDIAN_ROLES = [
+    ("sage", r"\b(?:sage|rishi|muni|ascetic)\b"),
+    ("asura", r"\b(?:asuras?|daityas?|danavas?|demons?)\b"),
+    ("deva", r"\b(?:devas?|devatas?|gods?)\b"),
+]
+SHESHA = re.compile(r"\b(?:shesha|sheshanaga|ananta|serpent bed|ocean of milk|milk ocean|kshira)", re.I)
+
+
+def preset_for(name, cid, look, tradition):
+    """The animator's deity preset for a figure, or None. Generic roles only count in an Indian story."""
+    if cid in DEITY_PRESETS:
+        return DEITY_PRESETS[cid]
+    key = name_key(name)
+    for preset, pattern in NAMED_PRESETS:
+        if re.search(pattern, key):
+            return preset
+    role = f"{look.get('role', '')} {look.get('name', '')}"
+    if tradition == "indian":
+        for preset, pattern in INDIAN_ROLES:
+            if re.search(pattern, role, re.I):
+                return preset
+    return None
+
+
 def apply(name, look, rig_options=None, tradition=None):
     """The cast entry with the figure's defining look and signature item; others are returned unchanged."""
     if name == "ram" and look.get("rig") == "ram":
@@ -250,6 +283,9 @@ def apply(name, look, rig_options=None, tradition=None):
     found = figure(cid or name, tradition)
     canonical, item = found or ({}, None)
     out = {**look, **canonical}
+    preset = preset_for(name, cid, out, tradition)
+    if preset and preset in (rig_options or {}).get("presets", {preset: 1}) and out.get("head", "human") == "human":
+        out["preset"] = preset
     if cid:
         out["iconography"] = cid
     if not found and is_divine(name, look):
@@ -423,6 +459,8 @@ def plot_items(cast, lines):
     """Drop signature items the script itself talks about: those are plot, staged only where the plan puts them."""
     text = " ".join(lines).lower()
     for look in cast.values():
+        if look.get("preset") == "vishnu" and SHESHA.search(text):
+            look["preset"] = "vishnu-shesha"
         entry = ICONOGRAPHY.get(look.get("iconography"), {})
         supplemental = [entry.get("offhand"), *entry.get("extra_items", [])]
         blocked = [kind for kind in dict.fromkeys(supplemental) if kind and item_named(kind, text)]

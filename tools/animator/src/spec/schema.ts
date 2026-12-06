@@ -1,5 +1,6 @@
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
+import {PRESET_NAMES, expandPreset} from "../rigs/presets";
 
 /**
  * episode.json: the contract between the Python planner and this renderer.
@@ -23,15 +24,19 @@ export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jac
   "casual"] as const;
 export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as const;
 export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf", "turban", "hood", "cap", "mukut",
-  "peacock-crown", "snakes", "winged-helmet", "jata", "veil", "diadem", "crescent"] as const;
-export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue", "blue-grey", "blue-green", "blue-black"] as const;
+  "peacock-crown", "snakes", "winged-helmet", "jata", "veil", "diadem", "crescent", "kirita"] as const;
+export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue", "blue-grey", "blue-green", "blue-black", "deep-blue",
+  "red-brown"] as const;
 /** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
 /** Animal heads (rigs/AnimalHeads): Jambavan the bear, Garuda the bird, Nandi and the Minotaur, Narasimha, Varaha, Hayagriva. */
 export const HEADS = ["human", "elephant", "monkey", "bear", "bird", "bull", "lion", "boar", "horse"] as const;
 /** Body extras: wings, a tail, a second pair of arms (Vishnu, Durga), Odin's eye patch, Shiva's third eye and serpent. */
 /** What a character is made of: flesh, or turned to stone (Medusa's victims) or gold (Midas's touch). */
 export const MATERIALS = ["flesh", "stone", "gold"] as const;
-export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent", "split-face"] as const;
+export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent", "split-face",
+  // Front-view deity details (rigs/FrontDeity): bare chest with a sash, tilak lines, Shiva's blue throat, Shesha's
+  // hood and coils behind a figure, a golden halo ring, fangs.
+  "bare-chest", "tilak", "blue-throat", "shesha", "prabha", "fangs"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
 export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
   "stagger", "embrace", "eat"] as const;
@@ -59,12 +64,16 @@ const colour = z.string().regex(/^([a-z]+|#[0-9a-fA-F]{6})$/);
 
 export const Costume = z.enum(["veil", "dress", "necklace", "cloak", "robe", "armour"]);
 
-export const Look = z.object({
+const LookShape = z.object({
   rig: z.enum(RIGS),
+  /** A named deity look (rigs/presets): its design fields are filled in when the episode is parsed. */
+  preset: z.enum(PRESET_NAMES).optional(),
   name: z.string().min(1).max(48).optional(),
   role: z.string().min(1).max(60).optional(),
   tradition: z.enum(["indian", "greek", "norse"]).optional(),
   extra_arms: z.number().int().min(0).max(6).default(0),
+  /** Body size relative to the rig: gods are drawn larger than life. */
+  stature: z.number().min(0.8).max(1.5).default(1),
   heads: z.number().int().min(1).max(10).default(1),
   insignia: z.array(z.enum(["tiger-skin", "rudraksha", "quiver", "skull-garland", "sun-disc", "flame-crown",
     "earrings", "winged-sandals", "lion-skin", "shackles", "megingjord", "loki-brooch",
@@ -87,6 +96,9 @@ export const Look = z.object({
   material: z.enum(MATERIALS).default("flesh"),
   attachments: z.array(z.enum(ATTACHMENTS)).default([]),
 });
+
+/** A look may name a preset; the preset\'s design fields are applied before the rest is checked. */
+export const Look = z.preprocess(expandPreset, LookShape) as unknown as z.ZodType<z.output<typeof LookShape>, z.ZodTypeDef, z.input<typeof LookShape>>;
 
 /** What can change mid-story for one scene: a disguise, a transformation. Body, head and skin tone cannot. */
 export const LookOverride = z.object({
@@ -461,7 +473,7 @@ export type LookSpec = z.infer<typeof Look>;
 /** Only plain human figures have front artwork; creatures and extra limbs keep their profile rigs. */
 export function hasFrontView(look: LookSpec | undefined): boolean {
   return !!look && (HUMAN_RIGS as readonly string[]).includes(look.rig) && look.head === "human" &&
-    look.heads === 1 && look.extra_arms === 0 && !look.attachments.includes("extra-arms");
+    look.heads === 1 && look.extra_arms <= 2;
 }
 export type PropSpec = z.infer<typeof Prop>;
 export type ActorSpec = z.infer<typeof Actor>;

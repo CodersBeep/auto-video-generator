@@ -37,8 +37,10 @@ class ActorViewTests(unittest.TestCase):
     def test_front_view_needs_a_plain_human_rig(self):
         self.assertTrue(director.has_front_view(CAST["pandora"], CATALOG))
         for look in ({"rig": "wolf"}, {"rig": "man", "head": "elephant"}, {"rig": "man", "heads": 3},
-                     {"rig": "woman", "extra_arms": 2}, {"rig": "woman", "attachments": ["extra-arms"]}):
+                     {"rig": "woman", "extra_arms": 4}):
             self.assertFalse(director.has_front_view(look, CATALOG), look)
+        # Four-armed deities (Vishnu, Dhanvantari) have a front rig.
+        self.assertTrue(director.has_front_view({"rig": "man", "extra_arms": 2}, CATALOG))
 
 
 class SequencePlanDiagnosticsTests(unittest.TestCase):
