@@ -3538,6 +3538,8 @@ def finish_myth_staging(episode, world=None, tradition=None):
     myth_actions.stage(episode["scenes"], episode["cast"], manifest()["props"])
     explainers.schedule(episode["scenes"], episode["cast"], tradition or episode.get("tradition"), world or {})
     if episode.get("format") == "story":
+        import packaging
+        packaging.drop_name_labels(episode)  # stories carry no name cards, so they must not hold a scene's staging
         hero_pass(episode)
 
 
