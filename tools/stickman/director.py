@@ -35,6 +35,7 @@ import explainers
 import myth_actions
 import extras
 import gods
+import hero
 import spectacle
 import packs
 import patterns
@@ -484,6 +485,28 @@ def myth_tradition(topic, cast, narration="", planned=""):
     return winner if scores[winner] else "other"
 
 
+OCEAN_LINE = re.compile(r"\b(?:ocean|seashore|shore|coast|beach|waves|churn\w*)\b|\bthe sea\b", re.I)
+NOT_OCEAN = re.compile(r"\b(?:butter|curds?|cream|milk(?:maid)?s?|ghee)\b", re.I)
+FOREST_LINE = re.compile(r"\b(?:in|into|through|across|inside|deep in|enters?|reach(?:es)?) the (?:\w+ )?"
+                         r"(?:forest|woods|jungle|wilderness)\b", re.I)
+MOUNTAIN_LINE = re.compile(r"\b(?:on|up|atop|climbs?|to|at the (?:top|summit|foot) of|summit of|top of) "
+                           r"(?:the |a )?(?:\w+ )?(?:mountain|peak|mount|mountains|himalayas?)\b(?! \w+ (?:becomes|sinks|is|was))", re.I)
+
+
+def natural_place(line, places, inside=True):
+    """The outdoor setting a line names, so ocean lines happen at the shore and forest lines in the forest
+    instead of inheriting the sequence's palace or heaven. People stand on a shore, never on open water."""
+    if OCEAN_LINE.search(line) and not NOT_OCEAN.search(line):
+        return next((name for name in ("rocky-coast", "sea-cliff", "lanka") if name in places), None)
+    if not inside:
+        return None  # a place the plan already chose outdoors stands
+    if FOREST_LINE.search(line):
+        return "forest" if "forest" in places else None
+    if MOUNTAIN_LINE.search(line):
+        return "mountains" if "mountains" in places else None
+    return None
+
+
 def story_place(entry, line, hint, previous, tradition, places, rooms):
     """Resolve the location of the action, using the planned location for unmarked beats."""
     candidate = entry.get("setting") or hint.get("setting")
@@ -515,6 +538,12 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
         place = sea_setting if sea_setting in places else "sea"
     if WATER_CUE.search(line) and cue != "indoor" and re.search(r"\b(?:sails?|sailed|sailing|on the (?:open )?sea)\b", line, re.I):
         place = "sea" if "sea" in places else place
+    shore = None
+    if cue != "indoor" and not travel and not named and not FLIGHT.search(line) and place not in COASTAL \
+            and not (place == "plain" and entry.get("recipe")):
+        shore = natural_place(line, places, inside=indoor_setting(place, entry) or place in ("svarga", "sky"))
+        if shore:
+            place = shore
     if place in foreign:
         place = prior if prior in places and prior not in foreign else None
         if hint.get("setting") == "sky" and not travel and tradition in LANDMARK_DEFAULT:
@@ -528,7 +557,7 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
             place = next((key for key in ("forest", "mountains", "riverbank", "sea") if key in places), "plain")
 
     named_room = None if travel else special_room(line, rooms)
-    indoor = cue != "outdoor" and not travel and not re.search(r"\b(?:would|what if)\b", line, re.I) and (
+    indoor = cue != "outdoor" and not shore and not (place in COASTAL and cue != "indoor") and not travel and not re.search(r"\b(?:would|what if)\b", line, re.I) and (
         cue == "indoor" or named_room or ROOM_EVENT.search(line) or BED.search(line) or re.search(r"\bwakes?\b.*\b(?:beside|bed)\b", line, re.I)
         or hint.get("setting") == "palace" and tradition in HALLS)
     if indoor:
@@ -1593,8 +1622,16 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         "the mood; use weather rain or wind only when it helps.\n"
         "- Vary the camera: alternate wide, medium and close across scenes, and add a second camera key to push "
         "in on the key moment.\n"
-        "- Use profile for action and front for straight-on dialogue or reactions; switch with turn-to-view on a "
-        "camera cut. The actor's facing still sets their direction on screen.\n"
+        + ("- Plan each shot around one hero, two at most: the person the line is about, drawn large and centred in a "
+           "medium or close shot, facing the camera (\"view\": \"front\") in an iconic pose. Gods and other plain "
+           "two-armed human figures stand front-on. Use profile only while someone walks, runs, fights, rides, or "
+           "talks to another character (then both face each other). A crowd of gods or asuras is a tidy row of "
+           "identical figures, not a mixed line-up. Anyone else the line names but who is not acting waits off "
+           "screen for a later shot. Keep the backdrop simple, and set the place the line names: ocean lines at "
+           "the shore, forest lines in the forest.\n"
+           if story_format else
+           "- Use profile for action and front for straight-on dialogue or reactions; switch with turn-to-view on a "
+           "camera cut. The actor's facing still sets their direction on screen.\n") +
         "- Props: use the kinds below. For anything else, use {\"kind\": \"icon\", \"icon\": \"plain noun\"}. Put small "
         "props on a table, pedestal or chest with \"on\"; never put two characters, or a character and a prop, in the "
         "same spot.\n"
@@ -2230,6 +2267,8 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         scene["camera"] = [{"t": 0, "shot": "establishing",
                             "frame": [a["id"] for a in scene["actors"]] + [p["id"] for p in scene["props"]]}]
     stage_gathering(scene, cast, hint.get("lead"))
+    if hint.get("story"):
+        hero.front_views(scene, cast, lambda look: has_front_view(look, catalog), catalog)  # holds if the model forgets
     story.hold_reveal(scene)
     gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
     if sequence:
@@ -3498,6 +3537,26 @@ def finish_myth_staging(episode, world=None, tradition=None):
     """Install script-driven actions and inserts on a staged story, including offline replays."""
     myth_actions.stage(episode["scenes"], episode["cast"], manifest()["props"])
     explainers.schedule(episode["scenes"], episode["cast"], tradition or episode.get("tradition"), world or {})
+    if episode.get("format") == "story":
+        hero_pass(episode)
+
+
+def hero_pass(episode):
+    """Front-facing heroes, rows for crowds, two figures at most in frame (hero.py). A scene the checker finds new
+    problems in goes back to the staging it had."""
+    catalog = manifest()
+    before = copy.deepcopy(episode["scenes"])
+    hero.stage_episode(episode, lambda look: has_front_view(look, catalog), catalog)
+    if episode["scenes"] == before:
+        return
+    try:
+        known = {problem for _, problem in check({**episode, "scenes": before}, cast=episode["cast"])}
+        failing = {sid for sid, problem in check(episode, cast=episode["cast"]) if sid and problem not in known}
+    except (OSError, ValueError, RuntimeError):
+        return
+    if failing:
+        quality.warn(f"Hero staging reverted in {', '.join(sorted(failing))}")
+        episode["scenes"] = [old if new["id"] in failing else new for old, new in zip(before, episode["scenes"])]
 
 
 def hold_establishing(scene, cast, catalog):
