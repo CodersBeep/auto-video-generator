@@ -149,6 +149,113 @@ class CrowdTests(unittest.TestCase):
         self.assertEqual({"front"}, {a["view"] for a in scene["actors"]})
 
 
+class ScaleTests(unittest.TestCase):
+    def test_an_army_line_is_an_extreme_wide_of_two_rows_of_ten_small_figures(self):
+        scene = make("The army of asuras faces all the gods across the plain.", [("asura", {}), ("god", {})])
+        ep = episode(scene)
+        self.assertTrue(hero.crowd(scene, ep["cast"], can_front, CATALOG))
+        self.assertEqual([{"t": 0, "shot": "extreme-wide"}], scene["camera"])
+        self.assertEqual(20, len(scene["actors"]))
+        self.assertEqual({hero.ARMY_SCALE}, {a["scale"] for a in scene["actors"]})
+        sides = {}
+        for actor in scene["actors"]:
+            sides.setdefault(actor["id"].split("-")[0], []).append(actor)
+        self.assertEqual({"asura": 10, "god": 10}, {k: len(v) for k, v in sides.items()})
+        # Two rows, left and right of the middle, facing each other in profile.
+        self.assertEqual({"right"}, {a["facing"] for a in sides["asura"]})
+        self.assertEqual({"left"}, {a["facing"] for a in sides["god"]})
+        self.assertTrue(all("view" not in a for a in scene["actors"]))
+
+    def test_an_army_line_beats_a_named_leader_but_an_ordinary_line_does_not(self):
+        scene = make("Indra leads the host of gods.", [("indra", {}), ("god", {})])
+        self.assertTrue(hero.crowd(scene, episode(scene)["cast"], can_front, CATALOG))
+        self.assertEqual(10, len(scene["actors"]))
+        self.assertEqual("extreme-wide", scene["camera"][0]["shot"])
+
+    def test_a_single_group_stays_four_or_five_for_ordinary_lines(self):
+        scene = make("The gods gather in heaven.", [("god", {})])
+        hero.crowd(scene, episode(scene)["cast"], can_front, CATALOG)
+        self.assertEqual(5, len(scene["actors"]))
+        self.assertNotIn("scale", scene["actors"][0])
+        self.assertEqual("wide", scene["camera"][0]["shot"])
+
+    def test_rows_that_pull_face_each_other_and_witnesses_face_the_camera(self):
+        pull = make("The asuras pull the serpent's head and the gods its tail.", [("asura", {}), ("god", {})])
+        hero.crowd(pull, episode(pull)["cast"], can_front, CATALOG)
+        self.assertEqual({"right", "left"}, {a["facing"] for a in pull["actors"]})
+        self.assertTrue(all("view" not in a for a in pull["actors"]))
+        watch = make("The asuras and the gods watch the mountain rise.", [("asura", {}), ("god", {})])
+        hero.crowd(watch, episode(watch)["cast"], can_front, CATALOG)
+        self.assertEqual({"front"}, {a.get("view") for a in watch["actors"] if a["id"].startswith("god")})
+
+    def test_a_pull_line_keeps_the_leaders_out_of_the_row(self):
+        scene = make("With Vishnu watching, asuras pull its head and gods its tail.",
+                     [("vishnu", {}), ("asura", {}), ("god", {})],
+                     intros=[{"type": "intro", "person": "vishnu", "name": "Vishnu", "start": 0.2, "duration": 2}])
+        self.assertTrue(hero.crowd(scene, episode(scene)["cast"], can_front, CATALOG))
+        self.assertNotIn("vishnu", {a["id"] for a in scene["actors"]})
+        self.assertEqual([], scene["intros"])
+
+
+class RhythmTests(unittest.TestCase):
+    def story(self, lines):
+        scenes = []
+        for n, line in enumerate(lines, 1):
+            who = ("indra", "shiva", "vishnu")[(n - 1) % 3]
+            scene = make(line, [(who, {})])
+            scene["id"] = f"s{n}"
+            scene["duration"] = 6.0
+            scenes.append(scene)
+        ep = episode(*scenes)
+        hero.stage_episode(ep, can_front, CATALOG)
+        return ep
+
+    def test_no_three_cuts_in_a_row_at_the_same_scale(self):
+        ep = self.story(["Indra waits in heaven.", "Shiva sits calmly.", "Vishnu looks on.", "Indra smiles.",
+                         "Shiva nods.", "Vishnu rests."])
+        hero.scale_rhythm(ep)
+        scales = [hero.scale_of(s) for s in ep["scenes"]]
+        self.assertTrue(len(set(scales)) > 1)
+        for a, b, c in zip(scales, scales[1:], scales[2:]):
+            self.assertFalse(a == b == c, scales)
+
+    def test_an_emotional_peak_is_a_face_close_up_cut_in(self):
+        ep = self.story(["Indra waits in heaven.", "Shiva drinks the poison and his throat burns.", "Vishnu looks on."])
+        changed = hero.scale_rhythm(ep)
+        self.assertIn("s2", changed)
+        keys = ep["scenes"][1]["camera"]
+        self.assertEqual(("insert", "shiva", "cut"), (keys[-1]["shot"], keys[-1]["on"], keys[-1]["ease"]))
+        self.assertNotIn("frame", keys[-1])
+        self.assertGreaterEqual(keys[-1]["t"], 0.8)
+        self.assertEqual(hero.FACE, hero.scale_of(ep["scenes"][1]))
+
+    def test_peaks_are_spaced_and_crowds_keep_their_framing(self):
+        ep = self.story(["Indra curses Shiva.", "Shiva trembles in fear.", "Vishnu sinks into despair."])
+        hero.scale_rhythm(ep)
+        faces = [hero.scale_of(s) == hero.FACE for s in ep["scenes"]]
+        self.assertFalse(any(a and b for a, b in zip(faces, faces[1:])))
+        army = make("An army of asuras marches.", [("asura", {}), ("god", {})])
+        army["id"] = "s9"
+        crowd_ep = episode(army)
+        hero.crowd(army, crowd_ep["cast"], can_front, CATALOG)
+        before = copy.deepcopy(army["camera"])
+        hero.scale_rhythm(crowd_ep)
+        self.assertEqual(before, army["camera"])
+
+    def test_the_cut_before_a_crowd_changes_when_the_crowd_would_make_three(self):
+        a = make("Indra waits.", [("indra", {})])
+        b = make("Shiva waits.", [("shiva", {})])
+        b["id"] = "s2"
+        c = make("The gods gather.", [("god", {})])
+        c["id"] = "s3"
+        ep = episode(a, b, c)
+        for scene in (a, b):
+            scene["camera"] = [{"t": 0, "shot": "wide"}]
+        hero.crowd(c, ep["cast"], can_front, CATALOG)
+        hero.scale_rhythm(ep)
+        self.assertEqual("medium", b["camera"][0]["shot"])
+
+
 class PlaceTests(unittest.TestCase):
     places = {name for name, spec in CATALOG["settings"].items() if "ancient" in spec["eras"] and name != "plain"}
 
