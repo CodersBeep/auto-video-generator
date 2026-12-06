@@ -28,7 +28,9 @@ export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf"
   // Greek front-view headwear (rigs/FrontGreek).
   "corinthian", "gold-laurel", "stephane", "petasos", "ivy-wreath", "flower-wreath", "wheat-crown", "iron-crown"] as const;
 export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue", "blue-grey", "blue-green", "blue-black", "deep-blue",
-  "red-brown"] as const;
+  "red-brown",
+  // Norse: the frost giant's rime-pale skin and the ash-pale skin of the dead.
+  "frost", "ash"] as const;
 /** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
 /** Animal heads (rigs/AnimalHeads): Jambavan the bear, Garuda the bird, Nandi and the Minotaur, Narasimha, Varaha, Hayagriva. */
 export const HEADS = ["human", "elephant", "monkey", "bear", "bird", "bull", "lion", "boar", "horse"] as const;
@@ -40,7 +42,10 @@ export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-e
   // hood and coils behind a figure, a golden halo ring, fangs.
   "bare-chest", "tilak", "blue-throat", "shesha", "prabha", "fangs",
   // Greek front-view details (rigs/FrontGreek): Athena's aegis, a himation drape, Hera's peacock fan, Apollo's sun.
-  "aegis", "himation", "peacock-fan", "sunburst"] as const;
+  "aegis", "himation", "peacock-fan", "sunburst",
+  // Front-view Norse details (rigs/FrontNorse): Odin's ravens, Freyja's falcon-feather cloak, Frigg's keys, Thor's
+  // iron gauntlets, the frost giant's ice, the smith's apron, Loki's sly look and the dead half of Hel.
+  "ravens", "falcon-cloak", "keys", "gauntlets", "frost", "apron", "sly"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
 export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
   "stagger", "embrace", "eat"] as const;

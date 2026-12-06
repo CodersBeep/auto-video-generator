@@ -106,6 +106,117 @@ const INDIAN_PRESETS: Record<string, Preset> = {
 /** Indian deities above; Greek gods and heroes live in presets-greek. */
 export const PRESETS: Record<string, Preset> = {...INDIAN_PRESETS, ...GREEK_PRESETS};
 
+/** Norse looks: the same flat front-on cut-out manner, in steel, fur, braided beards and cloaks (never a horned helm). */
+const norse = {tradition: "norse"} as const;
+const NORSE_PRESETS: Record<string, Preset> = {
+  odin: {
+    description: "Odin the Allfather: one eye under a patch, long grey beard, broad slouch hat, deep blue cloak, two ravens on his shoulders (give him a spear, Gungnir)",
+    locked: {
+      ...norse, stature: 1.16, rig: "elder", skin: "light", outfit: "coat", colour: "grey", accent: "night",
+      headwear: "hat", hair: "long", hair_colour: "grey", beard: true, extra_arms: 0, insignia: [],
+      attachments: ["eye-patch", "ravens"],
+    },
+  },
+  thor: {
+    description: "Thor: broad and red-bearded with long ginger hair, iron gauntlets and the belt of strength (give him the hammer Mjolnir)",
+    locked: {
+      ...norse, stature: 1.22, rig: "large", skin: "medium", outfit: "tunic", colour: "red", accent: "brown",
+      headwear: "none", hair: "long", hair_colour: "ginger", beard: true, extra_arms: 0,
+      insignia: ["megingjord"], attachments: ["gauntlets"],
+    },
+  },
+  loki: {
+    description: "Loki: lean and sly, slicked black hair, a thin goatee, half-lidded eyes and a smirk, in green and black with a snake-shaped brooch",
+    locked: {
+      ...norse, stature: 1.1, rig: "slim", skin: "light", outfit: "tunic", colour: "green", accent: "black",
+      headwear: "diadem", hair: "long", hair_colour: "night", beard: false, extra_arms: 0,
+      insignia: ["loki-brooch"], attachments: ["sly"],
+    },
+  },
+  freyja: {
+    description: "Freyja: golden hair, the Brisingamen necklace and a cloak of falcon feathers",
+    locked: {
+      ...norse, stature: 1.14, rig: "woman", skin: "light", outfit: "dress", colour: "teal", accent: "gold",
+      headwear: "none", hair: "long", hair_colour: "blonde", beard: false, extra_arms: 0,
+      insignia: ["brisingamen"], attachments: ["falcon-cloak"],
+    },
+  },
+  frigg: {
+    description: "Frigg, queen of Asgard: a white veil under a gold circlet, blue robe, a ring of household keys at her belt (a spindle fits her)",
+    locked: {
+      ...norse, stature: 1.14, rig: "woman", skin: "light", outfit: "robe", colour: "blue", accent: "white",
+      headwear: "headscarf", hair: "bun", hair_colour: "blonde", beard: false, extra_arms: 0,
+      insignia: [], attachments: ["keys"],
+    },
+  },
+  tyr: {
+    description: "Tyr, one-handed god of war: a round steel helm, mail shirt, dark cloak, his right hand lost to Fenrir (give him a sword)",
+    locked: {
+      ...norse, stature: 1.16, rig: "man", skin: "light", outfit: "armour", colour: "night", accent: "steel",
+      headwear: "helmet", hair: "long", hair_colour: "brown", beard: true, extra_arms: 0,
+      insignia: ["one-hand"], attachments: [],
+    },
+  },
+  heimdall: {
+    description: "Heimdall, the watchman of the gods: white and gold armour and a gold-trimmed helm, a golden beard (give him the horn Gjallarhorn)",
+    locked: {
+      ...norse, stature: 1.18, rig: "man", skin: "light", outfit: "armour", colour: "white", accent: "gold",
+      headwear: "helmet", hair: "long", hair_colour: "blonde", beard: true, extra_arms: 0,
+      insignia: [], attachments: [],
+    },
+  },
+  baldr: {
+    description: "Baldr the radiant: pale gold hair and a gold wreath, white robe, a ring of light behind him",
+    locked: {
+      ...norse, stature: 1.14, rig: "slim", skin: "light", outfit: "robe", colour: "white", accent: "gold",
+      headwear: "laurel", hair: "long", hair_colour: "blonde", beard: false, extra_arms: 0, aura: true,
+      insignia: ["sun-disc"], attachments: ["prabha"],
+    },
+  },
+  hel: {
+    description: "Hel, queen of the dead: the left half of her face and robe pale, the right half dark and cracked, a dark crown",
+    locked: {
+      ...norse, stature: 1.14, rig: "woman", skin: "ash", outfit: "robe", colour: "#6c7882", accent: "steel",
+      headwear: "crown", hair: "long", hair_colour: "night", beard: false, extra_arms: 0,
+      insignia: [], attachments: ["split-face"],
+    },
+  },
+  viking: {
+    description: "A Viking warrior or einherjar: round steel helm, mail shirt, braided beard (give a round shield and a spear; set colour for variety)",
+    locked: {
+      ...norse, stature: 1.08, rig: "man", outfit: "armour", accent: "steel", headwear: "helmet", hair: "long",
+      hair_colour: "brown", beard: true, extra_arms: 0, insignia: [], attachments: [],
+    },
+    defaults: {skin: "light", colour: "red"},
+  },
+  jotunn: {
+    description: "A jotunn, a frost giant: huge, rime-pale blue skin, ice crown, icicle beard and a frosted fur mantle",
+    locked: {
+      ...norse, stature: 1.4, rig: "large", skin: "frost", outfit: "tunic", colour: "#526675", accent: "grey",
+      headwear: "none", hair: "long", hair_colour: "white", beard: true, extra_arms: 0, insignia: [],
+      attachments: ["frost"],
+    },
+  },
+  valkyrie: {
+    description: "A valkyrie: winged steel helm, mail shirt, long fair braid and a white cloak (give a spear and a round shield)",
+    locked: {
+      ...norse, stature: 1.12, rig: "woman", skin: "light", outfit: "armour", colour: "white", accent: "steel",
+      headwear: "winged-helmet", hair: "long", hair_colour: "blonde", beard: false, extra_arms: 0,
+      insignia: [], attachments: [], costume: ["cloak"],
+    },
+  },
+  "dwarf-smith": {
+    description: "A dwarf smith: short and broad, leather cap, a long braided beard and a soot-stained apron (give a hammer or tongs)",
+    locked: {
+      ...norse, stature: 0.84, rig: "large", skin: "tan", outfit: "tunic", colour: "brown", accent: "bronze",
+      headwear: "cap", hair: "bald", hair_colour: "ginger", beard: true, extra_arms: 0, insignia: [],
+      attachments: ["apron"],
+    },
+  },
+};
+
+Object.assign(PRESETS, NORSE_PRESETS);
+
 export const PRESET_NAMES = Object.keys(PRESETS) as [string, ...string[]];
 
 /** Fill a cast entry's design fields from its preset. Entries without a (known) preset pass through untouched. */

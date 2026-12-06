@@ -251,6 +251,22 @@ NAMED_PRESETS = [
     ("asura", r"(?:^|-)(?:asuras?|daityas?|danavas?)(?:$|-)"),
     ("deva", r"(?:^|-)(?:devas?|devatas?)(?:$|-)"),
 ]
+# Norse gods and generic Norse roles (animator rigs/presets.ts). Roles only count in a Norse story.
+DEITY_PRESETS.update({"odin": "odin", "thor": "thor", "loki": "loki", "freyja": "freyja", "frigg": "frigg", "tyr": "tyr",
+                      "heimdall": "heimdall", "baldr": "baldr", "hel": "hel", "frost-giant": "jotunn"})
+NORSE_NAMED_PRESETS = [
+    ("valkyrie", r"(?:^|-)valkyr(?:ie|ies|ja)(?:$|-)"),
+    ("dwarf-smith", r"(?:^|-)(?:dwarf|dwarves|dwarfs|svartalf|svartalfar|brokkr|eitri|sindri|andvari)(?:$|-)"),
+    ("jotunn", r"(?:^|-)(?:jotunn|jotnar|jotun|giants?|thrym|ymir|surtr|surt|utgard-loki|skrymir|hrungnir|geirrod|hymir)(?:$|-)"),
+    ("viking", r"(?:^|-)(?:vikings?|einherjar|berserkers?|huscarls?)(?:$|-)"),
+]
+NORSE_MEN_ONLY = {"dwarf-smith", "jotunn", "viking"}  # these presets are bearded men: a woman or child keeps her own look
+NORSE_ROLES = [
+    ("valkyrie", r"\bvalkyr(?:ie|ies|ja)\b"),
+    ("dwarf-smith", r"\b(?:dwarf|dwarves|dwarfs|svartalf)\b"),
+    ("jotunn", r"\b(?:jotunn|jotnar|frost giants?|giants?|ice giants?)\b"),
+    ("viking", r"\b(?:vikings?|einherjar|berserkers?|huscarls?|warriors?|soldiers?|guards?|raiders?)\b"),
+]
 INDIAN_ROLES = [
     ("sage", r"\b(?:sage|rishi|muni|ascetic)\b"),
     ("asura", r"\b(?:asuras?|daityas?|danavas?|demons?)\b"),
@@ -306,6 +322,13 @@ def preset_for(name, cid, look, tradition):
     if tradition == "indian":
         for preset, pattern in INDIAN_ROLES:
             if re.search(pattern, role, re.I):
+                return preset
+    if tradition == "norse":
+        for preset, pattern in NORSE_NAMED_PRESETS:
+            if re.search(pattern, key) and not (preset in NORSE_MEN_ONLY and look.get("rig") in ("woman", "child")):
+                return preset
+        for preset, pattern in NORSE_ROLES:
+            if re.search(pattern, role, re.I) and not (preset in NORSE_MEN_ONLY and look.get("rig") in ("woman", "child")):
                 return preset
     return None
 

@@ -25,6 +25,9 @@ export const PALETTES: Record<string, Palette> = {
   },
 };
 
+// Norse skin tones, shared by every palette: rime-pale frost giants and the ash-pale dead.
+for (const named of Object.values(PALETTES)) Object.assign(named.skin, {frost: "#c3dcec", ash: "#b9c0c4"});
+
 export function palette(name: string): Palette {
   const p = PALETTES[name];
   if (!p) throw new Error(`unknown palette ${name}; known: ${Object.keys(PALETTES).join(", ")}`);

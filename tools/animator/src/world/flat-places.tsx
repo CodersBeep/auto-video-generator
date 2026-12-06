@@ -3,6 +3,7 @@ import {random} from "remotion";
 import {Layer, type SettingProps} from "./kit";
 import {mix} from "./palette";
 import type {Setting} from "./settings";
+import {NORSE_FLAT_PLACES} from "./flat-norse";
 
 /**
  * Flat cut-out worlds in the manner of the Knowledge Stream reference: a few shapes, two to four tones, a soft
@@ -358,3 +359,5 @@ export const FLAT_PLACES: Record<string, Setting> = {
 // Greek flat worlds (flat-places-greek) register themselves here; that file only uses helpers from this one.
 import {GREEK_FLAT_PLACES} from "./flat-places-greek";
 Object.assign(FLAT_PLACES, GREEK_FLAT_PLACES);
+// Norse flat worlds live in flat-norse.tsx (added here so the engine sees one table).
+Object.assign(FLAT_PLACES, NORSE_FLAT_PLACES);

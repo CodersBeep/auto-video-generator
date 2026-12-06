@@ -31,7 +31,7 @@ class GreekPresetTests(unittest.TestCase):
 
     def test_plain_names_get_no_greek_preset_outside_a_greek_story(self):
         self.assertNotIn("preset", self.apply("farmer", tradition="indian", role="a farmer"))
-        self.assertNotIn("preset", self.apply("guard", tradition="norse", role="a soldier"))
+        self.assertEqual("viking", self.apply("guard", tradition="norse", role="a soldier").get("preset"))  # Norse, not Greek
         self.assertNotIn("preset", self.apply("old-man", tradition=None))
 
     def test_indian_behaviour_is_unchanged(self):
