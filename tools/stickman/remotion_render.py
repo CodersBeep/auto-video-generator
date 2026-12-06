@@ -689,7 +689,15 @@ def render_episode(source, work, output, args):
 
         wanted = [(index, scene.get("narration", "")) for index, scene in enumerate(scenes)] \
             + ([("cta", cta)] if cta else [])
-        gemini = gemini_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish)
+        softened = {}
+        gemini = gemini_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish, rewritten=softened)
+        # Lines Gemini's safety filter refused were narrated in gentler words: those words now replace the scene's
+        # narration, so subtitles, captions, word timings and the saved episode all match what is spoken.
+        for index, text in softened.items():
+            if index == "cta":
+                cta = text
+            else:
+                scenes[index]["narration"] = text
     with ThreadPoolExecutor(max_workers=3) as pool:
         jobs = {index: pool.submit(narrate, scene.get("narration", ""), work / f"voice-{index}.mp3", scene)
                 for index, scene in enumerate(scenes) if index not in in_line and index not in gemini}

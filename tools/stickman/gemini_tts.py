@@ -40,6 +40,28 @@ class QuotaError(GeminiError):
     """The free quota is spent (HTTP 429 that did not clear after one wait)."""
 
 
+class SafetyBlocked(GeminiError):
+    """Gemini refused the text (a safety or content block); sending the same text again cannot help."""
+
+
+SAFETY_FINISH = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "IMAGE_SAFETY", "RECITATION"}
+BLOCK_REQUESTS = 12   # most extra requests one video may spend isolating and re-narrating blocked lines
+SOFTEN_ATTEMPTS = 2   # rewrites tried for one blocked line
+
+
+def block_reason(data):
+    """Why Gemini refused, or '' when the reply is not a safety/content block."""
+    if not isinstance(data, dict):
+        return ""
+    reason = (data.get("promptFeedback") or {}).get("blockReason")
+    if reason:
+        return f"prompt blocked: {reason}"
+    for candidate in data.get("candidates") or []:
+        if isinstance(candidate, dict) and candidate.get("finishReason") in SAFETY_FINISH:
+            return f"finishReason {candidate['finishReason']}"
+    return ""
+
+
 def api_key(environ=None):
     """GEMINI_API_KEY from the environment, else the repo's .env; '' when unset."""
     environ = os.environ if environ is None else environ
@@ -129,10 +151,16 @@ def request_pcm(model, voice, style, text, key, interval=20.0, sleep=time.sleep,
         try:
             with opener(request, timeout=300) as response:
                 data = json.load(response)
-            part = data["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
-            pcm = base64.b64decode(part)
+            try:
+                part = data["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
+                pcm = base64.b64decode(part)
+            except (KeyError, IndexError, TypeError, ValueError):
+                pcm = b""
             if pcm:
                 return pcm
+            blocked = block_reason(data)
+            if blocked:
+                raise SafetyBlocked(f"Gemini blocked this narration ({blocked})")
             problem = "the response held no audio"
         except urllib.error.HTTPError as error:
             detail = scrub(error.read().decode("utf-8", "replace"), key)
@@ -216,8 +244,15 @@ def take_for(text, pace, key, ffmpeg, work, name, aligner=None, requester=reques
     CACHE.mkdir(parents=True, exist_ok=True)
     stem = CACHE / cache_key(model, voice, style, text)
     pcm_path, words_path = stem.with_suffix(".pcm"), stem.with_suffix(".words.json")
+    blocked_path = stem.with_suffix(".blocked")
     if not pcm_path.is_file():
-        pcm = requester(model, voice, style, text, key, interval=pace["NARRATION_GEMINI_MIN_INTERVAL"])
+        if blocked_path.is_file():
+            raise SafetyBlocked("Gemini blocked this narration earlier (remembered; not requested again)")
+        try:
+            pcm = requester(model, voice, style, text, key, interval=pace["NARRATION_GEMINI_MIN_INTERVAL"])
+        except SafetyBlocked:
+            blocked_path.write_text("blocked", encoding="utf-8")
+            raise
         pcm_path.with_suffix(".tmp").write_bytes(pcm)
         pcm_path.with_suffix(".tmp").replace(pcm_path)
     wav = Path(work) / f"{name}.wav"
@@ -237,28 +272,51 @@ def take_for(text, pace, key, ffmpeg, work, name, aligner=None, requester=reques
     return wav, words
 
 
-def narrate_items(items, work, ffmpeg, pace, finish=None, aligner=None, requester=request_pcm, probe=None):
+def soften_cached(text, rewriter):
+    """The gentler rewrite of one line, remembered on disk so a rerun does not ask the model again."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    path = CACHE / f"soft-{cache_key('soften', '', '', text)}.txt"
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip()
+    new = (rewriter(text) or "").strip()
+    if new:
+        path.write_text(new, encoding="utf-8")
+    return new
+
+
+def default_rewriter(text):
+    import ai_episode
+    return ai_episode.soften_line(text)
+
+
+def narrate_items(items, work, ffmpeg, pace, finish=None, aligner=None, requester=request_pcm, probe=None,
+                  rewriter=None, rewritten=None):
     """Narrate [(key, text)] in as few requests as possible; {key: (mp3 path, words)} with words per whitespace word.
 
     On a failed request the keys of that chunk are left out when NARRATION_FALLBACK is "edge" (the caller narrates
-    them with edge-tts); otherwise the error is raised.
+    them with edge-tts); otherwise the error is raised. A take Gemini blocks for safety is split in halves by lines
+    until the blocked line is alone; that line is rewritten more gently (`rewriter(text) -> text`, at most
+    SOFTEN_ATTEMPTS times) and narrated again. The new wording is stored in the `rewritten` dict ({key: text}) when
+    one is given, so the caller can use it for subtitles and the saved episode. Extra requests for blocks are
+    bounded by BLOCK_REQUESTS.
     """
     key = api_key()
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     out = {}
-    chunks = chunk_items([(k, t.strip()) for k, t in items if t and t.strip()], int(pace["NARRATION_GEMINI_CHUNK_WORDS"]))
-    for number, chunk in enumerate(chunks):
-        text = "\n\n".join(t for _, t in chunk)
-        try:
-            wav, words = take_for(text, pace, key, ffmpeg, work, f"gemini-take-{number}", aligner, requester)
-        except (GeminiError, align.AlignmentError) as error:
-            message = scrub(error, key)
-            if pace["NARRATION_FALLBACK"] == "edge":
-                quality.warn(f"Gemini narration unavailable for part {number + 1} of {len(chunks)} ({message}); "
-                             "using edge-tts for those lines")
-                continue
-            raise type(error)(message) from None
+    rewriter = rewriter or default_rewriter
+    rewrites = {} if rewritten is None else rewritten
+    state = {"blocked": False, "spent": 0, "take": 0}
+
+    def counted(*args, **kwargs):
+        if state["blocked"]:
+            if state["spent"] >= BLOCK_REQUESTS:
+                raise GeminiError(f"Gemini blocked some narration and the limit of {BLOCK_REQUESTS} extra requests "
+                                  "for it is spent; rerun later - cached takes are kept")
+            state["spent"] += 1
+        return requester(*args, **kwargs)
+
+    def build(chunk, wav, words, number):
         counts = [len(t.split()) for _, t in chunk]
         firsts = [sum(counts[:i]) for i in range(len(counts))]
         # A line start keeps a short natural beat (the picture adds its own hold); other pauses are capped.
@@ -278,6 +336,64 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, aligner=None, requeste
             out[k] = (path, shot_words)
             if finish:
                 finish(t, path, shot_words)
+
+    def take(chunk):
+        number = state["take"]
+        state["take"] += 1
+        text = "\n\n".join(t for _, t in chunk)
+        wav, words = take_for(text, pace, key, ffmpeg, work, f"gemini-take-{number}", aligner, counted)
+        build(chunk, wav, words, number)
+
+    def give_up(error, label):
+        message = scrub(error, key)
+        if pace["NARRATION_FALLBACK"] == "edge":
+            quality.warn(f"Gemini narration unavailable for {label} ({message}); using edge-tts for those lines")
+            return
+        raise type(error)(message) from None
+
+    def soften(item, label):
+        k, text = item
+        current = text
+        for _ in range(SOFTEN_ATTEMPTS):
+            try:
+                new = soften_cached(current, rewriter)
+            except (ValueError, TimeoutError, OSError) as error:
+                quality.warn(f"Could not soften blocked line {k}: {scrub(error, key)}")
+                break
+            if not new or new == current:
+                continue
+            current = new
+            try:
+                take([(k, new)])
+            except SafetyBlocked:
+                continue
+            except (GeminiError, align.AlignmentError) as error:
+                give_up(error, label)
+                return
+            rewrites[k] = new
+            quality.warn(f"Gemini blocked narration line {k}; narrated a gentler wording instead: "
+                         f"{text!r} -> {new!r}")
+            return
+        give_up(SafetyBlocked(f"Gemini blocked narration line {k} even after {SOFTEN_ATTEMPTS} gentler rewrites: "
+                              f"{text[:160]!r}"), label)
+
+    def run(chunk, label):
+        try:
+            take(chunk)
+        except SafetyBlocked:
+            state["blocked"] = True
+            if len(chunk) > 1:
+                half = len(chunk) // 2
+                run(chunk[:half], label)
+                run(chunk[half:], label)
+            else:
+                soften(chunk[0], label)
+        except (GeminiError, align.AlignmentError) as error:
+            give_up(error, label)
+
+    chunks = chunk_items([(k, t.strip()) for k, t in items if t and t.strip()], int(pace["NARRATION_GEMINI_CHUNK_WORDS"]))
+    for number, chunk in enumerate(chunks):
+        run(chunk, f"part {number + 1} of {len(chunks)}")
     return out
 
 

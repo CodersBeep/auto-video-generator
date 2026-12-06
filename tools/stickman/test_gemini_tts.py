@@ -253,6 +253,108 @@ class NarrateItemsTests(unittest.TestCase):
     def test_failure_with_edge_fallback_leaves_the_lines_to_edge(self):
         self.assertEqual({}, self.run_narrate("edge"))
 
+    def test_safety_reply_raises_safety_blocked_without_retrying(self):
+        for reply in ({"candidates": [{"finishReason": "SAFETY"}]},
+                      {"candidates": [{"finishReason": "PROHIBITED_CONTENT"}]},
+                      {"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}}):
+            error, calls, sleeps = RequestTests.run_request(RequestTests(), [reply])
+            self.assertIsInstance(error, gemini_tts.SafetyBlocked)
+            self.assertIsInstance(error, gemini_tts.GeminiError)
+            self.assertEqual(1, len(calls))
+            self.assertEqual([], sleeps)
+
+
+class SafetyBlockTests(unittest.TestCase):
+    LINES = [(0, "Calm opening line here."), (1, "The boy fell like a stone."), (2, "Birds sang over the hills."),
+             (3, "A river ran through the valley.")]
+
+    def run_items(self, items, bad, rewrites=None, fallback="", rewriter_calls=None, limit=None):
+        pace = {**narration.settings({}), "NARRATION_FALLBACK": fallback}
+        requests, spoken = [], {}
+
+        def requester(model, voice, style, text, key, interval=0):
+            requests.append(text)
+            if any(word in text for word in bad):
+                raise gemini_tts.SafetyBlocked("blocked")
+            return b"\x01\x02" * 10
+
+        def rewriter(text):
+            if rewriter_calls is not None:
+                rewriter_calls.append(text)
+            return (rewrites or {}).get(text, text + " gently")
+
+        def aligner(text, wav):
+            return [[i * .3, i * .3 + .2, w] for i, w in enumerate(text.split())]
+
+        def finish(text, path, words):
+            spoken[path.name] = text
+
+        softened = {}
+        patches = [patch.object(gemini_tts, "api_key", return_value="K"), patch.object(gemini_tts.quality, "warn"),
+                   patch.object(gemini_tts.subprocess, "run"), patch.object(gemini_tts.align, "silences", return_value=[]),
+                   patch.object(gemini_tts, "squeeze_audio", side_effect=lambda f, s, words, *a: words),
+                   patch.object(gemini_tts.narration, "slice_audio")]
+        if limit is not None:
+            patches.append(patch.object(gemini_tts, "BLOCK_REQUESTS", limit))
+        with tempfile.TemporaryDirectory() as folder, patch.object(gemini_tts, "CACHE", Path(folder) / "tts"):
+            from contextlib import ExitStack
+            with ExitStack() as stack:
+                for p in patches:
+                    stack.enter_context(p)
+                try:
+                    out = gemini_tts.narrate_items(items, folder, "ffmpeg", pace, finish=finish, aligner=aligner,
+                                                   requester=requester, probe=lambda f, p: 20.0, rewriter=rewriter,
+                                                   rewritten=softened)
+                except Exception as error:
+                    return error, requests, spoken, softened
+        return out, requests, spoken, softened
+
+    def test_blocked_line_is_isolated_rewritten_and_reported(self):
+        out, requests, spoken, softened = self.run_items(self.LINES, ["stone"],
+                                                         {"The boy fell like a stone.": "The boy fell still."})
+        self.assertEqual({0, 1, 2, 3}, set(out))
+        self.assertEqual({1: "The boy fell still."}, softened)
+        self.assertEqual("The boy fell still.", spoken["voice-1.mp3"])
+        self.assertEqual("Calm opening line here.", spoken["voice-0.mp3"])
+        self.assertEqual(1, requests.count("The boy fell like a stone."))  # asked alone once, never again
+        # whole take, two halves, then the half's halves down to the line, then the rewrite
+        self.assertLessEqual(len(requests), 1 + 2 + 2 + 1)
+
+    def test_second_rewrite_is_tried_then_clear_error(self):
+        calls = []
+        error, requests, _, softened = self.run_items(self.LINES, ["stone", "gently"], rewriter_calls=calls)
+        self.assertIsInstance(error, gemini_tts.SafetyBlocked)
+        self.assertIn("The boy fell like a stone.", str(error))
+        self.assertEqual(2, len(calls))
+        self.assertEqual({}, softened)
+
+    def test_edge_fallback_when_rewrites_stay_blocked(self):
+        out, _, _, softened = self.run_items(self.LINES, ["stone", "gently"], fallback="edge")
+        self.assertEqual({0, 2, 3}, set(out))
+        self.assertEqual({}, softened)
+
+    def test_request_bound_is_respected(self):
+        lines = [(i, f"Blocked line {i} here.") for i in range(8)]
+        error, requests, _, _ = self.run_items(lines, ["Blocked"], limit=5)
+        self.assertIsInstance(error, gemini_tts.GeminiError)
+        self.assertLessEqual(len(requests), 1 + 5)
+
+    def test_blocked_text_is_remembered_not_requested_again(self):
+        pace = narration.settings({})
+        calls = []
+
+        def requester(*args, **kwargs):
+            calls.append(1)
+            raise gemini_tts.SafetyBlocked("blocked")
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(gemini_tts, "CACHE", Path(folder) / "tts"):
+            for _ in range(2):
+                with self.assertRaises(gemini_tts.SafetyBlocked):
+                    gemini_tts.take_for("bad", pace, "K", "ffmpeg", folder, "t", None, requester)
+        self.assertEqual(1, len(calls))
+
+
+class SettingsTests(unittest.TestCase):
     def test_settings_default_to_gemini_orus_and_edge_is_selectable(self):
         pace = narration.settings({})
         self.assertEqual("gemini", pace["NARRATION_ENGINE"])
