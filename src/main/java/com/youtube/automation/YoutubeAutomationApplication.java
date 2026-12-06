@@ -41,7 +41,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         YoutubeProperties.class,
         ScriptGenerationProperties.class,
         SchedulerProperties.class,
-        com.youtube.automation.config.properties.GeminiImageProperties.class
+        com.youtube.automation.config.properties.GeminiImageProperties.class,
+        com.youtube.automation.config.properties.CloudflareImageProperties.class
 })
 public class YoutubeAutomationApplication {
 

@@ -94,6 +94,19 @@ springdoc:
 # Sensitive values must be supplied via environment variables in real envs.
 # -----------------------------------------------------------------------------
 app:
+  images:
+    # cloudflare | gemini | none
+    provider: ${IMAGE_PROVIDER:cloudflare}
+    estimated-cost-usd: ${IMAGE_COST_USD:0.016}
+
+  cloudflare-image:
+    account-id: ${CLOUDFLARE_ACCOUNT_ID:}
+    api-token: ${CLOUDFLARE_API_TOKEN:}
+    model: ${CLOUDFLARE_IMAGE_MODEL:@cf/black-forest-labs/flux-2-klein-9b}
+    base-url: https://api.cloudflare.com/client/v4
+    style-refs-dir: ./assets/style-refs
+    use-style-refs: false
+
   gemini-image:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_IMAGE_MODEL:gemini-nano-banana-2.1}

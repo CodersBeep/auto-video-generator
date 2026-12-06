@@ -39,7 +39,7 @@ public class IllustratedVideoPipeline {
 
     @Value("${server.port:8080}")
     private int serverPort;
-    @Value("${app.images.estimated-cost-usd:0.04}")
+    @Value("${app.images.estimated-cost-usd:0.016}")
     private String imageCostUsd;
 
     @Value("${app.illustrated.python:python3}")
