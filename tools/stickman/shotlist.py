@@ -38,6 +38,7 @@ POSES = ("stand", "kneel", "pray", "cower", "bow", "think", "determined", "arms-
 TRAVEL_WORDS = re.compile(r"\b(?:walks?|walked|runs?|ran|rush\w*|march\w*|travel\w*|journey\w*|goes|went|"
                           r"flees?|fled|arriv\w+|heads?|headed|approach\w*)\b", re.I)
 MIN_WORDS, MAX_WORDS, MIN_PIECE = 5, 12, 4
+LONG_WORDS = 15  # a clause this long (about 6.5 s of speech) is cut again at its most balanced comma
 WORDS_PER_SECOND = 2.5
 SHOT_MIN, SHOT_MAX = 2.4, 8.0
 CLAUSE = re.compile(r",\s+(?:and then|and|but|which|while|until|yet|so|then)\s+|;\s+|\s+[—-]{1,2}\s+")
@@ -59,9 +60,30 @@ SYMBOL_WORDS = [
                                  r"appeared|appears)\b", re.I)),
     ("light-cone", re.compile(r"\b(?:blessed?|blessing|boon|favou?r|grace)\b", re.I)),
 ]
-DETAIL_WORDS = re.compile(r"\b(?:throat|neck|foot|feet|hand|hands|eyes?|face|fist|trampl\w+|stepped|crush\w*)\b", re.I)
+DETAIL_WORDS = re.compile(r"\b(?:throat\w*|neelakantha|nilakantha|neck|foot|feet|hand|hands|eyes?|face|fist|trampl\w+|stepped|crush\w*)\b", re.I)
 PLACE_WORDS = re.compile(r"\b(?:heaven\w*|world|worlds|realm|sky|ocean|sea|ground|palace|forest|city)\b", re.I)
 CHANGE_WORDS = re.compile(r"\b(?:becomes?|turns?|transforms?|changes?|grows?|until)\b", re.I)
+
+
+# The hook grammar: what the reference puts on screen for these kinds of line, whatever the model drew.
+MONSTER_WORDS = re.compile(r"\b(?:demon|demons|asura|asuras|monster|dragon|swallow\w*|devour\w*|eclipse\w*)\b", re.I)
+COSMIC_WORDS = re.compile(r"\b(?:sun|moon|sky|eclipse\w*|stars?|heavens?|universe|cosmos|darkness)\b", re.I)
+DARK_WORDS = re.compile(r"\b(?:poison\w*|halahala|kalakuta|venom\w*|darkness|goes dark|burn all|doom|plague)\b", re.I)
+DRINK_WORDS = re.compile(r"\b(?:drank|drinks?|drinking|swallowed|holds?|held|caught|catches)\b", re.I)
+CUSTOM_WORDS = re.compile(r"\b(?:custom|customs|tradition|festival|ritual|families|family|people (?:still|today)|today|"
+                          r"every year|each year|to this day|dhanteras|diwali|deepavali|holi|navratri|onam|pongal|"
+                          r"karva chauth|raksha bandhan|buy|buys|light|lights|celebrat\w+)\b", re.I)
+PIVOT_WORDS = re.compile(r"\b(?:unrelated|seem(?:s|ed)? (?:to be )?(?:separate|different|disconnected)|"
+                         r"(?:all|both|each) (?:go|goes|trace|traces|come|comes|lead|leads) back|"
+                         r"common (?:thread|root|origin)|one (?:long )?story|connected|link\w* them)\b", re.I)
+VESSEL_WORDS = re.compile(r"\b(?:boats?|ships?|rafts?|vessels?|canoes?|sail\w*|ferry|barge|longship|row\w*|aboard)\b", re.I)
+# Real-world places for a present-day custom, by what the custom is about.
+CUSTOM_PLACES = (("riverbank", re.compile(r"\b(?:river|ganga\w*|ghats?|water|bath\w*|float\w*)\b", re.I)),
+                 ("market", re.compile(r"\b(?:buy|buys|bought|market|shop\w*|sell\w*|pot|pots|gold|coins?)\b", re.I)),
+                 ("village", re.compile(r"\b(?:lamps?|diyas?|light|lights|lit|home|homes|door\w*|step\w*)\b", re.I)))
+TEMPLE_SETTINGS = {"hindu-temple", "indian-palace", "palace", "ashram"}
+CUSTOM_OBJECTS = {"pot": "amrita-pot", "pots": "amrita-pot", "lamp": "diya-lamp", "lamps": "diya-lamp", "diya": "diya-lamp", "diyas": "diya-lamp",
+                  "garland": "garland", "garlands": "garland", "coins": "coins", "gold": "coins", "flame": "sacred-flame"}
 
 
 def words(text):
@@ -87,8 +109,38 @@ def sentences(text):
     return out
 
 
+def comma_cut(text):
+    """The most balanced comma of a long clause where both halves stand as a shot (an apposition, a participle),
+    as (left, right) or None. The words are not changed, so the voice reads what the shots show."""
+    best = None
+    for m in re.finditer(r",\s+", text):
+        left, right = text[:m.start()], text[m.end():]
+        if words(left) >= MIN_WORDS and words(right) >= MIN_WORDS:
+            gap = abs(words(left) - words(right))
+            if best is None or gap < best[0]:
+                best = (gap, left, right)
+    return (best[1], best[2]) if best else None
+
+
 def clauses(sentence):
-    """A sentence over MAX_WORDS cut at its clause breaks, each piece at least MIN_WORDS words."""
+    """A sentence over MAX_WORDS cut at its clause breaks, each piece at least MIN_WORDS words. A clause that still
+    runs past LONG_WORDS is cut at a comma."""
+    parts = _clauses(sentence)
+    out = []
+    for part in parts:
+        queue = [part]
+        while queue:
+            piece = queue.pop(0)
+            cut = comma_cut(piece) if words(piece) > LONG_WORDS else None
+            if cut is None:
+                out.append(piece)
+                continue
+            end = piece[-1] if piece[-1] in ".!?" else "."
+            queue[:0] = [cut[0].rstrip(" ,;") + end, cut[1][:1].upper() + cut[1][1:]]
+    return out
+
+
+def _clauses(sentence):
     if words(sentence) <= MAX_WORDS:
         return [sentence]
     ends = sentence[-1] if sentence[-1] in ".!?" else ""
@@ -276,8 +328,57 @@ def resolve(item, piece, cast, catalog, scene_ids):
             "gesture": item.get("gesture"), "target": item.get("target"),
             "partner": partner if partner and partner[0] in ("person", "prop") else None,
             "effect": item.get("effect"), "part": (item.get("subject") or "").partition(".")[2] or None,
-            "blend": bool(item.get("blend")), "text": piece}
+            "blend": bool(item.get("blend")), "text": piece, "setting": None}
     return plan
+
+
+def present_day(piece):
+    """A line about a custom people keep today, not about the myth's own figures."""
+    return bool(CUSTOM_WORDS.search(piece)) and bool(re.search(
+        r"\b(?:custom|customs|tradition|festival|ritual|families|family|today|every year|each year|to this day|"
+        r"dhanteras|diwali|deepavali|holi|navratri|onam|pongal)\b", piece, re.I))
+
+
+def hook_grammar(plan, piece, cast, catalog):
+    """The reference's picture for lines the model tends to stage as people standing about. Only character and place
+    shots are replaced; an object, detail or symbol the model chose stays. Returns the plan, changed in place."""
+    named = mentioned_at(piece, cast)
+    if plan["type"] not in ("character", "place") and not (plan["type"] == "object" and present_day(piece)):
+        return plan
+    drinking = DRINK_WORDS.search(piece) and named
+    if DETAIL_WORDS.search(piece) and re.search(r"throat\w*|neelakantha|nilakantha", piece, re.I) and named:
+        who = next((c for c in named if c == "shiva"), named[0])
+        plan.update(type="detail", subject=("person", who), partner=None, part="throat", frame="close")
+    elif MONSTER_WORDS.search(piece) and COSMIC_WORDS.search(piece) and not drinking:
+        face = next((c for c in named if cast[c].get("head") != "human" or "demon" in str(cast[c].get("role", "")).lower()
+                     or "asura" in cast[c].get("groups", [])), None) or (named[0] if named else None)
+        if face and catalog["props"]:
+            plan.update(type="detail", subject=("person", face), partner=None, part="face", frame="close")
+        else:
+            plan.update(type="symbol", effect="dark-entity", subject=None, partner=None)
+    elif DARK_WORDS.search(piece) and not drinking:
+        plan.update(type="symbol", effect="dark-entity", subject=None, partner=None)
+    elif PIVOT_WORDS.search(piece):
+        plan.update(type="symbol", effect="radiant-burst", subject=None, partner=None, gesture=None)
+        if re.search(r"\b(?:milk|churn\w*|ocean|sea)\b", piece, re.I) and "milk-ocean" in catalog["settings"]:
+            plan["setting"] = "milk-ocean"
+    elif present_day(piece) and not named:
+        thing = next((CUSTOM_OBJECTS[w] for w in re.findall(r"[a-z]+", piece.lower()) if w in CUSTOM_OBJECTS), None)
+        if thing and entity(thing, cast, catalog):
+            plan.update(type="object", subject=entity(thing, cast, catalog), partner=None, gesture=None)
+        elif plan["type"] == "character":
+            plan.update(type="place", subject=None, partner=None, gesture=None)
+        plan["setting"] = custom_place(piece)
+    elif present_day(piece) and plan["type"] != "place":
+        thing = next((CUSTOM_OBJECTS[w] for w in re.findall(r"[a-z]+", piece.lower()) if w in CUSTOM_OBJECTS), None)
+        if thing and entity(thing, cast, catalog):
+            plan.update(type="object", subject=entity(thing, cast, catalog), partner=None, gesture=None)
+            plan["setting"] = custom_place(piece)
+    return plan
+
+
+def custom_place(piece):
+    return next((place for place, pattern in CUSTOM_PLACES if pattern.search(piece)), "village")
 
 
 # --- The rules that hold when the model forgets ---------------------------------------------------------------
@@ -320,6 +421,7 @@ def plan(scene, cast, catalog, previous=None):
              for i, piece in enumerate(pieces)]
     out = []
     for item in plans:
+        hook_grammar(item, item["text"], cast, catalog)
         one_gesture(item, item["text"])
         if item["type"] == "symbol" and item["effect"] in BACKDROP_SYMBOLS:
             item["subject"] = item["partner"] = None
@@ -400,6 +502,11 @@ def build_scene(parent, item, index, count, length, cast, catalog, capable, can_
              "shot_kind": item["type"]}
     if parent.get("accent"):
         scene["accent"] = parent["accent"]
+    place = item.get("setting")
+    if place and place in catalog["settings"] and (
+            place == "milk-ocean" or scene["setting"].get("id") in TEMPLE_SETTINGS):
+        scene["setting"] = {"id": place, "time": scene["setting"].get("time", "day"),
+                            "weather": scene["setting"].get("weather", "calm")}
     kind, subject, partner = item["type"], item["subject"], item["partner"]
     on, person, part, fill = None, False, None, None
     frame_ids = []
@@ -497,11 +604,9 @@ def lengths(parent, pieces):
 
 
 def splittable(scene):
-    """Scenes the pass leaves alone: cards, graphics, replays, choreographed beats and inserts."""
-    import patterns
+    """Scenes the pass leaves alone: cards, graphics, replays, orbits and inserts. A choreographed action line is cut
+    too when it has several sentences, or when its one sentence is about a thing (expand_scene)."""
     if any(scene.get(key) for key in ("card", "graphic", "replay", "insert", "setpiece")):
-        return False
-    if (scene.get("key") or {}).get("pattern") in patterns.ACTION:
         return False
     if any(a.get("do") == "orbit" for a in scene.get("timeline", [])):
         return False
@@ -513,7 +618,9 @@ def expand_scene(scene, cast, catalog, previous, can_front):
     the scene as staged."""
     capable = capability(catalog)
     shots = plan(scene, cast, catalog, previous)
-    if len(shots) == 1 and shots[0]["type"] == "character" and not scene.get("shots"):
+    import patterns
+    action = (scene.get("key") or {}).get("pattern") in patterns.ACTION
+    if len(shots) == 1 and shots[0]["type"] == "character" and (action or not scene.get("shots")):
         return None, None  # one sentence about people: the director's own staging (hero rules) already shows it
     pieces = [s["text"] for s in shots]
     group = (scene.get("sequence") or {}).get("id") or scene["id"]
@@ -551,5 +658,12 @@ def expand(episode, catalog, can_front):
         result[scene["id"]] = [s["id"] for s in built]
         scenes.extend(built)
         previous = signed
+    for before, scene in zip(scenes, scenes[1:]):
+        # A held line after a line that was cut into shots no longer follows the same sequence and place.
+        if scene.get("transition_in") == "continue" and scene["id"] not in {i for ids in result.values() for i in ids} and (
+                (before.get("sequence") or {}).get("id") != (scene.get("sequence") or {}).get("id")
+                or any((before.get("setting") or {}).get(k) != (scene.get("setting") or {}).get(k)
+                       for k in ("id", "room", "time", "weather"))):
+            scene["transition_in"] = "dissolve"
     episode["scenes"] = scenes
     return result

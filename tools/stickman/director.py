@@ -1632,6 +1632,28 @@ STORY_SHOTS = (
     "\"frame\": \"close\", \"blend\": true}. \"The moon rose out of the waves.\" -> {\"type\": "
     "\"object\", \"subject\": \"moon\", \"frame\": \"medium\"}. \"A man walked out of the ocean carrying "
     "a golden pot.\" -> {\"type\": \"object\", \"subject\": \"pot\", \"frame\": \"medium\"}.\n"
+    "  HOOK AND ABSTRACT LINES (cold open, present-day facts, pivots). The picture is what the line is ABOUT, not "
+    "whoever is nearest:\n"
+    "  - A cosmic event or a monster (an eclipse, a demon swallowing the sun or moon): a giant detail of the "
+    "monster's face, or a dark-entity symbol on the cosmic void. Never the monster standing beside the moon. "
+    "\"A demon named Rahu swallows the Moon during an eclipse.\" -> {\"type\": \"detail\", \"subject\": "
+    "\"rahu.face\", \"frame\": \"close\"}; \"And the sky goes dark.\" -> {\"type\": \"symbol\", "
+    "\"effect\": \"dark-entity\"}.\n"
+    "  - A custom people keep today (a festival, something families buy or light): an object shot of the custom's "
+    "own object (pot, lamp, garland), or a place shot of a real-world place (market, riverbank, village), not a "
+    "temple by default and not the gods standing about. \"On Dhanteras, families buy a new brass pot.\" -> "
+    "{\"type\": \"object\", \"subject\": \"pot\", \"frame\": \"medium\"}; \"At Diwali, families light lamps.\" "
+    "-> {\"type\": \"object\", \"subject\": \"lamp\", \"frame\": \"close\"}; \"Shiva is called Neelakantha, the "
+    "blue-throated one.\" -> {\"type\": \"detail\", \"subject\": \"shiva.throat\", \"frame\": \"close\"}.\n"
+    "  - An abstract pivot (\"they seem unrelated, but they go back to one story\"): a symbol or place shot, never a "
+    "character. -> {\"type\": \"symbol\", \"effect\": \"radiant-burst\", \"frame\": \"wide\"} (light rising over "
+    "the sea of milk).\n"
+    "  - Poison, darkness or doom: {\"type\": \"symbol\", \"effect\": \"dark-entity\"}, even when a god is in the "
+    "line, unless the god is the one drinking or holding it.\n"
+    "  - Never show a prop or vehicle the sentence does not mention: no boat under a figure, no chair, no table, "
+    "unless the words name it.\n"
+    "  Every piece gets its own entry: a line of two sentences or one long clause is two shots, and a held "
+    "sequence ('continue') splits exactly the same way.\n"
     "- Use the hint's presence.present as the cast of the line; anyone else the line mentions stays off screen. "
     "Gods and plain human figures are drawn front-on. A crowd of gods or asuras is one tidy row of identical "
     "figures.\n"
@@ -3655,6 +3677,24 @@ def flat_places(episode):
             setting["id"] = swap[setting["id"]]
     if churning:
         hold_the_ocean(episode["scenes"])
+        drop_unrequested_boats(episode["scenes"])
+
+
+def drop_unrequested_boats(scenes):
+    """The milk ocean is a white floor people stand on. A boat that code added under a figure (the water rule) stays
+    only when the line speaks of a boat, ship or the like."""
+    for scene in scenes:
+        if (scene.get("setting") or {}).get("id") != "milk-ocean" or shotlist.VESSEL_WORDS.search(scene.get("narration", "")):
+            continue
+        gone = {p["id"] for p in scene.get("props", []) if p.get("kind") == "boat" and p["id"].startswith("boat-")}
+        if not gone:
+            continue
+        scene["props"] = [p for p in scene["props"] if p["id"] not in gone]
+        for actor in scene.get("actors", []):
+            if actor.get("on") in gone:
+                actor.pop("on")
+                actor["at"] = {**(actor["at"] if isinstance(actor.get("at"), dict) else {"x": 0.5}), "y": 0.58}
+        scene["timeline"] = [a for a in scene.get("timeline", []) if not ({a.get("who"), a.get("target")} & gone)]
 
 
 # Places that are the open sea; in the churning they are all the one ocean of milk.

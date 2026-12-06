@@ -42,6 +42,57 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(["Indra rides through heaven."], shotlist.split_line("Indra rides through heaven."))
 
 
+class HookGrammarTests(unittest.TestCase):
+    CAST = {**CAST, "rahu": {"rig": "man", "name": "Rahu", "major": True, "role": "demon", "groups": ["asuras"]},
+            "lakshmi": {"rig": "woman", "name": "Lakshmi", "major": True}}
+
+    def shots(self, narration, subject="indra"):
+        given = [{"type": "character", "subject": subject, "frame": "medium"}] * 4
+        scene = parent(narration, given, setting={"id": "hindu-temple", "time": "dusk"})
+        return shotlist.plan(scene, self.CAST, CATALOG)
+
+    def test_long_clauses_are_cut_at_a_comma_and_held_lines_split(self):
+        self.assertEqual(2, len(shotlist.split_line(
+            "Sage Durvasa, a holy man with a quick temper, gave a flower garland to Indra, the king of the gods.")))
+        self.assertEqual(2, len(shotlist.split_line(
+            "On Dhanteras, many families buy a new brass pot, a custom the tradition ties to Dhanvantari, the divine physician.")))
+
+    def test_action_pattern_lines_with_two_sentences_are_cut(self):
+        scene = parent("The Bhagavata Purana tells this story. It begins with a flower garland.",
+                       key={"pattern": "discover", "t": 1.0})
+        built, _ = shotlist.expand_scene(scene, self.CAST, CATALOG, None, lambda look: True)
+        self.assertEqual(2, len(built))
+
+    def test_monster_swallowing_the_moon_is_a_giant_face_not_a_figure_beside_it(self):
+        first, second = self.shots("A demon named Rahu swallows the Moon during an eclipse, and the sky goes dark.", "rahu")
+        self.assertEqual(("detail", "face"), (first["type"], first["part"]))
+        self.assertEqual(("symbol", "dark-entity"), (second["type"], second["effect"]))
+
+    def test_poison_is_the_dark_entity_even_when_the_model_staged_a_god(self):
+        (plan,) = self.shots("The first thing the sea gave up was a poison that threatened to burn all creation.")
+        self.assertEqual(("symbol", "dark-entity"), (plan["type"], plan["effect"]))
+
+    def test_drinking_the_poison_stays_a_character_shot(self):
+        (plan,) = self.shots("Shiva drank the poison.", "shiva")
+        self.assertEqual("character", plan["type"])
+
+    def test_present_day_custom_is_its_object_in_a_real_place_not_the_temple(self):
+        plans = self.shots("On Dhanteras, many families buy a new brass pot.", "dhanvantari")
+        self.assertEqual(("object", "market"), (plans[0]["type"], plans[0]["setting"]))
+        scene = parent("On Dhanteras, many families buy a new brass pot.", [{"type": "character", "subject": "indra"}],
+                       setting={"id": "hindu-temple", "time": "dusk"})
+        built, _ = shotlist.expand_scene(scene, self.CAST, CATALOG, None, lambda look: True)
+        self.assertEqual("market", built[0]["setting"]["id"])
+
+    def test_the_blue_throat_is_a_throat_close_up(self):
+        (plan,) = self.shots("Shiva, the great god, is called Neelakantha, which means the blue-throated one.", "shiva")
+        self.assertEqual(("detail", "throat"), (plan["type"], plan["part"]))
+
+    def test_an_abstract_pivot_is_a_symbol_on_the_sea_of_milk(self):
+        (plan,) = self.shots("They seem unrelated, yet they all go back to one long churning of the sea of milk.")
+        self.assertEqual(("symbol", "radiant-burst", "milk-ocean"), (plan["type"], plan["effect"], plan["setting"]))
+
+
 class PlanTests(unittest.TestCase):
     def plan(self, narration, shots, **extra):
         return shotlist.plan(parent(narration, shots, **extra), CAST, CATALOG)
@@ -124,7 +175,8 @@ class ExpandTests(unittest.TestCase):
         for key in ("card", "graphic", "replay", "insert"):
             protected = self.episode({**copy.deepcopy(line), key: {"x": 1}})
             self.assertEqual({}, shotlist.expand(protected, CATALOG, lambda look: True), key)
-        action = self.episode({**copy.deepcopy(line), "key": {"t": 1, "pattern": "strike", "word": "x"}})
+        one = parent("Indra strikes the demon down.")  # one sentence of choreographed action keeps its choreography
+        action = self.episode({**one, "key": {"t": 1, "pattern": "strike", "word": "x"}})
         self.assertEqual({}, shotlist.expand(action, CATALOG, lambda look: True))
 
     def test_one_sentence_about_people_keeps_the_directors_staging(self):
