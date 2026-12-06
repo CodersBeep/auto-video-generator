@@ -158,7 +158,7 @@ def main():
     RUN_OUTPUT = output
     from remotion_render import render_episode
 
-    def stage_and_render(topic, beats, pack, staged, *, chapters=None, preview=False, **direct_options):
+    def stage_and_render(topic, beats, pack, staged, *, chapters=None, preview=False, hook_beats=2, **direct_options):
         """Stage a script with the director, save it, then voice and render it unless --plan-only."""
         from director import direct
         vision_log = []
@@ -172,7 +172,7 @@ def main():
         if chapters:
             from packaging import chapter_starts
 
-            direct_options["chapter_starts"] = tuple(chapter_starts(chapters))
+            direct_options["chapter_starts"] = tuple(chapter_starts(chapters, hook_beats))
         episode = direct(topic, scene_beats, pack, vision_log=vision_log, **direct_options)
         if not episode.get("title"):
             episode["title"] = direct_options.get("title") or topic
@@ -180,7 +180,7 @@ def main():
             from packaging import package_story
 
             package_story(episode, direct_options.get("title") or topic, None if preview else beats[-1][1],
-                          chapters=chapters)
+                          chapters=chapters, hook_beats=hook_beats)
         if is_story:
             import art_plan
 
@@ -283,6 +283,7 @@ def main():
         chapters = planned.get("story_plan", {}).get("chapters", []) if args.minutes is not None else []
         stage_and_render(topic, beats, pack, plan.with_suffix(".episode.json"), title=args.title,
                          chapters=chapters[:args.chapters],
+                         hook_beats=planned.get("story_plan", {}).get("hook_beats", 2),
                          preview=args.chapters is not None and args.chapters < len(chapters),
                          saved=planned.get("director"),
                          checkpoint=lambda director_state: persist({**planned, "director": director_state}))
