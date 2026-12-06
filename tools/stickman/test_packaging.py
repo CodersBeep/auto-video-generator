@@ -45,6 +45,16 @@ class PackagingTests(unittest.TestCase):
             packaging.drop_name_labels(episode)
         self.assertIn("intros", episode["scenes"][0])
 
+    def test_stories_draw_no_headline_boxes_but_keep_them_for_sound(self):
+        episode = {"format": "story", "scenes": [
+            {"id": "s1", "sequence": {"id": "s1", "headline": "CHURN THE OCEAN", "subline": "x", "headline_at": "s1"}}]}
+        with patch("ai_episode.local_settings", return_value={}):
+            shown = packaging.without_headlines(episode)
+        self.assertEqual({"id": "s1"}, shown["scenes"][0]["sequence"])
+        self.assertEqual("CHURN THE OCEAN", episode["scenes"][0]["sequence"]["headline"])
+        with patch("ai_episode.local_settings", return_value={"STORY_HEADLINES": "1"}):
+            self.assertIn("headline", packaging.without_headlines(episode)["scenes"][0]["sequence"])
+
     def test_story_preserves_the_establishing_image_and_voices_the_question_card(self):
         opening = scene("s1", "fall")
         opening["actors"] = [{"id": "hero"}, {"id": "companion", "pose": "lie"}]

@@ -492,7 +492,7 @@ def render_episode(source, work, output, args):
     def validate_staging(path):
         def validate():
             found = prepare(episode)
-            path.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
+            path.write_text(json.dumps(packaging.without_headlines(episode), ensure_ascii=False), encoding="utf-8")
             return found + problems(path)
 
         found = validate()
@@ -683,7 +683,7 @@ def render_episode(source, work, output, args):
     if recover:
         validate_staging(staged)
     else:
-        staged.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
+        staged.write_text(json.dumps(packaging.without_headlines(episode), ensure_ascii=False), encoding="utf-8")
 
     picture = work / "picture.mp4"
     animator("video", staged, picture)

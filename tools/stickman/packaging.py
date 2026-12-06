@@ -122,6 +122,24 @@ def drop_name_labels(episode):
             scene.pop("intros", None)
 
 
+def without_headlines(episode):
+    """The episode as the animator should draw it: stories carry no headline boxes ("MAKE PEACE / CHURN THE OCEAN").
+
+    The director still plans sequence headlines (director.py) and the sound design reads them to time its cues, so
+    they stay in the episode; only the copy handed to the animator loses them. STORY_HEADLINES=1 draws them."""
+    if episode.get("format") != "story":
+        return episode
+    import ai_episode
+    if str(ai_episode.local_settings().get("STORY_HEADLINES", "")).strip().lower() in {"1", "true", "yes"}:
+        return episode
+    import copy
+    shown = copy.deepcopy(episode)
+    for scene in shown.get("scenes", []):
+        for key in ("headline", "subline", "headline_at"):
+            (scene.get("sequence") or {}).pop(key, None)
+    return shown
+
+
 def package_story(episode, title, question, *, chapters=None):
     """Keep the opening scene under the title and voice the closing card as a normal scene."""
     episode["format"] = "story"
