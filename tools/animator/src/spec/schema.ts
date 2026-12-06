@@ -326,7 +326,26 @@ export const Scene = z.object({
     light: z.enum(["warm", "cool"]).optional(),
     /** Scene haze strength. Explicit zero also disables the automatic outdoor dusk/night mist. */
     haze: z.number().min(0).max(0.45).optional(),
+    /**
+     * An illustrated backdrop painted by an image model, drawn instead of the library place (`id` stays as the
+     * fallback if the file is missing). `src` is relative to the folder holding the episode JSON; render.ts copies
+     * each referenced file into the bundle's public folder (see src/spec/images.ts) so the browser can load it.
+     * `ground` is the fraction of the frame height (0..1) where actors' feet stand on that picture.
+     * Time-of-day tint, weather and haze still apply over it.
+     */
+    image: z.object({src: z.string().min(1).max(200), ground: z.number().min(0.3).max(0.98).default(0.78)}).optional(),
   }).default({}),
+  /**
+   * A full-frame illustrated tableau for the whole scene (the serpent round the mountain in the milk sea), drawn
+   * instead of the setting with a slow, eased Ken Burns move. `src` is resolved like `setting.image`. `move` is
+   * the camera on the picture, `focus` the point (fractions of the frame) a push-in closes on. Actors and props
+   * may still be listed and draw on top; subtitles and inserts are unaffected.
+   */
+  setpiece: z.object({
+    src: z.string().min(1).max(200),
+    move: z.enum(["push-in", "pan-left", "pan-right", "still"]).default("push-in"),
+    focus: z.object({x: z.number().min(0).max(1), y: z.number().min(0).max(1)}).default({x: 0.5, y: 0.45}),
+  }).optional(),
   /** Draws this infographic full-frame instead of the setting and cast. */
   graphic: Graphic.optional(),
   /** A timed picture overlay. The scene and narration continue underneath. */
