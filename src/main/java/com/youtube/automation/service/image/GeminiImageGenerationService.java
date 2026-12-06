@@ -161,7 +161,7 @@ public class GeminiImageGenerationService implements ImageGenerationService {
             input.addObject().put("type", "image").put("mime_type", mimeOf(ref))
                     .put("data", Base64.getEncoder().encodeToString(Files.readAllBytes(ref)));
         }
-        body.putObject("response_format").put("type", "image").put("mime_type", "image/png")
+        body.putObject("response_format").put("type", "image").put("mime_type", "image/jpeg") // the API only returns JPEG; saved as PNG below
                 .put("aspect_ratio", "16:9").put("image_size", "2K");
         String json = mapper.writeValueAsString(body);
 
