@@ -148,21 +148,49 @@ def drop_name_labels(episode):
 
 
 def without_headlines(episode):
-    """The episode as the animator should draw it: stories carry no headline boxes ("MAKE PEACE / CHURN THE OCEAN").
+    """The episode as the animator should draw it: stories carry no headline boxes ("MAKE PEACE / CHURN THE OCEAN")
+    and open cold with no on-screen title box (the reference video has none; the title stays in the metadata).
 
     The director still plans sequence headlines (director.py) and the sound design reads them to time its cues, so
-    they stay in the episode; only the copy handed to the animator loses them. STORY_HEADLINES=1 draws them."""
+    they stay in the episode; only the copy handed to the animator loses them. STORY_HEADLINES=1 draws them and
+    STORY_TITLE_CARD=1 restores the opening title box."""
     if episode.get("format") != "story":
         return episode
     import ai_episode
-    if str(ai_episode.local_settings().get("STORY_HEADLINES", "")).strip().lower() in {"1", "true", "yes"}:
+    settings = ai_episode.local_settings()
+
+    def on(name):
+        return str(settings.get(name, "")).strip().lower() in {"1", "true", "yes"}
+
+    if on("STORY_HEADLINES") and on("STORY_TITLE_CARD"):
         return episode
     import copy
     shown = copy.deepcopy(episode)
-    for scene in shown.get("scenes", []):
-        for key in ("headline", "subline", "headline_at"):
-            (scene.get("sequence") or {}).pop(key, None)
+    if not on("STORY_TITLE_CARD"):
+        shown.pop("title", None)
+    if not on("STORY_HEADLINES"):
+        for scene in shown.get("scenes", []):
+            for key in ("headline", "subline", "headline_at"):
+                (scene.get("sequence") or {}).pop(key, None)
     return shown
+
+
+def beat_scene_indexes(scenes, starts):
+    """Move insertion points counted in spoken lines to indexes in the scene list.
+
+    The director splits a long line into several scenes (s6a, s6b), so line 8 is no longer scene 8. Scene ids carry
+    the line number (s8 is the eighth line); a card for line k goes before the first scene of line k or later."""
+    numbers = []
+    for scene in scenes:
+        match = re.fullmatch(r"s(\d+)[a-z]*", str(scene.get("id", "")))
+        numbers.append(int(match[1]) if match else None)
+    if any(n is None for n in numbers) or numbers != sorted(numbers):
+        return dict(starts)
+    moved = {}
+    for line, title in starts.items():
+        index = next((i for i, n in enumerate(numbers) if n > line), len(scenes))
+        moved[index] = title
+    return moved
 
 
 def package_story(episode, title, question, *, chapters=None, hook_beats=HOOK_BEATS):
@@ -180,7 +208,7 @@ def package_story(episode, title, question, *, chapters=None, hook_beats=HOOK_BE
         if actor.get("pose") == "lie":
             actor["pose"] = "stand"
     if chapters:
-        starts = chapter_starts(chapters, hook_beats)
+        starts = beat_scene_indexes(episode["scenes"], chapter_starts(chapters, hook_beats))
         scenes = []
         for index, scene in enumerate(episode["scenes"]):
             if index in starts:

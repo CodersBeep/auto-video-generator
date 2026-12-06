@@ -2836,6 +2836,32 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
     return problems
 
 
+# Furniture a line stages only to put one thing on (the garland on its table). Once the thing is lifted, the next
+# line of the sequence has no use for it, so it is not carried unless the new line's own staging refers to it.
+STAGING_FURNITURE = {"table", "stool", "bench", "pedestal", "shelf"}
+
+
+def references(scene):
+    """Every id a scene's actors, props, cues and camera name."""
+    names = set()
+
+    def add(ref):
+        if isinstance(ref, str):
+            names.add(ref.split(".")[0])
+
+    for item in scene.get("actors", []) + scene.get("props", []):
+        for field in ("on", "holding", "facing", "lap", "seat"):
+            add(item.get(field))
+    for cue in scene.get("timeline", []):
+        for field in ("who", "target", "to", "from", "on", "over"):
+            add(cue.get(field))
+    for key in scene.get("camera", []):
+        add(key.get("on"))
+        for ref in key.get("frame", ()):
+            add(ref)
+    return names
+
+
 def continue_scene(scene, previous, hint):
     """Keep the established set available to the next line's cues."""
     retired = set(hint.get("retired_forms", ())) | set(hint.get("departed", ()))
@@ -2853,6 +2879,8 @@ def continue_scene(scene, previous, hint):
         if pid in props or pid in retired or len(scene["props"]) >= 30:
             continue
         if pid not in refs and (prop.get("text") or prop["kind"] == "icon"):
+            continue
+        if prop["kind"] in STAGING_FURNITURE and pid not in refs and pid not in references(scene):
             continue
         scene["props"].append(copy.deepcopy(prop))
         props[pid] = scene["props"][-1]

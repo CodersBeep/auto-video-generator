@@ -1370,6 +1370,9 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           if (action.lap) {
             laps.set(held, receiver.id);
           } else {
+            // A hand takes one thing at a time: what the receiver held before is put away, never left standing loose.
+            const displaced = receiver.holding && receiver.holding !== held ? props.get(receiver.holding) : undefined;
+            if (displaced) displaced.opacity = 0;
             receiver.holding = held;
             receiver.bothHands = actor.bothHands;
             const grip = POSES[receiver.bothHands ? "carry" : "hold"];
