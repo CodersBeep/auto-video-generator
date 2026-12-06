@@ -144,6 +144,12 @@ def claude_call(key, model, system, content, max_tokens):
     if reply.stop_reason == "refusal":
         raise ValueError("Claude declined this request")
     text = "".join(block.text for block in reply.content if block.type == "text").strip()
+    if reply.stop_reason == "max_tokens":
+        # Keep the cut-off reply so a runaway answer can be read afterwards without paying for another call.
+        folder = Path(__file__).resolve().parents[2] / "storage" / "temp"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "last-cut-off-reply.txt").write_text(f"model: {model}\n\n{text}", encoding="utf-8")
+        print(f"Saved the cut-off reply to {folder / 'last-cut-off-reply.txt'}", flush=True)
     return text, reply.stop_reason
 
 
