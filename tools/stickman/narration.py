@@ -21,7 +21,20 @@ DEFAULTS = {
     "NARRATION_LINE_GAP": "0.6",        # picture held after the last word of a line (the beat between lines)
     "NARRATION_SERIES_GAP": "1.2",      # the same after the line that names the series or channel
     "NARRATION_MAX_PAUSE": "1.8",
+    # Engine: "gemini" (default; Gemini TTS, many lines per request, aligned locally) or "edge" (edge-tts as before).
+    "NARRATION_ENGINE": "gemini",
+    "NARRATION_GEMINI_MODEL": "gemini-3.1-flash-tts-preview",
+    "NARRATION_GEMINI_VOICE": "Orus",   # user choice 2026-12-06, picked by ear
+    "NARRATION_STYLE": ("Narrate this as a warm, deep-voiced Indian storyteller telling an ancient myth in a "
+                        "documentary, unhurried and intimate, with natural pauses after sentences and a long "
+                        "dramatic beat before reveals, with a gentle Indian English accent:"),
+    "NARRATION_FALLBACK": "",           # "edge": narrate with edge-tts when Gemini fails or its free quota is spent
+    "NARRATION_GEMINI_CHUNK_WORDS": "380",    # words per request (about 2.5 minutes), whole lines only
+    "NARRATION_GEMINI_MIN_INTERVAL": "20",    # seconds between requests (the free tier allows a few a minute)
 }
+TEXT_KEYS = ("NARRATION_ENGINE", "NARRATION_GEMINI_MODEL", "NARRATION_GEMINI_VOICE", "NARRATION_STYLE",
+             "NARRATION_FALLBACK")
+LIMITS = {"NARRATION_GEMINI_CHUNK_WORDS": 1000, "NARRATION_GEMINI_MIN_INTERVAL": 120}  # others: 0..10
 SENTENCE_PAUSE = float(DEFAULTS["NARRATION_SENTENCE_PAUSE"])
 REVEAL_PAUSE = float(DEFAULTS["NARRATION_REVEAL_PAUSE"])
 MAX_PAUSE = float(DEFAULTS["NARRATION_MAX_PAUSE"])
@@ -35,10 +48,18 @@ def settings(environ=None):
         for line in path.read_text(encoding="utf-8").splitlines():
             key, separator, value = line.partition("=")
             if separator and key.strip() in values:
-                values[key.strip()] = value.strip()
+                values[key.strip()] = value.strip().strip("\"'") if key.strip() in TEXT_KEYS else value.strip()
     values.update({k: v for k, v in (os.environ if environ is None else environ).items() if k in values})
     out = {}
     for key, value in values.items():
+        if key in TEXT_KEYS:
+            value = value.strip()
+            if key == "NARRATION_ENGINE":
+                value = value.lower() if value.lower() in ("gemini", "edge") else DEFAULTS[key]
+            elif key == "NARRATION_FALLBACK":
+                value = "edge" if value.lower() == "edge" else ""
+            out[key] = value or (DEFAULTS[key] if key != "NARRATION_FALLBACK" else "")
+            continue
         if key == "NARRATION_VOICE":
             value = value.strip()
             out[key] = value if re.fullmatch(r"[a-z]{2}-[A-Z]{2}-\w+Neural", value) else DEFAULTS[key]
@@ -50,7 +71,7 @@ def settings(environ=None):
             continue
         try:
             number = float(value)
-            if not 0 <= number <= 10:
+            if not 0 <= number <= LIMITS.get(key, 10):
                 raise ValueError
             out[key] = number
         except ValueError:

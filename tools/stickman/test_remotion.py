@@ -14,6 +14,17 @@ HERE = Path(__file__).resolve().parent
 EXAMPLE = remotion_render.ANIMATOR / "examples" / "pandora-jar.json"
 
 
+def setUpModule():
+    """These tests mock edge-tts; the Gemini narrator has its own tests (test_gemini_tts)."""
+    global _engine
+    _engine = patch.dict(os.environ, {"NARRATION_ENGINE": "edge"})
+    _engine.start()
+
+
+def tearDownModule():
+    _engine.stop()
+
+
 def preview(*args, engine="remotion"):
     return subprocess.run([sys.executable, str(HERE / "preview.py"), *args], capture_output=True, text=True,
                           env={**os.environ, "ILLUSTRATED_ENGINE": engine})
