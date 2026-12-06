@@ -285,7 +285,8 @@ def report(stats):
 
 def default_url(config):
     port = config.get("SERVER_PORT") or "8080"
-    return config.get("IMAGE_GENERATOR_URL") or f"http://127.0.0.1:{port}/api/v1/internal/images"
+    base = config.get("SERVER_CONTEXT_PATH", "/youtube-automation")  # server.servlet.context-path
+    return config.get("IMAGE_GENERATOR_URL") or f"http://127.0.0.1:{port}{base}/api/v1/internal/images"
 
 
 def fill(staged, generate=None, *, cost=None, charge=None):

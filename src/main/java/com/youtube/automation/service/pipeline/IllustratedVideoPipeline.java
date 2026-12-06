@@ -39,6 +39,8 @@ public class IllustratedVideoPipeline {
 
     @Value("${server.port:8080}")
     private int serverPort;
+    @Value("${server.servlet.context-path:}")
+    private String contextPath;
     @Value("${app.images.estimated-cost-usd:0.016}")
     private String imageCostUsd;
 
@@ -83,7 +85,7 @@ public class IllustratedVideoPipeline {
             if (images.isEnabled()) {
                 // The director plans backdrops and signature pictures and asks this app to generate them.
                 builder.environment().put("IMAGE_GENERATOR_URL",
-                        "http://127.0.0.1:" + serverPort + ImageBridgeController.PATH);
+                        "http://127.0.0.1:" + serverPort + contextPath + ImageBridgeController.PATH);
                 builder.environment().put("IMAGE_COST_USD", imageCostUsd);
             }
             Process process = builder.start();

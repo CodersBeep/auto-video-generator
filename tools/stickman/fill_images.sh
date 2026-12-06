@@ -10,7 +10,7 @@ output="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 port="$(grep -E '^SERVER_PORT=' .env 2>/dev/null | cut -d= -f2)"; port="${port:-8080}"
-health="http://127.0.0.1:${port}/actuator/health"
+health="http://127.0.0.1:${port}/youtube-automation/actuator/health"
 log="${episode%.episode.json}.fill.log"
 
 if [ -f "$output" ] && [ "$output" -nt "$episode" ]; then
