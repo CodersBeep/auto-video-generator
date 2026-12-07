@@ -1,5 +1,6 @@
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
+import {LIGHTS, MOODS} from "../world/mood";
 import {PRESET_NAMES, expandPreset} from "../rigs/presets";
 
 /**
@@ -366,6 +367,14 @@ export const Scene = z.object({
     /** A place built from kit parts instead of a library setting (world/recipe.tsx); validated there. */
     recipe: z.record(z.string(), z.unknown()).optional(),
     light: z.enum(["warm", "cool"]).optional(),
+    /**
+     * The scene's mood grade (world/mood.ts): night, dusk, dawn, cosmic, sacred, dread or day. It tints the sky, the
+     * ground and the figures, adds the glow, vignette and grain, and shades the puppets. Left out, the scene is
+     * drawn as before, by its time of day alone.
+     */
+    mood: z.enum(MOODS).optional(),
+    /** Light layers behind and in front of the figures; left out, the mood's own set is used. */
+    lights: z.array(z.enum(LIGHTS)).max(4).optional(),
     /** Scene haze strength. Explicit zero also disables the automatic outdoor dusk/night mist. */
     haze: z.number().min(0).max(0.45).optional(),
     /**

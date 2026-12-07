@@ -4683,6 +4683,21 @@
       "marsh"
     ]
   },
+  "moods": [
+    "day",
+    "dawn",
+    "dusk",
+    "night",
+    "cosmic",
+    "sacred",
+    "dread"
+  ],
+  "light_layers": [
+    "cone",
+    "rays",
+    "ground-glow",
+    "haze-bands"
+  ],
   "palettes": [
     "aegean"
   ],
