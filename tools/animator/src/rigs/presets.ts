@@ -227,8 +227,8 @@ const INDIAN_PRESETS: Record<string, Preset> = {
     locked: {
       stature: 1.18,
       rig: "man", tradition: "indian", skin: "red-brown", outfit: "robe", colour: "#ff6a1f", accent: "gold",
-      headwear: "kirita", hair: "short", hair_colour: "ginger", beard: true, extra_arms: 0, aura: true,
-      insignia: earrings, attachments: ["bare-chest"],
+      headwear: "kirita", hair: "short", hair_colour: "blonde", beard: true, extra_arms: 0, heads: 2, aura: true,
+      insignia: ["flame-crown", "earrings"], attachments: ["bare-chest"],
     },
   },
   varuna: {

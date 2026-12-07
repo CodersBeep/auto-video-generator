@@ -208,7 +208,7 @@ export function WindSash({shoulder, hip, chest, colour, t}: {shoulder: Point; hi
     for (let i = 0; i <= steps; i++) {
       const u = i / steps, run = u * 96;
       const x = shoulder.x + side * (chest - 4 + run);
-      const y = shoulder.y + 4 + run * 0.16 + Math.sin(u * 7 - t * 3) * 9 * u;
+      const y = shoulder.y + 4 + run * 0.5 + Math.sin(u * 6 - t * 3) * 14 * u;
       const half = 5.2 * (1 - u * 0.85);
       top.push(`${x} ${y - half}`);
       bottom.unshift(`${x} ${y + half}`);

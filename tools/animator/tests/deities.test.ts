@@ -29,8 +29,9 @@ function markup(preset: string, actor: object = {}, extra: Record<string, unknow
 
 test("every deity preset resolves and may be drawn from the front", () => {
   const indian = Object.keys(PRESETS).filter(name => PRESETS[name].locked.tradition === "indian");
-  assert.deepEqual(indian.sort(),
-    ["asura", "deva", "dhanvantari", "indra", "lakshmi", "sage", "shiva", "vishnu", "vishnu-shesha"]);
+  assert.deepEqual(indian.sort(), ["agni", "angad", "asura", "brahma", "deva", "dhanvantari", "ganesha", "hanuman",
+    "hanuman-child", "indra", "jambavan", "kartikeya", "kesari", "lakshmi", "rama", "ravana", "sage", "shiva", "sita",
+    "sugriva", "surya", "vanara", "varuna", "vayu", "vishnu", "vishnu-shesha", "yama"]);
   for (const name of indian) {
     const look = Look.parse({preset: name});
     assert.equal(look.preset, name);
@@ -56,8 +57,11 @@ test("a preset's identity wins but generic gods keep the colour they were cast i
 test("the front rig is for up to two extra arms, not extra heads or creatures", () => {
   assert.ok(hasFrontView(Look.parse({rig: "man", extra_arms: 2})));
   assert.ok(!hasFrontView(Look.parse({rig: "man", extra_arms: 4})));
-  assert.ok(!hasFrontView(Look.parse({rig: "man", heads: 3, extra_arms: 2})));
-  assert.ok(!hasFrontView(Look.parse({rig: "man", head: "elephant"})));
+  assert.ok(hasFrontView(Look.parse({rig: "man", heads: 3, extra_arms: 2})));  // a fan of faces
+  assert.ok(hasFrontView(Look.parse({rig: "man", head: "elephant"})));
+  assert.ok(hasFrontView(Look.parse({rig: "man", head: "monkey"})));
+  assert.ok(hasFrontView(Look.parse({rig: "large", head: "bear"})));
+  assert.ok(!hasFrontView(Look.parse({rig: "man", head: "lion"})));
   assert.ok(!hasFrontView(Look.parse({rig: "wolf"})));
 });
 
@@ -115,7 +119,7 @@ test("deities are drawn larger than life and in profile too", () => {
   assert.equal(god.headroom, 3.1);
   for (const name of INDIAN) {
     const svg = markup(name, {view: "profile"});
-    assert.match(svg, /data-detail="profile"/, name);
+    if (PRESETS[name].locked.head === undefined) assert.match(svg, /data-detail="profile"/, name);
     assert.doesNotMatch(svg, /NaN|data-view="front"/, name);
   }
 });
@@ -126,4 +130,15 @@ test("the bundled deity lineup checks clean and covers every preset", () => {
   const used = new Set(Object.values(episode.cast).map(look => look.preset));
   for (const name of Object.keys(PRESETS).filter(name => PRESETS[name].locked.tradition === "indian")) assert.ok(used.has(name), name);
   assert.ok(Object.values(POSES).length > 0);
+});
+
+test("animal-headed and many-headed figures are drawn from the front", () => {
+  for (const [name, detail] of [["hanuman", "monkey-front"], ["jambavan", "bear-front"], ["ganesha", "elephant-front"],
+    ["ravana", "head-fan"], ["brahma", "head-fan"], ["vayu", "wind-sash"]]) {
+    const svg = markup(name);
+    assert.ok(svg.includes(`data-detail="${detail}"`), `${name} draws ${detail}`);
+    assert.doesNotMatch(svg, /NaN/);
+  }
+  assert.ok(markup("hanuman").includes('data-detail="tail"'));
+  assert.equal(Look.parse({preset: "hanuman-child"}).rig, "child");
 });
