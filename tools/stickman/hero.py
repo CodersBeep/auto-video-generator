@@ -120,6 +120,41 @@ def front_views(scene, cast, can_front, catalog):
     return changed
 
 
+# Gestures a figure can make with nothing else in the picture (no target, no held thing).
+SOLO_GESTURES = ("pray", "bow", "recoil", "celebrate", "think", "wave", "nod")
+GESTURE_CUES = SOLO_GESTURES + ("shrug", "hold-up", "point-at", "talk-to", "reach", "embrace", "strike", "jump", "eat", "drink")
+
+
+def gestures(scene):
+    """Every visible figure of a staged shot with two or more figures makes one small gesture tied to the line's verb
+    (praying, bowing, cowering, cheering, wondering), staggered so a row does not move as one. Figures that already
+    have a cue, travel, fight or sit stay as staged. Returns the number of gestures added."""
+    import shotlist
+    if not staged(scene) or scene.get("team") in ("pull", "clash", "victims", "fade"):
+        return 0
+    cues = scene.setdefault("timeline", [])
+    if any(cue["do"] in MOVING | FIGHTING for cue in cues) or FIGHT_WORDS.search(scene.get("narration", "")):
+        return 0
+    figures = [a for a in people(scene) if a.get("pose", "stand") not in SEATED and not a.get("on")
+               and not a.get("form") and a.get("at") not in (None, "offstage")]
+    if len(figures) < 2:
+        return 0
+    gesture = shotlist.gesture_for(scene.get("narration", ""), False)
+    if gesture not in SOLO_GESTURES:
+        gesture = "nod" if gesture in ("talk-to", "point-at") else ("bow" if gesture == "hold-up" else None)
+    if gesture is None:
+        return 0
+    busy = {cue.get("who") for cue in cues if cue["do"] in GESTURE_CUES}
+    added = 0
+    for i, actor in enumerate(figures):
+        if actor["id"] in busy:
+            continue
+        cues.append({"t": round(0.5 + 0.35 * i, 2), "do": gesture, "who": actor["id"]})
+        added += 1
+    cues.sort(key=lambda cue: cue.get("t", 0))
+    return added
+
+
 def _mentioned(scene, cast):
     """Figures in the scene in narration order, named characters first."""
     import verbs
@@ -349,6 +384,8 @@ def stage_episode(episode, can_front, catalog):
             # A held shot keeps the framing it was cut in; the staging it carries over already has its hero.
             scene["camera"] = copy.deepcopy(previous["camera"])[:1]
         front_views(scene, cast, can_front, catalog)
+        if not scene.get("shot_kind"):
+            gestures(scene)  # sentence shots carry their own single gesture (shotlist.py)
         views = {a["id"]: a.get("view", "profile") for a in scene["actors"]}
         if continued:
             # The same figure changing drawing inside a held shot is a cut on its own cue, at the scene's start.

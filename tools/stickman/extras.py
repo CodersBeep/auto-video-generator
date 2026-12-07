@@ -277,8 +277,9 @@ def named_props(scene, narration, catalog):
     kinds = {k for k, spec in catalog["props"].items() if k != "icon" and k not in AMBIGUOUS
              and spec.get("height", 999) <= HEIGHT_MAX and not spec.get("floats")
              and (not eras or eras & set(spec.get("eras", ())))}
-    found = sorted((m.start(), k) for k in kinds - present for m in [re.search(rf"\b{re.escape(k)}s?\b(?!['’]s)", lower)]
-                   if m)
+    found = sorted((m.start(), k) for k in kinds - present
+                   for m in [next((m for m in re.finditer(rf"\b{re.escape(k)}s?\b(?!['’]s)", lower)
+                                   if patterns.word_is_thing(k, lower, m.start())), None)] if m)
     categories = {what for plural, (_, what) in ANIMALS.items()
                   if (match := re.search(rf"\b{plural}\b", narration, re.I)) and category_mention(narration, match)
                   and not re.search(rf"\b{re.escape(what)}\b", narration, re.I)}

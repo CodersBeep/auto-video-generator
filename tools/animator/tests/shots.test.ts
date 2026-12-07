@@ -62,3 +62,20 @@ test("double-exposure is a transition the episode accepts", () => {
   const episode = Episode.parse({scenes: [{id: "a", duration: 3}, {id: "b", duration: 3, transition_in: "double-exposure"}]});
   assert.equal(sceneFrames(episode).length, 2);
 });
+
+test("body-part detail shots frame the part, never a bare hand ball, and the checker accepts them", () => {
+  const spec = {cast: {hero: {preset: "indra"}}, scenes: ["hand", "hands", "eyes", "chest", "feet", "face"].map(part => ({
+    id: part, duration: 4, setting: {id: "svarga-flat"}, actors: [{id: "hero", at: "center"}],
+    camera: [{t: 0, shot: "detail", on: `hero.${part}`}]}))};
+  assert.deepEqual(check(spec).problems, []);
+  const episode = Episode.parse(spec);
+  const options = {cast: episode.cast};
+  const zoom = (id: string) => {
+    const scene = episode.scenes.find(s => s.id === id)!;
+    return cameraAt(scene, evaluate(scene, GROUND, 1, options), 1, {options}).zoom;
+  };
+  // The hands come with their forearms; a frame on the bare hand would zoom far past this.
+  assert.ok(zoom("hand") < 5, `hand zoom ${zoom("hand")}`);
+  assert.ok(zoom("eyes") > zoom("face"), "the eyes are tighter than the face");
+  assert.ok(zoom("chest") > 1 && zoom("chest") < 8);
+});
