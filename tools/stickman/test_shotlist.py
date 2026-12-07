@@ -41,6 +41,14 @@ class SplitTests(unittest.TestCase):
     def test_short_line_stays_whole(self):
         self.assertEqual(["Indra rides through heaven."], shotlist.split_line("Indra rides through heaven."))
 
+    def test_a_list_of_things_is_a_piece_for_each_thing(self):
+        pieces = shotlist.split_line("Red powder, a painted mace and a rising sun drift together over one single morning.")
+        self.assertEqual(["Red powder.", "A painted mace.", "A rising sun drift together over one single morning."], pieces)
+
+    def test_a_sentence_about_a_person_with_a_list_stays_whole(self):
+        for line in ("Hanuman took the mace, the bow and the sun.", "The sword and the bow lay on the ground."):
+            self.assertEqual([line], shotlist.split_line(line))
+
 
 class HookGrammarTests(unittest.TestCase):
     CAST = {**CAST, "rahu": {"rig": "man", "name": "Rahu", "major": True, "role": "demon", "groups": ["asuras"]},
@@ -109,6 +117,11 @@ class PlanTests(unittest.TestCase):
         plans = self.plan("Durvasa offered a garland to Indra. The poison spread across the ocean.", None)
         self.assertEqual("character", plans[0]["type"])
         self.assertEqual(("symbol", "dark-entity"), (plans[1]["type"], plans[1]["effect"]))
+
+    def test_each_listed_thing_is_its_own_object_shot_and_a_rising_sun_is_not_a_burst(self):
+        plans = self.plan("Red powder, a painted mace and a rising sun drift together over one morning.", None)
+        self.assertEqual(["object"] * 3, [p["type"] for p in plans])
+        self.assertEqual([("icon", "red-circle"), ("prop", "mace"), ("icon", "sun")], [p["subject"] for p in plans])
 
     def test_a_thing_named_before_any_person_is_an_object(self):
         plans = self.plan("The garland fell to the ground and Indra watched.", None)

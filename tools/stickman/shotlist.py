@@ -56,7 +56,8 @@ PROP_WORDS = {"pot": "amrita-pot", "moon": "moon", "garland": "garland", "garlan
               "snake": "snake", "serpent": "snake", "rope": "snake", "chest": "chest", "lamp": "lamp",
               "flame": "sacred-flame", "coins": "coins", "scroll": "scroll", "book": "book", "key": "key"}
 ICON_WORDS = {"cow": "cow", "bees": "bee", "bee": "bee",
-              "sun": "sun", "star": "star", "ocean": "wave"}
+              "sun": "sun", "star": "star", "ocean": "wave",
+              "powder": "red-circle", "sindoor": "red-circle", "vermilion": "red-circle", "kumkum": "red-circle"}
 SYMBOL_WORDS = [
     ("dark-entity", re.compile(r"\b(?:poison\w*|halahala|venom\w*|darkness|dread|plague|doom)\b", re.I)),
     ("radiant-burst", re.compile(r"\b(?:rose|rises?|rising|emerged?|shone|shines?|blaz\w+|glow\w*|radian\w+|"
@@ -213,7 +214,46 @@ def split_line(text):
     if len(merged) > 1 and words(merged[0]) < MIN_PIECE:
         merged[1] = merged[0] + " " + merged[1]
         merged.pop(0)
-    return merged or [text.strip()]
+    # A list of things ("Red powder, a painted mace and a rising sun drift together") is a shot for each thing,
+    # however short: the picture follows the voice through the list.
+    return [item for piece in (merged or [text.strip()]) for item in list_items(piece)]
+
+
+def thing_end(text):
+    """Where the first thing a text names as an object (a prop or icon word) ends, or None."""
+    ends = [m.end() for table in (PROP_WORDS, ICON_WORDS) for word in table if (m := re.search(rf"\b{word}\b", text, re.I))]
+    return min(ends) if ends else None
+
+
+LIST_DETERMINER = re.compile(r"^(?:a|an|the|some|one|his|her|their|its|two|three)\s", re.I)
+LIST_HEAD = re.compile(r"^(?P<items>[^.!?]+?),?\s+(?:and|or)\s+(?P<last>[^.!?]+)$")
+
+
+def list_items(piece):
+    """The pieces of a sentence that opens with a list of things ("A, B and C verb ..."): one per thing, the rest of
+    the sentence on the last. Every item is a short noun phrase that names a drawable thing; otherwise [piece]."""
+    m = LIST_HEAD.match(piece.strip().rstrip(".!?"))
+    if not m:
+        return [piece]
+    items = [part.strip() for part in re.split(r",\s*", m.group("items"))]
+    last, end = m.group("last").strip(), None
+    end = thing_end(last)
+    if len(items) < 1 or end is None or words(last[:end]) > 4:
+        return [piece]
+    items = [*items, last[:end]]
+    if any(not 1 <= words(item) <= 4 or thing_end(item) is None or thing_end(item) != len(item.rstrip()) for item in items):
+        return [piece]
+    if len(items) < 3 or len(set(i.lower() for i in items)) < len(items):
+        return [piece]
+    if any(words(item) > 2 and not LIST_DETERMINER.match(item) for item in items):
+        return [piece]  # "Hanuman took the mace, the bow and the sword" is a sentence about Hanuman
+    tail = last[end:].strip()
+    stop = piece.strip()[-1] if piece.strip()[-1] in ".!?" else "."
+    out = [item[:1].upper() + item[1:] + "." for item in items[:-1]]
+    out.append((items[-1] + (" " + tail.rstrip(".!?") if tail else "")).strip())
+    out[-1] = out[-1][:1].upper() + out[-1][1:]
+    out[-1] = out[-1].rstrip(".!?") + stop
+    return out
 
 
 # --- The model's plan ----------------------------------------------------------------------------------------
@@ -304,7 +344,10 @@ def derive(piece, cast, scene_ids):
     if DETAIL_WORDS.search(piece) and people and not thing:
         return {"type": "detail", "subject": people[-1] if len(people) > 1 else people[0]}
     for effect, pattern in SYMBOL_WORDS:
-        if pattern.search(piece) and not (people and first_person < pattern.search(piece).start() and effect != "dark-entity"):
+        at = pattern.search(piece)
+        if at and thing and piece[at.end():thing[0]].strip() == "":
+            continue  # "a rising sun": the word describes the thing the shot is about
+        if at and not (people and first_person < at.start() and effect != "dark-entity"):
             return {"type": "symbol", "effect": effect}
     if thing and thing[0] < first_person:
         return {"type": "object", "subject": thing[2]}

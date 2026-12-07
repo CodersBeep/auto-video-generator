@@ -138,6 +138,17 @@ class CrowdTests(unittest.TestCase):
         self.assertTrue(all(ep["cast"][a["id"]].get("extra") for a in scene["actors"] if a["id"] not in CAST))
         self.assertEqual(8, len(scene["camera"][0]["frame"]))
 
+    def test_an_army_line_stages_a_row_even_when_the_line_never_says_the_figures_plural(self):
+        scene = make("A monkey army gathered on the sandy shore.", [("indra", {}), ("god", {})])
+        ep = episode(scene)
+        self.assertTrue(hero.crowd(scene, ep["cast"], can_front, CATALOG))
+        self.assertEqual(hero.ARMY_ROW, len(scene["actors"]))
+        self.assertEqual("extreme-wide", scene["camera"][0]["shot"])
+
+    def test_a_line_without_army_words_keeps_its_cast(self):
+        scene = make("A monkey sat on the sandy shore.", [("indra", {}), ("god", {})])
+        self.assertFalse(hero.crowd(scene, CAST, can_front, CATALOG))
+
     def test_a_named_hero_in_the_line_beats_the_crowd(self):
         scene = make("The gods go to Vishnu.", [("god", {}), ("vishnu", {})])
         self.assertFalse(hero.crowd(scene, CAST, can_front, CATALOG))

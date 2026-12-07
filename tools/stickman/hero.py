@@ -179,6 +179,11 @@ def plural_group(scene, cast):
         base = re.sub(r"-\d+$", "", cid).replace("-", " ")
         if re.search(rf"\b{re.escape(base)}(?:s|es)\b", line, re.I):
             out.append(cid)
+    if not out and ARMY_WORDS.search(line):
+        # "a monkey army": the unnamed figure the plan staged for the host stands for all of it.
+        out = [a["id"] for a in scene["actors"] if not a.get("hidden") and not (
+            cast.get(a["id"], {}).get("name") or cast.get(a["id"], {}).get("major")
+            or cast.get(a["id"], {}).get("extra") or cast.get(a["id"], {}).get("creature"))][:1]
     return out
 
 
