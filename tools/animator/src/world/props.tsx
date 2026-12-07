@@ -11,6 +11,9 @@ import {FORTIFICATION_PROPS} from "./fortification";
 import {SUN_BOX} from "./raven-components";
 import {CelestialChariot} from "./celestial-chariot";
 import {SEAT_PROPS} from "./seats";
+import {EMBLEM_PROPS} from "./emblem-props";
+import {COIL_PROPS} from "./coil-props";
+import {LOTUS_PROPS} from "./lotus-props";
 import {SIGN_PROPS} from "./signs";
 import {BATTLE_PROPS} from "./battle-props";
 import {ICONIC_CREATURE_PROPS, ICONIC_ITEMS} from "./iconography-props";
@@ -154,6 +157,9 @@ export const PROPS: Record<string, PropShape> = {
   ...ADVENTURE_PROPS,
   ...MONSTER_PROPS,
   ...GIANT_CREATURE_PROPS,
+  ...EMBLEM_PROPS,
+  ...COIL_PROPS,
+  ...LOTUS_PROPS,
   ...LANDMARK_PROPS,
   ...SIGN_PROPS,
   ...SEAT_PROPS,

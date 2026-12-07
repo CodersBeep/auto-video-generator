@@ -358,6 +358,11 @@ function toLocal(actor: ActorState, pt: Point): Point {
   return {x: x * Math.cos(fall) + y * Math.sin(fall), y: -x * Math.sin(fall) + y * Math.cos(fall)};
 }
 
+/** How many extra arms a look draws. */
+export function extraArmCount(look?: LookSpec) {
+  return look ? look.extra_arms || (look.attachments.includes("extra-arms") ? 2 : 0) : 0;
+}
+
 /** Where a held prop sits: the profile rig keeps handWorld, the front rig follows its drawn hand. */
 function gripAt(actor: ActorState, t: number, near = true): Point {
   if (!facesFront(actor)) return handWorld(actor.body, actor.pose, actor, near);
@@ -451,7 +456,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const articulated = look && (look.heads > 1 || look.extra_arms > 0 || look.attachments.includes("extra-arms"));
     const flight = !articulated && (CREATURE_RIGS.has(look?.rig) || fastFlyers.has(a.id) || a.flight === "fast") ? "fast" : "hover";
     const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, scale);
-    const restingPose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
+    const restingPose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle")
+      : a.meditating && a.pose === "sit-ground" ? "lotus" : a.pose];
     const basePose = startsMounted && a.pose === "sit" ? {...restingPose, lean: 12} : restingPose;
     const pose = a.extra_holding[0] && !twoHands && (a.pose === "stand" || a.pose === "fly")
       ? {...basePose, armB: (a.view === "front" ? [-24, 52] : [-26, 103]) as [number, number]} : basePose;
@@ -475,7 +481,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           ? propPoint(prop, top) : {x: prop.x, y: topOf(prop)};
         x = seat.x;
         y = seat.y - joints(body, POSES.sit).hip.y * scale;
-      } else if (!shape.carriesRiders && shape.parts.seat && ["lie", "sit-ground", "kneel"].includes(a.pose)) {
+      } else if (!shape.carriesRiders && shape.parts.seat && ["lie", "sit-ground", "kneel", "lotus"].includes(a.pose)) {
         ({x, y} = propPoint(prop, "seat"));
       }
     }
@@ -1834,7 +1840,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
         prop.opacity = 0;
         continue;
       }
-      const hand = index ? (facesFront(rig) ? frontExtraArm(j, rig.body, index - 1) : extraArm(j, index - 1)).hand : j.handB;
+      const hand = index ? (facesFront(rig) ? frontExtraArm(j, rig.body, index - 1, extraArmCount(cast[spec.id])) : extraArm(j, index - 1)).hand : j.handB;
       const point = drawnPoint(hand, frame);
       prop.x = point.x;
       prop.base = point.y + propShape(prop.spec.kind).height * prop.scale / 2;

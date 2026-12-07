@@ -10,11 +10,11 @@ import type {PropShape} from "./props";
  */
 
 const giantWolf: PropShape = {
-  height: 430, width: 520,
+  height: 560, width: 660,
   description: "Fenrir-sized giant wolf with its head thrown back and jaws open to the sky, a broken chain at its neck (open jaw to close the mouth); for a world-eating wolf",
-  parts: {jaw: {x: 215, y: -380}},
+  parts: {jaw: {x: 268, y: -475}},
   Draw: ({p, t, open}) => {
-    const fur = mix(p.night, p.stone, 0.22), dark = mix(p.night, p.deep, 0.4), light = mix(fur, p.bone, 0.28);
+    const fur = mix("#17121f", p.stone, 0.16), dark = mix("#0a070f", p.deep, 0.3), light = mix(fur, "#ff8a4a", 0.32);
     const gape = 0.55 + 0.45 * Math.max(open("jaw"), 0.4) + 0.05 * Math.sin(t * 3);
     const breath = Math.sin(t * 2.2) * 3;
     const leg = (x: number, front: boolean) => <g key={x}>
@@ -22,13 +22,22 @@ const giantWolf: PropShape = {
         fill="none" strokeLinecap="round" />
       <ellipse cx={x + (front ? 16 : 6)} cy={-6} rx={30} ry={11} fill={front ? dark : mix(dark, p.night, 0.5)} />
     </g>;
-    return <g>
+    return <g transform="scale(1.22)">
+      <defs>
+        <radialGradient id="fenrir-aura"><stop offset="0" stopColor="#ff5a1e" stopOpacity="0.5" /><stop offset="0.6" stopColor="#8a1a1a" stopOpacity="0.22" /><stop offset="1" stopColor="#8a1a1a" stopOpacity="0" /></radialGradient>
+        <radialGradient id="fenrir-eye"><stop offset="0" stopColor="#fffbe0" /><stop offset="0.35" stopColor="#ffc42a" /><stop offset="1" stopColor="#ff7a1a" stopOpacity="0" /></radialGradient>
+      </defs>
+      <ellipse cx={20} cy={-220} rx={420} ry={330} fill="url(#fenrir-aura)" />
       <ellipse cx={0} cy={2} rx={250} ry={14} fill={p.shadow} opacity={0.3} />
       {[-150, 70].map(x => leg(x, false))}
       {/* Tail raised behind. */}
       <path d={`M-170 -190 C-250 -200 -270 -290 -230 ${-340 + breath}`} stroke={fur} strokeWidth={38} fill="none" strokeLinecap="round" />
       <path d={`M-170 -190 C-250 -200 -270 -290 -230 ${-340 + breath}`} stroke={light} strokeWidth={8} fill="none" opacity={0.5} strokeLinecap="round" />
       <ellipse cx={-30} cy={-175 + breath} rx={200} ry={90} fill={fur} />
+      {/* A ragged mane of fur spikes along the back and chest. */}
+      {Array.from({length: 17}, (_, i) => <path key={`m${i}`} transform={`translate(${-200 + i * 24} ${-250 + Math.abs(i - 8) * 3 + breath * 0.5}) rotate(${-14 + i * 2})`}
+        d={`M-12 12 L${-2 + (i % 3) * 3} ${-38 - (i % 2) * 14} L12 12Z`} fill={i % 2 ? dark : fur} stroke={dark} strokeWidth={1.5} />)}
+      {Array.from({length: 7}, (_, i) => <path key={`c${i}`} d={`M${120 + i * 6} ${-190 + i * 14} l-32 ${6 + i} l30 14Z`} fill={dark} />)}
       <path d={`M-190 -240 L-170 -262 L-148 -246 L-116 -268 L-92 -252 L-60 -272 L-30 -256 L0 -274 L30 -258 L60 -270 L90 -254 L112 -262 L120 -240 Z`} fill={dark} />
       {/* Neck rising to the head. */}
       <path d={`M80 -200 C130 -230 170 -290 205 -345 L260 -320 C225 -250 190 -190 150 -140 Z`} fill={fur} />
@@ -40,17 +49,18 @@ const giantWolf: PropShape = {
         <path d="M-12 -34 L8 -70 L20 -32 Z" fill={dark} />
         <path d="M-52 -16 Q-30 -44 20 -36 Q96 -34 150 -12 L150 4 Q80 10 -30 14 Q-56 8 -52 -16 Z" fill={fur} />
         <path d="M20 -36 Q96 -34 150 -12 L146 -4 Q80 -22 20 -26 Z" fill={light} opacity={0.5} />
-        <path d="M60 0 L150 4 L140 22 Q110 8 60 6 Z" fill="#7d1d22" />
-        {[78, 104, 128].map(x => <path key={x} d={`M${x} 2 l5 20 l5 -20 Z`} fill={p.bone} />)}
+        <path d="M60 0 L150 4 L140 22 Q110 8 60 6 Z" fill="#c4262e" />
+        {[72, 92, 112, 132].map(x => <path key={x} d={`M${x} 2 l7 30 l7 -30 Z`} fill={p.bone} />)}
         <g transform={`rotate(${gape * 34} -30 10)`}>
           <path d="M-34 8 Q20 28 150 24 L146 42 Q70 56 -22 34 Z" fill={mix(fur, p.night, 0.2)} />
           <path d="M-8 18 L140 22 L132 14 Q60 22 -8 14 Z" fill="#7d1d22" />
-          {[40, 74, 108].map(x => <path key={x} d={`M${x} 22 l5 -19 l5 19 Z`} fill={p.bone} />)}
+          {[34, 62, 90, 118].map(x => <path key={x} d={`M${x} 22 l7 -26 l7 26 Z`} fill={p.bone} />)}
           <path d="M70 18 Q100 30 124 20" fill="#c24a5a" />
         </g>
-        <circle cx={26} cy={-24} r={8} fill="#f0b63a" />
-        <ellipse cx={28} cy={-24} rx={2.5} ry={6} fill={p.night} />
-        <path d="M10 -40 L42 -30" stroke={p.night} strokeWidth={5} strokeLinecap="round" />
+        <circle cx={26} cy={-24} r={34} fill="url(#fenrir-eye)" opacity={0.8} />
+        <path d="M6 -24 Q26 -42 46 -26 Q26 -10 6 -24Z" fill="#ffe27a" stroke={p.night} strokeWidth={2} />
+        <ellipse cx={30} cy={-25} rx={3} ry={8} fill={p.night} />
+        <path d="M2 -46 L52 -26" stroke={p.night} strokeWidth={8} strokeLinecap="round" />
       </g>
       {/* A broken chain at the throat. */}
       {[0, 1, 2, 3].map(i => <ellipse key={i} cx={104 + i * 14} cy={-176 + i * 22} rx={10} ry={6} fill="none"
@@ -60,14 +70,14 @@ const giantWolf: PropShape = {
 };
 
 const worldSerpent: PropShape = {
-  height: 330, width: 860,
-  description: "Jormungandr, the world serpent: huge dark coils arching across the whole sea with its head raised and jaws open on the right",
-  parts: {jaw: {x: 440, y: -330}},
+  height: 580, width: 1280,
+  description: "Jormungandr, the world serpent: world-scale coils, each as thick as a ship is long, arching across the whole sea and out of both sides of the frame, with its colossal head raised and jaws open on the right",
+  parts: {jaw: {x: 534, y: -378}},
   Draw: ({p, t, open}) => {
     const hide = mix(p.deep, p.jade, 0.45), belly = mix(p.jade, p.bone, 0.45), dark = mix(hide, p.night, 0.5);
     const sway = Math.sin(t * 1.1) * 6, gape = 0.4 + 0.6 * Math.max(open("jaw"), 0.3);
     const humps: [number, number, number][] = [[-420, 150, 200], [-130, 210, 230], [150, 170, 180]];
-    return <g transform="scale(0.7)">
+    return <g transform="scale(1.25)">
       {humps.map(([x, h, w], i) => {
         const top = h + sway * (i % 2 ? 1 : -1);
         const d = `M${x - w / 2} 6 C${x - w / 2 + 24} ${-top * 1.25} ${x + w / 2 - 24} ${-top * 1.25} ${x + w / 2} 6`;

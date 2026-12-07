@@ -2896,7 +2896,7 @@
       "parts": [
         "jaw"
       ],
-      "height": 430,
+      "height": 560,
       "eras": [
         "ancient",
         "medieval",
@@ -2906,11 +2906,11 @@
       "floats": true
     },
     "world-serpent": {
-      "description": "Jormungandr, the world serpent: huge dark coils arching across the whole sea with its head raised and jaws open on the right",
+      "description": "Jormungandr, the world serpent: world-scale coils, each as thick as a ship is long, arching across the whole sea and out of both sides of the frame, with its colossal head raised and jaws open on the right",
       "parts": [
         "jaw"
       ],
-      "height": 330,
+      "height": 580,
       "eras": [
         "ancient",
         "medieval",
@@ -2948,6 +2948,164 @@
       ],
       "floats": true,
       "carriesRiders": true
+    },
+    "emblem-eclipse-demon": {
+      "description": "an eclipse-demon's face filling the frame: blue mask, glowing white eyes, rows of fangs, a fan of orange feathers behind, a glowing sun held in its jaws (Rahu-type; open jaw to widen the mouth)",
+      "parts": [
+        "jaw"
+      ],
+      "height": 560,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "emblem-demon-king": {
+      "description": "a many-headed demon king's face filling the frame: dark red mask, tusks, glowing amber eyes, a gold crown and a fan of his other heads behind (Ravana-type; open jaw to roar)",
+      "parts": [
+        "jaw"
+      ],
+      "height": 560,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "emblem-dark-goddess": {
+      "description": "a fierce dark goddess's face filling the frame: blue-black skin, wide eyes and a third eye, a long red tongue, fangs, a ring of flames behind (Kali-type; open jaw to stick out the tongue)",
+      "parts": [
+        "jaw"
+      ],
+      "height": 560,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "emblem-demon": {
+      "description": "a generic monster's face filling the frame: purple mask, curled horns, glowing yellow eyes, fangs and tusks (open jaw to roar)",
+      "parts": [
+        "jaw"
+      ],
+      "height": 560,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "emblem-bird-lord": {
+      "description": "a great bird-god's head and shoulders filling the frame: green face, a hooked golden beak, ringed eyes, a huge fan of red, orange and gold feathers behind (Garuda-type)",
+      "parts": [
+        "jaw"
+      ],
+      "height": 560,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "emblem-wolf": {
+      "description": "a monstrous wolf's face seen straight on, filling the frame: grey fur ruff, pricked ears, burning yellow eyes, a snarling muzzle full of fangs, a snapped chain at its throat (Fenrir-type; open jaw to snarl)",
+      "parts": [
+        "jaw"
+      ],
+      "height": 560,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "coiled-mountain": {
+      "description": "a mountain with a great green serpent wrapped round it in four coils, the head and hood reared at the left foot and the tail running out along the ground on the right (Vasuki on Mandara, any serpent round a peak)",
+      "parts": [
+        "head",
+        "top"
+      ],
+      "height": 560,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "coiled-pillar": {
+      "description": "a tall pillar, world-tree or column with a great serpent wrapped round it, its head reared at the left and its tail on the right",
+      "parts": [
+        "head",
+        "top"
+      ],
+      "height": 560,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "dark-mass": {
+      "description": "a dark entity: a huge black smoky mass with two burning violet eyes, a ragged grin of pale teeth and curling tendrils (poison, a shadow spirit, a night demon, dread), for any place",
+      "parts": [],
+      "height": 420,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": false
+    },
+    "lotus-seat": {
+      "description": "a lotus seat: a wide open pink lotus with layered petals and a gold centre, for a meditating or cross-legged god to sit on (pose lotus, on it)",
+      "parts": [
+        "seat"
+      ],
+      "height": 40,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "serpent-seat": {
+      "description": "a seat of coiled serpent: wide green coils round a flat gold-edged cushion, with a five-headed hood fanned behind, for a god or king to sit on (Vishnu on Shesha, a naga throne)",
+      "parts": [
+        "seat"
+      ],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
+    },
+    "halo-throne": {
+      "description": "a tall gilded throne with a round halo arch behind the sitter and a red cushion, for an enthroned god or king shown from the front (pose sit, on it)",
+      "parts": [
+        "seat"
+      ],
+      "height": 70,
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "floats": false
     },
     "water-well": {
       "description": "Open circular stone well with visible water at its water part; use dip, look-into or drop-into on well.water.",
@@ -4821,6 +4979,7 @@
       "blue-black",
       "deep-blue",
       "red-brown",
+      "red",
       "frost",
       "ash"
     ],
@@ -4874,8 +5033,8 @@
       "horse"
     ],
     "presets": {
-      "vishnu": "Vishnu: deep blue skin, tall gold kirita, yellow dhoti, four arms, a golden halo ring behind him",
-      "vishnu-shesha": "Vishnu under the many-headed hood of the serpent Shesha, coiled round his feet",
+      "vishnu": "Vishnu: deep blue skin, tall gold kirita, yellow dhoti, four arms fanned out holding the conch, discus, mace and lotus, a petal and sun-disc halo behind his head",
+      "vishnu-shesha": "Vishnu under the many-headed hood of the serpent Shesha, coiled round his feet, with his four arms and petal halo",
       "shiva": "Shiva: blue-grey skin, blue throat, matted hair bun with a crescent moon, a serpent round the neck, tiger-skin dhoti, rudraksha",
       "indra": "Indra: gold kirita, white and gold armour, holds the vajra",
       "lakshmi": "Lakshmi: red sari, gold crown and ornaments, a lotus in her hand",
@@ -4890,13 +5049,15 @@
       "angad": "Angad, the young vanara captain: a lean monkey face, tail, gold armlets and a yellow cloth, no crown",
       "jambavan": "Jambavan, the old bear king: a brown bear face with a grey ruff, gold mukut, broad shoulders and a maroon cloth",
       "ganesha": "Ganesha: an elephant face with a trunk, one whole and one broken tusk, big ears, a gold kirita, four arms, a pot belly and a yellow dhoti (give him the modak)",
+      "durga": "Durga, the warrior goddess: a red sari and gold kirita, eight arms fanned out like a wheel (give her the trident, discus, conch, mace, bow, sword, lotus and noose in the extra hands), a petal halo behind her head",
+      "kali": "Kali, the fierce dark goddess: blue-black skin, fangs, a third eye, a skull garland, four arms, a ring of flames behind her",
       "kartikeya": "Kartikeya, the young war god: a youthful face, gold kirita, red dhoti, bare chest (give him the spear, the vel)",
       "rama": "Rama: blue skin, a gold kirita, bare chest, a saffron dhoti and a calm face (give him the bow)",
       "sita": "Sita: a yellow sari with a red border, long dark hair in a braid, gold earrings and a small red bindi (a lotus fits her)",
       "ravana": "Ravana, the ten-headed demon king: dark skin, fangs, ten crowned heads fanned out behind the main face, black armour trimmed in gold (give him the sword)",
       "brahma": "Brahma, the creator: four faces (three show, fanned behind the main one), a long white beard, gold kirita, white dhoti, four arms (give him the Vedas or a lotus)",
       "vayu": "Vayu, god of the wind: pale sky skin and robes, a long wind sash streaming from his shoulders, a silver-white crown",
-      "agni": "Agni, god of fire: red skin, a ginger beard, a tall gold kirita, a flame-orange dhoti and a fiery glow",
+      "agni": "Agni, god of fire: red skin, a ginger beard, a tall gold kirita, a flame-orange dhoti and two faces, and a ring of flames behind him",
       "varuna": "Varuna, lord of the waters: sea-green skin, a white flowing beard, a teal dhoti and a crown with a pearl, a loop of rope (the pasha) fits him",
       "yama": "Yama, lord of death: very dark skin, a heavy build, a dark red robe, a black crown and a stern moustache (give him the mace or the pasha)",
       "surya": "Surya, the sun god: a golden-orange glow, a rayed sunburst behind the head, a gold kirita, saffron dhoti and bare chest (a lotus fits him)",
@@ -4997,7 +5158,8 @@
     "fall",
     "hurl",
     "reach-up",
-    "grow"
+    "grow",
+    "lotus"
   ],
   "actor_views": [
     "profile",

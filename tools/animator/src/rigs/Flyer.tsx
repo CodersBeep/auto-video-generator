@@ -41,10 +41,13 @@ export function Flyer({look, state, p, t, blink = 1, sway = 0}: {look: LookSpec;
       {wings && <Wing x={-2} y={-13} angle={1.0 + 0.42 * flap} far loss={state.wingLoss} c={c} />}
       {line(skin, 7, "M-12 17 L-34 33 L-53 36")}
       {line(contour(skin), 7, "M0 17 L-17 38 L-38 45")}
-      <path d="M-10 -21 L12 -17 L16 -4 L2 28 L-33 22 Z" fill={body} {...outline(body)} />
-      <path d="M-29 21 -8 16 3 27Z" fill={contour(body)} />
-      <path d="M-7 -19 12 -16 14 -6 8 -10Z" fill={light(body)} />
-      <path d="M-12 -17 L-6 -17 L-1 11 L-25 18 Z" fill={accent} />
+      {/* A rounded chest tapering to the waist and a draped hip, not a box: shoulders, ribs and belly each curve. */}
+      <path d="M-14 -17 Q-4 -26 9 -21 Q19 -15 16 -3 Q13 10 5 25 Q-6 33 -30 25 Q-34 20 -23 6 Q-15 -4 -14 -17Z" fill={body} {...outline(body)} />
+      <path d="M-30 25 Q-12 21 5 25 Q-6 33 -30 25Z" fill={contour(body)} />
+      <path d="M-4 -23 Q10 -21 15 -9 Q14 -14 8 -17 Q2 -21 -4 -23Z" fill={light(body)} />
+      <path d="M-12 -17 Q-8 -20 -3 -20 Q6 -3 15 5 Q14 12 12 15 Q0 2 -12 -17Z" fill={accent} {...outline(accent, 1.1)} />
+      <path d="M-27 19 Q-10 15 8 21 Q9 25 5 27 Q-12 22 -29 24Z" fill={accent} {...outline(accent, 1.1)} />
+      <path d="M-18 -4 Q-24 4 -27 12" stroke={contour(body)} strokeWidth={1.6} fill="none" opacity={0.6} />
       {look.attachments.includes("tail") && <Tail from={{x: -24, y: 20}} size={48}
         colour={look.head === "monkey" ? monkeyFur(p) : hair} t={t} />}
       {look.head === "human" ? <>

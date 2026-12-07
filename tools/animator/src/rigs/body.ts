@@ -89,6 +89,8 @@ export type Pose = {
   lie: number;
   /** Extra height off the ground (jumps). */
   lift: number;
+  /** 0 for ordinary legs, 1 for legs folded cross-legged in front view (the lap is drawn instead of legs). */
+  fold?: number;
 };
 
 const P = (p: Partial<Pose>): Pose => ({
@@ -128,7 +130,10 @@ export const POSES: Record<string, Pose> = {
   listen: P({head: 7, armF: [6, 20], armB: [-6, 16]}),
   determined: P({lean: 6, armF: [14, 60], armB: [6, 62], head: -2}),
   lie: P({lie: 1, armF: [20, 20], armB: [-20, 12], legF: [6, 4], legB: [-2, 6], head: -6}),
-  "sit-ground": P({legF: [66, 158], legB: [-70, -158], armF: [10, 26], armB: [-10, -26]}),
+  "sit-ground": P({legF: [66, 158], legB: [-70, -158], armF: [10, 26], armB: [-10, -26], fold: 1}),
+  // Lotus: cross-legged on the ground or a lotus seat, back straight, hands resting in the lap, head level.
+  // Drawn from the front as a folded lap; in profile the thighs lie forward as in sit-ground.
+  lotus: P({legF: [66, 158], legB: [-70, -158], armF: [-4, -64], armB: [4, 64], fold: 1}),
   // Action poses (profile). They hold the key frame of the motion; the planner's move, spin and effect cues carry it.
   // Leap: launched off the ground, body stretched forward, both arms thrown ahead, one leg reaching and one trailing.
   leap: P({lean: 20, head: -10, armF: [124, 4], armB: [108, 8], legF: [62, 10], legB: [-54, 26], lift: 64}),
@@ -151,7 +156,7 @@ export function blend(a: Pose, b: Pose, p: number): Pose {
   if (p >= 1) return b;
   return {lean: mixN(a.lean, b.lean, p), head: mixN(a.head, b.head, p), armB: mix2(a.armB, b.armB, p),
     armF: mix2(a.armF, b.armF, p), legB: mix2(a.legB, b.legB, p), legF: mix2(a.legF, b.legF, p),
-    lie: mixN(a.lie, b.lie, p), lift: mixN(a.lift, b.lift, p)};
+    lie: mixN(a.lie, b.lie, p), lift: mixN(a.lift, b.lift, p), fold: mixN(a.fold ?? 0, b.fold ?? 0, p)};
 }
 
 /** Adds a gait on top of a pose. `amount` fades it in and out; `phase` comes from distance travelled. */
@@ -300,17 +305,33 @@ export function extraArm(j: Joints, index: number) {
  * iconography of Vishnu, the first on the near side and the second on the far side, a further pair above them.
  * The main arms keep their own animation (they carry the held props and gestures); these follow the swing a little.
  */
-export function frontExtraArm(j: Joints, body: Body, index: number) {
+export function frontExtraArm(j: Joints, body: Body, index: number, count = 2) {
   const near = index % 2 === 0;
   const row = Math.floor(index / 2);
   const side = near ? 1 : -1;
-  const shoulder = add(frontArmShoulder(j, body, near), {x: side * 1.5, y: -3 - row * 6});
+  const [upperAt, foreAt] = fanRow(row, Math.max(1, Math.ceil(count / 2)));
+  const shoulder = add(frontArmShoulder(j, body, near), {x: side * 1.5, y: -2 - row * 3});
   const sway = ((near ? j.handF : j.handB).x - shoulder.x) * 0.06;
-  const upper = dir(side * (122 - row * 18), body.upperArm * 0.95);
-  const elbow = add(shoulder, {x: upper.x * FRONT_ARM_DEPTH + sway, y: upper.y});
-  const fore = dir(side * (168 - row * 22), body.foreArm * 0.95);
-  const hand = add(elbow, {x: fore.x * FRONT_ARM_DEPTH * 1.6, y: fore.y});
+  const upper = dir(side * upperAt, body.upperArm * 0.98);
+  const elbow = add(shoulder, {x: upper.x * 1.05 + sway, y: upper.y});
+  const fore = dir(side * foreAt, body.foreArm * 0.92);
+  const hand = add(elbow, {x: fore.x * 1.05, y: fore.y});
   return {shoulder, elbow, hand};
+}
+
+/**
+ * Upper-arm and forearm angles (degrees from straight down, outward) for row `row` of `pairs` pairs of extra arms.
+ * The rows fan out like the spokes of a wheel from the lowest, held at the hip, to the highest, raised beside the
+ * head; a single pair is raised to head height. Elbows stay bent so no arm reads as a straight pole.
+ */
+export function fanRow(row: number, pairs: number): [number, number] {
+  const rows: Record<number, [number, number][]> = {
+    1: [[100, 146]],
+    2: [[78, 124], [112, 158]],
+    3: [[66, 112], [92, 142], [122, 164]],
+  };
+  const table = rows[Math.min(pairs, 3)];
+  return table[Math.min(row, table.length - 1)];
 }
 
 /**

@@ -29,8 +29,8 @@ function markup(preset: string, actor: object = {}, extra: Record<string, unknow
 
 test("every deity preset resolves and may be drawn from the front", () => {
   const indian = Object.keys(PRESETS).filter(name => PRESETS[name].locked.tradition === "indian");
-  assert.deepEqual(indian.sort(), ["agni", "angad", "asura", "brahma", "deva", "dhanvantari", "ganesha", "hanuman",
-    "hanuman-child", "indra", "jambavan", "kartikeya", "kesari", "lakshmi", "rama", "ravana", "sage", "shiva", "sita",
+  assert.deepEqual(indian.sort(), ["agni", "angad", "asura", "brahma", "deva", "dhanvantari", "durga", "ganesha", "hanuman",
+    "hanuman-child", "indra", "jambavan", "kali", "kartikeya", "kesari", "lakshmi", "rama", "ravana", "sage", "shiva", "sita",
     "sugriva", "surya", "vanara", "varuna", "vayu", "vishnu", "vishnu-shesha", "yama"]);
   for (const name of indian) {
     const look = Look.parse({preset: name});
@@ -54,9 +54,9 @@ test("a preset's identity wins but generic gods keep the colour they were cast i
   assert.equal(Look.parse({rig: "man"}).preset, undefined);
 });
 
-test("the front rig is for up to two extra arms, not extra heads or creatures", () => {
+test("the front rig is for up to six extra arms, not extra heads or creatures", () => {
   assert.ok(hasFrontView(Look.parse({rig: "man", extra_arms: 2})));
-  assert.ok(!hasFrontView(Look.parse({rig: "man", extra_arms: 4})));
+  assert.ok(hasFrontView(Look.parse({rig: "man", extra_arms: 6})));
   assert.ok(hasFrontView(Look.parse({rig: "man", heads: 3, extra_arms: 2})));  // a fan of faces
   assert.ok(hasFrontView(Look.parse({rig: "man", head: "elephant"})));
   assert.ok(hasFrontView(Look.parse({rig: "man", head: "monkey"})));
@@ -69,7 +69,7 @@ test("Vishnu draws four arms from the front, holds props in the raised hands and
   const svg = markup("vishnu-shesha");
   assert.equal([...svg.matchAll(/data-extra-arm="[01]"/g)].length, 2);
   assert.equal([...svg.matchAll(/data-arm="(near|far)"/g)].length, 4);
-  for (const detail of ["kirita", "shesha", "prabha", "shesha-coils-front", "bare-chest", "frontal-head"]) {
+  for (const detail of ["kirita", "shesha", "petal-halo", "shesha-coils-front", "bare-chest", "frontal-head"]) {
     assert.ok(svg.includes(`data-detail="${detail}"`), detail);
   }
   assert.equal([...svg.matchAll(/data-hood-head=/g)].length, 7);

@@ -187,7 +187,7 @@ export function FrontHeadFan({count, skin, hair, gold, p}: {count: number; skin:
     const y = row ? -37 - col * 3 : -6 - col * 8;
     return {key: i, x, y, size: 0.74 - rank * 0.04 - row * 0.05, side};
   }).sort((a, b) => b.size - a.size);
-  const dark = mix(skin, p.shadow, 0.3);
+  const dark = extra > 3 ? mix(skin, p.shadow, 0.3) : mix(skin, p.shadow, 0.08);
   return <g data-detail="head-fan">
     {faces.slice().reverse().map(f => <g key={f.key} transform={`translate(${f.x} ${f.y}) scale(${f.size})`}>
       <path d="M-13 -24 L-12 -40 Q-6 -46 0 -54 Q6 -46 12 -40 L13 -24Z" fill={gold} {...outline(gold, 1.6)} />

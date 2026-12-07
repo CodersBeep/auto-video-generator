@@ -16,7 +16,7 @@ export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "tra
 /** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
   "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground",
-  "leap", "fall", "hurl", "reach-up", "grow"] as const;
+  "leap", "fall", "hurl", "reach-up", "grow", "lotus"] as const;
 /** Poses with no floor under the figure (flying, leaping, falling): they may sit over sea or sky at a named place. */
 export const AIRBORNE_POSES: readonly string[] = ["fly", "leap", "fall"];
 export const HUMAN_RIGS = ["man", "woman", "child", "elder", "large", "slim"] as const;
@@ -31,7 +31,7 @@ export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf"
   // Greek front-view headwear (rigs/FrontGreek).
   "corinthian", "gold-laurel", "stephane", "petasos", "ivy-wreath", "flower-wreath", "wheat-crown", "iron-crown"] as const;
 export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue", "blue-grey", "blue-green", "blue-black", "deep-blue",
-  "red-brown",
+  "red-brown", "red",
   // Norse: the frost giant's rime-pale skin and the ash-pale skin of the dead.
   "frost", "ash"] as const;
 /** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
@@ -50,7 +50,11 @@ export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-e
   // iron gauntlets, the frost giant's ice, the smith's apron, Loki's sly look and the dead half of Hel.
   "ravens", "falcon-cloak", "keys", "gauntlets", "frost", "apron", "sly",
   // Vayu's streaming wind sash (rigs/FrontAnimal).
-  "wind-sash"] as const;
+  "wind-sash",
+  // Iconography (rigs/Iconography): behind-the-figure halos and canopies. petal-halo and sun-halo sit behind the head,
+  // flame-halo behind the whole body, feather-fan behind the shoulders, umbrella over the head, serpent-hood is a
+  // five-headed cobra hood (shesha keeps its seven heads and coils).
+  "petal-halo", "sun-halo", "flame-halo", "feather-fan", "umbrella", "serpent-hood"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
 export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
   "stagger", "embrace", "eat"] as const;
@@ -529,7 +533,7 @@ export const FRONT_HEADS = ["human", "monkey", "bear", "elephant"] as const;
 /** Only people (and the animal-headed gods of myth) have front artwork; creatures and extra limbs keep their profile rigs. */
 export function hasFrontView(look: LookSpec | undefined): boolean {
   return !!look && (HUMAN_RIGS as readonly string[]).includes(look.rig) &&
-    (FRONT_HEADS as readonly string[]).includes(look.head) && look.extra_arms <= 2;
+    (FRONT_HEADS as readonly string[]).includes(look.head) && look.extra_arms <= 6;
 }
 export type PropSpec = z.infer<typeof Prop>;
 export type ActorSpec = z.infer<typeof Actor>;
