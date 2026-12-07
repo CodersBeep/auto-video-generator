@@ -66,6 +66,34 @@ def _list(data, key, minimum, maximum, valid):
     return values
 
 
+THUMBNAIL_WORDS, THUMBNAIL_CHARS = 5, 30
+
+
+def trim_phrase(text):
+    """A thumbnail phrase cut to at most 5 words and 30 characters, on a word boundary."""
+    words = " ".join(str(text).split()).split()[:THUMBNAIL_WORDS]
+    while words and len(" ".join(words)) > THUMBNAIL_CHARS:
+        words.pop()
+    if len(words) < len(" ".join(str(text).split()).split()):  # cut mid-phrase: do not end on a dangling word
+        while len(words) > 2 and words[-1].lower().strip(",;:") in {"a", "an", "the", "of", "to", "and", "his", "her"}:
+            words.pop()
+    return " ".join(words).rstrip(",;:-– ")
+
+
+def thumbnail_phrases(raw, titles=()):
+    """Exactly three distinct 2-5 word phrases: over-long ones are trimmed rather than failing the packaging,
+    and a short list is topped up from the title options."""
+    phrases, seen = [], set()
+    for item in [*(raw if isinstance(raw, list) else []), *titles]:
+        if not isinstance(item, str):
+            continue
+        phrase = trim_phrase(item)
+        if len(phrase.split()) >= 2 and phrase.casefold() not in seen:
+            phrases.append(phrase)
+            seen.add(phrase.casefold())
+    return phrases[:3]
+
+
 def metadata(episode, fallback_title):
     """Write all editorial copy in one tracked Haiku completion."""
     settings = ai_episode.claude_settings("claude-haiku-5-5")
@@ -92,6 +120,7 @@ def metadata(episode, fallback_title):
     if not isinstance(result, dict):
         raise ValueError("YouTube copy must be a JSON object")
     titles = _list(result, "titles", 3, 3, lambda value: len(value) < 70)
+    result = {**result, "thumbnail_words": thumbnail_phrases(result.get("thumbnail_words"), titles)}
     words = _list(result, "thumbnail_words", 3, 3, lambda value: len(value) <= 30 and 2 <= len(value.split()) <= 5)
     tags = _list(result, "tags", 10, 15, lambda value: "," not in value)
     hook = _list(result, "hook", 2, 3, lambda value: True)

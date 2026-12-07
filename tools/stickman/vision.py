@@ -253,6 +253,39 @@ def previous_frames(episode):
             and not any(previous.get(key) for key in ("card", "graphic", "replay"))}
 
 
+def _failing_scenes(stderr, episode):
+    """Ids of the scenes named in the animator's JSON {"problems": [...]} report (empty if it names none)."""
+    try:
+        issues = json.loads(stderr)["problems"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return set()
+    ids = [scene["id"] for scene in episode["scenes"]]
+    failing = set()
+    for issue in issues:
+        if (match := re.match(r"scene ([A-Za-z0-9-]+):", issue)) and match[1] in ids:
+            failing.add(match[1])
+        elif (match := re.match(r"scenes\.(\d+)\b", issue)) and int(match[1]) < len(ids):
+            failing.add(ids[int(match[1])])
+        else:
+            return set()  # a problem with the whole episode cannot be worked around scene by scene
+    return failing
+
+
+def _simplify(episode, failing):
+    """Replace the rejected scenes with a plain composition so the animator accepts the rest."""
+    from director import hold_establishing, manifest
+
+    catalog = manifest()
+    for scene in episode["scenes"]:
+        if scene["id"] in failing and not scene.get("card"):
+            hold_establishing(scene, episode["cast"], catalog)
+    for before, scene in zip(episode["scenes"], episode["scenes"][1:]):
+        if scene.get("transition_in") == "continue" and (
+                before["id"] in failing or scene["id"] in failing
+                or before.get("sequence", {}).get("id") != scene.get("sequence", {}).get("id")):
+            scene["transition_in"] = "dissolve"
+
+
 def stills(episode, folder, only=None):
     """Current-scene stills, preceded by the previous last frame for continued scenes."""
     folder = Path(folder)
@@ -290,6 +323,20 @@ def stills(episode, folder, only=None):
     frames = folder / "frames"
     samples = list(dict.fromkeys(name for names in wanted.values() for name in names))
     result = remotion_render.animator("stills", source, frames, *samples, capture=True)
+    if result.returncode:
+        # The animator refuses a whole episode when its checker finds problems in any scene (long episodes always
+        # have a few). The final render simplifies those scenes; do the same here, so the rest still get reviewed.
+        failing = _failing_scenes(result.stderr, prepared)
+        if failing:
+            print(f"Vision check: leaving out {len(failing)} scene(s) the animator rejects: "
+                  + ", ".join(sorted(failing)), flush=True)
+            _simplify(prepared, failing)
+            source.write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
+            wanted = {sid: names for sid, names in wanted.items() if sid not in failing}
+            samples = list(dict.fromkeys(name for names in wanted.values() for name in names))
+            if not samples:
+                return {}
+            result = remotion_render.animator("stills", source, frames, *samples, capture=True)
     if result.returncode:
         print("Vision check skipped: the stills did not render\n" + result.stderr[-600:], flush=True)
         return {}

@@ -68,6 +68,7 @@ class RemotionEngineTests(unittest.TestCase):
         self.assertAlmostEqual(1.9, end["captions"][0]["start"])
         self.assertAlmostEqual(2.0, end["captions"][0]["words"][0]["t"])
         self.assertEqual(cta, " ".join(page["lines"][0] for page in end["captions"]))
+        self.assertAlmostEqual(1.9, end["card"]["end_at"], msg="the end card starts as the call to subscribe does")
         self.assertAlmostEqual(5.3, end["card"]["subscribe_at"])
         self.assertGreater(end["duration"], end["card"]["subscribe_at"] + 0.45)
 

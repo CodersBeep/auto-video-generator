@@ -745,6 +745,8 @@ def render_episode(source, work, output, args):
             voices[index] = combined
             if words and cta_words:
                 end["words"] = words + [[a + offset, b + offset, word] for a, b, word in cta_words]
+            # The question is shown once, while it is spoken; the call to subscribe gets its own end card.
+            end["card"]["end_at"] = round(offset, 3)
             end["card"]["subscribe_at"] = offset + cta_length
             end["duration"] = max(packaging.END_LENGTH, end["card"]["subscribe_at"] + packaging.CTA_HOLD)
             end["captions"] = []
