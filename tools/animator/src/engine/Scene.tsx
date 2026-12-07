@@ -3,7 +3,7 @@ import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec, SceneSpec} from "../spec/schema";
 import {Person} from "../rigs/Person";
 import {PatternContext, PatternDefs} from "../style/patterns";
-import {Effect, LIGHT_EFFECTS} from "../world/effects";
+import {BEHIND_EFFECTS, Effect, LIGHT_EFFECTS} from "../world/effects";
 import {BACKDROP_EFFECTS} from "../world/atmosphere";
 import {ActorHalo, BodyShimmer, ClimaxEffect, DivineHalo, HorizonMist, RevealLight} from "../world/cinematic";
 import {INDOOR} from "../world/indoor";
@@ -225,11 +225,13 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
       .map((effect, i) => <ClimaxEffect key={i} effect={onClock(effect)} t={clock} />)}
     {state.effects.filter((e) => e.personal)
       .map((effect, i) => <Effect key={`personal-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
+    {state.effects.filter(e => BEHIND_EFFECTS.has(e.kind))
+      .map((effect, i) => <Effect key={`behind-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
     {things.filter(thing => thing.opacity > 0)
       .map(thing => <g key={thing.key} data-stage-element={thing.key} opacity={thing.opacity}>{thing.node}</g>)}
     {state.actors.filter(actor => (actor.revealLight?.glow ?? 0) > 0)
       .map(actor => <RevealLight key={actor.id} actor={actor} colour={forceColour(actor.id)} />)}
-    {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind) && !BACKDROP_EFFECTS.has(e.kind) && !climax(e))
+    {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind) && !BACKDROP_EFFECTS.has(e.kind) && !BEHIND_EFFECTS.has(e.kind) && !climax(e))
       .map((effect, i) => <Effect key={i} effect={onClock(effect)} t={clock} p={p} />)}
   </>;
 

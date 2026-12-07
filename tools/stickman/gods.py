@@ -390,6 +390,11 @@ ICONIC_CREATURES = {
 }
 
 CREATURES = [
+    # Giants of Norse myth, drawn at full size as props: the world serpent, the dragon at the root, the ship of nails.
+    ("world-serpent", r"j[oö]rmun|world-?serpent|midgard-?serpent"),
+    ("nidhogg", r"nidh[oö]gg"),
+    ("ship-of-nails", r"naglfar|nail-?ship|ship-of-(?:the-)?nails"),
+    ("giant-wolf", r"giant-?wolf|world-?wolf"),
     ("sea-serpent", r"jormun|j[oö]rmun|midgard|world-?serpent|surasa|simhika|leviathan|ketos|cetus|sea-?(serpent|monster|dragon)"),
     ("kraken", r"kraken|charybdis|octopus|squid"),
     ("hydra", r"hydra|scylla|kaliya|kaliya-naga|(three|five|seven|many|nine)-?headed"),
@@ -434,6 +439,8 @@ def creature(name, look=None, rigs=()):
     key = name_key(name)
     if kurma := tortoise(name, look, rigs):
         return kurma
+    if (look or {}).get("giant") and re.search(r"fenrir|fenris", name, re.I):
+        return {"creature": "giant-wolf"}  # a giant Fenrir fills the frame; the plain wolf rig is the small one
     for kind, aliases in ICONIC_CREATURES.items():
         if key in map(name_key, aliases):
             if kind in {"huginn", "muninn"} and "raven" in rigs:

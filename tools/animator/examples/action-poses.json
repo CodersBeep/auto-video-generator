@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "tradition": "Indian",
+  "cast": {
+    "hero": {"rig": "man", "outfit": "tunic", "colour": "saffron", "accent": "honey", "skin": "tan", "head": "monkey", "attachments": ["tail"], "headwear": "mukut"},
+    "boy": {"rig": "child", "outfit": "tunic", "colour": "saffron", "accent": "honey", "skin": "tan", "head": "monkey", "attachments": ["tail"]},
+    "indra": {"rig": "large", "outfit": "armour", "colour": "royal", "accent": "gold", "skin": "tan", "headwear": "crown"},
+    "sage": {"rig": "elder", "outfit": "robe", "colour": "cream", "accent": "deep", "hair": "bald", "beard": true, "skin": "tan"}
+  },
+  "scenes": [
+    {
+      "id": "reach-sun",
+      "duration": 5,
+      "setting": {"id": "mountains", "time": "dawn"},
+      "actors": [{"id": "boy", "at": {"x": 0.3, "y": 0.86}, "facing": "right", "pose": "reach-up"}],
+      "timeline": [
+        {"t": 0, "do": "effect", "kind": "sun-disc", "from": {"x": 0.72, "y": 0.3}, "look": "fruit", "amount": 18, "duration": 5},
+        {"t": 0.4, "do": "pose", "who": "boy", "pose": "reach-up", "duration": 0.8}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "fly",
+      "duration": 4,
+      "setting": {"id": "sky", "time": "day"},
+      "actors": [{"id": "hero", "at": {"x": 0.2, "y": 0.5}, "facing": "right", "pose": "fly", "flight": "fast"}],
+      "timeline": [
+        {"t": 0.3, "do": "fly", "who": "hero", "to": {"x": 0.75, "y": 0.35}, "duration": 3},
+        {"t": 0.3, "do": "effect", "kind": "motion-trail", "from": "hero", "duration": 3.2}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "leap-sea",
+      "duration": 4,
+      "setting": {"id": "sea", "time": "day"},
+      "actors": [{"id": "hero", "at": {"x": 0.3, "y": 0.55}, "facing": "right", "pose": "leap"}],
+      "timeline": [
+        {"t": 0.3, "do": "move", "who": "hero", "to": {"x": 0.7, "y": 0.45}, "path": "arc", "height": 0.15, "duration": 2.5},
+        {"t": 0.3, "do": "effect", "kind": "motion-trail", "from": "hero", "duration": 2.8}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "leap-named-place",
+      "duration": 3,
+      "setting": {"id": "sea", "time": "day"},
+      "actors": [{"id": "hero", "at": "center", "facing": "right", "pose": "leap"}],
+      "timeline": [],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "hurl",
+      "duration": 5,
+      "setting": {"id": "sky", "time": "day"},
+      "actors": [
+        {"id": "indra", "at": {"x": 0.3, "y": 0.8}, "facing": "right", "pose": "hurl"},
+        {"id": "boy", "at": {"x": 0.72, "y": 0.8}, "facing": "left", "pose": "fall"}
+      ],
+      "timeline": [
+        {"t": 1.0, "do": "effect", "kind": "lightning-strike", "from": "indra.hand", "to": "boy", "duration": 0.9},
+        {"t": 1.0, "do": "flash", "duration": 0.15}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "fall",
+      "duration": 4,
+      "setting": {"id": "sky", "time": "day"},
+      "actors": [{"id": "boy", "at": {"x": 0.45, "y": 0.2}, "facing": "right", "pose": "fall"}],
+      "timeline": [
+        {"t": 0.3, "do": "move", "who": "boy", "to": {"x": 0.6, "y": 0.85}, "path": "fall", "spin": 200, "duration": 2.6},
+        {"t": 0.3, "do": "effect", "kind": "motion-trail", "from": "boy", "duration": 2.8}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}]
+    },
+    {
+      "id": "grow",
+      "duration": 6,
+      "setting": {"id": "mountains", "time": "day"},
+      "actors": [
+        {"id": "hero", "at": "center", "facing": "right"},
+        {"id": "sage", "at": "far-left", "facing": "right", "pose": "reach-up"},
+        {"id": "indra", "at": "right", "facing": "left"}
+      ],
+      "timeline": [{"t": 0.5, "do": "grow", "who": "hero", "scale": 2.6, "duration": 4}],
+      "camera": [{"t": 0, "shot": "wide"}, {"t": 0.5, "shot": "extreme-wide", "on": "hero", "ease": "travel"}]
+    }
+  ]
+}

@@ -15,7 +15,10 @@ export const EMOTIONS = ["neutral", "happy", "sad", "angry", "shock", "fear", "c
 export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "travel", "walk", "exit", "cut"] as const;
 /** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
-  "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground"] as const;
+  "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground",
+  "leap", "fall", "hurl", "reach-up", "grow"] as const;
+/** Poses with no floor under the figure (flying, leaping, falling): they may sit over sea or sky at a named place. */
+export const AIRBORNE_POSES: readonly string[] = ["fly", "leap", "fall"];
 export const HUMAN_RIGS = ["man", "woman", "child", "elder", "large", "slim"] as const;
 export const ACTOR_VIEWS = ["profile", "front"] as const;
 export const RIGS = [...HUMAN_RIGS, "raven", "wolf", "dog", "wyvern", "cyclops", "stone-golem",
@@ -51,7 +54,7 @@ export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "th
   "stagger", "embrace", "eat"] as const;
 export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
-  "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave",
+  "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave", "lightning-strike", "sun-disc", "motion-trail",
   "light-cone", "radiant-burst", "dark-entity", "arch-inset"] as const;
 export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe"] as const;
 
@@ -128,6 +131,9 @@ export const Actor = z.object({
   on: id.optional(),
   meditating: z.boolean().optional(),
   pose: z.enum(POSES).default("stand"),
+  /** For pose fly: "fast" draws the body level, arms thrust ahead, tail streaming (a hero in flight across the sky);
+   *  the default hover keeps a god upright in the air. */
+  flight: z.enum(["hover", "fast"]).optional(),
   facing: z.union([z.enum(["left", "right"]), target]).default("right"),
   /** Profile or straight-on artwork. Facing still sets the direction on stage. */
   view: z.enum(ACTOR_VIEWS).optional(),
@@ -251,6 +257,8 @@ export const Action = z.discriminatedUnion("do", [
   }),
   z.object({...base, do: z.literal("tilt"), who: id, angle: z.number().min(-360).max(360)}),
   z.object({...base, do: z.literal("scale"), who: id, scale: z.number().min(0.15).max(4)}),
+  /** The actor grows to a giant over the duration (default 3 s): the grow pose, scaling up to `scale` times its size. */
+  z.object({...base, do: z.literal("grow"), who: id, scale: z.number().min(1.2).max(4).default(3.2)}),
   z.object({...base, do: z.literal("shake"), who: id, strength: z.number().min(0).max(1).default(0.5)}),
   /** Wings lose feathers over the action's duration; loose feathers fall away on their own. */
   z.object({...base, do: z.literal("shed"), who: id, amount: z.number().min(0).max(1).default(1)}),
@@ -263,6 +271,8 @@ export const Action = z.discriminatedUnion("do", [
     to: target.optional(),
     /** A held radial burst. Legacy burst cues are short impact flashes. */
     radial: z.boolean().optional(),
+    /** How a sun-disc is drawn: a plain disc, or a ripe fruit (stem and leaf) for a child who mistakes it for one. */
+    look: z.enum(["disc", "fruit"]).optional(),
     amount: z.number().int().min(1).max(300).default(30),
     colour: z.string().optional(),
   }),

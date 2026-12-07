@@ -1,6 +1,7 @@
 import React from "react";
 import {random} from "remotion";
 import type {EffectState} from "../engine/timeline";
+import type {Point} from "../engine/layout";
 import {Feather} from "../rigs/Wings";
 import {type Palette} from "./palette";
 import {AtmosphereEffect, ATMOSPHERE_KINDS} from "./atmosphere";
@@ -115,6 +116,116 @@ const KINDS: Record<string, Kind> = {
   )},
 };
 
+/**
+ * A huge sun, low and close, that fills a good part of the frame: the sun a child reaches for. `amount` sets its size
+ * (radius 70 + 6 x amount); `look: "fruit"` draws it as a ripe red fruit with a stem and a leaf instead of a disc.
+ */
+function SunDisc({effect, x, y, age, envelope}: {effect: EffectState; x: number; y: number; age: number; envelope: number}) {
+  const radius = 70 + effect.amount * 6;
+  const fruit = effect.look === "fruit";
+  const body = effect.colour ?? (fruit ? "#e0442c" : "#ffb23e");
+  const id = `sun-${Math.round(effect.start * 100)}-${Math.round(x)}`;
+  const pulse = 1 + 0.015 * Math.sin(age * 2.2);
+  return (
+    <g opacity={envelope} pointerEvents="none">
+      <defs>
+        <radialGradient id={`${id}-halo`}>
+          <stop offset="0.55" stopColor="#ffd98a" stopOpacity={0.55} />
+          <stop offset="1" stopColor="#ffd98a" stopOpacity={0} />
+        </radialGradient>
+        <radialGradient id={`${id}-body`} cx="0.42" cy="0.38" r="0.75">
+          <stop offset="0" stopColor={fruit ? "#ff8a5c" : "#fff2c2"} />
+          <stop offset="0.55" stopColor={body} />
+          <stop offset="1" stopColor={fruit ? "#a82a1c" : "#f2862a"} />
+        </radialGradient>
+      </defs>
+      <circle cx={x} cy={y} r={radius * 1.65 * pulse} fill={`url(#${id}-halo)`} />
+      {!fruit && Array.from({length: 14}, (_, i) => {
+        const a = (i / 14) * Math.PI * 2 + age * 0.05;
+        return <path key={i} fill="#ffe3a0" opacity={0.28}
+          d={`M${x + Math.cos(a - 0.07) * radius * 1.02} ${y + Math.sin(a - 0.07) * radius * 1.02}
+            L${x + Math.cos(a) * radius * 1.42} ${y + Math.sin(a) * radius * 1.42}
+            L${x + Math.cos(a + 0.07) * radius * 1.02} ${y + Math.sin(a + 0.07) * radius * 1.02} Z`} />;
+      })}
+      <circle cx={x} cy={y} r={radius * pulse} fill={`url(#${id}-body)`} stroke={fruit ? "#7c1d12" : "#e07a1c"} strokeWidth={4} />
+      {fruit && <>
+        <path d={`M${x} ${y - radius * 0.93} Q${x + radius * 0.04} ${y - radius * 1.12} ${x + radius * 0.14} ${y - radius * 1.2}`}
+          stroke="#5a3a1c" strokeWidth={radius * 0.07} fill="none" strokeLinecap="round" />
+        <path d={`M${x + radius * 0.06} ${y - radius * 1.02} Q${x + radius * 0.4} ${y - radius * 1.34} ${x + radius * 0.66} ${y - radius * 1.08}
+          Q${x + radius * 0.4} ${y - radius * 0.95} ${x + radius * 0.06} ${y - radius * 1.02} Z`} fill="#4f8a3a" stroke="#2f5a24" strokeWidth={3} />
+        <ellipse cx={x - radius * 0.38} cy={y - radius * 0.42} rx={radius * 0.14} ry={radius * 0.26}
+          transform={`rotate(32 ${x - radius * 0.38} ${y - radius * 0.42})`} fill="#fff" opacity={0.28} />
+      </>}
+    </g>
+  );
+}
+
+/** A jagged bolt from the sky (or from `from`) down to `to` or `from`, with a white flash and an impact star. */
+function LightningStrike({effect, t, origin, age}: {effect: EffectState; t: number; origin: Point; age: number}) {
+  const end = effect.targetAt?.(t) ?? origin;
+  const start = effect.targetAt ? origin : {x: end.x + 40, y: -120};
+  const length = Math.hypot(end.x - start.x, end.y - start.y) || 1;
+  const nx = -(end.y - start.y) / length, ny = (end.x - start.x) / length;
+  const steps = Math.max(7, Math.round(length / 55));
+  const seed = Math.round(effect.start * 100);
+  const point = (i: number, salt: string) => {
+    const along = i / steps, jag = i === 0 || i === steps ? 0 : (random(`bolt-${seed}-${salt}-${i}`) - 0.5) * 2 * 34;
+    return {x: start.x + (end.x - start.x) * along + nx * jag, y: start.y + (end.y - start.y) * along + ny * jag};
+  };
+  const main = Array.from({length: steps + 1}, (_, i) => point(i, "m"));
+  const d = main.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(" ");
+  const fork = main[Math.floor(steps * 0.45)];
+  const forkD = `M${fork.x} ${fork.y} l${nx * 70 + (end.x - start.x) * 0.1} ${ny * 70 + (end.y - start.y) * 0.12} l${-nx * 22} ${-ny * 22 + 40}`;
+  const live = age < 0.55 && Math.sin(age * 62) > -0.45;
+  const flash = Math.max(0, 1 - age / 0.28) * 0.85;
+  const colour = effect.colour ?? "#bfe0ff";
+  const ring = Math.min(1, age / 0.5);
+  return (
+    <g pointerEvents="none" strokeLinecap="round" strokeLinejoin="round" fill="none">
+      <rect x={-1600} y={-1200} width={4600} height={3200} fill="#ffffff" stroke="none" opacity={flash} />
+      {live && <>
+        <path d={d} stroke={colour} strokeWidth={26} opacity={0.35} />
+        <path d={d} stroke={colour} strokeWidth={12} opacity={0.8} />
+        <path d={d} stroke="#ffffff" strokeWidth={5} />
+        <path d={forkD} stroke={colour} strokeWidth={6} opacity={0.9} />
+        <path d={forkD} stroke="#ffffff" strokeWidth={2.5} />
+      </>}
+      <circle cx={end.x} cy={end.y} r={30 + 120 * ring} stroke={colour} strokeWidth={6 * (1 - ring)} opacity={0.9 * (1 - ring)} />
+      {age < 0.4 && <circle cx={end.x} cy={end.y} r={46 * (1 - age / 0.4)} fill="#ffffff" stroke="none" opacity={0.9} />}
+    </g>
+  );
+}
+
+/** The streak a fast flyer or faller leaves: the path it took in the last moments, thin at the tail, drawn behind it. */
+function MotionTrail({effect, t, envelope}: {effect: EffectState; t: number; envelope: number}) {
+  const steps = 16, span = 0.9;
+  const head = effect.originAt(t);
+  const points = Array.from({length: steps + 1}, (_, k) => effect.originAt(Math.max(0, t - (k / steps) * span)));
+  const travelled = Math.hypot(points[steps].x - head.x, points[steps].y - head.y);
+  if (travelled < 12) return null;
+  const width = 22 + effect.amount * 0.9;
+  const side = (k: number, dir: 1 | -1) => {
+    const a = points[Math.max(0, k - 1)], b = points[Math.min(steps, k + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const half = (width / 2) * (1 - k / steps) ** 1.2;
+    return {x: points[k].x + dir * (-(b.y - a.y) / len) * half, y: points[k].y + dir * ((b.x - a.x) / len) * half};
+  };
+  const edge = [...points.map((_, k) => side(k, 1)), ...points.map((_, k) => side(steps - k, -1))];
+  const path = edge.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(" ") + " Z";
+  const colour = effect.colour ?? "#ffffff";
+  const streak = (dir: 1 | -1) => points.slice(0, 13).map((_, k) => {
+    const q = side(k, dir);
+    return `${k ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+  }).join(" ");
+  return (
+    <g pointerEvents="none" opacity={envelope * 0.8}>
+      <path d={path} fill={colour} opacity={0.6} />
+      {([-1, 1] as const).map(dir => <path key={dir} d={streak(dir)} fill="none" stroke={colour} strokeWidth={2.5}
+        strokeLinecap="round" opacity={0.8} />)}
+    </g>
+  );
+}
+
 /** Effects that are one shape for their whole duration rather than particles. */
 function Continuous({effect, t, p}: {effect: EffectState; t: number; p: Palette}) {
   const age = t - effect.start;
@@ -124,6 +235,9 @@ function Continuous({effect, t, p}: {effect: EffectState; t: number; p: Palette}
   const envelope = Math.min(1, age / 0.4, (effect.duration - age) / 0.5);
   const colour = effect.colour ?? "#ffd58c";
   if (ATMOSPHERE_KINDS.includes(effect.kind)) return <AtmosphereEffect effect={effect} t={t} />;
+  if (effect.kind === "sun-disc") return <SunDisc effect={effect} x={x} y={y} age={age} envelope={Math.min(1, age / 0.8, (effect.duration - age) / 0.6)} />;
+  if (effect.kind === "lightning-strike") return <LightningStrike effect={effect} t={t} origin={{x, y}} age={age} />;
+  if (effect.kind === "motion-trail") return <MotionTrail effect={effect} t={t} envelope={envelope} />;
   if (effect.kind === "glow") {
     // Big enough to spill past the thing it shines from, with a near-white core, so "a light remains" reads at
     // a glance even at dusk; it breathes slowly rather than flickering.
@@ -226,4 +340,6 @@ export function Effect({effect, t, p}: {effect: EffectState; t: number; p: Palet
 }
 
 /** Effects that give off light: drawn after time-of-day shading so they stay bright at night. */
-export const LIGHT_EFFECTS = new Set(["rays", "glow", "sparks", "sparkle", "burst", "light-cone", "radiant-burst"]);
+export const LIGHT_EFFECTS = new Set(["rays", "glow", "sparks", "sparkle", "burst", "light-cone", "radiant-burst", "lightning-strike"]);
+/** Effects that are part of the sky or the actor's own path: drawn behind the people, not over them. */
+export const BEHIND_EFFECTS = new Set(["sun-disc", "motion-trail"]);

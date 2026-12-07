@@ -1,4 +1,4 @@
-import type {PlaceSpec, PropSpec, SceneSpec} from "../spec/schema";
+import {AIRBORNE_POSES, type PlaceSpec, type PropSpec, type SceneSpec} from "../spec/schema";
 import {propShape} from "../world/props";
 
 /** Design space: every scene is drawn in a 1280 x 720 stage, then scaled to the output size. */
@@ -18,7 +18,7 @@ export function placePoint(place: PlaceSpec, ground: number): Point {
 
 /** Keep large groups compact, retaining the relative sizes of the rigs. */
 export function ensembleScale(scene: SceneSpec): number {
-  const count = scene.actors.filter(actor => !actor.hidden && !actor.on && actor.pose !== "fly").length;
+  const count = scene.actors.filter(actor => !actor.hidden && !actor.on && !AIRBORNE_POSES.includes(actor.pose)).length;
   return count >= 5 ? Math.max(0.72, 1 - (count - 3) * 0.06) : 1;
 }
 

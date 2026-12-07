@@ -69,7 +69,10 @@ PEOPLE = {"bride", "groom", "king", "queen", "guard", "soldier", "servant", "gia
 OBJECT_WORDS = [
     ("kraken", r"kraken|giant octopus"),
     ("hydra", r"hydra|three-headed serpent"),
-    ("sea-serpent", r"sea[- ]serpent|world serpent|jormungandr|leviathan"),
+    ("world-serpent", r"world serpent|midgard serpent|j[oö]rmungandr"),
+    ("nidhogg", r"nidh[oö]gg"),
+    ("ship-of-nails", r"naglfar|ship (?:made )?of (?:the )?nails|nail ship"),
+    ("sea-serpent", r"sea[- ]serpent|leviathan"),
     ("gorgon-head", r"(medusa'?s|gorgon'?s?|severed) head|head of (the )?(medusa|gorgon)|gorgon-head"),
     ("roast", r"oxen|ox|boars?|roast\w*|meat|carcass\w*|whole (lamb|goat|pig|deer)"),
     ("cauldron", r"cauldrons?|brew\w*|stew|potions? brewing"),

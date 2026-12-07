@@ -625,7 +625,10 @@ class CreatureTests(unittest.TestCase):
 
     def test_named_monsters_become_their_creatures(self):
         self.assertEqual({"creature": "sea-serpent"}, gods.creature("surasa", {"rig": "woman"}, self.rigs))
-        self.assertEqual({"creature": "sea-serpent"}, gods.creature("jormungandr", {}, self.rigs))
+        self.assertEqual({"creature": "world-serpent"}, gods.creature("jormungandr", {}, self.rigs))
+        self.assertEqual({"creature": "nidhogg"}, gods.creature("nidhogg", {}, self.rigs))
+        self.assertEqual({"creature": "ship-of-nails"}, gods.creature("naglfar", {}, self.rigs))
+        self.assertEqual({"creature": "giant-wolf"}, gods.creature("fenrir", {"giant": True}, self.rigs))
         self.assertEqual({"creature": "hydra"}, gods.creature("kaliya", {}, self.rigs))
         self.assertEqual({"creature": "kraken"}, gods.creature("charybdis", {}, self.rigs))
         self.assertEqual("wolf", gods.creature("fenrir", {"rig": "large"}, self.rigs)["rig"])
