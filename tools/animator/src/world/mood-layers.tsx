@@ -101,11 +101,14 @@ export function MoodBack({mood, id, layers, focus, ground, t}: {mood: Mood; id: 
           <stop offset="1" stopColor={g.haze} stopOpacity={0} />
         </linearGradient>
       </defs>
+      {mood !== "day" && <g style={screen}>
+        <circle cx={focus.x} cy={focus.y - height * 0.55} r={height * 0.95} fill={`url(#${id}-halo)`} opacity={0.9} />
+      </g>}
       {on("haze-bands") && <g>
         {[0, 1, 2].map(i => {
-          const y = ground - 170 + i * 85 - (i === 0 ? 40 : 0);
-          return <rect key={i} x={-300 + 60 * Math.sin(t * 0.12 + i * 2.1)} y={y} width={1900} height={150 - i * 22}
-            fill={`url(#${id}-band)`} opacity={1 - i * 0.22} />;
+          const y = ground - 120 + i * 55;
+          return <rect key={i} x={-300 + 60 * Math.sin(t * 0.12 + i * 2.1)} y={y} width={1900} height={120 - i * 25}
+            fill={`url(#${id}-band)`} opacity={0.8 - i * 0.2} />;
         })}
       </g>}
       {on("rays") && <g style={screen} opacity={0.75 + 0.25 * sway}>
@@ -186,17 +189,10 @@ export function MoodVignette({mood, id}: {mood: Mood; id: string}) {
 /**
  * Painted-puppet shading for figures, as one SVG filter (so it needs no change inside any rig): a soft relief
  * lit from the upper left gives the body and every limb a gradient, a thin specular rim from the other side shows the
- * scene's light, gold-coloured parts catch a highlight, and the figure takes a milder share of the mood's tint than
- * the set does so it stays readable. Use as `filter="url(#id)"` on a figure.
+ * scene's light, gold-coloured parts catch a highlight. The figure keeps its own colours: the mood grades the set only. Use as `filter="url(#id)"` on a figure.
  */
-export function PuppetShade({id, mood, under}: {id: string; mood: Mood; under: string}) {
+export function PuppetShade({id, mood}: {id: string; mood: Mood}) {
   const g = GRADES[mood];
-  // The set is multiplied by the grade, which would sink the figures with it. Each figure channel is lifted by most
-  // of what the ground tint takes away, then scaled by the figure's own tint, so figures stay readable but share the colour.
-  const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const [ft, gr] = [rgb(g.figure), rgb(under)];
-  const gain = ft.map((f, i) => Math.min(4, f / Math.max(0.12, gr[i]) ** 0.95).toFixed(3));
-  const m = `${gain[0]} 0 0 0 0  0 ${gain[1]} 0 0 0  0 0 ${gain[2]} 0 0  0 0 0 1 0`;
   const dark = mood === "night" || mood === "cosmic" || mood === "dread";
   return (
     <filter id={id} x="-18%" y="-12%" width="136%" height="124%" colorInterpolationFilters="sRGB">
@@ -207,15 +203,18 @@ export function PuppetShade({id, mood, under}: {id: string; mood: Mood; under: s
       </feDiffuseLighting>
       <feComposite in="relief" in2="SourceAlpha" operator="in" result="reliefMask" />
       <feBlend in="SourceGraphic" in2="reliefMask" mode="multiply" result="shaded" />
-      <feColorMatrix in="shaded" type="matrix" values={m} result="tinted" />
-      {/* Rim light: a tight specular edge on the side facing the scene's light. */}
+      {/* The relief darkens a little; put the brightness back so colours stay as saturated as drawn. */}
+      <feComponentTransfer in="shaded" result="tinted">
+        <feFuncR type="linear" slope={1.12} /><feFuncG type="linear" slope={1.12} /><feFuncB type="linear" slope={1.12} />
+      </feComponentTransfer>
+      {/* Rim light: a tight specular edge in the mood's light colour on the side facing the scene's light. */}
       <feGaussianBlur in="SourceAlpha" stdDeviation={1.6} result="edge" />
-      <feSpecularLighting in="edge" surfaceScale={4} specularConstant={dark ? 1.3 : 0.9} specularExponent={16}
+      <feSpecularLighting in="edge" surfaceScale={4} specularConstant={dark ? 1.0 : 0.7} specularExponent={16}
         lightingColor={g.rim} result="rimLight">
         <feDistantLight azimuth={-30} elevation={22} />
       </feSpecularLighting>
       <feComposite in="rimLight" in2="SourceAlpha" operator="in" result="rim" />
-      {/* Gold: pick out saturated yellow parts, give them a bright crescent and a gentle gloss. */}
+      {/* Gold: pick out saturated yellow parts, give them a bright crescent. */}
       <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  5 0 -5 0 -2.4" result="goldKey" />
       <feComposite in="goldKey" in2="SourceAlpha" operator="in" result="goldMask" />
       <feGaussianBlur in="goldMask" stdDeviation={0.9} result="goldSoft" />
@@ -224,11 +223,7 @@ export function PuppetShade({id, mood, under}: {id: string; mood: Mood; under: s
         <feDistantLight azimuth={235} elevation={30} />
       </feSpecularLighting>
       <feComposite in="goldLight" in2="goldMask" operator="in" result="glint" />
-      {/* Inner glow: the scene's warm light seems to come from within the figure, lifting its shadows. */}
-      <feFlood floodColor={g.glow} floodOpacity={g.glowStrength * 0.42} result="inner" />
-      <feComposite in="inner" in2="SourceAlpha" operator="in" result="innerMask" />
-      <feBlend in="tinted" in2="innerMask" mode="screen" result="lit" />
-      <feBlend in="lit" in2="rim" mode="screen" result="withRim" />
+      <feBlend in="tinted" in2="rim" mode="screen" result="withRim" />
       <feBlend in="withRim" in2="glint" mode="screen" />
     </filter>
   );

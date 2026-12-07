@@ -28,6 +28,10 @@ SACRED = (r"blessed|blessing|bless|boons?|divine|holy|sacred|prayed|prayer|pray|
 # Daylight that the line itself asks for.
 DAYLIGHT = re.compile(r"\b(?:noon|midday|afternoon|broad daylight|bright (?:day|sun\w*|morning)|sunny|sunlit|"
                       r"sunlight|clear sky|blue sky)\b", re.I)
+# Calm everyday daytime: a line with two of these and nothing menacing stays in daylight.
+CALM_DAY = re.compile(r"\b(?:village|villagers|market|festival|crowds?|children|play\w*|laugh\w*|joyful|carefree|"
+                      r"harvest|fields?|farmers?|cows?|sandy|beach|shore|walk\w*|years (?:later|passed)|grew|garden|"
+                      r"orchard|morning|singing|feast\w*)\b", re.I)
 NIGHT = re.compile(r"\b(?:night|midnight|moonlit|moonlight|starlit|starry|after dark)\b", re.I)
 DUSK = re.compile(r"\b(?:dusk|evening|sunset|twilight|nightfall|setting sun|sun set)\b", re.I)
 DAWN = re.compile(r"\b(?:dawn|sunrise|daybreak|first light|rising sun|sun rose|sun rises|at sunrise)\b", re.I)
@@ -35,8 +39,9 @@ TURN = 2
 
 # Place ids (or parts of them) that carry a default mood when the line says nothing.
 PLACE_MOODS = (
-    (re.compile(r"void|space|cosmic|sky|cloud|heaven|celestial|svarga|vaikuntha|olympus|asgard|bifrost|from-above"),
-     "cosmic"),
+    (re.compile(r"void|space|cosmic"), "cosmic"),
+    (re.compile(r"heaven|celestial|svarga|vaikuntha|olympus|asgard|bifrost"), "sacred"),
+    (re.compile(r"sky|cloud|from-above"), "dusk"),
     (re.compile(r"temple|palace|hall|throne|shrine|ashram|sanctum|room|court"), "sacred"),
     (re.compile(r"kailash|meru|mount|peak|summit|forest|wood|cave|underworld|hel|hades|tartarus|swamp|jungle|grove|"
                 r"dark|pit|well|mine"), "night"),
@@ -72,10 +77,13 @@ def choose(line, place, previous=None, time=None):
     scores = {"dread": score(line, DREAD), "cosmic": score(line, COSMIC), "sacred": score(line, SACRED)}
     top = max(scores, key=lambda mood: (scores[mood], mood == "dread", mood == "sacred"))
     # Once a place has a mood, one stray word does not turn it: the line has to give a clear reason.
-    if scores[top] >= (TURN if previous is None else TURN + 1) and said in (None, "dawn", "dusk"):
+    need = (TURN if previous is None else TURN + 1) + (2 if top == "dread" else 0)
+    if scores[top] >= need and said in (None, "dawn", "dusk"):
         return top
     if said:
         return said
+    if len(CALM_DAY.findall(line)) >= 2 and scores["dread"] == 0 and time in (None, "day"):
+        return "day"
     return previous or (time if time in ("dawn", "dusk", "night") else None) or by_place(place)
 
 

@@ -8,7 +8,7 @@ import {BACKDROP_EFFECTS} from "../world/atmosphere";
 import {ActorHalo, BodyShimmer, ClimaxEffect, DivineHalo, HorizonMist, RevealLight} from "../world/cinematic";
 import {INDOOR} from "../world/indoor";
 import {lightsOf} from "../world/mood";
-import {MoodBack, MoodFront, MoodGrade, gradeAt, MoodVignette, NearSilhouette, PuppetShade, FarBlur} from "../world/mood-layers";
+import {MoodBack, MoodGrade, MoodVignette, PuppetShade, FarBlur} from "../world/mood-layers";
 import {PaperGrain} from "../style/texture";
 import {GRADES} from "../world/mood";
 import {cloth, mix, palette} from "../world/palette";
@@ -21,7 +21,7 @@ import {setting} from "../world/settings";
 import {FLAT_PLACES} from "../world/flat-places";
 import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
-import {cameraAt, layerTransform, type ShotContext} from "./camera";
+import {cameraAt, layerCamera, layerTransform, type ShotContext} from "./camera";
 import {CharacterTitles} from "./CharacterTitles";
 import {Finish} from "./Finish";
 import {STAGE, type PlacedProp} from "./layout";
@@ -219,7 +219,11 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     .reduce<ActorState | undefined>((best, actor) => !best || actor.scale > best.scale ? actor : best, undefined);
   const focus = lead ? {x: lead.x, y: Math.min(lead.y, place.ground + 60), scale: lead.scale}
     : {x: STAGE.width / 2, y: place.ground, scale: 1};
+  const layerCam = layerCamera(cam, 1);
   const foreground = <>
+    {mood && <g transform={`translate(${layerCam.cx} ${layerCam.cy}) scale(${1 / layerCam.zoom}) translate(${-STAGE.width / 2} ${-STAGE.height / 2})`}>
+      <MoodGrade mood={mood} id={`${scope}-mg`} ground={place.ground} t={clock} glow={cam.zoom < 1.6} />
+    </g>}
     {mood && <MoodBack mood={mood} id={`${scope}-mb`} layers={lights} focus={focus} ground={place.ground} t={clock} />}
     {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
     {mist && <HorizonMist ground={place.ground} night={scene.setting.time === "night"} t={clock} />}
@@ -245,7 +249,6 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
       .map(actor => <RevealLight key={actor.id} actor={actor} colour={forceColour(actor.id)} />)}
     {state.effects.filter((e) => !LIGHT_EFFECTS.has(e.kind) && !BACKDROP_EFFECTS.has(e.kind) && !BEHIND_EFFECTS.has(e.kind) && !climax(e))
       .map((effect, i) => <Effect key={i} effect={onClock(effect)} t={clock} p={p} />)}
-    {mood && cam.zoom < 1.6 && <MoodFront mood={mood} id={`${scope}-mf`} layers={lights} ground={place.ground} t={clock} />}
   </>;
 
   return (
@@ -256,8 +259,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         <defs>
           {tradition && !scene.graphic && <PatternDefs tradition={tradition} scope={scope} swatches={swatches} architecture={!outdoors && tradition !== "other"} />}
           {mood && flat && <FarBlur id={`${scope}-far`} ground={place.ground} />}
-          {mood && state.actors.map(actor => <PuppetShade key={actor.id} id={`${scope}-puppet-${actor.id}`} mood={mood}
-            under={gradeAt(mood, place.ground, (STAGE.height / 2 + (faceOf(actor).y - cam.cy) * cam.zoom) / STAGE.height)} />)}
+          {mood && state.actors.map(actor => <PuppetShade key={actor.id} id={`${scope}-puppet-${actor.id}`} mood={mood} />)}
           {light && <filter id="subject-key" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
             <feDiffuseLighting in="SourceAlpha" surfaceScale={4} diffuseConstant={0.8}
               lightingColor={light === "warm" ? "#ffdb9a" : "#a8d9ff"} result="light">
@@ -296,9 +298,6 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         {scene.setting.weather === "rain" && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20} fill="#9aa3ad" style={{mixBlendMode: "multiply"}} />
         )}
-        {mood && <MoodGrade mood={mood} id={`${scope}-mg`} ground={place.ground} t={clock} glow={cam.zoom < 1.6} />}
-        {mood && !painted && outdoors && mood !== "day" && !cam.blur && cam.zoom < 1.6 &&
-          <NearSilhouette mood={mood} id={`${scope}-ns`} seed={scene.id} />}
         {mood && <MoodVignette mood={mood} id={`${scope}-mv`} />}
         {!mood && SHADE[scene.setting.time] && !flat && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20}
