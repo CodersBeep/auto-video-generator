@@ -290,7 +290,7 @@ def default_rewriter(text):
 
 
 def narrate_items(items, work, ffmpeg, pace, finish=None, aligner=None, requester=request_pcm, probe=None,
-                  rewriter=None, rewritten=None):
+                  rewriter=None, rewritten=None, key=None):
     """Narrate [(key, text)] in as few requests as possible; {key: (mp3 path, words)} with words per whitespace word.
 
     On a failed request the keys of that chunk are left out when NARRATION_FALLBACK is "edge" (the caller narrates
@@ -300,7 +300,7 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, aligner=None, requeste
     one is given, so the caller can use it for subtitles and the saved episode. Extra requests for blocks are
     bounded by BLOCK_REQUESTS.
     """
-    key = api_key()
+    key = api_key() if key is None else key
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     out = {}

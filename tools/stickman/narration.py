@@ -21,7 +21,8 @@ DEFAULTS = {
     "NARRATION_LINE_GAP": "0.6",        # picture held after the last word of a line (the beat between lines)
     "NARRATION_SERIES_GAP": "1.2",      # the same after the line that names the series or channel
     "NARRATION_MAX_PAUSE": "1.8",
-    # Engine: "gemini" (default; Gemini TTS, many lines per request, aligned locally) or "edge" (edge-tts as before).
+    # Engine: "gemini" (default; Gemini TTS, many lines per request, aligned locally), "magpie" (NVIDIA Magpie TTS,
+    # voice Leo, picked by ear 2026-12-07; same takes and alignment, no daily cap) or "edge" (edge-tts as before).
     "NARRATION_ENGINE": "gemini",
     "NARRATION_GEMINI_MODEL": "gemini-3.1-flash-tts-preview",
     "NARRATION_GEMINI_VOICE": "Orus",   # user choice 2026-12-06, picked by ear
@@ -55,7 +56,7 @@ def settings(environ=None):
         if key in TEXT_KEYS:
             value = value.strip()
             if key == "NARRATION_ENGINE":
-                value = value.lower() if value.lower() in ("gemini", "edge") else DEFAULTS[key]
+                value = value.lower() if value.lower() in ("gemini", "magpie", "edge") else DEFAULTS[key]
             elif key == "NARRATION_FALLBACK":
                 value = "edge" if value.lower() == "edge" else ""
             out[key] = value or (DEFAULTS[key] if key != "NARRATION_FALLBACK" else "")
