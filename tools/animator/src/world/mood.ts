@@ -35,9 +35,11 @@ export const GRADES: Record<Mood, Grade> = {
   dusk: {sky: "#2e1a52", horizon: "#f09a6a", ground: "#7a5a80", glow: "#ffa860", glowStrength: 0.55,
     figure: "#fde7e0", rim: "#ffc48a", vignette: "#140a26", vignetteStrength: 0.5, grain: 0.11,
     haze: "#6a3a64", hazeStrength: 0.18, lights: ["ground-glow", "haze-bands"]},
-  night: {sky: "#12183c", horizon: "#232a62", ground: "#2e3470", glow: "#ffb868", glowStrength: 0.62,
-    figure: "#d9dcf7", rim: "#ffd29c", vignette: "#02030e", vignetteStrength: 0.78, grain: 0.14,
-    haze: "#2a3270", hazeStrength: 0.16, lights: ["cone", "ground-glow", "haze-bands"]},
+  // Night stays dark blue but clean: a lighter multiply keeps each layer's own colour and the moon bright, and
+  // light grain, thin haze and a softer vignette keep the picture from turning to one murky tone.
+  night: {sky: "#4a58a8", horizon: "#5664b2", ground: "#6a72b8", glow: "#ffb868", glowStrength: 0.62,
+    figure: "#d9dcf7", rim: "#ffd29c", vignette: "#02030e", vignetteStrength: 0.55, grain: 0.04,
+    haze: "#2a3270", hazeStrength: 0.08, lights: ["cone", "ground-glow", "haze-bands"]},
   cosmic: {sky: "#150c42", horizon: "#32206c", ground: "#3a2878", glow: "#c7a2ff", glowStrength: 0.55,
     figure: "#e3d9ff", rim: "#d9bfff", vignette: "#04010f", vignetteStrength: 0.78, grain: 0.14,
     haze: "#3a2678", hazeStrength: 0.16, lights: ["cone", "haze-bands"]},

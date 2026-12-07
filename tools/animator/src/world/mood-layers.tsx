@@ -188,7 +188,7 @@ export function MoodVignette({mood, id}: {mood: Mood; id: string}) {
 
 /**
  * Painted-puppet shading for figures, as one SVG filter (so it needs no change inside any rig): a soft relief
- * lit from the upper left gives the body and every limb a gradient, a thin specular rim from the other side shows the
+ * lit from the upper left gives the body and every limb a faint gradient (kept light so figures stay matte, not plastic), a thin specular rim from the other side shows the
  * scene's light, gold-coloured parts catch a highlight. The figure keeps its own colours: the mood grades the set only. Use as `filter="url(#id)"` on a figure.
  */
 export function PuppetShade({id, mood}: {id: string; mood: Mood}) {
@@ -198,18 +198,19 @@ export function PuppetShade({id, mood}: {id: string; mood: Mood}) {
     <filter id={id} x="-18%" y="-12%" width="136%" height="124%" colorInterpolationFilters="sRGB">
       {/* Body and limb gradient: a blurred silhouette used as a height map, lit from the upper left. */}
       <feGaussianBlur in="SourceAlpha" stdDeviation={6} result="soft" />
-      <feDiffuseLighting in="soft" surfaceScale={7} diffuseConstant={1.1} lightingColor="#ffffff" result="relief">
+      <feDiffuseLighting in="soft" surfaceScale={3} diffuseConstant={1.1} lightingColor="#ffffff" result="relief">
         <feDistantLight azimuth={225} elevation={52} />
       </feDiffuseLighting>
       <feComposite in="relief" in2="SourceAlpha" operator="in" result="reliefMask" />
-      <feBlend in="SourceGraphic" in2="reliefMask" mode="multiply" result="shaded" />
-      {/* The relief darkens a little; put the brightness back so colours stay as saturated as drawn. */}
+      <feBlend in="SourceGraphic" in2="reliefMask" mode="multiply" result="relit" />
+      {/* Only a hint of the relief: a full-strength one puffs every limb into a glossy, plastic-looking pillow. */}
+      <feComposite in="relit" in2="SourceGraphic" operator="arithmetic" k2={0.3} k3={0.7} result="shaded" />
       <feComponentTransfer in="shaded" result="tinted">
-        <feFuncR type="linear" slope={1.12} /><feFuncG type="linear" slope={1.12} /><feFuncB type="linear" slope={1.12} />
+        <feFuncR type="linear" slope={1.03} /><feFuncG type="linear" slope={1.03} /><feFuncB type="linear" slope={1.03} />
       </feComponentTransfer>
       {/* Rim light: a tight specular edge in the mood's light colour on the side facing the scene's light. */}
       <feGaussianBlur in="SourceAlpha" stdDeviation={1.6} result="edge" />
-      <feSpecularLighting in="edge" surfaceScale={4} specularConstant={dark ? 1.0 : 0.7} specularExponent={16}
+      <feSpecularLighting in="edge" surfaceScale={4} specularConstant={dark ? 0.45 : 0.3} specularExponent={30}
         lightingColor={g.rim} result="rimLight">
         <feDistantLight azimuth={-30} elevation={22} />
       </feSpecularLighting>
@@ -218,7 +219,7 @@ export function PuppetShade({id, mood}: {id: string; mood: Mood}) {
       <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  5 0 -5 0 -2.4" result="goldKey" />
       <feComposite in="goldKey" in2="SourceAlpha" operator="in" result="goldMask" />
       <feGaussianBlur in="goldMask" stdDeviation={0.9} result="goldSoft" />
-      <feSpecularLighting in="goldSoft" surfaceScale={5} specularConstant={1.1} specularExponent={14}
+      <feSpecularLighting in="goldSoft" surfaceScale={3} specularConstant={0.4} specularExponent={24}
         lightingColor="#fff3c0" result="goldLight">
         <feDistantLight azimuth={235} elevation={30} />
       </feSpecularLighting>
