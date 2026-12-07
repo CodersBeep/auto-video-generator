@@ -136,6 +136,33 @@ OBJECT_WORDS = [
 OBJECT_PATTERNS = [(kind, re.compile(rf"\b({words})\b", re.I)) for kind, words in OBJECT_WORDS]
 
 
+# Prop words that are more often a verb or a body part: "he saw the sun", "his small chest". A line names the thing only
+# in the context a thing has. The check reads the words before the match (`start` is where the word begins).
+BODY_CONTEXT = re.compile(r"\b(?:breath\w*|heart\w*|lungs?|ribs?|pound\w*|beat\w*|thump\w*|touch\w*|clutch\w*|press\w*|"
+                          r"puff\w*|heav\w+|swell\w*|wound\w*|pierc\w*|pain\w*)\b", re.I)
+TREASURE_CONTEXT = re.compile(r"\b(?:treasure|locked|wooden|iron|jewel\w*|coins?|lid|key|hoard|gold\w*)\b", re.I)
+POSSESSIVE_BEFORE = re.compile(r"(?:\b(?:his|her|their|its|my|your|our|own|bare|broad|tiny|small|deep|whole)|['’]s|"
+                               r"\b(?:to|into|on|across|against|in|through|from|at|over)\s+the)\s+$", re.I)
+DETERMINER_BEFORE = re.compile(r"\b(?:a|an|the|his|her|their|its|old|rusty|iron|sharp)\s+$", re.I)
+
+
+def word_is_thing(word, text, start):
+    """False when the prop word at `start` is a verb or a body part in this text: "saw" after a pronoun, "chest" in
+    "his chest" or "Breath returned to the small chest"; True for every other word."""
+    text = text or ""
+    before = text[:start]
+    if word == "saw":
+        return bool(DETERMINER_BEFORE.search(before))
+    if word == "chest":
+        if re.search(r"\b(?:treasure|locked|wooden|iron|jewel\w*|gold\w*)\s+$", before, re.I):
+            return True
+        if POSSESSIVE_BEFORE.search(before):
+            return False
+        sentence = re.split(r"(?<=[.!?])\s+", text[:start])[-1] + " " + re.split(r"[.!?]", text[start:])[0]
+        return not BODY_CONTEXT.search(sentence) or bool(TREASURE_CONTEXT.search(sentence))
+    return True
+
+
 def object_kind(text, catalog):
     """The library kind a noun or line names through OBJECT_WORDS, earliest in the text first; None if none."""
     found = [(m.start(), kind) for kind, words in OBJECT_PATTERNS if kind in catalog["props"]

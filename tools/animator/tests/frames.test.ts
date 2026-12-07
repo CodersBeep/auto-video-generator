@@ -48,6 +48,9 @@ const CASES = [
   {episode: "world-tour", scene: "caravan", at: 3, name: "tour-icon-camel"},
   {episode: "world-tour", scene: "where", at: 3.5, name: "tour-map"},
   {episode: "world-tour", scene: "how", at: 3.5, name: "tour-steps"},
+  {episode: "mood-grades", scene: "night", at: 1.5, name: "mood-night"},
+  {episode: "mood-grades", scene: "sacred", at: 1.5, name: "mood-sacred"},
+  {episode: "mood-grades", scene: "dread", at: 1.5, name: "mood-dread"},
 ];
 
 /** Episodes with graphics or icons go through the Python prepare step, as preview.py does. */

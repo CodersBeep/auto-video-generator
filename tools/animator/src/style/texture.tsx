@@ -33,3 +33,8 @@ export const PaperFinish = React.memo(function PaperFinish({grain, vignette}: {g
     {grain && <AbsoluteFill style={{backgroundImage: PAPER, opacity: 0.075}} />}
   </AbsoluteFill>;
 });
+
+/** Extra paper grain for one scene; the mood sets how strong (heavier at night). */
+export const PaperGrain = React.memo(function PaperGrain({opacity}: {opacity: number}) {
+  return <AbsoluteFill aria-hidden style={{pointerEvents: "none", backgroundImage: PAPER, opacity}} />;
+});

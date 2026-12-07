@@ -7,6 +7,10 @@ import {BEHIND_EFFECTS, Effect, LIGHT_EFFECTS} from "../world/effects";
 import {BACKDROP_EFFECTS} from "../world/atmosphere";
 import {ActorHalo, BodyShimmer, ClimaxEffect, DivineHalo, HorizonMist, RevealLight} from "../world/cinematic";
 import {INDOOR} from "../world/indoor";
+import {lightsOf} from "../world/mood";
+import {MoodBack, MoodGrade, MoodVignette, PuppetShade, FarBlur} from "../world/mood-layers";
+import {PaperGrain} from "../style/texture";
+import {GRADES} from "../world/mood";
 import {cloth, mix, palette} from "../world/palette";
 import {propEra, propShape} from "../world/props";
 import {Icon} from "../world/icon";
@@ -17,11 +21,12 @@ import {setting} from "../world/settings";
 import {FLAT_PLACES} from "../world/flat-places";
 import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
-import {cameraAt, layerTransform, type ShotContext} from "./camera";
+import {Inset, portraitTransform, setTransform} from "../world/inset";
+import {cameraAt, headBounds, layerCamera, layerTransform, type ShotContext} from "./camera";
 import {CharacterTitles} from "./CharacterTitles";
 import {Finish} from "./Finish";
 import {STAGE, type PlacedProp} from "./layout";
-import {evaluate, flashAt, type EffectState} from "./timeline";
+import {evaluate, faceOf, flashAt, type ActorState, type EffectState} from "./timeline";
 
 /** Time-of-day light over the whole picture; the sky gradients already carry most of the change. */
 const SHADE: Record<string, {colour: string}> = {
@@ -92,6 +97,8 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         .some(item => !item.replay && !item.card && item.character_titles?.some(other => other.start < item.duration && matches(other)));
   });
   const light = scene.setting.light;
+  const mood = scene.setting.mood;
+  const lights = lightsOf(scene.setting);
   const haze = scene.setting.haze ?? 0;
   const night = scene.setting.time === "night" || scene.setting.time === "dusk";
   const p = palette(episode.palette);
@@ -196,7 +203,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     }
     things.push({key: `actor-${actor.id}`, z: mount?.spec.z ?? zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
       y: y + 180 * (actor.orbitDepth ?? 0), opacity: actor.opacity,
-      node: <g filter={light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
+      node: <g filter={mood ? `url(#${scope}-puppet-${actor.id})` : light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
         {!override?.disguised && scene.actors.some(spec => spec.id === actor.id && spec.aura)
           && (look.aura || /\b(?:god(?:dess)?|deity)\b/i.test(look.role ?? ""))
           && <ActorHalo actor={actor} tradition={tradition} />}
@@ -207,8 +214,22 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     });
   }
   things.sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
+  // An inset portrait shows its actor only inside the medallion, never in the main picture as well.
+  const inset = scene.inset;
+  const portrait = inset?.actor ? state.actors.find(actor => actor.id === inset.actor) : undefined;
+  const portraitThing = portrait && things.find(thing => thing.key === `actor-${portrait.id}`);
 
+  // The key figure of the shot: the largest one standing in it; the cone, glow and rays are drawn round it.
+  const lead = state.actors.filter(actor => actor.opacity > 0 && !actor.form)
+    .reduce<ActorState | undefined>((best, actor) => !best || actor.scale > best.scale ? actor : best, undefined);
+  const focus = lead ? {x: lead.x, y: Math.min(lead.y, place.ground + 60), scale: lead.scale}
+    : {x: STAGE.width / 2, y: place.ground, scale: 1};
+  const layerCam = layerCamera(cam, 1);
   const foreground = <>
+    {mood && <g transform={`translate(${layerCam.cx} ${layerCam.cy}) scale(${1 / layerCam.zoom}) translate(${-STAGE.width / 2} ${-STAGE.height / 2})`}>
+      <MoodGrade mood={mood} id={`${scope}-mg`} ground={place.ground} t={clock} glow={cam.zoom < 1.6} />
+    </g>}
+    {mood && <MoodBack mood={mood} id={`${scope}-mb`} layers={cam.zoom < 1.6 ? lights : lights.filter(l => l === "ground-glow")} focus={focus} ground={place.ground} t={clock} />}
     {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
     {mist && <HorizonMist ground={place.ground} night={scene.setting.time === "night"} t={clock} />}
     {haloProps.map((prop) => {
@@ -227,7 +248,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
       .map((effect, i) => <Effect key={`personal-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
     {state.effects.filter(e => BEHIND_EFFECTS.has(e.kind))
       .map((effect, i) => <Effect key={`behind-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
-    {things.filter(thing => thing.opacity > 0)
+    {things.filter(thing => thing.opacity > 0 && thing !== portraitThing)
       .map(thing => <g key={thing.key} data-stage-element={thing.key} opacity={thing.opacity}>{thing.node}</g>)}
     {state.actors.filter(actor => (actor.revealLight?.glow ?? 0) > 0)
       .map(actor => <RevealLight key={actor.id} actor={actor} colour={forceColour(actor.id)} />)}
@@ -242,6 +263,8 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         {/* Rim light: a pale edge on the side facing the light, so people stay readable against a dark set. */}
         <defs>
           {tradition && !scene.graphic && <PatternDefs tradition={tradition} scope={scope} swatches={swatches} architecture={!outdoors && tradition !== "other"} />}
+          {mood && flat && <FarBlur id={`${scope}-far`} ground={place.ground} />}
+          {mood && state.actors.map(actor => <PuppetShade key={actor.id} id={`${scope}-puppet-${actor.id}`} mood={mood} />)}
           {light && <filter id="subject-key" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
             <feDiffuseLighting in="SourceAlpha" surfaceScale={4} diffuseConstant={0.8}
               lightingColor={light === "warm" ? "#ffdb9a" : "#a8d9ff"} result="light">
@@ -267,6 +290,10 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <PatternContext.Provider value={{tradition, scope}}>
         {scene.setpiece ? <SetpiecePlace {...scene.setpiece} t={t} duration={scene.duration} cam={cam}>{foreground}</SetpiecePlace>
         : scene.setting.image ? <ImagePlace src={scene.setting.image.src} cam={cam}>{foreground}</ImagePlace>
+        : mood && flat && !cam.blur ? <>
+          <g filter={`url(#${scope}-far)`}><Place {...placeProps}>{null}</Place></g>
+          <g transform={layerTransform(cam, 1)}>{foreground}</g>
+        </>
         : cam.blur ? <>
           <g style={{filter: `blur(${cam.blur}px)`}}><Place {...placeProps}>{null}</Place></g>
           <g transform={layerTransform(cam, 1)}>{foreground}</g>
@@ -276,7 +303,8 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         {scene.setting.weather === "rain" && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20} fill="#9aa3ad" style={{mixBlendMode: "multiply"}} />
         )}
-        {SHADE[scene.setting.time] && !flat && (
+        {mood && <MoodVignette mood={mood} id={`${scope}-mv`} />}
+        {!mood && SHADE[scene.setting.time] && !flat && (
           <rect x={-10} y={-10} width={STAGE.width + 20} height={STAGE.height + 20}
             fill={SHADE[scene.setting.time].colour} style={{mixBlendMode: "multiply"}} />
         )}
@@ -286,9 +314,20 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
           {state.effects.filter((effect) => climax(effect) && !effect.radial)
             .map((effect, i) => <ClimaxEffect key={i} effect={onClock(effect)} t={clock} />)}
         </g>
+        {inset && !scene.graphic && <Inset spec={inset} uid={`${scope}-inset`} reveal={t / 0.7}>
+          {inset.setting && <g transform={setTransform(inset)}>
+            <Place {...placeProps} place={inset.setting.id} room={inset.setting.room} recipe={undefined} empty={undefined}
+              time={inset.setting.time ?? scene.setting.time} cam={{cx: STAGE.width / 2, cy: STAGE.height / 2, zoom: 1}}>{null}</Place>
+          </g>}
+          {portrait && portraitThing && <g>
+            <rect x={0} y={0} width={STAGE.width} height={STAGE.height} fill="#1b1540" opacity={0.9} />
+            <g transform={portraitTransform(inset, headBounds(portrait))}>{portraitThing.node}</g>
+          </g>}
+        </Inset>}
         </PatternContext.Provider>}
       </svg>
-      {episode.finish && !scene.graphic && <Finish time={scene.setting.time} />}
+      {episode.finish && !scene.graphic && !mood && <Finish time={scene.setting.time} />}
+      {mood && !scene.graphic && <PaperGrain opacity={GRADES[mood].grain} />}
       {!!titles && titles.length > 0 && <CharacterTitles titles={titles} duration={scene.duration} t={t} />}
       {flash && <AbsoluteFill style={{backgroundColor: flash.colour, opacity: flash.opacity}} />}
     </AbsoluteFill>

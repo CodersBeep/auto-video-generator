@@ -16,6 +16,7 @@ import {SIGN_KINDS} from "../world/signs";
 import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
 import {ROOMS, ROOM_TRADITIONS} from "../world/rooms";
+import {LIGHTS, MOODS} from "../world/mood";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
 function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, context?: ShotContext): string | undefined {
@@ -115,6 +116,10 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     elapsed += scene.duration;
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
     if (scene.setting.room && !ROOMS[scene.setting.room]) problems.push(`${where}: no room ${scene.setting.room}; rooms: ${Object.keys(ROOMS).join(", ")}`);
+    if (scene.inset?.setting && !SETTINGS[scene.inset.setting.id]) problems.push(`${where}: inset shows no setting ${scene.inset.setting.id}`);
+    if (scene.inset?.setting?.room && !ROOMS[scene.inset.setting.room]) problems.push(`${where}: inset shows no room ${scene.inset.setting.room}`);
+    if (scene.inset?.actor && !scene.actors.some(actor => actor.id === scene.inset!.actor)) problems.push(`${where}: inset portrait ${scene.inset.actor} is not an actor of the scene`);
+    if (scene.inset && !scene.inset.setting && !scene.inset.actor) problems.push(`${where}: an inset needs a setting or an actor to show`);
     if (scene.setting.recipe && !Recipe.safeParse(scene.setting.recipe).success) {
       problems.push(`${where}: invalid place recipe`);
     }
@@ -210,6 +215,8 @@ export function manifest() {
         floats: FLOATS.has(id), ...(p.carriesRiders ? {carriesRiders: true} : {})}])),
     rooms: Object.fromEntries(Object.entries(ROOMS).map(([id, r]) => [id, {description: r.description, outdoor: Boolean(r.outdoor), traditions: ROOM_TRADITIONS}])),
     recipe_options: RECIPE_OPTIONS,
+    moods: MOODS,
+    light_layers: LIGHTS,
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,
     rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, human_rigs: HUMAN_RIGS, front_heads: FRONT_HEADS, heads: HEADS, presets: Object.fromEntries(Object.entries(PRESETS).map(([id, preset]) => [id, preset.description]))},
@@ -229,8 +236,11 @@ export function manifest() {
       fill: "for object and detail shots: the share of the frame height the target fills (0.2-0.95).",
     },
     transition_notes: {
-      dissolve: "a 0.5 s cross-fade between pictures in one place",
-      "double-exposure": "a slow 1.5 s overprint: the outgoing picture lingers semi-transparent over the incoming one (Shiva dissolving into Shiva; before and after)",
+      dissolve: "a slow cross-fade between pictures in one place (0.85 s in a story, 0.5 s elsewhere): the default inside a held set or passage",
+      "double-exposure": "a slow 1.5 s overprint that holds both pictures half-visible in the middle: for before and after (the same figure changed) or two figures cross-fading (Shiva dissolving into Shiva)",
+      slide: "a 0.7 s slide: the new picture pushes the old one off to the left; for a move from one face to another",
+      wipe: "a 0.5 s wipe from the left edge; the second move between faces, so two slides never come twice in a row",
+      cut: "an instant cut: between places",
     },
     emotions: EMOTIONS,
   };

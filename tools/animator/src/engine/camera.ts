@@ -79,7 +79,7 @@ function flyerBounds(actor: ActorState, faceOnly: boolean): Bounds {
   })));
 }
 
-function headBounds(actor: ActorState): Bounds {
+export function headBounds(actor: ActorState): Bounds {
   if (actor.mode === "fly" && actor.flight === "fast") return flyerBounds(actor, true);
   actor = hoverBody(actor);
   const front = facesFront(actor);
@@ -257,7 +257,14 @@ function actorPartBounds(actor: ActorState, part: string): Bounds {
       const c = {x: face.x, y: face.y + 1.0 * ry * s};
       return around(c, 1.25 * rx * s, 1.5 * ry * s);
     }
-    case "hand": case "hands": return merge([j.handF, j.handB].map(p => around(bodyPoint(actor, p), 22 * s)));
+    case "eyes": return around({x: face.x, y: face.y - 0.12 * ry * s}, 1.0 * rx * s, 0.5 * ry * s);
+    case "chest": return around(bodyPoint(actor, {x: (j.shoulder.x * 2 + j.hip.x) / 3, y: (j.shoulder.y * 2 + j.hip.y) / 3}), 40 * s);
+    case "hand": case "hands": {
+      // The hands with their forearms, never a bare hand: at the cut-out's hand size the frame would be a coloured ball.
+      const box = merge([j.elbowF, j.handF, j.elbowB, j.handB].map(p => around(bodyPoint(actor, p), 24 * s)));
+      const c = {x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2};
+      return around(c, Math.max((box.right - box.left) / 2, 120 * s), Math.max((box.bottom - box.top) / 2, 85 * s));
+    }
     case "feet": case "foot": return merge([j.ankleF, j.ankleB].map(p => around(bodyPoint(actor, {x: p.x + 6, y: p.y}), 30 * s)));
     default: return around(face, 1.2 * rx * s, 1.3 * ry * s);
   }
@@ -265,7 +272,7 @@ function actorPartBounds(actor: ActorState, part: string): Bounds {
 
 /**
  * An object or detail shot: frames only the named target, large and centred, whatever stands beside it. A prop is
- * framed whole (or at its named part, such as an elephant's foot); an actor part is "face", "throat", "hand" or
+ * framed whole (or at its named part, such as an elephant's foot); an actor part is "face", "eyes", "chest", "throat", "hand" or
  * "feet". The target fills `fill` of the frame height (width permitting). Neighbours are ignored on purpose, so
  * the picture crops other figures rather than widening to keep them.
  */
