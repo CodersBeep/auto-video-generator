@@ -60,14 +60,14 @@ const giantWolf: PropShape = {
 };
 
 const worldSerpent: PropShape = {
-  height: 420, width: 1100,
+  height: 330, width: 860,
   description: "Jormungandr, the world serpent: huge dark coils arching across the whole sea with its head raised and jaws open on the right",
   parts: {jaw: {x: 440, y: -330}},
   Draw: ({p, t, open}) => {
     const hide = mix(p.deep, p.jade, 0.45), belly = mix(p.jade, p.bone, 0.45), dark = mix(hide, p.night, 0.5);
     const sway = Math.sin(t * 1.1) * 6, gape = 0.4 + 0.6 * Math.max(open("jaw"), 0.3);
     const humps: [number, number, number][] = [[-420, 150, 200], [-130, 210, 230], [150, 170, 180]];
-    return <g>
+    return <g transform="scale(0.7)">
       {humps.map(([x, h, w], i) => {
         const top = h + sway * (i % 2 ? 1 : -1);
         const d = `M${x - w / 2} 6 C${x - w / 2 + 24} ${-top * 1.25} ${x + w / 2 - 24} ${-top * 1.25} ${x + w / 2} 6`;
@@ -98,7 +98,6 @@ const worldSerpent: PropShape = {
         <circle cx={34} cy={-26} r={10} fill="#e8c24a" />
         <ellipse cx={36} cy={-26} rx={3} ry={8} fill={p.night} />
       </g>
-      <path d="M-600 4 Q-300 -14 0 0 T640 6" stroke={p.bone} strokeWidth={3} fill="none" opacity={0.4} />
     </g>;
   },
 };

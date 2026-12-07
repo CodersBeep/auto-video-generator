@@ -17,6 +17,7 @@ The camera is then fixed on the doer, so no later step turns the key moment into
 """
 import re
 
+import patterns
 import verbs
 
 HUMAN_RIGS = {"man", "woman", "child", "elder", "large", "slim"}
@@ -88,6 +89,8 @@ def find(narration, scene, cast, hint):
                         not AIR.search(narration)))
     for position, _, motion, word in found:
         doer = _doer(scene, narration, position, cast, hint)
+        if doer and motion == "fly" and patterns.can_fly(cast.get(doer["id"]) or {}):
+            continue  # a winged character already flies by the existing staging
         if doer:
             return motion, word, position, doer
     return None
