@@ -229,8 +229,11 @@ export function manifest() {
       fill: "for object and detail shots: the share of the frame height the target fills (0.2-0.95).",
     },
     transition_notes: {
-      dissolve: "a 0.5 s cross-fade between pictures in one place",
-      "double-exposure": "a slow 1.5 s overprint: the outgoing picture lingers semi-transparent over the incoming one (Shiva dissolving into Shiva; before and after)",
+      dissolve: "a slow cross-fade between pictures in one place (0.85 s in a story, 0.5 s elsewhere): the default inside a held set or passage",
+      "double-exposure": "a slow 1.5 s overprint that holds both pictures half-visible in the middle: for before and after (the same figure changed) or two figures cross-fading (Shiva dissolving into Shiva)",
+      slide: "a 0.7 s slide: the new picture pushes the old one off to the left; for a move from one face to another",
+      wipe: "a 0.5 s wipe from the left edge; the second move between faces, so two slides never come twice in a row",
+      cut: "an instant cut: between places",
     },
     emotions: EMOTIONS,
   };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {cameraAt} from "../src/engine/camera";
-import {sceneFrames} from "../src/engine/Episode";
+import {overprint, sceneFrames} from "../src/engine/Episode";
 import {evaluate} from "../src/engine/timeline";
 import {check} from "../src/spec/check";
 import {STAGE} from "../src/engine/layout";
@@ -61,6 +61,19 @@ test("double-exposure is a transition the episode accepts", () => {
   assert.deepEqual(problems, []);
   const episode = Episode.parse({scenes: [{id: "a", duration: 3}, {id: "b", duration: 3, transition_in: "double-exposure"}]});
   assert.equal(sceneFrames(episode).length, 2);
+});
+
+test("slide is a transition the episode accepts and a double exposure holds both pictures half-visible", () => {
+  assert.ok(TRANSITIONS.includes("slide"));
+  const {problems} = check({scenes: [{id: "a", duration: 3}, {id: "b", duration: 3, transition_in: "slide"}]});
+  assert.deepEqual(problems, []);
+  assert.equal(overprint(0), 0);
+  assert.equal(overprint(1), 1);
+  assert.equal(overprint(0.35), 0.5);
+  assert.equal(overprint(0.5), 0.5);
+  assert.equal(overprint(0.65), 0.5);
+  // A plain dissolve would be near 0.9 or 0.1 at these points: the overprint keeps both pictures in view.
+  assert.ok(overprint(0.2) < 0.5 && overprint(0.8) > 0.5);
 });
 
 test("body-part detail shots frame the part, never a bare hand ball, and the checker accepts them", () => {
