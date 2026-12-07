@@ -3690,6 +3690,7 @@ def finish_myth_staging(episode, world=None, tradition=None):
         import packaging
         packaging.drop_name_labels(episode)  # stories carry no name cards, so they must not hold a scene's staging
         shot_pass(episode)
+        narrated_places(episode)
         flat_places(episode)
         hero_pass(episode)
 
@@ -3737,7 +3738,8 @@ def shot_pass(episode):
 
 # Library places and the flat, reference-style world that stands in for them in stories (animator flat-places.tsx).
 FLAT_PLACE = {"svarga": "svarga-flat", "sky": "sky-clouds", "forest": "forest-dark",
-              "olympus": "olympus-flat", "underworld": "underworld-flat"}
+              "olympus": "olympus-flat", "underworld": "underworld-flat", "asgard": "asgard-flat",
+              "jotunheim": "jotunheim-flat"}
 # Sea places by tradition, for stories that are not the churning.
 TRADITION_SEA = {"greek": "aegean-sea-flat"}
 MILK_OCEAN = re.compile(r"\b(?:ocean of milk|milk(?:y)? ocean|kshira\w*|churn\w*)\b", re.I)
@@ -3761,6 +3763,109 @@ def flat_places(episode):
     if churning:
         hold_the_ocean(episode["scenes"])
         drop_unrequested_boats(episode["scenes"])
+
+
+# A place the line itself names beats the place held from the lines before it: (words, places that already show it,
+# the place to go to, by tradition). The earliest word in the line decides; "like a mountain" is a comparison.
+NARRATED_PLACES = (
+    (re.compile(r"\b(?:shore|shores|sand|sandy|beach|beaches|seashore|seaside|coast|coastline)\b", re.I),
+     {"rocky-coast", "fjord-shore", "fjord-flat", "sea-cliff", "walled-harbor", "milk-ocean", "aegean-sea-flat"},
+     {"": "rocky-coast", "norse": "fjord-shore"}),
+    (re.compile(r"\b(?:forests?|woods?|woodland|jungle|grove)\b", re.I),
+     {"forest", "forest-dark", "cedar-grove", "norse-pine-forest", "greek-grove", "world-tree-grove", "ashram"},
+     {"": "forest", "norse": "norse-pine-forest", "greek": "greek-grove"}),
+    (re.compile(r"\b(?:peaks?|summits?|mountains?|mountaintops?|mountainsides?)\b", re.I),
+     {"mountains", "mount-meru", "kailash", "snowy-mountain-path", "sandstone-pass", "glacier-mouth", "sea-cliff",
+      "mountain-forge", "olympus", "olympus-flat", "asgard", "asgard-flat", "svarga", "svarga-flat"},
+     {"": "mountains"}),
+    (re.compile(r"\b(?:deserts?|dunes?)\b", re.I),
+     {"desert", "desert-oasis", "desert-road", "salt-flats", "desert-fortress", "sandstone-pass"}, {"": "desert"}),
+    (re.compile(r"\b(?:caves?|caverns?)\b", re.I), {"cave"}, {"": "cave"}),
+    (re.compile(r"\b(?:riverbanks?|river banks?|riverside)\b", re.I), {"riverbank", "reed-marsh"}, {"": "riverbank"}),
+)
+COMPARISON = re.compile(r"\b(?:like|as \w+ as|than) (?:a|an|the) (?:\w+ )?(?:peak|mountain|forest|cave|shore)\b", re.I)
+FLYING_PLACES = {"sky", "sky-clouds", "sea-from-above", "space", "cosmic-void"}
+CHAPTER_BREAK = ("card", "graphic", "replay")
+HOLD_SCENES = 10  # shots after a named place that still stand there when the plan sent them indoors
+
+
+def narrated_place(line, tradition=""):
+    """(place families it names, target place) for the first place word of a line, or None."""
+    line = COMPARISON.sub(" ", line or "")
+    found = [(m.start(), index) for index, (word, _, _) in enumerate(NARRATED_PLACES) if (m := word.search(line))]
+    if not found:
+        return None
+    _, shown, target = NARRATED_PLACES[min(found)[1]]
+    return shown, target.get(str(tradition).lower(), target[""])
+
+
+def narrated_places(episode):
+    """Words in a line override the place held from the lines before: a monkey army "on the sandy shore" stands on a
+    shore, not in the sea or the palace the plan kept. Lines after it that carry no place of their own, and that the
+    plan set indoors without the line saying so, stay where the passage was set until the chapter ends. A shot the
+    checker finds new problems in keeps its place."""
+    places = manifest()["settings"]
+    before = copy.deepcopy(episode["scenes"])
+    tradition = episode.get("tradition", "")
+    held, moved, since = None, None, 0
+    for scene in episode["scenes"]:
+        setting = scene.get("setting")
+        if not setting or any(scene.get(key) for key in CHAPTER_BREAK):
+            held = moved = None
+            continue
+        since += 1
+        if since > HOLD_SCENES:
+            held = None
+        place, line = setting.get("id"), scene.get("narration", "")
+        if setting.get("image") or place in FLYING_PLACES:
+            continue  # a figure in the sky or the void names where it left, not where it is
+        named = narrated_place(line, tradition)
+        follows = scene.get("transition_in") == "continue"
+        if named:
+            shown, target = named
+            held, moved, since = None, None, 0
+            if place not in shown and target in places:
+                moved = (place, target)
+                setting["id"] = target
+                for key in ("room", "recipe"):
+                    setting.pop(key, None)
+            held = setting["id"]
+        elif follows and moved and place == moved[0]:
+            setting["id"] = moved[1]
+        elif held and indoor_setting(place, setting) and not NAMED_INDOORS.search(line):
+            moved = (place, held)
+            setting["id"] = held
+            for key in ("room", "recipe"):
+                setting.pop(key, None)
+        else:
+            moved = None
+        if NAMED_INDOORS.search(line):
+            held = None
+    unrequested_boats(episode["scenes"], places)
+    revert_new_problems(episode, before, "Place words")
+
+
+def unrequested_boats(scenes, places):
+    """A boat code added under a figure (the water rule: people never stand on water) stays only when the line speaks
+    of a boat, ship or the like. Where the line has none, the open sea becomes the shore the figures stand on."""
+    for scene in scenes:
+        setting = scene.get("setting") or {}
+        if shotlist.VESSEL_WORDS.search(scene.get("narration", "")):
+            continue
+        gone = {p["id"] for p in scene.get("props", []) if p.get("kind") == "boat" and p["id"].startswith("boat-")}
+        if not gone:
+            continue
+        if setting.get("id") == "sea" and not setting.get("image") and "rocky-coast" in places:
+            setting["id"] = "rocky-coast"
+            for key in ("room", "recipe"):
+                setting.pop(key, None)
+        scene["props"] = [p for p in scene["props"] if p["id"] not in gone]
+        for actor in scene.get("actors", []):
+            if actor.get("on") in gone:
+                actor.pop("on")
+                if isinstance(actor.get("at"), dict):
+                    actor["at"] = {k: v for k, v in actor["at"].items() if k != "y"}
+        scene["timeline"] = [a for a in scene.get("timeline", []) if not ({a.get("who"), a.get("target")} & gone)]
 
 
 def drop_unrequested_boats(scenes):
