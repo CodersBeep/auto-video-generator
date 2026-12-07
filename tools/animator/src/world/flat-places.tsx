@@ -361,3 +361,6 @@ import {GREEK_FLAT_PLACES} from "./flat-places-greek";
 Object.assign(FLAT_PLACES, GREEK_FLAT_PLACES);
 // Norse flat worlds live in flat-norse.tsx (added here so the engine sees one table).
 Object.assign(FLAT_PLACES, NORSE_FLAT_PLACES);
+// Diagram, top-down, underwater, nebula and festival worlds live in shot-places.tsx.
+import {SHOT_PLACES} from "./shot-places";
+Object.assign(FLAT_PLACES, SHOT_PLACES);

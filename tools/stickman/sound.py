@@ -145,6 +145,7 @@ AMBIENCE_FOR = {
     "milk-ocean": "sea", "sky-clouds": "wind", "forest-dark": "birds", "asura-camp": "fire",
     "aegean-sea-flat": "sea",
     "yggdrasil-flat": "wind", "jotunheim-flat": "wind", "fjord-flat": "sea",
+    "ghat-festival": "stream",  # a river shore; the diagrams, the nebula and the views from above are silent
 }
 QUIET_PLACES = {
     "norse-hall", "giant-hall", "ashram", "hindu-temple", "battlefield", "lanka", "olympus",
@@ -152,6 +153,7 @@ QUIET_PLACES = {
     "kailash", "indian-palace", "plum-royal-hall", "mount-meru", "shrine", "throne", "feast-hall",
     "svarga-flat", "cosmic-void", "asgard-flat",
     "olympus-flat", "underworld-flat",
+    "zodiac-diagram", "eclipse-diagram", "nebula", "ocean-depths", "top-down-ocean", "top-down-ground",
 }
 INDOOR = re.compile(r"\b(?:halls?|marble|stone floor|threshold)\b", re.I)
 OUTDOOR = re.compile(r"\b(?:open air|snowy path|outdoors|lands? on|takes? flight|flies|flew|lifts? above|sweeps? over)\b", re.I)

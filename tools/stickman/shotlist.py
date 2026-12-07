@@ -9,7 +9,9 @@ per sentence (or per clause when a sentence runs long), and each shot has a type
 * object: a prop or treasure alone, large and lit
 * detail: an extreme close-up on a face, throat, hand, foot or prop
 * place: the set alone, establishing
-* symbol: an atmosphere effect (light-cone, radiant-burst, dark-entity, arch-inset) for an abstract line
+* symbol: an atmosphere effect (light-cone, radiant-burst, dark-entity, arch-inset, spreading-stain) for an abstract line
+* diagram: a cosmic diagram with no actors (zodiac ring and planets, an eclipse), see shotkinds.py
+* inset: the set with a circle or arch window onto a second set or a portrait, see shotkinds.py
 * team: rows of the figures a plural sentence is about doing what it says (gods and demons pulling a rope round a
   mountain, a sage cursing a row of gods, a row of gods fading away); never a thing standing in for them
 
@@ -27,10 +29,12 @@ framing in a row, a slow push on every shot.
 import copy
 import re
 
-TYPES = ("character", "object", "detail", "place", "symbol")
+import shotkinds
+
+TYPES = ("character", "object", "detail", "place", "symbol", "diagram", "inset")
 INTERNAL_TYPES = TYPES + ("team",)  # `team` is built by code from the sentence, never asked of the model
 FRAMES = ("wide", "medium", "close")
-SYMBOLS = ("light-cone", "radiant-burst", "dark-entity", "arch-inset")
+SYMBOLS = ("light-cone", "radiant-burst", "dark-entity", "arch-inset", "spreading-stain")
 BACKDROP_SYMBOLS = {"dark-entity", "arch-inset"}  # full-frame, no actors, on the cosmic void
 VOID = "cosmic-void"
 GESTURES = ("nod", "bow", "pray", "think", "shrug", "wave", "recoil", "celebrate", "hold-up", "point-at", "talk-to")
@@ -80,7 +84,7 @@ GROUP_WORDS = (
 GROUP_ROLE = {"deva": "god", "asura": "demon", "giant": "giant", "warrior": "warrior", "sage": "sage", "villager": "villager"}
 GROUP_COLOUR = {"deva": "teal", "asura": "purple", "giant": "brown", "warrior": "red", "sage": "saffron", "villager": "saffron"}
 # What a plural agent does that must be SHOWN being done: pulling together, facing off, or gathering.
-PULL_VERBS = re.compile(r"\b(?:churn\w*|pull\w*|tugg?\w*|haul\w*|drag\w*|heav\w+|yank\w*)\b", re.I)
+PULL_VERBS = re.compile(r"\b(?:churn\w*|pull\w*|tugg?\w*|haul\w*|drag\w*|heav(?:e|es|ed|ing)|yank\w*)\b", re.I)
 CLASH_VERBS = re.compile(r"\b(?:fight\w*|fought|battl\w+|clash\w*|attack\w*|charg\w+|march\w*|besieg\w+|rush\w*|war)\b", re.I)
 GATHER_VERBS = re.compile(r"\b(?:gather\w*|assembl\w+|pray\w*|bow\w*|kneel\w*|worship\w*|cheer\w*|celebrat\w+|rejoic\w+|"
                           r"dance\w*|mourn\w*|flee\w*|fled|cower\w*|beg\w*|plead\w*|listen\w*|watch\w*)\b", re.I)
@@ -268,7 +272,7 @@ def clean_shots(raw):
         shot = {}
         if item.get("type") in TYPES:
             shot["type"] = item["type"]
-        for key in ("subject", "with", "effect", "pose", "gesture", "target", "icon"):
+        for key in ("subject", "with", "effect", "pose", "gesture", "target", "icon", "place"):
             if isinstance(item.get(key), str) and item[key].strip():
                 shot[key] = item[key].strip().lower() if key != "icon" else item[key].strip()
         if item.get("frame") in FRAMES:
@@ -409,11 +413,22 @@ def resolve(item, piece, cast, catalog, scene_ids, context=""):
         effect = item.get("effect") if item.get("effect") in SYMBOLS else next(
             (name for name, pattern in SYMBOL_WORDS if pattern.search(piece)), "radiant-burst")
         item["effect"] = effect
+    if kind in (shotkinds.DIAGRAM, shotkinds.INSET):
+        if kind == shotkinds.DIAGRAM:
+            item["place"] = item.get("place") if item.get("place") in shotkinds.DIAGRAM_PLACES and item["place"] in catalog["settings"] \
+                else shotkinds.diagram_place(piece, catalog)
+            if not item["place"]:
+                kind = "place"
+        elif (opening := shotkinds.inset_setting(piece + " vision", catalog, "", None)) or (
+                item.get("place") in catalog["settings"]):
+            item["inset"] = opening or {"id": item["place"]}
+        if kind == shotkinds.INSET and subject is not None and subject[0] != "person":
+            subject = None
     plan = {"type": kind, "subject": subject, "frame": item.get("frame") if item.get("frame") in FRAMES else None,
             "pose": item.get("pose") if item.get("pose") in POSES else None,
             "gesture": item.get("gesture"), "target": item.get("target"),
             "partner": partner if partner and partner[0] in ("person", "prop") else None,
-            "effect": item.get("effect"), "part": part, "team": None,
+            "effect": item.get("effect"), "part": part, "team": None, "place": item.get("place"), "inset": item.get("inset"),
             "blend": bool(item.get("blend")), "text": piece, "setting": None}
     return plan
 
@@ -425,7 +440,7 @@ def present_day(piece):
         r"dhanteras|diwali|deepavali|holi|navratri|onam|pongal)\b", piece, re.I))
 
 
-def hook_grammar(plan, piece, cast, catalog):
+def hook_grammar(plan, piece, cast, catalog, tradition=""):
     """The reference's picture for lines the model tends to stage as people standing about. Only character and place
     shots are replaced; an object, detail or symbol the model chose stays. Returns the plan, changed in place."""
     named = mentioned_at(piece, cast)
@@ -435,13 +450,16 @@ def hook_grammar(plan, piece, cast, catalog):
     if DETAIL_WORDS.search(piece) and re.search(r"throat\w*|neelakantha|nilakantha", piece, re.I) and named:
         who = next((c for c in named if c == "shiva"), named[0])
         plan.update(type="detail", subject=("person", who), partner=None, part="throat", frame="close")
-    elif MONSTER_WORDS.search(piece) and COSMIC_WORDS.search(piece) and not drinking:
+    elif MONSTER_WORDS.search(piece) and COSMIC_WORDS.search(piece) and not drinking and not shotkinds.explains_sky(
+            piece, cast, named):
         face = next((c for c in named if cast[c].get("head") != "human" or "demon" in str(cast[c].get("role", "")).lower()
                      or "asura" in cast[c].get("groups", [])), None) or (named[0] if named else None)
         if face and catalog["props"]:
             plan.update(type="detail", subject=("person", face), partner=None, part="face", frame="close")
         else:
             plan.update(type="symbol", effect="dark-entity", subject=None, partner=None)
+    elif shotkinds.hook(plan, piece, cast, catalog, named, tradition):
+        pass
     elif DARK_WORDS.search(piece) and not drinking:
         plan.update(type="symbol", effect="dark-entity", subject=None, partner=None)
     elif PIVOT_WORDS.search(piece):
@@ -547,6 +565,8 @@ def signature(plan):
         return "team", (plan["team"]["kind"], *plan["team"]["groups"]), plan["frame"]
     if plan["type"] == "symbol":
         return "symbol", (plan["effect"],), plan["frame"]
+    if plan["type"] == shotkinds.DIAGRAM:
+        return "diagram", (plan["place"],), plan["frame"]
     people = tuple(sorted(x[1] for x in (plan["subject"], plan["partner"]) if x))
     return plan["type"], people, plan["frame"]
 
@@ -566,7 +586,9 @@ ROTATE_EFFECTS = ("radiant-burst", "light-cone")
 def avoid_repeat(item, previous, catalog, capable):
     """The same picture twice in a row is never cut: the second shot shows something else about its sentence."""
     kind = item["type"]
-    if kind == "symbol":
+    if kind in (shotkinds.DIAGRAM, shotkinds.INSET):
+        item.update(type="place", place=None, inset=None, subject=None, partner=None)
+    elif kind == "symbol":
         if item["effect"] in ROTATE_EFFECTS:
             item["effect"] = next(e for e in ROTATE_EFFECTS if e != item["effect"])
         else:
@@ -586,7 +608,8 @@ def avoid_repeat(item, previous, catalog, capable):
 def default_frame(plan, previous):
     options = {"team": ("wide", "medium", "close"), "character": ("medium", "close", "wide"), "object": ("medium", "close", "wide"),
                "detail": ("close", "medium", "wide"), "place": ("wide", "medium", "close"),
-               "symbol": ("wide", "medium", "close")}[plan["type"]]
+               "symbol": ("wide", "medium", "close"), "diagram": ("wide", "medium", "close"),
+               "inset": ("wide", "medium", "close")}[plan["type"]]
     return options[0] if previous is None or previous[0] != plan["type"] else options[1]
 
 
@@ -606,7 +629,7 @@ def one_gesture(plan, piece):
     plan["gesture"] = gesture
 
 
-def plan(scene, cast, catalog, previous=None):
+def plan(scene, cast, catalog, previous=None, tradition=""):
     """The ordered shot plans for a scene's narration, rules applied. `previous` is the signature of the shot before."""
     pieces = split_line(scene["narration"])
     given = scene.get("shots") or []
@@ -621,7 +644,7 @@ def plan(scene, cast, catalog, previous=None):
         if team := team_of(item["text"], cast, context):
             item.update(type="team", team=team, subject=None, partner=None, gesture=None, effect=None, part=None)
         else:
-            hook_grammar(item, item["text"], cast, catalog)
+            hook_grammar(item, item["text"], cast, catalog, tradition)
             if (item["type"] == "character" and CURSE_WORDS.search(item["text"]) and not item["gesture"]
                     and not item["pose"]):
                 if item["partner"] and item["partner"][0] == "person":
@@ -633,10 +656,12 @@ def plan(scene, cast, catalog, previous=None):
             item["subject"] = item["partner"] = None
         if item["type"] == "place":
             item["subject"] = item["partner"] = None
+        if item["type"] == "symbol" and item["effect"] == shotkinds.STAIN:
+            item["subject"] = item["partner"] = None
         if (previous is not None and signature(item)[:2] == previous[:2]
                 and not (item["blend"] or CHANGE_WORDS.search(item["text"]))):  # a change in the same figure is the point
             avoid_repeat(item, previous, catalog, capable)
-            if item["type"] in ("place", "symbol"):
+            if item["type"] in ("place", "symbol", shotkinds.DIAGRAM):
                 item["subject"] = item["partner"] = None
         item["frame"] = item["frame"] or default_frame(item, previous)
         if previous is not None and signature(item) == previous:
@@ -670,7 +695,9 @@ def camera_for(item, on, frame_ids, length, capable, person, part=None, fill=Non
         return [push({"t": 0, "shot": "extreme-wide"}, capable)] if capable["push"] else [
             {"t": 0, "shot": "extreme-wide"}, {"t": round(length * 0.8, 2), "shot": "establishing"}]
     if kind == "symbol":
-        return [{"t": 0, "shot": "wide" if item["effect"] in BACKDROP_SYMBOLS else "establishing"}]
+        return [{"t": 0, "shot": "wide" if item["effect"] in BACKDROP_SYMBOLS or item["effect"] == shotkinds.STAIN else "establishing"}]
+    if kind == shotkinds.DIAGRAM or kind == shotkinds.INSET and not on:
+        return [{"t": 0, "shot": "wide"}]
     if kind == "detail":
         if capable["detail"]:
             return [push({"t": 0, "shot": "detail", "on": f"{on}.{part}" if part else on,
@@ -715,18 +742,20 @@ def build_scene(parent, item, index, count, length, cast, catalog, capable, can_
         scene["accent"] = parent["accent"]
     place = item.get("setting")
     if place and place in catalog["settings"] and (
-            place == "milk-ocean" or scene["setting"].get("id") in TEMPLE_SETTINGS):
+            place == "milk-ocean" or place in shotkinds.PLACES or scene["setting"].get("id") in TEMPLE_SETTINGS):
         scene["setting"] = {"id": place, "time": scene["setting"].get("time", "day"),
                             "weather": scene["setting"].get("weather", "calm")}
     kind, subject, partner = item["type"], item["subject"], item["partner"]
     on, person, part, fill = None, False, None, None
     frame_ids = []
-    if kind == "character":
+    if kind in ("character", shotkinds.INSET) and subject and subject[0] == "person":
         person = True
         figures = [subject[1]] + ([partner[1]] if partner and partner[0] == "person" else [])
         spots = [0.5] if len(figures) == 1 else [0.4, 0.6]
         for cid, x in zip(figures, spots):
             pose = item["pose"] if cid == figures[0] and item["pose"] else "stand"
+            if kind == shotkinds.INSET:
+                x = 0.3
             actor = {"id": cid, "at": {"x": x}, "pose": pose, "scale": (1.15 if len(figures) == 1 else 0.8) * (0.75 if cast.get(cid, {}).get("rig") == "large" else 1),
                      "facing": "right" if len(figures) == 1 or x < 0.5 else "left"}
             if len(figures) == 2:
@@ -788,10 +817,25 @@ def build_scene(parent, item, index, count, length, cast, catalog, capable, can_
         person = True
     elif kind == "symbol":
         effect = item["effect"]
-        if effect in BACKDROP_SYMBOLS and VOID in catalog["settings"]:
-            scene["setting"] = {"id": VOID}
-        scene["timeline"].append({"t": 0.1, "do": "effect", "kind": effect, "from": {"x": 0.5, "y": 0.6},
-                                  "amount": 40, "duration": round(length + 2, 2)})  # never fades inside the shot
+        if effect == shotkinds.STAIN:
+            scene["setting"] = {"id": item["place"] or "top-down-ground", "time": "day"}
+            scene["timeline"].append(shotkinds.stain_effect(length))
+        else:
+            if effect in BACKDROP_SYMBOLS and VOID in catalog["settings"]:
+                scene["setting"] = {"id": VOID}
+            scene["timeline"].append({"t": 0.1, "do": "effect", "kind": effect, "from": {"x": 0.5, "y": 0.6},
+                                      "amount": 40, "duration": round(length + 2, 2)})  # never fades inside the shot
+    elif kind == shotkinds.DIAGRAM:
+        scene["setting"] = {"id": item["place"], "time": "night"}
+        if subject and subject[0] == "person":
+            person = True
+            scene["actors"].append({"id": subject[1], "at": {"x": 0.5}, "pose": "stand", "facing": "right", "scale": 1.0})
+            scene["inset"] = shotkinds.inset_spec(None, subject[1])
+            on = subject[1]
+    if kind == shotkinds.INSET:
+        scene["inset"] = shotkinds.inset_spec(item["inset"], None)
+    if kind == "team" and item["team"]["kind"] in ("gather", "clash") and shotkinds.is_crowd(item["text"]):
+        scene["timeline"].append(shotkinds.crowd_effect(length))
     water = catalog["settings"].get(scene["setting"].get("id"), {}).get("water") and not scene["setting"].get("room")
     if water:  # people never stand on water: the shore line, as hold_establishing puts it
         for actor in scene["actors"]:
@@ -880,7 +924,7 @@ def expand_scene(scene, cast, catalog, previous, can_front, tradition=""):
     """The scene as its sentence shots, with the transition into each, and the last shot's signature. None leaves
     the scene as staged."""
     capable = capability(catalog)
-    shots = plan(scene, cast, catalog, previous)
+    shots = plan(scene, cast, catalog, previous, tradition)
     import patterns
     action = (scene.get("key") or {}).get("pattern") in patterns.ACTION
     if len(shots) == 1 and shots[0]["type"] == "character" and (action or not scene.get("shots")):

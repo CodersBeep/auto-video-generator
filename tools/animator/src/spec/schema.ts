@@ -57,7 +57,7 @@ export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "th
 export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
   "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave", "lightning-strike", "sun-disc", "motion-trail",
-  "light-cone", "radiant-burst", "dark-entity", "arch-inset"] as const;
+  "light-cone", "radiant-burst", "dark-entity", "arch-inset", "spreading-stain", "silhouette-crowd"] as const;
 export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
@@ -387,6 +387,19 @@ export const Scene = z.object({
     src: z.string().min(1).max(200),
     move: z.enum(["push-in", "pan-left", "pan-right", "still"]).default("push-in"),
     focus: z.object({x: z.number().min(0).max(1), y: z.number().min(0).max(1)}).default({x: 0.5, y: 0.45}),
+  }).optional(),
+  /**
+   * An inset layer over the picture: a circle or ornamental arch (a round window onto a treasury, a portrait
+   * medallion). The inside is a second set (`setting`) or one actor's head and shoulders (`actor`, drawn only there).
+   * `at` is the centre as fractions of the frame; `size` is the radius as a fraction of the frame height.
+   */
+  inset: z.object({
+    shape: z.enum(["circle", "arch"]).default("circle"),
+    at: z.object({x: z.number().min(0).max(1), y: z.number().min(0).max(1)}).default({x: 0.5, y: 0.5}),
+    size: z.number().min(0.08).max(0.7).default(0.3),
+    setting: z.object({id: z.string(), time: z.enum(["dawn", "day", "dusk", "night"]).optional(), room: z.string().optional()}).optional(),
+    actor: id.optional(),
+    ring: colour.optional(),
   }).optional(),
   /** Draws this infographic full-frame instead of the setting and cast. */
   graphic: Graphic.optional(),

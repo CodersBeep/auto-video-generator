@@ -904,6 +904,130 @@
         "Norse"
       ]
     },
+    "zodiac-diagram": {
+      "description": "Flat cosmic diagram, no figures: a golden sun at the centre of a zodiac ring with planets orbiting it on a deep indigo night; for the planets, the zodiac, astrology, time, the sun's path and any explanation of how the heavens turn",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Zodiac Diagram",
+      "tags": [
+        "diagram",
+        "zodiac",
+        "planets",
+        "orbit",
+        "sun",
+        "cosmos",
+        "astrology"
+      ]
+    },
+    "eclipse-diagram": {
+      "description": "Flat cosmic diagram, no figures: the sun, the moon sliding across it and the shadow cone on a deep indigo night, with a small eclipse mark; for eclipses, the sun and moon swallowed, day turning to dark",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Eclipse Diagram",
+      "tags": [
+        "diagram",
+        "eclipse",
+        "sun",
+        "moon",
+        "shadow",
+        "cosmos"
+      ]
+    },
+    "ocean-depths": {
+      "description": "Flat cross-section of the sea: the bright surface line, teal water going dark, fish and light shafts slanting down, a dark seabed; for diving, drowning, sea creatures, sunken realms and anything beneath the waves",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Underwater Cross-section",
+      "tags": [
+        "underwater",
+        "ocean",
+        "sea",
+        "fish",
+        "depths",
+        "water"
+      ]
+    },
+    "nebula": {
+      "description": "A purple and magenta cosmic nebula with slow dark swirls and stars; for creation, the birth of the universe, the first beginning, time before the world and the vastness of space",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Cosmic Nebula",
+      "tags": [
+        "nebula",
+        "cosmos",
+        "creation",
+        "void",
+        "universe",
+        "stars"
+      ]
+    },
+    "top-down-ocean": {
+      "description": "The ocean seen straight down from above: a pale surface with concentric circular ripples spreading out; for ripples, something dropping into water, a stain or poison spreading on the sea, an overhead view",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Ocean from Above",
+      "tags": [
+        "top-down",
+        "ocean",
+        "ripples",
+        "milk",
+        "water",
+        "stain"
+      ]
+    },
+    "top-down-ground": {
+      "description": "Bare ground or parchment seen from directly above with faint circles; for an overhead view, a blot or corruption spreading over land, a map-like cut-away",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Ground from Above",
+      "tags": [
+        "top-down",
+        "ground",
+        "earth",
+        "paper",
+        "stain"
+      ]
+    },
+    "ghat-festival": {
+      "description": "A river shore at pink-gold dusk: rows of dark silhouette pilgrims with flags and pointed tents behind, floating oil lamps on the water; for festivals, pilgrimages, the Kumbh, crowds gathering at a river and present-day customs",
+      "eras": [
+        "ancient",
+        "medieval"
+      ],
+      "water": false,
+      "name": "Festival Shore at Dusk",
+      "tags": [
+        "festival",
+        "crowd",
+        "ghat",
+        "river",
+        "lamps",
+        "pilgrims",
+        "kumbh",
+        "dusk"
+      ],
+      "traditions": [
+        "Indian"
+      ]
+    },
     "smoke-hole-lodge": {
       "description": "Wooden lodge interior in roof cutaway, with a central smoke hole at x=0.5 around y=0.25. Start a bird below it, then fly up through the centre.",
       "eras": [
@@ -4412,6 +4536,17 @@
       ],
       "floats": true
     },
+    "floating-lamps": {
+      "description": "a drift of small oil lamps in leaf boats, glowing on the water; for a river festival, an offering to the river, a funeral or farewell, Diwali on the Ganga",
+      "parts": [],
+      "height": 42,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "floats": false
+    },
     "icon": {
       "description": "an icon from the library, for any thing no prop covers (name it in icon)",
       "parts": [],
@@ -4961,7 +5096,9 @@
     "light-cone",
     "radiant-burst",
     "dark-entity",
-    "arch-inset"
+    "arch-inset",
+    "spreading-stain",
+    "silhouette-crowd"
   ],
   "paths": [
     "line",
