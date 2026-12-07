@@ -29,7 +29,7 @@ function markup(preset: string, actor: object = {}, extra: Record<string, unknow
 
 test("every deity preset resolves and may be drawn from the front", () => {
   const indian = Object.keys(PRESETS).filter(name => PRESETS[name].locked.tradition === "indian");
-  assert.deepEqual(indian.sort(), ["agni", "angad", "asura", "brahma", "deva", "dhanvantari", "durga", "ganesha", "hanuman",
+  assert.deepEqual(indian.sort(), ["agni", "angad", "asura", "brahma", "deva", "dhanvantari", "durga", "ganesha", "garuda", "hanuman",
     "hanuman-child", "indra", "jambavan", "kali", "kartikeya", "kesari", "lakshmi", "rama", "ravana", "sage", "shiva", "sita",
     "sugriva", "surya", "vanara", "varuna", "vayu", "vishnu", "vishnu-shesha", "yama"]);
   for (const name of indian) {

@@ -14,7 +14,8 @@ const giantWolf: PropShape = {
   description: "Fenrir-sized giant wolf with its head thrown back and jaws open to the sky, a broken chain at its neck (open jaw to close the mouth); for a world-eating wolf",
   parts: {jaw: {x: 268, y: -475}},
   Draw: ({p, t, open}) => {
-    const fur = mix("#17121f", p.stone, 0.16), dark = mix("#0a070f", p.deep, 0.3), light = mix(fur, "#ff8a4a", 0.32);
+    // A dark grey-blue coat with a pale cold rim light, the same wolf as the emblem: never the palette's earth tones.
+    const fur = "#3b4663", dark = "#1b2236", light = "#9db0d6";
     const gape = 0.55 + 0.45 * Math.max(open("jaw"), 0.4) + 0.05 * Math.sin(t * 3);
     const breath = Math.sin(t * 2.2) * 3;
     const leg = (x: number, front: boolean) => <g key={x}>
@@ -24,7 +25,7 @@ const giantWolf: PropShape = {
     </g>;
     return <g transform="scale(1.22)">
       <defs>
-        <radialGradient id="fenrir-aura"><stop offset="0" stopColor="#ff5a1e" stopOpacity="0.5" /><stop offset="0.6" stopColor="#8a1a1a" stopOpacity="0.22" /><stop offset="1" stopColor="#8a1a1a" stopOpacity="0" /></radialGradient>
+        <radialGradient id="fenrir-aura"><stop offset="0" stopColor="#7a90ff" stopOpacity="0.42" /><stop offset="0.6" stopColor="#3a2a6a" stopOpacity="0.2" /><stop offset="1" stopColor="#3a2a6a" stopOpacity="0" /></radialGradient>
         <radialGradient id="fenrir-eye"><stop offset="0" stopColor="#fffbe0" /><stop offset="0.35" stopColor="#ffc42a" /><stop offset="1" stopColor="#ff7a1a" stopOpacity="0" /></radialGradient>
       </defs>
       <ellipse cx={20} cy={-220} rx={420} ry={330} fill="url(#fenrir-aura)" />
@@ -33,21 +34,25 @@ const giantWolf: PropShape = {
       {/* Tail raised behind. */}
       <path d={`M-170 -190 C-250 -200 -270 -290 -230 ${-340 + breath}`} stroke={fur} strokeWidth={38} fill="none" strokeLinecap="round" />
       <path d={`M-170 -190 C-250 -200 -270 -290 -230 ${-340 + breath}`} stroke={light} strokeWidth={8} fill="none" opacity={0.5} strokeLinecap="round" />
-      <ellipse cx={-30} cy={-175 + breath} rx={200} ry={90} fill={fur} />
+      <ellipse cx={-30} cy={-175 + breath} rx={200} ry={92} fill={fur} stroke={dark} strokeWidth={4} />
+      <ellipse cx={20} cy={-190 + breath} rx={150} ry={48} fill={mix(fur, light, 0.22)} opacity={0.55} />
+      <path d={`M-210 -150 Q-30 -88 140 -150`} stroke={light} strokeWidth={5} fill="none" opacity={0.45} strokeLinecap="round" />
       {/* A ragged mane of fur spikes along the back and chest. */}
       {Array.from({length: 17}, (_, i) => <path key={`m${i}`} transform={`translate(${-200 + i * 24} ${-250 + Math.abs(i - 8) * 3 + breath * 0.5}) rotate(${-14 + i * 2})`}
         d={`M-12 12 L${-2 + (i % 3) * 3} ${-38 - (i % 2) * 14} L12 12Z`} fill={i % 2 ? dark : fur} stroke={dark} strokeWidth={1.5} />)}
       {Array.from({length: 7}, (_, i) => <path key={`c${i}`} d={`M${120 + i * 6} ${-190 + i * 14} l-32 ${6 + i} l30 14Z`} fill={dark} />)}
       <path d={`M-190 -240 L-170 -262 L-148 -246 L-116 -268 L-92 -252 L-60 -272 L-30 -256 L0 -274 L30 -258 L60 -270 L90 -254 L112 -262 L120 -240 Z`} fill={dark} />
       {/* Neck rising to the head. */}
-      <path d={`M80 -200 C130 -230 170 -290 205 -345 L260 -320 C225 -250 190 -190 150 -140 Z`} fill={fur} />
+      <path d={`M80 -200 C130 -230 170 -290 205 -345 L260 -320 C225 -250 190 -190 150 -140 Z`} fill={fur} stroke={dark} strokeWidth={4} />
+      {Array.from({length: 8}, (_, i) => <path key={`n${i}`} transform={`translate(${96 + i * 15} ${-196 - i * 17}) rotate(${-24})`}
+        d={`M-10 10 L${-14 - (i % 2) * 8} ${-26 - (i % 3) * 6} L8 8Z`} fill={i % 2 ? fur : dark} stroke={dark} strokeWidth={1.5} />)}
       {[120, 170].map(x => leg(x, true))}
       <path d="M140 -170 C170 -210 200 -260 232 -318" stroke={light} strokeWidth={10} fill="none" opacity={0.4} />
       {/* Head, tipped back: the upper jaw points to the sky, the lower jaw hangs open. */}
       <g transform={`translate(215 -350) rotate(${-38 - 6 * gape})`}>
         <path d="M-44 -26 L-26 -64 L-8 -30 Z" fill={dark} />
         <path d="M-12 -34 L8 -70 L20 -32 Z" fill={dark} />
-        <path d="M-52 -16 Q-30 -44 20 -36 Q96 -34 150 -12 L150 4 Q80 10 -30 14 Q-56 8 -52 -16 Z" fill={fur} />
+        <path d="M-52 -16 Q-30 -44 20 -36 Q96 -34 150 -12 L150 4 Q80 10 -30 14 Q-56 8 -52 -16 Z" fill={fur} stroke={dark} strokeWidth={4} />
         <path d="M20 -36 Q96 -34 150 -12 L146 -4 Q80 -22 20 -26 Z" fill={light} opacity={0.5} />
         <path d="M60 0 L150 4 L140 22 Q110 8 60 6 Z" fill="#c4262e" />
         {[72, 92, 112, 132].map(x => <path key={x} d={`M${x} 2 l7 30 l7 -30 Z`} fill={p.bone} />)}

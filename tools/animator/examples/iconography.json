@@ -78,6 +78,10 @@
   "s6": {
    "preset": "deva",
    "colour": "green"
+  },
+  "durga": {
+   "preset": "durga",
+   "name": "Durga"
   }
  },
  "scenes": [
@@ -482,7 +486,13 @@
      "view": "front",
      "pose": "sit",
      "on": "couch",
-     "scale": 1.0
+     "scale": 1.0,
+     "holding": "mace",
+     "extra_holding": [
+      "lotus",
+      "shankha",
+      "chakra"
+     ]
     }
    ],
    "props": [
@@ -490,6 +500,30 @@
      "id": "couch",
      "kind": "serpent-seat",
      "at": "center"
+    },
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    },
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "shankha",
+     "kind": "shankha",
+     "at": "center",
+     "scale": 0.45
+    },
+    {
+     "id": "chakra",
+     "kind": "chakra",
+     "at": "center",
+     "scale": 0.55
     }
    ],
    "camera": [
@@ -606,10 +640,41 @@
      "id": "vishnu",
      "at": "center",
      "view": "front",
-     "scale": 1.0
+     "scale": 1.0,
+     "holding": "mace",
+     "extra_holding": [
+      "lotus",
+      "shankha",
+      "chakra"
+     ]
     }
    ],
-   "props": [],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    },
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "shankha",
+     "kind": "shankha",
+     "at": "center",
+     "scale": 0.45
+    },
+    {
+     "id": "chakra",
+     "kind": "chakra",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
    "camera": [
     {
      "t": 0,
@@ -656,10 +721,27 @@
      "id": "ganesha",
      "at": "center",
      "view": "front",
-     "scale": 1.0
+     "scale": 1.0,
+     "holding": "modak",
+     "extra_holding": [
+      "axe"
+     ]
     }
    ],
-   "props": [],
+   "props": [
+    {
+     "id": "modak",
+     "kind": "modak",
+     "at": "center",
+     "scale": 0.4
+    },
+    {
+     "id": "axe",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
    "camera": [
     {
      "t": 0,
@@ -690,6 +772,83 @@
      "t": 0,
      "shot": "medium",
      "on": "agni"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "p-durga",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "durga",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "trident",
+     "extra_holding": [
+      "sword",
+      "bow",
+      "mace",
+      "chakra",
+      "shankha",
+      "lotus"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "trident",
+     "kind": "trident",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "sword",
+     "kind": "sword",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "bow",
+     "kind": "bow",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "chakra",
+     "kind": "chakra",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "shankha",
+     "kind": "shankha",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.5
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "durga"
     }
    ],
    "timeline": []

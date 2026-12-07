@@ -2,7 +2,6 @@ import React from "react";
 import {cloth, mix, type Palette} from "../world/palette";
 import {light, outline, shade} from "./finish";
 import type {Point} from "./body";
-import {SheshaHood} from "./FrontDeity";
 
 /**
  * Halos and canopies that stand behind a front-facing god, in the cut-out style of the reference video: the petal
@@ -104,9 +103,36 @@ export function Umbrella({head, p, scale = 1}: {head: Point; p: Palette; scale?:
   </g>;
 }
 
-/** A serpent hood of any number of heads (three, five, seven) rising behind a head: Vishnu on Shesha, a naga king. */
+/**
+ * A fan of distinct cobra heads (three, five or seven) arching up behind a head: Vishnu on Shesha, a naga king.
+ * Each head has a curved neck, a spread hood with the spectacle mark, a small head with two eyes and a tongue.
+ */
 export function SerpentHood({head, count, p}: {head: Point; count: number; p: Palette}) {
-  return <SheshaHood head={head} count={count} p={p} />;
+  const snake = mix(cloth(p, "green"), "#2f9a62", 0.4), dark = mix(snake, p.shadow, 0.45), lit = mix(snake, "#c9f5d4", 0.35);
+  const gold = cloth(p, "gold"), eye = cloth(p, "yellow");
+  const cobra = (f: number, key: number) => {
+    const a = f * 150, reach = 92 - Math.abs(f) * 26, hood = 25 - Math.abs(f) * 5;
+    const tip = {x: Math.sin(a * Math.PI / 180) * (reach + 30), y: -Math.cos(a * Math.PI / 180) * reach + 34};
+    return <g key={key} data-hood-head={key} transform={`translate(${tip.x} ${tip.y}) rotate(${a * 0.35})`}>
+      <path d={`M${-tip.x * 0.3} ${-tip.y * 0.3 + 24} Q${-tip.x * 0.1} ${hood * 1.2} 0 ${hood * 0.7}`} stroke={dark} strokeWidth={hood * 0.5 + 3} fill="none" strokeLinecap="round" />
+      <path d={`M0 ${hood * 1.3} C${-hood * 1.2} ${hood * 0.5} ${-hood * 1.1} ${-hood * 0.9} 0 ${-hood * 0.95}
+        C${hood * 1.1} ${-hood * 0.9} ${hood * 1.2} ${hood * 0.5} 0 ${hood * 1.3}Z`} fill={snake} {...outline(snake, 2)} />
+      <path d={`M${-hood * 0.55} ${-hood * 0.3} Q${-hood * 0.1} ${hood * 0.9} ${hood * 0.55} ${-hood * 0.3}`} fill="none" stroke={lit} strokeWidth={2.2} strokeLinecap="round" />
+      <path d={`M${-hood * 0.7} ${hood * 0.05} Q${-hood * 0.95} ${hood * 0.45} ${-hood * 0.5} ${hood * 0.7}M${hood * 0.7} ${hood * 0.05} Q${hood * 0.95} ${hood * 0.45} ${hood * 0.5} ${hood * 0.7}`}
+        fill="none" stroke={dark} strokeWidth={1.4} opacity={0.7} />
+      <ellipse cy={-hood * 1.0} rx={hood * 0.5} ry={hood * 0.4} fill={snake} {...outline(snake, 1.6)} />
+      {[-1, 1].map(s => <g key={s}><ellipse cx={s * hood * 0.2} cy={-hood * 1.08} rx={hood * 0.1} ry={hood * 0.13} fill={eye} stroke={p.ink} strokeWidth={0.7} />
+        <circle cx={s * hood * 0.2} cy={-hood * 1.08} r={hood * 0.04} fill={p.ink} /></g>)}
+      <path d={`M0 ${-hood * 1.38} v${-hood * 0.28} l${-hood * 0.1} ${-hood * 0.14} M0 ${-hood * 1.66} l${hood * 0.1} ${-hood * 0.14}`} stroke="#d8353a" strokeWidth={1.2} fill="none" />
+    </g>;
+  };
+  const fs = Array.from({length: count}, (_, i) => (count === 1 ? 0 : i / (count - 1) - 0.5));
+  const order = [...fs].sort((x, y) => Math.abs(y) - Math.abs(x));
+  return <g data-detail={count >= 7 ? "shesha" : "serpent-hood"}transform={`translate(${head.x} ${head.y})`}>
+    <path d="M-60 60 C-90 -20 -40 -50 0 -50 C40 -50 90 -20 60 60Z" fill={dark} />
+    {order.map((f, i) => cobra(f, i))}
+    <circle cx={0} cy={-58} r={4} fill={gold} stroke={shade(gold)} strokeWidth={1} />
+  </g>;
 }
 
 /**

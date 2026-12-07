@@ -18,7 +18,7 @@ import {BrimHat, FalconCloak, FeatherCollar, FrostMantle, FrostMarks, Gauntlet, 
   NorseBeard, NorseHelm, Raven, SmithApron, SplitBody, SplitFace} from "./FrontNorse";
 import {FrontAnimalHead, FrontHeadFan, FrontTail, WindSash, frontFurOf, isFrontAnimal} from "./FrontAnimal";
 import {FeatherFan, FoldedLap, FlameHalo, PetalHalo, SerpentHood, SunDiscHalo, Umbrella} from "./Iconography";
-import {AshLines, Fangs, FrontJata, FrontKirita, FrontSerpent, Prabha, SheshaCoils, SheshaHood} from "./FrontDeity";
+import {AshLines, Fangs, FrontJata, FrontKirita, FrontSerpent, Prabha, SheshaCoils} from "./FrontDeity";
 
 const sides = [-1, 1] as const;
 
@@ -258,7 +258,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
     const h = raised?.hand ?? (near ? j.handF : j.handB);
     const bare = near ? skin : mix(skin, skinShadow, 0.4);
     const sleeve = near ? base : mix(base, clothShadow, 0.35);
-    const width = b.arm * (raised ? 0.9 : 1.03);
+    const width = b.arm * 1.03; // extra arms are as thick as the main ones
     const bend = `M${s.x} ${s.y} L${e.x} ${e.y} L${h.x} ${h.y}`;
     const shortHem = lerpPoint(s, e, 0.57);
     const wrist = lerpPoint(e, h, 0.86);
@@ -267,7 +267,8 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
     const angle = Math.atan2(cuff.y - cuffAxis.y, cuff.x - cuffAxis.x) * 180 / Math.PI;
     const opening = state.gesture?.arm === (near ? "armF" : "armB") ? state.gesture.amount : 0;
     const handAngle = Math.atan2(h.y - e.y, h.x - e.x) * 180 / Math.PI - 90;
-    const armColour = garment.sleeve === "long" ? sleeve : bare;
+    // Extra arms are always bare skin, the same as the body's, whatever the sleeves of the main pair.
+    const armColour = garment.sleeve === "long" && !raised ? sleeve : bare;
     if (!raised && !near && look.insignia.includes("one-hand")) {
       const stump = lerpPoint(e, h, 0.58);
       return <path d={`M${s.x} ${s.y} L${e.x} ${e.y} L${stump.x} ${stump.y}`} data-detail="missing-hand"
@@ -275,7 +276,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
     }
     return <g data-arm={near ? "near" : "far"} data-extra-arm={extra} fill="none" strokeLinecap="round" strokeLinejoin="round">
       <path d={bend} stroke={shade(armColour)} strokeWidth={width + 2.4} />
-      <path d={bend} stroke={garment.sleeve === "long" ? paint("body", sleeve) : bare} strokeWidth={width} />
+      <path d={bend} stroke={garment.sleeve === "long" && !raised ? paint("body", sleeve) : bare} strokeWidth={width} />
       {garment.sleeve === "short" && <path d={segment(s, shortHem)} stroke={paint("body", sleeve)} strokeWidth={width + 3} />}
       {garment.sleeve !== "none" && <path d={`M-1 ${-width / 2} Q2 0 -1 ${width / 2}`}
         transform={`translate(${cuff.x} ${cuff.y}) rotate(${angle})`} stroke={trim} strokeWidth={2.1} />}
@@ -347,7 +348,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
   const ring = {x: 0, y: (head.y + hip.y) / 2 - 6};
   return <g data-view="front">
     {look.attachments.includes("shesha") && <SheshaCoils p={p} />}
-    {look.attachments.includes("shesha") && <SheshaHood head={hoodAt} p={p} />}
+    {look.attachments.includes("shesha") && <SerpentHood head={hoodAt} count={7} p={p} />}
     {look.attachments.includes("prabha") && <Prabha centre={ring} radius={Math.max(76, (hip.y - head.y) * 0.62)} gold={gold} p={p} />}
     {look.attachments.includes("serpent-hood") && <SerpentHood head={hoodAt} count={5} p={p} />}
     {look.attachments.includes("umbrella") && <Umbrella head={hoodAt} p={p} />}

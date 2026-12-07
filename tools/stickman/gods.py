@@ -251,7 +251,7 @@ DEITY_PRESETS = {"vishnu": "vishnu", "shiva": "shiva", "indra": "indra", "lakshm
                  "hanuman": "hanuman", "rama": "rama", "sita": "sita", "ravana": "ravana", "brahma": "brahma",
                  "agni": "agni", "surya": "surya", "yama": "yama", "ganesha": "ganesha",
                  # Many-armed goddesses with their own halo (animator rigs/presets.ts, rigs/Iconography.tsx).
-                 "durga": "durga", "kali": "kali"}
+                 "durga": "durga", "kali": "kali", "garuda": "garuda"}
 # Presets that draw an animal head: the cast entry takes that head so the director knows the figure can face front.
 PRESET_HEADS = {"hanuman": "monkey", "hanuman-child": "monkey", "vanara": "monkey", "kesari": "monkey",
                 "sugriva": "monkey", "angad": "monkey", "jambavan": "bear", "ganesha": "elephant"}

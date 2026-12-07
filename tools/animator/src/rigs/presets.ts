@@ -23,7 +23,7 @@ const INDIAN_PRESETS: Record<string, Preset> = {
       stature: 1.2,
       rig: "man", tradition: "indian", skin: "deep-blue", outfit: "robe", colour: "yellow", accent: "gold",
       headwear: "kirita", hair: "short", hair_colour: "night", beard: false, extra_arms: 2, aura: true,
-      insignia: earrings, attachments: ["bare-chest", "petal-halo"],
+      insignia: earrings, attachments: ["bare-chest", "petal-halo", "serpent-hood"],
     },
   },
   "vishnu-shesha": {
@@ -184,6 +184,15 @@ const INDIAN_PRESETS: Record<string, Preset> = {
       rig: "woman", tradition: "indian", skin: "blue-black", outfit: "robe", colour: "night", accent: "red",
       headwear: "crown", hair: "long", hair_colour: "night", beard: false, extra_arms: 2, aura: true,
       insignia: ["skull-garland", "earrings"], attachments: ["bare-chest", "fangs", "third-eye", "flame-halo"],
+    },
+  },
+  garuda: {
+    description: "Garuda, the eagle king, in his human form: golden-orange skin, a gold kirita, red and gold armour, a huge fan of red and gold feathers behind his shoulders (his bird head is shown by the emblem close-up)",
+    locked: {
+      stature: 1.2,
+      rig: "man", tradition: "indian", skin: "tan", outfit: "armour", colour: "red", accent: "gold",
+      headwear: "kirita", hair: "short", hair_colour: "#b4541c", beard: false, extra_arms: 0, aura: true,
+      insignia: earrings, attachments: ["wings", "feather-fan"],
     },
   },
   kartikeya: {
