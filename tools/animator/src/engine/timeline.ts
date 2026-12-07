@@ -522,7 +522,9 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     if (before && before.seat === actor.seat && !props.get(spec.holding ?? "")?.spec.scripted) continue;
     if (spec.facing === "left") actor.facing = -1;
     else if (spec.facing === "right") actor.facing = 1;
-    else actor.facing = point(spec.facing).x < actor.x ? -1 : 1;
+    else if (props.has(spec.facing.split(".")[0]) || actors.some(other => other.id === spec.facing.split(".")[0])) {
+      actor.facing = point(spec.facing).x < actor.x ? -1 : 1;
+    } // facing someone who is not in the scene keeps the default; check() reports it for the planner to fix
   }
 
   const parts = new Map<string, number>();

@@ -72,6 +72,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   const problems: string[] = [];
   if (!PALETTES[episode.palette]) problems.push(`palette ${episode.palette} does not exist`);
   let contexts: ShotContext[] | undefined;
+  let shotsFailed = false;
   let elapsed = 0;
   let lastInsert = -Infinity;
   const hook = episode.scenes.find(scene => !scene.card && !scene.graphic && !scene.replay);
@@ -155,6 +156,12 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
         }
       }
     }
+    for (const actor of scene.actors) {
+      const name = typeof actor.facing === "string" ? actor.facing.split(".")[0] : "";
+      if (name && name !== "left" && name !== "right" && !kinds.has(name) && !scene.actors.some(other => other.id === name)) {
+        problems.push(`${where}: ${actor.id} faces ${name}, who is not in this scene; face left or right, or add ${name}`);
+      }
+    }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : "", "target" in a ? a.target : "",
       "from" in a ? a.from : "", "to" in a ? a.to : ""]);
     for (const ref of [...refs, ...scene.camera.flatMap((c) => [c.on ?? "", c.over ?? "", ...(c.frame ?? [])])]) {
@@ -167,13 +174,21 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     }
     if (problems.length === existing && !scene.graphic && place && scene.camera.some(key => key.frame?.length)) {
       try {
-        if (scene.sequence || scene.transition_in === "continue") {
-          contexts ??= episodeShots(episode, item => item.setting.room || item.setting.recipe ? 620
-            : SETTINGS[item.setting.id]?.ground ?? 620);
+        if (!shotsFailed && (scene.sequence || scene.transition_in === "continue")) {
+          try {
+            contexts ??= episodeShots(episode, item => item.setting.room || item.setting.recipe ? 620
+              : SETTINGS[item.setting.id]?.ground ?? 620);
+          } catch (error) {
+            // Planning the shared camera failed somewhere in the episode: say so once, not against every scene.
+            shotsFailed = true;
+            problems.push(`episode: could not plan the camera (${error instanceof Error ? error.message : String(error)})`);
+          }
         }
-        const issue = framingIssue(scene, scene.setting.room || scene.setting.recipe ? 620 : place.ground, episode,
-          contexts?.[index]);
-        if (issue) problems.push(`${where}: ${issue}`);
+        if (!shotsFailed) {
+          const issue = framingIssue(scene, scene.setting.room || scene.setting.recipe ? 620 : place.ground, episode,
+            contexts?.[index]);
+          if (issue) problems.push(`${where}: ${issue}`);
+        }
       } catch (error) {
         problems.push(`${where}: could not check action framing (${error instanceof Error ? error.message : String(error)})`);
       }

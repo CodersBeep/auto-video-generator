@@ -364,3 +364,15 @@ test("a departure follows the boy within a held sequence", () => {
     assert.equal(clipsFrame(scene, state, ["nachiketa"], time, context), false);
   }
 });
+
+test("an actor facing someone who is not in the scene is one clear problem, and framing is still checked elsewhere", () => {
+  const cast = {odin: {rig: "elder"}, mimir: {rig: "elder"}};
+  const scene = (id: string, facing: string, continued = false) => ({id, duration: 2, setting,
+    ...(continued ? {transition_in: "continue"} : {}), sequence: {id: "seq", purpose: "talk", cast: ["odin"]},
+    actors: [{id: "odin", at: "left", facing}], camera: [{t: 0, shot: "wide", frame: ["odin"]}]});
+  const {problems} = check({cast, scenes: [scene("s1", "right"), scene("s2", "mimir", true), scene("s3", "right", true)]});
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /^scene s2: odin faces mimir, who is not in this scene/);
+  assert.doesNotMatch(problems.join(), /could not check action framing/);
+  assert.doesNotThrow(() => evaluate(Scene.parse(scene("s2", "mimir")), GROUND, 1));
+});

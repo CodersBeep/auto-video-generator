@@ -103,6 +103,51 @@ class ImproveTests(unittest.TestCase):
             self.assertEqual((episode, []), vision.improve(episode, restage=lambda problems: None))
 
 
+class RejectedSceneTests(unittest.TestCase):
+    def test_scenes_the_animator_rejects_are_left_out_so_the_rest_are_still_reviewed(self):
+        def scene(sid, **extra):
+            return {"id": sid, "narration": "Words.", "duration": 4, "setting": {"id": "plain"},
+                    "actors": [{"id": "ann", "at": "center"}], "props": [], "timeline": [], "camera": [], **extra}
+
+        episode = {"fps": 24, "cast": {"ann": {"rig": "woman"}},
+                   "scenes": [scene("s1"), scene("s2", facing="x"), scene("s3")]}
+        calls = []
+
+        def animator(command, source, frames, *names, capture):
+            calls.append((json.loads(Path(source).read_text())["scenes"][1]["timeline"], names))
+            frames.mkdir(exist_ok=True)
+            if len(calls) == 1:
+                report = {"problems": ["scene s2: could not check action framing (ann is not in scene s2)"]}
+                return SimpleNamespace(returncode=1, stderr=json.dumps(report))
+            return SimpleNamespace(returncode=0, stderr="")
+
+        def convert(args, check):
+            Path(args[-1]).write_bytes(b"x")
+
+        episode["scenes"][1]["timeline"] = [{"t": 1, "do": "emote", "who": "ann", "emotion": "happy"}]
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(vision.remotion_render, "prepare", return_value=[]), \
+                unittest.mock.patch.object(vision.remotion_render, "animator", side_effect=animator), \
+                unittest.mock.patch.object(vision.subprocess, "run", side_effect=convert):
+            shots = vision.stills(episode, Path(folder) / "round-0")
+        self.assertEqual(2, len(calls))
+        self.assertEqual({"s1", "s3"}, set(shots))
+        self.assertTrue(all(not name.startswith("s2@") for name in calls[1][1]))
+        self.assertEqual([], calls[1][0], "the rejected scene was simplified before the second attempt")
+        self.assertEqual(1, len(episode["scenes"][1]["timeline"]), "the caller's episode is left alone")
+
+    def test_a_whole_episode_problem_still_skips_the_check(self):
+        report = json.dumps({"problems": ["palette x does not exist"]})
+        episode = {"fps": 24, "cast": {}, "scenes": [
+            {"id": "s1", "narration": "W", "duration": 4, "actors": [{"id": "a"}], "props": [], "timeline": []}]}
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(vision.remotion_render, "prepare", return_value=[]), \
+                unittest.mock.patch.object(vision.remotion_render, "animator",
+                                           return_value=SimpleNamespace(returncode=1, stderr=report)) as animator:
+            self.assertEqual({}, vision.stills(episode, Path(folder) / "round-0"))
+        self.assertEqual(1, animator.call_count)
+
+
 if __name__ == "__main__":
     unittest.main()
 
