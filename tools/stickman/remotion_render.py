@@ -535,6 +535,12 @@ def render_episode(source, work, output, args):
     from explainers import refit
 
     refit(episode["scenes"])
+    from director import manifest
+    from editing import transitions
+
+    chosen = transitions(episode, manifest().get("transitions"))  # dissolves, double exposures, slides, cuts between places
+    if chosen:
+        print("Transitions: " + ", ".join(f"{count} {kind}" for kind, count in sorted(chosen.items())), flush=True)
     chaptered = any(scene.get("card", {}).get("chapter") for scene in episode["scenes"])
     recover = chaptered or getattr(args, "minutes", None) is not None
 

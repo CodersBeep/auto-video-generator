@@ -11,9 +11,13 @@ function rgb(hex: string): [number, number, number] {
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 }
 
+/** Skin tones that only Norse figures use. Icons must not snap to them: adding them to the palette once turned every pale-blue icon (the jar) frost-blue. */
+const FIGURE_ONLY_SKINS = new Set(["frost", "ash"]);
+
 function swatches(p: Palette): string[] {
+  const skins = Object.entries(p.skin).filter(([name]) => !FIGURE_ONLY_SKINS.has(name)).map(([, hex]) => hex);
   return [...new Set([p.night, p.deep, p.jade, p.mist, p.honey, p.bone, p.clay, p.stone, p.shadow,
-    ...Object.values(p.cloth), ...Object.values(p.skin)])];
+    ...Object.values(p.cloth), ...skins])];
 }
 
 const cache = new Map<string, string>();

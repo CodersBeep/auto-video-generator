@@ -58,7 +58,7 @@ export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as cons
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
   "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave", "lightning-strike", "sun-disc", "motion-trail",
   "light-cone", "radiant-burst", "dark-entity", "arch-inset", "spreading-stain", "silhouette-crowd"] as const;
-export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe"] as const;
+export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe", "slide"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
 /** An actor or prop id, optionally with a part: "jar" or "jar.lid". */

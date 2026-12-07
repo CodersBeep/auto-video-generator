@@ -3753,6 +3753,8 @@ def shot_pass(episode):
         made = {line: ids for line, ids in made.items() if line not in broken}
     for scene in episode["scenes"]:
         scene.pop("shots", None)
+    for sid, name in shotlist.unnamed_objects(episode):
+        quality.warn(f"Shot {sid} shows {name}, which its line and the line before never name")
     return made
 
 

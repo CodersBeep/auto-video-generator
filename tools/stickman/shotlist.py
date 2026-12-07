@@ -57,10 +57,10 @@ PROP_WORDS = {"pot": "amrita-pot", "moon": "moon", "garland": "garland", "garlan
               "discus": "chakra", "necklace": "necklace", "mountain": "mountain", "cauldron": "cauldron",
               "crown": "crown", "gem": "gem", "jewel": "gem", "tree": "tree", "elephant": "airavata", "flowers": "garland", "flower": "garland",
               "horse": "white-horse", "trident": "trident", "bow": "bow", "sword": "sword", "mace": "mace",
-              "snake": "snake", "serpent": "snake", "rope": "snake", "chest": "chest", "lamp": "lamp",
+              "snake": "snake", "serpent": "snake", "rope": "hemp-rope", "noose": "hemp-rope", "chest": "chest", "lamp": "lamp",
               "flame": "sacred-flame", "coins": "coins", "scroll": "scroll", "book": "book", "key": "key"}
 ICON_WORDS = {"cow": "cow", "bees": "bee", "bee": "bee",
-              "sun": "sun", "star": "star", "ocean": "wave",
+              "sun": "sun", "star": "star",
               "powder": "red-circle", "sindoor": "red-circle", "vermilion": "red-circle", "kumkum": "red-circle"}
 SYMBOL_WORDS = [
     ("dark-entity", re.compile(r"\b(?:poison\w*|halahala|venom\w*|darkness|dread|plague|doom)\b", re.I)),
@@ -225,8 +225,14 @@ def split_line(text):
 
 def thing_end(text):
     """Where the first thing a text names as an object (a prop or icon word) ends, or None."""
-    ends = [m.end() for table in (PROP_WORDS, ICON_WORDS) for word in table if (m := re.search(rf"\b{word}\b", text, re.I))]
+    ends = [m.end() for table in (PROP_WORDS, ICON_WORDS) for word in table if (m := first_thing(word, text))]
     return min(ends) if ends else None
+
+
+def first_thing(word, text):
+    """The first match of a prop word in the text where it names a thing (not "saw" the verb, "his chest" the body)."""
+    import patterns
+    return next((m for m in re.finditer(rf"\b{word}\b", text or "", re.I) if patterns.word_is_thing(word, text, m.start())), None)
 
 
 LIST_DETERMINER = re.compile(r"^(?:a|an|the|some|one|his|her|their|its|two|three)\s", re.I)
@@ -294,8 +300,16 @@ def capability(catalog):
 
 ALIASES = {"pot": "amrita-pot", "amrita": "amrita-pot", "kumbha": "amrita-pot", "horse": "white-horse",
            "elephant": "airavata", "moon": "moon"}
-PERSON_PARTS = {"face": "face", "head": "face", "throat": "throat", "neck": "throat", "hand": "hand", "hands": "hand",
-                "feet": "feet", "foot": "feet"}
+PERSON_PARTS = {"face": "face", "head": "face", "eyes": "eyes", "eye": "eyes", "throat": "throat", "neck": "throat",
+                "hand": "hand", "hands": "hand", "fingers": "hand", "fist": "hand", "palm": "hand", "palms": "hand",
+                "feet": "feet", "foot": "feet", "chest": "chest"}
+# The body part a sentence is about, by its words (the first one named): "opened his eyes" is the eyes, not the face.
+PART_WORDS = re.compile(r"\b(?:(?P<eyes>eyes?|gaze)|(?P<hand>hands?|fingers?|fists?|palms?)|(?P<feet>feet|foot|toes?)|"
+                        r"(?P<throat>throat|neck)|(?P<face>face|head|lips?|mouth|cheeks?))\b", re.I)
+# A shot of a thing needs the thing named: in the line itself or the line before it (hero rule from the Hanuman review).
+TIME_WORDS = re.compile(r"\b(?:(?:years?|days?|months?|seasons?|ages?|centuries|decades|moons?|winters?|summers?|"
+                        r"generations?)\s+(?:passed|went by|rolled by|flew by|later|slipped by)|time passed|"
+                        r"(?:many|long|countless)\s+(?:years|seasons|ages|days)|(?:years|days|ages) (?:and|then) later)\b", re.I)
 PUSH_BY = 0.06
 
 
@@ -327,7 +341,17 @@ def mentioned_at(piece, cast):
         at = verbs._named(piece, cid)
         if at >= 0:
             best[cid] = at
+    import casting
+    best = casting.resolve_mentions(piece, cast, best)  # "the child" is the story's child, not a bystander
+    best = {cid: at for cid, at in best.items() if not (
+        casting.crowd_member(cid, cast.get(cid, {})) and not casting.CROWD.search(piece) and not casting.named_in(piece, cid))}
     return sorted(best, key=best.get)
+
+
+def part_of(piece):
+    """The body part a sentence is about ("eyes", "hand", "feet", "throat", "face"), or None."""
+    m = PART_WORDS.search(piece or "")
+    return PERSON_PARTS.get(m.lastgroup if m.lastgroup != "face" else "face", "face") if m else None
 
 
 def object_at(piece):
@@ -335,18 +359,23 @@ def object_at(piece):
     found = []
     for table, kind in ((PROP_WORDS, "prop"), (ICON_WORDS, "icon")):
         for word, name in table.items():
-            if m := re.search(rf"\b{word}\b", piece, re.I):
+            if m := first_thing(word, piece):
                 found.append((m.start(), kind, name))
     return min(found) if found else None
 
 
-def derive(piece, cast, scene_ids):
-    """The fallback plan for a piece the model left out: what the sentence is about, by its words."""
+def derive(piece, cast, scene_ids, referent=None):
+    """The fallback plan for a piece the model left out: what the sentence is about, by its words. `referent` is who
+    "his hands" means when the sentence names no one: the person of the shot before."""
     people = mentioned_at(piece, cast)
     thing = object_at(piece)
     first_person = next((verbs_at(piece, cid) for cid in people[:1]), 10 ** 6)
-    if DETAIL_WORDS.search(piece) and people and not thing:
-        return {"type": "detail", "subject": people[-1] if len(people) > 1 else people[0]}
+    part = part_of(piece)
+    if part and DETAIL_WORDS.search(piece) and not thing and (people or referent or scene_ids):
+        who = (people[-1] if len(people) > 1 else people[0]) if people else (referent or scene_ids[0])
+        return {"type": "detail", "subject": who, "part": part}
+    if TIME_WORDS.search(piece) and not people and not thing:
+        return {"type": "place"}  # time passing has no object: the held place, establishing
     for effect, pattern in SYMBOL_WORDS:
         at = pattern.search(piece)
         if at and thing and piece[at.end():thing[0]].strip() == "":
@@ -372,14 +401,44 @@ def verbs_at(piece, cid):
 FOOT_WORDS = re.compile(r"\b(?:trampl\w+|stamp\w*|stomp\w*|crush\w*|feet|foot|stepped|steps? on)\b", re.I)
 
 
-def resolve(item, piece, cast, catalog, scene_ids, context=""):
-    """A complete, drawable shot plan for one piece: type, subject entities, frame. Never raises."""
+def kind_words(name):
+    """The words a line may use for a prop or icon: its own name and parts, and the words the tables map to it."""
+    words = {name, *name.split("-")}
+    for table in (PROP_WORDS, ICON_WORDS, ALIASES, CUSTOM_OBJECTS):
+        words |= {w for w, kind in table.items() if kind == name}
+    return {w for w in words if len(w) > 2}
+
+
+def names_thing(name, *texts):
+    """True when one of the texts names the thing (a prop or icon kind) in the sense of a thing."""
+    import patterns
+    for text in texts:
+        for word in kind_words(name):
+            if any(patterns.word_is_thing(word, text, m.start())
+                   for m in re.finditer(rf"\b{re.escape(word)}(?:s|es)?\b", text or "", re.I)):
+                return True
+    return False
+
+
+def resolve(item, piece, cast, catalog, scene_ids, context="", before="", referent=None, _checked=False):
+    """A complete, drawable shot plan for one piece: type, subject entities, frame. Never raises. A shot of a thing
+    shows only what its line, or the line before it, names; otherwise the shot is re-derived from the line's words."""
     item = dict(item or {})
     if item.get("type") not in TYPES:
-        item = {**derive(piece, cast, scene_ids), **{k: v for k, v in item.items() if k != "type"}}
+        item = {**derive(piece, cast, scene_ids, referent), **{k: v for k, v in item.items() if k != "type"}}
     kind = item["type"]
     subject = entity(item.get("subject"), cast, catalog) or (
         entity(item.get("icon"), cast, catalog) if item.get("icon") else None)
+    if (not _checked and kind in ("object", "detail") and subject and subject[0] in ("prop", "icon")
+            and (item.get("subject") or "").split(".")[0] not in cast
+            and not names_thing(subject[1], piece, context, before)
+            and not names_thing((item.get("subject") or item.get("icon") or "").split(".")[0], piece, context, before)):
+        fallback = derive(piece, cast, scene_ids, referent)
+        if fallback.get("type") in ("object", "detail") and fallback.get("subject") not in cast and not names_thing(
+                (entity(fallback.get("subject"), cast, catalog) or ("", ""))[1], piece, context, before):
+            fallback = {"type": "place"}
+        keep = {k: v for k, v in item.items() if k in ("frame", "pose", "gesture", "blend")}
+        return resolve({**keep, **fallback}, piece, cast, catalog, scene_ids, context, before, referent, True)
     partner = entity(item.get("with"), cast, catalog)
     if kind == "character":
         if subject is None or subject[0] != "person":
@@ -398,7 +457,9 @@ def resolve(item, piece, cast, catalog, scene_ids, context=""):
             subject = ("person", people[0])
         if subject is None:
             kind = "place"
-    part = (item.get("subject") or "").partition(".")[2] or None
+    part = (item.get("subject") or "").partition(".")[2] or (item.get("part") if kind == "detail" else None) or None
+    if kind == "detail" and subject and subject[0] == "person" and not part:
+        part = part_of(piece)  # "opened his eyes", "looked at his hands": that part of the person
     if subject and subject[0] == "prop":
         if subject[1] == "flower" and "garland" in catalog["props"] and re.search(r"\bgarlands?\b", context, re.I):
             subject = ("prop", "garland")  # the flowers of a garland line are the garland
@@ -613,9 +674,39 @@ def default_frame(plan, previous):
     return options[0] if previous is None or previous[0] != plan["type"] else options[1]
 
 
+# The gesture a verb carries, so no figure stands in a line-up doing nothing: (words, gesture, needs a partner).
+GESTURE_VERBS = (
+    (re.compile(r"\b(?:curs\w+|condemn\w*|point\w*|accus\w*|command\w*|order\w*|demand\w*|warn\w*|banish\w*)\b", re.I), "point-at", True),
+    (re.compile(r"\b(?:gives?|gave|giving|offer\w*|presents?|presented|grants?|granted|bestow\w*|hands?\s+(?:over|him|her|them)|"
+                r"holding|holds?|held|carr(?:y|ies|ied)|brings?|brought|showed|shows?)\b", re.I), "hold-up", False),
+    (re.compile(r"\b(?:pray\w*|worship\w*|chant\w*|meditat\w*|bless\w*|vow\w*|plead\w*|beg\w*)\b", re.I), "pray", False),
+    (re.compile(r"\b(?:bow\w*|kneel\w*|salut\w*|greet\w*|honou?r\w*|thank\w*)\b", re.I), "bow", False),
+    (re.compile(r"\b(?:afraid|fear\w*|frighten\w*|terrif\w+|cower\w*|trembl\w+|shrank|shrink\w*|flinch\w*|recoil\w*|"
+                r"stagger\w*|gasp\w*)\b", re.I), "recoil", False),
+    (re.compile(r"\b(?:cheer\w*|celebrat\w+|rejoic\w+|triumph\w*|laugh\w*|danc\w+|joy\w*|victor\w+)\b", re.I), "celebrate", False),
+    (re.compile(r"\b(?:puzzl\w+|wonder\w*|think\w*|thought|ponder\w*|remember\w*|remembered|recall\w*|forgot|forgotten|"
+                r"confus\w+|doubt\w*|unsure|hesitat\w*)\b", re.I), "think", False),
+    (re.compile(r"\b(?:wav(?:e|es|ed|ing)|farewell|goodbye|called out|calls out|shout\w*)\b", re.I), "wave", False),
+    (re.compile(r"\b(?:agree\w*|nodd\w+|understood|understand\w*|accept\w*|promis\w+|answered|replied)\b", re.I), "nod", False),
+    (re.compile(r"\b(?:said|says|asked|asks|spoke|speaks|told|tells|whisper\w*|explain\w*|declar\w+|announc\w+)\b", re.I), "talk-to", True),
+)
+
+
+def gesture_for(piece, has_partner):
+    """The gesture the sentence's verb carries, or None. A gesture aimed at someone needs a partner in the picture."""
+    for pattern, gesture, aimed in GESTURE_VERBS:
+        if pattern.search(piece or ""):
+            if aimed and not has_partner:
+                continue
+            return gesture
+    return None
+
+
 def one_gesture(plan, piece):
     """At most one gesture per character shot; walking and running only when the sentence is about travel."""
     gesture = plan.get("gesture")
+    if plan["type"] == "character" and not gesture and not plan.get("pose"):
+        gesture = gesture_for(piece, bool(plan["partner"] and plan["partner"][0] == "person" or plan["target"]))
     if plan["type"] != "character" or not gesture:
         plan["gesture"] = None
         return
@@ -629,14 +720,17 @@ def one_gesture(plan, piece):
     plan["gesture"] = gesture
 
 
-def plan(scene, cast, catalog, previous=None, tradition=""):
-    """The ordered shot plans for a scene's narration, rules applied. `previous` is the signature of the shot before."""
+def plan(scene, cast, catalog, previous=None, before="", tradition=""):
+    """The ordered shot plans for a scene's narration, rules applied. `previous` is the signature of the shot before,
+    `before` the narration of the line before."""
     pieces = split_line(scene["narration"])
     given = scene.get("shots") or []
     scene_ids = [a["id"] for a in scene.get("actors", []) if a["id"] in cast and not a.get("hidden")
                  and not cast[a["id"]].get("creature")]
     context = scene.get("narration", "")
-    plans = [resolve(given[i] if i < len(given) else {}, piece, cast, catalog, scene_ids, context)
+    referent = previous[1][0] if previous and previous[0] in ("character", "detail") and len(previous[1]) == 1 else None
+    plans = [resolve(given[i] if i < len(given) else {}, piece, cast, catalog, scene_ids, context,
+                     before if i == 0 else pieces[i - 1], referent)
              for i, piece in enumerate(pieces)]
     capable = capability(catalog)
     out = []
@@ -920,11 +1014,11 @@ def splittable(scene):
     return bool(scene.get("narration", "").strip()) and not scene.get("counter")
 
 
-def expand_scene(scene, cast, catalog, previous, can_front, tradition=""):
+def expand_scene(scene, cast, catalog, previous, can_front, tradition="", before=""):
     """The scene as its sentence shots, with the transition into each, and the last shot's signature. None leaves
     the scene as staged."""
     capable = capability(catalog)
-    shots = plan(scene, cast, catalog, previous, tradition)
+    shots = plan(scene, cast, catalog, previous, before, tradition)
     import patterns
     action = (scene.get("key") or {}).get("pattern") in patterns.ACTION
     if len(shots) == 1 and shots[0]["type"] == "character" and (action or not scene.get("shots")):
@@ -950,14 +1044,33 @@ def expand_scene(scene, cast, catalog, previous, can_front, tradition=""):
     return out, signature(shots[-1])
 
 
+def unnamed_objects(episode):
+    """Object and detail shots whose prop is named neither in their own line nor in the line before. Returns
+    [(scene id, prop)]; the per-video check that fails a shot of a treasure chest for "the child opened his eyes"."""
+    out, before = [], ""
+    cast = episode.get("cast", {})
+    for scene in episode["scenes"]:
+        text = scene.get("narration", "")
+        if scene.get("shot_kind") in ("object", "detail"):
+            for prop in scene.get("props", []):
+                name = prop.get("icon") if prop.get("kind") == "icon" else prop.get("kind")
+                if name and name not in cast and prop.get("id") != "garland" and not names_thing(
+                        name, text, before, scene.get("line_text", "")):
+                    # An icon the model named by another word is found through the id it was staged under.
+                    out.append((scene["id"], name))
+        before = text or before
+    return out
+
+
 def expand(episode, catalog, can_front):
     """Replace every splittable story scene by its sentence shots. Returns {line id: [new scene ids]}."""
     if episode.get("format") != "story":
         return {}
-    cast, result, scenes, previous = episode["cast"], {}, [], None
+    cast, result, scenes, previous, before = episode["cast"], {}, [], None, ""
     for scene in episode["scenes"]:
-        built, signed = (expand_scene(scene, cast, catalog, previous, can_front, episode.get("tradition", ""))
+        built, signed = (expand_scene(scene, cast, catalog, previous, can_front, episode.get("tradition", ""), before)
                          if splittable(scene) else (None, None))
+        before = scene.get("narration", "") or before
         if not built:
             scene.pop("shots", None)
             scenes.append(scene)
