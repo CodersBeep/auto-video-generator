@@ -3,6 +3,7 @@
 import copy
 import re
 
+import casting
 import posture
 import story
 import verbs
@@ -133,9 +134,11 @@ def clean_events(item, present, cast, line):
     order = list(dict.fromkeys([*present, *enters, *forms.values()]))
     rests = posture.validate(item.get("postures", {}), order, "presence.postures")
     dialogue = [*dialogue, *(list(pair) for pair in sorted(addressed) if list(pair) not in dialogue)]
-    return {"present": order, "enters": enters, "leaves": leaves, "falls": falls, "transforms": forms,
-            "moves": list(dict.fromkeys([*moves, *sorted(movers)])), "dialogue": dialogue, "facing": facing, **({"postures": rests} if rests else {})}, [
-                cid for cid in order if cid not in leaves and cid not in forms]
+    state = {"present": order, "enters": enters, "leaves": leaves, "falls": falls, "transforms": forms,
+             "moves": list(dict.fromkeys([*moves, *sorted(movers)])), "dialogue": dialogue, "facing": facing,
+             **({"postures": rests} if rests else {})}
+    state = casting.thin_presence(line, state, cast)  # bystanders only on crowd lines, one version of a person
+    return state, [cid for cid in state["present"] if cid not in leaves and cid not in forms]
 
 
 def travel_words(line):

@@ -179,11 +179,11 @@ def _lead(scene, narration, hint):
     return actors[0] if actors else None
 
 
-def _named(narration, cid):
+def _named(narration, cid, skip=()):
     """Where the line names this cast member as a person, or -1. A possessive counts when it is the person's own
     presence or act ("Eurydice's footsteps", "Eurydice's return"), not when it owns an object ("Athena's shield")."""
     import extras
-    words = [cid.replace("-", " ")] + [w for w in cid.split("-") if len(w) > 3 and w not in GENERIC]
+    words = [cid.replace("-", " ")] + [w for w in cid.split("-") if len(w) > 3 and w not in GENERIC and w not in skip]
     for word in words:
         for m in re.finditer(rf"\b{re.escape(word)}\b(?:['’]s\s+(\w+))?", narration or "", re.I):
             if not m.group(1) or not extras.owned_thing(m.group(1)):
@@ -252,8 +252,15 @@ def mentions(narration, cast):
     """Cast ids in mention order, including collective references."""
     from spectacle import VEHICLE_WORDS
 
+    import casting
+    # A bare "child" in a figure's id names that figure only when it is the story's own young character, and the
+    # grown name of a character cast twice (adult and child) names one version only (casting.resolve_mentions).
+    lead = casting.young_lead(cast)
+    young = casting.variants(cast)
     positions = {cid: start for cid, look in cast.items()
-                 if not look.get("extra") and (start := _named(narration, cid)) >= 0}
+                 if not look.get("extra") and (start := _named(
+                     narration, cid, skip=(set(casting.CHILD_NOUNS) if lead and cid != lead else set())
+                     | (set(cid.split("-")) - set(casting.CHILD_NOUNS) if cid in young else set()))) >= 0}
     import gods
     for cid, look in cast.items():
         entry = gods.ICONOGRAPHY.get(look.get("iconography"))
@@ -279,6 +286,7 @@ def mentions(narration, cast):
         if re.search(rf"\b{re.escape(cid.replace('-', ' '))}['’]s\s+(?:[\w-]+\s+){{0,3}}"
                      + VEHICLE_WORDS.pattern, narration, re.I):
             positions.setdefault(cid, re.search(rf"\b{re.escape(cid.replace('-', ' '))}\b", narration, re.I).start())
+    positions = casting.resolve_mentions(narration, cast, positions)
     absent = offstage(narration, cast)
     return sorted((cid for cid in positions if cid not in absent), key=positions.get)
 
