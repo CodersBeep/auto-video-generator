@@ -6,6 +6,8 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
+import casting
+
 ENSEMBLE_FIGURES = (
     "yudhishthira", "yudhisthira", "bhima", "bheema", "arjuna", "nakula", "sahadeva", "draupadi",
     "karna", "duryodhana", "duhshasana", "dushasana", "vikarna", "bhishma", "drona", "kunti",
@@ -244,8 +246,24 @@ def figure(name, tradition=None):
 
 # Front-facing deity looks drawn by the animator (tools/animator/src/rigs/presets.ts): a cast entry names one and the
 # renderer fills in the crown, skin, arms and ornaments.
-DEITY_PRESETS = {"vishnu": "vishnu", "shiva": "shiva", "indra": "indra", "lakshmi": "lakshmi"}
+DEITY_PRESETS = {"vishnu": "vishnu", "shiva": "shiva", "indra": "indra", "lakshmi": "lakshmi",
+                 # The Ramayana and the rest of the Indian gods (front-facing, animal heads included).
+                 "hanuman": "hanuman", "rama": "rama", "sita": "sita", "ravana": "ravana", "brahma": "brahma",
+                 "agni": "agni", "surya": "surya", "yama": "yama", "ganesha": "ganesha"}
+# Presets that draw an animal head: the cast entry takes that head so the director knows the figure can face front.
+PRESET_HEADS = {"hanuman": "monkey", "hanuman-child": "monkey", "vanara": "monkey", "kesari": "monkey",
+                "sugriva": "monkey", "angad": "monkey", "jambavan": "bear", "ganesha": "elephant"}
+# Presets with a child's version: a young character (casting.young_by_words) takes "<preset>-child" or no preset.
+YOUNG_PRESETS = {"hanuman": "hanuman-child"}
 NAMED_PRESETS = [
+    ("vayu", r"(?:^|-)(?:vayu|pavana|pavan|marut|maruta)(?:$|-)"),
+    ("varuna", r"(?:^|-)varuna(?:$|-)"),
+    ("kartikeya", r"(?:^|-)(?:kartikeya|karttikeya|murugan|skanda|kumara|subramanya|kartik)(?:$|-)"),
+    ("jambavan", r"(?:^|-)(?:jambavan|jambavant|jambavat)(?:$|-)"),
+    ("sugriva", r"(?:^|-)(?:sugriva|sugreeva)(?:$|-)"),
+    ("kesari", r"(?:^|-)kesari(?:$|-)"),
+    ("angad", r"(?:^|-)angada?(?:$|-)"),
+    ("vanara", r"(?:^|-)(?:vanaras?|monkeys?)(?:$|-)"),
     ("dhanvantari", r"(?:^|-)dhanvantari(?:$|-)"),
     ("sage", r"(?:^|-)(?:durvasa|durvasas)(?:$|-)"),
     ("asura", r"(?:^|-)(?:asuras?|daityas?|danavas?)(?:$|-)"),
@@ -334,7 +352,27 @@ def preset_for(name, cid, look, tradition):
 
 
 def apply(name, look, rig_options=None, tradition=None):
-    """The cast entry with the figure's defining look and signature item; others are returned unchanged."""
+    """The cast entry with the figure's defining look and signature item; others are returned unchanged. A young
+    character (a child, a boy, a baby) is the same person drawn on the child rig: the canonical look gives the head,
+    tail and colours, never the grown body."""
+    out = _apply(name, look, rig_options, tradition)
+    if "creature" in out or not casting.young_by_words(name_key(name), look):
+        return out
+    if out.get("rig") in (rig_options or {}).get("human_rigs", ("man", "woman", "child", "elder", "large", "slim")) \
+            or "rig" not in out:
+        out.update(rig="child", young=True)
+        out.pop("stature", None)
+        if out.get("beard"):
+            out["beard"] = False
+        if out.get("hair_colour") in ("grey", "white"):
+            out["hair_colour"] = "black"
+        out.pop("extra_arms", None)
+        if out.get("attachments") == ["extra-arms"]:
+            out["attachments"] = []
+    return out
+
+
+def _apply(name, look, rig_options=None, tradition=None):
     if name == "ram" and look.get("rig") == "ram":
         return look
     if kurma := tortoise(name, look, (rig_options or {}).get("rigs")):
@@ -344,8 +382,22 @@ def apply(name, look, rig_options=None, tradition=None):
     canonical, item = found or ({}, None)
     out = {**look, **canonical}
     preset = preset_for(name, cid, out, tradition)
-    if preset and preset in (rig_options or {}).get("presets", {preset: 1}) and out.get("head", "human") == "human":
+    young = casting.young_by_words(name_key(name), look)
+    if young:
+        # A child is the same person drawn small: the child preset if there is one, else no adult preset.
+        if preset is None:
+            for label in (name_key(name), name_key(look.get("name") or "")):
+                base = casting.base_of(label, look) if label else None
+                grown = iconography_id(base, tradition) if base else None
+                preset = DEITY_PRESETS.get(grown) if grown else None
+                if preset:
+                    break
+        preset = YOUNG_PRESETS.get(preset)
+    if preset and preset in (rig_options or {}).get("presets", {preset: 1}) \
+            and (out.get("head", "human") == "human" or preset in PRESET_HEADS):
         out["preset"] = preset
+        if preset in PRESET_HEADS:
+            out["head"] = PRESET_HEADS[preset]
     if cid:
         out["iconography"] = cid
     if not found and is_divine(name, look):

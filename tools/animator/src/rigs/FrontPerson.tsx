@@ -16,6 +16,7 @@ import {Aegis, FrontCorinthian, FrontCrescent, FrontIronCrown, FrontPetasos, Fro
   Himation, LionHide, LionHood, PeacockFan, QuiverStrap, QuiverTop, Sunburst, WingedAnkle} from "./FrontGreek";
 import {BrimHat, FalconCloak, FeatherCollar, FrostMantle, FrostMarks, Gauntlet, Circlet, GoldWreath, Goatee, IceCrown, KeyRing, LeatherCap, MailShirt,
   NorseBeard, NorseHelm, Raven, SmithApron, SplitBody, SplitFace} from "./FrontNorse";
+import {FrontAnimalHead, FrontHeadFan, FrontTail, WindSash, frontFurOf, isFrontAnimal} from "./FrontAnimal";
 import {AshLines, Fangs, FrontJata, FrontKirita, FrontSerpent, Prabha, SheshaCoils, SheshaHood} from "./FrontDeity";
 
 const sides = [-1, 1] as const;
@@ -82,7 +83,11 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
   const trim = ["gold", "honey", "bronze", "yellow", "white"].includes(look.accent) ? cloth(p, look.accent) : cloth(p, "bronze");
   const beardLength = look.rig === "elder" ? 76 : look.attachments.includes("apron") ? 86 : frost ? 66 : 54;
   const decorated = !norse && (indian || look.aura || look.headwear === "mukut" || look.insignia.includes("earrings"));
+  const animal = isFrontAnimal(look.head);
   return <g data-detail="frontal-head">
+    {!animal && look.heads > 1 && <FrontHeadFan count={look.heads} skin={skin} hair={hair} gold={gold} p={p} />}
+    {animal && <FrontAnimalHead kind={look.head} p={p} face={face} gaze={gaze} t={t} aged={look.beard || look.rig === "elder"} />}
+    {!animal && <>
     {look.headwear === "jata" && <FrontJata p={p} behind />}
     {look.insignia.includes("lion-skin") && <LionHood p={p} behind />}
     {(look.headwear === "hood" || look.headwear === "headscarf" || veil) && <path
@@ -178,6 +183,7 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
     </g>}
     {look.insignia.includes("lion-skin") && <LionHood p={p} />}
     {frost && <IceCrown />}
+    </>}
     {look.headwear === "kirita" ? <FrontKirita p={p} gold={gold} />
       : look.headwear === "corinthian" ? <FrontCorinthian p={p} metal={cloth(p, look.accent)} plume={look.outfit === "armour" && look.preset !== "hero" ? cloth(p, look.colour) : p.cloth.red} />
       : look.headwear === "gold-laurel" || look.headwear === "ivy-wreath" || look.headwear === "flower-wreath"
@@ -221,7 +227,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
   const fabric = look.material === "flesh" && look.outfit !== "armour" && look.outfit !== "spacesuit" ? tradition : undefined;
   const paint = (part: "body" | "skirt" | "band", colour: string) =>
     patternFill(fabric, look.role, part, colour, scope);
-  const skin = p.skin[look.skin];
+  const skin = isFrontAnimal(look.head) ? frontFurOf(look.head, p) : p.skin[look.skin];
   const skinShadow = mix(skin, p.shadow, 0.26);
   const hair = hairColourOf(look, p);
   const breathe = breath * (1.55 - 0.8 * state.gaitAmount);
@@ -348,6 +354,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
         L${hip.x + waist * 1.8 + trail} ${hip.y + b.thigh * 0.75}
         Q${hip.x} ${hip.y + b.thigh * 0.66} ${hip.x - waist * 1.8 + trail} ${hip.y + b.thigh * 0.75}Z`}
       fill={paint("body", cloakColour)} stroke={style === "norse" ? shade(cloakColour) : trim} strokeWidth={2.2} />}
+    {look.attachments.includes("tail") && <FrontTail hip={hip} waist={waist} colour={skin} t={t} />}
     {leg(false)}
     {leg(true)}
     {look.attachments.includes("shesha") && <SheshaCoils p={p} front />}
@@ -415,6 +422,8 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
     {look.attachments.includes("frost") && <FrostMantle shoulder={shoulder} chest={chest} />}
     {["suit", "coat", "jacket", "armour", "spacesuit", "uniform"].includes(look.outfit) && !(style === "norse" && look.outfit === "armour") &&
       <FrontUniform look={look} p={p} shoulder={shoulder} hip={hip} chest={chest} trim={trim} royal={royalArmour} />}
+    {look.attachments.includes("wind-sash") && <WindSash shoulder={shoulder} hip={hip} chest={chest}
+      colour={mix(cloth(p, look.accent), "#d8ecf6", 0.5)} t={t} />}
     {look.attachments.includes("serpent") && <FrontSerpent shoulder={shoulder} p={p} t={t} />}
     {tiger && <g data-detail="rudraksha" transform={`translate(${shoulder.x} ${shoulder.y})`}>
       {Array.from({length: 11}, (_, i) => <circle key={i} cx={-18 + i * 3.6} cy={9 + Math.sin(i * Math.PI / 10) * 27}

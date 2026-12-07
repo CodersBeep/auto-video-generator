@@ -22,6 +22,7 @@ import {lerpPoint as lerpP, polyline as line, segment as seg} from "./geometry";
 
 import {Insignia} from "./Insignia";
 import {FrontPerson} from "./FrontPerson";
+import {isFrontAnimal} from "./FrontAnimal";
 
 export type Garment = {
   sleeve: "none" | "short" | "long";
@@ -222,7 +223,7 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
   state = hoverBody(state);
   const lie = state.pose.lie;
   const frame = standingFrame(state, t);
-  const frontal = facesFront(state) && look.head === "human";
+  const frontal = facesFront(state) && (look.head === "human" || isFrontAnimal(look.head));
   const height = state.body.thigh + state.body.shin + state.body.torso;
   return (
     <g transform={`translate(${frame.x} ${frame.y}) rotate(${frame.tilt}) scale(${frame.sx} ${frame.sy})`}>

@@ -28,6 +28,7 @@ from urllib.error import HTTPError, URLError
 
 import quality
 import blocking
+import casting
 import counters
 import editing
 import effects
@@ -333,7 +334,7 @@ def male_read(look):
 # spreads them (Parvati with an elephant head, every god blue), and those read as mistakes on screen.
 MYTH_LOOKS = {
     ("head", "elephant"): r"ganesh|ganapati|vinayak|gajanan",
-    ("head", "monkey"): r"hanuman|sugriva|vali|bali|angada|vanara|monkey",
+    ("head", "monkey"): r"hanuman|sugriva|vali|bali|angad\w*|kesari|vanara|monkey",
     ("skin", "blue"): r"krishna|vishnu|rama\b|^ram$|shiva|narayan|balaram",
     ("headwear", "snakes"): r"medusa|gorgon",
     # Animal heads (rigs/AnimalHeads): only for the figures who have one, so a king is never drawn as a bull.
@@ -1974,9 +1975,12 @@ def scenery_props(scene, catalog):
 
 
 def has_front_view(look, catalog):
-    """Mirror of hasFrontView in the animator schema: plain single-headed, two-armed human figures."""
-    return (look.get("rig") in catalog["rig_options"]["human_rigs"] and look.get("head", "human") == "human"
-            and look.get("heads", 1) == 1 and look.get("extra_arms", 0) <= 2)
+    """Mirror of hasFrontView in the animator schema: human figures, and the monkey, bear and elephant heads of myth,
+    with at most two extra arms. Many heads (Brahma, Ravana) are drawn as a fan of faces behind the main one."""
+    options = catalog["rig_options"]
+    return (look.get("rig") in options["human_rigs"]
+            and look.get("head", "human") in options.get("front_heads", ("human",))
+            and look.get("extra_arms", 0) <= 2)
 
 
 def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
@@ -2310,6 +2314,7 @@ def _normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         patterns._signatures("establish", scene["actors"], scene["props"], cast, catalog)
         for prop in scene["props"][start:]:
             prop["scale"] = 0.8
+    casting.close_up_subject(scene, cast)  # no bystander is the subject of a close-up
     scene = tidy(scene, cast, catalog, presence=presence)
     requirements.install_landmarks(scene, hint)
     if gate_opening:

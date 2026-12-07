@@ -45,7 +45,9 @@ export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-e
   "aegis", "himation", "peacock-fan", "sunburst",
   // Front-view Norse details (rigs/FrontNorse): Odin's ravens, Freyja's falcon-feather cloak, Frigg's keys, Thor's
   // iron gauntlets, the frost giant's ice, the smith's apron, Loki's sly look and the dead half of Hel.
-  "ravens", "falcon-cloak", "keys", "gauntlets", "frost", "apron", "sly"] as const;
+  "ravens", "falcon-cloak", "keys", "gauntlets", "frost", "apron", "sly",
+  // Vayu's streaming wind sash (rigs/FrontAnimal).
+  "wind-sash"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
 export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
   "stagger", "embrace", "eat"] as const;
@@ -512,10 +514,12 @@ export type SceneSpec = z.infer<typeof Scene>;
 export type ActionSpec = z.infer<typeof Action>;
 export type LookSpec = z.infer<typeof Look>;
 
-/** Only plain human figures have front artwork; creatures and extra limbs keep their profile rigs. */
+/** Heads with front artwork (rigs/FrontAnimal): human, and the monkey, bear and elephant of Hanuman, Jambavan and Ganesha. */
+export const FRONT_HEADS = ["human", "monkey", "bear", "elephant"] as const;
+/** Only people (and the animal-headed gods of myth) have front artwork; creatures and extra limbs keep their profile rigs. */
 export function hasFrontView(look: LookSpec | undefined): boolean {
-  return !!look && (HUMAN_RIGS as readonly string[]).includes(look.rig) && look.head === "human" &&
-    look.heads === 1 && look.extra_arms <= 2;
+  return !!look && (HUMAN_RIGS as readonly string[]).includes(look.rig) &&
+    (FRONT_HEADS as readonly string[]).includes(look.head) && look.extra_arms <= 2;
 }
 export type PropSpec = z.infer<typeof Prop>;
 export type ActorSpec = z.infer<typeof Actor>;

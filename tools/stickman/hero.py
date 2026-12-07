@@ -23,6 +23,8 @@ the checker and the vision loop, so it holds whatever the model wrote (or forgot
 import copy
 import re
 
+import casting
+
 MOVING = {"walk-to", "run-to", "move", "climb", "push", "descend", "ascend", "orbit", "mount", "fall-down", "throw"}
 FIGHTING = {"strike", "stagger", "knock-back", "grapple", "recoil"}
 FIGHT_WORDS = re.compile(r"\b(?:fights?|fought|fighting|battles?|battled|duels?|wrestl\w+|clash\w*|attacks?|attacked|"
@@ -382,6 +384,8 @@ def _lead_shot(scene, cast, shot):
     if not ids or scene["duration"] < CUTAWAY_AT + 1.8:
         return None
     lead = lead_of(scene, cast, _mentioned(scene, cast))
+    if shot != "medium" and casting.bystander(cast.get(lead, {})):
+        return None  # a close-up is on a named character, never on a generic bystander
     if shot == "face":
         # The face that takes the blow: the last named figure the line mentions (the one cursed, poisoned, afraid).
         order = _mentioned(scene, cast)
