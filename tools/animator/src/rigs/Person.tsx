@@ -1,4 +1,5 @@
 import {Hoofed, isHoofed} from "./Hoofed";
+import {Tortoise} from "./Tortoise";
 import React from "react";
 import {CostumeHem, PatternContext, patternFill} from "../style/patterns";
 import {EMOTIONS, type LookSpec} from "../spec/schema";
@@ -21,6 +22,7 @@ import {lerpPoint as lerpP, polyline as line, segment as seg} from "./geometry";
 
 import {Insignia} from "./Insignia";
 import {FrontPerson} from "./FrontPerson";
+import {isFrontAnimal} from "./FrontAnimal";
 
 export type Garment = {
   sleeve: "none" | "short" | "long";
@@ -51,6 +53,11 @@ function garmentFor(style: ReturnType<typeof wardrobe>, look: LookSpec, state: A
   return style === "greek" && look.outfit === "robe" && !state.costume?.includes("robe")
     ? {...garment, sleeve: "short"} : garment;
 }
+
+const GREEK_PROFILE_HEADWEAR: Record<string, string> = {
+  corinthian: "helmet", "gold-laurel": "laurel", stephane: "diadem", petasos: "winged-helmet",
+  "ivy-wreath": "laurel", "flower-wreath": "laurel", "wheat-crown": "laurel", "iron-crown": "crown",
+};
 
 type Face = Omit<ProfileExpression, "blink" | "open" | "mouthOpacity">;
 
@@ -193,6 +200,7 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
       <shape.Draw p={p} t={t} open={() => 0} era="ancient" />
     </g>;
   }
+  if (look.rig === "tortoise") return <Tortoise look={look} state={state} p={p} t={t} />;
   if (look.rig === "raven") return <Raven state={state} p={p} t={t} />;
   if (look.rig === "cyclops" || look.rig === "stone-golem" || look.rig === "giant-spider" || look.rig === "griffin") {
     return <Monster rig={look.rig} state={state} p={p} t={t} />;
@@ -215,7 +223,7 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
   state = hoverBody(state);
   const lie = state.pose.lie;
   const frame = standingFrame(state, t);
-  const frontal = facesFront(state) && look.head === "human";
+  const frontal = facesFront(state) && (look.head === "human" || isFrontAnimal(look.head));
   const height = state.body.thigh + state.body.shin + state.body.torso;
   return (
     <g transform={`translate(${frame.x} ${frame.y}) rotate(${frame.tilt}) scale(${frame.sx} ${frame.sy})`}>
@@ -584,8 +592,10 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
   };
   const covered = look.headwear === "headscarf" || look.headwear === "hood" || look.headwear === "turban"
     || look.headwear === "snakes";
-  const myth = mythHeadwear(look.headwear, rx, ry, p, t);
-  const hat = myth ?? headwear[look.headwear] ?? null;
+  // Greek front-view headwear stands in as its nearest profile cousin.
+  const worn = GREEK_PROFILE_HEADWEAR[look.headwear] ?? look.headwear;
+  const myth = mythHeadwear(worn, rx, ry, p, t);
+  const hat = myth ?? headwear[worn] ?? null;
 
   if (look.head !== "human") {
     // Animal heads draw their own face; headwear sits higher on the elephant's domed cranium.
@@ -649,7 +659,7 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
           <circle cx={-rx * 0.36} cy={ry * 0.36} r={rx * 0.12} fill="none" stroke={gold} strokeWidth={rx * 0.083} />}
       </g>}
       {style === "indian" && !look.attachments.includes("third-eye") &&
-        (look.aura || ["mukut", "peacock-crown", "jata"].includes(look.headwear)) &&
+        (look.aura || ["mukut", "kirita", "peacock-crown", "jata"].includes(look.headwear)) &&
         <path data-detail="tilak" d={`M${rx * 0.73} ${-ry * 0.45} q${rx * 0.18} ${ry * 0.11} 0 ${ry * 0.22}Z`}
           fill={look.material === "flesh" ? cloth(p, "red") : accent} />}
       {(state.costume?.includes("veil") || state.veilToss !== undefined) &&

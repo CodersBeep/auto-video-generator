@@ -1,0 +1,766 @@
+{
+ "version": 1,
+ "fps": 24,
+ "palette": "aegean",
+ "cast": {
+  "odin": {
+   "preset": "odin",
+   "name": "Odin"
+  },
+  "thor": {
+   "preset": "thor",
+   "name": "Thor"
+  },
+  "loki": {
+   "preset": "loki",
+   "name": "Loki"
+  },
+  "freyja": {
+   "preset": "freyja",
+   "name": "Freyja"
+  },
+  "frigg": {
+   "preset": "frigg",
+   "name": "Frigg"
+  },
+  "tyr": {
+   "preset": "tyr",
+   "name": "Tyr"
+  },
+  "heimdall": {
+   "preset": "heimdall",
+   "name": "Heimdall"
+  },
+  "baldr": {
+   "preset": "baldr",
+   "name": "Baldr"
+  },
+  "hel": {
+   "preset": "hel",
+   "name": "Hel"
+  },
+  "viking": {
+   "preset": "viking"
+  },
+  "jotunn": {
+   "preset": "jotunn"
+  },
+  "valkyrie": {
+   "preset": "valkyrie"
+  },
+  "dwarf-smith": {
+   "preset": "dwarf-smith"
+  }
+ },
+ "scenes": [
+  {
+   "id": "odin",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "odin",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "spear"
+    }
+   ],
+   "props": [
+    {
+     "id": "spear",
+     "kind": "spear",
+     "at": "center",
+     "scale": 1.0
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "odin"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "odin-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "odin",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "odin",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "thor",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "thor",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "hammer"
+    }
+   ],
+   "props": [
+    {
+     "id": "hammer",
+     "kind": "hammer",
+     "at": "center",
+     "scale": 0.9
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "thor"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "thor-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "thor",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "thor",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "loki",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "loki",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "loki"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "loki-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "loki",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "loki",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "freyja",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "freyja",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "freyja"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "freyja-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "freyja",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "freyja",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "frigg",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "frigg",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "spindle"
+    }
+   ],
+   "props": [
+    {
+     "id": "spindle",
+     "kind": "spindle",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "frigg"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "frigg-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "frigg",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "frigg",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "tyr",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "tyr",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "sword"
+    }
+   ],
+   "props": [
+    {
+     "id": "sword",
+     "kind": "sword",
+     "at": "center",
+     "scale": 0.9
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "tyr"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "tyr-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "tyr",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "tyr",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "heimdall",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "heimdall",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "horn"
+    }
+   ],
+   "props": [
+    {
+     "id": "horn",
+     "kind": "horn",
+     "at": "center",
+     "scale": 0.7
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "heimdall"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "heimdall-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "heimdall",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "heimdall",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "baldr",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "baldr",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "baldr"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "baldr-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "baldr",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "baldr",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "hel",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "hel",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "hel"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "hel-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "hel",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "hel",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "viking",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "viking",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "shield"
+    }
+   ],
+   "props": [
+    {
+     "id": "shield",
+     "kind": "shield",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "viking"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "viking-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "viking",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "viking",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "jotunn",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "jotunn",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "club"
+    }
+   ],
+   "props": [
+    {
+     "id": "club",
+     "kind": "club",
+     "at": "center",
+     "scale": 1.0
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "jotunn"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "jotunn-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "jotunn",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "jotunn",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "valkyrie",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "valkyrie",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "spear"
+    }
+   ],
+   "props": [
+    {
+     "id": "spear",
+     "kind": "spear",
+     "at": "center",
+     "scale": 1.0
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "valkyrie"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "valkyrie-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "valkyrie",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "valkyrie",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "dwarf-smith",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "dwarf-smith",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "hammer"
+    }
+   ],
+   "props": [
+    {
+     "id": "hammer",
+     "kind": "forge-hammer",
+     "at": "center",
+     "scale": 0.7
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "dwarf-smith"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "dwarf-smith-close",
+   "duration": 3,
+   "setting": {
+    "id": "asgard-flat",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "dwarf-smith",
+     "at": "center",
+     "view": "front"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "close",
+     "on": "dwarf-smith",
+     "portrait": "dialogue"
+    }
+   ],
+   "timeline": []
+  }
+ ]
+}

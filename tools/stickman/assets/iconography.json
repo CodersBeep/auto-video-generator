@@ -27,7 +27,7 @@
       "hari",
       "the preserver"
     ],
-    "item": "chakra",
+    "item": "mace",
     "companions": [
       "garuda-mount"
     ],
@@ -37,7 +37,7 @@
     },
     "extra_items": [
       "shankha",
-      "mace"
+      "chakra"
     ],
     "offhand": "lotus"
   },
@@ -191,13 +191,8 @@
       "kamala"
     ],
     "item": "lotus",
-    "look": {
-      "extra_arms": 2
-    },
-    "extra_items": [
-      "lotus",
-      null
-    ],
+    "look": {},
+    "extra_items": [],
     "offhand": "coin-stream"
   },
   "saraswati": {
@@ -389,6 +384,7 @@
       "queen of olympus",
       "the ox eyed queen"
     ],
+    "item": "staff",
     "companions": [
       "peacock"
     ],
@@ -431,7 +427,7 @@
       "owl"
     ],
     "look": {},
-    "offhand": "aegis"
+    "offhand": "shield"
   },
   "apollo": {
     "tradition": "greek",

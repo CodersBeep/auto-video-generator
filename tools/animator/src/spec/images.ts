@@ -1,0 +1,44 @@
+/**
+ * How illustrated backdrops and set pieces reach the browser.
+ *
+ * The episode JSON names pictures relative to its own folder ("images/ab12.png"). Chrome cannot read that folder,
+ * so before bundling, render.ts calls `stageImages`: every picture that exists is copied into a temporary public
+ * folder under `episode-assets/<src>` (bundle({publicDir}) serves it, and the components load it with
+ * staticFile). A picture that is missing or unreadable is dropped from the episode with a warning, so the scene
+ * falls back to the library setting (setting.id) instead of crashing the render.
+ */
+import {copyFileSync, existsSync, mkdirSync, mkdtempSync, statSync} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type {EpisodeSpec} from "./schema";
+import {IMAGE_ROOT} from "./images-root";
+
+export function stageImages(episode: EpisodeSpec, folder: string, warn: (message: string) => void = console.warn):
+  {episode: EpisodeSpec; publicDir: string} {
+  const publicDir = mkdtempSync(path.join(os.tmpdir(), "animator-public-"));
+  const staged = new Map<string, boolean>();
+  const usable = (src: string, scene: string) => {
+    if (!staged.has(src)) {
+      const from = path.resolve(folder, src);
+      const inside = path.relative(path.resolve(folder), from);
+      const ok = !inside.startsWith("..") && !path.isAbsolute(inside) && existsSync(from) && statSync(from).isFile();
+      if (ok) {
+        const to = path.join(publicDir, IMAGE_ROOT, src);
+        mkdirSync(path.dirname(to), {recursive: true});
+        copyFileSync(from, to);
+      } else warn(`scene ${scene}: image ${src} is missing; drawing the library setting instead`);
+      staged.set(src, ok);
+    }
+    return staged.get(src)!;
+  };
+  const scenes = episode.scenes.map(scene => {
+    const keepImage = !scene.setting.image || usable(scene.setting.image.src, scene.id);
+    const keepPiece = !scene.setpiece || usable(scene.setpiece.src, scene.id);
+    if (keepImage && keepPiece) return scene;
+    const {image: _image, ...setting} = scene.setting;
+    const {setpiece: _setpiece, ...rest} = scene;
+    return {...rest, setting: keepImage ? scene.setting : setting,
+      ...(keepPiece ? {setpiece: scene.setpiece} : {})} as typeof scene;
+  });
+  return {episode: {...episode, scenes}, publicDir};
+}

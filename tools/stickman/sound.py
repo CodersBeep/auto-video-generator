@@ -133,6 +133,8 @@ AMBIENCES = {
 AMBIENCE_FOR = {
     "mountains": "wind", "jotunheim": "wind", "sky": "wind", "desert": "wind",
     "sea-from-above": "wind", "sea": "sea", "sea-cliff": "sea", "fjord-shore": "sea",
+    "sandy-shore": "sea", "rocky-shore": "sea", "cliff-over-sea": "sea", "sea-crossing": "wind",
+    "rocky-mountain": "wind", "mountain-summit": "wind",
     "walled-harbor": "sea", "waterfall-gorge": "stream", "reed-marsh": "stream",
     "canal-city": "stream", "castle-moat": "stream", "stepwell": "stream",
     "mountain-forge": "fire", "volcanic-basin": "fire", "smoke-hole-lodge": "fire",
@@ -142,15 +144,22 @@ AMBIENCE_FOR = {
     "snowy-mountain-path": "wind", "chariot-battlefield": "crowd", "world-tree-well": "stream",
     "world-tree-grove": "birds", "riverbank": "stream", "kitchen": "fire", "gate": "wind",
     "forest": "birds", "cedar-grove": "birds", "garden": "birds",
+    "milk-ocean": "sea", "sky-clouds": "wind", "forest-dark": "birds", "asura-camp": "fire",
+    "aegean-sea-flat": "sea",
+    "yggdrasil-flat": "wind", "jotunheim-flat": "wind", "fjord-flat": "sea",
+    "ghat-festival": "stream",  # a river shore; the diagrams, the nebula and the views from above are silent
 }
 QUIET_PLACES = {
     "norse-hall", "giant-hall", "ashram", "hindu-temple", "battlefield", "lanka", "olympus",
     "underworld", "cliff-monastery", "caravanserai", "ruined-amphitheater", "castle-ward",
     "kailash", "indian-palace", "plum-royal-hall", "mount-meru", "shrine", "throne", "feast-hall",
+    "svarga-flat", "cosmic-void", "asgard-flat",
+    "olympus-flat", "underworld-flat",
+    "zodiac-diagram", "eclipse-diagram", "nebula", "ocean-depths", "top-down-ocean", "top-down-ground",
 }
 INDOOR = re.compile(r"\b(?:halls?|marble|stone floor|threshold)\b", re.I)
 OUTDOOR = re.compile(r"\b(?:open air|snowy path|outdoors|lands? on|takes? flight|flies|flew|lifts? above|sweeps? over)\b", re.I)
-NIGHT_AMBIENCE = {"cedar-grove": "crickets", "reed-marsh": "crickets", "terraced-fields": "crickets", "garden": "crickets", "riverbank": "crickets", "forest": "crickets", "village": "crickets", "ashram": "crickets", "ancient-courtyard": "crickets"}
+NIGHT_AMBIENCE = {"cedar-grove": "crickets", "reed-marsh": "crickets", "terraced-fields": "crickets", "garden": "crickets", "riverbank": "crickets", "forest": "crickets", "forest-dark": "crickets", "village": "crickets", "ashram": "crickets", "ancient-courtyard": "crickets"}
 AMBIENCES.update({name: SOUNDS[name][0] for name in ("crowd", "rain")})
 AMBIENCES["birds"] = tone(
     "0.19*sin(2*PI*(2700*t+5*sin(2*PI*2*t)))*exp(-16*mod(t,1.6))*sin(PI*mod(t,1.6)/1.6)^0.3", 8)
@@ -159,8 +168,25 @@ AMBIENCE_EQ = "highpass=f=60,highshelf=f=6000:g=-4"
 AMBIENCE_ASSET = {"fire": "crackle", "sea": "water", "stream": "water"}
 CROWD = re.compile(r"\b(?:crowds?|spectators|assembled guests|armies clash)\b", re.I)
 LOUDNESS_TARGET = "loudnorm=I=-14:TP=-1:LRA=7"
+def setting(name, default):
+    """A mix rule, overridable from the environment (SOUND_<NAME>) so it can be tuned without code changes."""
+    try:
+        return float(os.environ.get("SOUND_" + name, default))
+    except ValueError:
+        return default
+
+
 DUCK_RAMP = .3
-DUCK_GAIN = 10 ** (-10 / 20)
+DUCK_GAIN = 10 ** (-setting("BED_UNDER_VOICE_DB", 10) / 20)  # extra dip of the bed while the narrator speaks
+PAUSE_MIN = setting("PAUSE_MIN", .45)  # a gap between narrated words this long goes quiet
+PAUSE_FLOOR = 10 ** (-setting("PAUSE_DB", 60) / 20)  # bed and ambience level inside such a gap (default: silent)
+PAUSE_FADE_OUT = .12  # seconds to close after the last word, and to reopen before the next
+PAUSE_FADE_IN = .2
+OPEN_RAMP = .6  # the bed dips under the first word, and returns after the last
+CLOSE_RAMP = 1.2
+EFFECT_SPACING = setting("EFFECT_SPACING", 3.0)  # seconds between sound effects on the episode clock
+MINOR_EFFECTS = os.environ.get("SOUND_MINOR_EFFECTS", "0") == "1"
+MINOR_SOUNDS = {"patter", "gasp", "crowd-gasp", "chew", "clink", "creak", "wheels", "hooves", "growl", "whoosh"}
 SWELL_LEAD = 3.6
 SWELL_TAIL = .65
 
@@ -362,9 +388,14 @@ def cue_sequence(scenes, lengths):
     result = []
     for scene, length in zip(scenes, lengths):
         selected = []
-        for t, name in cues(scene):
+        found = cues(scene)
+        # A fight is allowed to be busy; everywhere else only the big on-screen events are heard, well spaced.
+        busy = len(found) > MAX_CUES
+        for t, name in found:
             now = clock + t
-            if t >= length or now - last < CUE_GAP - 1e-9 or (name == "chime" and now - chime < CHIME_GAP):
+            spacing = CUE_GAP if busy else max(CUE_GAP, EFFECT_SPACING)
+            if (t >= length or now - last < spacing - 1e-9 or (name == "chime" and now - chime < CHIME_GAP)
+                    or (name.startswith("step-") or name in MINOR_SOUNDS) and not MINOR_EFFECTS and not busy):
                 continue
             selected.append((t, name))
             last = now
@@ -520,6 +551,12 @@ def mood(scene):
     return "calm"
 
 
+def hold_key(scene):
+    """What a scene's mood is held with: its sequence, or the line it was cut from (sentence shots, shotlist.py)."""
+    sequence = scene.get("sequence") or {}
+    return sequence.get("group") or sequence.get("id")
+
+
 def moods(scenes):
     """Hold the score through each sequence and let chapter cards introduce the next cue."""
     raw = [mood(scene) for scene in scenes]
@@ -534,10 +571,10 @@ def moods(scenes):
     start = 0
     while start < len(scenes):
         scene = scenes[start]
-        sequence = (scene.get("sequence") or {}).get("id")
+        sequence = hold_key(scene)
         end = start + 1
         while (sequence and end < len(scenes) and end not in turns and not scenes[end].get("card")
-               and (scenes[end].get("sequence") or {}).get("id") == sequence):
+               and hold_key(scenes[end]) == sequence):
             end += 1
         choices = ([mood(dict(shot, sequence=None)) for shot in scenes[start:end]]
                    if start in interiors else raw[start:end])
@@ -726,16 +763,55 @@ def merge_speech(windows):
     return merged
 
 
-def ducking(speech):
-    """A 10 dB reduction on words with 300 ms ramps into and out of speech."""
+def nearby_speech(windows, start, length):
+    """Episode speech windows as scene-local times: those touching the scene plus one on either side, so a pause
+    that straddles a cut is still seen whole."""
+    inside = [i for i, (a, b) in enumerate(windows) if a - DUCK_RAMP < start + length and b + DUCK_RAMP > start]
+    if not inside:  # a scene nobody speaks in: the nearest lines before and after it
+        before = sum(b <= start for _, b in windows)
+        inside = [before - 1, before] if 0 < before < len(windows) else [min(before, len(windows) - 1)] if windows else []
+        inside = [i for i in inside if 0 <= i < len(windows)]
+        if not inside:
+            return []
+        return [(a - start, b - start) for a, b in (windows[i] for i in inside)]
+    low, high = max(0, inside[0] - 1), min(len(windows), inside[-1] + 2)
+    return [(a - start, b - start) for a, b in windows[low:high]]
+
+
+def pause_gaps(speech):
+    """Gaps between narrated words long enough to be real pauses."""
+    return [(a_end, b_start) for (_, a_end), (b_start, _) in zip(speech, speech[1:])
+            if b_start - a_end >= PAUSE_MIN]
+
+
+def pause_gate(speech):
+    """1 inside a pause between lines (closed after a short fade), 0 while someone is speaking."""
+    gates = [f"min({ramp(a + .04, PAUSE_FADE_OUT)},1-{ramp(b - PAUSE_FADE_IN - .04, PAUSE_FADE_IN)})"
+             for a, b in pause_gaps(speech)]
+    if not gates:
+        return "0"
+    gate = gates[0]
+    for other in gates[1:]:
+        gate = f"max({gate},{other})"
+    return gate
+
+
+def bed_level(speech, span=None):
+    """Bed gain against its full level: full where nobody speaks (opening and outro), under the voice while the
+    narrator speaks, and silent in the pauses between lines. `span` is when narration starts and ends overall."""
     if not speech:
         return "1"
-    windows = [f"min({ramp(start - DUCK_RAMP, DUCK_RAMP)},1-{ramp(end, DUCK_RAMP)})"
-               for start, end in speech]
-    overlap = windows[0]
-    for window in windows[1:]:
-        overlap = f"max({overlap},{window})"
-    return f"1-{1 - DUCK_GAIN:.6f}*{overlap}"
+    first, last = span or (speech[0][0], speech[-1][1])
+    narrating = f"min({ramp(first - OPEN_RAMP, OPEN_RAMP)},1-{ramp(last + .3, CLOSE_RAMP)})"
+    level = f"(1-{1 - DUCK_GAIN:.6f}*{narrating})"
+    if pause_gaps(speech):
+        level += f"*(1-{1 - PAUSE_FLOOR:.6f}*{pause_gate(speech)})"
+    return level
+
+
+def ducking(speech):
+    """Kept for callers that only want the dip under speech."""
+    return bed_level(speech)
 
 
 def score_dynamics(beats):
@@ -826,7 +902,7 @@ def wave_length(path):
 
 def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=None, *,
         speech=(), beats=(), surroundings=None, fade_in=AMBIENCE_FADE, fade_out=AMBIENCE_FADE, track=None,
-        voice_level=VOICE_REFERENCE, music_end=False, piece_duration=None):
+        voice_level=VOICE_REFERENCE, music_end=False, piece_duration=None, span=None):
     """Render a scene's score and ambience against the episode clock."""
     name = name or mood(scene)
     offset = start if offset is None else offset
@@ -858,7 +934,7 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
         inputs = ["-f", "lavfi", "-i", tone(notes, length)]
         segment = f"atrim=duration={length:.6f}"
         gain = level * 10 ** ((voice_level - VOICE_REFERENCE) / 20)
-    envelope = f"{gain:.6f}*({ducking(speech)})*({score_dynamics(beats)})"
+    envelope = f"{gain:.6f}*({bed_level(speech, span)})*({score_dynamics(beats)})"
     graph = [f"[0:a]{segment},aresample=48000,volume='{envelope}':eval=frame"
              + (",afade=t=in:d=0.35" if new_piece else "")
              + (f",afade=t=out:st={max(0, length - .4):.6f}:d=0.4" if music_end or index == count - 1 else "")
@@ -871,8 +947,9 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
         head = "1" if loop in previous else ramp(0, fade_in)
         tail = "1" if loop in following else f"(1-{ramp(length - fade_out, fade_out)})"
         label = f"[amb{i}]"
+        quiet = f"*(1-{1 - PAUSE_FLOOR:.6f}*{pause_gate(speech)})" if pause_gaps(speech) else ""
         graph.append(f"[{i}:a]{loop_segment(path, start, length)},aresample=48000,"
-                     f"volume='{loop_gain:.8f}*{head}*{tail}':eval=frame{label}")
+                     f"volume='{loop_gain:.8f}*{head}*{tail}{quiet}':eval=frame{label}")
         labels.append(label)
     graph.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0[out]")
     path = folder / f"bed-{index}.wav"

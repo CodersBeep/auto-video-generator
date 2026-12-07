@@ -6,6 +6,8 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
+import casting
+
 ENSEMBLE_FIGURES = (
     "yudhishthira", "yudhisthira", "bhima", "bheema", "arjuna", "nakula", "sahadeva", "draupadi",
     "karna", "duryodhana", "duhshasana", "dushasana", "vikarna", "bhishma", "drona", "kunti",
@@ -242,14 +244,164 @@ def figure(name, tradition=None):
     return {**legacy, **entry["look"], "tradition": entry["tradition"]}, entry.get("item", item)
 
 
+# Front-facing deity looks drawn by the animator (tools/animator/src/rigs/presets.ts): a cast entry names one and the
+# renderer fills in the crown, skin, arms and ornaments.
+DEITY_PRESETS = {"vishnu": "vishnu", "shiva": "shiva", "indra": "indra", "lakshmi": "lakshmi",
+                 # The Ramayana and the rest of the Indian gods (front-facing, animal heads included).
+                 "hanuman": "hanuman", "rama": "rama", "sita": "sita", "ravana": "ravana", "brahma": "brahma",
+                 "agni": "agni", "surya": "surya", "yama": "yama", "ganesha": "ganesha",
+                 # Many-armed goddesses with their own halo (animator rigs/presets.ts, rigs/Iconography.tsx).
+                 "durga": "durga", "kali": "kali", "garuda": "garuda"}
+# Presets that draw an animal head: the cast entry takes that head so the director knows the figure can face front.
+PRESET_HEADS = {"hanuman": "monkey", "hanuman-child": "monkey", "vanara": "monkey", "kesari": "monkey",
+                "sugriva": "monkey", "angad": "monkey", "jambavan": "bear", "ganesha": "elephant"}
+# Presets with a child's version: a young character (casting.young_by_words) takes "<preset>-child" or no preset.
+YOUNG_PRESETS = {"hanuman": "hanuman-child"}
+NAMED_PRESETS = [
+    ("durga", r"(?:^|-)(?:durga|ambika|chandika|chamunda|mahishasuramardini)(?:$|-)"),
+    ("kali", r"(?:^|-)(?:kali|kalika|mahakali)(?:$|-)"),
+    ("vayu", r"(?:^|-)(?:vayu|pavana|pavan|marut|maruta)(?:$|-)"),
+    ("varuna", r"(?:^|-)varuna(?:$|-)"),
+    ("kartikeya", r"(?:^|-)(?:kartikeya|karttikeya|murugan|skanda|kumara|subramanya|kartik)(?:$|-)"),
+    ("jambavan", r"(?:^|-)(?:jambavan|jambavant|jambavat)(?:$|-)"),
+    ("sugriva", r"(?:^|-)(?:sugriva|sugreeva)(?:$|-)"),
+    ("kesari", r"(?:^|-)kesari(?:$|-)"),
+    ("angad", r"(?:^|-)angada?(?:$|-)"),
+    ("vanara", r"(?:^|-)(?:vanaras?|monkeys?)(?:$|-)"),
+    ("dhanvantari", r"(?:^|-)dhanvantari(?:$|-)"),
+    ("sage", r"(?:^|-)(?:durvasa|durvasas)(?:$|-)"),
+    ("asura", r"(?:^|-)(?:asuras?|daityas?|danavas?)(?:$|-)"),
+    ("deva", r"(?:^|-)(?:devas?|devatas?)(?:$|-)"),
+]
+# Norse gods and generic Norse roles (animator rigs/presets.ts). Roles only count in a Norse story.
+DEITY_PRESETS.update({"odin": "odin", "thor": "thor", "loki": "loki", "freyja": "freyja", "frigg": "frigg", "tyr": "tyr",
+                      "heimdall": "heimdall", "baldr": "baldr", "hel": "hel", "frost-giant": "jotunn"})
+NORSE_NAMED_PRESETS = [
+    ("valkyrie", r"(?:^|-)valkyr(?:ie|ies|ja)(?:$|-)"),
+    ("dwarf-smith", r"(?:^|-)(?:dwarf|dwarves|dwarfs|svartalf|svartalfar|brokkr|eitri|sindri|andvari)(?:$|-)"),
+    ("jotunn", r"(?:^|-)(?:jotunn|jotnar|jotun|giants?|thrym|ymir|surtr|surt|utgard-loki|skrymir|hrungnir|geirrod|hymir)(?:$|-)"),
+    ("viking", r"(?:^|-)(?:vikings?|einherjar|berserkers?|huscarls?)(?:$|-)"),
+]
+NORSE_MEN_ONLY = {"dwarf-smith", "jotunn", "viking"}  # these presets are bearded men: a woman or child keeps her own look
+NORSE_ROLES = [
+    ("valkyrie", r"\bvalkyr(?:ie|ies|ja)\b"),
+    ("dwarf-smith", r"\b(?:dwarf|dwarves|dwarfs|svartalf)\b"),
+    ("jotunn", r"\b(?:jotunn|jotnar|frost giants?|giants?|ice giants?)\b"),
+    ("viking", r"\b(?:vikings?|einherjar|berserkers?|huscarls?|warriors?|soldiers?|guards?|raiders?)\b"),
+]
+INDIAN_ROLES = [
+    ("sage", r"\b(?:sage|rishi|muni|ascetic)\b"),
+    ("asura", r"\b(?:asuras?|daityas?|danavas?|demons?)\b"),
+    ("deva", r"\b(?:devas?|devatas?|gods?)\b"),
+]
+SHESHA = re.compile(r"\b(?:shesha|sheshanaga|ananta|serpent bed|ocean of milk|milk ocean|kshira)", re.I)
+
+
+# Greek gods have a front-view preset of the same name (animator rigs/presets-greek). Generic Greek figures, by
+# name or by role, pick up the hero, titan, nymph or citizen look, but only in a Greek story.
+GREEK_PRESETS = ("zeus", "hera", "athena", "poseidon", "hades", "apollo", "artemis", "hermes", "aphrodite", "ares",
+                 "demeter", "dionysus", "persephone", "prometheus", "heracles")
+GREEK_NAMED_PRESETS = [
+    ("hero", r"(?:^|-)(?:achilles|hector|odysseus|ulysses|theseus|jason|agamemnon|menelaus|leonidas|ajax|diomedes|"
+             r"hoplites?|spartans?)(?:$|-)"),
+    ("titan", r"(?:^|-)(?:titans?|cronus|kronos|atlas|oceanus|hyperion|iapetus|coeus)(?:$|-)"),
+    ("nymph", r"(?:^|-)(?:nymphs?|naiads?|dryads?|oreads?|nereids?|oceanids?)(?:$|-)"),
+]
+GREEK_ROLES = [
+    ("titan", r"\btitans?\b"),
+    ("nymph", r"\b(?:nymphs?|naiads?|dryads?|nereids?)\b"),
+    ("hero", r"\b(?:heroe?s?|hoplites?|warriors?|soldiers?)\b"),
+    ("citizen", r"\b(?:citizens?|villagers?|townsfolk|townspeople|commoners?|mortals?|farmers?)\b"),
+]
+
+
+def greek_preset_for(name, cid, role):
+    if cid in GREEK_PRESETS:
+        return cid
+    key = name_key(name)
+    for preset, pattern in GREEK_NAMED_PRESETS:
+        if re.search(pattern, key):
+            return preset
+    for preset, pattern in GREEK_ROLES:
+        if re.search(pattern, role, re.I):
+            return preset
+    return None
+
+
+def preset_for(name, cid, look, tradition):
+    """The animator's deity preset for a figure, or None. Generic roles only count in a story of their own tradition."""
+    if cid in GREEK_PRESETS and ICONOGRAPHY[cid]["tradition"] == "greek":
+        return cid
+    if cid in DEITY_PRESETS:
+        return DEITY_PRESETS[cid]
+    key = name_key(name)
+    for preset, pattern in NAMED_PRESETS:
+        if re.search(pattern, key):
+            return preset
+    role = f"{look.get('role', '')} {look.get('name', '')}"
+    if tradition == "greek" or look.get("tradition") == "greek":
+        return greek_preset_for(name, cid, role)
+    if tradition == "indian":
+        for preset, pattern in INDIAN_ROLES:
+            if re.search(pattern, role, re.I):
+                return preset
+    if tradition == "norse":
+        for preset, pattern in NORSE_NAMED_PRESETS:
+            if re.search(pattern, key) and not (preset in NORSE_MEN_ONLY and look.get("rig") in ("woman", "child")):
+                return preset
+        for preset, pattern in NORSE_ROLES:
+            if re.search(pattern, role, re.I) and not (preset in NORSE_MEN_ONLY and look.get("rig") in ("woman", "child")):
+                return preset
+    return None
+
+
 def apply(name, look, rig_options=None, tradition=None):
-    """The cast entry with the figure's defining look and signature item; others are returned unchanged."""
+    """The cast entry with the figure's defining look and signature item; others are returned unchanged. A young
+    character (a child, a boy, a baby) is the same person drawn on the child rig: the canonical look gives the head,
+    tail and colours, never the grown body."""
+    out = _apply(name, look, rig_options, tradition)
+    if "creature" in out or not casting.young_by_words(name_key(name), look):
+        return out
+    if out.get("rig") in (rig_options or {}).get("human_rigs", ("man", "woman", "child", "elder", "large", "slim")) \
+            or "rig" not in out:
+        out.update(rig="child", young=True)
+        out.pop("stature", None)
+        if out.get("beard"):
+            out["beard"] = False
+        if out.get("hair_colour") in ("grey", "white"):
+            out["hair_colour"] = "black"
+        out.pop("extra_arms", None)
+        if out.get("attachments") == ["extra-arms"]:
+            out["attachments"] = []
+    return out
+
+
+def _apply(name, look, rig_options=None, tradition=None):
     if name == "ram" and look.get("rig") == "ram":
         return look
+    if kurma := tortoise(name, look, (rig_options or {}).get("rigs")):
+        return kurma
     cid = cast_identity(name, look, tradition)
     found = figure(cid or name, tradition)
     canonical, item = found or ({}, None)
     out = {**look, **canonical}
+    preset = preset_for(name, cid, out, tradition)
+    young = casting.young_by_words(name_key(name), look)
+    if young:
+        # A child is the same person drawn small: the child preset if there is one, else no adult preset.
+        if preset is None:
+            for label in (name_key(name), name_key(look.get("name") or "")):
+                base = casting.base_of(label, look) if label else None
+                grown = iconography_id(base, tradition) if base else None
+                preset = DEITY_PRESETS.get(grown) if grown else None
+                if preset:
+                    break
+        preset = YOUNG_PRESETS.get(preset)
+    if preset and preset in (rig_options or {}).get("presets", {preset: 1}) \
+            and (out.get("head", "human") == "human" or preset in PRESET_HEADS):
+        out["preset"] = preset
+        if preset in PRESET_HEADS:
+            out["head"] = PRESET_HEADS[preset]
     if cid:
         out["iconography"] = cid
     if not found and is_divine(name, look):
@@ -294,6 +446,11 @@ ICONIC_CREATURES = {
 }
 
 CREATURES = [
+    # Giants of Norse myth, drawn at full size as props: the world serpent, the dragon at the root, the ship of nails.
+    ("world-serpent", r"j[oö]rmun|world-?serpent|midgard-?serpent"),
+    ("nidhogg", r"nidh[oö]gg"),
+    ("ship-of-nails", r"naglfar|nail-?ship|ship-of-(?:the-)?nails"),
+    ("giant-wolf", r"giant-?wolf|world-?wolf"),
     ("sea-serpent", r"jormun|j[oö]rmun|midgard|world-?serpent|surasa|simhika|leviathan|ketos|cetus|sea-?(serpent|monster|dragon)"),
     ("kraken", r"kraken|charybdis|octopus|squid"),
     ("hydra", r"hydra|scylla|kaliya|kaliya-naga|(three|five|seven|many|nine)-?headed"),
@@ -311,10 +468,35 @@ CREATURE_RIGS = [("wolf", r"fenrir|fenris|skoll|hati|garm|wolf"), ("dog", r"(^|-
                  ("griffin", r"griffin|gryphon"), ("giant-spider", r"spider|arachne-spider")]
 
 
+# Kurma, Vishnu's tortoise avatar, and any tortoise or turtle: the animator's giant tortoise rig, never a humanoid.
+TORTOISE_NAME = re.compile(r"(?:^|-)(?:kurma|kurmavatara|tortoises?|turtles?)(?:$|-)", re.I)
+TORTOISE_ROLE = re.compile(r"(?:tortoise|turtle)\s+(?:avatar|form|incarnation)|^(?:the |a |an )?(?:giant |divine |great |cosmic )?"
+                           r"(?:tortoise|turtle)\b", re.I)
+
+
+def tortoise(name, look, rigs=None):
+    """The cast entry for a tortoise (by name or role), or None. Kurma is divine: a crown and a golden glow."""
+    if rigs is not None and "tortoise" not in rigs:
+        return None
+    look = look or {}
+    if not (TORTOISE_NAME.search(name_key(name)) or TORTOISE_ROLE.search(look.get("role", "") or "")):
+        return None
+    out = {**look, "rig": "tortoise", "attachments": []}
+    for field in ("head", "hair", "beard", "outfit", "extra_arms", "heads", "insignia", "item", "preset"):
+        out.pop(field, None)
+    if re.search(r"kurma|vishnu|divine|avatar", f"{name} {look.get('role', '')}", re.I):
+        out.update(aura=True, headwear="crown", skin="blue-green")
+    return out
+
+
 def creature(name, look=None, rigs=()):
     """The cast entry for a creature: {"creature": prop kind} for a monster drawn as a prop, the creature's rig for one
     that acts, or None for a person. A named god or hero (gods.FIGURES) is never a creature."""
     key = name_key(name)
+    if kurma := tortoise(name, look, rigs):
+        return kurma
+    if (look or {}).get("giant") and re.search(r"fenrir|fenris", name, re.I):
+        return {"creature": "giant-wolf"}  # a giant Fenrir fills the frame; the plain wolf rig is the small one
     for kind, aliases in ICONIC_CREATURES.items():
         if key in map(name_key, aliases):
             if kind in {"huginn", "muninn"} and "raven" in rigs:
@@ -423,6 +605,8 @@ def plot_items(cast, lines):
     """Drop signature items the script itself talks about: those are plot, staged only where the plan puts them."""
     text = " ".join(lines).lower()
     for look in cast.values():
+        if look.get("preset") == "vishnu" and SHESHA.search(text):
+            look["preset"] = "vishnu-shesha"
         entry = ICONOGRAPHY.get(look.get("iconography"), {})
         supplemental = [entry.get("offhand"), *entry.get("extra_items", [])]
         blocked = [kind for kind in dict.fromkeys(supplemental) if kind and item_named(kind, text)]

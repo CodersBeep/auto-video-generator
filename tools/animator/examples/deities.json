@@ -1,0 +1,1129 @@
+{
+ "version": 1,
+ "fps": 24,
+ "palette": "aegean",
+ "cast": {
+  "vishnu": {
+   "preset": "vishnu-shesha",
+   "name": "Vishnu"
+  },
+  "vishnu-plain": {
+   "preset": "vishnu",
+   "name": "Vishnu"
+  },
+  "shiva": {
+   "preset": "shiva",
+   "name": "Shiva"
+  },
+  "indra": {
+   "preset": "indra",
+   "name": "Indra"
+  },
+  "lakshmi": {
+   "preset": "lakshmi",
+   "name": "Lakshmi"
+  },
+  "durvasa": {
+   "preset": "sage",
+   "name": "Durvasa"
+  },
+  "deva": {
+   "preset": "deva",
+   "colour": "red"
+  },
+  "asura": {
+   "preset": "asura",
+   "colour": "teal"
+  },
+  "dhanvantari": {
+   "preset": "dhanvantari",
+   "name": "Dhanvantari"
+  },
+  "hanuman": {
+   "preset": "hanuman",
+   "name": "Hanuman"
+  },
+  "hanuman-child": {
+   "preset": "hanuman-child",
+   "name": "Hanuman Child"
+  },
+  "vanara": {
+   "preset": "vanara",
+   "name": "Vanara"
+  },
+  "kesari": {
+   "preset": "kesari",
+   "name": "Kesari"
+  },
+  "sugriva": {
+   "preset": "sugriva",
+   "name": "Sugriva"
+  },
+  "angad": {
+   "preset": "angad",
+   "name": "Angad"
+  },
+  "jambavan": {
+   "preset": "jambavan",
+   "name": "Jambavan"
+  },
+  "ganesha": {
+   "preset": "ganesha",
+   "name": "Ganesha"
+  },
+  "kartikeya": {
+   "preset": "kartikeya",
+   "name": "Kartikeya"
+  },
+  "rama": {
+   "preset": "rama",
+   "name": "Rama"
+  },
+  "sita": {
+   "preset": "sita",
+   "name": "Sita"
+  },
+  "ravana": {
+   "preset": "ravana",
+   "name": "Ravana"
+  },
+  "brahma": {
+   "preset": "brahma",
+   "name": "Brahma"
+  },
+  "vayu": {
+   "preset": "vayu",
+   "name": "Vayu"
+  },
+  "agni": {
+   "preset": "agni",
+   "name": "Agni"
+  },
+  "varuna": {
+   "preset": "varuna",
+   "name": "Varuna"
+  },
+  "yama": {
+   "preset": "yama",
+   "name": "Yama"
+  },
+  "surya": {
+   "preset": "surya",
+   "name": "Surya"
+  },
+  "durga": {
+   "preset": "durga",
+   "name": "Durga"
+  },
+  "kali": {
+   "preset": "kali",
+   "name": "Kali"
+  },
+  "garuda": {
+   "preset": "garuda",
+   "name": "Garuda"
+  }
+ },
+ "scenes": [
+  {
+   "id": "vishnu",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "vishnu",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace",
+     "extra_holding": [
+      "lotus",
+      "shankha",
+      "chakra"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    },
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "shankha",
+     "kind": "shankha",
+     "at": "center",
+     "scale": 0.45
+    },
+    {
+     "id": "chakra",
+     "kind": "chakra",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "vishnu"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "vishnu-plain",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "vishnu-plain",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace",
+     "extra_holding": [
+      "lotus",
+      "shankha",
+      "chakra"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    },
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "shankha",
+     "kind": "shankha",
+     "at": "center",
+     "scale": 0.45
+    },
+    {
+     "id": "chakra",
+     "kind": "chakra",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "vishnu-plain"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "shiva",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "shiva",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "trishul"
+    }
+   ],
+   "props": [
+    {
+     "id": "trishul",
+     "kind": "trishul",
+     "at": "center",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "shiva"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "indra",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "indra",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "vajra"
+    }
+   ],
+   "props": [
+    {
+     "id": "vajra",
+     "kind": "vajra",
+     "at": "center",
+     "scale": 0.5
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "indra"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "lakshmi",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "lakshmi",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "lotus"
+    }
+   ],
+   "props": [
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.45
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "lakshmi"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "durvasa",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "durvasa",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "staff"
+    }
+   ],
+   "props": [
+    {
+     "id": "staff",
+     "kind": "staff",
+     "at": "center",
+     "scale": 0.9
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "durvasa"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "deva",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "deva",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace"
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.5
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "deva"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "asura",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "asura",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace"
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "asura"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "dhanvantari",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "dhanvantari",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "pot",
+     "extra_holding": [
+      "lotus",
+      "shankha",
+      "chakra"
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "pot",
+     "kind": "water-pot",
+     "at": "center",
+     "scale": 0.55
+    },
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.5
+    },
+    {
+     "id": "shankha",
+     "kind": "shankha",
+     "at": "center",
+     "scale": 0.45
+    },
+    {
+     "id": "chakra",
+     "kind": "chakra",
+     "at": "center",
+     "scale": 0.55
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "dhanvantari"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "hanuman",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "hanuman",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace"
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "hanuman"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "hanuman-child",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "hanuman-child",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "hanuman-child"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "vanara",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "vanara",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "spear"
+    }
+   ],
+   "props": [
+    {
+     "id": "spear",
+     "kind": "spear",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "vanara"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "kesari",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "kesari",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "kesari"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "sugriva",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "sugriva",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace"
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "sugriva"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "angad",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "angad",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "angad"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "jambavan",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "jambavan",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "jambavan"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "ganesha",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "ganesha",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "modak"
+    }
+   ],
+   "props": [
+    {
+     "id": "modak",
+     "kind": "modak",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "ganesha"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "kartikeya",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "kartikeya",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "spear"
+    }
+   ],
+   "props": [
+    {
+     "id": "spear",
+     "kind": "spear",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "kartikeya"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "rama",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "rama",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "bow"
+    }
+   ],
+   "props": [
+    {
+     "id": "bow",
+     "kind": "bow",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "rama"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "sita",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "sita",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "lotus"
+    }
+   ],
+   "props": [
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "sita"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "ravana",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "ravana",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "sword"
+    }
+   ],
+   "props": [
+    {
+     "id": "sword",
+     "kind": "sword",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "ravana"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "brahma",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "brahma",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "book"
+    }
+   ],
+   "props": [
+    {
+     "id": "book",
+     "kind": "book",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "brahma"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "vayu",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "vayu",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "vayu"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "agni",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "agni",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "agni"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "varuna",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "varuna",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "varuna"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "yama",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "yama",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "mace"
+    }
+   ],
+   "props": [
+    {
+     "id": "mace",
+     "kind": "mace",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "yama"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "surya",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "surya",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0,
+     "holding": "lotus"
+    }
+   ],
+   "props": [
+    {
+     "id": "lotus",
+     "kind": "lotus",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "surya"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "durga",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "durga",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [
+    {
+     "id": "modak",
+     "kind": "modak",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "durga"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "kali",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "kali",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [
+    {
+     "id": "modak",
+     "kind": "modak",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "kali"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "garuda",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "garuda",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [
+    {
+     "id": "modak",
+     "kind": "modak",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "garuda"
+    }
+   ],
+   "timeline": []
+  }
+ ]
+}

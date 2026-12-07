@@ -524,3 +524,104 @@ def sequence_shot(scene, *, allow_cutaway=False):
         scene["camera"].append(inserts[0][2])
         return True
     return False
+
+
+# --- Transitions between shots ---------------------------------------------------------------------------------
+# The reference's passages are chains of slow dissolves, a new picture every 4 to 7 s; a double exposure for a
+# before and after; the picture sliding or wiping from one face to the next; a hard cut only between places.
+
+CHANGED = re.compile(r"\b(?:becom\w+|became|turn(?:s|ed)?\s+(?:in)?to|transform\w*|chang(?:e|es|ed|ing)|grew|grows|growing|"
+                     r"shr(?:ank|inks?|unk)|no longer|used to|had been|was once|were once|reborn|restor\w+|healed|"
+                     r"reviv\w+|awoke|awakened|remembered|forgot|forgotten|years later|vanish\w*|fad(?:e|es|ed)|"
+                     r"melt\w*)\b", re.I)
+EXCHANGE = re.compile(r"\b(?:giv(?:e|es|en|ing)|gave|offer\w*|hand(?:s|ed)|grant\w*|bestow\w*|replac\w+|instead of|"
+                      r"in place of|gave way|swap\w*|trad(?:e|es|ed))\b", re.I)
+EXPOSURE_GAP = 4          # a double exposure is rare: no other within this many transitions
+KEEP_TRANSITIONS = ("continue", "whip", "fade-black", "fade-white")  # the director's own choices stand
+
+
+def place_of(scene):
+    """The place a shot is in: set, room and picture. A time or weather change is still the same place."""
+    setting = scene.get("setting") if isinstance(scene.get("setting"), dict) else {}
+    return setting.get("id"), setting.get("room"), setting.get("image")
+
+
+def _void_insert(scene):
+    """A symbol on the dark void is an insert in its passage, not a place of its own."""
+    return scene.get("shot_kind") == "symbol" and (scene.get("setting") or {}).get("id") == "cosmic-void"
+
+
+def _figures(scene):
+    return [a["id"] for a in scene.get("actors", []) if not a.get("hidden")]
+
+
+def _face_of(scene):
+    """The one person whose face fills the shot, or None: a portrait close-up, an insert, or a detail on face or eyes."""
+    camera = (scene.get("camera") or [{}])[0]
+    figures = _figures(scene)
+    on = (camera.get("on") or "").partition(".")
+    if camera.get("shot") == "detail" and on[2] in ("face", "eyes") and on[0] in figures:
+        return on[0]
+    if camera.get("shot") == "insert" and (on[0] in figures or len(figures) == 1):
+        return on[0] if on[0] in figures else figures[0]
+    if camera.get("shot") == "close" and len(figures) == 1 and (camera.get("portrait") or camera.get("on") == figures[0]):
+        return figures[0]
+    return None
+
+
+def _changed_figure(earlier, scene):
+    """True when the same single figure is shown changed: a new look, a different form, or the line says so."""
+    ids = _figures(scene)
+    if len(ids) != 1 or _figures(earlier) != ids:
+        return False
+    who = ids[0]
+    looks = (earlier.get("looks") or {}).get(who), (scene.get("looks") or {}).get(who)
+    forms = [next((a.get("form") for a in s.get("actors", []) if a["id"] == who), None) for s in (earlier, scene)]
+    return bool(CHANGED.search(scene.get("narration", "")) or (looks[0] != looks[1] and any(looks)) or forms[0] != forms[1])
+
+
+def _cross_fade(earlier, scene):
+    """Two single figures linked by what the line says: one changes into, gives way to or hands over to the other."""
+    a, b = _figures(earlier), _figures(scene)
+    if len(a) != 1 or len(b) != 1 or a == b:
+        return False
+    import verbs
+    text = scene.get("narration", "")
+    return bool((CHANGED.search(text) or EXCHANGE.search(text)) and verbs._named(text, a[0]) >= 0)
+
+
+def transitions(episode, available=None):
+    """Choose how each shot of a story leads into the next: a hard cut between places; inside one place a slow
+    dissolve, a slide (then a wipe) from one face to the next, a double exposure for a figure changed or two figures
+    cross-fading. Cards, replays, graphics, the director's held scenes, whips and fades stay as they are. Returns
+    {transition: count} for the shots set."""
+    scenes = episode.get("scenes", [])
+    if episode.get("format") != "story":
+        return {}
+    available = set(available or ("cut", "dissolve", "double-exposure", "slide", "wipe"))
+    counts, since_exposure, last_face_move = {}, EXPOSURE_GAP, None
+    for earlier, scene in zip(scenes, scenes[1:]):
+        since_exposure += 1
+        if any(s.get(key) for s in (earlier, scene) for key in ("card", "replay", "graphic")):
+            last_face_move = None
+            continue
+        if scene.get("transition_in", "cut") in KEEP_TRANSITIONS:
+            continue
+        if place_of(earlier) != place_of(scene) and not (_void_insert(earlier) or _void_insert(scene)):
+            choice = "cut"
+        elif (_changed_figure(earlier, scene) or _cross_fade(earlier, scene)) and since_exposure >= EXPOSURE_GAP:
+            choice = "double-exposure"
+        elif (a := _face_of(earlier)) and (b := _face_of(scene)) and a != b:
+            choice = "wipe" if last_face_move == "slide" else "slide"
+        else:
+            choice = "dissolve"
+        if choice not in available:
+            choice = {"slide": "wipe"}.get(choice, "dissolve") if choice != "cut" else "cut"
+            if choice not in available:
+                choice = "dissolve"
+        if choice == "double-exposure":
+            since_exposure = 0
+        last_face_move = choice if choice in ("slide", "wipe") else None
+        scene["transition_in"] = choice
+        counts[choice] = counts.get(choice, 0) + 1
+    return counts

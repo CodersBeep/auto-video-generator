@@ -450,3 +450,17 @@ test("myth rooms draw their furnishings and period architecture without actors",
   assert.match(bedchamber, /data-detail="robe-peg-rail"/);
   assert.match(roomSvg("hermitage", "Indian"), /data-detail="scroll-shelf"/);
 });
+
+test("flat cut-out worlds render and are offered to the director", () => {
+  const ids = ["milk-ocean", "sky-clouds", "svarga-flat", "forest-dark", "cosmic-void", "asura-camp"];
+  const saved = JSON.parse(readFileSync(path.join(root, "manifest.json"), "utf-8"));
+  const p = palette("aegean");
+  for (const id of ids) {
+    assert.ok(saved.settings[id]?.description, `${id} is in the catalog`);
+    for (const time of ["day", "dusk", "night"]) {
+      const Draw = setting(id).Draw;
+      const html = renderToStaticMarkup(createElement("svg", null, createElement(Draw, {p, time, t: 1, cam: {cx: 780, cy: 410, zoom: 1.4}, children: null})));
+      assert.ok(html.length > 800 && html.includes("grain"), `${id} draws at ${time} with grain and vignette`);
+    }
+  }
+});

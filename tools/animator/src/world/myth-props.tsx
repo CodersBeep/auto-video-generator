@@ -248,6 +248,29 @@ export const MYTH_PROPS: Record<string, PropShape> = {
     <path d="M-2 -6 l-6 12 M2 -6 l6 12" stroke={p.cloth.green} strokeWidth={4} strokeLinecap="round" />
   </g>),
 
+  "tug-rope": prop(260, "a long taut rope across the whole stage, wound round a mountain post in the middle; two teams of figures "
+    + "stand either side holding it at hand height (the churning of the ocean with the serpent as rope, any tug of war or haul)",
+  ({p, t}) => {
+    const rope = mix(p.clay, p.cloth.yellow, 0.35), twist = shade(p, rope, 0.45), rock = stoneOf(p);
+    const sway = (x: number) => Math.sin(t * 2.4 + x / 90) * 2.2;
+    // The rope runs from one end to the other, dipping a little between the teams and the mountain.
+    const line = (y: number) => `M-600 ${y + sway(-600)} C-420 ${y + 14} -250 ${y + 6 + sway(-250)} -128 ${y} `
+      + `M128 ${y} C250 ${y + 6 + sway(250)} 420 ${y + 14} 600 ${y + sway(600)}`;
+    return <g>
+      <path d="M-170 0 L-34 -252 Q0 -266 34 -252 L170 0 Z" fill={rock} />
+      <path d="M34 -252 L170 0 L40 0 Z" fill={shade(p, rock, 0.3)} opacity={0.7} />
+      <path d="M-60 -180 L-20 -246 Q0 -252 20 -246 L60 -180 Q30 -192 0 -176 Q-30 -192 -60 -180 Z" fill={p.cloth.white} opacity={0.85} />
+      {/* The rope behind the mountain, then wound three times round it in front. */}
+      <path d={line(-96)} stroke={twist} strokeWidth={17} fill="none" strokeLinecap="round" />
+      <path d={line(-96)} stroke={rope} strokeWidth={12} fill="none" strokeLinecap="round" strokeDasharray="9 6" />
+      {[-70, -104, -138].map((y, i) => <g key={y}>
+        <path d={`M${-128 + i * 14} ${y + 4} Q0 ${y + 40} ${128 - i * 14} ${y + 4}`} stroke={twist} strokeWidth={17} fill="none" strokeLinecap="round" />
+        <path d={`M${-128 + i * 14} ${y + 4} Q0 ${y + 40} ${128 - i * 14} ${y + 4}`} stroke={rope} strokeWidth={12} fill="none"
+          strokeLinecap="round" strokeDasharray="9 6" />
+      </g>)}
+    </g>;
+  }, {width: 1200}),
+
   ring: prop(18, "a gold ring with a stone (a token, a magic ring, a signet)", ({p, t}) => <g>
     <ellipse cx={0} cy={-8} rx={9} ry={8} fill="none" stroke={gold(p)} strokeWidth={4} />
     <circle cx={0} cy={-17} r={4} fill={p.cloth.red} />

@@ -2,7 +2,7 @@ import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engin
 import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
 import {Recipe, RECIPE_OPTIONS} from "../world/recipe";
-import {ACTOR_VIEWS, Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, HAIR, HEADS, HEADWEAR, HUMAN_RIGS, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
+import {ACTOR_VIEWS, AIRBORNE_POSES, Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, FRONT_HEADS, HAIR, HEADS, HEADWEAR, HUMAN_RIGS, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
   TRANSITIONS} from "./schema";
 
 /** Every action name, read from the schema so the list never drifts. */
@@ -11,10 +11,12 @@ const ACTIONS = Action.options.flatMap((o) => {
   return "options" in field ? [...field.options] : [field.value];
 });
 import {PALETTES} from "../world/palette";
+import {PRESETS} from "../rigs/presets";
 import {SIGN_KINDS} from "../world/signs";
 import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
 import {ROOMS, ROOM_TRADITIONS} from "../world/rooms";
+import {LIGHTS, MOODS} from "../world/mood";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
 function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, context?: ShotContext): string | undefined {
@@ -72,6 +74,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   const problems: string[] = [];
   if (!PALETTES[episode.palette]) problems.push(`palette ${episode.palette} does not exist`);
   let contexts: ShotContext[] | undefined;
+  let shotsFailed = false;
   let elapsed = 0;
   let lastInsert = -Infinity;
   const hook = episode.scenes.find(scene => !scene.card && !scene.graphic && !scene.replay);
@@ -113,6 +116,10 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     elapsed += scene.duration;
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
     if (scene.setting.room && !ROOMS[scene.setting.room]) problems.push(`${where}: no room ${scene.setting.room}; rooms: ${Object.keys(ROOMS).join(", ")}`);
+    if (scene.inset?.setting && !SETTINGS[scene.inset.setting.id]) problems.push(`${where}: inset shows no setting ${scene.inset.setting.id}`);
+    if (scene.inset?.setting?.room && !ROOMS[scene.inset.setting.room]) problems.push(`${where}: inset shows no room ${scene.inset.setting.room}`);
+    if (scene.inset?.actor && !scene.actors.some(actor => actor.id === scene.inset!.actor)) problems.push(`${where}: inset portrait ${scene.inset.actor} is not an actor of the scene`);
+    if (scene.inset && !scene.inset.setting && !scene.inset.actor) problems.push(`${where}: an inset needs a setting or an actor to show`);
     if (scene.setting.recipe && !Recipe.safeParse(scene.setting.recipe).success) {
       problems.push(`${where}: invalid place recipe`);
     }
@@ -150,9 +157,15 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     }
     if (place?.water) {
       for (const actor of scene.actors) {
-        if (actor.pose !== "fly" && !actor.on && typeof actor.at === "string") {
-          problems.push(`${where}: ${actor.id} would stand on water in ${scene.setting.id}; stand them on a boat or rock (on) or make them fly`);
+        if (!AIRBORNE_POSES.includes(actor.pose) && !actor.on && typeof actor.at === "string") {
+          problems.push(`${where}: ${actor.id} would stand on water in ${scene.setting.id}; stand them on a boat or rock (on) or make them fly, leap or fall`);
         }
+      }
+    }
+    for (const actor of scene.actors) {
+      const name = typeof actor.facing === "string" ? actor.facing.split(".")[0] : "";
+      if (name && name !== "left" && name !== "right" && !kinds.has(name) && !scene.actors.some(other => other.id === name)) {
+        problems.push(`${where}: ${actor.id} faces ${name}, who is not in this scene; face left or right, or add ${name}`);
       }
     }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : "", "target" in a ? a.target : "",
@@ -167,13 +180,21 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     }
     if (problems.length === existing && !scene.graphic && place && scene.camera.some(key => key.frame?.length)) {
       try {
-        if (scene.sequence || scene.transition_in === "continue") {
-          contexts ??= episodeShots(episode, item => item.setting.room || item.setting.recipe ? 620
-            : SETTINGS[item.setting.id]?.ground ?? 620);
+        if (!shotsFailed && (scene.sequence || scene.transition_in === "continue")) {
+          try {
+            contexts ??= episodeShots(episode, item => item.setting.room || item.setting.recipe ? 620
+              : SETTINGS[item.setting.id]?.ground ?? 620);
+          } catch (error) {
+            // Planning the shared camera failed somewhere in the episode: say so once, not against every scene.
+            shotsFailed = true;
+            problems.push(`episode: could not plan the camera (${error instanceof Error ? error.message : String(error)})`);
+          }
         }
-        const issue = framingIssue(scene, scene.setting.room || scene.setting.recipe ? 620 : place.ground, episode,
-          contexts?.[index]);
-        if (issue) problems.push(`${where}: ${issue}`);
+        if (!shotsFailed) {
+          const issue = framingIssue(scene, scene.setting.room || scene.setting.recipe ? 620 : place.ground, episode,
+            contexts?.[index]);
+          if (issue) problems.push(`${where}: ${issue}`);
+        }
       } catch (error) {
         problems.push(`${where}: could not check action framing (${error instanceof Error ? error.message : String(error)})`);
       }
@@ -194,9 +215,11 @@ export function manifest() {
         floats: FLOATS.has(id), ...(p.carriesRiders ? {carriesRiders: true} : {})}])),
     rooms: Object.fromEntries(Object.entries(ROOMS).map(([id, r]) => [id, {description: r.description, outdoor: Boolean(r.outdoor), traditions: ROOM_TRADITIONS}])),
     recipe_options: RECIPE_OPTIONS,
+    moods: MOODS,
+    light_layers: LIGHTS,
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,
-    rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, human_rigs: HUMAN_RIGS, heads: HEADS},
+    rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, human_rigs: HUMAN_RIGS, front_heads: FRONT_HEADS, heads: HEADS, presets: Object.fromEntries(Object.entries(PRESETS).map(([id, preset]) => [id, preset.description]))},
     effects: EFFECTS,
     paths: PATHS,
     poses: POSES,
@@ -204,6 +227,21 @@ export function manifest() {
     transitions: TRANSITIONS,
     attachments: ["wings"],
     shots: SHOTS,
+    shot_notes: {
+      object: "a single prop or treasure as the subject: `on` names the prop, it is framed large and centred (fill 0.5 of the frame height by default; set `fill`), neighbours ignored. Use for the pot of amrita, the moon, the white horse, a garland, the conch. Add the prop's `aura: true` for a glow.",
+      detail: "an extreme close-up that frames ONLY its target and fills 0.8 of the frame height (set `fill`): `on` is an actor part (`shiva.face`, `shiva.throat`, `shiva.hand`, `shiva.feet`) or a prop part (`airavata.foot`, `airavata.head`, `amrita-pot.mouth`). It deliberately crops everything else, so the checker does not test it for clipped actions.",
+    },
+    camera_options: {
+      push: "a slow continuous push-in over the key's span on any shot: 0.06 grows the zoom 6% by the key's end (the reference's default calm motion).",
+      fill: "for object and detail shots: the share of the frame height the target fills (0.2-0.95).",
+    },
+    transition_notes: {
+      dissolve: "a slow cross-fade between pictures in one place (0.85 s in a story, 0.5 s elsewhere): the default inside a held set or passage",
+      "double-exposure": "a slow 1.5 s overprint that holds both pictures half-visible in the middle: for before and after (the same figure changed) or two figures cross-fading (Shiva dissolving into Shiva)",
+      slide: "a 0.7 s slide: the new picture pushes the old one off to the left; for a move from one face to another",
+      wipe: "a 0.5 s wipe from the left edge; the second move between faces, so two slides never come twice in a row",
+      cut: "an instant cut: between places",
+    },
     emotions: EMOTIONS,
   };
 }

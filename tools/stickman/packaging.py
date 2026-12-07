@@ -6,6 +6,8 @@ scenes' key actions, not from the topic.
 """
 
 from hashlib import sha256
+from pathlib import Path
+import os
 import re
 
 # How dramatic each kind of key moment is, for picking the cold open.
@@ -27,8 +29,31 @@ STORY_CTAS = (
 )
 
 
+DEFAULT_SERIES = "Myths Retold"
+
+
+def series_names():
+    """(series, channel) for the spoken series line and the closing call to action.
+
+    Set SERIES_NAME and CHANNEL_NAME in the environment or the project's .env. The series defaults to a neutral
+    placeholder and the channel to nothing, so no one else's name is ever spoken.
+    """
+    values = {}
+    path = Path(__file__).resolve().parents[2] / ".env"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key, separator, value = line.partition("=")
+            if separator and not key.lstrip().startswith("#"):
+                values[key.strip()] = value.strip().strip("\"'")
+    values |= {key: os.environ[key] for key in ("SERIES_NAME", "CHANNEL_NAME") if os.environ.get(key)}
+    return values.get("SERIES_NAME") or DEFAULT_SERIES, values.get("CHANNEL_NAME") or ""
+
+
 def story_cta(title):
-    """Choose a repeatable closing line for a story title."""
+    """Choose a repeatable closing line for a story title; it names the channel once one is configured."""
+    channel = series_names()[1]
+    if channel:
+        return f"If you liked this one, subscribe to {channel} and turn on the bell."
     digest = sha256(str(title or "").strip().casefold().encode("utf-8")).digest()
     return STORY_CTAS[digest[0] % len(STORY_CTAS)]
 
@@ -80,12 +105,12 @@ def package(scenes, title=None):
     return added
 
 
-def chapter_starts(chapters):
+def chapter_starts(chapters, hook_beats=HOOK_BEATS):
     """Map each card's insertion point to its numbered title. The spoken hook leads chapter one."""
     offset = 0
     starts = {}
     for number, chapter in enumerate(chapters, 1):
-        starts[HOOK_BEATS if number == 1 else offset] = f'{number}. {chapter["name"]}'
+        starts[hook_beats if number == 1 else offset] = f'{number}. {chapter["name"]}'
         offset += chapter["beats"]
     return starts
 
@@ -106,12 +131,73 @@ def silence_story_titles(episode):
         scenes.pop(index)
 
 
-def package_story(episode, title, question, *, chapters=None):
+def drop_name_labels(episode):
+    """Stories carry no on-screen name labels (user decision 2026-12-03: subtitles kept, name labels dropped).
+
+    Two mechanisms draw them: scene["character_titles"] (name titles) and scene["intros"] (the character intro cards
+    "Vishnu - preserver god" that explainers.schedule adds). 039faf3 dropped the first only, so the intro cards
+    kept appearing in stories. STORY_NAME_CARDS=1 in .env or the environment brings the intro cards back."""
+    if episode.get("format") != "story":
+        return
+    import ai_episode
+    keep_cards = str(ai_episode.local_settings().get("STORY_NAME_CARDS", "")).strip().lower() in {"1", "true", "yes"}
+    for scene in episode.get("scenes", []):
+        scene.pop("character_titles", None)
+        if not keep_cards:
+            scene.pop("intros", None)
+
+
+def without_headlines(episode):
+    """The episode as the animator should draw it: stories carry no headline boxes ("MAKE PEACE / CHURN THE OCEAN")
+    and open cold with no on-screen title box (the reference video has none; the title stays in the metadata).
+
+    The director still plans sequence headlines (director.py) and the sound design reads them to time its cues, so
+    they stay in the episode; only the copy handed to the animator loses them. STORY_HEADLINES=1 draws them and
+    STORY_TITLE_CARD=1 restores the opening title box."""
+    if episode.get("format") != "story":
+        return episode
+    import ai_episode
+    settings = ai_episode.local_settings()
+
+    def on(name):
+        return str(settings.get(name, "")).strip().lower() in {"1", "true", "yes"}
+
+    if on("STORY_HEADLINES") and on("STORY_TITLE_CARD"):
+        return episode
+    import copy
+    shown = copy.deepcopy(episode)
+    if not on("STORY_TITLE_CARD"):
+        shown.pop("title", None)
+    if not on("STORY_HEADLINES"):
+        for scene in shown.get("scenes", []):
+            for key in ("headline", "subline", "headline_at"):
+                (scene.get("sequence") or {}).pop(key, None)
+    return shown
+
+
+def beat_scene_indexes(scenes, starts):
+    """Move insertion points counted in spoken lines to indexes in the scene list.
+
+    The director splits a long line into several scenes (s6a, s6b), so line 8 is no longer scene 8. Scene ids carry
+    the line number (s8 is the eighth line); a card for line k goes before the first scene of line k or later."""
+    numbers = []
+    for scene in scenes:
+        match = re.fullmatch(r"s(\d+)[a-z]*", str(scene.get("id", "")))
+        numbers.append(int(match[1]) if match else None)
+    if any(n is None for n in numbers) or numbers != sorted(numbers):
+        return dict(starts)
+    moved = {}
+    for line, title in starts.items():
+        index = next((i for i, n in enumerate(numbers) if n > line), len(scenes))
+        moved[index] = title
+    return moved
+
+
+def package_story(episode, title, question, *, chapters=None, hook_beats=HOOK_BEATS):
     """Keep the opening scene under the title and voice the closing card as a normal scene."""
     episode["format"] = "story"
     episode["title"] = str(title or "").strip()
-    for scene in episode["scenes"]:
-        scene.pop("character_titles", None)
+    drop_name_labels(episode)
     opening = episode["scenes"][0]
     prohibited = {"fall-down", "knock-back", "strike", "stagger", "grapple", "sleep"}
     opening["timeline"] = [action for action in opening.get("timeline", [])
@@ -122,7 +208,7 @@ def package_story(episode, title, question, *, chapters=None):
         if actor.get("pose") == "lie":
             actor["pose"] = "stand"
     if chapters:
-        starts = chapter_starts(chapters)
+        starts = beat_scene_indexes(episode["scenes"], chapter_starts(chapters, hook_beats))
         scenes = []
         for index, scene in enumerate(episode["scenes"]):
             if index in starts:

@@ -1,5 +1,7 @@
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
+import {LIGHTS, MOODS} from "../world/mood";
+import {PRESET_NAMES, expandPreset} from "../rigs/presets";
 
 /**
  * episode.json: the contract between the Python planner and this renderer.
@@ -8,37 +10,60 @@ import {z} from "zod";
  */
 
 export const SLOTS = ["far-left", "left", "center-left", "center", "center-right", "right", "far-right"] as const;
-export const SHOTS = ["extreme-wide", "establishing", "wide", "medium", "close", "insert"] as const;
+export const SHOTS = ["extreme-wide", "establishing", "wide", "medium", "close", "insert", "object", "detail"] as const;
 export const EMOTIONS = ["neutral", "happy", "sad", "angry", "shock", "fear", "curious", "determined", "smug",
   "laughing"] as const;
 export const EASES = ["linear", "in", "out", "inOut", "entrance", "settle", "travel", "walk", "exit", "cut"] as const;
 /** "stand" is the relaxed standing pose and "fly" the Icarus flyer; the rest are key poses of the rig. */
 export const POSES = ["stand", "fly", "idle", "point", "cheer", "think", "shrug", "surprised", "sit", "kneel", "cower",
-  "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground"] as const;
+  "bow", "pray", "arms-crossed", "carry", "hold", "push", "listen", "determined", "lie", "sit-ground",
+  "leap", "fall", "hurl", "reach-up", "grow", "lotus"] as const;
+/** Poses with no floor under the figure (flying, leaping, falling): they may sit over sea or sky at a named place. */
+export const AIRBORNE_POSES: readonly string[] = ["fly", "leap", "fall"];
 export const HUMAN_RIGS = ["man", "woman", "child", "elder", "large", "slim"] as const;
 export const ACTOR_VIEWS = ["profile", "front"] as const;
 export const RIGS = [...HUMAN_RIGS, "raven", "wolf", "dog", "wyvern", "cyclops", "stone-golem",
-  "giant-spider", "griffin", ...HOOFED_RIGS] as const;
+  "giant-spider", "griffin", "tortoise", ...HOOFED_RIGS] as const;
 export const OUTFITS = ["tunic", "robe", "dress", "sari", "armour", "suit", "jacket", "coat", "uniform", "spacesuit",
   "casual"] as const;
 export const HAIR = ["short", "curly", "long", "bun", "bald", "ponytail"] as const;
 export const HEADWEAR = ["none", "crown", "helmet", "laurel", "hat", "headscarf", "turban", "hood", "cap", "mukut",
-  "peacock-crown", "snakes", "winged-helmet", "jata", "veil", "diadem", "crescent"] as const;
-export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue", "blue-grey", "blue-green", "blue-black"] as const;
+  "peacock-crown", "snakes", "winged-helmet", "jata", "veil", "diadem", "crescent", "kirita",
+  // Greek front-view headwear (rigs/FrontGreek).
+  "corinthian", "gold-laurel", "stephane", "petasos", "ivy-wreath", "flower-wreath", "wheat-crown", "iron-crown"] as const;
+export const SKINS = ["light", "medium", "tan", "brown", "dark", "blue", "blue-grey", "blue-green", "blue-black", "deep-blue",
+  "red-brown", "red",
+  // Norse: the frost giant's rime-pale skin and the ash-pale skin of the dead.
+  "frost", "ash"] as const;
 /** Heads for figures from myth: an elephant-headed god such as Ganesha, a monkey god such as Hanuman. */
 /** Animal heads (rigs/AnimalHeads): Jambavan the bear, Garuda the bird, Nandi and the Minotaur, Narasimha, Varaha, Hayagriva. */
 export const HEADS = ["human", "elephant", "monkey", "bear", "bird", "bull", "lion", "boar", "horse"] as const;
 /** Body extras: wings, a tail, a second pair of arms (Vishnu, Durga), Odin's eye patch, Shiva's third eye and serpent. */
 /** What a character is made of: flesh, or turned to stone (Medusa's victims) or gold (Midas's touch). */
 export const MATERIALS = ["flesh", "stone", "gold"] as const;
-export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent", "split-face"] as const;
+export const ATTACHMENTS = ["wings", "tail", "extra-arms", "eye-patch", "third-eye", "serpent", "split-face",
+  // Front-view deity details (rigs/FrontDeity): bare chest with a sash, tilak lines, Shiva's blue throat, Shesha's
+  // hood and coils behind a figure, a golden halo ring, fangs.
+  "bare-chest", "tilak", "blue-throat", "shesha", "prabha", "fangs",
+  // Greek front-view details (rigs/FrontGreek): Athena's aegis, a himation drape, Hera's peacock fan, Apollo's sun.
+  "aegis", "himation", "peacock-fan", "sunburst",
+  // Front-view Norse details (rigs/FrontNorse): Odin's ravens, Freyja's falcon-feather cloak, Frigg's keys, Thor's
+  // iron gauntlets, the frost giant's ice, the smith's apron, Loki's sly look and the dead half of Hel.
+  "ravens", "falcon-cloak", "keys", "gauntlets", "frost", "apron", "sly",
+  // Vayu's streaming wind sash (rigs/FrontAnimal).
+  "wind-sash",
+  // Iconography (rigs/Iconography): behind-the-figure halos and canopies. petal-halo and sun-halo sit behind the head,
+  // flame-halo behind the whole body, feather-fan behind the shoulders, umbrella over the head, serpent-hood is a
+  // five-headed cobra hood (shesha keeps its seven heads and coils).
+  "petal-halo", "sun-halo", "flame-halo", "feather-fan", "umbrella", "serpent-hood"] as const;
 /** Brief gestures: the actor returns to its previous pose afterwards. */
 export const GESTURES = ["shrug", "wave", "nod", "bow", "celebrate", "jump", "think", "pray", "recoil", "strike",
   "stagger", "embrace", "eat"] as const;
 export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as const;
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
-  "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave"] as const;
-export const TRANSITIONS = ["cut", "continue", "dissolve", "fade-black", "fade-white", "whip", "wipe"] as const;
+  "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave", "lightning-strike", "sun-disc", "motion-trail",
+  "light-cone", "radiant-burst", "dark-entity", "arch-inset", "spreading-stain", "silhouette-crowd"] as const;
+export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe", "slide"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
 /** An actor or prop id, optionally with a part: "jar" or "jar.lid". */
@@ -59,12 +84,16 @@ const colour = z.string().regex(/^([a-z]+|#[0-9a-fA-F]{6})$/);
 
 export const Costume = z.enum(["veil", "dress", "necklace", "cloak", "robe", "armour"]);
 
-export const Look = z.object({
+const LookShape = z.object({
   rig: z.enum(RIGS),
+  /** A named deity look (rigs/presets): its design fields are filled in when the episode is parsed. */
+  preset: z.enum(PRESET_NAMES).optional(),
   name: z.string().min(1).max(48).optional(),
   role: z.string().min(1).max(60).optional(),
   tradition: z.enum(["indian", "greek", "norse"]).optional(),
   extra_arms: z.number().int().min(0).max(6).default(0),
+  /** Body size relative to the rig: gods are drawn larger than life. */
+  stature: z.number().min(0.8).max(1.5).default(1),
   heads: z.number().int().min(1).max(10).default(1),
   insignia: z.array(z.enum(["tiger-skin", "rudraksha", "quiver", "skull-garland", "sun-disc", "flame-crown",
     "earrings", "winged-sandals", "lion-skin", "shackles", "megingjord", "loki-brooch",
@@ -88,6 +117,9 @@ export const Look = z.object({
   attachments: z.array(z.enum(ATTACHMENTS)).default([]),
 });
 
+/** A look may name a preset; the preset\'s design fields are applied before the rest is checked. */
+export const Look = z.preprocess(expandPreset, LookShape) as unknown as z.ZodType<z.output<typeof LookShape>, z.ZodTypeDef, z.input<typeof LookShape>>;
+
 /** What can change mid-story for one scene: a disguise, a transformation. Body, head and skin tone cannot. */
 export const LookOverride = z.object({
   disguised: z.boolean().optional(),
@@ -106,6 +138,9 @@ export const Actor = z.object({
   on: id.optional(),
   meditating: z.boolean().optional(),
   pose: z.enum(POSES).default("stand"),
+  /** For pose fly: "fast" draws the body level, arms thrust ahead, tail streaming (a hero in flight across the sky);
+   *  the default hover keeps a god upright in the air. */
+  flight: z.enum(["hover", "fast"]).optional(),
   facing: z.union([z.enum(["left", "right"]), target]).default("right"),
   /** Profile or straight-on artwork. Facing still sets the direction on stage. */
   view: z.enum(ACTOR_VIEWS).optional(),
@@ -229,6 +264,8 @@ export const Action = z.discriminatedUnion("do", [
   }),
   z.object({...base, do: z.literal("tilt"), who: id, angle: z.number().min(-360).max(360)}),
   z.object({...base, do: z.literal("scale"), who: id, scale: z.number().min(0.15).max(4)}),
+  /** The actor grows to a giant over the duration (default 3 s): the grow pose, scaling up to `scale` times its size. */
+  z.object({...base, do: z.literal("grow"), who: id, scale: z.number().min(1.2).max(4).default(3.2)}),
   z.object({...base, do: z.literal("shake"), who: id, strength: z.number().min(0).max(1).default(0.5)}),
   /** Wings lose feathers over the action's duration; loose feathers fall away on their own. */
   z.object({...base, do: z.literal("shed"), who: id, amount: z.number().min(0).max(1).default(1)}),
@@ -241,6 +278,8 @@ export const Action = z.discriminatedUnion("do", [
     to: target.optional(),
     /** A held radial burst. Legacy burst cues are short impact flashes. */
     radial: z.boolean().optional(),
+    /** How a sun-disc is drawn: a plain disc, or a ripe fruit (stem and leaf) for a child who mistakes it for one. */
+    look: z.enum(["disc", "fruit"]).optional(),
     amount: z.number().int().min(1).max(300).default(30),
     colour: z.string().optional(),
   }),
@@ -264,6 +303,14 @@ export const CameraKey = z.object({
   shake: z.number().min(0).max(1).default(0),
   /** "low" looks up at the subject so a god or giant looms: the face rides high in the frame, the ground drops out. */
   angle: z.enum(["low"]).optional(),
+  /**
+   * For shots "object" and "detail": the share of the frame height the target fills (object default 0.5, detail 0.8).
+   * `on` names the target: a prop ("amrita-pot", "airavata.foot") or an actor part ("shiva.face", "shiva.throat",
+   * "shiva.hand", "shiva.feet"). These shots frame only the target and ignore its neighbours.
+   */
+  fill: z.number().min(0.2).max(0.95).optional(),
+  /** A slow continuous push-in over the key's span: the zoom grows by this fraction by the key's end (0.06 = 6%). */
+  push: z.number().min(0).max(0.3).optional(),
 });
 
 /** A full-frame infographic, as built by tools/stickman/graphics.py (plus a heading). */
@@ -324,15 +371,55 @@ export const Scene = z.object({
     /** A place built from kit parts instead of a library setting (world/recipe.tsx); validated there. */
     recipe: z.record(z.string(), z.unknown()).optional(),
     light: z.enum(["warm", "cool"]).optional(),
+    /**
+     * The scene's mood grade (world/mood.ts): night, dusk, dawn, cosmic, sacred, dread or day. It tints the sky, the
+     * ground and the figures, adds the glow, vignette and grain, and shades the puppets. Left out, the scene is
+     * drawn as before, by its time of day alone.
+     */
+    mood: z.enum(MOODS).optional(),
+    /** Light layers behind and in front of the figures; left out, the mood's own set is used. */
+    lights: z.array(z.enum(LIGHTS)).max(4).optional(),
     /** Scene haze strength. Explicit zero also disables the automatic outdoor dusk/night mist. */
     haze: z.number().min(0).max(0.45).optional(),
+    /**
+     * An illustrated backdrop painted by an image model, drawn instead of the library place (`id` stays as the
+     * fallback if the file is missing). `src` is relative to the folder holding the episode JSON; render.ts copies
+     * each referenced file into the bundle's public folder (see src/spec/images.ts) so the browser can load it.
+     * `ground` is the fraction of the frame height (0..1) where actors' feet stand on that picture.
+     * Time-of-day tint, weather and haze still apply over it.
+     */
+    image: z.object({src: z.string().min(1).max(200), ground: z.number().min(0.3).max(0.98).default(0.78)}).optional(),
   }).default({}),
+  /**
+   * A full-frame illustrated tableau for the whole scene (the serpent round the mountain in the milk sea), drawn
+   * instead of the setting with a slow, eased Ken Burns move. `src` is resolved like `setting.image`. `move` is
+   * the camera on the picture, `focus` the point (fractions of the frame) a push-in closes on. Actors and props
+   * may still be listed and draw on top; subtitles and inserts are unaffected.
+   */
+  setpiece: z.object({
+    src: z.string().min(1).max(200),
+    move: z.enum(["push-in", "pan-left", "pan-right", "still"]).default("push-in"),
+    focus: z.object({x: z.number().min(0).max(1), y: z.number().min(0).max(1)}).default({x: 0.5, y: 0.45}),
+  }).optional(),
+  /**
+   * An inset layer over the picture: a circle or ornamental arch (a round window onto a treasury, a portrait
+   * medallion). The inside is a second set (`setting`) or one actor's head and shoulders (`actor`, drawn only there).
+   * `at` is the centre as fractions of the frame; `size` is the radius as a fraction of the frame height.
+   */
+  inset: z.object({
+    shape: z.enum(["circle", "arch"]).default("circle"),
+    at: z.object({x: z.number().min(0).max(1), y: z.number().min(0).max(1)}).default({x: 0.5, y: 0.5}),
+    size: z.number().min(0.08).max(0.7).default(0.3),
+    setting: z.object({id: z.string(), time: z.enum(["dawn", "day", "dusk", "night"]).optional(), room: z.string().optional()}).optional(),
+    actor: id.optional(),
+    ring: colour.optional(),
+  }).optional(),
   /** Draws this infographic full-frame instead of the setting and cast. */
   graphic: Graphic.optional(),
   /** A timed picture overlay. The scene and narration continue underneath. */
   insert: Insert.optional(),
   intros: z.array(Insert.options[3]).optional(),
-  actors: z.array(Actor).max(10).default([]),
+  actors: z.array(Actor).max(24).default([]),
   /** Appearance changes for this scene only, by actor id: Thor in a bridal veil, a figure turned to stone. */
   looks: z.record(id, LookOverride).default({}),
   props: z.array(Prop).max(30).default([]),
@@ -345,7 +432,7 @@ export const Scene = z.object({
   /** A cold open: replays another scene's frames from `from` seconds, pushing in to `push` zoom. */
   replay: z.object({scene: id, from: z.number().min(0), push: z.number().min(1).max(2).default(1.25)}).optional(),
   card: z.object({title: z.string().default(""), calm: z.boolean().optional(), chapter: z.literal(true).optional(),
-    subscribe_at: z.number().nonnegative().optional()}).optional(),
+    subscribe_at: z.number().nonnegative().optional(), end_at: z.number().nonnegative().optional()}).optional(),
   /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),
@@ -407,7 +494,9 @@ export const Episode = z.object({
     }
     for (const prop of scene.props) {
       if (prop.lap && !scene.actors.some(a => a.id === prop.lap)) issue(`${prop.id} rests on unknown lap ${prop.lap}`);
-      if (prop.on && !props.has(prop.on)) issue(`${prop.id} stands on unknown prop ${prop.on}`);
+      if (prop.on && !props.has(prop.on) && !scene.actors.some(a => a.id === prop.on)) {
+        issue(`${prop.id} stands on unknown prop or actor ${prop.on}`);
+      }
     }
     const refs: unknown[] = scene.timeline.flatMap((a) => ["who" in a ? a.who : undefined,
       "target" in a ? a.target : undefined, "from" in a ? a.from : undefined, "to" in a ? a.to : undefined,
@@ -416,6 +505,9 @@ export const Episode = z.object({
       if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref) && !things.has(ref.split(".")[0])) {
         issue(`${ref} is not in scene ${scene.id}`);
       }
+    }
+    for (const key of scene.camera) {
+      if ((key.shot === "object" || key.shot === "detail") && !key.on) issue(`a ${key.shot} shot needs "on" (the prop or actor part it frames)`);
     }
     if (scene.speaker && !scene.actors.some((a) => a.id === scene.speaker)) issue(`speaker ${scene.speaker} is not in the scene`);
     for (const action of scene.timeline) {
@@ -458,10 +550,12 @@ export type SceneSpec = z.infer<typeof Scene>;
 export type ActionSpec = z.infer<typeof Action>;
 export type LookSpec = z.infer<typeof Look>;
 
-/** Only plain human figures have front artwork; creatures and extra limbs keep their profile rigs. */
+/** Heads with front artwork (rigs/FrontAnimal): human, and the monkey, bear and elephant of Hanuman, Jambavan and Ganesha. */
+export const FRONT_HEADS = ["human", "monkey", "bear", "elephant"] as const;
+/** Only people (and the animal-headed gods of myth) have front artwork; creatures and extra limbs keep their profile rigs. */
 export function hasFrontView(look: LookSpec | undefined): boolean {
-  return !!look && (HUMAN_RIGS as readonly string[]).includes(look.rig) && look.head === "human" &&
-    look.heads === 1 && look.extra_arms === 0 && !look.attachments.includes("extra-arms");
+  return !!look && (HUMAN_RIGS as readonly string[]).includes(look.rig) &&
+    (FRONT_HEADS as readonly string[]).includes(look.head) && look.extra_arms <= 6;
 }
 export type PropSpec = z.infer<typeof Prop>;
 export type ActorSpec = z.infer<typeof Actor>;

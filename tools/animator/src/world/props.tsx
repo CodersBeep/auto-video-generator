@@ -5,18 +5,24 @@ import {Feather} from "../rigs/Wings";
 import {LIBRARY} from "./library";
 import {LANDMARK_PROPS} from "./myth-landmarks";
 import {MONSTER_PROPS} from "./monster-props";
+import {GIANT_CREATURE_PROPS} from "./giant-creatures";
 import {ADVENTURE_PROPS} from "./adventure-props";
 import {FORTIFICATION_PROPS} from "./fortification";
 import {SUN_BOX} from "./raven-components";
 import {CelestialChariot} from "./celestial-chariot";
 import {SEAT_PROPS} from "./seats";
+import {EMBLEM_PROPS} from "./emblem-props";
+import {COIL_PROPS} from "./coil-props";
+import {LOTUS_PROPS} from "./lotus-props";
 import {SIGN_PROPS} from "./signs";
 import {BATTLE_PROPS} from "./battle-props";
 import {ICONIC_CREATURE_PROPS, ICONIC_ITEMS} from "./iconography-props";
 import {MYTH_FLOATS, MYTH_PROPS} from "./myth-props";
+import {SHOT_PROPS} from "./shot-props";
 import {NATURE_FLOATS, NATURE_PROPS} from "./nature-props";
 import {EVERYDAY_PROPS} from "./everyday-props";
 import {COMMON_PROPS} from "./common-props";
+import {HERO_PROPS} from "./hero-props";
 
 /** Local coordinates: (0, 0) is the middle of the prop's base, y grows downward, so the top is -height. */
 export type PropShape = {
@@ -151,6 +157,10 @@ export const PROPS: Record<string, PropShape> = {
   ...FORTIFICATION_PROPS,
   ...ADVENTURE_PROPS,
   ...MONSTER_PROPS,
+  ...GIANT_CREATURE_PROPS,
+  ...EMBLEM_PROPS,
+  ...COIL_PROPS,
+  ...LOTUS_PROPS,
   ...LANDMARK_PROPS,
   ...SIGN_PROPS,
   ...SEAT_PROPS,
@@ -158,6 +168,8 @@ export const PROPS: Record<string, PropShape> = {
   ...NATURE_PROPS,
   ...EVERYDAY_PROPS,
   ...COMMON_PROPS,
+  ...HERO_PROPS,
+  ...SHOT_PROPS,
   // Drawn by the scene from the episode's icon SVGs; listed so it has a size and can be held or placed.
   icon: {height: 80, description: "an icon from the library, for any thing no prop covers (name it in icon)", parts: {},
     Draw: () => <g />},
@@ -172,7 +184,7 @@ export function propShape(kind: string): PropShape {
 const PERIODS = ["ancient", "medieval", "modern", "future"];
 
 /** Things that may rest on water. */
-export const FLOATS = new Set(["boat", "canoe", "longship", "rock", "cliff", "temple-cliff", "feather", "swan", "sea-serpent", "kraken", "hydra", ...MYTH_FLOATS, ...NATURE_FLOATS]);
+export const FLOATS = new Set(["boat", "canoe", "longship", "rock", "cliff", "temple-cliff", "feather", "swan", "sea-serpent", "kraken", "hydra", "giant-wolf", "world-serpent", "nidhogg", "ship-of-nails", ...MYTH_FLOATS, ...NATURE_FLOATS, "moon"]);
 
 /**
  * The period a prop is drawn in: its own era if given, otherwise the first period the setting and the prop

@@ -28,18 +28,24 @@ from urllib.error import HTTPError, URLError
 
 import quality
 import blocking
+import casting
 import counters
 import editing
 import effects
 import explainers
+import mood as mood_grades
+import motion
 import myth_actions
 import extras
 import gods
+import hero
 import spectacle
 import packs
 import patterns
+import places
 import posture
 import requirements
+import shotlist
 import signs
 import story
 import verbs
@@ -205,7 +211,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         "Use cyclops for a one-eyed giant such as Polyphemus, stone-golem for an animated stone guardian, "
         "giant-spider for a monstrous spider, and griffin for an eagle-headed winged lion. "
         "A monster that is not a person and has none of these rigs (a sea serpent, giant octopus, many-headed "
-        "serpent, snake) gets \"creature\": one of sea-serpent, kraken, hydra, snake, and is drawn as that prop. "
+        "serpent, snake) gets \"creature\": one of sea-serpent, kraken, hydra, snake, and is drawn as that prop; Norse giants "
+        "are world-serpent (Jormungandr), nidhogg, ship-of-nails (Naglfar) and giant-wolf (Fenrir at full size). "
         "If a creature becomes human, cast that human form separately. Draw gods as their myths do: Ganesha "
         "has head elephant; Hanuman has head monkey and a tail; Jambavan has head bear; Garuda and Jatayu head bird with "
         "wings; Nandi and the Minotaur head bull; Narasimha head lion; Varaha head boar; Krishna, Vishnu, Rama and Shiva have skin blue; Hindu "
@@ -331,7 +338,7 @@ def male_read(look):
 # spreads them (Parvati with an elephant head, every god blue), and those read as mistakes on screen.
 MYTH_LOOKS = {
     ("head", "elephant"): r"ganesh|ganapati|vinayak|gajanan",
-    ("head", "monkey"): r"hanuman|sugriva|vali|bali|angada|vanara|monkey",
+    ("head", "monkey"): r"hanuman|sugriva|vali|bali|angad\w*|kesari|vanara|monkey",
     ("skin", "blue"): r"krishna|vishnu|rama\b|^ram$|shiva|narayan|balaram",
     ("headwear", "snakes"): r"medusa|gorgon",
     # Animal heads (rigs/AnimalHeads): only for the figures who have one, so a king is never drawn as a bull.
@@ -484,6 +491,28 @@ def myth_tradition(topic, cast, narration="", planned=""):
     return winner if scores[winner] else "other"
 
 
+OCEAN_LINE = re.compile(r"\b(?:ocean|seashore|shore|coast|beach|waves|churn\w*)\b|\bthe sea\b", re.I)
+NOT_OCEAN = re.compile(r"\b(?:butter|curds?|cream|milk(?:maid)?s?|ghee)\b", re.I)
+FOREST_LINE = re.compile(r"\b(?:in|into|through|across|inside|deep in|enters?|reach(?:es)?) the (?:\w+ )?"
+                         r"(?:forest|woods|jungle|wilderness)\b", re.I)
+MOUNTAIN_LINE = re.compile(r"\b(?:on|up|atop|climbs?|to|at the (?:top|summit|foot) of|summit of|top of) "
+                           r"(?:the |a )?(?:\w+ )?(?:mountain|peak|mount|mountains|himalayas?)\b(?! \w+ (?:becomes|sinks|is|was))", re.I)
+
+
+def natural_place(line, places, inside=True):
+    """The outdoor setting a line names, so ocean lines happen at the shore and forest lines in the forest
+    instead of inheriting the sequence's palace or heaven. People stand on a shore, never on open water."""
+    if OCEAN_LINE.search(line) and not NOT_OCEAN.search(line):
+        return next((name for name in ("sandy-shore", "rocky-coast", "sea-cliff", "lanka") if name in places), None)
+    if not inside:
+        return None  # a place the plan already chose outdoors stands
+    if FOREST_LINE.search(line):
+        return "forest" if "forest" in places else None
+    if MOUNTAIN_LINE.search(line):
+        return "mountains" if "mountains" in places else None
+    return None
+
+
 def story_place(entry, line, hint, previous, tradition, places, rooms):
     """Resolve the location of the action, using the planned location for unmarked beats."""
     candidate = entry.get("setting") or hint.get("setting")
@@ -515,6 +544,12 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
         place = sea_setting if sea_setting in places else "sea"
     if WATER_CUE.search(line) and cue != "indoor" and re.search(r"\b(?:sails?|sailed|sailing|on the (?:open )?sea)\b", line, re.I):
         place = "sea" if "sea" in places else place
+    shore = None
+    if cue != "indoor" and not travel and not named and not FLIGHT.search(line) and place not in COASTAL \
+            and not (place == "plain" and entry.get("recipe")):
+        shore = natural_place(line, places, inside=indoor_setting(place, entry) or place in ("svarga", "sky"))
+        if shore:
+            place = shore
     if place in foreign:
         place = prior if prior in places and prior not in foreign else None
         if hint.get("setting") == "sky" and not travel and tradition in LANDMARK_DEFAULT:
@@ -528,7 +563,7 @@ def story_place(entry, line, hint, previous, tradition, places, rooms):
             place = next((key for key in ("forest", "mountains", "riverbank", "sea") if key in places), "plain")
 
     named_room = None if travel else special_room(line, rooms)
-    indoor = cue != "outdoor" and not travel and not re.search(r"\b(?:would|what if)\b", line, re.I) and (
+    indoor = cue != "outdoor" and not shore and not (place in COASTAL and cue != "indoor") and not travel and not re.search(r"\b(?:would|what if)\b", line, re.I) and (
         cue == "indoor" or named_room or ROOM_EVENT.search(line) or BED.search(line) or re.search(r"\bwakes?\b.*\b(?:beside|bed)\b", line, re.I)
         or hint.get("setting") == "palace" and tradition in HALLS)
     if indoor:
@@ -740,7 +775,7 @@ def moves_place(narration):
     return any(not verbs.hypothetical(narration, m.start()) for m in PLACE_MOVE.finditer(narration))
 
 
-SEQUENCE_PLACE = ("setting", "time", "weather", "room", "site", "recipe", "light", "haze", "empty")
+SEQUENCE_PLACE = ("setting", "time", "weather", "room", "site", "recipe", "light", "haze", "empty", "mood", "lights")
 WEATHER = ("calm", "wind", "rain")
 
 
@@ -836,6 +871,8 @@ def _sequence_plan(result, rows, cast, places, rooms, recipes, require_presence,
                 place_hint["light"] = item["light"]
             if type(item.get("haze")) in (int, float):
                 place_hint["haze"] = min(0.45, max(0, item["haze"]))
+            if item.get("mood") in mood_grades.MOODS and "place" in item:
+                place_hint["mood"] = item["mood"]
             if item.get("empty") is True:
                 place_hint["empty"] = True
             if item.get("anchor") is True:
@@ -996,6 +1033,42 @@ def hook_subject(line, cast):
     return None
 
 
+# The gods' own world, by tradition. A passage whose cast includes the ruler of the gods is set there, not on a generic
+# road: the plan took "on a road" in the line as overland travel, but the story has Indra, Zeus or Odin at home.
+GODS_HOME = {"Indian": "svarga", "Greek": "olympus", "Norse": "asgard"}
+GOD_KING = re.compile(r"\b(?:king|queen|ruler|lord|chief|father|master)\s+of\s+(?:the\s+)?(?:gods|devas|heavens?|olympians|"
+                      r"aesir|immortals|sky)\b|\ballfather\b|\bsky[- ]?father\b", re.I)
+WAYSIDE = {"hill-road", "desert-road", "snowfield-road", "plain", "mountains", "forest", "norse-pine-forest", "greek-grove",
+           "village", "desert", "snowy-mountain-path", "sandstone-pass"}
+EARTHLY = re.compile(r"\b(?:disguis\w+|wanderer|travell?er|mortals?|on earth|earthly|human|beggar|stranger)\b", re.I)
+
+
+def gods_home(plan, rows, cast, tradition, places):
+    """Put a passage with the ruler of the gods at the gods' own place (heaven, Olympus, Asgard) when the plan set it
+    on a generic wayside and nothing in the passage is a journey or a visit to the mortal world."""
+    home = GODS_HOME.get(tradition)
+    if home not in places:
+        return
+    lines = {}
+    for sid, line, _, _, graphic in rows:
+        group = (plan.get(sid, {}).get("sequence") or {}).get("id")
+        if group and not graphic:
+            lines.setdefault(group, []).append((sid, line))
+    for group, members in lines.items():
+        text = " ".join(line for _, line in members)
+        entries = [plan[sid] for sid, _ in members]
+        if (any(e.get("setting") not in WAYSIDE for e in entries) or travel_cue(text) or moves_place(text)
+                or EARTHLY.search(text) or any(e.get("recipe") or e.get("site") for e in entries)):
+            continue
+        named = set(verbs.mentions(text, cast)) | set((entries[0].get("sequence") or {}).get("cast") or ())
+        if any(GOD_KING.search(f"{cast[c].get('role', '')} {cast[c].get('name', '')}") for c in named if c in cast) \
+                or GOD_KING.search(text):
+            for entry in entries:
+                entry["setting"] = home
+                for key in ("room", "site", "recipe", "empty"):
+                    entry.pop(key, None)
+
+
 def resolve_world(plan, rows, cast, tradition, places, rooms, *, chapter_starts=()):
     """Repair both fresh and saved plans before continuity can carry a backdrop across a cut."""
     previous = {}
@@ -1034,6 +1107,7 @@ def resolve_world(plan, rows, cast, tradition, places, rooms, *, chapter_starts=
             locations[root] = entry
         previous = entry
         previous_group, previous_location = group, location
+    gods_home(plan, rows, cast, tradition, places)
     anchor_hook(plan, rows, cast)
 
     used, anchors = set(), {}
@@ -1267,7 +1341,8 @@ def plan_world_batch(settings, topic, rows, cast, era, catalog, *, story_format=
         "promise of arrival does not move the scene there. Match the culture: Indian stories in Indian places, "
         "Greek stories in Greek places, Norse stories in Norse places. Feasts, weddings, councils and "
         "audiences happen indoors (a hall or palace), journeys and battles outdoors. For overland travel, use a "
-        "road or trail that matches the terrain named in the line. A hall, household, palace, chamber, doorway, "
+        "road or trail that matches the terrain named in the line; a road is for a journey, so a line that only meets or talks "
+        "with the king of the gods \"on a road\" is still the gods' own world (heaven, Olympus, Asgard). A hall, household, palace, chamber, doorway, "
         "threshold, lamplight or stone floor calls for an interior of the tradition. Use a courtyard for courtyard action. "
         "On Kailash, use an Indian hall or hermitage for household scenes. Use sea, shore or river settings only "
         "when the line mentions water travel, sea, shore, river, or a boat. "
@@ -1278,6 +1353,9 @@ def plan_world_batch(settings, topic, rows, cast, era, catalog, *, story_format=
         "options below. Reuse site for the same physical place. For a fixed object this scene depends "
         "on, use landmarks with one or more of " + ", ".join(requirements.LANDMARKS) + ". "
         "For an underlit location, choose light warm or cool and haze between 0 and 0.30 if it suits the place.\n"
+        "- mood (optional, per sequence): the colour of the scene, one of " + ", ".join(mood_grades.MOODS) + ". Most myth scenes "
+        "are dark: night or dusk for ordinary moments, cosmic for heavens and creation, sacred for blessings and gods, dread "
+        "for curses and monsters, dawn for hope; day only when the line is plainly bright. Leave it out to let the staging pick.\n"
         "- room (optional, inside a building): which part of the place the line happens in, from the rooms below. "
         "A palace story moves through its rooms as the story does: orders in the throne room, the meal in the feast "
         "hall, the stores in the treasury, prayers at the shrine, a walk in the garden, arrivals at the gate. Leave it "
@@ -1424,6 +1502,8 @@ def plan_world_batch(settings, topic, rows, cast, era, catalog, *, story_format=
             entry["light"] = item["light"]
         if type(item.get("haze")) in (int, float):
             entry["haze"] = min(0.45, max(0, item["haze"]))
+        if item.get("mood") in mood_grades.MOODS and "place" in item:
+            entry["mood"] = item["mood"]
         if isinstance(item.get("room"), str) and item["room"] in rooms:
             entry["room"] = item["room"]
         if isinstance(item.get("picture"), str) and item["picture"].strip():
@@ -1561,6 +1641,84 @@ def kit_rules(text, plan=False):
                    if (name in PLAN_KITS) == plan and re.search(trigger, text, re.I))
 
 
+STORY_SHOTS = (
+    "- STORY SHOTS. A story is cut like a picture book read aloud: one picture per sentence, each held 3-7 seconds, "
+    "dissolving into the next, the whole passage in ONE place. Each line comes with \"pieces\" (its sentences and "
+    "clauses, already cut). Give the scene a \"shots\" list with exactly one entry per piece, in order. Each entry: "
+    "{\"type\", \"subject\", \"frame\", and only when needed \"with\", \"pose\", \"gesture\", \"effect\"}.\n"
+    "  Types, chosen by what the SENTENCE IS ABOUT (a noun like garland, pot, moon, horse or poison is an object "
+    "or symbol shot, not people standing about):\n"
+    "  character: one figure, two at most (\"subject\": a cast id; \"with\": the second cast id, or a prop for a "
+    "mount or a held thing). One pose and at most ONE gesture (nod, bow, pray, think, shrug, recoil, hold-up, "
+    "point-at, talk-to). No walking or running unless the sentence is about travel.\n"
+    "  object: one prop or treasure alone, large and lit (\"subject\": a prop kind, a cast creature, or a plain "
+    "noun for an icon: moon, pot, horse).\n"
+    "  detail: an extreme close-up of the part that matters: \"subject\" \"shiva.throat\", \"airavata.foot\", "
+    "\"durvasa.face\", or a prop.\n"
+    "  place: the setting alone, to establish it (no subject).\n"
+    "  symbol: an abstract line shown as an effect (\"effect\": light-cone, radiant-burst, dark-entity, "
+    "arch-inset or spreading-stain): something rising in light, a blessing, a monster of poison; spreading-stain is a "
+    "dark blot spreading over the ocean or the ground seen from above, for poison or corruption that SPREADS.\n"
+    "  diagram: a cosmic diagram with no actors, for planets, the zodiac, orbits or an eclipse (\"place\": "
+    "zodiac-diagram or eclipse-diagram; \"subject\" a cast id adds a round portrait of that character).\n"
+    "  inset: the set with a round or arch window onto a second set (\"place\": the second set, e.g. a "
+    "setting id), for a vision, a dream, or a place seen through a window; \"subject\" is the figure beside it.\n"
+    "  A sentence whose subject is a plural group doing something (gods and demons churning or pulling, an army "
+    "marching, the gods cursed) is NEVER an object or symbol: the code stages the rows of those figures doing it, so "
+    "leave the shot as a character shot of the leader or omit the group. Never repeat the same subject, symbol or "
+    "picture in two shots in a row, across lines too: show the other person, the thing acted on, or a symbol.\n"
+    "  frame: wide, medium or close. Vary it: never two shots in a row with the same subject and frame, and use a "
+    "detail or object shot for the decisive noun. The camera pushes in slowly on every shot, so add no camera keys. "
+    "Set \"blend\": true on a shot that shows the same figure changed (a before and after).\n"
+    "  Keep every shot of a line in the line's one place (the hint's setting). Cut to a new place only when the "
+    "story moves. Do not stage actors, props or a timeline for the line: the shots are the staging.\n"
+    "  Worked examples (sentence -> shot):\n"
+    "  \"One day he met Indra, the king of the gods, riding his great white elephant Airavata.\" -> "
+    "{\"type\": \"character\", \"subject\": \"indra\", \"with\": \"airavata\", \"frame\": \"wide\"} "
+    "(Indra seated on the elephant, the heaven spires behind).\n"
+    "  \"Durvasa offered him a gift, a garland of heavenly flowers.\" -> {\"type\": \"character\", "
+    "\"subject\": \"durvasa\", \"with\": \"garland\", \"gesture\": \"hold-up\", \"frame\": \"medium\"} "
+    "(the sage holds out the garland).\n"
+    "  \"The flowers were fragrant, bees came buzzing.\" -> {\"type\": \"object\", \"subject\": "
+    "\"airavata\", \"frame\": \"medium\"} (the elephant's head, the garland on it).\n"
+    "  \"The elephant stepped on it.\" -> {\"type\": \"detail\", \"subject\": \"airavata.foot\", "
+    "\"frame\": \"close\"} (a giant foot crushing flowers).\n"
+    "  \"Then he looked at Indra.\" -> {\"type\": \"character\", \"subject\": \"indra\", \"frame\": "
+    "\"medium\"}; the curse that follows -> {\"type\": \"character\", \"subject\": \"durvasa\", \"gesture\": "
+    "\"point-at\", \"with\": \"indra\", \"frame\": \"medium\"}.\n"
+    "  \"Halahala, the poison of the ocean.\" -> {\"type\": \"symbol\", \"effect\": \"dark-entity\"}. "
+    "\"And Shiva's throat turned blue forever.\" -> {\"type\": \"detail\", \"subject\": \"shiva.throat\", "
+    "\"frame\": \"close\", \"blend\": true}. \"The moon rose out of the waves.\" -> {\"type\": "
+    "\"object\", \"subject\": \"moon\", \"frame\": \"medium\"}. \"A man walked out of the ocean carrying "
+    "a golden pot.\" -> {\"type\": \"object\", \"subject\": \"pot\", \"frame\": \"medium\"}.\n"
+    "  HOOK AND ABSTRACT LINES (cold open, present-day facts, pivots). The picture is what the line is ABOUT, not "
+    "whoever is nearest:\n"
+    "  - A cosmic event or a monster (an eclipse, a demon swallowing the sun or moon): a giant detail of the "
+    "monster's face, or a dark-entity symbol on the cosmic void. Never the monster standing beside the moon. "
+    "\"A demon named Rahu swallows the Moon during an eclipse.\" -> {\"type\": \"detail\", \"subject\": "
+    "\"rahu.face\", \"frame\": \"close\"}; \"And the sky goes dark.\" -> {\"type\": \"symbol\", "
+    "\"effect\": \"dark-entity\"}.\n"
+    "  - A custom people keep today (a festival, something families buy or light): an object shot of the custom's "
+    "own object (pot, lamp, garland), or a place shot of a real-world place (market, riverbank, village), not a "
+    "temple by default and not the gods standing about. \"On Dhanteras, families buy a new brass pot.\" -> "
+    "{\"type\": \"object\", \"subject\": \"pot\", \"frame\": \"medium\"}; \"At Diwali, families light lamps.\" "
+    "-> {\"type\": \"object\", \"subject\": \"lamp\", \"frame\": \"close\"}; \"Shiva is called Neelakantha, the "
+    "blue-throated one.\" -> {\"type\": \"detail\", \"subject\": \"shiva.throat\", \"frame\": \"close\"}.\n"
+    "  - An abstract pivot (\"they seem unrelated, but they go back to one story\"): a symbol or place shot, never a "
+    "character. -> {\"type\": \"symbol\", \"effect\": \"radiant-burst\", \"frame\": \"wide\"} (light rising over "
+    "the sea of milk).\n"
+    "  - Poison, darkness or doom: {\"type\": \"symbol\", \"effect\": \"dark-entity\"}, even when a god is in the "
+    "line, unless the god is the one drinking or holding it.\n"
+    "  - Never show a prop or vehicle the sentence does not mention: no boat under a figure, no chair, no table, "
+    "unless the words name it.\n"
+    "  Every piece gets its own entry: a line of two sentences or one long clause is two shots, and a held "
+    "sequence ('continue') splits exactly the same way.\n"
+    "- Use the hint's presence.present as the cast of the line; anyone else the line mentions stays off screen. "
+    "Gods and plain human figures are drawn front-on. A crowd of gods or asuras is one tidy row of identical "
+    "figures.\n"
+)
+
+
 def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
     places = {name: f"{spec['name']}. {spec['description']}" if spec.get("name") else spec["description"]
               for name, spec in catalog["settings"].items()
@@ -1593,25 +1751,29 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         "the mood; use weather rain or wind only when it helps.\n"
         "- Vary the camera: alternate wide, medium and close across scenes, and add a second camera key to push "
         "in on the key moment.\n"
-        "- Use profile for action and front for straight-on dialogue or reactions; switch with turn-to-view on a "
-        "camera cut. The actor's facing still sets their direction on screen.\n"
+        + (STORY_SHOTS if story_format else
+           "- Use profile for action and front for straight-on dialogue or reactions; switch with turn-to-view on a "
+           "camera cut. The actor's facing still sets their direction on screen.\n") +
         "- Props: use the kinds below. For anything else, use {\"kind\": \"icon\", \"icon\": \"plain noun\"}. Put small "
         "props on a table, pedestal or chest with \"on\"; never put two characters, or a character and a prop, in the "
         "same spot.\n"
         "- Show abstract things (troubles, ideas, magic, hope) with effects such as smoke, sparks, glow or sparkle, or a "
         "large icon (scale 1.5 or more) with \"float\": true so it hangs in the air as a symbol, never with tiny "
         "props. An icon for a real thing (a camel, a car) stands on the ground: leave float out.\n"
+        "- Atmosphere effects for big moments (use sparingly, at most one per scene, from a point or an actor's feet): "
+        "light-cone (a pale spotlight from above onto a god or hero), radiant-burst (light and rays bursting from a "
+        "point: a treasure rising, a goddess arriving), dark-entity (a huge dark shape with glowing violet eyes "
+        "filling the frame, for poison or a monster; no actors, on cosmic-void), arch-inset (a gold arch framing a "
+        "small glowing vignette on a dark swirl; no actors, on cosmic-void).\n"
         + sign_rule +
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
-        + ("- A sequence is one held shot. The first line stages its opening composition. On a line with continue "
-         "in its hint, list the actors and props referenced by the new cues using their established ids. "
-         "Cue only the new action, reaction or arrival. The director preserves placement, poses and held props. Use a timed show with an effect for a magical "
-         "arrival. Use hide for a departure. Add no camera changes or transitions.\n"
-         "- When a line centers on a story object, include that object as a separately named prop so the editor "
-         "can frame it. Keep its id across the held sequence.\n"
-         "- Between sequences, open on the wide master.\n"
-         if story_format else
+        "- When a line's action is a motion verb (flies, leaps, falls, hurls, reaches up for, grows), show that motion, "
+        "never a standing figure, an empty place or an object: pose fly (with \"flight\": \"fast\"), leap, fall, hurl or "
+        "reach-up on the subject at a point in the frame, a grow action to scale up, and effects motion-trail, "
+        "lightning-strike (from the thrower's hand to the target) or sun-disc (look fruit for a sun taken for fruit). "
+        "Flying, leaping and falling figures may be over sea or sky without a boat.\n"
+        + ("" if story_format else
          "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
          "cut otherwise.\n") +
         "- Set \"speaker\" to a character's id only when the line is that character's own words.\n"
@@ -1696,7 +1858,7 @@ def safe_normalise(raw, row, cast, era, catalog):
 
 # Things a person can stand on at sea, in the order they are used: a cliff the line names before any boat.
 FOOTING = ("cliff", "temple-cliff", "rock", "longship", "bridge", "boat")
-SKIES = {"sky", "space"}
+SKIES = {"sky", "space", "sea-crossing"}
 # Weather and landscape belong outdoors: a storm cloud in a bedchamber reads as a mistake, not a mood.
 OUTDOOR_PROPS = {"storm-cloud", "bridge", "cliff", "temple-cliff", "longship", "sea-serpent", "kraken"}
 INDOOR_PLACES = {"palace", "indian-palace", "plum-royal-hall", "norse-hall", "giant-hall", "home", "lab",
@@ -1738,6 +1900,8 @@ def afloat(scene, cast, catalog):
         return
     if scene["setting"].get("recipe") or not catalog["settings"].get(scene["setting"]["id"], {}).get("water"):
         return
+    if shore_instead_of_boat(scene, cast, catalog):
+        return
     spots = {p["id"]: p["at"] for p in scene["props"] if p.get("kind") in FOOTING}
     for actor in scene.get("actors", []):
         if actor.get("on") in spots:
@@ -1760,6 +1924,36 @@ def afloat(scene, cast, catalog):
             scene["props"].append({"id": boat, "kind": "boat", "at": actor["at"] if actor["at"] in SLOTS else "center"})
         actor["on"] = boat
 
+# A leap, flight or crossing of the sea by one figure is drawn from the sky; anything else by the sea is a shore.
+SEA_LEAP = re.compile(r"\b(?:leap\w*|jump\w*|fl(?:y|ies|ew|ying|own)|soar\w*|cross\w*|glid\w*)\b", re.I)
+
+
+def shore_instead_of_boat(scene, cast, catalog):
+    """Root cause of boats on shore lines: the water rule gave every figure on a water place a boat, whatever the line
+    said. Now a line that names no boat, ship, raft or sailing puts its figures on land instead: the sandy shore, or
+    the sea seen from the sky for one figure's leap or flight. Returns True when the place was changed."""
+    setting = scene["setting"]
+    places = catalog["settings"]
+    if (setting.get("image") or setting.get("room") or setting["id"] not in ("sea", "sea-from-above")
+            or shotlist.VESSEL_WORDS.search(scene.get("narration", ""))
+            or any(p.get("kind") in ("boat", "longship", "canoe") for p in scene.get("props", []))):
+        return False
+    actors = [a for a in scene.get("actors", []) if not a.get("hidden")]
+    leap = len(actors) <= 1 and SEA_LEAP.search(scene.get("narration", ""))
+    target = "sea-crossing" if leap and "sea-crossing" in places else "sandy-shore"
+    if target not in places:
+        return False
+    setting["id"] = target
+    if target == "sea-crossing":
+        for actor in actors:
+            if not actor.get("on"):
+                actor["pose"], actor["flight"] = "fly", "fast"
+    else:
+        for actor in actors:
+            if isinstance(actor.get("at"), dict) and actor["at"].get("y") == 0.58:
+                actor["at"] = {k: v for k, v in actor["at"].items() if k != "y"}
+    return True
+
 
 def stage(settings, system, topic, lines, previous, problems=None, script=None):
     """Ask the model for the scenes of these lines: [(id, narration, duration, hint), ...].
@@ -1767,7 +1961,8 @@ def stage(settings, system, topic, lines, previous, problems=None, script=None):
     `script` is every line of the episode, so batches staged at the same time still know the whole story.
     """
     request = {"topic": topic, **({"whole_script": script} if script else {}), "previous_scenes": previous[-3:],
-               "lines": [{"id": sid, "narration": text, "duration": duration, **({"hint": hint} if hint else {})}
+               "lines": [{"id": sid, "narration": text, "duration": duration, **({"hint": hint} if hint else {}),
+                          **({"pieces": shotlist.split_line(text)} if hint.get("story") else {})}
                          for sid, text, duration, hint in lines]}
     if problems:
         request["fix_these_problems"] = problems
@@ -1833,14 +2028,24 @@ def scenery_props(scene, catalog):
 
 
 def has_front_view(look, catalog):
-    """Mirror of hasFrontView in the animator schema: plain single-headed, two-armed human figures."""
-    return (look.get("rig") in catalog["rig_options"]["human_rigs"] and look.get("head", "human") == "human"
-            and look.get("heads", 1) == 1 and not look.get("extra_arms")
-            and "extra-arms" not in look.get("attachments", ()))
+    """Mirror of hasFrontView in the animator schema: human figures, and the monkey, bear and elephant heads of myth,
+    with at most two extra arms. Many heads (Brahma, Ravana) are drawn as a fan of faces behind the main one."""
+    options = catalog["rig_options"]
+    return (look.get("rig") in options["human_rigs"]
+            and look.get("head", "human") in options.get("front_heads", ("human",))
+            and look.get("extra_arms", 0) <= 2)
 
 
 def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
-    """A scene the animator can draw, built from whatever the model returned."""
+    """A scene the animator can draw, built from whatever the model returned. A story line keeps the model's sentence
+    shots (shotlist.py) for the pass that splits it."""
+    scene = _normalise(raw, sid, narration, duration, hint, cast, era, catalog)
+    if hint.get("story") and isinstance(raw, dict) and raw.get("shots"):
+        scene["shots"] = shotlist.clean_shots(raw["shots"])
+    return scene
+
+
+def _normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     raw = raw if isinstance(raw, dict) else {}
     settings = catalog["settings"]
     sequence = hint.get("sequence")
@@ -1874,6 +2079,10 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     room = setting.get("room") if sequence or setting.get("room") in catalog.get("rooms", {}) else hint.get("room")
     if recipe := clean_recipe(hint.get("recipe") or setting.get("recipe"), catalog.get("recipe_options", {})):
         scene["setting"]["recipe"] = recipe
+    if setting.get("mood", hint.get("mood")) in mood_grades.MOODS:
+        scene["setting"]["mood"] = setting.get("mood", hint.get("mood"))
+    if isinstance(lights := setting.get("lights", hint.get("lights")), list):
+        scene["setting"]["lights"] = [name for name in lights if name in mood_grades.LIGHTS][:4]
     for field in ("light", "haze"):
         value = setting.get(field, hint.get(field))
         if field == "light" and value in ("warm", "cool"):
@@ -2162,6 +2371,7 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         patterns._signatures("establish", scene["actors"], scene["props"], cast, catalog)
         for prop in scene["props"][start:]:
             prop["scale"] = 0.8
+    casting.close_up_subject(scene, cast)  # no bystander is the subject of a close-up
     scene = tidy(scene, cast, catalog, presence=presence)
     requirements.install_landmarks(scene, hint)
     if gate_opening:
@@ -2230,8 +2440,11 @@ def normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         scene["camera"] = [{"t": 0, "shot": "establishing",
                             "frame": [a["id"] for a in scene["actors"]] + [p["id"] for p in scene["props"]]}]
     stage_gathering(scene, cast, hint.get("lead"))
+    if hint.get("story"):
+        hero.front_views(scene, cast, lambda look: has_front_view(look, catalog), catalog)  # holds if the model forgets
     story.hold_reveal(scene)
     gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
+    motion.stage(scene, narration, hint, cast)  # a leap, flight, fall, hurl, reach or growth is shown as that pose
     if sequence:
         effects.stage(scene, narration, cast)
         counters.stage([scene])
@@ -2750,6 +2963,32 @@ def staging_preflight(scenes, cast, *, rows=None, repair=False):
     return problems
 
 
+# Furniture a line stages only to put one thing on (the garland on its table). Once the thing is lifted, the next
+# line of the sequence has no use for it, so it is not carried unless the new line's own staging refers to it.
+STAGING_FURNITURE = {"table", "stool", "bench", "pedestal", "shelf"}
+
+
+def references(scene):
+    """Every id a scene's actors, props, cues and camera name."""
+    names = set()
+
+    def add(ref):
+        if isinstance(ref, str):
+            names.add(ref.split(".")[0])
+
+    for item in scene.get("actors", []) + scene.get("props", []):
+        for field in ("on", "holding", "facing", "lap", "seat"):
+            add(item.get(field))
+    for cue in scene.get("timeline", []):
+        for field in ("who", "target", "to", "from", "on", "over"):
+            add(cue.get(field))
+    for key in scene.get("camera", []):
+        add(key.get("on"))
+        for ref in key.get("frame", ()):
+            add(ref)
+    return names
+
+
 def continue_scene(scene, previous, hint):
     """Keep the established set available to the next line's cues."""
     retired = set(hint.get("retired_forms", ())) | set(hint.get("departed", ()))
@@ -2767,6 +3006,8 @@ def continue_scene(scene, previous, hint):
         if pid in props or pid in retired or len(scene["props"]) >= 30:
             continue
         if pid not in refs and (prop.get("text") or prop["kind"] == "icon"):
+            continue
+        if prop["kind"] in STAGING_FURNITURE and pid not in refs and pid not in references(scene):
             continue
         scene["props"].append(copy.deepcopy(prop))
         props[pid] = scene["props"][-1]
@@ -2949,6 +3190,8 @@ def check(episode, *, cast=None, rows=None):
     found += [(None, problem) for problem in remotion_render.problems(path)]
     ids = [s["id"] for s in episode["scenes"]]
     out = staging_preflight(episode["scenes"], cast if cast is not None else episode["cast"], rows=rows)
+    shots = {s["id"] for s in episode["scenes"] if s.get("shot_kind")}
+    out = [(sid, problem) for sid, problem in out if not (sid in shots and PROSE_CHECKS.search(problem))]
     for _, problem in found:
         match = re.match(r"scene ([a-z0-9-]+):", problem) or re.match(r"scenes\.(\d+)", problem)
         sid = None
@@ -2973,6 +3216,8 @@ def fix_by_removal(scene, problems, catalog):
                 actor["pose"] = "fly"
                 scene["timeline"][:] = [a for a in scene["timeline"]
                                         if not (a.get("who") == actor["id"] and a.get("do") in ("walk-to", "run-to", "move", "pose", "sit", "kneel", "jump"))]
+            elif actor and shore_instead_of_boat(scene, {}, catalog):
+                actor.pop("on", None)
             elif actor:
                 scene["props"].append({"id": f"boat-{actor['id']}", "kind": "boat", "at": actor["at"] if actor["at"] in SLOTS else "center"})
                 actor["on"] = f"boat-{actor['id']}"
@@ -3463,6 +3708,7 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
         if not weak and not repaired:
             return set()
         # Restaged scenes pass the checker (missing icons, impossible staging) before they are judged again.
+        asked = copy.deepcopy({sid: episode["scenes"][index[sid]] for sid in weak if sid in index})
         restage_scenes(weak)
         try:
             repair(episode, restage_scenes, catalog, cast=cast, rows=rows_by_id)
@@ -3470,12 +3716,19 @@ def direct(topic, beats, pack=None, title=None, saved=None, checkpoint=None, set
             # Still undrawable: the vision loop keeps each scene's best judged version, and the final repair
             # after it removes whatever is left.
             print(f"Restaged scenes still have problems: {error}", flush=True)
-        return set(weak) | repaired
+        # Only a scene the repair actually changed is judged again (a reply that restates the same staging is no repair).
+        changed = {sid for sid, old in asked.items() if episode["scenes"][index[sid]] != old}
+        return changed | repaired
 
     pictures = {sid: entry["picture"] for sid, entry in world.items() if entry.get("picture")}
     best = copy.deepcopy(episode)
     try:
-        episode, log = vision.improve(episode, restage_for_vision, expect=pictures)
+        # The reviewer judges what ships: sentence shots, flat places and hero staging are applied to a copy first,
+        # so a critique of a shot reaches the staged line it was cut from and a restage that the finishing
+        # passes would throw away is seen as no repair.
+        episode, log = vision.improve(
+            episode, restage_for_vision, expect=pictures,
+            finish=(lambda shown: finish_myth_staging(shown, world, tradition)) if is_story else None)
     except (ValueError, RuntimeError, URLError, TimeoutError, OSError) as error:
         quality.warn(f"Vision review failed ({error}); keeping checked staging")
         episode, log = best, []
@@ -3498,6 +3751,303 @@ def finish_myth_staging(episode, world=None, tradition=None):
     """Install script-driven actions and inserts on a staged story, including offline replays."""
     myth_actions.stage(episode["scenes"], episode["cast"], manifest()["props"])
     explainers.schedule(episode["scenes"], episode["cast"], tradition or episode.get("tradition"), world or {})
+    if episode.get("format") == "story":
+        import packaging
+        packaging.drop_name_labels(episode)  # stories carry no name cards, so they must not hold a scene's staging
+        shot_pass(episode)
+        narrated_places(episode)
+        flat_places(episode)
+        varied_places(episode)
+        hero_pass(episode)
+        mood_grades.assign(episode)
+
+
+# Preflight notes that read the line's prose ("sage scene", "narrated location") rather than what is drawn: a shot of one
+# sentence inherits the context of the shots around it, so they cannot fail a shot.
+PROSE_CHECKS = re.compile(r"stage the resting postures|narrated location disagrees")
+
+
+def shot_pass(episode):
+    """Cut each story line into one shot per sentence (shotlist.py). Lines whose new shots the checker finds new
+    problems in keep the single scene they were staged as."""
+    catalog = manifest()
+    before = copy.deepcopy(episode["scenes"])
+    made = shotlist.expand(episode, catalog, lambda look: has_front_view(look, catalog))
+    if not made:
+        return made
+    parent = {new: line for line, ids in made.items() for new in ids}
+    try:
+        known = {problem for _, problem in check({**episode, "scenes": before}, cast=episode["cast"])}
+        # A shot inherits the problems its line already had (the checker names scenes in the text).
+        failing = {sid for sid, problem in check(episode, cast=episode["cast"])
+                   if sid and not PROSE_CHECKS.search(problem)
+                   and re.sub(rf"\bscene {sid}\b", f"scene {parent.get(sid, sid)}", problem) not in known}
+    except (OSError, ValueError, RuntimeError):
+        return made
+    broken = {line for line, ids in made.items() if failing & set(ids)}
+    if broken:
+        quality.warn(f"Sentence shots reverted in {', '.join(sorted(broken))}")
+        original = {scene["id"]: scene for scene in before}
+        scenes = []
+        for scene in episode["scenes"]:
+            line = next((line for line, ids in made.items() if scene["id"] in ids), None)
+            if line in broken:
+                if scene["id"] == made[line][0]:
+                    scenes.append(original[line])
+            else:
+                scenes.append(scene)
+        episode["scenes"] = scenes
+        made = {line: ids for line, ids in made.items() if line not in broken}
+    for scene in episode["scenes"]:
+        scene.pop("shots", None)
+    for sid, name in shotlist.unnamed_objects(episode):
+        quality.warn(f"Shot {sid} shows {name}, which its line and the line before never name")
+    return made
+
+
+# Library places and the flat, reference-style world that stands in for them in stories (animator flat-places.tsx).
+FLAT_PLACE = {"svarga": "svarga-flat", "sky": "sky-clouds", "forest": "forest-dark",
+              "olympus": "olympus-flat", "underworld": "underworld-flat", "asgard": "asgard-flat",
+              "jotunheim": "jotunheim-flat"}
+# Sea places by tradition, for stories that are not the churning.
+TRADITION_SEA = {"greek": "aegean-sea-flat"}
+MILK_OCEAN = re.compile(r"\b(?:ocean of milk|milk(?:y)? ocean|kshira\w*|churn\w*)\b", re.I)
+
+
+def flat_places(episode):
+    """Stories stand in simple flat worlds like the reference video. The swap is the same for every scene, so held
+    sequences ('continue' needs the same place on both sides) stay intact. The shore becomes the ocean of milk only in
+    a story about the churning."""
+    places = manifest()["settings"]
+    swap = {old: new for old, new in FLAT_PLACE.items() if new in places}
+    churning = "milk-ocean" in places and MILK_OCEAN.search(" ".join(s.get("narration", "") for s in episode["scenes"]))
+    if churning:
+        swap.update({sea: "milk-ocean" for sea in OCEAN_PLACES})
+    elif (sea := TRADITION_SEA.get(str(episode.get("tradition", "")).lower())) and sea in places:
+        swap.update({old: sea for old in ("sea", "sea-cliff", "rocky-coast")})
+    for scene in episode["scenes"]:
+        setting = scene.get("setting") or {}
+        if setting.get("id") in swap and not setting.get("image"):
+            setting["id"] = swap[setting["id"]]
+    if churning:
+        hold_the_ocean(episode["scenes"])
+        drop_unrequested_boats(episode["scenes"])
+
+
+# A place the line itself names beats the place held from the lines before it: (words, places that already show it,
+# the place to go to, by tradition). The earliest word in the line decides; "like a mountain" is a comparison.
+NARRATED_PLACES = (
+    (re.compile(r"\b(?:shore|shores|sand|sandy|beach|beaches|seashore|seaside|coast|coastline)\b", re.I),
+     {"sandy-shore", "rocky-shore", "rocky-coast", "fjord-shore", "fjord-flat", "walled-harbor", "milk-ocean",
+      "aegean-sea-flat", "sea-crossing"},
+     {"": "sandy-shore", "norse": "fjord-shore"}),
+    (re.compile(r"\b(?:cliffs?|clifftops?|cliff edge)\b", re.I),
+     {"cliff-over-sea", "sea-cliff", "fjord-shore", "milk-ocean", "aegean-sea-flat"}, {"": "cliff-over-sea"}),
+    (re.compile(r"\b(?:forests?|woods?|woodland|jungle|grove)\b", re.I),
+     {"forest", "forest-dark", "cedar-grove", "norse-pine-forest", "greek-grove", "world-tree-grove", "ashram"},
+     {"": "forest", "norse": "norse-pine-forest", "greek": "greek-grove"}),
+    (re.compile(r"\b(?:peaks?|summits?|mountaintops?|mountain tops?|(?:on|atop|up|upon|top of) (?:the |a )?mountain)\b", re.I),
+     {"mountain-summit", "mount-meru", "kailash", "snowy-mountain-path", "glacier-mouth", "mountain-forge", "olympus",
+      "olympus-flat", "asgard", "asgard-flat", "svarga", "svarga-flat"},
+     {"": "mountain-summit"}),
+    (re.compile(r"\b(?:rocky|crags?|craggy|boulders?|mountains?|mountainsides?)\b", re.I),
+     {"rocky-mountain", "mountain-summit", "mountains", "mount-meru", "kailash", "snowy-mountain-path", "sandstone-pass",
+      "glacier-mouth", "mountain-forge", "olympus", "olympus-flat", "asgard", "asgard-flat", "svarga", "svarga-flat",
+      "rocky-shore", "jotunheim", "jotunheim-flat"},
+     {"": "rocky-mountain"}),
+    (re.compile(r"\b(?:deserts?|dunes?)\b", re.I),
+     {"desert", "desert-oasis", "desert-road", "salt-flats", "desert-fortress", "sandstone-pass"}, {"": "desert"}),
+    (re.compile(r"\b(?:caves?|caverns?)\b", re.I), {"cave"}, {"": "cave"}),
+    (re.compile(r"\b(?:riverbanks?|river banks?|riverside)\b", re.I), {"riverbank", "reed-marsh"}, {"": "riverbank"}),
+)
+# Rock beside the water makes the shore a rocky one.
+ROCKY_SHORE = re.compile(r"\b(?:rocky|rocks|boulders?|crags?|surf|crashing|reef)\b", re.I)
+SEA_WORDS = re.compile(r"\b(?:sea|ocean|waves?|shore|coast|beach|tide|surf)\b", re.I)
+COMPARISON = re.compile(r"\b(?:like|as \w+ as|than) (?:a|an|the) (?:\w+ )?(?:peak|mountain|forest|cave|shore)\b", re.I)
+FLYING_PLACES = {"sky", "sky-clouds", "sea-from-above", "sea-crossing", "space", "cosmic-void"}
+CHAPTER_BREAK = ("card", "graphic", "replay")
+HOLD_SCENES = 10  # shots after a named place that still stand there when the plan sent them indoors
+
+
+def varied_places(episode):
+    """Each passage gets a world of its own instead of one generic landscape (places.py). A scene the checker finds new
+    problems in keeps its place."""
+    before = copy.deepcopy(episode["scenes"])
+    if places.vary(episode, manifest()):
+        revert_new_problems(episode, before, "Place variety")
+
+
+def narrated_place(line, tradition=""):
+    """(place families it names, target place) for the first place word of a line, or None."""
+    line = COMPARISON.sub(" ", line or "")
+    found = [(m.start(), index) for index, (word, _, _) in enumerate(NARRATED_PLACES) if (m := word.search(line))]
+    if not found:
+        return None
+    _, shown, target = NARRATED_PLACES[min(found)[1]]
+    place = target.get(str(tradition).lower(), target[""])
+    if place == "sandy-shore" and ROCKY_SHORE.search(line):
+        place, shown = "rocky-shore", shown - {"sandy-shore"}
+    elif place == "rocky-mountain" and re.search(r"\b(?:rocky|boulders?|crags?)\b", line, re.I) and SEA_WORDS.search(line):
+        place, shown = "rocky-shore", shown - {"rocky-mountain", "mountains"}
+    return shown, place
+
+
+def narrated_places(episode):
+    """Words in a line override the place held from the lines before: a monkey army "on the sandy shore" stands on a
+    shore, not in the sea or the palace the plan kept. Lines after it that carry no place of their own, and that the
+    plan set indoors without the line saying so, stay where the passage was set until the chapter ends. A shot the
+    checker finds new problems in keeps its place."""
+    places = manifest()["settings"]
+    before = copy.deepcopy(episode["scenes"])
+    tradition = episode.get("tradition", "")
+    held, moved, since = None, None, 0
+    for scene in episode["scenes"]:
+        setting = scene.get("setting")
+        if not setting or any(scene.get(key) for key in CHAPTER_BREAK):
+            held = moved = None
+            continue
+        since += 1
+        if since > HOLD_SCENES:
+            held = None
+        place, line = setting.get("id"), scene.get("narration", "")
+        if setting.get("image") or place in FLYING_PLACES:
+            continue  # a figure in the sky or the void names where it left, not where it is
+        named = narrated_place(line, tradition)
+        follows = scene.get("transition_in") == "continue"
+        if named:
+            shown, target = named
+            held, moved, since = None, None, 0
+            if place not in shown and target in places:
+                moved = (place, target)
+                setting["id"] = target
+                for key in ("room", "recipe"):
+                    setting.pop(key, None)
+            held = setting["id"]
+        elif follows and moved and place == moved[0]:
+            setting["id"] = moved[1]
+        elif held and indoor_setting(place, setting) and not NAMED_INDOORS.search(line):
+            moved = (place, held)
+            setting["id"] = held
+            for key in ("room", "recipe"):
+                setting.pop(key, None)
+        else:
+            moved = None
+        if NAMED_INDOORS.search(line):
+            held = None
+    unrequested_boats(episode["scenes"], places)
+    revert_new_problems(episode, before, "Place words")
+
+
+def unrequested_boats(scenes, places):
+    """A boat code added under a figure (the water rule: people never stand on water) stays only when the line speaks
+    of a boat, ship, raft or sailing. Where the line has none, the open sea becomes the shore the figures stand on
+    (or the sea from the sky for one figure's leap), and the boat goes."""
+    for scene in scenes:
+        setting = scene.get("setting") or {}
+        if shotlist.VESSEL_WORDS.search(scene.get("narration", "")):
+            continue
+        gone = {p["id"] for p in scene.get("props", []) if p.get("kind") == "boat" and p["id"].startswith("boat-")}
+        if not gone:
+            continue
+        if setting.get("id") in ("sea", "sea-from-above") and not setting.get("image") and not setting.get("room"):
+            fresh = [a for a in scene.get("actors", []) if not a.get("hidden")]
+            leap = len(fresh) <= 1 and SEA_LEAP.search(scene.get("narration", "")) and "sea-crossing" in places
+            target = "sea-crossing" if leap else "sandy-shore" if "sandy-shore" in places else "rocky-coast"
+            setting["id"] = target
+            for key in ("room", "recipe"):
+                setting.pop(key, None)
+            if target == "sea-crossing":
+                for actor in scene.get("actors", []):
+                    actor["pose"], actor["flight"] = "fly", "fast"
+        scene["props"] = [p for p in scene["props"] if p["id"] not in gone]
+        for actor in scene.get("actors", []):
+            if actor.get("on") in gone:
+                actor.pop("on")
+                if isinstance(actor.get("at"), dict):
+                    actor["at"] = {k: v for k, v in actor["at"].items() if k != "y"}
+        scene["timeline"] = [a for a in scene.get("timeline", []) if not ({a.get("who"), a.get("target")} & gone)]
+
+
+def drop_unrequested_boats(scenes):
+    """The milk ocean is a white floor people stand on. A boat that code added under a figure (the water rule) stays
+    only when the line speaks of a boat, ship or the like."""
+    for scene in scenes:
+        if (scene.get("setting") or {}).get("id") != "milk-ocean" or shotlist.VESSEL_WORDS.search(scene.get("narration", "")):
+            continue
+        gone = {p["id"] for p in scene.get("props", []) if p.get("kind") == "boat" and p["id"].startswith("boat-")}
+        if not gone:
+            continue
+        scene["props"] = [p for p in scene["props"] if p["id"] not in gone]
+        for actor in scene.get("actors", []):
+            if actor.get("on") in gone:
+                actor.pop("on")
+                actor["at"] = {**(actor["at"] if isinstance(actor.get("at"), dict) else {"x": 0.5}), "y": 0.58}
+        scene["timeline"] = [a for a in scene.get("timeline", []) if not ({a.get("who"), a.get("target")} & gone)]
+
+
+# Places that are the open sea; in the churning they are all the one ocean of milk.
+OCEAN_PLACES = ("rocky-coast", "sea", "sea-cliff", "sea-from-above", "fjord-shore", "sandy-shore", "rocky-shore",
+                "cliff-over-sea", "sea-crossing")
+# Lines that really are indoors, so the ocean passage lets them leave the water.
+NAMED_INDOORS = re.compile(r"\b(?:palace|halls?|court|throne|heaven\w*|svarga|swarga|temple|home|house|chamber)\b", re.I)
+
+
+def hold_the_ocean(scenes):
+    """The reference holds the white ocean through the churning: poison, treasures and the pot all rise out of it.
+    An indoor scene in the middle of that passage stays at the ocean unless its line names an indoor place; a held
+    continuation follows the scene it continues, so 'continue' keeps one place on both sides."""
+    last, moved = None, None
+    for scene in scenes:
+        setting = scene.get("setting") or {}
+        place = setting.get("id")
+        held = scene.get("transition_in") == "continue"
+        if held and moved and place == moved[0]:
+            setting["id"] = moved[1]
+        elif (not held and last == "milk-ocean" and not setting.get("image") and indoor_setting(place, setting)
+              and not NAMED_INDOORS.search(scene.get("narration", ""))):
+            moved = (place, "milk-ocean")
+            setting["id"] = "milk-ocean"
+            for key in ("room", "recipe"):
+                setting.pop(key, None)
+        else:
+            moved = None
+        if setting.get("id") != "cosmic-void":  # a symbol shot on the void does not end the ocean passage
+            last = setting.get("id")
+
+
+def hero_pass(episode):
+    """Front-facing heroes, rows for crowds, two figures at most in frame (hero.py). A scene the checker finds new
+    problems in goes back to the staging it had."""
+    catalog = manifest()
+    before = copy.deepcopy(episode["scenes"])
+    hero.stage_episode(episode, lambda look: has_front_view(look, catalog), catalog)
+    revert_new_problems(episode, before, "Hero staging")
+    # Scale rhythm: peaks as face close-ups, no three cuts at one scale in a row. Checked on its own so a refused
+    # camera change does not take the hero staging with it.
+    staged_scenes = copy.deepcopy(episode["scenes"])
+    if hero.scale_rhythm(episode):
+        refused = revert_new_problems(episode, staged_scenes, "Scale rhythm", quiet=True)
+        if refused:
+            # A face close-up that clips an action goes back to an upper-body close before giving up on the change.
+            episode["scenes"] = copy.deepcopy(staged_scenes)
+            hero.scale_rhythm(episode, softened=refused)
+            revert_new_problems(episode, staged_scenes, "Scale rhythm")
+
+
+def revert_new_problems(episode, before, label, quiet=False):
+    """Scenes the checker finds new problems in go back to `before`. Returns their ids."""
+    if episode["scenes"] == before:
+        return set()
+    try:
+        known = {problem for _, problem in check({**episode, "scenes": before}, cast=episode["cast"])}
+        failing = {sid for sid, problem in check(episode, cast=episode["cast"]) if sid and problem not in known}
+    except (OSError, ValueError, RuntimeError):
+        return set()
+    if failing:
+        if not quiet:
+            quality.warn(f"{label} reverted in {', '.join(sorted(failing))}")
+        episode["scenes"] = [old if new["id"] in failing else new for old, new in zip(before, episode["scenes"])]
+    return failing
 
 
 def hold_establishing(scene, cast, catalog):

@@ -28,6 +28,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import packaging
 import quality
 import ai_episode
 import remotion_render
@@ -99,6 +100,14 @@ def settings():
 def describe(cid, look):
     """How a cast member looks, in plain words, so the judge knows who is who: "pandora: a woman in a white robe,
     with a veil". Without it the judge guessed (a veiled Pandora was "a mustached man")."""
+    if look.get("preset"):  # the animator draws a named deity from its preset, whatever colours the cast entry names
+        try:
+            import director
+            text = director.manifest().get("rig_options", {}).get("presets", {}).get(look["preset"])
+        except (ImportError, OSError, ValueError):
+            text = None
+        if text:
+            return f"{cid}: {text.split(': ', 1)[-1]}"
     rig = look.get("rig", "man")
     person = {"man": "a man", "woman": "a woman", "child": "a child", "elder": "an old person", "large": "a big man",
               "slim": "a slim man"}.get(rig, f"a {rig}")
@@ -244,6 +253,39 @@ def previous_frames(episode):
             and not any(previous.get(key) for key in ("card", "graphic", "replay"))}
 
 
+def _failing_scenes(stderr, episode):
+    """Ids of the scenes named in the animator's JSON {"problems": [...]} report (empty if it names none)."""
+    try:
+        issues = json.loads(stderr)["problems"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return set()
+    ids = [scene["id"] for scene in episode["scenes"]]
+    failing = set()
+    for issue in issues:
+        if (match := re.match(r"scene ([A-Za-z0-9-]+):", issue)) and match[1] in ids:
+            failing.add(match[1])
+        elif (match := re.match(r"scenes\.(\d+)\b", issue)) and int(match[1]) < len(ids):
+            failing.add(ids[int(match[1])])
+        else:
+            return set()  # a problem with the whole episode cannot be worked around scene by scene
+    return failing
+
+
+def _simplify(episode, failing):
+    """Replace the rejected scenes with a plain composition so the animator accepts the rest."""
+    from director import hold_establishing, manifest
+
+    catalog = manifest()
+    for scene in episode["scenes"]:
+        if scene["id"] in failing and not scene.get("card"):
+            hold_establishing(scene, episode["cast"], catalog)
+    for before, scene in zip(episode["scenes"], episode["scenes"][1:]):
+        if scene.get("transition_in") == "continue" and (
+                before["id"] in failing or scene["id"] in failing
+                or before.get("sequence", {}).get("id") != scene.get("sequence", {}).get("id")):
+            scene["transition_in"] = "dissolve"
+
+
 def stills(episode, folder, only=None):
     """Current-scene stills, preceded by the previous last frame for continued scenes."""
     folder = Path(folder)
@@ -254,7 +296,8 @@ def stills(episode, folder, only=None):
         print("Vision check skipped: " + "; ".join(found), flush=True)
         return {}
     source = folder / "vision-episode.json"
-    source.write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
+    # What the renderer draws: stories carry no headline boxes, so the reviewer must not see (and fail) one.
+    source.write_text(json.dumps(packaging.without_headlines(prepared), ensure_ascii=False), encoding="utf-8")
     wanted = {}
     previous = previous_frames(prepared)
     fps = prepared.get("fps", 24)
@@ -280,6 +323,20 @@ def stills(episode, folder, only=None):
     frames = folder / "frames"
     samples = list(dict.fromkeys(name for names in wanted.values() for name in names))
     result = remotion_render.animator("stills", source, frames, *samples, capture=True)
+    if result.returncode:
+        # The animator refuses a whole episode when its checker finds problems in any scene (long episodes always
+        # have a few). The final render simplifies those scenes; do the same here, so the rest still get reviewed.
+        failing = _failing_scenes(result.stderr, prepared)
+        if failing:
+            print(f"Vision check: leaving out {len(failing)} scene(s) the animator rejects: "
+                  + ", ".join(sorted(failing)), flush=True)
+            _simplify(prepared, failing)
+            source.write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
+            wanted = {sid: names for sid, names in wanted.items() if sid not in failing}
+            samples = list(dict.fromkeys(name for names in wanted.values() for name in names))
+            if not samples:
+                return {}
+            result = remotion_render.animator("stills", source, frames, *samples, capture=True)
     if result.returncode:
         print("Vision check skipped: the stills did not render\n" + result.stderr[-600:], flush=True)
         return {}
@@ -328,11 +385,26 @@ def _judge_only(judge_scenes, episode, round_, only):
         return judge_scenes(episode, round_)
 
 
-def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None, expect=None):
+def _line_of(scene):
+    """The staged line a shot belongs to (shotlist.py stamps `line` on each sentence shot)."""
+    return scene.get("line", scene["id"])
+
+
+def _look(scenes):
+    return json.dumps(scenes, sort_keys=True, ensure_ascii=False)
+
+
+def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None, expect=None, finish=None):
     """Restage scenes the reviewer scores under PASS_SCORE, keeping each scene's best version.
 
     `restage(problems)` takes {scene id: [problem]} and restages those scenes in the episode in place (the
     director's repair path). Returns the episode and a log of every round's scores.
+
+    `finish(copy)` turns a copy of the staged episode into the picture that ships (sentence shots, flat places,
+    hero staging: director.finish_myth_staging). The reviewer then judges what the viewer will see, each verdict is
+    mapped back to the staged line its shot was cut from, and a repair round that leaves the finished picture
+    unchanged ends the loop (a restage the finishing passes throw away is not a repair). Without `finish` the
+    staged scenes themselves are judged. A round that does not raise the restaged lines' scores also ends the loop.
     """
     vision = vision or settings()
     if not vision and not judge_scenes:
@@ -341,12 +413,35 @@ def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None, exp
     with tempfile.TemporaryDirectory(prefix="vision-") as folder:
         judge_scenes = judge_scenes or (lambda ep, n, only=None: review(ep, vision, Path(folder) / f"round-{n}",
                                                                         only, expect))
+
+        def shown():
+            if not finish:
+                return episode
+            view = copy.deepcopy(episode)
+            finish(view)
+            return view
+
+        def line_means(ids=None):
+            scores = {}
+            for sid, verdict in verdicts.items():
+                line = lines.get(sid, sid)
+                if ids is None or line in ids:
+                    scores.setdefault(line, []).append(verdict["score"])
+            return {line: sum(v) / len(v) for line, v in scores.items()}
+
+        view, before_means = None, {}
         for round_ in range(rounds + 1):
             try:
-                # After the first round only restaged scenes are judged again; the rest keep their verdict, so
+                view = view or shown()
+                lines = {s["id"]: _line_of(s) for s in view["scenes"]}
+                verdicts = {sid: v for sid, v in verdicts.items() if sid in lines}
+                # After the first round only restaged lines are judged again; the rest keep their verdict, so
                 # judge noise on unchanged scenes neither triggers restages nor moves the scores.
-                fresh = judge_scenes(episode, round_) if restaged is None else \
-                    _judge_only(judge_scenes, episode, round_, restaged)
+                if restaged is None:
+                    fresh = judge_scenes(view, round_)
+                else:
+                    only = {sid for sid, line in lines.items() if line in restaged}
+                    fresh = _judge_only(judge_scenes, view, round_, only)
                 verdicts = {**verdicts, **fresh}
             except Exception as error:  # noqa: BLE001 - the check is optional; it must never cost the video
                 quality.warn(f"Vision check stopped ({type(error).__name__}: {error}); keeping the best scenes so far")
@@ -354,24 +449,43 @@ def improve(episode, restage, vision=None, rounds=ROUNDS, judge_scenes=None, exp
             log.append({"round": round_, "scores": {sid: v["score"] for sid, v in verdicts.items()},
                         "verdicts": verdicts})
             index = {scene["id"]: i for i, scene in enumerate(episode["scenes"])}
-            for sid, verdict in verdicts.items():
-                rank = (verdict.get("shows_line") is True, verdict["score"])
-                if sid not in best or rank > best[sid][0]:
-                    best[sid] = (rank, copy.deepcopy(episode["scenes"][index[sid]]))
-            weak = {sid: [critique(v)] for sid, v in verdicts.items()
-                    if v["score"] < PASS_SCORE or v.get("shows_line") is False}
+            for line, mean in line_means().items():
+                held = [v for sid, v in verdicts.items() if lines.get(sid, sid) == line]
+                rank = (all(v.get("shows_line") is not False for v in held) and any(v.get("shows_line") for v in held)
+                        if finish else held[0].get("shows_line") is True, mean)
+                if line in index and (line not in best or rank > best[line][0]):
+                    best[line] = (rank, copy.deepcopy(episode["scenes"][index[line]]))
+            weak = {}
+            for sid, v in verdicts.items():
+                if v["score"] < PASS_SCORE or v.get("shows_line") is False:
+                    weak.setdefault(lines.get(sid, sid), []).append(
+                        critique(v) if not finish or lines.get(sid, sid) == sid else f"Shot {sid}: {critique(v)}")
             scores = sorted(verdicts.values(), key=lambda v: v["score"])
             if scores:
                 average = sum(v["score"] for v in scores) / len(scores)
                 print(f"Vision round {round_}: average {average:.1f}/10, "
                       f"{len(weak)} below {PASS_SCORE}" + (f" ({', '.join(weak)})" if weak else ""), flush=True)
+            if round_ and restaged:
+                gained = {line: mean - before_means.get(line, mean) for line, mean in line_means(restaged).items()}
+                if gained and sum(gained.values()) <= 0:
+                    print("Vision repair did not improve the restaged scenes; stopping", flush=True)
+                    break
             if not weak or round_ == rounds:
                 break
+            before_means = line_means(weak)
+            before = {line: _look([s for s in view["scenes"] if _line_of(s) == line]) for line in weak}
             done = restage(weak)
             # restage may decline some scenes (the director keeps action scenes as choreographed); only the
             # scenes it changed are judged again.
             restaged = set(weak) if done is None else set(done)
+            if finish and restaged:
+                view = shown()
+                restaged = {line for line in restaged
+                            if before.get(line) != _look([s for s in view["scenes"] if _line_of(s) == line])}
+            else:
+                view = None
             if not restaged:
+                print("Vision repair changed nothing in the finished picture; stopping", flush=True)
                 break
     # A restage that came out worse is undone: every scene ends as its best-scoring version.
     index = {scene["id"]: i for i, scene in enumerate(episode["scenes"])}

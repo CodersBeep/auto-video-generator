@@ -14,7 +14,7 @@ SUPPORTS = {
     "kneel": ("ground", "cushion"),
     "lie": ("ground", "bed"),
 }
-ANIMAL_RIGS = {"dog", "wolf", "raven", "wyvern", "griffin", "giant-spider",
+ANIMAL_RIGS = {"tortoise", "dog", "wolf", "raven", "wyvern", "griffin", "giant-spider",
                "goat", "ram", "sheep", "ox", "horse", "deer", "boar"}
 SEATS = {"throne", "bench", "stool", "cushion", "bed", "rock", "log"}
 TRAVEL = {"walk-to", "run-to", "move", "climb", "push", "fly", "ascend", "descend"}
@@ -24,6 +24,8 @@ UP = (r"gets? up|got up|gets? to (?:his|her|their) feet|stand(?:s|ing)? up|stood
 WAKE = r"wak(?:es?|ing|ened)|woke(?:n)?|awakes?|awoke"
 BATTLE = r"argu(?:es?|ed|ment)|confront\w*|fight\w*|battle\w*|attack\w*|kill(?:s|ed|ing)?|strikes?\b"
 CHECKED = {"feast", "court", "sage", "sleep"}
+SAGE_WORDS = r"meditat\w*|teach(?:es|ing)?|taught|ashram|(?:the|a) sage"
+SAGE_PURPOSE = r"taught|lesson|teaches|teaching"
 PROMPT = (
     "\nSupply sequence.postures mapping every initial cast ID to {pose, on}. "
     "In presence.postures supply the same mapping for any entrances or changes, keyed by present cast IDs. "
@@ -82,8 +84,7 @@ def context(scene, prior=None):
     if (event(text, r"(?:holds?|held) court|royal audience|throne room|supplicants?|courtiers?")
             or room == "throne" and not event(text, r"gate|door|threshold")):
         return "court"
-    if (event(text, r"meditat\w*|teach(?:es|ing)?|taught|ashram|(?:the|a) sage")
-            or place == "ashram" or event(purpose, r"taught|lesson|teaches|teaching")):
+    if event(text, SAGE_WORDS) or place == "ashram" or event(purpose, SAGE_PURPOSE):
         return "sage"
     if prior:
         return prior if prior != "sleep" else None
@@ -327,7 +328,11 @@ def stage(scene, cast, hint, prior, category, indoors, tradition, *, repair, sam
         scene["timeline"].sort(key=lambda c: c["t"])
     visible = [a for a in actors if not a.get("hidden") and not a.get("form")
                and cast.get(a["id"], {}).get("rig") not in ANIMAL_RIGS]
-    if category in CHECKED and visible and all(a.get("pose", "stand") == "stand" for a in visible):
+    # An ashram alone makes the default rest cross-legged, but a line that only happens there (a curse, a laugh, a
+    # scolding) may keep everyone on their feet; only a line about teaching or meditating must be staged at rest.
+    place_only = category == "sage" and not (event(text, SAGE_WORDS)
+                                              or event(scene.get("sequence", {}).get("purpose", ""), SAGE_PURPOSE))
+    if category in CHECKED and not place_only and visible and all(a.get("pose", "stand") == "stand" for a in visible):
         transitioning = any(c["do"] == "pose" and c.get("pose") in SUPPORTS.keys() - {"stand"}
                             or c["do"] in {"sit", "kneel", "sleep"} for c in scene["timeline"])
         # A line of actual travel or combat can end a previously quiet moment.

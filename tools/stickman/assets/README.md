@@ -92,3 +92,13 @@ and `rain` recordings as beds.
 | wonder/rise-of-the-early-dawn.ogg (whole, 102 s) | OGA, "Rise of the early dawn", antonioraymond71 | CC0 | https://opengameart.org/content/rise-of-the-early-dawn |
 
 Greek-style music is still missing. Greek episodes use the general score.
+
+## Generated images (backdrops and set pieces)
+
+Chapter backdrops and full-frame set pieces are drawn by the provider chosen with `IMAGE_PROVIDER`:
+Cloudflare Workers AI (default; FLUX.2 klein 9B from Black Forest Labs, id from `CLOUDFLARE_IMAGE_MODEL`,
+needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`) or Google's Gemini image model (`GEMINI_API_KEY`,
+id from `GEMINI_IMAGE_MODEL`). They are cached under `<storage>/assets/generated/`, and
+`manifest.jsonl` there records file, model, prompt, kind and date for every new image. Generated
+images are subject to the provider's terms: Black Forest Labs' terms and Cloudflare's terms for Workers AI (FLUX.2 klein), or Google's terms for the Gemini API and its generated-content policy; check them
+before publishing. Optional style references go in `assets/style-refs/` (own or CC0 images only).

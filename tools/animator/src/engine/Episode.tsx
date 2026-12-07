@@ -28,8 +28,20 @@ export function totalFrames(episode: EpisodeSpec): number {
 
 /** Seconds each transition takes. Overlapping ones run over the end of the outgoing scene. */
 const LENGTH: Record<string, number> = {cut: 0, continue: 0, dissolve: 0.5, "fade-black": 0.35, "fade-white": 0.3, whip: 0.35,
-  wipe: 0.5};
-const OVERLAPS = new Set(["dissolve", "whip", "wipe"]);
+  wipe: 0.5, slide: 0.7, "double-exposure": 1.5};
+const OVERLAPS = new Set(["dissolve", "double-exposure", "whip", "wipe", "slide"]);
+/** A story's dissolves are slow, like the reference's chains of pictures 4 to 7 s long. */
+const SLOW_DISSOLVE = 0.85;
+
+/**
+ * Opacity of an incoming double exposure: it rises to half, holds both pictures visible through the middle of the
+ * 1.5 s, then finishes. A plain dissolve passes through the half-way point at once.
+ */
+export function overprint(p: number): number {
+  if (p < 0.35) return 0.5 * ease("inOut", p / 0.35);
+  if (p < 0.65) return 0.5;
+  return 0.5 + 0.5 * ease("inOut", (p - 0.65) / 0.35);
+}
 
 type Edge = {kind: string; frames: number};
 
@@ -47,6 +59,10 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
     const p = ease("inOut", frame / enter.frames);
     switch (enter.kind) {
       case "dissolve": style.opacity = p; break;
+      // A slow overprint: the incoming picture rises over the outgoing one, which lingers underneath, so the two
+      // are both visible for most of the 1.5 s (Shiva dissolving into Shiva).
+      case "double-exposure": style.opacity = overprint(frame / enter.frames); break;
+      case "slide": style.transform = `translateX(${(1 - p) * 100}%)`; break;
       case "whip":
         style.transform = `translateX(${(1 - p) * 100}%)`;
         style.filter = `blur(${Math.sin(Math.PI * p) * 18}px)`;
@@ -64,6 +80,7 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
         style.transform = `translateX(${-p * 100}%)`;
         style.filter = `blur(${Math.sin(Math.PI * p) * 18}px)`;
         break;
+      case "slide": style.transform = `translateX(${-p * 100}%)`; break;
       case "fade-black": veil = {colour: "#000", opacity: p}; break;
       case "fade-white": veil = {colour: "#fff8ea", opacity: p}; break;
     }
@@ -92,7 +109,7 @@ function Shot({episode, scene, context, nextScene, nextContext}: {
     </AbsoluteFill>
   );
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
-    subscribeAt={scene.card.subscribe_at} tradition={episode.tradition} />;
+    subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} />;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
   if (!scene.replay || !source) return <Scene episode={episode} scene={scene} context={context} showTitles={episode.format !== "story"} />;
   // The cold open pushes in on the climax as it plays: the first image of the video is already moving.
@@ -139,7 +156,8 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
   }
   const chaptered = episode.scenes.some(scene => scene.card?.chapter);
   const names = chaptered ? (episode.caption_names ?? []) : undefined;
-  const frames = (kind: string) => Math.round((kind === "dissolve" && chaptered ? 0.85 : LENGTH[kind]) * fps);
+  const slow = chaptered || episode.format === "story";
+  const frames = (kind: string) => Math.round((kind === "dissolve" && slow ? SLOW_DISSOLVE : LENGTH[kind]) * fps);
   return (
     <AbsoluteFill style={{background: "#000"}}>
       {episode.scenes.map((scene, i) => {
@@ -152,7 +170,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         return (
           <Sequence key={scene.id} from={slots[i].from} durationInFrames={length} name={scene.id}>
             <Transition enter={{kind: into, frames: frames(into)}}
-              exit={{kind: next, frames: next === "whip" ? tail : fadeOut}} length={length}>
+              exit={{kind: next, frames: next === "whip" || next === "slide" ? tail : fadeOut}} length={length}>
               <Shot episode={episode} scene={scene} context={contexts[i]}
                 nextScene={episode.scenes[i + 1]} nextContext={contexts[i + 1]} />
             </Transition>

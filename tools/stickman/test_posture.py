@@ -159,6 +159,15 @@ class PostureTests(unittest.TestCase):
         self.assertEqual(staged["actors"][0]["on"], "cart")
         self.assertEqual(staged["actors"][0]["pose"], "sit")
 
+    def test_ashram_alone_does_not_demand_resting_postures(self):
+        cast = {"sage": {}, "boy": {}}
+        curse = scene("The curse said the boy would forget his power.", "ashram", actors=("sage", "boy"))
+        self.assertFalse(director.staging_preflight([curse], cast))
+        director.staging_preflight([curse], cast, repair=True)
+        self.assertFalse(director.staging_preflight([curse], cast))
+        lesson = scene("The sage teaches the boy.", "ashram", actors=("sage", "boy"))
+        self.assertTrue(director.staging_preflight([lesson], cast))
+
     def test_preflight_flags_all_standing_feast(self):
         staged = scene("Thor and Loki feast in the hall.", "norse-hall", actors=("thor", "loki"))
         cast = {"thor": {}, "loki": {}}

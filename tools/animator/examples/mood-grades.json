@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "cast": {
+    "pandora": {"rig": "woman", "outfit": "robe", "colour": "white", "accent": "honey", "hair": "long", "skin": "tan"},
+    "epimetheus": {"rig": "man", "outfit": "tunic", "colour": "jade", "accent": "honey", "hair": "curly", "hair_colour": "brown", "beard": true, "skin": "medium"},
+    "hermes": {"rig": "slim", "outfit": "tunic", "colour": "honey", "accent": "clay", "headwear": "hat", "skin": "brown"}
+  },
+  "scenes": [
+    {
+      "id": "night",
+      "narration": "Night over the courtyard, with a warm glow under the light cone.",
+      "duration": 3,
+      "setting": {"id": "ancient-courtyard", "time": "night", "mood": "night"},
+      "actors": [
+        {"id": "pandora", "at": "center", "facing": "right"},
+        {"id": "hermes", "at": "right", "facing": "left"}
+      ],
+      "props": [],
+      "timeline": []
+    },
+    {
+      "id": "cosmic",
+      "narration": "A cosmic mood with haze bands.",
+      "duration": 3,
+      "setting": {"id": "ancient-courtyard", "time": "night", "mood": "cosmic", "lights": ["cone", "haze-bands", "ground-glow"]},
+      "actors": [{"id": "epimetheus", "at": "center"}],
+      "props": [],
+      "timeline": []
+    },
+    {
+      "id": "sacred",
+      "narration": "A sacred mood with rays from above.",
+      "duration": 3,
+      "setting": {"id": "ancient-courtyard", "time": "dawn", "mood": "sacred"},
+      "actors": [
+        {"id": "hermes", "at": "center-left", "facing": "right"},
+        {"id": "pandora", "at": "center-right", "facing": "left"}
+      ],
+      "props": [],
+      "timeline": []
+    },
+    {
+      "id": "dread",
+      "narration": "A dread mood, near black with a red horizon.",
+      "duration": 3,
+      "setting": {"id": "ancient-courtyard", "time": "night", "mood": "dread"},
+      "actors": [{"id": "pandora", "at": "center", "facing": "right"}],
+      "props": [],
+      "timeline": []
+    },
+    {
+      "id": "day",
+      "narration": "Daylight stays possible when the line asks for it.",
+      "duration": 3,
+      "setting": {"id": "ancient-courtyard", "time": "day", "mood": "day"},
+      "actors": [{"id": "pandora", "at": "center", "facing": "right"}],
+      "props": [],
+      "timeline": []
+    }
+  ]
+}

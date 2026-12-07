@@ -36,9 +36,15 @@ class ActorViewTests(unittest.TestCase):
 
     def test_front_view_needs_a_plain_human_rig(self):
         self.assertTrue(director.has_front_view(CAST["pandora"], CATALOG))
-        for look in ({"rig": "wolf"}, {"rig": "man", "head": "elephant"}, {"rig": "man", "heads": 3},
-                     {"rig": "woman", "extra_arms": 2}, {"rig": "woman", "attachments": ["extra-arms"]}):
+        for look in ({"rig": "wolf"}, {"rig": "man", "head": "bird"}, {"rig": "man", "head": "lion"},
+                     {"rig": "woman", "extra_arms": 4}):
             self.assertFalse(director.has_front_view(look, CATALOG), look)
+        # Monkey, bear and elephant heads have front artwork, and many heads are a fan of faces.
+        for look in ({"rig": "man", "head": "monkey"}, {"rig": "large", "head": "bear"},
+                     {"rig": "man", "head": "elephant"}, {"rig": "man", "heads": 3}):
+            self.assertTrue(director.has_front_view(look, CATALOG), look)
+        # Four-armed deities (Vishnu, Dhanvantari) have a front rig.
+        self.assertTrue(director.has_front_view({"rig": "man", "extra_arms": 2}, CATALOG))
 
 
 class SequencePlanDiagnosticsTests(unittest.TestCase):
@@ -403,9 +409,17 @@ class RuleTests(unittest.TestCase):
 
     def test_removal_puts_people_at_sea_on_a_boat(self):
         wet = scene({"setting": {"id": "sea"}, "actors": [{"id": "hermes", "at": "center"}]}, era="ancient")
+        wet["narration"] = "Hermes crossed the water in a boat."
         director.fix_by_removal(wet, ["scene s1: hermes would stand on water in sea; ..."], CATALOG)
         self.assertEqual("boat", wet["props"][-1]["kind"])
         self.assertEqual(wet["props"][-1]["id"], wet["actors"][0]["on"])
+
+    def test_removal_puts_people_on_the_sand_when_the_line_names_no_boat(self):
+        wet = scene({"setting": {"id": "sea"}, "actors": [{"id": "hermes", "at": "center"}]}, era="ancient")
+        wet["narration"] = "Hermes waited by the water."
+        director.fix_by_removal(wet, ["scene s1: hermes would stand on water in sea; ..."], CATALOG)
+        self.assertEqual("sandy-shore", wet["setting"]["id"])
+        self.assertEqual([], [p for p in wet["props"] if p["kind"] == "boat"])
 
 
 @unittest.skipUnless(INSTALLED, "run npm ci in tools/animator")
@@ -470,7 +484,7 @@ class DirectTests(unittest.TestCase):
         answers = iter([cast, world])  # a restage call would run out of answers and fail
         calls = []
 
-        def improve(episode, restage, expect=None):
+        def improve(episode, restage, expect=None, finish=None):
             calls.append(restage({"s1": ["Thor and Thrym stand apart"]}))
             return episode, [{"round": 0}]
 
@@ -623,7 +637,10 @@ class CreatureTests(unittest.TestCase):
 
     def test_named_monsters_become_their_creatures(self):
         self.assertEqual({"creature": "sea-serpent"}, gods.creature("surasa", {"rig": "woman"}, self.rigs))
-        self.assertEqual({"creature": "sea-serpent"}, gods.creature("jormungandr", {}, self.rigs))
+        self.assertEqual({"creature": "world-serpent"}, gods.creature("jormungandr", {}, self.rigs))
+        self.assertEqual({"creature": "nidhogg"}, gods.creature("nidhogg", {}, self.rigs))
+        self.assertEqual({"creature": "ship-of-nails"}, gods.creature("naglfar", {}, self.rigs))
+        self.assertEqual({"creature": "giant-wolf"}, gods.creature("fenrir", {"giant": True}, self.rigs))
         self.assertEqual({"creature": "hydra"}, gods.creature("kaliya", {}, self.rigs))
         self.assertEqual({"creature": "kraken"}, gods.creature("charybdis", {}, self.rigs))
         self.assertEqual("wolf", gods.creature("fenrir", {"rig": "large"}, self.rigs)["rig"])
@@ -1096,8 +1113,10 @@ class RepairFallbackTests(unittest.TestCase):
                                       saved=planner["director"], settings=("unused",))
         stage.assert_not_called()
         self.assertEqual("Indian", episode["tradition"])
-        self.assertEqual(14, len(episode["scenes"]))
-        self.assertEqual("continue", episode["scenes"][4]["transition_in"])
+        # Sentence shots (shotlist.py) cut each line into a picture per sentence, so the 14 lines are at least 14 scenes.
+        lines = {scene["id"].rstrip("abcdefghijklmnopqrstuvwxyz") for scene in episode["scenes"]}
+        self.assertEqual(14, len(lines))
+        self.assertGreaterEqual(len(episode["scenes"]), 14)
         self.assertEqual([], director.check(episode))
 
     @unittest.skipUnless(INSTALLED, "animator not installed")

@@ -12,7 +12,7 @@ export const PALETTES: Record<string, Palette> = {
   aegean: {
     night: "#233344", deep: "#21535e", jade: "#539392", mist: "#9bbcb0", honey: "#eaaa52", bone: "#fae6b9",
     clay: "#b75d42", stone: "#d9c4a0", shadow: "#6e5246", ink: "#233344",
-    skin: {light: "#eec3a0", medium: "#e0aa80", tan: "#d89765", brown: "#a8693f", dark: "#6f4429", blue: "#5a86c0", "blue-grey": "#788da3", "blue-green": "#509a9f", "blue-black": "#384969"},
+    skin: {light: "#eec3a0", medium: "#e0aa80", tan: "#d89765", brown: "#a8693f", dark: "#6f4429", blue: "#5a86c0", "blue-grey": "#788da3", "blue-green": "#509a9f", "blue-black": "#384969", "deep-blue": "#3a64a8", "red-brown": "#9a4a39", red: "#c9412b"},
     cloth: {white: "#f4ead6", clay: "#b75d42", jade: "#539392", deep: "#21535e", honey: "#eaaa52",
       night: "#233344", rose: "#c97b84", plum: "#6b4a6b", red: "#b0413e", blue: "#3f6fa3", green: "#5c8a4a",
       purple: "#6b4a6b", gold: "#d9a441", steel: "#9aa7b0", bronze: "#b07a45", ink: "#2b3135", denim: "#4f6d8f",
@@ -24,6 +24,9 @@ export const PALETTES: Record<string, Palette> = {
     },
   },
 };
+
+// Norse skin tones, shared by every palette: rime-pale frost giants and the ash-pale dead.
+for (const named of Object.values(PALETTES)) Object.assign(named.skin, {frost: "#c3dcec", ash: "#b9c0c4"});
 
 export function palette(name: string): Palette {
   const p = PALETTES[name];

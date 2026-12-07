@@ -137,6 +137,47 @@ class LongFormTests(unittest.TestCase):
         self.assertIn("followed on that line by a short aphorism", model.writes[-1])
         self.assertIn("spoken CTA is added after the question", model.writes[-1])
 
+    def test_outline_plans_a_present_day_cold_open_series_line_and_legacy_ending(self):
+        model = ChapterModel()
+        metadata = {}
+        chapters = [{"name": f"Part {i}", "beats": 10} for i in range(8)]
+        result = {"outline": model.lines[:79] + [model.lines[-1]], "hook_type": "present_day_chain",
+                  "hook_beats": 7, "chapters": chapters}
+        with patch.dict("os.environ", {"SERIES_NAME": "Gods and Men", "CHANNEL_NAME": "Test Channel"}), \
+                patch.object(ai_episode, "complete", return_value=result) as complete:
+            ai_episode.story_outline(SETTINGS, "A myth", None, 80, metadata, minutes=8.5)
+        prompt = complete.call_args.args[1][0]["content"]
+        for rule in ("present_day_chain", "one single day", "60 to 75", "legacy chapter", "about 8 distinct",
+                     "quoted lines of dialogue", "wry one-liner", "hook_beats",
+                     "You're watching Gods and Men on Test Channel. Let's begin."):
+            self.assertIn(rule, prompt)
+        self.assertNotIn("Knowledge Stream", prompt)
+        self.assertEqual(7, metadata["hook_beats"])
+        self.assertEqual(8, len(metadata["chapters"]))
+
+    def test_series_line_and_cta_default_to_a_neutral_placeholder(self):
+        import packaging
+        with patch.dict("os.environ", {}, clear=True), patch.object(packaging.Path, "is_file", return_value=False):
+            self.assertEqual("You're watching Myths Retold. Let's begin.", ai_episode.series_line())
+            self.assertNotIn("subscribe to", packaging.story_cta("A title"))
+        with patch.dict("os.environ", {"CHANNEL_NAME": "Test Channel"}):
+            self.assertIn("subscribe to Test Channel and turn on the bell", packaging.story_cta("A title"))
+
+    def test_chapter_plan_accepts_up_to_ten_chapters_and_checks_hook_beats(self):
+        chapters = [{"name": f"Part {i}", "beats": 8} for i in range(10)]
+        result = {"outline": ["x"] * 80, "hook_type": "present_day_chain", "chapters": chapters, "hook_beats": 6}
+        self.assertIsNone(ai_episode.chapter_plan_problem(result, 80))
+        self.assertIn("hook_beats", ai_episode.chapter_plan_problem({**result, "hook_beats": 8}, 80))
+        self.assertIn("four to ten", ai_episode.chapter_plan_problem({**result, "chapters": chapters[:3]}, 80))
+        self.assertEqual((4, 8, 10), (ai_episode.chapter_goal(2), ai_episode.chapter_goal(8.5),
+                                      ai_episode.chapter_goal(30)))
+
+    def test_chapter_cards_follow_a_longer_cold_open(self):
+        import packaging
+        chapters = [{"name": "A", "beats": 10}, {"name": "B", "beats": 10}]
+        self.assertEqual({2: "1. A", 10: "2. B"}, packaging.chapter_starts(chapters))
+        self.assertEqual({7: "1. A", 10: "2. B"}, packaging.chapter_starts(chapters, 7))
+
     def test_short_outline_and_review_omit_long_form_rules(self):
         lines = outline()[:7] + [outline()[-1]]
         beats = [("scene-wide", line) for line in lines]

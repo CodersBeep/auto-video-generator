@@ -364,3 +364,55 @@ test("a departure follows the boy within a held sequence", () => {
     assert.equal(clipsFrame(scene, state, ["nachiketa"], time, context), false);
   }
 });
+
+const indra = Look.parse({preset: "indra"});
+const followed = (extra: Record<string, unknown> = {}) => Scene.parse({id: "s6a", duration: 2.85, setting: {id: "milk-ocean"},
+  captions: [{start: 0, end: 2.8, lines: ["The gods had lost their power."]}],
+  actors: [{id: "indra", at: {x: 0.5, y: 0.58}, scale: 1.15, view: "front"}],
+  camera: [{t: 0, shot: "medium", on: "indra", frame: ["indra"], follow: true, push: 0.06, ...extra}]});
+
+test("a followed front-facing deity is framed with the crown inside, throughout the push", () => {
+  const scene = followed();
+  const options = {cast: {indra}};
+  for (const t of [0, 1, 2, 2.8]) {
+    const state = evaluate(scene, GROUND, t, options);
+    assert.equal(clipsFrame(scene, state, ["indra"], t), false, `clipped at ${t}`);
+    const cam = cameraAt(scene, state, t);
+    assert.ok(cam.cy - STAGE.height / cam.zoom / 2 >= -0.5, "the frame stays on the painted stage");
+  }
+});
+
+test("a character shot that shows no head and no prop falls back to the establishing frame", async () => {
+  const {emptyFrame} = await import("../src/engine/camera");
+  const scene = Scene.parse({id: "s", duration: 3, setting: {id: "milk-ocean"}, actors: [{id: "indra", at: "left"}],
+    camera: [{t: 0, shot: "medium", on: "indra"}]});
+  const state = evaluate(scene, GROUND, 1, {cast: {indra}});
+  assert.equal(emptyFrame(state, {cx: 640, cy: 360, zoom: 1}), false);
+  assert.equal(emptyFrame(state, {cx: 4000, cy: 360, zoom: 1}), true);
+  assert.equal(emptyFrame(state, {cx: 640, cy: 4000, zoom: 3}), true);
+});
+
+test("a hand that takes a gift puts away what it held instead of leaving it standing on the ground", () => {
+  const scene = Scene.parse({id: "s", duration: 8, setting: {id: "svarga-flat"},
+    actors: [{id: "durvasa", at: {x: 0.2}, holding: "garland"}, {id: "indra", at: {x: 0.5}, holding: "vajra"}],
+    props: [{id: "garland", kind: "garland", at: {x: 0.2}}, {id: "vajra", kind: "vajra", at: {x: 0.5}}],
+    timeline: [{do: "give", who: "durvasa", to: "indra", t: 1, duration: 3}],
+    camera: [{t: 0, shot: "wide"}]});
+  const before = evaluate(scene, GROUND, 0.5);
+  const after = evaluate(scene, GROUND, 6);
+  assert.equal(before.props.get("vajra")?.opacity, 1);
+  assert.equal(after.actors.find(a => a.id === "indra")?.holding, "garland");
+  assert.equal(after.props.get("vajra")?.opacity, 0);
+});
+
+test("an actor facing someone who is not in the scene is one clear problem, and framing is still checked elsewhere", () => {
+  const cast = {odin: {rig: "elder"}, mimir: {rig: "elder"}};
+  const scene = (id: string, facing: string, continued = false) => ({id, duration: 2, setting,
+    ...(continued ? {transition_in: "continue"} : {}), sequence: {id: "seq", purpose: "talk", cast: ["odin"]},
+    actors: [{id: "odin", at: "left", facing}], camera: [{t: 0, shot: "wide", frame: ["odin"]}]});
+  const {problems} = check({cast, scenes: [scene("s1", "right"), scene("s2", "mimir", true), scene("s3", "right", true)]});
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /^scene s2: odin faces mimir, who is not in this scene/);
+  assert.doesNotMatch(problems.join(), /could not check action framing/);
+  assert.doesNotThrow(() => evaluate(Scene.parse(scene("s2", "mimir")), GROUND, 1));
+});
