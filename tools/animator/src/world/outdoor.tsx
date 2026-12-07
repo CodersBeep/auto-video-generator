@@ -233,8 +233,7 @@ function HinduTemple({p, time, t, cam, children}: SettingProps) {
         <Tree x={180} base={600} size={1.1} p={p} kind="broad" t={t} seed="temple-banyan" />
         <Tree x={1180} base={600} size={0.9} p={p} kind="palm" t={t} seed="temple-palm" />
       </Layer>
-      <Layer cam={cam} depth={1}><Ground y={ground} colour={mix(p.bone, p.clay, 0.3)} p={p} /></Layer>
-      {children}
+      <Layer cam={cam} depth={1}><Ground y={ground} colour={mix(p.bone, p.clay, 0.3)} p={p} />{children}</Layer>
     </>
   );
 }

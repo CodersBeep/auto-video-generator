@@ -73,3 +73,22 @@ test("nothing in the terrain places names a myth", () => {
     assert.ok(!/hanuman|lanka|rama|odysseus|thor/i.test(source), file);
   }
 });
+
+test("every place draws the figures and mood grade inside its depth-1 camera layer, so a zoomed shot stays graded", () => {
+  // A place that draws its children outside the camera layer leaves the screen-fixed mood grade as a shrunken
+  // dark box in any zoomed shot (the Hindu temple did).
+  const zoomed = {cx: 520, cy: 330, zoom: 1.6};
+  const want = layerTransform(zoomed, 1);
+  for (const id of Object.keys(manifest().settings as Record<string, unknown>)) {
+    const svg = renderToStaticMarkup(createElement("svg", {xmlns: "http://www.w3.org/2000/svg"},
+      createElement(setting(id).Draw, {p: palette("aegean"), time: "day", t: 1, cam: zoomed,
+        children: createElement("circle", {id: "marker", r: 3})} as never)));
+    const at = svg.indexOf('id="marker"');
+    assert.ok(at > 0, `${id} draws its children`);
+    const open: string[] = [];
+    for (const tag of svg.slice(0, at).matchAll(/<g\b[^>]*?(\/?)>|<\/g>/g)) {
+      if (tag[0] === "</g>") open.pop(); else if (!tag[1]) open.push(tag[0]);
+    }
+    assert.ok(open.some(tag => tag.includes(`transform="${want}"`)), `${id}: children inside the depth-1 camera layer`);
+  }
+});
