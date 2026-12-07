@@ -79,7 +79,7 @@ function flyerBounds(actor: ActorState, faceOnly: boolean): Bounds {
   })));
 }
 
-function headBounds(actor: ActorState): Bounds {
+export function headBounds(actor: ActorState): Bounds {
   if (actor.mode === "fly" && actor.flight === "fast") return flyerBounds(actor, true);
   actor = hoverBody(actor);
   const front = facesFront(actor);

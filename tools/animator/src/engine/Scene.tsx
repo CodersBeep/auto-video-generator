@@ -17,7 +17,8 @@ import {setting} from "../world/settings";
 import {FLAT_PLACES} from "../world/flat-places";
 import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
-import {cameraAt, layerTransform, type ShotContext} from "./camera";
+import {Inset, portraitTransform, setTransform} from "../world/inset";
+import {cameraAt, headBounds, layerTransform, type ShotContext} from "./camera";
 import {CharacterTitles} from "./CharacterTitles";
 import {Finish} from "./Finish";
 import {STAGE, type PlacedProp} from "./layout";
@@ -207,6 +208,10 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     });
   }
   things.sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
+  // An inset portrait shows its actor only inside the medallion, never in the main picture as well.
+  const inset = scene.inset;
+  const portrait = inset?.actor ? state.actors.find(actor => actor.id === inset.actor) : undefined;
+  const portraitThing = portrait && things.find(thing => thing.key === `actor-${portrait.id}`);
 
   const foreground = <>
     {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
@@ -227,7 +232,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
       .map((effect, i) => <Effect key={`personal-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
     {state.effects.filter(e => BEHIND_EFFECTS.has(e.kind))
       .map((effect, i) => <Effect key={`behind-${i}`} effect={onClock(effect)} t={clock} p={p} />)}
-    {things.filter(thing => thing.opacity > 0)
+    {things.filter(thing => thing.opacity > 0 && thing !== portraitThing)
       .map(thing => <g key={thing.key} data-stage-element={thing.key} opacity={thing.opacity}>{thing.node}</g>)}
     {state.actors.filter(actor => (actor.revealLight?.glow ?? 0) > 0)
       .map(actor => <RevealLight key={actor.id} actor={actor} colour={forceColour(actor.id)} />)}
@@ -286,6 +291,16 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
           {state.effects.filter((effect) => climax(effect) && !effect.radial)
             .map((effect, i) => <ClimaxEffect key={i} effect={onClock(effect)} t={clock} />)}
         </g>
+        {inset && !scene.graphic && <Inset spec={inset} uid={`${scope}-inset`} reveal={t / 0.7}>
+          {inset.setting && <g transform={setTransform(inset)}>
+            <Place {...placeProps} place={inset.setting.id} room={inset.setting.room} recipe={undefined} empty={undefined}
+              time={inset.setting.time ?? scene.setting.time} cam={{cx: STAGE.width / 2, cy: STAGE.height / 2, zoom: 1}}>{null}</Place>
+          </g>}
+          {portrait && portraitThing && <g>
+            <rect x={0} y={0} width={STAGE.width} height={STAGE.height} fill="#1b1540" opacity={0.9} />
+            <g transform={portraitTransform(inset, headBounds(portrait))}>{portraitThing.node}</g>
+          </g>}
+        </Inset>}
         </PatternContext.Provider>}
       </svg>
       {episode.finish && !scene.graphic && <Finish time={scene.setting.time} />}

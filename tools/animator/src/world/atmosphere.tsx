@@ -1,6 +1,7 @@
 import React from "react";
 import {random} from "remotion";
 import type {EffectState} from "../engine/timeline";
+import {SHOT_BACKDROP_EFFECTS, SilhouetteCrowdEffect, SpreadingStain} from "./shot-effects";
 
 /**
  * Atmosphere effects in the manner of the Knowledge Stream reference. Each draws one flat, soft shape for its whole
@@ -8,8 +9,8 @@ import type {EffectState} from "../engine/timeline";
  * arch-inset are full-frame backdrops drawn behind the actors.
  */
 
-export const BACKDROP_EFFECTS = new Set(["dark-entity", "arch-inset"]);
-export const ATMOSPHERE_KINDS = ["light-cone", "radiant-burst", "dark-entity", "arch-inset"];
+export const BACKDROP_EFFECTS = new Set(["dark-entity", "arch-inset", ...SHOT_BACKDROP_EFFECTS]);
+export const ATMOSPHERE_KINDS = ["light-cone", "radiant-burst", "dark-entity", "arch-inset", ...SHOT_BACKDROP_EFFECTS];
 
 const EXTENT = {x: -400, y: -200, width: 2080, height: 1120};
 const fadeInOut = (age: number, duration: number, inTime = 0.8, outTime = 0.8) =>
@@ -176,6 +177,8 @@ export function AtmosphereEffect({effect, t}: {effect: EffectState; t: number}) 
     case "radiant-burst": return <RadiantBurst effect={effect} t={t} x={x} y={y} />;
     case "dark-entity": return <DarkEntity effect={effect} t={t} x={x} y={y} />;
     case "arch-inset": return <ArchInset effect={effect} t={t} x={x} />;
+    case "spreading-stain": return <SpreadingStain effect={effect} t={t} x={x} y={y} />;
+    case "silhouette-crowd": return <SilhouetteCrowdEffect effect={effect} t={t} y={y} />;
     default: return null;
   }
 }

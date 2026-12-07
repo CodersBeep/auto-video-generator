@@ -41,6 +41,7 @@ import hero
 import spectacle
 import packs
 import patterns
+import places
 import posture
 import requirements
 import shotlist
@@ -1647,8 +1648,13 @@ STORY_SHOTS = (
     "  detail: an extreme close-up of the part that matters: \"subject\" \"shiva.throat\", \"airavata.foot\", "
     "\"durvasa.face\", or a prop.\n"
     "  place: the setting alone, to establish it (no subject).\n"
-    "  symbol: an abstract line shown as an effect (\"effect\": light-cone, radiant-burst, dark-entity or "
-    "arch-inset): poison spreading, something rising in light, a blessing.\n"
+    "  symbol: an abstract line shown as an effect (\"effect\": light-cone, radiant-burst, dark-entity, "
+    "arch-inset or spreading-stain): something rising in light, a blessing, a monster of poison; spreading-stain is a "
+    "dark blot spreading over the ocean or the ground seen from above, for poison or corruption that SPREADS.\n"
+    "  diagram: a cosmic diagram with no actors, for planets, the zodiac, orbits or an eclipse (\"place\": "
+    "zodiac-diagram or eclipse-diagram; \"subject\" a cast id adds a round portrait of that character).\n"
+    "  inset: the set with a round or arch window onto a second set (\"place\": the second set, e.g. a "
+    "setting id), for a vision, a dream, or a place seen through a window; \"subject\" is the figure beside it.\n"
     "  A sentence whose subject is a plural group doing something (gods and demons churning or pulling, an army "
     "marching, the gods cursed) is NEVER an object or symbol: the code stages the rows of those figures doing it, so "
     "leave the shot as a character shot of the leader or omit the group. Never repeat the same subject, symbol or "
@@ -3705,6 +3711,7 @@ def finish_myth_staging(episode, world=None, tradition=None):
         shot_pass(episode)
         narrated_places(episode)
         flat_places(episode)
+        varied_places(episode)
         hero_pass(episode)
 
 
@@ -3800,6 +3807,14 @@ COMPARISON = re.compile(r"\b(?:like|as \w+ as|than) (?:a|an|the) (?:\w+ )?(?:pea
 FLYING_PLACES = {"sky", "sky-clouds", "sea-from-above", "space", "cosmic-void"}
 CHAPTER_BREAK = ("card", "graphic", "replay")
 HOLD_SCENES = 10  # shots after a named place that still stand there when the plan sent them indoors
+
+
+def varied_places(episode):
+    """Each passage gets a world of its own instead of one generic landscape (places.py). A scene the checker finds new
+    problems in keeps its place."""
+    before = copy.deepcopy(episode["scenes"])
+    if places.vary(episode, manifest()):
+        revert_new_problems(episode, before, "Place variety")
 
 
 def narrated_place(line, tradition=""):

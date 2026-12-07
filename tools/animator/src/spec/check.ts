@@ -115,6 +115,10 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     elapsed += scene.duration;
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
     if (scene.setting.room && !ROOMS[scene.setting.room]) problems.push(`${where}: no room ${scene.setting.room}; rooms: ${Object.keys(ROOMS).join(", ")}`);
+    if (scene.inset?.setting && !SETTINGS[scene.inset.setting.id]) problems.push(`${where}: inset shows no setting ${scene.inset.setting.id}`);
+    if (scene.inset?.setting?.room && !ROOMS[scene.inset.setting.room]) problems.push(`${where}: inset shows no room ${scene.inset.setting.room}`);
+    if (scene.inset?.actor && !scene.actors.some(actor => actor.id === scene.inset!.actor)) problems.push(`${where}: inset portrait ${scene.inset.actor} is not an actor of the scene`);
+    if (scene.inset && !scene.inset.setting && !scene.inset.actor) problems.push(`${where}: an inset needs a setting or an actor to show`);
     if (scene.setting.recipe && !Recipe.safeParse(scene.setting.recipe).success) {
       problems.push(`${where}: invalid place recipe`);
     }
