@@ -5,8 +5,27 @@ import {ease} from "./ease";
 import {OrnamentFrame} from "../style/ornaments";
 import type {Tradition} from "../spec/schema";
 
-export function Card({title, p, calm = false, overlay = false, subscribeAt, tradition}: {
-  title: string; p: Palette; calm?: boolean; overlay?: boolean; subscribeAt?: number; tradition?: Tradition;
+/** The closing card after a story's question: a play mark and a SUBSCRIBE button that is pressed at `pressAt`. */
+function EndCard({p, t, from, pressAt}: {p: Palette; t: number; from: number; pressAt?: number}) {
+  const show = ease("out", Math.min(1, Math.max(0, (t - from) / 0.45)));
+  const pressed = pressAt !== undefined && t >= pressAt;
+  return <AbsoluteFill style={{justifyContent: "center", alignItems: "center", opacity: show,
+    transform: `translateY(${(1 - show) * 24}px)`}}>
+    <svg viewBox="0 0 160 112" width={200} height={140} style={{marginBottom: 28}}>
+      <circle cx="80" cy="56" r="50" fill="#d62d20" stroke={p.night} strokeWidth="5" />
+      <path d="M66 32 L66 80 L106 56 Z" fill="#fff" />
+    </svg>
+    <div style={{fontFamily: "Georgia, 'DejaVu Serif', serif", fontWeight: 700, fontSize: 64, color: p.night,
+      textAlign: "center", lineHeight: 1.1}}>More forgotten myths</div>
+    <div style={{marginTop: 34, padding: "14px 54px", borderRadius: 14, fontFamily: "sans-serif", fontWeight: 700,
+      fontSize: 40, letterSpacing: "0.16em", color: "#fff", background: pressed ? "#6b6b6b" : "#d62d20",
+      transform: `scale(${pressed ? 0.96 : 1})`}}>{pressed ? "SUBSCRIBED" : "SUBSCRIBE"}</div>
+  </AbsoluteFill>;
+}
+
+export function Card({title, p, calm = false, overlay = false, subscribeAt, endAt, tradition}: {
+  title: string; p: Palette; calm?: boolean; overlay?: boolean; subscribeAt?: number; endAt?: number;
+  tradition?: Tradition;
 }) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -14,7 +33,8 @@ export function Card({title, p, calm = false, overlay = false, subscribeAt, trad
   const question = calm && !overlay;
   const riseFrames = question ? Math.max(1, Math.floor(0.3 * fps)) : 0.8 * fps;
   const rise = ease("out", Math.min(1, frame / riseFrames));
-  const opacity = question ? 0.8 + 0.2 * rise : rise;
+  const gone = endAt !== undefined ? ease("out", Math.min(1, Math.max(0, (t - endAt) / 0.35))) : 0;
+  const opacity = (question ? 0.8 + 0.2 * rise : rise) * (1 - gone);
   return (
     <AbsoluteFill style={{background: overlay ? undefined : `radial-gradient(ellipse at 50% 45%, ${p.bone} 0%, ${p.honey} 70%, ${p.clay} 125%)`}}>
       {!calm && !overlay && <svg viewBox="0 0 1920 1080" width="100%" height="100%" style={{position: "absolute"}}>
@@ -30,7 +50,7 @@ export function Card({title, p, calm = false, overlay = false, subscribeAt, trad
         <div style={{position: "relative", fontFamily: "Georgia, 'DejaVu Serif', serif", fontWeight: 700, fontSize: overlay ? 72 : calm ? 76 : 96, lineHeight: 1.1,
           color: overlay ? p.bone : p.night, textShadow: overlay ? "0 2px 10px #000" : undefined, textAlign: "center", opacity, transform: `translateY(${(1 - rise) * 30}px)`}}>
           {title}
-          {subscribeAt !== undefined && t >= subscribeAt &&
+          {endAt === undefined && subscribeAt !== undefined && t >= subscribeAt &&
             <div style={{position: "absolute", top: "100%", left: 0, right: 0, marginTop: 32,
               fontFamily: "sans-serif", fontSize: 32, letterSpacing: "0.16em",
               opacity: ease("out", Math.min(1, (t - subscribeAt) / 0.45))}}>
@@ -38,6 +58,7 @@ export function Card({title, p, calm = false, overlay = false, subscribeAt, trad
             </div>}
         </div>
       </AbsoluteFill>
+      {endAt !== undefined && <EndCard p={p} t={t} from={endAt + 0.3}pressAt={subscribeAt} />}
     </AbsoluteFill>
   );
 }

@@ -92,7 +92,7 @@ function Shot({episode, scene, context, nextScene, nextContext}: {
     </AbsoluteFill>
   );
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
-    subscribeAt={scene.card.subscribe_at} tradition={episode.tradition} />;
+    subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} />;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
   if (!scene.replay || !source) return <Scene episode={episode} scene={scene} context={context} showTitles={episode.format !== "story"} />;
   // The cold open pushes in on the climax as it plays: the first image of the video is already moving.
