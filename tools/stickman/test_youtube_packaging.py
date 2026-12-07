@@ -52,6 +52,27 @@ class YouTubePackagingTests(unittest.TestCase):
             self.assertIn("Source text: Poetic Edda", data["description"])
             self.assertIn(data["description"], output.with_suffix(".youtube.txt").read_text())
 
+    def test_an_over_long_thumbnail_phrase_is_trimmed_not_fatal(self):
+        copy = {
+            "titles": ["Why Did Thor Wear a Veil?", "How Thor Fooled a Giant", "Where Was Thor’s Hammer?"],
+            "hook": ["Thor’s hammer is missing.", "His plan involves a wedding."],
+            "summary": "Thor disguises himself to reclaim his hammer.",
+            "tags": [f"mythology tag {i}" for i in range(10)],
+            "thumbnail_words": ["The boy who forgot his own power", "Remind him", "One word extraordinarily long phrase"],
+        }
+        with (patch("ai_episode.claude_settings", return_value=("anthropic", "mock", "claude-haiku-5-5")),
+              patch("ai_episode.complete", return_value=copy)):
+            data = youtube_packaging.metadata(episode([11, 12, 13]), "Thor")
+        self.assertEqual(3, len(data["thumbnail_words"]))
+        self.assertEqual("THE BOY WHO FORGOT", data["thumbnail_words"][0])
+        for phrase in data["thumbnail_words"]:
+            self.assertTrue(2 <= len(phrase.split()) <= 5 and len(phrase) <= 30, phrase)
+
+    def test_a_short_thumbnail_list_is_topped_up_from_the_titles(self):
+        titles = ["Why Did Thor Wear a Veil?", "How Thor Fooled a Giant"]
+        phrases = youtube_packaging.thumbnail_phrases(["Veil", "Remind him"], titles)
+        self.assertEqual(["Remind him", "Why Did Thor Wear", "How Thor Fooled a Giant"], phrases)
+
     def test_publishes_three_pngs_under_the_video_name(self):
         def stills(command, staged, metadata, prefix):
             self.assertEqual(command, "thumbnails")
