@@ -515,6 +515,7 @@
       "y": 0.45
      },
      "pose": "fly",
+     "flight": "fast",
      "facing": "right"
     }
    ],
@@ -545,6 +546,7 @@
       "y": 0.45
      },
      "pose": "fly",
+     "flight": "fast",
      "facing": "right"
     }
    ],

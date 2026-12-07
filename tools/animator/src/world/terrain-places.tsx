@@ -5,6 +5,7 @@ import {mix, type Palette} from "./palette";
 import {Birds, Boulder, Cumulus, Grass, Haze, NearClouds, NearFrame, OutdoorVignette, SunGlitter, SunGlow, Stones, skyLight}
   from "./outdoor-light";
 import {Sky} from "./kit";
+import {SceneryTrees} from "./scenery";
 import {FarRange, Massif, Scree, Shoreline, Shrub, WaterBody, massPath, toneOf, type Pt, type Tone} from "./terrain-kit";
 import type {Setting} from "./settings";
 
@@ -25,7 +26,7 @@ const sunY = (time: string) => time === "dusk" ? 290 : time === "dawn" ? 300 : t
 function paint(p: Palette, time: string) {
   const [top, horizon] = p.sky[time] ?? p.sky.day;
   const night = time === "night";
-  return (c: string, a = 0.1) => night ? mix(mix(c, "#8d9ed8", 0.4), horizon, 0.4) : mix(c, horizon, a);
+  return (c: string, a = 0.1) => night ? mix(c, "#d4defc", 0.62) : mix(c, horizon, a);
 }
 
 function Heaven({p, time, t, id, y, clouds = 5, horizon}: {p: Palette; time: string; t: number; id: string; y?: number;
@@ -93,8 +94,8 @@ function SandyShore({p, time, t, cam, children}: SettingProps) {
   const sand = tint(mix(p.stone, p.honey, 0.38), 0.12);
   const dune = tint(mix(sand, p.clay, 0.3));
   const wet = mix(tint(mix(p.stone, p.shadow, 0.5)), horizon, 0.12);
-  const foam = L.night ? mix(top, "#e8f0ff", 0.65) : mix(p.cloth.white, horizon, 0.12);
-  const sheen = L.night ? mix(top, "#cfdcff", 0.5) : mix(horizon, "#ffffff", 0.55);
+  const foam = L.night ? "#ffffff" : mix(p.cloth.white, horizon, 0.12);
+  const sheen = L.night ? "#ffffff" : mix(horizon, "#ffffff", 0.55);
   const HZ = 346, WATER = 500;
   const hills = tone.haze;
   return <>
@@ -145,33 +146,44 @@ function SandyShore({p, time, t, cam, children}: SettingProps) {
 
 /* ---------- Rocky mountain ---------- */
 
+/** Cool grey-brown granite with a warm lit face. */
+const granite = (p: Palette, time: string) =>
+  toneOf(p, time, mix(mix(p.cloth.steel, p.cloth.grey, 0.4), p.shadow, 0.28), 0.22);
+
 function RockyMountain({p, time, t, cam, children}: SettingProps) {
   const L = skyLight(time);
-  const tone = toneOf(p, time);
+  const tone = granite(p, time);
   const HZ = 330;
   const left = (x: number) => Math.pow(Math.max(0, Math.min(1, (560 - x) / 1040)), 0.8);
-  const right = (x: number) => Math.pow(Math.max(0, Math.min(1, (x - 700) / 1060)), 0.8);
+  const right = (x: number) => Math.pow(Math.max(0, Math.min(1, (x - 720) / 1040)), 0.8);
+  const bump = (x: number) => Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, (x - 250) / 800))), 0.8);
+  const pines = (xs: number[], base: number, h: number) => xs.map((x, i): [number, number, number] => [x, base + (i % 3) * 6, h * (0.8 + (i * 37 % 10) / 25)]);
   return <>
     <Layer cam={cam} depth={0}><Heaven p={p} time={time} t={t} id="rm" y={sunY(time) + 10} horizon={HZ + 60} clouds={4} /></Layer>
     <Layer cam={cam} depth={0.12}>
-      <FarRange seed="rm-f1" base={HZ + 30} amp={130} colour={tone.mid} haze={tone.haze} mist={0.78} crest={tone.rim} />
+      <FarRange seed="rm-f1" base={HZ + 40} amp={140} colour={tone.mid} haze={tone.haze} mist={0.55} crest={tone.rim} />
     </Layer>
     <Layer cam={cam} depth={0.2}>
-      <FarRange seed="rm-f2" base={HZ + 90} amp={150} colour={tone.mid} haze={tone.haze} mist={0.62} crest={tone.rim} />
-      <Haze id="rm-hz1" y={HZ + 110} h={90} colour={L.haze} opacity={0.5} />
+      <FarRange seed="rm-f2" base={HZ + 100} amp={150} colour={tone.mid} haze={tone.haze} mist={0.4} crest={tone.rim} />
     </Layer>
-    <Layer cam={cam} depth={0.32}>
-      <Massif id="rm-mid" seed="rm-m" x0={-480} x1={1760} base={510} amp={190} tone={tone} hazeAmount={0.3} detail={0} scale={1.3} />
-      <Haze id="rm-hz2" y={520} h={110} colour={L.haze} opacity={0.45} />
+    <Layer cam={cam} depth={0.3}>
+      {/* The main peak: a summit with a cap of snow, standing behind the walls. */}
+      <Massif id="rm-peak" seed="rm-P" x0={250} x1={1050} base={560} amp={470} tone={tone} hazeAmount={0.1} env={bump} jag={0.8} snowCap={300} />
+      <Haze id="rm-hz1" y={520} h={90} colour={L.haze} opacity={0.3} />
+    </Layer>
+    <Layer cam={cam} depth={0.45}>
+      <Massif id="rm-mid" seed="rm-m" x0={-480} x1={1760} base={540} amp={160} tone={tone} hazeAmount={0.15} detail={0} scale={1.3} />
+      <SceneryTrees p={p} time={time} kind="pine" distance={0.15} trees={pines([-380, -250, -120, 860, 1000, 1140, 1290, 1420], 545, 90)} />
     </Layer>
     <Layer cam={cam} depth={0.6}>
-      {/* Two great walls of layered rock frame a gap that shows the far ranges. */}
-      <Massif id="rm-left" seed="rm-L" x0={-480} x1={560} base={590} amp={470} tone={tone} hazeAmount={0.03} env={left} />
-      <Massif id="rm-right" seed="rm-R" x0={720} x1={1760} base={590} amp={400} tone={tone} hazeAmount={0.03} env={right} scale={1.15} />
-      <Scree seed="rm-sl" x0={-300} x1={470} top={500} foot={600} n={90} tone={tone} size={0.8} />
-      <Scree seed="rm-sr" x0={820} x1={1560} top={510} foot={600} n={90} tone={tone} size={0.8} />
-      <Shrub x={470} y={594} s={0.9} p={p} time={time} seed="rm-s1" />
-      <Shrub x={850} y={598} s={0.8} p={p} time={time} seed="rm-s2" />
+      {/* Two walls of layered rock frame the peak. */}
+      <Massif id="rm-left" seed="rm-L" x0={-480} x1={560} base={600} amp={420} tone={tone} env={left} />
+      <Massif id="rm-right" seed="rm-R" x0={720} x1={1760} base={600} amp={380} tone={tone} env={right} scale={1.15} />
+      <Scree seed="rm-sl" x0={-300} x1={470} top={510} foot={610} n={90} tone={tone} size={0.8} />
+      <Scree seed="rm-sr" x0={820} x1={1560} top={520} foot={610} n={90} tone={tone} size={0.8} />
+      <SceneryTrees p={p} time={time} kind="pine" trees={pines([-300, -190, -90, 30, 1130, 1230, 1340, 1450], 598, 130)} />
+      <Shrub x={470} y={604} s={0.9} p={p} time={time} seed="rm-s1" />
+      <Shrub x={850} y={606} s={0.8} p={p} time={time} seed="rm-s2" />
     </Layer>
     <Layer cam={cam} depth={1}>
       <Bench id="rm-bench" seed="rm-bench" top={604} tone={tone} rough={9} />
@@ -192,51 +204,54 @@ function RockyMountain({p, time, t, cam, children}: SettingProps) {
 
 function MountainSummit({p, time, t, cam, children}: SettingProps) {
   const L = skyLight(time);
-  const tone = toneOf(p, time);
+  const tone = granite(p, time);
   const HZ = 400;
   const top = GROUND - 6;
-  const crown: Pt[] = [[-480, 720], [-200, 690], [20, 660], [180, 636], [300, top + 6], [420, top], [560, top - 2], [700, top + 1],
-    [840, top - 1], [980, top + 4], [1090, 632], [1190, 660], [1330, 706], [1480, 780], [1760, 860]];
+  // A narrow rock top with a sheer drop on both sides, so the hero stands out against the air and the world far below.
+  const crown: Pt[] = [[-480, 1000], [250, 1000], [300, 930], [270, 840], [335, 760], [318, 700], [380, 650], [420, top + 4],
+    [520, top], [640, top - 2], [760, top + 1], [860, top - 1], [900, top + 6], [945, 650], [930, 700], [985, 770], [960, 850], [1010, 930], [990, 1000], [1760, 1000]];
   const topLine = crown.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ");
-  const body = `${topLine} L1760 960 L-480 960 Z`;
+  const body = `${topLine} Z`;
   return <>
     <Layer cam={cam} depth={0}><Heaven p={p} time={time} t={t} id="sm" horizon={HZ} clouds={3} /></Layer>
     <Layer cam={cam} depth={0.1}>
-      {/* Far below: the sea or plain in a pale band, and ranges that stand lower than the summit. */}
       <WaterBody id="sm-sea" p={p} time={time} t={t} horizon={HZ} bottom={560} strokes={20} drift={0.4} />
-      <FarRange seed="sm-r1" base={HZ + 56} amp={70} colour={tone.mid} haze={tone.haze} mist={0.82} crest={tone.rim} />
+      <FarRange seed="sm-r1" base={HZ + 56} amp={70} colour={tone.mid} haze={tone.haze} mist={0.6} crest={tone.rim} />
     </Layer>
     <Layer cam={cam} depth={0.24}>
-      <FarRange seed="sm-r2" base={HZ + 120} amp={100} colour={tone.mid} haze={tone.haze} mist={0.66} crest={tone.rim} />
+      <FarRange seed="sm-r2" base={HZ + 120} amp={100} colour={tone.mid} haze={tone.haze} mist={0.45} crest={tone.rim} />
       <Cumulus time={time} t={t} count={6} y={HZ + 60} seed="sm-cl" size={1.3} opacity={0.75} speed={4} />
     </Layer>
     <Layer cam={cam} depth={0.4}>
-      <Massif id="sm-far" seed="sm-f" x0={-480} x1={1760} base={HZ + 190} amp={140} tone={tone} hazeAmount={0.42} detail={0} scale={1.2} />
-      <Cumulus time={time} t={t + 20} count={5} y={HZ + 150} seed="sm-cl2" size={1.7} opacity={0.85} speed={5} />
-      <Haze id="sm-hz" y={HZ + 190} h={120} colour={L.haze} opacity={0.5} />
+      <Massif id="sm-far" seed="sm-f" x0={-480} x1={1760} base={HZ + 230} amp={170} tone={tone} hazeAmount={0.22} detail={0} scale={1.2} snowCap={HZ + 110} />
+      <Cumulus time={time} t={t + 20} count={5} y={HZ + 200} seed="sm-cl2" size={1.7} opacity={0.85} speed={5} />
+      <Haze id="sm-hz" y={HZ + 230} h={110} colour={L.haze} opacity={0.35} />
+    </Layer>
+    <Layer cam={cam} depth={0.7}>
+      {/* Neighbouring crags, lower and behind, so the drop beside the top stays open. */}
+      <Massif id="sm-cl" seed="sm-cragL" x0={-480} x1={140} base={760} amp={400} tone={tone} env={(x) => Math.sin(Math.PI * Math.max(0, Math.min(1, (x + 480) / 620)))} jag={1.1} />
+      <Massif id="sm-cr" seed="sm-cragR" x0={1100} x1={1760} base={780} amp={420} tone={tone} env={(x) => Math.sin(Math.PI * Math.max(0, Math.min(1, (x - 1100) / 660)))} />
     </Layer>
     <Layer cam={cam} depth={1}>
-      {/* Crags beside the top, taller than the platform, framing the hero without crowding the middle. */}
-      <Massif id="sm-cl" seed="sm-cragL" x0={-200} x1={420} base={672} amp={520} tone={tone} env={(x) => Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, (x + 200) / 620))), 0.7)} jag={1.1} />
-      <Massif id="sm-cr" seed="sm-cragR" x0={880} x1={1500} base={690} amp={500} tone={tone} env={(x) => Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, (x - 880) / 620))), 0.7)} scale={1.2} />
       <defs><clipPath id="sm-body"><path d={body} /></clipPath></defs>
       <path d={body} fill={tone.shade} />
       <g clipPath="url(#sm-body)">
-        <path d={`${topLine} L1760 ${top + 60} L-480 ${top + 60} Z`} fill={tone.mid} />
-        <path d={`${topLine} L1760 ${top + 26} L-480 ${top + 26} Z`} fill={tone.lit} />
-        {/* The flat top: slabs with joints, then a front face with strata and cracks. */}
-        {[380, 520, 690, 860, 1000].map((x, i) => <path key={x} d={`M${x} ${top + 2} l${10 - i * 2} 22`} stroke={tone.deep} strokeWidth={2} opacity={0.4} />)}
-        {Array.from({length: 7}, (_, i) => <path key={i}
-          d={`M-480 ${top + 60 + i * 30} Q300 ${top + 52 + i * 30} 640 ${top + 64 + i * 30} T1760 ${top + 58 + i * 30}`}
-          fill="none" stroke={i % 2 ? tone.deep : tone.rim} strokeWidth={i % 2 ? 2.4 : 1.4} opacity={i % 2 ? 0.25 : 0.14} />)}
-        <path d={[260, 470, 760, 940, 1120].map((x, i) => `M${x} ${top + 40} l${6 - i * 3} 28 l${-4 + i * 2} 24 l${7} 30 l${-5} 32`).join(" ")}
-          fill="none" stroke={tone.deep} strokeWidth={2} opacity={0.55} strokeLinecap="round" />
+        <path d={`${topLine} L1760 ${top + 70} L-480 ${top + 70} Z`} fill={tone.mid} />
+        <path d={`${topLine} L1760 ${top + 24} L-480 ${top + 24} Z`} fill={tone.lit} />
+        {/* The right-hand drop catches the sun, the left one is in shade. */}
+        <path d="M900 640 L945 650 L930 700 L985 770 L960 850 L1010 930 L990 1000 L900 1000 Z" fill={tone.lit} opacity={0.85} />
+        <path d="M420 640 L380 650 L318 700 L335 760 L270 840 L300 930 L250 1000 L420 1000 Z" fill={tone.deep} opacity={0.55} />
+        {[470, 560, 700, 820].map((x, i) => <path key={x} d={`M${x} ${top + 2} l${8 - i * 2} 22`} stroke={tone.deep} strokeWidth={2} opacity={0.4} />)}
+        {Array.from({length: 9}, (_, i) => <path key={i}
+          d={`M-480 ${top + 70 + i * 34} Q300 ${top + 62 + i * 34} 640 ${top + 74 + i * 34} T1760 ${top + 68 + i * 34}`}
+          fill="none" stroke={i % 2 ? tone.deep : tone.rim} strokeWidth={i % 2 ? 2.4 : 1.4} opacity={i % 2 ? 0.28 : 0.16} />)}
+        <path d={[440, 600, 780, 925].map((x, i) => `M${x} ${top + 40} l${6 - i * 3} 28 l${-4 + i * 2} 24 l7 30 l-5 32`).join(" ")}
+          fill="none" stroke={tone.deep} strokeWidth={2} opacity={0.6} strokeLinecap="round" />
       </g>
-      <path d={topLine} fill="none" stroke={tone.rim} strokeWidth={2.6} opacity={tone.night ? 0.55 : 0.6} />
-      <Stones x0={320} x1={1000} y0={top + 14} y1={top + 36} n={16} size={0.45} colour={tone.deep} light={tone.lit} seed="sm-st" />
-      <Rocks tone={tone} pieces={[[250, top + 2, 70, 36], [1040, top + 4, 84, 40]]} />
-      <Grass x0={290} x1={400} y={top + 4} n={4} colour={mix(p.cloth.olive, p.deep, 0.45)} tip={mix(p.cloth.olive, p.honey, 0.4)} t={t} seed="sm-g1" h={20} />
-      <Grass x0={900} x1={1010} y={top + 5} n={4} colour={mix(p.cloth.olive, p.deep, 0.45)} tip={mix(p.cloth.olive, p.honey, 0.4)} t={t} seed="sm-g2" h={20} />
+      <path d={topLine} fill="none" stroke={tone.rim} strokeWidth={tone.night ? 3.2 : 2.6} opacity={tone.night ? 0.8 : 0.6} />
+      <Stones x0={420} x1={880} y0={top + 14} y1={top + 36} n={14} size={0.45} colour={tone.deep} light={tone.lit} seed="sm-st" />
+      <Grass x0={410} x1={480} y={top + 4} n={3} colour={mix(p.cloth.olive, p.deep, 0.45)} tip={mix(p.cloth.olive, p.honey, 0.4)} t={t} seed="sm-g1" h={20} />
+      <Grass x0={820} x1={890} y={top + 5} n={3} colour={mix(p.cloth.olive, p.deep, 0.45)} tip={mix(p.cloth.olive, p.honey, 0.4)} t={t} seed="sm-g2" h={20} />
       {children}
     </Layer>
     <NearClouds id="sm-near" cam={cam} time={time} t={t} />
@@ -261,9 +276,9 @@ function CliffOverSea({p, time, t, cam, children}: SettingProps) {
   const tone = toneOf(p, time);
   const tint = paint(p, time);
   const [top, horizon] = p.sky[time] ?? p.sky.day;
-  const foam = L.night ? mix(top, "#e8f0ff", 0.6) : mix(p.cloth.white, horizon, 0.12);
-  const HZ = 350, lip = GROUND - 8;
-  const edge = `M-480 ${lip + 14} Q-200 ${lip + 6} 100 ${lip} T520 ${lip - 2} T860 ${lip} L900 ${lip + 6} L930 ${lip + 30} L902 ${lip + 70} L938 ${lip + 120} L900 ${lip + 180} L960 960 L-480 960 Z`;
+  const foam = L.night ? "#ffffff" : mix(p.cloth.white, horizon, 0.12);
+  const HZ = 350, lip = GROUND - 8, FOOT = 704;
+  const edge = `M-480 ${lip + 14} Q-200 ${lip + 6} 100 ${lip} T520 ${lip - 2} T860 ${lip} L900 ${lip + 6} L930 ${lip + 30} L912 ${lip + 62} L944 ${FOOT - 10} L920 ${FOOT} L560 ${FOOT + 5} L120 ${FOOT - 3} L-480 ${FOOT + 2} Z`;
   return <>
     <Layer cam={cam} depth={0}><Heaven p={p} time={time} t={t} id="cs" horizon={HZ} clouds={5} /></Layer>
     <Layer cam={cam} depth={0.2}>
@@ -294,6 +309,7 @@ function CliffOverSea({p, time, t, cam, children}: SettingProps) {
           fill="none" stroke={tone.deep} strokeWidth={2.2} opacity={0.55} strokeLinecap="round" />
         {/* The face drops to the water and the surf works at its foot. */}
         <path d={`M840 ${lip + 40} L900 ${lip + 60} L925 ${lip + 200} L960 960 L820 960 Z`} fill={tone.deep} opacity={0.35} />
+        <rect x={-480} y={FOOT - 26} width={1500} height={30} fill={tone.deep} opacity={0.35} />
       </g>
       <path d={`M-480 ${lip + 14} Q-200 ${lip + 6} 100 ${lip} T520 ${lip - 2} T860 ${lip} L900 ${lip + 6}`} fill="none" stroke={tone.rim} strokeWidth={2.6} opacity={tone.night ? 0.55 : 0.6} />
       <Stones x0={-440} x1={840} y0={lip + 8} y1={lip + 50} n={22} size={0.5} colour={tone.deep} light={tone.lit} seed="cs-stn" />
@@ -301,7 +317,9 @@ function CliffOverSea({p, time, t, cam, children}: SettingProps) {
       <Shrub x={-20} y={lip + 16} s={1.1} p={p} time={time} seed="cs-s1" />
       <Shrub x={760} y={lip + 6} s={0.8} p={p} time={time} seed="cs-s2" />
       <Rocks tone={tone} pieces={[[90, lip + 30, 80, 40], [800, lip + 8, 56, 30]]} />
-      <Surf t={t + 1} x={860} y={720} w={240} foam={foam} seed="cs-s2" />
+      <Surf t={t + 1} x={-420} y={FOOT + 4} w={1320} foam={foam} seed="cs-s2" />
+      <Surf t={t + 2} x={800} y={FOOT - 4} w={260} foam={foam} seed="cs-s3" />
+      <path d={`M-480 ${FOOT + 6} Q-100 ${FOOT + 1} 300 ${FOOT + 5} T1000 ${FOOT + 3}`} fill="none" stroke={foam} strokeWidth={6} opacity={0.8} strokeDasharray="40 16 18 22" strokeDashoffset={-t * 12} strokeLinecap="round" />
       {children}
     </Layer>
     <NearFrame id="cs-near" cam={cam} t={t} p={p} time={time} kind="rocks" />
@@ -316,7 +334,7 @@ function RockyShore({p, time, t, cam, children}: SettingProps) {
   const tone = toneOf(p, time);
   const tint = paint(p, time);
   const [top, horizon] = p.sky[time] ?? p.sky.day;
-  const foam = L.night ? mix(top, "#e8f0ff", 0.6) : mix(p.cloth.white, horizon, 0.12);
+  const foam = L.night ? "#ffffff" : mix(p.cloth.white, horizon, 0.12);
   const HZ = 340;
   const reef: [number, number, number, number][] = [[170, 470, 150, 80], [470, 440, 90, 46], [880, 460, 130, 66], [1140, 448, 100, 54]];
   const slab = tint(mix(p.stone, p.shadow, 0.28));

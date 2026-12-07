@@ -1947,7 +1947,7 @@ def shore_instead_of_boat(scene, cast, catalog):
     if target == "sea-crossing":
         for actor in actors:
             if not actor.get("on"):
-                actor["pose"] = "fly"
+                actor["pose"], actor["flight"] = "fly", "fast"
     else:
         for actor in actors:
             if isinstance(actor.get("at"), dict) and actor["at"].get("y") == 0.58:
@@ -3958,7 +3958,7 @@ def unrequested_boats(scenes, places):
                 setting.pop(key, None)
             if target == "sea-crossing":
                 for actor in scene.get("actors", []):
-                    actor["pose"] = "fly"
+                    actor["pose"], actor["flight"] = "fly", "fast"
         scene["props"] = [p for p in scene["props"] if p["id"] not in gone]
         for actor in scene.get("actors", []):
             if actor.get("on") in gone:
