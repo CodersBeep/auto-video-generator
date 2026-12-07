@@ -1,7 +1,7 @@
 import {isHoofed} from "../rigs/Hoofed";
 import {TORTOISE_BACK} from "../rigs/Tortoise";
 import type {ActionSpec, DestinationSpec, LookSpec, SceneSpec} from "../spec/schema";
-import {SLOTS} from "../spec/schema";
+import {AIRBORNE_POSES, SLOTS} from "../spec/schema";
 import {type Body, BODIES, type Pose, POSES, blend, extraArm, frontExtraArm, gait, stature, handWorld, joints,
   FRONT_ARM_DEPTH, frontArmShoulder, reachAngles, viewArmShoulder, viewJoints} from "../rigs/body";
 import {propShape} from "../world/props";
@@ -103,6 +103,8 @@ export type EffectState = {
   personal?: boolean;
   radial?: boolean;
   targetAt?: (time: number) => Point;
+  /** For a sun-disc: drawn as a plain disc or as a ripe fruit. */
+  look?: "disc" | "fruit";
   from?: DestinationSpec;
   to?: string;
   kind: string;
@@ -160,7 +162,7 @@ const POSE_ACTIONS = new Set(["reach", "point-at", "lower-arm", "pose", "strike"
 
 const DEFAULT_DURATION: Record<string, number> = {
   reach: 0.6, "point-at": 0.5, "lower-arm": 0.5, "look-at": 0.3, emote: 0.25, open: 0.7, close: 0.6, pose: 0.45,
-  tilt: 0.6, scale: 0.8, shake: 0.5, shed: 2, hide: 0.3, show: 0.3, "talk-to": 2.5,
+  tilt: 0.6, scale: 0.8, grow: 3, shake: 0.5, shed: 2, hide: 0.3, show: 0.3, "talk-to": 2.5,
   shrug: 1.1, wave: 1.6, nod: 0.9, bow: 1.5, celebrate: 1.5, jump: 0.9, think: 2, pray: 2, recoil: 0.8,
   strike: 1.2, stagger: 0.8, embrace: 2, eat: 2,
   kneel: 0.6, "stand-up": 0.6, cower: 0.4, "fall-down": 0.55, "knock-back": 1, sleep: 1.2, wake: 0.5, sit: 0.7,
@@ -169,6 +171,7 @@ const DEFAULT_DURATION: Record<string, number> = {
   "pick-up": 0.9, carry: 0.9, give: 1.1, drop: 0.7, throw: 0.7, "put-down": 0.9,
 };
 const EFFECT_DURATION: Record<string, number> = {
+  "lightning-strike": 0.9, "sun-disc": 6, "motion-trail": 1.2,
   smoke: 1.8, sparkle: 0.6, dust: 0.8, feathers: 2, drips: 1.6, splash: 0.15, glow: 1.5, rays: 4, rain: 60,
   leaves: 6, sparks: 0.25, bubbles: 3, embers: 2, "stone-chips": 0.25, "torch-smoke": 2, "boat-wake": 3, burst: 0.35, beam: 0.7, shockwave: 1.15,
   "light-cone": 4, "radiant-burst": 3, "dark-entity": 5, "arch-inset": 5,
@@ -294,7 +297,10 @@ export function actorCentre(actor: ActorState): Point {
   if (actor.mode === "fly") return {x: actor.x, y: actor.y};
   const j = joints(actor.body, actor.pose);
   const lying = actor.pose.lie;
-  const upright = {x: actor.x, y: actor.y + ((j.hip.y + j.shoulder.y) / 2) * actor.scale};
+  const dy = ((j.hip.y + j.shoulder.y) / 2) * actor.scale;
+  // A tipped or tumbling body turns about its feet, so its middle swings round with it.
+  const angle = actor.tilt * Math.PI / 180;
+  const upright = {x: actor.x - dy * Math.sin(angle), y: actor.y + dy * Math.cos(angle)};
   return {x: upright.x, y: upright.y * (1 - lying) + (actor.y - 20 * actor.scale) * lying};
 }
 
@@ -439,11 +445,11 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     }
     const look = cast[a.id];
     const body = formBody(a.form, look);
-    const scale = a.scale * (a.on || a.pose === "fly" ? 1 : groupScale);
+    const scale = a.scale * (a.on || AIRBORNE_POSES.includes(a.pose) ? 1 : groupScale);
     const mount = a.on ? props.get(a.on) : undefined;
     const mode = (birdForm(a.form) || a.pose === "fly") && (!mount || !propShape(mount.spec.kind).carriesRiders) ? "fly" : "stand";
     const articulated = look && (look.heads > 1 || look.extra_arms > 0 || look.attachments.includes("extra-arms"));
-    const flight = !articulated && (CREATURE_RIGS.has(look?.rig) || fastFlyers.has(a.id)) ? "fast" : "hover";
+    const flight = !articulated && (CREATURE_RIGS.has(look?.rig) || fastFlyers.has(a.id) || a.flight === "fast") ? "fast" : "hover";
     const twoHands = !!a.holding && props.has(a.holding) && bulky(props.get(a.holding)!, body, scale);
     const restingPose = POSES[a.pose === "stand" || a.pose === "fly" ? (a.holding ? (twoHands ? "carry" : "hold") : "idle") : a.pose];
     const basePose = startsMounted && a.pose === "sit" ? {...restingPose, lean: 12} : restingPose;
@@ -452,6 +458,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     let {x, y} = placePoint(a.at, ground);
     // A flyer at a named spot hovers in the frame above the ground, never at or below it (the sky's ground is off-frame).
     if (mode === "fly" && typeof a.at === "string") y = Math.min(y - 140, 470);
+    // A leap or a fall at a named spot happens in the air: hang above the floor, over sea or sky as well as land.
+    else if (AIRBORNE_POSES.includes(a.pose) && !a.on && typeof a.at === "string") y = Math.min(y - 150, 470);
     if (a.on) {
       const prop = props.get(a.on)!;
       const shape = propShape(prop.spec.kind);
@@ -631,7 +639,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   const present = (ref: DestinationSpec) => typeof ref !== "string" || (SLOTS as readonly string[]).includes(ref) ||
     actors.some(actor => actor.id === ref.split(".")[0]) || props.has(ref.split(".")[0]);
   for (const [i, effect] of effects.entries()) {
-    if (effect.start >= 0 || !effect.from || (!effect.radial && effect.kind !== "beam")) continue;
+    if (effect.start >= 0 || !effect.from || (!effect.radial && effect.kind !== "beam" && effect.kind !== "lightning-strike")) continue;
     effects[i] = {...effect,
       originAt: present(effect.from) ? emitterAt(effect.from) : effect.originAt,
       targetAt: effect.to && present(effect.to) ? emitterAt(effect.to) : effect.targetAt};
@@ -707,7 +715,8 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           const duration = action.duration ?? (action.kind === "burst" && action.radial ? 3.4 : EFFECT_DURATION[action.kind]);
           effects.push({kind: action.kind, start: action.t, duration,
             radial: action.radial, from: action.from, to: action.to,
-            targetAt: action.kind === "beam" && action.to ? emitterAt(action.to) : undefined,
+            targetAt: (action.kind === "beam" || action.kind === "lightning-strike") && action.to ? emitterAt(action.to) : undefined,
+            look: action.look,
             amount: personal ? Math.min(8, action.amount) : action.amount, colour: action.colour,
             personal, originAt: emitterAt(action.from, action.kind === "dust", personal ? (action.kind === "glow" ? 48 : 20) : 0)});
         }
@@ -1024,6 +1033,14 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       case "scale":
         actor.scale += (action.scale - actor.scale) * p;
         break;
+      case "grow": {
+        // Rises on its toes, chest out and arms spread, and keeps growing until it towers over everyone else.
+        actor.mode = "stand";
+        toPose(POSES.grow, Math.min(1, raw * 3));
+        actor.scale += actor.scale * (action.scale - 1) * p;
+        puff(actor.id, action.t + dur * 0.1, 8, 0.3);
+        break;
+      }
       case "shake":
         actor.shake = raw < 1 ? action.strength * (1 - raw) : 0;
         break;

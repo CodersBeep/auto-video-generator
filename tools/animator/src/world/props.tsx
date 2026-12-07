@@ -5,6 +5,7 @@ import {Feather} from "../rigs/Wings";
 import {LIBRARY} from "./library";
 import {LANDMARK_PROPS} from "./myth-landmarks";
 import {MONSTER_PROPS} from "./monster-props";
+import {GIANT_CREATURE_PROPS} from "./giant-creatures";
 import {ADVENTURE_PROPS} from "./adventure-props";
 import {FORTIFICATION_PROPS} from "./fortification";
 import {SUN_BOX} from "./raven-components";
@@ -152,6 +153,7 @@ export const PROPS: Record<string, PropShape> = {
   ...FORTIFICATION_PROPS,
   ...ADVENTURE_PROPS,
   ...MONSTER_PROPS,
+  ...GIANT_CREATURE_PROPS,
   ...LANDMARK_PROPS,
   ...SIGN_PROPS,
   ...SEAT_PROPS,
@@ -174,7 +176,7 @@ export function propShape(kind: string): PropShape {
 const PERIODS = ["ancient", "medieval", "modern", "future"];
 
 /** Things that may rest on water. */
-export const FLOATS = new Set(["boat", "canoe", "longship", "rock", "cliff", "temple-cliff", "feather", "swan", "sea-serpent", "kraken", "hydra", ...MYTH_FLOATS, ...NATURE_FLOATS, "moon"]);
+export const FLOATS = new Set(["boat", "canoe", "longship", "rock", "cliff", "temple-cliff", "feather", "swan", "sea-serpent", "kraken", "hydra", "giant-wolf", "world-serpent", "nidhogg", "ship-of-nails", ...MYTH_FLOATS, ...NATURE_FLOATS, "moon"]);
 
 /**
  * The period a prop is drawn in: its own era if given, otherwise the first period the setting and the prop

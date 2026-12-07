@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "tradition": "Norse",
+  "cast": {
+    "odin": {"rig": "elder", "outfit": "robe", "colour": "royal", "accent": "gold", "skin": "tan", "hair": "bald", "beard": true},
+    "hrym": {"rig": "large", "outfit": "tunic", "colour": "ash", "accent": "steel", "skin": "blue", "beard": true}
+  },
+  "scenes": [
+    {
+      "id": "fenrir",
+      "duration": 4,
+      "setting": {"id": "plain", "time": "dusk"},
+      "actors": [{"id": "odin", "at": "far-left", "facing": "right", "scale": 0.6}],
+      "props": [{"id": "fenrir", "kind": "giant-wolf", "at": "center-right"}],
+      "timeline": [{"t": 1, "do": "open", "who": "fenrir.jaw", "duration": 1}],
+      "camera": [{"t": 0, "shot": "wide", "frame": ["fenrir", "odin"]}]
+    },
+    {
+      "id": "jormungandr",
+      "duration": 4,
+      "setting": {"id": "sea", "time": "dusk"},
+      "actors": [],
+      "props": [{"id": "serpent", "kind": "world-serpent", "at": {"x": 0.45, "y": 0.92}}],
+      "timeline": [],
+      "camera": [{"t": 0, "shot": "extreme-wide", "on": "serpent"}]
+    },
+    {
+      "id": "nidhogg",
+      "duration": 4,
+      "setting": {"id": "world-tree-well", "time": "night"},
+      "actors": [],
+      "props": [{"id": "dragon", "kind": "nidhogg", "at": "center"}],
+      "timeline": [{"t": 0.5, "do": "open", "who": "dragon.jaw", "duration": 0.6}],
+      "camera": [{"t": 0, "shot": "wide", "on": "dragon"}]
+    },
+    {
+      "id": "naglfar",
+      "duration": 4,
+      "setting": {"id": "sea", "time": "dusk"},
+      "actors": [{"id": "hrym", "at": "center", "on": "ship", "facing": "right"}],
+      "props": [{"id": "ship", "kind": "ship-of-nails", "at": {"x": 0.5, "y": 0.9}}],
+      "timeline": [],
+      "camera": [{"t": 0, "shot": "extreme-wide", "on": "ship"}]
+    }
+  ]
+}

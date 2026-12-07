@@ -2891,6 +2891,64 @@
       ],
       "floats": true
     },
+    "giant-wolf": {
+      "description": "Fenrir-sized giant wolf with its head thrown back and jaws open to the sky, a broken chain at its neck (open jaw to close the mouth); for a world-eating wolf",
+      "parts": [
+        "jaw"
+      ],
+      "height": 430,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "world-serpent": {
+      "description": "Jormungandr, the world serpent: huge dark coils arching across the whole sea with its head raised and jaws open on the right",
+      "parts": [
+        "jaw"
+      ],
+      "height": 330,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "nidhogg": {
+      "description": "Nidhogg, the dragon gnawing a great root of the world tree: a coiled dark dragon with its jaws on a gnarled root, bones around it (open jaw to bite)",
+      "parts": [
+        "jaw"
+      ],
+      "height": 330,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true
+    },
+    "ship-of-nails": {
+      "description": "Naglfar, the ship made of the nails of the dead: a huge pale hull studded with thousands of nails, ragged grey sail, a bone prow; giants and the dead stand on its deck",
+      "parts": [
+        "top",
+        "deck"
+      ],
+      "height": 420,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern",
+        "future"
+      ],
+      "floats": true,
+      "carriesRiders": true
+    },
     "water-well": {
       "description": "Open circular stone well with visible water at its water part; use dip, look-into or drop-into on well.water.",
       "parts": [
@@ -4696,6 +4754,7 @@
     "fly",
     "tilt",
     "scale",
+    "grow",
     "shake",
     "shed",
     "effect"
@@ -4896,6 +4955,9 @@
     "burst",
     "beam",
     "shockwave",
+    "lightning-strike",
+    "sun-disc",
+    "motion-trail",
     "light-cone",
     "radiant-burst",
     "dark-entity",
@@ -4930,7 +4992,12 @@
     "listen",
     "determined",
     "lie",
-    "sit-ground"
+    "sit-ground",
+    "leap",
+    "fall",
+    "hurl",
+    "reach-up",
+    "grow"
   ],
   "actor_views": [
     "profile",

@@ -33,6 +33,7 @@ import counters
 import editing
 import effects
 import explainers
+import motion
 import myth_actions
 import extras
 import gods
@@ -208,7 +209,8 @@ def cast_for(settings, topic, title, lines, presenters, catalog):
         "Use cyclops for a one-eyed giant such as Polyphemus, stone-golem for an animated stone guardian, "
         "giant-spider for a monstrous spider, and griffin for an eagle-headed winged lion. "
         "A monster that is not a person and has none of these rigs (a sea serpent, giant octopus, many-headed "
-        "serpent, snake) gets \"creature\": one of sea-serpent, kraken, hydra, snake, and is drawn as that prop. "
+        "serpent, snake) gets \"creature\": one of sea-serpent, kraken, hydra, snake, and is drawn as that prop; Norse giants "
+        "are world-serpent (Jormungandr), nidhogg, ship-of-nails (Naglfar) and giant-wolf (Fenrir at full size). "
         "If a creature becomes human, cast that human form separately. Draw gods as their myths do: Ganesha "
         "has head elephant; Hanuman has head monkey and a tail; Jambavan has head bear; Garuda and Jatayu head bird with "
         "wings; Nandi and the Minotaur head bull; Narasimha head lion; Varaha head boar; Krishna, Vishnu, Rama and Shiva have skin blue; Hindu "
@@ -1752,6 +1754,11 @@ def stage_prompt(catalog, era, cast, text=None, *, story_format=False):
         + sign_rule +
         "- A character who gives, puts down, drops or throws something must hold it first (\"holding\" or pick-up).\n"
         "- People never stand on water: at sea put them \"on\" a boat or rock, or give them wings and pose fly.\n"
+        "- When a line's action is a motion verb (flies, leaps, falls, hurls, reaches up for, grows), show that motion, "
+        "never a standing figure, an empty place or an object: pose fly (with \"flight\": \"fast\"), leap, fall, hurl or "
+        "reach-up on the subject at a point in the frame, a grow action to scale up, and effects motion-trail, "
+        "lightning-strike (from the thrower's hand to the target) or sun-disc (look fruit for a sun taken for fruit). "
+        "Flying, leaping and falling figures may be over sea or sky without a boat.\n"
         + ("" if story_format else
          "- transition_in: dissolve within a place, fade-black for a jump in time, whip for an energetic change, "
          "cut otherwise.\n") +
@@ -2387,6 +2394,7 @@ def _normalise(raw, sid, narration, duration, hint, cast, era, catalog):
         hero.front_views(scene, cast, lambda look: has_front_view(look, catalog), catalog)  # holds if the model forgets
     story.hold_reveal(scene)
     gods.halo(scene, narration, cast)  # a god appearing or blessing stands in a soft halo
+    motion.stage(scene, narration, hint, cast)  # a leap, flight, fall, hurl, reach or growth is shown as that pose
     if sequence:
         effects.stage(scene, narration, cast)
         counters.stage([scene])

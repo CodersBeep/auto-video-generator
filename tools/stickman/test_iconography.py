@@ -18,7 +18,7 @@ class IconographyTests(unittest.TestCase):
                         _, cast = director.cast_for(None, entry["tradition"] + " myth", "", [], [], self.catalog)
                     look = cast[gods.name_key(alias)]
                     if name == "jormungandr":
-                        self.assertEqual("sea-serpent", look["creature"])
+                        self.assertEqual("world-serpent", look["creature"])
                     else:
                         self.assertEqual(name, look["iconography"])
                         self.assertEqual(entry["tradition"], look["tradition"])

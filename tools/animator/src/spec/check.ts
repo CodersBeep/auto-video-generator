@@ -2,7 +2,7 @@ import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engin
 import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
 import {Recipe, RECIPE_OPTIONS} from "../world/recipe";
-import {ACTOR_VIEWS, Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, FRONT_HEADS, HAIR, HEADS, HEADWEAR, HUMAN_RIGS, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
+import {ACTOR_VIEWS, AIRBORNE_POSES, Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, FRONT_HEADS, HAIR, HEADS, HEADWEAR, HUMAN_RIGS, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
   TRANSITIONS} from "./schema";
 
 /** Every action name, read from the schema so the list never drifts. */
@@ -152,8 +152,8 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
     }
     if (place?.water) {
       for (const actor of scene.actors) {
-        if (actor.pose !== "fly" && !actor.on && typeof actor.at === "string") {
-          problems.push(`${where}: ${actor.id} would stand on water in ${scene.setting.id}; stand them on a boat or rock (on) or make them fly`);
+        if (!AIRBORNE_POSES.includes(actor.pose) && !actor.on && typeof actor.at === "string") {
+          problems.push(`${where}: ${actor.id} would stand on water in ${scene.setting.id}; stand them on a boat or rock (on) or make them fly, leap or fall`);
         }
       }
     }

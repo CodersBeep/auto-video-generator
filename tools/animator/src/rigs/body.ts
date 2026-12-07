@@ -129,7 +129,19 @@ export const POSES: Record<string, Pose> = {
   determined: P({lean: 6, armF: [14, 60], armB: [6, 62], head: -2}),
   lie: P({lie: 1, armF: [20, 20], armB: [-20, 12], legF: [6, 4], legB: [-2, 6], head: -6}),
   "sit-ground": P({legF: [66, 158], legB: [-70, -158], armF: [10, 26], armB: [-10, -26]}),
+  // Action poses (profile). They hold the key frame of the motion; the planner's move, spin and effect cues carry it.
+  // Leap: launched off the ground, body stretched forward, both arms thrown ahead, one leg reaching and one trailing.
+  leap: P({lean: 20, head: -10, armF: [124, 4], armB: [108, 8], legF: [62, 10], legB: [-54, 26], lift: 64}),
+  // Fall: limbs flung up and out, legs bent and kicking, head tipped back. The tumble is the actor's tilt or spin.
+  fall: P({lean: -16, head: -14, armF: [158, 30], armB: [-148, 36], legF: [44, 72], legB: [-26, 64], lift: 30}),
+  // Hurl: the throwing arm high and forward at the moment of release, the other arm braced, a wide stance.
+  hurl: P({lean: 22, head: 4, armF: [148, 2], armB: [-34, 22], legF: [38, 10], legB: [-36, 16]}),
+  // Reach up: one arm stretched straight overhead toward something high, the face turned up to it.
+  "reach-up": P({lean: -4, head: -24, armF: [152, 0], armB: [24, 22], legF: [6, 3], legB: [-6, 3]}),
+  // Grow: chest out, arms spread and a little down, standing taller than anyone around; the scale cue does the rest.
+  grow: P({lean: -8, head: -8, armF: [52, 0], armB: [-52, 0], legF: [14, 3], legB: [-16, 3]}),
 };
+
 
 const mixN = (a: number, b: number, p: number) => a + (b - a) * p;
 const mix2 = (a: [number, number], b: [number, number], p: number): [number, number] => [mixN(a[0], b[0], p), mixN(a[1], b[1], p)];
