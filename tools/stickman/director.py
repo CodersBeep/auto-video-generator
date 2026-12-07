@@ -33,6 +33,7 @@ import counters
 import editing
 import effects
 import explainers
+import mood as mood_grades
 import motion
 import myth_actions
 import extras
@@ -774,7 +775,7 @@ def moves_place(narration):
     return any(not verbs.hypothetical(narration, m.start()) for m in PLACE_MOVE.finditer(narration))
 
 
-SEQUENCE_PLACE = ("setting", "time", "weather", "room", "site", "recipe", "light", "haze", "empty")
+SEQUENCE_PLACE = ("setting", "time", "weather", "room", "site", "recipe", "light", "haze", "empty", "mood", "lights")
 WEATHER = ("calm", "wind", "rain")
 
 
@@ -870,6 +871,8 @@ def _sequence_plan(result, rows, cast, places, rooms, recipes, require_presence,
                 place_hint["light"] = item["light"]
             if type(item.get("haze")) in (int, float):
                 place_hint["haze"] = min(0.45, max(0, item["haze"]))
+            if item.get("mood") in mood_grades.MOODS and "place" in item:
+                place_hint["mood"] = item["mood"]
             if item.get("empty") is True:
                 place_hint["empty"] = True
             if item.get("anchor") is True:
@@ -1350,6 +1353,9 @@ def plan_world_batch(settings, topic, rows, cast, era, catalog, *, story_format=
         "options below. Reuse site for the same physical place. For a fixed object this scene depends "
         "on, use landmarks with one or more of " + ", ".join(requirements.LANDMARKS) + ". "
         "For an underlit location, choose light warm or cool and haze between 0 and 0.30 if it suits the place.\n"
+        "- mood (optional, per sequence): the colour of the scene, one of " + ", ".join(mood_grades.MOODS) + ". Most myth scenes "
+        "are dark: night or dusk for ordinary moments, cosmic for heavens and creation, sacred for blessings and gods, dread "
+        "for curses and monsters, dawn for hope; day only when the line is plainly bright. Leave it out to let the staging pick.\n"
         "- room (optional, inside a building): which part of the place the line happens in, from the rooms below. "
         "A palace story moves through its rooms as the story does: orders in the throne room, the meal in the feast "
         "hall, the stores in the treasury, prayers at the shrine, a walk in the garden, arrivals at the gate. Leave it "
@@ -1496,6 +1502,8 @@ def plan_world_batch(settings, topic, rows, cast, era, catalog, *, story_format=
             entry["light"] = item["light"]
         if type(item.get("haze")) in (int, float):
             entry["haze"] = min(0.45, max(0, item["haze"]))
+        if item.get("mood") in mood_grades.MOODS and "place" in item:
+            entry["mood"] = item["mood"]
         if isinstance(item.get("room"), str) and item["room"] in rooms:
             entry["room"] = item["room"]
         if isinstance(item.get("picture"), str) and item["picture"].strip():
@@ -2039,6 +2047,10 @@ def _normalise(raw, sid, narration, duration, hint, cast, era, catalog):
     room = setting.get("room") if sequence or setting.get("room") in catalog.get("rooms", {}) else hint.get("room")
     if recipe := clean_recipe(hint.get("recipe") or setting.get("recipe"), catalog.get("recipe_options", {})):
         scene["setting"]["recipe"] = recipe
+    if setting.get("mood", hint.get("mood")) in mood_grades.MOODS:
+        scene["setting"]["mood"] = setting.get("mood", hint.get("mood"))
+    if isinstance(lights := setting.get("lights", hint.get("lights")), list):
+        scene["setting"]["lights"] = [name for name in lights if name in mood_grades.LIGHTS][:4]
     for field in ("light", "haze"):
         value = setting.get(field, hint.get(field))
         if field == "light" and value in ("warm", "cool"):
@@ -3713,6 +3725,7 @@ def finish_myth_staging(episode, world=None, tradition=None):
         flat_places(episode)
         varied_places(episode)
         hero_pass(episode)
+        mood_grades.assign(episode)
 
 
 # Preflight notes that read the line's prose ("sage scene", "narrated location") rather than what is drawn: a shot of one

@@ -16,6 +16,7 @@ import {SIGN_KINDS} from "../world/signs";
 import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
 import {ROOMS, ROOM_TRADITIONS} from "../world/rooms";
+import {LIGHTS, MOODS} from "../world/mood";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
 function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, context?: ShotContext): string | undefined {
@@ -214,6 +215,8 @@ export function manifest() {
         floats: FLOATS.has(id), ...(p.carriesRiders ? {carriesRiders: true} : {})}])),
     rooms: Object.fromEntries(Object.entries(ROOMS).map(([id, r]) => [id, {description: r.description, outdoor: Boolean(r.outdoor), traditions: ROOM_TRADITIONS}])),
     recipe_options: RECIPE_OPTIONS,
+    moods: MOODS,
+    light_layers: LIGHTS,
     palettes: Object.keys(PALETTES),
     actions: ACTIONS,
     rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, human_rigs: HUMAN_RIGS, front_heads: FRONT_HEADS, heads: HEADS, presets: Object.fromEntries(Object.entries(PRESETS).map(([id, preset]) => [id, preset.description]))},
