@@ -409,9 +409,17 @@ class RuleTests(unittest.TestCase):
 
     def test_removal_puts_people_at_sea_on_a_boat(self):
         wet = scene({"setting": {"id": "sea"}, "actors": [{"id": "hermes", "at": "center"}]}, era="ancient")
+        wet["narration"] = "Hermes crossed the water in a boat."
         director.fix_by_removal(wet, ["scene s1: hermes would stand on water in sea; ..."], CATALOG)
         self.assertEqual("boat", wet["props"][-1]["kind"])
         self.assertEqual(wet["props"][-1]["id"], wet["actors"][0]["on"])
+
+    def test_removal_puts_people_on_the_sand_when_the_line_names_no_boat(self):
+        wet = scene({"setting": {"id": "sea"}, "actors": [{"id": "hermes", "at": "center"}]}, era="ancient")
+        wet["narration"] = "Hermes waited by the water."
+        director.fix_by_removal(wet, ["scene s1: hermes would stand on water in sea; ..."], CATALOG)
+        self.assertEqual("sandy-shore", wet["setting"]["id"])
+        self.assertEqual([], [p for p in wet["props"] if p["kind"] == "boat"])
 
 
 @unittest.skipUnless(INSTALLED, "run npm ci in tools/animator")

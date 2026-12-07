@@ -1,0 +1,559 @@
+{
+ "version": 1,
+ "fps": 24,
+ "palette": "aegean",
+ "cast": {
+  "hero": {
+   "rig": "man",
+   "outfit": "tunic",
+   "colour": "saffron",
+   "accent": "red",
+   "hair": "short",
+   "hair_colour": "black",
+   "skin": "brown"
+  },
+  "a": {
+   "rig": "man",
+   "outfit": "tunic",
+   "colour": "jade",
+   "accent": "honey",
+   "hair": "curly",
+   "hair_colour": "brown",
+   "skin": "tan"
+  },
+  "b": {
+   "rig": "woman",
+   "outfit": "dress",
+   "colour": "blue",
+   "accent": "gold",
+   "hair": "long",
+   "hair_colour": "black",
+   "skin": "medium"
+  },
+  "c": {
+   "rig": "large",
+   "outfit": "tunic",
+   "colour": "clay",
+   "accent": "steel",
+   "hair": "short",
+   "hair_colour": "brown",
+   "skin": "dark"
+  },
+  "d": {
+   "rig": "slim",
+   "outfit": "tunic",
+   "colour": "olive",
+   "accent": "honey",
+   "hair": "short",
+   "hair_colour": "black",
+   "skin": "brown"
+  },
+  "e": {
+   "rig": "man",
+   "outfit": "robe",
+   "colour": "cream",
+   "accent": "deep",
+   "hair": "bald",
+   "beard": true,
+   "skin": "tan"
+  },
+  "f": {
+   "rig": "woman",
+   "outfit": "sari",
+   "colour": "plum",
+   "accent": "gold",
+   "hair": "bun",
+   "hair_colour": "black",
+   "skin": "light"
+  },
+  "g": {
+   "rig": "man",
+   "outfit": "tunic",
+   "colour": "red",
+   "accent": "honey",
+   "hair": "short",
+   "hair_colour": "black",
+   "skin": "medium"
+  }
+ },
+ "scenes": [
+  {
+   "id": "sandy-shore-day",
+   "duration": 3,
+   "setting": {
+    "id": "sandy-shore",
+    "time": "day",
+    "mood": "day"
+   },
+   "actors": [
+    {
+     "id": "a",
+     "at": {
+      "x": 0.1
+     },
+     "facing": "right",
+     "scale": 0.8
+    },
+    {
+     "id": "b",
+     "at": {
+      "x": 0.214
+     },
+     "facing": "right",
+     "scale": 0.8
+    },
+    {
+     "id": "c",
+     "at": {
+      "x": 0.329
+     },
+     "facing": "right",
+     "scale": 0.8
+    },
+    {
+     "id": "d",
+     "at": {
+      "x": 0.443
+     },
+     "facing": "right",
+     "scale": 0.8
+    },
+    {
+     "id": "e",
+     "at": {
+      "x": 0.557
+     },
+     "facing": "left",
+     "scale": 0.8
+    },
+    {
+     "id": "f",
+     "at": {
+      "x": 0.671
+     },
+     "facing": "left",
+     "scale": 0.8
+    },
+    {
+     "id": "g",
+     "at": {
+      "x": 0.786
+     },
+     "facing": "left",
+     "scale": 0.8
+    },
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.9
+     },
+     "facing": "left",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "sandy-shore-night",
+   "duration": 3,
+   "setting": {
+    "id": "sandy-shore",
+    "time": "night",
+    "mood": "night",
+    "lights": [
+     "ground-glow",
+     "haze-bands"
+    ]
+   },
+   "actors": [
+    {
+     "id": "a",
+     "at": {
+      "x": 0.1
+     },
+     "facing": "right",
+     "scale": 0.8
+    },
+    {
+     "id": "b",
+     "at": {
+      "x": 0.214
+     },
+     "facing": "right",
+     "scale": 0.8
+    },
+    {
+     "id": "c",
+     "at": {
+      "x": 0.329
+     },
+     "facing": "right",
+     "scale": 0.8
+    },
+    {
+     "id": "d",
+     "at": {
+      "x": 0.443
+     },
+     "facing": "right",
+     "scale": 0.8
+    },
+    {
+     "id": "e",
+     "at": {
+      "x": 0.557
+     },
+     "facing": "left",
+     "scale": 0.8
+    },
+    {
+     "id": "f",
+     "at": {
+      "x": 0.671
+     },
+     "facing": "left",
+     "scale": 0.8
+    },
+    {
+     "id": "g",
+     "at": {
+      "x": 0.786
+     },
+     "facing": "left",
+     "scale": 0.8
+    },
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.9
+     },
+     "facing": "left",
+     "scale": 0.8
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "rocky-mountain-day",
+   "duration": 3,
+   "setting": {
+    "id": "rocky-mountain",
+    "time": "day",
+    "mood": "day"
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.5
+     },
+     "facing": "right"
+    },
+    {
+     "id": "a",
+     "at": {
+      "x": 0.36
+     },
+     "facing": "right",
+     "scale": 0.85
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "rocky-mountain-night",
+   "duration": 3,
+   "setting": {
+    "id": "rocky-mountain",
+    "time": "night",
+    "mood": "night",
+    "lights": [
+     "ground-glow",
+     "haze-bands"
+    ]
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.5
+     },
+     "facing": "right"
+    },
+    {
+     "id": "a",
+     "at": {
+      "x": 0.36
+     },
+     "facing": "right",
+     "scale": 0.85
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "mountain-summit-day",
+   "duration": 3,
+   "setting": {
+    "id": "mountain-summit",
+    "time": "day",
+    "mood": "day"
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.5
+     },
+     "facing": "right"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "mountain-summit-night",
+   "duration": 3,
+   "setting": {
+    "id": "mountain-summit",
+    "time": "night",
+    "mood": "night",
+    "lights": [
+     "ground-glow",
+     "haze-bands"
+    ]
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.5
+     },
+     "facing": "right"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "cliff-over-sea-day",
+   "duration": 3,
+   "setting": {
+    "id": "cliff-over-sea",
+    "time": "day",
+    "mood": "day"
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.4
+     },
+     "facing": "right"
+    },
+    {
+     "id": "a",
+     "at": {
+      "x": 0.25
+     },
+     "facing": "right",
+     "scale": 0.9
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "cliff-over-sea-night",
+   "duration": 3,
+   "setting": {
+    "id": "cliff-over-sea",
+    "time": "night",
+    "mood": "night",
+    "lights": [
+     "ground-glow",
+     "haze-bands"
+    ]
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.4
+     },
+     "facing": "right"
+    },
+    {
+     "id": "a",
+     "at": {
+      "x": 0.25
+     },
+     "facing": "right",
+     "scale": 0.9
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "rocky-shore-day",
+   "duration": 3,
+   "setting": {
+    "id": "rocky-shore",
+    "time": "day",
+    "mood": "day"
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.45
+     },
+     "facing": "right"
+    },
+    {
+     "id": "b",
+     "at": {
+      "x": 0.6
+     },
+     "facing": "left",
+     "scale": 0.9
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "rocky-shore-night",
+   "duration": 3,
+   "setting": {
+    "id": "rocky-shore",
+    "time": "night",
+    "mood": "night",
+    "lights": [
+     "ground-glow",
+     "haze-bands"
+    ]
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.45
+     },
+     "facing": "right"
+    },
+    {
+     "id": "b",
+     "at": {
+      "x": 0.6
+     },
+     "facing": "left",
+     "scale": 0.9
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "sea-crossing-day",
+   "duration": 3,
+   "setting": {
+    "id": "sea-crossing",
+    "time": "day",
+    "mood": "day"
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.5,
+      "y": 0.45
+     },
+     "pose": "fly",
+     "facing": "right"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  },
+  {
+   "id": "sea-crossing-night",
+   "duration": 3,
+   "setting": {
+    "id": "sea-crossing",
+    "time": "night",
+    "mood": "night",
+    "lights": [
+     "ground-glow",
+     "haze-bands"
+    ]
+   },
+   "actors": [
+    {
+     "id": "hero",
+     "at": {
+      "x": 0.5,
+      "y": 0.45
+     },
+     "pose": "fly",
+     "facing": "right"
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "establishing"
+    }
+   ]
+  }
+ ]
+}

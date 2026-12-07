@@ -1028,6 +1028,110 @@
         "Indian"
       ]
     },
+    "sandy-shore": {
+      "description": "A wide sandy beach with wet sand, foam and waves lapping at the water's edge, rocks and shells on the sand and the sea to the horizon. Room for a row of figures standing on the sand: an army or crowd gathered by the sea, a landing, a farewell, a quiet sit on the beach. No boat. Painted flat-vector place; follows the time of day and the mood grades.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false,
+      "name": "Sandy Shore",
+      "tags": [
+        "shore",
+        "sand",
+        "beach",
+        "sea",
+        "coast",
+        "gathering"
+      ]
+    },
+    "rocky-mountain": {
+      "description": "Rugged bare mountainside: tall layered rock walls with cracks and strata, a lit side and a shaded side, scree slopes, sparse shrubs and hazy far ranges between. A ledge to walk and stand on. For a climb, a mountain pass, hermits and monkeys on crags, rocky wilderness.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false,
+      "name": "Rocky Mountain",
+      "tags": [
+        "mountains",
+        "rock",
+        "crag",
+        "cliffs",
+        "journey"
+      ]
+    },
+    "mountain-summit": {
+      "description": "The flat rocky top of a peak a hero can stand on, with crags to either side and the sea, clouds and far ranges a long way below. For 'climbed to the peak', 'stood on the mountain', a leap or a call from the top of the world.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false,
+      "name": "Mountain Summit",
+      "tags": [
+        "mountains",
+        "peak",
+        "summit",
+        "rock",
+        "flight"
+      ]
+    },
+    "cliff-over-sea": {
+      "description": "A grassy cliff top with an edge that drops to the sea far below, rock stacks and surf at the foot, the sea to the horizon. For standing at the edge, looking out over the water, a leap from a cliff, a lookout.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false,
+      "name": "Cliff over the Sea",
+      "tags": [
+        "cliff",
+        "sea",
+        "coast",
+        "edge",
+        "rock"
+      ]
+    },
+    "rocky-shore": {
+      "description": "A shelf of dark wet rock and boulders where the waves break in white surf, tide pools, weed and a rocky headland beyond. For a stormy landing, a rough coast, crossing the rocks at the water's edge.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": false,
+      "name": "Rocky Shore",
+      "tags": [
+        "shore",
+        "rock",
+        "boulders",
+        "sea",
+        "coast",
+        "surf"
+      ]
+    },
+    "sea-crossing": {
+      "description": "A wide open sea seen from the sky, with a far coast on the rim of the world, sun glitter, cloud shadows and clouds close by. Figures fly or leap through it. For a flying leap across the ocean, an aerial crossing, a long flight over the sea.",
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "water": true,
+      "name": "Sea Crossing",
+      "tags": [
+        "sea",
+        "sky",
+        "flight",
+        "ocean",
+        "crossing"
+      ]
+    },
     "smoke-hole-lodge": {
       "description": "Wooden lodge interior in roof cutaway, with a central smoke hole at x=0.5 around y=0.25. Start a bird below it, then fly up through the centre.",
       "eras": [
