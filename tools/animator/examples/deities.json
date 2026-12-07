@@ -110,6 +110,18 @@
   "surya": {
    "preset": "surya",
    "name": "Surya"
+  },
+  "durga": {
+   "preset": "durga",
+   "name": "Durga"
+  },
+  "kali": {
+   "preset": "kali",
+   "name": "Kali"
+  },
+  "garuda": {
+   "preset": "garuda",
+   "name": "Garuda"
   }
  },
  "scenes": [
@@ -1013,6 +1025,102 @@
      "t": 0,
      "shot": "medium",
      "on": "surya"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "durga",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "durga",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [
+    {
+     "id": "modak",
+     "kind": "modak",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "durga"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "kali",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "kali",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [
+    {
+     "id": "modak",
+     "kind": "modak",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "kali"
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "garuda",
+   "duration": 3,
+   "setting": {
+    "id": "svarga",
+    "time": "dusk"
+   },
+   "actors": [
+    {
+     "id": "garuda",
+     "at": "center",
+     "view": "front",
+     "scale": 1.0
+    }
+   ],
+   "props": [
+    {
+     "id": "modak",
+     "kind": "modak",
+     "at": "center",
+     "scale": 0.6
+    }
+   ],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "medium",
+     "on": "garuda"
     }
    ],
    "timeline": []

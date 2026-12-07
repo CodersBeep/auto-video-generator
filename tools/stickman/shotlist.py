@@ -29,6 +29,7 @@ framing in a row, a slow push on every shot.
 import copy
 import re
 
+import emblems
 import shotkinds
 
 TYPES = ("character", "object", "detail", "place", "symbol", "diagram", "inset")
@@ -470,6 +471,10 @@ def resolve(item, piece, cast, catalog, scene_ids, context="", before="", refere
         if thing and thing[1] == "prop" and catalog["props"].get(thing[2], {}).get("carriesRiders") and (
                 entity(thing[2], cast, catalog) or ("",))[0] == "prop":
             partner = ("prop", thing[2])
+    if swap := emblems.emblem_shot(subject, part, kind, cast, catalog):
+        subject, kind, part = swap, "object", None  # the monster's face fills the frame as its emblem
+    elif coil := emblems.coil_shot(piece, kind, subject, catalog):
+        subject, kind, part = coil, "object", None  # a serpent wrapped round a mountain or a pillar
     if kind == "symbol":
         effect = item.get("effect") if item.get("effect") in SYMBOLS else next(
             (name for name, pattern in SYMBOL_WORDS if pattern.search(piece)), "radiant-burst")
@@ -887,7 +892,9 @@ def build_scene(parent, item, index, count, length, cast, catalog, capable, can_
         part = item["part"] if item["part"] in spec.get("parts", ()) else None
         prop = {"id": subject[1] if subject[0] == "prop" else "focus", "at": {"x": 0.5},
                 **object_prop(subject, 1.6 if kind == "detail" else 1.0, catalog, capable)}
-        if prop["kind"] != "icon" and kind == "object":
+        if prop["kind"].startswith("emblem-"):
+            prop["scale"] = 1.15  # an emblem is a whole portrait: it fills the frame in its own glow
+        elif prop["kind"] != "icon" and kind == "object":
             prop["aura"] = True  # a treasure stands in its own soft light
         if prop["kind"] == "icon" and kind == "object":
             scene["timeline"].append({"t": 0.2, "do": "effect", "kind": "glow", "from": "focus", "amount": 20,

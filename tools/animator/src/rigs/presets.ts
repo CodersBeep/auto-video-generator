@@ -18,21 +18,21 @@ const earrings = ["earrings"];
 
 const INDIAN_PRESETS: Record<string, Preset> = {
   vishnu: {
-    description: "Vishnu: deep blue skin, tall gold kirita, yellow dhoti, four arms, a golden halo ring behind him",
+    description: "Vishnu: deep blue skin, tall gold kirita, yellow dhoti, four arms fanned out holding the conch, discus, mace and lotus, a petal and sun-disc halo behind his head",
     locked: {
       stature: 1.2,
       rig: "man", tradition: "indian", skin: "deep-blue", outfit: "robe", colour: "yellow", accent: "gold",
       headwear: "kirita", hair: "short", hair_colour: "night", beard: false, extra_arms: 2, aura: true,
-      insignia: earrings, attachments: ["bare-chest", "prabha"],
+      insignia: earrings, attachments: ["bare-chest", "petal-halo", "serpent-hood"],
     },
   },
   "vishnu-shesha": {
-    description: "Vishnu under the many-headed hood of the serpent Shesha, coiled round his feet",
+    description: "Vishnu under the many-headed hood of the serpent Shesha, coiled round his feet, with his four arms and petal halo",
     locked: {
       stature: 1.2,
       rig: "man", tradition: "indian", skin: "deep-blue", outfit: "robe", colour: "yellow", accent: "gold",
       headwear: "kirita", hair: "short", hair_colour: "night", beard: false, extra_arms: 2, aura: true,
-      insignia: earrings, attachments: ["bare-chest", "prabha", "shesha"],
+      insignia: earrings, attachments: ["bare-chest", "petal-halo", "shesha"],
     },
   },
   shiva: {
@@ -165,7 +165,34 @@ const INDIAN_PRESETS: Record<string, Preset> = {
       stature: 1.18,
       rig: "large", tradition: "indian", head: "elephant", skin: "tan", outfit: "robe", colour: "yellow", accent: "red",
       headwear: "kirita", hair: "short", hair_colour: "night", beard: false, extra_arms: 2, aura: true,
-      insignia: earrings, attachments: ["bare-chest"],
+      insignia: earrings, attachments: ["bare-chest", "sun-halo"],
+    },
+  },
+  durga: {
+    description: "Durga, the warrior goddess: a red sari and gold kirita, eight arms fanned out like a wheel (give her the trident, discus, conch, mace, bow, sword, lotus and noose in the extra hands), a petal halo behind her head",
+    locked: {
+      stature: 1.16,
+      rig: "woman", tradition: "indian", skin: "medium", outfit: "sari", colour: "red", accent: "gold",
+      headwear: "kirita", hair: "long", hair_colour: "night", beard: false, extra_arms: 6, aura: true,
+      insignia: earrings, attachments: ["petal-halo"],
+    },
+  },
+  kali: {
+    description: "Kali, the fierce dark goddess: blue-black skin, fangs, a third eye, a skull garland, four arms, a ring of flames behind her",
+    locked: {
+      stature: 1.16,
+      rig: "woman", tradition: "indian", skin: "blue-black", outfit: "robe", colour: "night", accent: "red",
+      headwear: "crown", hair: "long", hair_colour: "night", beard: false, extra_arms: 2, aura: true,
+      insignia: ["skull-garland", "earrings"], attachments: ["bare-chest", "fangs", "third-eye", "flame-halo"],
+    },
+  },
+  garuda: {
+    description: "Garuda, the eagle king, in his human form: golden-orange skin, a gold kirita, red and gold armour, a huge fan of red and gold feathers behind his shoulders (his bird head is shown by the emblem close-up)",
+    locked: {
+      stature: 1.2,
+      rig: "man", tradition: "indian", skin: "tan", outfit: "armour", colour: "red", accent: "gold",
+      headwear: "kirita", hair: "short", hair_colour: "#b4541c", beard: false, extra_arms: 0, aura: true,
+      insignia: earrings, attachments: ["wings", "feather-fan"],
     },
   },
   kartikeya: {
@@ -210,7 +237,7 @@ const INDIAN_PRESETS: Record<string, Preset> = {
       stature: 1.2,
       rig: "elder", tradition: "indian", skin: "tan", outfit: "robe", colour: "white", accent: "gold",
       headwear: "kirita", hair: "bald", hair_colour: "white", beard: true, extra_arms: 2, heads: 4, aura: true,
-      insignia: earrings, attachments: ["bare-chest", "prabha"],
+      insignia: earrings, attachments: ["bare-chest", "petal-halo"],
     },
   },
   vayu: {
@@ -223,12 +250,12 @@ const INDIAN_PRESETS: Record<string, Preset> = {
     },
   },
   agni: {
-    description: "Agni, god of fire: red skin, a ginger beard, a tall gold kirita, a flame-orange dhoti and a fiery glow",
+    description: "Agni, god of fire: red skin, a ginger beard, a tall gold kirita, a flame-orange dhoti and two faces, and a ring of flames behind him",
     locked: {
       stature: 1.18,
-      rig: "man", tradition: "indian", skin: "red-brown", outfit: "robe", colour: "#ff6a1f", accent: "gold",
-      headwear: "kirita", hair: "short", hair_colour: "blonde", beard: true, extra_arms: 0, heads: 2, aura: true,
-      insignia: ["flame-crown", "earrings"], attachments: ["bare-chest"],
+      rig: "man", tradition: "indian", skin: "red", outfit: "robe", colour: "#ff6a1f", accent: "gold",
+      headwear: "kirita", hair: "short", hair_colour: "#b4541c", beard: true, extra_arms: 0, heads: 2, aura: true,
+      insignia: ["flame-crown", "earrings"], attachments: ["bare-chest", "flame-halo"],
     },
   },
   varuna: {

@@ -249,13 +249,17 @@ def figure(name, tradition=None):
 DEITY_PRESETS = {"vishnu": "vishnu", "shiva": "shiva", "indra": "indra", "lakshmi": "lakshmi",
                  # The Ramayana and the rest of the Indian gods (front-facing, animal heads included).
                  "hanuman": "hanuman", "rama": "rama", "sita": "sita", "ravana": "ravana", "brahma": "brahma",
-                 "agni": "agni", "surya": "surya", "yama": "yama", "ganesha": "ganesha"}
+                 "agni": "agni", "surya": "surya", "yama": "yama", "ganesha": "ganesha",
+                 # Many-armed goddesses with their own halo (animator rigs/presets.ts, rigs/Iconography.tsx).
+                 "durga": "durga", "kali": "kali", "garuda": "garuda"}
 # Presets that draw an animal head: the cast entry takes that head so the director knows the figure can face front.
 PRESET_HEADS = {"hanuman": "monkey", "hanuman-child": "monkey", "vanara": "monkey", "kesari": "monkey",
                 "sugriva": "monkey", "angad": "monkey", "jambavan": "bear", "ganesha": "elephant"}
 # Presets with a child's version: a young character (casting.young_by_words) takes "<preset>-child" or no preset.
 YOUNG_PRESETS = {"hanuman": "hanuman-child"}
 NAMED_PRESETS = [
+    ("durga", r"(?:^|-)(?:durga|ambika|chandika|chamunda|mahishasuramardini)(?:$|-)"),
+    ("kali", r"(?:^|-)(?:kali|kalika|mahakali)(?:$|-)"),
     ("vayu", r"(?:^|-)(?:vayu|pavana|pavan|marut|maruta)(?:$|-)"),
     ("varuna", r"(?:^|-)varuna(?:$|-)"),
     ("kartikeya", r"(?:^|-)(?:kartikeya|karttikeya|murugan|skanda|kumara|subramanya|kartik)(?:$|-)"),
