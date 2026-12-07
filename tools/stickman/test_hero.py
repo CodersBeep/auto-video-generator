@@ -277,8 +277,8 @@ class PlaceTests(unittest.TestCase):
         return entry["setting"]
 
     def test_ocean_lines_happen_at_the_shore(self):
-        self.assertEqual("rocky-coast", self.place("Lakshmi rises from the churned ocean and chooses Vishnu."))
-        self.assertEqual("rocky-coast", self.place("The gods and asuras churn with the serpent as the rope."))
+        self.assertEqual("sandy-shore", self.place("Lakshmi rises from the churned ocean and chooses Vishnu."))
+        self.assertEqual("sandy-shore", self.place("The gods and asuras churn with the serpent as the rope."))
 
     def test_butter_churning_stays_where_it_is(self):
         self.assertNotEqual("rocky-coast", self.place("Yashoda churns butter in the courtyard.", "village"))
@@ -296,7 +296,7 @@ class PlaceTests(unittest.TestCase):
         plan = {"s1": {"setting": "svarga", "sequence": {"id": "a", "cast": []}},
                 "s2": {"setting": "svarga", "sequence": {"id": "a", "cast": []}}}
         world = director.resolve_world(plan, rows, {}, "Indian", self.places, CATALOG.get("rooms", {}))
-        self.assertEqual("rocky-coast", world["s2"]["setting"])
+        self.assertEqual("sandy-shore", world["s2"]["setting"])
         self.assertFalse(world["s2"]["continue"])
 
     def test_a_passage_with_the_king_of_the_gods_is_set_in_his_world_not_on_a_road(self):

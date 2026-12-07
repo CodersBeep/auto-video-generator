@@ -133,6 +133,8 @@ AMBIENCES = {
 AMBIENCE_FOR = {
     "mountains": "wind", "jotunheim": "wind", "sky": "wind", "desert": "wind",
     "sea-from-above": "wind", "sea": "sea", "sea-cliff": "sea", "fjord-shore": "sea",
+    "sandy-shore": "sea", "rocky-shore": "sea", "cliff-over-sea": "sea", "sea-crossing": "wind",
+    "rocky-mountain": "wind", "mountain-summit": "wind",
     "walled-harbor": "sea", "waterfall-gorge": "stream", "reed-marsh": "stream",
     "canal-city": "stream", "castle-moat": "stream", "stepwell": "stream",
     "mountain-forge": "fire", "volcanic-basin": "fire", "smoke-hole-lodge": "fire",

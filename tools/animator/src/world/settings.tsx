@@ -17,6 +17,7 @@ import {REGIONAL_SETTINGS} from "./regional-settings";
 import {MYTH_TERRAIN} from "./myth-terrain";
 import {STORY_SETTINGS} from "./story-settings";
 import {FLAT_PLACES} from "./flat-places";
+import {TERRAIN_PLACES} from "./terrain-places";
 
 export type Setting = {
   /** y of the floor actors and props stand on, in stage coordinates. */
@@ -220,6 +221,7 @@ export const SETTINGS: Record<string, Setting> = {
   ...MYTH_TERRAIN,
   ...SCENERY_SETTINGS,
   ...FLAT_PLACES,
+  ...TERRAIN_PLACES,
   "smoke-hole-lodge": SMOKE_HOLE_LODGE,
   "castle-ward": CASTLE_WARD,
   "castle-moat": CASTLE_MOAT,

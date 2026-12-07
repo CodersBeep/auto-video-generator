@@ -503,7 +503,7 @@ def natural_place(line, places, inside=True):
     """The outdoor setting a line names, so ocean lines happen at the shore and forest lines in the forest
     instead of inheriting the sequence's palace or heaven. People stand on a shore, never on open water."""
     if OCEAN_LINE.search(line) and not NOT_OCEAN.search(line):
-        return next((name for name in ("rocky-coast", "sea-cliff", "lanka") if name in places), None)
+        return next((name for name in ("sandy-shore", "rocky-coast", "sea-cliff", "lanka") if name in places), None)
     if not inside:
         return None  # a place the plan already chose outdoors stands
     if FOREST_LINE.search(line):
@@ -1858,7 +1858,7 @@ def safe_normalise(raw, row, cast, era, catalog):
 
 # Things a person can stand on at sea, in the order they are used: a cliff the line names before any boat.
 FOOTING = ("cliff", "temple-cliff", "rock", "longship", "bridge", "boat")
-SKIES = {"sky", "space"}
+SKIES = {"sky", "space", "sea-crossing"}
 # Weather and landscape belong outdoors: a storm cloud in a bedchamber reads as a mistake, not a mood.
 OUTDOOR_PROPS = {"storm-cloud", "bridge", "cliff", "temple-cliff", "longship", "sea-serpent", "kraken"}
 INDOOR_PLACES = {"palace", "indian-palace", "plum-royal-hall", "norse-hall", "giant-hall", "home", "lab",
@@ -1900,6 +1900,8 @@ def afloat(scene, cast, catalog):
         return
     if scene["setting"].get("recipe") or not catalog["settings"].get(scene["setting"]["id"], {}).get("water"):
         return
+    if shore_instead_of_boat(scene, cast, catalog):
+        return
     spots = {p["id"]: p["at"] for p in scene["props"] if p.get("kind") in FOOTING}
     for actor in scene.get("actors", []):
         if actor.get("on") in spots:
@@ -1921,6 +1923,36 @@ def afloat(scene, cast, catalog):
         if boat not in {p["id"] for p in scene["props"]}:
             scene["props"].append({"id": boat, "kind": "boat", "at": actor["at"] if actor["at"] in SLOTS else "center"})
         actor["on"] = boat
+
+# A leap, flight or crossing of the sea by one figure is drawn from the sky; anything else by the sea is a shore.
+SEA_LEAP = re.compile(r"\b(?:leap\w*|jump\w*|fl(?:y|ies|ew|ying|own)|soar\w*|cross\w*|glid\w*)\b", re.I)
+
+
+def shore_instead_of_boat(scene, cast, catalog):
+    """Root cause of boats on shore lines: the water rule gave every figure on a water place a boat, whatever the line
+    said. Now a line that names no boat, ship, raft or sailing puts its figures on land instead: the sandy shore, or
+    the sea seen from the sky for one figure's leap or flight. Returns True when the place was changed."""
+    setting = scene["setting"]
+    places = catalog["settings"]
+    if (setting.get("image") or setting.get("room") or setting["id"] not in ("sea", "sea-from-above")
+            or shotlist.VESSEL_WORDS.search(scene.get("narration", ""))
+            or any(p.get("kind") in ("boat", "longship", "canoe") for p in scene.get("props", []))):
+        return False
+    actors = [a for a in scene.get("actors", []) if not a.get("hidden")]
+    leap = len(actors) <= 1 and SEA_LEAP.search(scene.get("narration", ""))
+    target = "sea-crossing" if leap and "sea-crossing" in places else "sandy-shore"
+    if target not in places:
+        return False
+    setting["id"] = target
+    if target == "sea-crossing":
+        for actor in actors:
+            if not actor.get("on"):
+                actor["pose"], actor["flight"] = "fly", "fast"
+    else:
+        for actor in actors:
+            if isinstance(actor.get("at"), dict) and actor["at"].get("y") == 0.58:
+                actor["at"] = {k: v for k, v in actor["at"].items() if k != "y"}
+    return True
 
 
 def stage(settings, system, topic, lines, previous, problems=None, script=None):
@@ -3184,6 +3216,8 @@ def fix_by_removal(scene, problems, catalog):
                 actor["pose"] = "fly"
                 scene["timeline"][:] = [a for a in scene["timeline"]
                                         if not (a.get("who") == actor["id"] and a.get("do") in ("walk-to", "run-to", "move", "pose", "sit", "kneel", "jump"))]
+            elif actor and shore_instead_of_boat(scene, {}, catalog):
+                actor.pop("on", None)
             elif actor:
                 scene["props"].append({"id": f"boat-{actor['id']}", "kind": "boat", "at": actor["at"] if actor["at"] in SLOTS else "center"})
                 actor["on"] = f"boat-{actor['id']}"
@@ -3804,22 +3838,33 @@ def flat_places(episode):
 # the place to go to, by tradition). The earliest word in the line decides; "like a mountain" is a comparison.
 NARRATED_PLACES = (
     (re.compile(r"\b(?:shore|shores|sand|sandy|beach|beaches|seashore|seaside|coast|coastline)\b", re.I),
-     {"rocky-coast", "fjord-shore", "fjord-flat", "sea-cliff", "walled-harbor", "milk-ocean", "aegean-sea-flat"},
-     {"": "rocky-coast", "norse": "fjord-shore"}),
+     {"sandy-shore", "rocky-shore", "rocky-coast", "fjord-shore", "fjord-flat", "walled-harbor", "milk-ocean",
+      "aegean-sea-flat", "sea-crossing"},
+     {"": "sandy-shore", "norse": "fjord-shore"}),
+    (re.compile(r"\b(?:cliffs?|clifftops?|cliff edge)\b", re.I),
+     {"cliff-over-sea", "sea-cliff", "fjord-shore", "milk-ocean", "aegean-sea-flat"}, {"": "cliff-over-sea"}),
     (re.compile(r"\b(?:forests?|woods?|woodland|jungle|grove)\b", re.I),
      {"forest", "forest-dark", "cedar-grove", "norse-pine-forest", "greek-grove", "world-tree-grove", "ashram"},
      {"": "forest", "norse": "norse-pine-forest", "greek": "greek-grove"}),
-    (re.compile(r"\b(?:peaks?|summits?|mountains?|mountaintops?|mountainsides?)\b", re.I),
-     {"mountains", "mount-meru", "kailash", "snowy-mountain-path", "sandstone-pass", "glacier-mouth", "sea-cliff",
-      "mountain-forge", "olympus", "olympus-flat", "asgard", "asgard-flat", "svarga", "svarga-flat"},
-     {"": "mountains"}),
+    (re.compile(r"\b(?:peaks?|summits?|mountaintops?|mountain tops?|(?:on|atop|up|upon|top of) (?:the |a )?mountain)\b", re.I),
+     {"mountain-summit", "mount-meru", "kailash", "snowy-mountain-path", "glacier-mouth", "mountain-forge", "olympus",
+      "olympus-flat", "asgard", "asgard-flat", "svarga", "svarga-flat"},
+     {"": "mountain-summit"}),
+    (re.compile(r"\b(?:rocky|crags?|craggy|boulders?|mountains?|mountainsides?)\b", re.I),
+     {"rocky-mountain", "mountain-summit", "mountains", "mount-meru", "kailash", "snowy-mountain-path", "sandstone-pass",
+      "glacier-mouth", "mountain-forge", "olympus", "olympus-flat", "asgard", "asgard-flat", "svarga", "svarga-flat",
+      "rocky-shore", "jotunheim", "jotunheim-flat"},
+     {"": "rocky-mountain"}),
     (re.compile(r"\b(?:deserts?|dunes?)\b", re.I),
      {"desert", "desert-oasis", "desert-road", "salt-flats", "desert-fortress", "sandstone-pass"}, {"": "desert"}),
     (re.compile(r"\b(?:caves?|caverns?)\b", re.I), {"cave"}, {"": "cave"}),
     (re.compile(r"\b(?:riverbanks?|river banks?|riverside)\b", re.I), {"riverbank", "reed-marsh"}, {"": "riverbank"}),
 )
+# Rock beside the water makes the shore a rocky one.
+ROCKY_SHORE = re.compile(r"\b(?:rocky|rocks|boulders?|crags?|surf|crashing|reef)\b", re.I)
+SEA_WORDS = re.compile(r"\b(?:sea|ocean|waves?|shore|coast|beach|tide|surf)\b", re.I)
 COMPARISON = re.compile(r"\b(?:like|as \w+ as|than) (?:a|an|the) (?:\w+ )?(?:peak|mountain|forest|cave|shore)\b", re.I)
-FLYING_PLACES = {"sky", "sky-clouds", "sea-from-above", "space", "cosmic-void"}
+FLYING_PLACES = {"sky", "sky-clouds", "sea-from-above", "sea-crossing", "space", "cosmic-void"}
 CHAPTER_BREAK = ("card", "graphic", "replay")
 HOLD_SCENES = 10  # shots after a named place that still stand there when the plan sent them indoors
 
@@ -3839,7 +3884,12 @@ def narrated_place(line, tradition=""):
     if not found:
         return None
     _, shown, target = NARRATED_PLACES[min(found)[1]]
-    return shown, target.get(str(tradition).lower(), target[""])
+    place = target.get(str(tradition).lower(), target[""])
+    if place == "sandy-shore" and ROCKY_SHORE.search(line):
+        place, shown = "rocky-shore", shown - {"sandy-shore"}
+    elif place == "rocky-mountain" and re.search(r"\b(?:rocky|boulders?|crags?)\b", line, re.I) and SEA_WORDS.search(line):
+        place, shown = "rocky-shore", shown - {"rocky-mountain", "mountains"}
+    return shown, place
 
 
 def narrated_places(episode):
@@ -3890,7 +3940,8 @@ def narrated_places(episode):
 
 def unrequested_boats(scenes, places):
     """A boat code added under a figure (the water rule: people never stand on water) stays only when the line speaks
-    of a boat, ship or the like. Where the line has none, the open sea becomes the shore the figures stand on."""
+    of a boat, ship, raft or sailing. Where the line has none, the open sea becomes the shore the figures stand on
+    (or the sea from the sky for one figure's leap), and the boat goes."""
     for scene in scenes:
         setting = scene.get("setting") or {}
         if shotlist.VESSEL_WORDS.search(scene.get("narration", "")):
@@ -3898,10 +3949,16 @@ def unrequested_boats(scenes, places):
         gone = {p["id"] for p in scene.get("props", []) if p.get("kind") == "boat" and p["id"].startswith("boat-")}
         if not gone:
             continue
-        if setting.get("id") == "sea" and not setting.get("image") and "rocky-coast" in places:
-            setting["id"] = "rocky-coast"
+        if setting.get("id") in ("sea", "sea-from-above") and not setting.get("image") and not setting.get("room"):
+            fresh = [a for a in scene.get("actors", []) if not a.get("hidden")]
+            leap = len(fresh) <= 1 and SEA_LEAP.search(scene.get("narration", "")) and "sea-crossing" in places
+            target = "sea-crossing" if leap else "sandy-shore" if "sandy-shore" in places else "rocky-coast"
+            setting["id"] = target
             for key in ("room", "recipe"):
                 setting.pop(key, None)
+            if target == "sea-crossing":
+                for actor in scene.get("actors", []):
+                    actor["pose"], actor["flight"] = "fly", "fast"
         scene["props"] = [p for p in scene["props"] if p["id"] not in gone]
         for actor in scene.get("actors", []):
             if actor.get("on") in gone:
@@ -3929,7 +3986,8 @@ def drop_unrequested_boats(scenes):
 
 
 # Places that are the open sea; in the churning they are all the one ocean of milk.
-OCEAN_PLACES = ("rocky-coast", "sea", "sea-cliff", "sea-from-above", "fjord-shore")
+OCEAN_PLACES = ("rocky-coast", "sea", "sea-cliff", "sea-from-above", "fjord-shore", "sandy-shore", "rocky-shore",
+                "cliff-over-sea", "sea-crossing")
 # Lines that really are indoors, so the ocean passage lets them leave the water.
 NAMED_INDOORS = re.compile(r"\b(?:palace|halls?|court|throne|heaven\w*|svarga|swarga|temple|home|house|chamber)\b", re.I)
 
