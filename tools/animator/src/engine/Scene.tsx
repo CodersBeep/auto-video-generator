@@ -224,7 +224,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     {mood && <g transform={`translate(${layerCam.cx} ${layerCam.cy}) scale(${1 / layerCam.zoom}) translate(${-STAGE.width / 2} ${-STAGE.height / 2})`}>
       <MoodGrade mood={mood} id={`${scope}-mg`} ground={place.ground} t={clock} glow={cam.zoom < 1.6} />
     </g>}
-    {mood && <MoodBack mood={mood} id={`${scope}-mb`} layers={lights} focus={focus} ground={place.ground} t={clock} />}
+    {mood && <MoodBack mood={mood} id={`${scope}-mb`} layers={cam.zoom < 1.6 ? lights : lights.filter(l => l === "ground-glow")} focus={focus} ground={place.ground} t={clock} />}
     {haze > 0 && <rect x={-400} y={190} width={2080} height={448} fill="url(#scene-haze)" />}
     {mist && <HorizonMist ground={place.ground} night={scene.setting.time === "night"} t={clock} />}
     {haloProps.map((prop) => {

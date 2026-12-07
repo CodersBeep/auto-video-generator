@@ -102,7 +102,7 @@ export function MoodBack({mood, id, layers, focus, ground, t}: {mood: Mood; id: 
         </linearGradient>
       </defs>
       {mood !== "day" && <g style={screen}>
-        <circle cx={focus.x} cy={focus.y - height * 0.55} r={height * 0.95} fill={`url(#${id}-halo)`} opacity={0.9} />
+        <circle cx={focus.x} cy={focus.y - height * 0.55} r={Math.min(height * 0.75, 260)} fill={`url(#${id}-halo)`} opacity={0.5} />
       </g>}
       {on("haze-bands") && <g>
         {[0, 1, 2].map(i => {
