@@ -3758,6 +3758,7 @@ def finish_myth_staging(episode, world=None, tradition=None):
         narrated_places(episode)
         flat_places(episode)
         varied_places(episode)
+        toured_rooms(episode)
         hero_pass(episode)
         mood_grades.assign(episode)
 
@@ -3875,6 +3876,14 @@ def varied_places(episode):
     before = copy.deepcopy(episode["scenes"])
     if places.vary(episode, manifest()):
         revert_new_problems(episode, before, "Place variety")
+
+
+def toured_rooms(episode):
+    """A long stay in one place walks through its rooms instead of showing one backdrop (places.tour). A scene the
+    checker finds new problems in keeps its view."""
+    before = copy.deepcopy(episode["scenes"])
+    if places.tour(episode, manifest()):
+        revert_new_problems(episode, before, "Room tour")
 
 
 def narrated_place(line, tradition=""):

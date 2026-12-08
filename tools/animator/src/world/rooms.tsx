@@ -34,6 +34,9 @@ const STYLE_OF: Record<string, string> = {
   "indian-palace": "indian", "hindu-temple": "indian", ashram: "indian", svarga: "indian", lanka: "lanka",
   palace: "greek", "ancient-courtyard": "greek", olympus: "olympian", "norse-hall": "norse", asgard: "norse",
   "giant-hall": "giant", jotunheim: "giant", underworld: "underworld", cave: "underworld",
+  // The flat story worlds keep their tradition's rooms when a story walks inside them (stickman/places.py tours).
+  "svarga-flat": "indian", "plum-royal-hall": "indian", "olympus-flat": "olympian", "asgard-flat": "norse",
+  "jotunheim-flat": "giant", "underworld-flat": "underworld",
 };
 
 export function styleFor(place: string, p: Palette): Style {
@@ -75,9 +78,10 @@ export function styleFor(place: string, p: Palette): Style {
         cloth: mix(p.cloth.steel, p.night, 0.4), metal: mix(p.bone, "#c9d4da", 0.4), arch: "rough", fire: "cold"};
     }
     case "underworld": {
-      const wall = mix(p.night, p.deep, 0.35);
-      return {wall, shade: mix(wall, "#000000", 0.3), trim: mix(p.deep, p.jade, 0.25), floor: mix(p.night, p.stone, 0.2),
-        floorLines: mix(p.jade, p.night, 0.6), cloth: p.cloth.plum, metal: mix(p.jade, p.bone, 0.3), arch: "pointed",
+      // Deep royal indigo with crimson cloth and jade-gold metal: dark enough for the dead, rich rather than grey.
+      const wall = "#3c3a96";
+      return {wall, shade: mix(wall, "#120c40", 0.35), trim: mix("#6a5ac8", p.jade, 0.25), floor: mix(wall, p.stone, 0.22),
+        floorLines: mix(p.jade, wall, 0.55), cloth: mix(p.cloth.red, p.cloth.plum, 0.4), metal: mix(p.cloth.gold, p.jade, 0.35), arch: "pointed",
         fire: "eerie"};
     }
     default: {
@@ -177,8 +181,8 @@ export const Banner = ({x, top, len, colour, trim, t, i = 0}: {x: number; top: n
  * only supplies what is bright: `lights` (drawn over the dimmed wall: windows, glows, shafts, flames), `onFloor`
  * (light pools, reflections, pillars) and `front` (the blurred near layer, see rich-room.NearDressing).
  */
-export function Interior({p, time, cam, s, children, back, onFloor, floor, front, overlay, lit, lights, dim = "#b3896a",
-  floorDim = "#b08a6c", vig = 0.55, dressing}: SettingProps & {s: Style; back: React.ReactNode; onFloor?: React.ReactNode;
+export function Interior({p, time, cam, s, children, back, onFloor, floor, front, overlay, lit, lights, dim = "#d4b08e",
+  floorDim = "#d0ae8e", vig = 0.4, dressing}: SettingProps & {s: Style; back: React.ReactNode; onFloor?: React.ReactNode;
   /** Replaces the plain floor. */ floor?: React.ReactNode;
   /** Near layers drawn after the people (see lighting.Foreground). */ front?: React.ReactNode;
   /** Screen-space effects on top of everything (vignette). */ overlay?: React.ReactNode;
