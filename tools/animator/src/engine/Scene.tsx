@@ -256,8 +256,10 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
       .map((effect, i) => <Effect key={i} effect={onClock(effect)} t={clock} p={p} />)}
   </>;
 
+  // The mood's saturation lift, over the whole finished frame: the reference keeps colour rich in every mood.
+  const vibrance = mood && !scene.graphic ? GRADES[mood].vibrance : 1;
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={vibrance !== 1 ? {filter: `saturate(${vibrance})`} : undefined}>
       <svg viewBox={`0 0 ${STAGE.width} ${STAGE.height}`} width="100%" height="100%"
         preserveAspectRatio="xMidYMid slice">
         {/* Rim light: a pale edge on the side facing the light, so people stay readable against a dark set. */}

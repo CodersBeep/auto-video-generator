@@ -252,9 +252,9 @@ function ForestDark({time, t, cam, children}: SettingProps) {
 
 function CosmicVoid({time, t, cam, children}: SettingProps) {
   const ground = 600;
-  // Near-black purple with long smoky swirl bands, as in the Halahala shots of the reference: the light is a
-  // faint violet haze low in the frame, never a lit indigo sky.
-  const top = tone("#020006", time, 0.03), mid = tone("#08040f", time, 0.04);
+  // Deep violet with long smoky swirl bands, as in the Halahala shots of the reference, kept rich rather than
+  // black: a vivid violet glow low in the frame lights the swirls.
+  const top = tone("#120838", time, 0.03), mid = tone("#2a1462", time, 0.04);
   const band = (i: number) => {
     const y = 90 + i * 78, a = 26 + 18 * (i % 3), ph = i * 1.7 + t * 0.07;
     let d = `M${W0} ${y}`;
@@ -265,12 +265,12 @@ function CosmicVoid({time, t, cam, children}: SettingProps) {
     <Layer cam={cam} depth={0}>
       <Gradient id="cv-sky" top={top} bottom={mid} y1={ground} />
       <defs>
-        <radialGradient id="cv-glow" cx="0.5" cy="0.6" r="0.55"><stop stopColor="#4a2478" stopOpacity={0.16} /><stop offset="1" stopColor="#5a2f8a" stopOpacity={0} /></radialGradient>
+        <radialGradient id="cv-glow" cx="0.5" cy="0.6" r="0.55"><stop stopColor="#8a44e0" stopOpacity={0.42} /><stop offset="1" stopColor="#5a2f8a" stopOpacity={0} /></radialGradient>
         <filter id="cv-smoke" x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation="14" /></filter>
       </defs>
       <rect x={W0} y={-300} width={W1 - W0} height={1100} fill="url(#cv-glow)" />
       <g filter="url(#cv-smoke)" fill="none" strokeLinecap="round">
-        {Array.from({length: 7}, (_, i) => <path key={i} d={band(i)} stroke={i % 2 ? "#1c0f33" : "#120a22"}
+        {Array.from({length: 7}, (_, i) => <path key={i} d={band(i)} stroke={i % 2 ? "#3a1f80" : "#1e0f4e"}
           strokeWidth={34 + 12 * (i % 3)} opacity={0.55} />)}
       </g>
     </Layer>

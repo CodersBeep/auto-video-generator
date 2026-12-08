@@ -547,8 +547,9 @@ function Cave({p, time, t, cam, children}: SettingProps) {
 
 /** The underworld: Hades or Patala or Hel. A vast dark cavern, a glowing river, pale flowers and a great gate. */
 function Underworld({p, t, cam, children}: SettingProps) {
-  // Lit by cold green fire and the river, not the sky: dark, but never so dark that the people disappear.
-  const dark = mix(mix(p.night, p.cloth.purple, 0.3), p.stone, 0.12), rock = mix(dark, p.stone, 0.3),
+  // Lit by cold green fire and the river, not the sky: a deep royal indigo, rich rather than grey, so the frame
+  // keeps its colour like the reference channels' night scenes.
+  const dark = mix("#2a2878", p.cloth.purple, 0.25), rock = mix(dark, p.stone, 0.3),
     glow = mix(p.jade, "#9fe8e0", 0.55), fire = "#59ffd0", fl = (i: number) => flicker(t, i);
   const GreenFlame = (a: {id: string; x: number; y: number; size: number; seed: number}) =>
     <Flame {...a} t={t} outer="#1fa88c" mid="#59ffd0" core="#eafff8" halo="#3dffc8" />;
@@ -558,7 +559,7 @@ function Underworld({p, t, cam, children}: SettingProps) {
         <rect x={-400} y={-300} width={2080} height={1100} fill={dark} />
         <Ridge seed="under-far" base={430} height={220} peaks={8} sharp colour={mix(dark, p.night, 0.4)} />
         <Cracks seed="uw-back" x0={-300} x1={1600} y0={-100} y1={420} n={36} len={80} colour={p.night} opacity={0.5} />
-        <Dim colour="#8f98b0" />
+        <Dim colour="#c4c4ec" />
         {/* The gate: two black pillars and an arch, cold green light between, and rays out of it. */}
         <Glow id="uw-gate" x={680} y={320} r={420} colour={glow} opacity={0.35 + 0.05 * Math.sin(t * 2)} />
         <rect x={600} y={180} width={160} height={260} fill={glow} opacity={0.35 + 0.06 * Math.sin(t * 2)} />
@@ -587,7 +588,7 @@ function Underworld({p, t, cam, children}: SettingProps) {
       </Layer>
       <Layer cam={cam} depth={1}>
         <Ground y={590} colour={rock} p={p} />
-        <rect x={-400} y={590} width={2080} height={700} fill="#8890a8" style={{mixBlendMode: "multiply"}} />
+        <rect x={-400} y={590} width={2080} height={700} fill="#b8b4e4" style={{mixBlendMode: "multiply"}} />
         <Cracks seed="uw-floor" x0={-200} x1={1500} y0={600} y1={740} n={24} len={70} colour={p.night} opacity={0.45} />
         {/* Green light from the river and the gate pooling on the dark floor. */}
         <LightPool id="uw-p1" x={640} y={610} rx={700} ry={70} colour={fire} opacity={0.5 + 0.06 * Math.sin(t * 2)} />
@@ -615,7 +616,7 @@ function Underworld({p, t, cam, children}: SettingProps) {
           <Flame id="uw-fgf" x={0} y={-120} size={1.1} t={t} outer="#1fa88c" mid="#59ffd0" core="#eafff8" halo="#3dffc8" seed={9} />
         </g>
       </>}</Foreground>
-      <Vignette id="uw-vig" colour="#02070a" strength={0.6} />
+      <Vignette id="uw-vig" colour="#0a0830" strength={0.38} />
     </>
   );
 }
@@ -629,7 +630,7 @@ function Ashram({p, time, t, cam, children}: SettingProps) {
     <>
       <Layer cam={cam} depth={0}>
         <Sky p={p} time={time} t={t} id="ashram" sunX={1000} sunY={170} />
-        <Dim colour="#b2c09a" />
+        <Dim colour="#f0f2d8" />
         <Glow id="ash-sun" x={1000} y={170} r={460} colour={sun} opacity={0.45 * sunk} />
       </Layer>
       <Layer cam={cam} depth={0.2}>
@@ -639,7 +640,7 @@ function Ashram({p, time, t, cam, children}: SettingProps) {
         <Mist id="ash-mist" y={480} h={90} t={t} colour="#dfe9c0" opacity={0.35} n={5} seed="ash-m" speed={4} />
       </Layer>
       <Layer cam={cam} depth={0.5}>
-        <Dim colour="#a8b890" />
+        <Dim colour="#eef0d4" />
         {/* The banyan: a broad canopy with hanging aerial roots. */}
         <rect x={110} y={250} width={46} height={340} fill={mix(p.clay, p.shadow, 0.5)} />
         <Cracks seed="ash-bark" x0={114} x1={152} y0={270} y1={580} n={10} len={30} colour={p.shadow} opacity={0.5} />
@@ -669,7 +670,7 @@ function Ashram({p, time, t, cam, children}: SettingProps) {
       </Layer>
       <Layer cam={cam} depth={1}>
         <Ground y={590} colour={mix(p.jade, p.stone, 0.55)} p={p} />
-        <rect x={-400} y={590} width={2080} height={700} fill="#8fa077" style={{mixBlendMode: "multiply"}} />
+        <rect x={-400} y={590} width={2080} height={700} fill="#d4e0b0" style={{mixBlendMode: "multiply"}} />
         {/* Dappled light: leaf-shaped patches of sun and shade moving across the ground. */}
         {Array.from({length: 18}, (_, i) => {
           const x = -100 + random(`dp${i}`) * 1480 + 8 * Math.sin(t * 0.6 + i), y = 610 + 130 * random(`dq${i}`);
@@ -689,7 +690,7 @@ function Ashram({p, time, t, cam, children}: SettingProps) {
         <Motes t={t} x0={500} x1={600} y0={400} y1={630} n={10} seed="ash-em" colour="#ffb15a" size={2} speed={50} drift={12} />
         {children}
       </Layer>
-      <Foreground id="ash-fg" cam={cam} dim={0.42}>{({at}) => <>
+      <Foreground id="ash-fg" cam={cam} dim={0.62}>{({at}) => <>
         {/* Leafy branches hanging into the top corners, a tree trunk at the right, grass at the bottom edges. */}
         <g transform={at(60, -10)}>
           <path d="M-200 -20 Q0 40 140 0" stroke="#3a2a1c" strokeWidth={10} fill="none" />

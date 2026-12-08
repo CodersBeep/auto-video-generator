@@ -52,7 +52,7 @@ export function MoodGrade({mood, id, ground, t, glow = true}: {mood: Mood; id: s
           <stop offset="1" stopColor={g.glow} stopOpacity={0} />
         </radialGradient>
       </defs>
-      <rect x={-10} y={-10} width={W + 20} height={H + 20} fill={`url(#${id}-tint)`} style={multiply} />
+      <rect x={-10} y={-10} width={W + 20} height={H + 20} fill={`url(#${id}-tint)`} style={multiply} opacity={g.tint} />
       {glow && <g style={screen}>
         <ellipse cx={W / 2} cy={horizon * H} rx={W * 0.62 * breath} ry={H * 0.2} fill={`url(#${id}-horizon)`} />
       </g>}
