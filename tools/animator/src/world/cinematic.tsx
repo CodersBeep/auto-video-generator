@@ -24,17 +24,93 @@ export function DivineHalo({x = 0, y, radius, t, colour}: {x?: number; y: number
   );
 }
 
-export function ActorHalo({actor, tradition}: {actor: ActorState; tradition?: Tradition}) {
+/** Where a god's head and feet are on stage, and how big the god is drawn. */
+function divineFrame(actor: ActorState) {
   const upright = hoverBody(actor);
   const {body, pose, scale, facing, x, y} = upright;
   const {head} = joints(body, pose);
-  const centreX = x + head.x * scale * facing;
-  const centreY = y + head.y * scale;
-  const radius = Math.max(body.headRx, body.headRy) * scale * 1.65;
-  const colour = tradition === "Norse" ? "#d9e8f4" : tradition === "Greek" ? "#fff1ce" : "#ffda89";
-  return <circle data-detail="divine-halo" cx={centreX} cy={centreY} r={radius} fill="none" stroke={colour}
-    strokeWidth={tradition === "Indian" ? 3 : 2} strokeDasharray={tradition === "Norse" ? "5 4" : undefined}
-    opacity={0.62} pointerEvents="none" />;
+  return {head: {x: x + head.x * scale * facing, y: y + head.y * scale},
+    feet: {x, y}, scale, r: Math.max(body.headRx, body.headRy) * scale,
+    height: -head.y * scale};
+}
+
+const HALO_GOLD: Record<string, string> = {Norse: "#d9e8f4", Greek: "#fff1ce"};
+
+/**
+ * A god shown as royalty, as in the reference channel: a radiant gold disc behind the head with a fine ring and soft
+ * rays, a warm glow behind the whole body and a bank of cloud the god stands on. Drawn behind the figure;
+ * `DivinePresence` adds the cloud's front edge and the falling petals in front.
+ */
+export function ActorHalo({actor, tradition, t = 0}: {actor: ActorState; tradition?: Tradition; t?: number}) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const {head, feet, r, height, scale} = divineFrame(actor);
+  const colour = HALO_GOLD[tradition ?? ""] ?? "#ffd77a";
+  const radius = r * 2.35;
+  const breath = 1 + 0.03 * Math.sin(t * 0.9);
+  const rays = Array.from({length: 24}, (_, i) => i * 15 + (i % 2 ? 7.5 : 0));
+  return <g data-detail="divine-presence" pointerEvents="none" opacity={actor.opacity}>
+    <defs>
+      <radialGradient id={`${id}disc`}>
+        <stop offset="0" stopColor="#fffbe8" stopOpacity={0.95} />
+        <stop offset="0.55" stopColor={colour} stopOpacity={0.75} />
+        <stop offset="0.82" stopColor={colour} stopOpacity={0.32} />
+        <stop offset="1" stopColor={colour} stopOpacity={0} />
+      </radialGradient>
+      <radialGradient id={`${id}glow`}>
+        <stop offset="0" stopColor="#fff2c8" stopOpacity={0.75} />
+        <stop offset="0.6" stopColor={colour} stopOpacity={0.3} />
+        <stop offset="1" stopColor={colour} stopOpacity={0} />
+      </radialGradient>
+    </defs>
+    <ellipse data-detail="divine-glow" cx={feet.x} cy={feet.y - height * 0.52} rx={height * 0.62} ry={height * 0.8}
+      fill={`url(#${id}glow)`} />
+    <g transform={`translate(${head.x} ${head.y}) scale(${breath}) rotate(${t * 4})`} opacity={0.55}>
+      {rays.map((a, i) => <path key={a} transform={`rotate(${a})`}
+        d={`M${-r * 0.07} ${-radius * 1.02} L0 ${-radius * (i % 2 ? 1.45 : 1.75)} L${r * 0.07} ${-radius * 1.02}Z`}
+        fill={colour} />)}
+    </g>
+    <circle cx={head.x} cy={head.y} r={radius * breath} fill={`url(#${id}disc)`} />
+    <circle data-detail="divine-halo" cx={head.x} cy={head.y} r={radius * 0.98} fill="none" stroke={colour}
+      strokeWidth={tradition === "Indian" ? 3 * scale : 2 * scale} strokeDasharray={tradition === "Norse" ? "5 4" : undefined}
+      opacity={0.85} />
+    <DivineCloud x={feet.x} y={feet.y} scale={scale} t={t} back />
+  </g>;
+}
+
+/** The cloud a god stands on: soft round puffs, lit warm along the top. */
+function DivineCloud({x, y, scale, t, back = false}: {x: number; y: number; scale: number; t: number; back?: boolean}) {
+  const puffs = back
+    ? [[-70, -14, 30], [-30, -26, 36], [18, -28, 38], [62, -16, 30], [96, -6, 20], [-100, -4, 20]]
+    : [[-84, 4, 26], [-44, 0, 30], [0, 6, 34], [46, 2, 30], [86, 6, 24]];
+  const drift = Math.sin(t * 0.6) * 4;
+  const base = back ? "#f3e6d4" : "#fff7ea", lit = "#fff3c4", shade = back ? "#d9c3b4" : "#e6d6c8";
+  return <g data-detail={back ? "divine-cloud-back" : "divine-cloud"} transform={`translate(${x + drift} ${y}) scale(${scale})`}
+    opacity={back ? 0.9 : 0.96}>
+    {puffs.map(([cx, cy, r]) => <circle key={`s${cx}`} cx={cx} cy={cy + 4} r={r} fill={shade} />)}
+    {puffs.map(([cx, cy, r]) => <circle key={`b${cx}`} cx={cx} cy={cy} r={r} fill={base} />)}
+    {puffs.map(([cx, cy, r]) => <path key={`l${cx}`} d={`M${cx - r * 0.7} ${cy - r * 0.55} A${r} ${r} 0 0 1 ${cx + r * 0.6} ${cy - r * 0.7}`}
+      stroke={lit} strokeWidth={3} fill="none" strokeLinecap="round" />)}
+  </g>;
+}
+
+/** Drawn over a god: the cloud's front edge round the feet and petals drifting down through the light. */
+export function DivinePresence({actor, t = 0}: {actor: ActorState; t?: number}) {
+  const {head, feet, height, scale} = divineFrame(actor);
+  const colours = ["#ff8fa3", "#ffb36b", "#ffd36b", "#ff9a7a", "#fff0f4"];
+  const petals = Array.from({length: 24}, (_, i) => {
+    const seed = Math.sin(i * 91.7) * 0.5 + 0.5, seed2 = Math.sin(i * 37.3 + 1) * 0.5 + 0.5;
+    const span = height * 1.7, fall = 26 + seed2 * 22;
+    const phase = ((t * fall + seed * span) % span) / span;
+    const x = feet.x + (seed - 0.5) * height * 1.3 + Math.sin(t * 1.3 + i) * 14 * scale;
+    const y = head.y - height * 0.45 + phase * span;
+    const fade = Math.min(1, phase * 6, (1 - phase) * 5);
+    return {i, x, y, fade, spin: t * (60 + seed2 * 80) + i * 40, size: (5.5 + seed2 * 3.5) * scale, colour: colours[i % colours.length]};
+  });
+  return <g data-detail="divine-petals" pointerEvents="none" opacity={actor.opacity}>
+    <DivineCloud x={feet.x} y={feet.y + 4 * scale} scale={scale} t={t} />
+    {petals.map(petal => <ellipse key={petal.i} cx={0} cy={0} rx={petal.size} ry={petal.size * 0.55}
+      transform={`translate(${petal.x} ${petal.y}) rotate(${petal.spin})`} fill={petal.colour} opacity={0.85 * petal.fade} />)}
+  </g>;
 }
 
 export function RevealLight({actor, colour}: {actor: ActorState; colour?: string}) {

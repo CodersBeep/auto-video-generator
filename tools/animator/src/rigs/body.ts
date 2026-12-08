@@ -41,26 +41,27 @@ export const BODIES: Record<string, Body> = {
     upperArm: 22, foreArm: 18, limb: 8, arm: 6, stoop: 0},
   raven: {thigh: 8, shin: 12, torso: 27, neck: 6, headRx: 15, headRy: 16, chest: 18, hips: 11, belly: 0,
     upperArm: 16, foreArm: 12, limb: 4, arm: 4, stoop: 0},
-  man: {thigh: 58, shin: 56, torso: 80, neck: 10, headRx: 25, headRy: 28, chest: 28, hips: 22, belly: 0,
-    upperArm: 54, foreArm: 52, limb: 14, arm: 11, stoop: 0},
-  woman: {thigh: 56, shin: 54, torso: 74, neck: 11, headRx: 24, headRy: 27, chest: 23, hips: 24, belly: 0,
-    upperArm: 50, foreArm: 49, limb: 13, arm: 10, stoop: 0},
+  man: {thigh: 66, shin: 64, torso: 86, neck: 13, headRx: 25, headRy: 28, chest: 26, hips: 19, belly: 0,
+    upperArm: 58, foreArm: 55, limb: 12, arm: 9.5, stoop: 0},
+  woman: {thigh: 63, shin: 61, torso: 80, neck: 13, headRx: 24, headRy: 27, chest: 21, hips: 22, belly: 0,
+    upperArm: 54, foreArm: 52, limb: 11, arm: 8.5, stoop: 0},
   child: {thigh: 36, shin: 34, torso: 54, neck: 7, headRx: 25, headRy: 27, chest: 18, hips: 17, belly: 2,
     upperArm: 34, foreArm: 33, limb: 11, arm: 9, stoop: 0},
-  elder: {thigh: 55, shin: 54, torso: 76, neck: 9, headRx: 25, headRy: 28, chest: 26, hips: 23, belly: 4,
-    upperArm: 51, foreArm: 50, limb: 13, arm: 10, stoop: 9},
-  large: {thigh: 56, shin: 54, torso: 82, neck: 9, headRx: 27, headRy: 29, chest: 36, hips: 32, belly: 14,
-    upperArm: 54, foreArm: 52, limb: 17, arm: 14, stoop: 0},
-  slim: {thigh: 64, shin: 62, torso: 84, neck: 12, headRx: 23, headRy: 27, chest: 21, hips: 18, belly: 0,
-    upperArm: 58, foreArm: 56, limb: 12, arm: 9, stoop: 0},
+  elder: {thigh: 62, shin: 61, torso: 82, neck: 12, headRx: 25, headRy: 28, chest: 25, hips: 21, belly: 3,
+    upperArm: 55, foreArm: 53, limb: 11.5, arm: 9, stoop: 7},
+  large: {thigh: 66, shin: 64, torso: 92, neck: 12, headRx: 27, headRy: 29, chest: 33, hips: 27, belly: 8,
+    upperArm: 60, foreArm: 57, limb: 15, arm: 12.5, stoop: 0},
+  slim: {thigh: 69, shin: 67, torso: 88, neck: 14, headRx: 23, headRy: 27, chest: 20, hips: 17, belly: 0,
+    upperArm: 61, foreArm: 58, limb: 11, arm: 8.5, stoop: 0},
 };
 
 /**
- * A slight head enlargement keeps profile features readable in wide shots.
- * Scaling the body's head size (rather than only drawing a bigger head) keeps the neck, hands, camera framing
- * and stature all consistent. The monsters and animals keep their own proportions.
+ * Heads are drawn smaller than the base rigs, for tall, elegant, about six-heads-high figures like the reference
+ * channel's (2026-12-08); close-ups carry the faces. Scaling the body's head size (rather than only drawing a
+ * smaller head) keeps the neck, hands, camera framing and stature all consistent. The monsters and animals keep
+ * their own proportions.
  */
-export const HEAD_SCALE = 1.1;
+export const HEAD_SCALE = 0.82;
 for (const key of ["man", "woman", "child", "elder", "large", "slim"]) {
   BODIES[key].headRx *= HEAD_SCALE;
   BODIES[key].headRy *= HEAD_SCALE;

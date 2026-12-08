@@ -10,7 +10,7 @@ import {CAPTION_ZONE} from "./Captions";
 import {SIGN_KINDS} from "../world/signs";
 
 /** How much of the stage's width each shot size shows. */
-const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medium: 820, close: 540, insert: 400};
+const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medium: 820, close: 380, insert: 300};
 
 /** On-screen height (stage px) from which a prop counts as part of a wide shot's picture. */
 const BIG_PROP = 150;
@@ -225,10 +225,12 @@ function protectForeground(state: SceneState, camera: Camera, safe: number, subj
   if (camera.zoom <= STAGE.width / VIEW_WIDTH.medium) return camera;
   const halfW = STAGE.width / camera.zoom / 2, halfH = STAGE.height / camera.zoom / 2;
   const bodies = state.actors.filter(actor => actor.opacity > 0 && actor.pose.lie > 0.5)
+    // A body lying just past the frame's side counts too: with slim, small-headed figures a close-up can miss the
+    // fallen figure beside the speaker entirely.
     .map(actor => personBounds(actor)).filter(body =>
-      body.left < camera.cx + halfW && body.right > camera.cx - halfW
+      body.left < camera.cx + halfW * 1.25 && body.right > camera.cx - halfW * 1.25
       && body.top < camera.cy + halfH && body.bottom > camera.cy
-      && body.right - body.left > halfW * 0.9);
+      && (body.right - body.left > halfW * 0.9 || body.left < camera.cx - halfW || body.right > camera.cx + halfW));
   if (!bodies.length) return camera;
   const wide = {...camera, zoom: STAGE.width / VIEW_WIDTH.medium};
   return fitGroup(merge(subject ? [subject, ...bodies] : bodies), wide, safe, true);
@@ -484,7 +486,11 @@ function planShot(scene: SceneSpec, state: SceneState, keys: CameraKey[], i: num
     const fitted = fitGroup(bounds, preferred, safe, !!key.portrait);
     const camera = protectPortrait(neighbors.values(), bounds, fitted, safe, !!key.portrait);
     plan = {camera, bounds, portrait: portraits[shot], fullBody: full(shot), end};
-    if (key.portrait || camera.zoom >= STAGE.width / VIEW_WIDTH[shot] - 1e-7) break;
+    // A subject too big for the size asked (a god drawn larger than life) keeps a looser frame of that size as long
+    // as it is still tighter than the next size down, rather than dropping straight to it.
+    const next = fallbacks[shot];
+    if (key.portrait || camera.zoom >= STAGE.width / VIEW_WIDTH[shot] - 1e-7
+        || (next && camera.zoom >= STAGE.width / VIEW_WIDTH[next] * 1.15)) break;
   }
   cache.plans.set(i, plan);
   return plan;
@@ -607,7 +613,9 @@ export function episodeShots(episode: EpisodeSpec, sceneGround: (scene: SceneSpe
           }
           const preferred = frameOn(state, key.on, key.shot, key.angle, CAPTION_ZONE, key.frame);
           const fitted = fitGroup(target, preferred, CAPTION_ZONE, true);
-          const camera = protectPortrait(neighbors.values(), target, fitted, CAPTION_ZONE, true);
+          // A fallen figure beside the speaker is widened into the frame, not cut off at its edge.
+          const camera = protectForeground(state, protectPortrait(neighbors.values(), target, fitted, CAPTION_ZONE, true),
+            CAPTION_ZONE, target);
           context.cutaway = {start: key.t, end, camera, key};
           used = true;
         }

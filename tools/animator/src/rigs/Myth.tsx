@@ -116,7 +116,8 @@ export function Serpent({shoulder, p, t}: {shoulder: {x: number; y: number}; p: 
 }
 
 /** Headwear of the gods: drawn in Head's frame, `lift` raises it for heads with taller crania. */
-export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t: number): React.ReactElement | null {
+/** `ganga`: the river springing from the locks, Shiva's alone; other sages with matted hair go without it. */
+export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t: number, ganga = true): React.ReactElement | null {
   const gold = cloth(p, "gold"), goldShade = mix(gold, p.shadow, 0.3), jewel = cloth(p, "red");
   // The tall kirita is only drawn in full from the front; the profile wears the same mukut.
   if (kind === "kirita") kind = "mukut";
@@ -150,18 +151,19 @@ export function mythHeadwear(kind: string, rx: number, ry: number, p: Palette, t
   }
   if (kind === "jata") {
     // Shiva's matted locks piled high, a crescent moon tucked in, and the river Ganga springing from the top.
-    const locks = p.night, moon = p.bone, river = cloth(p, "blue");
+    // The same matted brown as the front view, so a turn to profile does not change the hair colour.
+    const locks = mix(cloth(p, "brown"), p.night, 0.25), moon = p.bone, river = cloth(p, "blue");
     return <g>
       <path fill={locks} {...outline(locks)} d={`M${-rx * 0.8} ${-ry * 0.45} C${-rx * 0.95} ${-ry * 1.3} ${-rx * 0.45} ${-ry * 2.05} ${-rx * 0.05} ${-ry * 2.0}
         C${rx * 0.4} ${-ry * 1.95} ${rx * 0.55} ${-ry * 1.2} ${rx * 0.5} ${-ry * 0.6} Z`} />
       {[-0.5, -0.15, 0.2].map((x) => <path key={x} d={`M${rx * x} ${-ry * 0.7} Q${rx * (x + 0.12)} ${-ry * 1.3} ${rx * x} ${-ry * 1.85}`}
-        stroke={mix(locks, "#ffffff", 0.15)} strokeWidth={2} fill="none" />)}
+        stroke={mix(locks, "#e3b27e", 0.28)} strokeWidth={2} fill="none" />)}
       <path fill={moon} d={`M${rx * 0.28} ${-ry * 1.55} A${rx * 0.3} ${rx * 0.3} 0 1 1 ${rx * 0.28} ${-ry * 1.05}
         A${rx * 0.22} ${rx * 0.22} 0 1 0 ${rx * 0.28} ${-ry * 1.55} Z`} />
-      <path data-detail="ganga" d={`M${-rx * 0.12} ${-ry * 1.96} q${-rx * 0.22} ${-ry * 0.37} ${-rx * 0.43} ${-ry * 0.14}
+      {ganga && <path data-detail="ganga" d={`M${-rx * 0.12} ${-ry * 1.96} q${-rx * 0.22} ${-ry * 0.37} ${-rx * 0.43} ${-ry * 0.14}
         C${-rx * 1.15} ${-ry * 1.91} ${-rx * 0.62} ${-ry * 1.53} ${-rx * 0.98} ${-ry * 1.25}
         Q${-rx * 1.25 + 2 * Math.sin(t * 3)} ${-ry * 1.08} ${-rx * 1.20} ${-ry * 0.84}`}
-        stroke={mix(river, p.bone, 0.42)} strokeWidth={4} fill="none" strokeLinecap="round" />
+        stroke={mix(river, p.bone, 0.42)} strokeWidth={4} fill="none" strokeLinecap="round" />}
     </g>;
   }
   if (kind === "veil") {

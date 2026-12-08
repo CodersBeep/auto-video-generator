@@ -117,10 +117,11 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
         <circle cx={27} cy={20} r={1.7} fill={p.cloth.red} />
       </g>}
     </g>)}
-    <path d="M0 -30 C17 -30 26 -20 27 -6 C29 11 17 23 7 28 Q0 31 -7 28
-      C-17 23 -29 11 -27 -6 C-26 -20 -17 -30 0 -30Z" fill={skin} {...outline(skin)} />
-    <path d="M24 -12 Q28 11 12 24 Q1 32 -10 27 Q7 24 17 11 Q21 4 24 -12Z"
-      fill={mix(skin, p.shadow, 0.24)} />
+    <path d="M0 -31 C16 -31 24 -21 25 -7 C26 9 19 23 9 31 Q0 36 -9 31
+      C-19 23 -26 9 -25 -7 C-24 -21 -16 -31 0 -31Z" fill={skin} {...outline(skin, 1.4)} />
+    <path d="M22 -12 Q26 10 13 25 Q2 35 -9 31 Q8 27 16 12 Q20 4 22 -12Z"
+      fill={mix(skin, p.shadow, 0.2)} />
+    <path d="M-17 -20 Q-21 -6 -16 6" fill="none" stroke={light(skin)} strokeWidth={2.2} opacity={0.5} strokeLinecap="round" />
     {split && <SplitFace p={p} />}
     {frost && <FrostMarks />}
     {!cover && look.hair !== "bald" && <g>
@@ -134,10 +135,10 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
       braids={look.rig !== "elder" && !frost} />}
     {look.beard && !norse && <g>
       <path d={look.rig === "elder"
-        ? "M-24 8 Q-19 15 -10 14 Q0 10 10 14 Q19 15 24 8 Q27 34 12 54 L0 62 -12 54 Q-27 34 -24 8Z"
-        : "M-24 8 Q-19 15 -10 14 Q0 10 10 14 Q19 15 24 8 Q22 25 9 33 L0 36 -9 33 Q-22 25 -24 8Z"} fill={hair} {...outline(hair)} />
+        ? "M-24 2 Q-22 17 -10 22 Q0 20 10 22 Q22 17 24 2 Q27 34 12 54 L0 62 -12 54 Q-27 34 -24 2Z"
+        : "M-24 2 Q-22 17 -10 22 Q0 20 10 22 Q22 17 24 2 Q23 24 10 33 L0 36 -10 33 Q-23 24 -24 2Z"} fill={hair} {...outline(hair, 1.2)} />
       <path d={look.rig === "elder" ? "M-17 26 Q0 38 17 26 M-14 38 Q0 48 14 38 M-8 50 Q0 56 8 50" : "M-16 22 Q0 32 16 22 M-12 28 Q0 35 12 28"} stroke={light(hair)} opacity={0.65} fill="none" strokeWidth={1.2} />
-      <path d="M-11 10 Q-5 5 0 10 Q5 5 11 10 L8 14 Q3 13 0 12 Q-3 13 -8 14Z" fill={hair} />
+      <path d="M-12 12 Q-6 7.5 0 10.5 Q6 7.5 12 12 Q9 13.6 5 12.8 Q2 12.4 0 13 Q-2 12.4 -5 12.8 Q-9 13.6 -12 12Z" fill={hair} />
     </g>}
     {sides.map(side => {
       const y = -3.6;
@@ -145,13 +146,16 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
       const slyLift = sly ? (side === 1 ? 4.5 : -2) : 0;
       const lift = 10 + face.raise * 22;
       return <g key={side} transform={`translate(${side * 11.5} 0)`}>
-        <path d={`M${-side * 5} ${-lift - slyLift + (face.brow + 0.3 * fierce) * 10 + fierce * 1.5 + (sly ? 3 : 0)} Q0 ${-lift - slyLift - 3}
-          ${side * 6} ${-lift - slyLift - (face.brow + 0.3 * fierce) * 7}`} fill="none" stroke={hair}
-          strokeWidth={2.6 + fierce * 1.4} strokeLinecap="round" opacity={0.68 + face.browOpacity * 0.3} />
-        <g data-detail="front-eye" transform={`translate(0 ${y}) scale(1 ${eyeOpen})`}>
-          <path d="M-7 0 Q0 -6 7 0 Q0 5 -7 0Z" fill={p.cloth.cream} stroke={ink} strokeWidth={1.2} />
-          <circle cx={gaze * 2} cy={-0.3} r={2.7} fill={ink} />
-          <circle cx={gaze * 2 - 0.75} cy={-1.35} r={0.65} fill={p.cloth.white} />
+        <path d={`M${-side * 6} ${-lift - slyLift + 1 + (face.brow + 0.3 * fierce) * 10 + fierce * 1.5 + (sly ? 3 : 0)} Q${side * 1} ${-lift - slyLift - 3.5}
+          ${side * 9} ${-lift - slyLift + 1.5 - (face.brow + 0.3 * fierce) * 7}`} fill="none" stroke={hair}
+          strokeWidth={2.1 + fierce * 1.4} strokeLinecap="round" opacity={0.78 + face.browOpacity * 0.2} />
+        <g data-detail="front-eye" transform={`translate(0 ${y}) scale(${side} ${eyeOpen})`}>
+          <path d="M-7.5 0.6 Q-2 -5.2 7.8 -0.6 Q1.5 4.2 -7.5 0.6Z" fill={p.cloth.cream} />
+          <circle cx={gaze * 2 * side + 0.4} cy={-0.2} r={3.1} fill={mix(hair, "#5a3418", 0.5)} />
+          <circle cx={gaze * 2 * side + 0.4} cy={-0.2} r={1.7} fill={ink} />
+          <circle cx={gaze * 2 * side - 0.5} cy={-1.4} r={0.7} fill={p.cloth.white} />
+          <path d="M-8.2 0.8 Q-2 -6 8.6 -0.9 L10 -2.2" fill="none" stroke={ink} strokeWidth={1.9} strokeLinecap="round" />
+          <path d="M-6 1.6 Q1 4 7 0" fill="none" stroke={mix(skin, p.shadow, 0.5)} strokeWidth={0.9} />
         </g>
         {look.glasses && <circle cy={y} r={9.1} fill="none" stroke={ink} strokeWidth={1.45} />}
       </g>;
@@ -161,9 +165,9 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
       <path d="M-26 -12 L26 2" fill="none" stroke={ink} strokeWidth={2.5} />
       <ellipse cx={-11.5} cy={-3.6} rx={8.4} ry={6.4} fill={ink} />
     </g>}
-    <path d="M1 -4 L-2 5 Q0 8 4 5"
-      fill="none" stroke={mix(skin, p.shadow, 0.44)} strokeWidth={1.5} strokeLinecap="round" />
-    <g data-detail="front-mouth" transform={`translate(0 ${look.beard && norse ? 18 : look.beard ? 15 : 15.5})`}>
+    <path d="M-2.5 -8 Q-3 1 -4.2 5.5 Q-1 8 2.5 6.6 M4.2 5.4 Q5.2 6.6 3.4 7.4"
+      fill="none" stroke={mix(skin, p.shadow, 0.44)} strokeWidth={1.3} strokeLinecap="round" />
+    <g data-detail="front-mouth" transform={`translate(0 ${look.beard && norse ? 18 : look.beard ? 16.5 : 15.5})`}>
       {mouth > 0.16
         ? <g>
           <path d={`M-7 0 Q0 -2 7 0 Q6 ${3 + mouth * 10} 0 ${3 + mouth * 10}
@@ -171,7 +175,7 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
           {mouth > 0.4 && <path d="M-4.5 0 L4.5 0 L3.4 1.9 H-3.4Z" fill={p.cloth.cream} />}
         </g>
         : <path d={sly ? `M-6 1.4 Q1 ${1.5 + 2 * face.curve} 7 -2.2` : `M-6 0 Q0 ${3 * face.curve} 6 0`} fill="none"
-            stroke={look.beard ? light(hair) : mix(skin, p.shadow, 0.74)} strokeWidth={1.55} strokeLinecap="round" />}
+            stroke={mix(skin, "#6e2a2a", 0.55)} strokeWidth={look.beard ? 2.2 : 1.8} strokeLinecap="round" />}
     </g>
     {sly && look.beard === false && <Goatee hair={hair} />}
     {look.attachments.includes("fangs") && <Fangs p={p} y={look.beard ? 15 : 15.5} />}
@@ -225,7 +229,8 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
   const clothShadow = mix(base, p.shadow, 0.32);
   const gold = cloth(p, look.material === "flesh" ? "gold" : look.accent);
   const {tradition, scope} = React.useContext(PatternContext);
-  const fabric = look.material === "flesh" && look.outfit !== "armour" && look.outfit !== "spacesuit" ? tradition : undefined;
+  // Figures wear plain, rich cloth like the reference: printed motifs read as flowers (2026-12-08).
+  const fabric = undefined as typeof tradition;
   const paint = (part: "body" | "skirt" | "band", colour: string) =>
     patternFill(fabric, look.role, part, colour, scope);
   const skin = isFrontAnimal(look.head) ? frontFurOf(look.head, p) : p.skin[look.skin];
@@ -275,8 +280,12 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
         fill="none" stroke={bare} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />;
     }
     return <g data-arm={near ? "near" : "far"} data-extra-arm={extra} fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path d={bend} stroke={shade(armColour)} strokeWidth={width + 2.4} />
-      <path d={bend} stroke={garment.sleeve === "long" && !raised ? paint("body", sleeve) : bare} strokeWidth={width} />
+      <path d={segment(s, e)} stroke={shade(armColour)} strokeWidth={width * 1.16 + 2} />
+      <path d={segment(e, h)} stroke={shade(armColour)} strokeWidth={width * 0.86 + 2} />
+      <path d={segment(s, e)} stroke={garment.sleeve === "long" && !raised ? paint("body", sleeve) : bare} strokeWidth={width * 1.16} />
+      <path d={segment(e, h)} stroke={garment.sleeve === "long" && !raised ? paint("body", sleeve) : bare} strokeWidth={width * 0.86} />
+      <path d={segment(lerpPoint(s, e, 0.15), lerpPoint(e, h, 0.8))} stroke={light(armColour)} strokeWidth={1.3} opacity={0.45}
+        transform={`translate(${-width * 0.28} 0)`} />
       {garment.sleeve === "short" && <path d={segment(s, shortHem)} stroke={paint("body", sleeve)} strokeWidth={width + 3} />}
       {garment.sleeve !== "none" && <path d={`M-1 ${-width / 2} Q2 0 -1 ${width / 2}`}
         transform={`translate(${cuff.x} ${cuff.y}) rotate(${angle})`} stroke={trim} strokeWidth={2.1} />}
@@ -288,9 +297,12 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
           transform={`translate(${wrist.x} ${wrist.y}) rotate(${handAngle + 90})`} stroke={gold} strokeWidth={2.35} />}
       {look.attachments.includes("gauntlets") && <Gauntlet from={e} to={h} width={width} p={p} />}
       <g transform={`translate(${h.x} ${h.y}) rotate(${handAngle})`}>
-        <ellipse rx={width * (0.57 + opening * 0.22)} ry={width * 0.69} fill={bare} {...outline(bare, 1.1)} />
-        <path d={`M${-width * 0.31} ${width * 0.1} q${width * 0.4} ${-width * 0.26} ${width * 0.65} 0`}
-          stroke={light(bare)} strokeWidth={1.25} />
+        <g data-detail="hand" transform={`scale(${width / 10 * (1 + opening * 0.25)})`}>
+          <path d="M-4.6 -3 Q-5.6 4 -4.2 9.5 Q-2 13.2 1.6 12.6 Q4.6 11.6 4.8 7.4 L5 -3 Q0 -5.2 -4.6 -3Z"
+            fill={bare} {...outline(bare, 0.9)} />
+          <path d="M4.6 -1 Q8.6 1.6 7.6 6 Q6.6 7.6 5 6.2" fill={bare} {...outline(bare, 0.8)} />
+          <path d="M-2.2 7.5 V11.4 M0.6 7.8 V12 M3 7.4 V10.8" stroke={mix(bare, p.shadow, 0.35)} strokeWidth={0.7} />
+        </g>
       </g>
     </g>;
   };
@@ -300,14 +312,18 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
     const knee = near ? j.kneeF : j.kneeB;
     const ankle = near ? j.ankleF : j.ankleB;
     const bare = garment.legs === "trousers" ? cloth(p, garment.trousers ?? look.colour) : skin;
-    const legColour = dhoti ? base : bare;
-    const ink = near ? p.ink : shade(p.ink);
+    const legColour = bare;
+    const barefoot = indian && garment.legs !== "trousers" && look.outfit !== "armour";
+    const ink = barefoot ? (near ? skin : skinShadow) : near ? p.ink : shade(p.ink);
     return <g data-leg={near ? "near" : "far"}>
-      <path d={`M${root.x} ${root.y} L${knee.x} ${knee.y} L${ankle.x} ${ankle.y}`}
-        fill="none" stroke={near ? legColour : mix(legColour, shade(legColour), 0.5)}
-        strokeWidth={b.limb * (dhoti ? 1.37 : 1.04)} strokeLinecap="round" strokeLinejoin="round" />
-      {dhoti && <path d={segment(lerpPoint(root, knee, 0.2), lerpPoint(knee, ankle, 0.74))}
-        fill="none" stroke={light(base)} strokeWidth={2.7} strokeLinecap="round" />}
+      <path d={segment(root, knee)} fill="none" stroke={near ? legColour : mix(legColour, shade(legColour), 0.5)}
+        strokeWidth={b.limb * 1.2} strokeLinecap="round" />
+      <path d={segment(knee, ankle)} fill="none" stroke={near ? legColour : mix(legColour, shade(legColour), 0.5)}
+        strokeWidth={b.limb * 0.9} strokeLinecap="round" />
+      {dhoti && <path data-detail="dhoti-leg" d={`M${root.x} ${root.y} L${knee.x} ${knee.y} L${lerpPoint(knee, ankle, 0.62).x} ${lerpPoint(knee, ankle, 0.62).y}`}
+        fill="none" stroke={near ? base : clothShadow} strokeWidth={b.limb * 2.05} strokeLinecap="round" strokeLinejoin="round" />}
+      {dhoti && <path d={segment(lerpPoint(root, knee, 0.25), lerpPoint(knee, ankle, 0.55))}
+        fill="none" stroke={light(base)} strokeWidth={1.6} opacity={0.6} strokeLinecap="round" />}
       <ellipse cx={ankle.x} cy={ankle.y + 2} rx={b.limb * 0.84} ry={b.limb * 0.37}
         fill={ink} {...outline(ink, 1)} />
       {look.insignia.includes("winged-sandals") && <g transform={`translate(${ankle.x} ${ankle.y - 3})`}>
@@ -346,7 +362,16 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
   const hoodAt = {x: head.x, y: head.y};
   const folded = (state.pose.fold ?? 0) > 0.5;
   const ring = {x: 0, y: (head.y + hip.y) / 2 - 6};
+  const soft = `url(#${clip}soft)`;
   return <g data-view="front">
+    <defs>
+      <linearGradient id={`${clip}soft`} x1="0" y1="0" x2="1" y2="0.35">
+        <stop offset="0" stopColor="#fff3d6" stopOpacity={0.32} />
+        <stop offset="0.42" stopColor="#fff3d6" stopOpacity={0} />
+        <stop offset="0.7" stopColor="#2a1626" stopOpacity={0.06} />
+        <stop offset="1" stopColor="#2a1626" stopOpacity={0.34} />
+      </linearGradient>
+    </defs>
     {look.attachments.includes("shesha") && <SheshaCoils p={p} />}
     {look.attachments.includes("shesha") && <SerpentHood head={hoodAt} count={7} p={p} />}
     {look.attachments.includes("prabha") && <Prabha centre={ring} radius={Math.max(76, (hip.y - head.y) * 0.62)} gold={gold} p={p} />}
@@ -377,6 +402,8 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
       <path d={`M${waistLeft.x} ${waistLeft.y} L${waistRight.x} ${waistRight.y}
         L${lowerRight.x} ${lowerRight.y} Q${hemMiddle.x} ${clothBottom + 6} ${lowerLeft.x} ${lowerLeft.y}Z`}
         fill={paint("skirt", base)} {...outline(base, 1.5)} />
+      <path data-detail="soft-shade" d={`M${waistLeft.x} ${waistLeft.y} L${waistRight.x} ${waistRight.y}
+        L${lowerRight.x} ${lowerRight.y} Q${hemMiddle.x} ${clothBottom + 6} ${lowerLeft.x} ${lowerLeft.y}Z`} fill={soft} />
       {[0.28, 0.43, 0.57, 0.72].map((v, i) =>
         <path key={v} d={segment(lerpPoint(waistLeft, waistRight, v), lerpPoint(lowerLeft, lowerRight, v))}
           stroke={i % 2 ? light(base) : clothShadow} strokeWidth={1.9} opacity={0.58} />)}
@@ -391,10 +418,15 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
       </g>}
     </g>}
     <path d={torso} fill={bareChest ? skin : paint("body", base)} {...outline(bareChest ? skin : base, 1.55)} />
+    <path data-detail="soft-shade" d={torso} fill={soft} />
     <path d={`M${shoulder.x + chest * 0.75} ${shoulder.y + 8}
       L${shoulder.x + chest} ${shoulder.y + 7} Q${hip.x + waist * 0.9} ${hip.y - 20}
       ${hip.x + waist} ${hip.y + 3} L${hip.x + waist * 0.6} ${hip.y + 5}Z`}
       fill={bareChest ? skinShadow : clothShadow} opacity={0.7} />
+    <path data-detail="cloth-light" d={`M${shoulder.x - chest * 0.82} ${shoulder.y + 9}
+      Q${hip.x - waist * 0.9} ${hip.y - 24} ${hip.x - waist * 0.82} ${hip.y}
+      L${hip.x - waist * 0.45} ${hip.y + 2} Q${shoulder.x - chest * 0.45} ${lerp(shoulder.y, hip.y, 0.5)} ${shoulder.x - chest * 0.5} ${shoulder.y + 6}Z`}
+      fill={light(bareChest ? skin : base)} opacity={0.42} />
     {bareChest && <g data-detail="bare-chest" fill="none" stroke={shade(skin)} strokeWidth={1.6} strokeLinecap="round" opacity={0.65}>
       <path d={`M${shoulder.x - 3} ${shoulder.y + 13} Q${shoulder.x - chest * 0.55} ${shoulder.y + 28} ${shoulder.x - chest * 0.15} ${shoulder.y + 27}
         M${shoulder.x + 3} ${shoulder.y + 13} Q${shoulder.x + chest * 0.55} ${shoulder.y + 28} ${shoulder.x + chest * 0.15} ${shoulder.y + 27}`} />

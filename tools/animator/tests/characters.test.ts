@@ -395,7 +395,7 @@ print(json.dumps(figures))
   }
 });
 
-test("extra heads blink in sync and sleeves on extra arms use the costume pattern", () => {
+test("extra heads blink in sync and figures wear plain cloth, not the costume pattern", () => {
   const look = Look.parse({rig: "man", outfit: "robe", tradition: "indian", heads: 10, extra_arms: 6});
   const actor = at(scene({actors: [{id: "ann", at: "center"}]}), 0).actors[0];
   const p = palette("aegean");
@@ -408,7 +408,9 @@ test("extra heads blink in sync and sleeves on extra arms use the costume patter
     .map(match => Number(match[1]));
   assert.deepEqual(eyeOpacities(open), Array(10).fill(1));
   assert.deepEqual(eyeOpacities(draw(blinkTime)), Array(10).fill(0));
-  assert.equal(open.match(/data-extra-arm="\d"><g[^>]*><path[^>]*><\/path><path[^>]*stroke="url\(#deity-/g)?.length, 6);
+  assert.equal(open.match(/data-extra-arm="\d"/g)?.length, 6);
+  // Printed motifs read as flowers on figures (2026-12-08): cloth is plain even where a pattern scope is set.
+  assert.doesNotMatch(open, /url\(#deity-/);
 });
 
 test("extra arms and their props follow the pose through strike and give", () => {

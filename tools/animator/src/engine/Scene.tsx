@@ -5,7 +5,7 @@ import {Person} from "../rigs/Person";
 import {PatternContext, PatternDefs} from "../style/patterns";
 import {BEHIND_EFFECTS, Effect, LIGHT_EFFECTS} from "../world/effects";
 import {BACKDROP_EFFECTS} from "../world/atmosphere";
-import {ActorHalo, BodyShimmer, ClimaxEffect, DivineHalo, HorizonMist, RevealLight} from "../world/cinematic";
+import {ActorHalo, BodyShimmer, ClimaxEffect, DivineHalo, DivinePresence, HorizonMist, RevealLight} from "../world/cinematic";
 import {INDOOR} from "../world/indoor";
 import {lightsOf} from "../world/mood";
 import {MoodBack, MoodGrade, MoodVignette, PuppetShade, FarBlur} from "../world/mood-layers";
@@ -202,14 +202,16 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
       Object.assign(look, {attachments: [], insignia: [], extra_arms: 0, heads: 1, aura: false,
         costume: [], eye_patch: false});
     }
+    // A god given an aura in this scene appears as royalty: halo, glow, a cloud underfoot and falling petals.
+    const divine = !override?.disguised && scene.actors.some(spec => spec.id === actor.id && spec.aura)
+      && (look.aura || /\b(?:god(?:dess)?|deity)\b/i.test(look.role ?? ""));
     things.push({key: `actor-${actor.id}`, z: mount?.spec.z ?? zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
       y: y + 180 * (actor.orbitDepth ?? 0), opacity: actor.opacity,
       node: <g filter={mood ? `url(#${scope}-puppet-${actor.id})` : light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
-        {!override?.disguised && scene.actors.some(spec => spec.id === actor.id && spec.aura)
-          && (look.aura || /\b(?:god(?:dess)?|deity)\b/i.test(look.role ?? ""))
-          && <ActorHalo actor={actor} tradition={tradition} />}
+        {divine && <ActorHalo actor={actor} tradition={tradition} t={clock} />}
         <Person look={look}
           state={{...actor, eyePatch: override?.disguised ? false : actor.eyePatch, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} weather={scene.setting.weather} />
+        {divine && actor.pose.lie < 0.5 && <DivinePresence actor={actor} t={clock} />}
         {!!actor.shimmer && <BodyShimmer actor={{...actor, opacity: 1}} t={clock} />}
       </g>,
     });

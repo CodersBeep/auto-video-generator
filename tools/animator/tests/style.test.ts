@@ -38,15 +38,15 @@ test("story texture defaults and independent episode overrides", () => {
   assert.equal(Episode.safeParse({...input, paper_grain: "off"}).success, false);
 });
 
-test("scene paints the disguise and hall from the same scoped definitions", () => {
+test("scene paints the hall from scoped definitions and the disguise in plain cloth", () => {
   const episode = Episode.parse({
     tradition: "Norse", cast: {actor: {rig: "woman", role: "queen", colour: "blue"}},
     scenes: [{id: "s", duration: 3, setting: {id: "norse-hall"}, actors: [{id: "actor", at: "center", costume: ["dress"]}]}],
   });
   const scene = episode.scenes[0];
   const html = renderToStaticMarkup(createElement(SceneFrame, {episode, scene, frame: 0, fps: 24}));
-  const paint = html.match(/fill="url\(#([^"]+-urnes-f4ead6)\) #f4ead6"/)?.[1];
-  assert.ok(paint);
-  assert.ok(html.includes(`id="${paint}"`));
+  // Figures wear plain cloth (2026-12-08); places keep their scoped architecture pattern.
+  assert.doesNotMatch(html, /fill="url\(#[^"]+-urnes-f4ead6\) #f4ead6"/);
+  assert.match(html, /fill="#f4ead6"/);
   assert.match(html, /fill="url\(#[^"]+-architecture\)"/);
 });

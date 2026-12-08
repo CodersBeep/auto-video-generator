@@ -229,7 +229,7 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
     <g transform={`translate(${frame.x} ${frame.y}) rotate(${frame.tilt}) scale(${frame.sx} ${frame.sy})`}>
       {state.blur > 0.05 && <SpeedLines state={state} p={p} height={height} fly={false} />}
       {!hovering && <ellipse cx={0} cy={2} rx={46 + 60 * lie} ry={8} fill={p.shadow} opacity={0.25} />}
-      <g transform={`translate(${frame.fallX} ${frame.fallY}) rotate(${frame.fall})`}>
+      <g transform={`translate(${frame.fallX} ${frame.fallY}) rotate(${frame.fall})`} style={FIGURE_GLOW}>
         {frontal
           ? <FrontPerson look={look} state={state} p={p} t={t} style={style} trail={sway}
               face={expressionAt(state, t, blink)} breath={breath} garment={garmentFor(style, look, state)} />
@@ -240,18 +240,36 @@ export function Person({look: given, state, p: palette, t, weather = "calm"}: {l
   );
 }
 
+/** A thin warm edge and a faint halo of light around every person, profile or front, as in the reference channel. */
+const FIGURE_GLOW = {filter: "drop-shadow(0 0 1.2px rgba(255,226,160,0.85)) drop-shadow(0 0 7px rgba(255,196,120,0.28))"};
+
+/**
+ * The side-on torso, hips at the origin: a chest that swells forward, a waist that draws in and shoulders that round
+ * over, instead of a box. A side view is shallower than the front is wide, as on a real body.
+ */
+function profileTorso(T: number, C: number, H: number, B: number): string {
+  return `M${-H} 0 L${H + B * 0.3} 0 C${H * 0.92 + B} ${-T * 0.16} ${H * 0.72 + B * 0.6} ${-T * 0.3} ${H * 0.8 + B * 0.5} ${-T * 0.42}
+    C${C * 0.86 + B * 0.3} ${-T * 0.56} ${C * 0.92} ${-T * 0.74} ${C * 0.78} ${-T * 0.88}
+    Q${C * 0.62} ${-T * 1.0} ${C * 0.3} ${-T}
+    L${-C * 0.55} ${-T} Q${-C * 0.85} ${-T * 0.97} ${-C * 0.8} ${-T * 0.78}
+    Q${-H * 0.72} ${-T * 0.42} ${-H * 0.82} ${-T * 0.3} L${-H} 0 Z`;
+}
+
 function Standing({style, look, state, p, t, blink, breath, trail}: {
   style: ReturnType<typeof wardrobe>; look: LookSpec; state: ActorState; p: Palette; t: number;
   blink: number; breath: number; trail: number;
 }) {
   const body = state.body;
   const j: Joints = joints(body, state.pose);
-  const garment = garmentFor(style, look, state);
+  const cut = garmentFor(style, look, state);
+  // A bare chest has no sleeves or belt in profile either, the same as the front rig.
+  const garment: Garment = look.attachments.includes("bare-chest") ? {...cut, sleeve: "none", belt: false} : cut;
   const skin = look.head === "monkey" ? monkeyFur(p) : look.head !== "human" && look.head !== "elephant" ? furOf(look.head, p) : p.skin[look.skin];
   const skinShade = mix(skin, p.shadow, 0.28);
   const top = cloth(p, look.colour);
   const {tradition, scope} = React.useContext(PatternContext);
-  const fabric = look.material === "flesh" && look.outfit !== "armour" && look.outfit !== "spacesuit" ? tradition : undefined;
+  // Figures wear plain, rich cloth like the reference: printed motifs read as flowers (2026-12-08).
+  const fabric = undefined as typeof tradition;
   const fabricFill = (part: "body" | "skirt" | "band", colour: string) => patternFill(fabric, look.role, part, colour, scope);
   const topShade = mix(top, p.shadow, 0.3);
   const accent = cloth(p, look.accent);
@@ -259,10 +277,13 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
   const regalia = style === "indian" || look.aura || look.headwear === "crown";
   const bridal = state.costume?.includes("dress");
   const dhoti = style === "indian" && !bridal && look.outfit === "tunic";
+  const bareChest = look.attachments.includes("bare-chest");
   const trousers = cloth(p, garment.trousers ?? look.colour);
-  const legColour = dhoti ? top : garment.legs === "trousers" ? trousers : skin;
+  const legColour = garment.legs === "trousers" ? trousers : skin;
   const legShade = mix(legColour, p.shadow, 0.3);
-  const shoe = look.outfit === "spacesuit" ? mix(top, p.ink, 0.2) : p.ink;
+  // Indian figures go barefoot, as in the reference; armour and trousers keep their shoes.
+  const barefoot = style === "indian" && garment.legs !== "trousers" && look.outfit !== "armour";
+  const shoe = barefoot ? skin : look.outfit === "spacesuit" ? mix(top, p.ink, 0.2) : p.ink;
   const hairColour = hairColourOf(look, p);
 
   const breathe = breath * (1.55 - 0.8 * state.gaitAmount);
@@ -300,9 +321,14 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
     const cuffStart = lerpP(e, h, 0.35), cuffEnd = lerpP(e, h, 0.85);
     return (
       <g data-extra-arm={index}>
-        <Limb arm={extra ? undefined : front ? "front" : "back"} path={line(s, e, h)}
+        {/* A rounded shoulder, then an upper arm that narrows into the forearm, like the front view. */}
+        {!extra && <circle data-detail="shoulder" cx={s.x} cy={s.y + w * 0.15} r={w * 0.78}
+          fill={garment.sleeve === "none" ? bare : sleeveColour} {...outline(garment.sleeve === "none" ? bare : sleeveColour)} />}
+        <Limb arm={extra ? undefined : front ? "front" : "back"} path={seg(s, e)}
           colour={garment.sleeve === "long" ? sleeveColour : bare}
-          paint={garment.sleeve === "long" ? fabricFill("body", sleeveColour) : undefined} width={w} />
+          paint={garment.sleeve === "long" ? fabricFill("body", sleeveColour) : undefined} width={w * 1.12} />
+        <Limb path={seg(e, h)} colour={garment.sleeve === "long" ? sleeveColour : bare}
+          paint={garment.sleeve === "long" ? fabricFill("body", sleeveColour) : undefined} width={w * 0.84} />
         {garment.sleeve === "short" && <Limb path={seg(s, sleeveEnd)} colour={sleeveColour} paint={fabricFill("body", sleeveColour)} width={w + 3} />}
         {garment.sleeve !== "none" && <path d={garment.sleeve === "short"
           ? armBand(s, e, 0.62, w + 2) : armBand(e, h, 0.88, w - 1)}
@@ -317,11 +343,12 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
             stroke={shade(bare)} strokeWidth={1.7} strokeLinecap="round" fill="none" />}
         {!extra && front && look.insignia.includes("shackles") &&
           <circle data-detail="shackles" cx={h.x} cy={h.y} r={w * 0.85} fill="none" stroke={p.cloth.steel} strokeWidth={3} />}
-        <ellipse cx={h.x} cy={h.y} rx={w * (0.62 + 0.44 * opening)} ry={w * (0.62 - 0.15 * opening)}
-          transform={opening > 0 ? `rotate(${Math.atan2(h.y - e.y, h.x - e.x) * 180 / Math.PI} ${h.x} ${h.y})` : undefined}
-          fill={bare} {...outline(bare)} />
-        <path d={`M${h.x - w * 0.25} ${h.y - w * 0.25} q${w * 0.3} ${-w * 0.24} ${w * 0.56} 0`}
-          fill="none" stroke={light(bare)} strokeWidth={w * 0.14} strokeLinecap="round" />
+        <g data-detail="hand" transform={`translate(${h.x} ${h.y}) rotate(${Math.atan2(h.y - e.y, h.x - e.x) * 180 / Math.PI - 90})
+          scale(${w / 11 * (1 + opening * 0.3)})`}>
+          <path d="M-4.4 -3 Q-5.2 4 -3.8 9 Q-1.6 12.4 1.6 11.8 Q4.4 10.8 4.6 6.8 L4.8 -3 Q0 -5 -4.4 -3Z"
+            fill={bare} {...outline(bare, 0.9)} />
+          <path d="M4.2 -0.6 Q7.8 1.8 7 5.6 Q6.2 7 4.8 5.8" fill={bare} {...outline(bare, 0.8)} />
+        </g>
       </g>
     );
   };
@@ -330,12 +357,17 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
     const colour = front ? legColour : legShade;
     return (
       <g>
-        <Limb path={line(j.hip, knee, ankle)} colour={colour} width={body.limb} />
-        {dhoti && <Limb path={seg(j.hip, knee)} colour={colour} width={body.limb * 1.5} />}
+        <Limb path={seg(j.hip, knee)} colour={colour} width={body.limb * 1.2} />
+        <Limb path={seg(knee, ankle)} colour={colour} width={body.limb * 0.9} />
+        {dhoti && <Limb path={line(j.hip, knee, lerpP(knee, ankle, 0.62))} colour={front ? top : topShade} width={body.limb * 2} />}
         {look.outfit === "armour" && <Limb path={seg(lerpP(knee, ankle, 0.15), lerpP(knee, ankle, 0.85))}
           colour={mix(accent, p.shadow, front ? 0 : 0.3)} width={body.limb + 2} />}
-        <ellipse cx={ankle.x + 7} cy={ankle.y + 2} rx={body.limb * 0.95} ry={body.limb * 0.45}
-          fill={front ? shoe : shade(shoe)} {...outline(shoe)} />
+        {barefoot
+          ? <path data-detail="bare-foot" d={`M${ankle.x - body.limb * 0.45} ${ankle.y - 3} Q${ankle.x - body.limb * 0.55} ${ankle.y + 4}
+              ${ankle.x} ${ankle.y + 4} L${ankle.x + body.limb * 1.25} ${ankle.y + 4} Q${ankle.x + body.limb * 1.35} ${ankle.y + 0.5}
+              ${ankle.x + body.limb * 0.5} ${ankle.y - 1.5} Z`} fill={front ? shoe : shade(shoe)} {...outline(shoe)} />
+          : <ellipse cx={ankle.x + 7} cy={ankle.y + 2} rx={body.limb * 0.95} ry={body.limb * 0.45}
+              fill={front ? shoe : shade(shoe)} {...outline(shoe)} />}
       </g>
     );
   };
@@ -376,13 +408,12 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
 
   // Torso drawn in its own frame: hips at the origin, shoulders up the -y axis.
   const T = body.torso, C = body.chest, H = body.hips, B = body.belly;
-  const torsoColour = look.outfit === "armour" ? cloth(p, look.colour === "clay" ? "bronze" : look.colour) : top;
+  const torsoColour = bareChest ? skin : look.outfit === "armour" ? cloth(p, look.colour === "clay" ? "bronze" : look.colour) : top;
   const torso = (
     <g transform={`translate(${j.hip.x} ${j.hip.y + breathe * 0.3}) rotate(${j.lean}) scale(${1 - breathe * 0.004} ${1 - breathe / T})`}>
-      <path data-detail={style === "greek" && look.outfit === "robe" ? "chiton" : undefined} fill={fabricFill("body", torsoColour)} {...outline(torsoColour)} d={`M${-H} 0 L${H + B * 0.3} 0 C${H + B} ${-T * 0.3} ${C + B * 0.5} ${-T * 0.62} ${C * 0.85} ${-T}
-        L${-C * 0.9} ${-T} C${-C * 1.02} ${-T * 0.6} ${-H} ${-T * 0.3} ${-H} 0 Z`} />
+      <path data-detail={style === "greek" && look.outfit === "robe" ? "chiton" : undefined} fill={fabricFill("body", torsoColour)} {...outline(torsoColour)} d={profileTorso(T, C, H, B)} />
       <path fill={mix(torsoColour, p.shadow, 0.3)} opacity={0.45} d={`M${-H} 0 L${-H * 0.2} 0 L${-C * 0.3} ${-T}
-        L${-C * 0.9} ${-T} C${-C * 1.02} ${-T * 0.6} ${-H} ${-T * 0.3} ${-H} 0 Z`} />
+        L${-C * 0.55} ${-T} Q${-C * 0.85} ${-T * 0.97} ${-C * 0.8} ${-T * 0.78} Q${-H * 0.72} ${-T * 0.42} ${-H * 0.82} ${-T * 0.3} L${-H} 0 Z`} />
       <path fill={light(torsoColour)} d={`M${C * 0.33} ${-T + 2} H${C * 0.75}
         Q${C * 0.93} ${-T * 0.78} ${C + B * 0.36} ${-T * 0.48}
         Q${C * 0.56} ${-T * 0.69} ${C * 0.33} ${-T + 2}Z`} />
@@ -483,8 +514,8 @@ function Standing({style, look, state, p, t, blink, breath, trail}: {
         <Head style={style} look={look} state={{...state, talking: 0, mouth: 0}} p={p} t={t}
           at={{x: 0, y: 0}} tilt={j.headTilt * side} skin={skinShade} hair={hairColour} blink={blink} sway={trail * side * 1.7} />
       </g>)}
-      <Limb path={seg({x: j.shoulder.x + 2, y: j.shoulder.y + 6 + breathe}, neck)} colour={skin} width={body.headRx * 0.55} />
-      <Head style={style} look={look} state={state} p={p} t={t} at={head} tilt={j.headTilt} blink={blink} sway={trail * 1.7} skin={skin} hair={hairColour} />
+      <Limb path={seg({x: j.shoulder.x + 2, y: j.shoulder.y + 6 + breathe}, neck)} colour={skin} width={body.headRx * 0.68} />
+      <Head style={style} look={look} state={state} p={p} t={t} at={{x: head.x, y: head.y + body.neck * 0.35}} tilt={j.headTilt} blink={blink} sway={trail * 1.7} skin={skin} hair={hairColour} />
       {look.attachments.includes("serpent") && <Serpent shoulder={j.shoulder} p={p} t={t} />}
       {arm(true)}
       {state.smear > 0 && state.smearFrom && <Smear state={state} p={p} />}
@@ -594,7 +625,7 @@ function Head({style, look, state, p, t, at, tilt, skin, hair, blink, sway}: {st
     || look.headwear === "snakes";
   // Greek front-view headwear stands in as its nearest profile cousin.
   const worn = GREEK_PROFILE_HEADWEAR[look.headwear] ?? look.headwear;
-  const myth = mythHeadwear(worn, rx, ry, p, t);
+  const myth = mythHeadwear(worn, rx, ry, p, t, look.attachments.includes("blue-throat") || look.attachments.includes("serpent"));
   const hat = myth ?? headwear[worn] ?? null;
 
   if (look.head !== "human") {
