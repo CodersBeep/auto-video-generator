@@ -168,7 +168,6 @@ export function Furnishings({layer, ...props}: FurnishingProps & {layer: "wall" 
   }
   if (layer === "wall") return <g data-furnishings="wall">
     <Pieces {...props} colour={colour} pieces={[...items, extra, "lamp", ...(work ? [work[0]] : [])]} />
-    <rect data-detail="carving" x="32" y={room === "garden" ? 402 : room === "gate" ? 270 : 60} width="1216" height="24" fill={`url(${href("architecture")})`} opacity=".58"/>
     {dress(items[0], left, room === "garden" ? 563 : 340, .84, "left")}
     {dress(bare && room === "treasury" ? "shield" : items[1], right, room === "garden" ? 563 : 350, .84, "right")}
     {work && dress(work[0], work[1] + Math.round(sample("work") * 24) - 12, work[2], 1.35, "back")}
@@ -180,7 +179,7 @@ export function Furnishings({layer, ...props}: FurnishingProps & {layer: "wall" 
   const rug = !["garden", "gate", "prison", "cave-dwelling", "forge", "ship-cabin"].includes(room);
   return <g data-furnishings="floor">
     {rug && <path data-detail="runner" data-zone="floor" d="M540 586H740L870 746H410Z"
-      fill={fabric} opacity=".66" stroke={s.metal} strokeWidth="4" />}
+      fill={mix(s.cloth, "#000000", 0.15)} opacity=".7" stroke={s.metal} strokeWidth="3" />}
     {!rug && [-1, 1].map(side => <path key={side} data-detail="floor-wear" data-zone="floor"
       d={`M${640+side*340} 590l${side*60} 128m${side*32} -10l${-side*61} -110`}
       fill="none" stroke={s.floorLines} opacity=".45" strokeWidth="3"/>)}

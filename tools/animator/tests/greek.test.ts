@@ -91,7 +91,7 @@ test("the Greek flat places draw at every time of day", () => {
     for (const time of ["day", "dusk", "night"]) {
       const Draw = setting(id).Draw;
       const html = renderToStaticMarkup(createElement("svg", null, createElement(Draw, {p, time, t: 1, cam: {cx: 780, cy: 410, zoom: 1.4}, children: null})));
-      assert.ok(html.length > 1500 && html.includes("grain"), `${id} draws at ${time}`);
+      assert.ok(html.length > 1500 && html.includes("-vig"), `${id} draws at ${time}`);
       assert.doesNotMatch(html, /NaN/, id);
     }
   }

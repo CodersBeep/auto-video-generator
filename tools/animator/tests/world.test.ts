@@ -1,3 +1,5 @@
+import {CINEMATIC} from "../src/world/vista";
+import {PLACE_VISTAS} from "../src/world/vista-places";
 import {headlineStart} from "../src/engine/Episode";
 import {Episode, Scene, type Tradition} from "../src/spec/schema";
 import {test} from "node:test";
@@ -259,9 +261,7 @@ test("camera moves put sky, hills, actors and the near frame at increasing depth
   assert.deepEqual(layers[3], cam);
   const forest = setting("forest").Draw;
   const markup = renderToStaticMarkup(createElement(forest, {p: palette("aegean"), time: "day", t: 0, cam, children: null}));
-  for (const depth of [0, 0.2, 0.5, 1, 1.5]) assert.ok(markup.includes(layerTransform(cam, depth)));
-  assert.match(markup, /fo-h1/);
-  assert.match(markup, /feGaussianBlur/);
+  for (const depth of [0, 0.15, 0.35, 1]) assert.ok(markup.includes(layerTransform(cam, depth)));
 });
 
 test("ambient particles suit the setting, time and recipe terrain", () => {
@@ -324,41 +324,6 @@ test("static SVG matches on both sides of a held-shot continue boundary", () => 
   assert.equal(render(1, 0), boundary);
   assert.notEqual(render(1, 1), boundary);
   assert.equal(render(1, 0), boundary);
-});
-
-test("scenery settings render reusable vectors at distinct depths in all four lights", () => {
-  const cam = {cx: 780, cy: 410, zoom: 1.4};
-  const catalog = manifest().settings;
-  const times = ["dawn", "day", "dusk", "night"];
-  const landscapes = ["kailash", "norse-pine-forest", "greek-grove", "hill-road", "desert-road", "snowfield-road", "rocky-coast"];
-  const upgrades = ["snowy-mountain-path", "mountains", "jotunheim", "olympus", "ashram", "forest",
-    "riverbank", "sky", "sea", "sea-from-above"];
-  for (const id of [...landscapes, ...upgrades]) {
-    assert.ok(catalog[id].name && catalog[id].description && catalog[id].tags?.length, id);
-    const draw = (time: string) => renderToStaticMarkup(createElement("svg", {xmlns: "http://www.w3.org/2000/svg"},
-      createElement(setting(id).Draw, {p: palette("aegean"), time, t: 2, cam, children: null})));
-    const lights = times.map(time => {
-      const svg = draw(time);
-      const symbols = [...svg.matchAll(/<symbol id="(scenery-[^"]+)"[^>]*>(.*?)<\/symbol>/g)];
-      assert.ok(symbols.length, id);
-      for (const [, symbolId] of symbols) assert.ok(svg.includes(`href="#${symbolId}"`), id);
-      if (landscapes.includes(id)) {
-        for (const depth of [0.08, 0.14, 0.28, 0.14 + 0.27, 1, 1.16]) {
-          assert.ok(svg.includes(layerTransform(cam, depth)), `${id}, depth ${depth}`);
-        }
-      }
-      return symbols.map(symbol => [...symbol[2].matchAll(/fill="(#[0-9a-f]{6})"/g)].map(fill => fill[1]).join()).join();
-    });
-    assert.equal(new Set(lights).size, times.length, id);
-    assert.equal(draw("day"), draw("day"), id);
-  }
-  for (const [id, tradition] of [["kailash", "Indian"], ["norse-pine-forest", "Norse"], ["greek-grove", "Greek"]]) {
-    assert.deepEqual(catalog[id].traditions, [tradition]);
-  }
-  const readme = readFileSync(path.join(root, "public/scenery/README.md"), "utf-8");
-  for (const pack of ["nashki-fantasy-world", "kenney-background-elements", "kenney-background-elements-redux", "glitch-alpine-svg"]) {
-    assert.ok(readme.includes(`(${pack}/`), pack);
-  }
 });
 
 const roomCamera = {cx: 640, cy: 360, zoom: 1};
@@ -460,7 +425,27 @@ test("flat cut-out worlds render and are offered to the director", () => {
     for (const time of ["day", "dusk", "night"]) {
       const Draw = setting(id).Draw;
       const html = renderToStaticMarkup(createElement("svg", null, createElement(Draw, {p, time, t: 1, cam: {cx: 780, cy: 410, zoom: 1.4}, children: null})));
-      assert.ok(html.length > 800 && html.includes("grain"), `${id} draws at ${time} with grain and vignette`);
+      assert.ok(html.length > 800 && (html.includes("grain") || html.includes("-vig")), `${id} draws at ${time} with grain or vignette`);
     }
+  }
+});
+
+test("cinematic places draw a lit sky, depth layers and mirrored water in all four lights", () => {
+  const cam = {cx: 640, cy: 360, zoom: 1};
+  const catalog = manifest().settings;
+  for (const id of [...Object.keys(CINEMATIC), ...Object.keys(PLACE_VISTAS)]) {
+    assert.ok(catalog[id].description, id);
+    const vista = PLACE_VISTAS[id];
+    const skies = ["dawn", "day", "dusk", "night"].map((time) => {
+      const svg = renderToStaticMarkup(createElement("svg", {xmlns: "http://www.w3.org/2000/svg"},
+        createElement(setting(id).Draw, {p: palette("aegean"), time, t: 2, cam, children: null})));
+      assert.ok(svg.includes(layerTransform(cam, 1)), `${id} has a ground layer`);
+      assert.ok(svg.includes("radialGradient"), `${id} has a glowing light`);
+      if (id === "riverbank" || id === "underworld" || vista?.water || vista?.groundKind === "water")
+        assert.ok(svg.includes("scale(1 -1)"), `${id} mirrors the sky in water`);
+      return svg.match(/<stop offset="0" stop-color="(#[0-9a-f]{6})"/)?.[1];
+    });
+    // The underworld keeps its own red sky; every other place follows the time of day.
+    assert.equal(new Set(skies).size, id === "underworld" || vista?.sky ? 1 : 4, id);
   }
 });

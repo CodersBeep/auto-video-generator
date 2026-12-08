@@ -97,7 +97,7 @@ test("flat Norse places draw at every time of day and are offered to the directo
     for (const time of ["day", "dusk", "night"]) {
       const Draw = setting(id).Draw;
       const html = renderToStaticMarkup(createElement("svg", null, createElement(Draw, {p, time, t: 1, cam: {cx: 780, cy: 410, zoom: 1.4}, children: null})));
-      assert.ok(html.length > 1500 && html.includes("grain") && !html.includes("NaN"), `${id} draws at ${time}`);
+      assert.ok(html.length > 1500 && html.includes("-vig") && !html.includes("NaN"), `${id} draws at ${time}`);
     }
   }
 });

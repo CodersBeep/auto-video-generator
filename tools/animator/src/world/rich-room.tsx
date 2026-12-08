@@ -93,10 +93,6 @@ export function WallCarving({s, skip, niches = true}: {s: Style; skip: [number, 
         );
       })}
       {niches && <rect x={-400} y={360} width={2080} height={8} fill={s.metal} opacity={0.75} />}
-      {Array.from({length: 40}, (_, i) => (
-        <path key={i} d={`M${-380 + i * 60} 42 l12 12 l-12 12 l-12 -12 Z`} fill={s.metal} opacity={0.7} />
-      ))}
-      <ArchitecturalBand x={-400} y={84} width={2080} height={32} />
       <rect x={-400} y={74} width={2080} height={5} fill={s.metal} opacity={0.8} />
     </>
   );

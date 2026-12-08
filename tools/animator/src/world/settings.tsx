@@ -18,6 +18,8 @@ import {MYTH_TERRAIN} from "./myth-terrain";
 import {STORY_SETTINGS} from "./story-settings";
 import {FLAT_PLACES} from "./flat-places";
 import {TERRAIN_PLACES} from "./terrain-places";
+import {CINEMATIC, Vista, type VistaSpec} from "./vista";
+import {PLACE_VISTAS} from "./vista-places";
 
 export type Setting = {
   /** y of the floor actors and props stand on, in stage coordinates. */
@@ -229,6 +231,19 @@ export const SETTINGS: Record<string, Setting> = {
   "world-tree-grove": WORLD_TREE_GROVE,
   "mount-meru": MOUNT_MERU,
 };
+
+// The most-used places draw in the cinematic style (approved 2026-12-08); their catalogue entries stay as they were.
+for (const [id, look] of Object.entries(CINEMATIC)) SETTINGS[id] = {...SETTINGS[id], ...look};
+// The rest of the outdoor library, written for a horizon at 470 and moved to each place's own ground.
+for (const [id, {description, horizon: fixed, ...vista}] of Object.entries(PLACE_VISTAS)) {
+  const old = SETTINGS[id];
+  if (!old) throw new Error(`cinematic place ${id} is not in the library`);
+  const horizon = fixed ?? old.ground - 140, shift = fixed === undefined ? horizon - 470 : 0;
+  const spec: VistaSpec = {...vista, id: `v-${id}`, ground: old.ground, horizon,
+    bands: vista.bands.map((band) => ({...band, base: band.base + shift})),
+    water: vista.water && {bottom: vista.water.bottom + shift}};
+  SETTINGS[id] = {...old, description: description ?? old.description, Draw: (props) => <Vista spec={spec} {...props} />};
+}
 
 export function setting(id: string): Setting {
   const s = SETTINGS[id];

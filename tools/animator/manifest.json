@@ -32,7 +32,7 @@
   },
   "settings": {
     "riverbank": {
-      "description": "riverbank: a flowing river between a far bank of trees and a sandy near bank with reeds (sacred rivers, washing, crossings, meetings by water)",
+      "description": "riverbank: a wide still river mirroring the sky and a huge sun, palms and a far temple on the other bank (sacred rivers, washing, crossings, meetings by water)",
       "eras": [
         "ancient",
         "medieval",
@@ -110,7 +110,7 @@
       ]
     },
     "hindu-temple": {
-      "description": "Hindu temple courtyard with a tall shikhara tower, a pillared porch, a bell and a saffron flag; for Hindu gods and myths",
+      "description": "Hindu temple courtyard: a tall shikhara tower and a carved gateway against a big sky, a flag on its pole",
       "eras": [
         "ancient",
         "medieval",
@@ -119,7 +119,7 @@
       "water": false
     },
     "forest": {
-      "description": "forest clearing with layered trees",
+      "description": "forest clearing between tall trunks, open sky above",
       "eras": [
         "ancient",
         "medieval",
@@ -159,7 +159,7 @@
       ]
     },
     "village": {
-      "description": "village with huts, fields and a fence",
+      "description": "village of thatched huts among low hills and trees",
       "eras": [
         "ancient",
         "medieval",
@@ -184,7 +184,7 @@
       "water": false
     },
     "battlefield": {
-      "description": "open field with tents and banners before a battle",
+      "description": "a vast open plain before a battle under a huge sun, camps and banners on the horizon",
       "eras": [
         "ancient",
         "medieval"
@@ -234,7 +234,7 @@
       "water": false
     },
     "indian-palace": {
-      "description": "Indian palace hall with cusped arches, latticed jali windows, a marigold garland, brass lamps and a rug; for Hindu myths and Indian kings",
+      "description": "Indian palace hall: a dark hall of pillars whose great cusped arches open on the sky, hanging lamps, a polished floor; for Hindu myths and Indian kings",
       "eras": [
         "ancient",
         "medieval"
@@ -298,7 +298,7 @@
       ]
     },
     "lanka": {
-      "description": "a palm-lined shore facing golden Lanka, Ravana's island city across the sea; for the Ramayana",
+      "description": "a palm-lined shore facing golden Lanka, Ravana's island city of domes and walls across the sea; for the Ramayana",
       "eras": [
         "ancient",
         "medieval"
@@ -306,7 +306,7 @@
       "water": false
     },
     "svarga": {
-      "description": "Svarga, heaven of the Hindu gods (Indra's heaven): golden gates and temple spires on a floor of clouds; for anyone arriving in or standing in heaven",
+      "description": "Svarga, heaven of the Hindu gods (Indra's heaven): golden gates and temple spires on a floor of cloud",
       "eras": [
         "ancient",
         "medieval"
@@ -340,7 +340,7 @@
       "water": false
     },
     "underworld": {
-      "description": "the underworld (Hades, Patala or Hel): a dark cavern, a glowing river of the dead, pale flowers and a great gate",
+      "description": "the underworld (Hades, Patala or Hel): a blood-red sky, a huge pale moon over a still dark river and a great fortress gate full of firelight",
       "eras": [
         "ancient",
         "medieval"
@@ -348,7 +348,7 @@
       "water": false
     },
     "ashram": {
-      "description": "a sage's forest ashram: a thatched hut under a banyan tree, a sacred fire and a tulsi plant; for Indian sages, exiles and lessons",
+      "description": "a sage's forest ashram at the edge of the trees: a thatched hut with firelight in its door under a great banyan, open sky above",
       "eras": [
         "ancient",
         "medieval"
@@ -384,7 +384,7 @@
       "water": false
     },
     "stepwell": {
-      "description": "Open-air Indian stepwell with descending sandstone terraces and a pool behind the actors. Use for a meeting or a water ritual at a stepped well.",
+      "description": "Open-air Indian stepwell: descending sandstone terraces to a still pool behind the actors, under a wide sky",
       "eras": [
         "ancient",
         "medieval"
@@ -565,7 +565,7 @@
       "water": false
     },
     "kailash": {
-      "description": "Shiva’s sacred mountain with a stepped, snow-banded summit and a walkable high plateau. Use for pilgrimage, Shiva’s abode or a Himalayan ascent.",
+      "description": "Shiva's sacred mountain: one great rounded snow-banded peak over lesser ranges and a high snowy plateau. Use for pilgrimage, Shiva's abode or a Himalayan ascent.",
       "eras": [
         "ancient",
         "medieval"

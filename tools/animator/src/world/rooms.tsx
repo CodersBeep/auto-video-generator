@@ -3,9 +3,11 @@ import type {Tradition} from "../spec/schema";
 import {ADDITIONAL_ROOMS, Furnishings, ROOM_TRADITIONS} from "./furnishings";
 import {random} from "remotion";
 import {Clouds, Layer, type SettingProps, Sky} from "./kit";
-import {Glints, Glow, LightPool, LightShaft, Reflect, TiledFloor, Valance, Vignette, daylight, flicker} from "./lighting";
+import {Glints, Glow, LightPool, LightShaft, Reflect, Vignette, daylight, flicker} from "./lighting";
 import {type Palette, mix} from "./palette";
 import {SEAT_PROPS} from "./seats";
+import {VistaSky, skyOf} from "./vista";
+import {MarkShape} from "./vista-marks";
 import {Brazier, Dust, FIRE_GLOW, NearDressing, Pillar, WallCarving, Window, WindowShaft} from "./rich-room";
 
 /**
@@ -177,54 +179,9 @@ export const Banner = ({x, top, len, colour, trim, t, i = 0}: {x: number; top: n
 };
 
 /** Which ornament a room style carries: the reference's palaces are covered in pattern, never a flat painted wall. */
-function ornament(s: Style): "floral" | "lattice" | "dots" | undefined {
-  return s.arch === "cusped" ? "floral" : s.arch === "pointed" ? "lattice" : s.arch === "round" ? "dots" : undefined;
-}
-
-/** A faint repeating motif over the wall and a patterned border above the floor, in the style's trim and metal. */
-function WallMotif({s}: {s: Style}) {
-  const kind = ornament(s);
-  if (!kind) return null;
-  const id = `wall-motif-${kind}-${s.wall.slice(1)}`;
-  const ink = mix(s.trim, s.metal, 0.4);
-  return <>
-    <defs>
-      <pattern id={id} width={kind === "lattice" ? 56 : 64} height={kind === "lattice" ? 48 : 64} patternUnits="userSpaceOnUse">
-        {kind === "floral" && <g fill={ink}>
-          {[0, 90, 180, 270].map(a => <ellipse key={a} cx={32} cy={23} rx={4} ry={8} transform={`rotate(${a} 32 32)`} />)}
-          <circle cx={32} cy={32} r={3.2} fill={s.metal} />
-          <circle cx={0} cy={0} r={2.4} /><circle cx={64} cy={0} r={2.4} /><circle cx={0} cy={64} r={2.4} /><circle cx={64} cy={64} r={2.4} />
-        </g>}
-        {kind === "lattice" && <path d="M14 0 L42 0 L56 24 L42 48 L14 48 L0 24 Z" fill="none" stroke={ink} strokeWidth={2.2} />}
-        {kind === "dots" && <g fill={ink}><circle cx={16} cy={16} r={3} /><circle cx={48} cy={48} r={3} /></g>}
-      </pattern>
-    </defs>
-    <rect x={-400} y={26} width={2080} height={514} fill={`url(#${id})`} opacity={0.3} />
-    {/* The border above the floor: a band of the style's cloth colour with diamonds in its metal. */}
-    <rect x={-400} y={528} width={2080} height={32} fill={mix(s.cloth, s.trim, 0.25)} />
-    <rect x={-400} y={528} width={2080} height={3} fill={s.metal} />
-    {Array.from({length: 66}, (_, i) => <path key={i} d={`M${-400 + i * 32 + 16} 533 l9 11 l-9 11 l-9 -11 Z`} fill={s.metal} opacity={0.85} />)}
-  </>;
-}
-
-/** A scalloped valance with pearl strings along the top of the wall, like the reference's palace arcades. */
-function PearlValance({s}: {s: Style}) {
-  if (!ornament(s)) return null;
-  const w = 80, n = Math.ceil(2080 / w);
-  let d = "M-400 26 ";
-  for (let i = 0; i < n; i++) d += `Q${-400 + i * w + w / 2} 74 ${-400 + (i + 1) * w} 26 `;
-  return <g>
-    <path d={d + "Z"} fill={s.cloth} />
-    <path d={d} fill="none" stroke={s.metal} strokeWidth={3} />
-    {Array.from({length: n}, (_, i) => {
-      const x = -400 + i * w + w / 2;
-      return <g key={i}>
-        {Array.from({length: 7}, (_, j) => <circle key={j} cx={x - 30 + j * 10} cy={60 + 14 * Math.sin((j / 6) * Math.PI)} r={2.6} fill="#fff6e4" opacity={0.9} />)}
-        <circle cx={x - w / 2} cy={30} r={4.5} fill={s.metal} />
-      </g>;
-    })}
-  </g>;
-}
+/** The shadow each style's walls fall into: wine for Indian palaces, umber for Greek stone, smoke for timber halls. */
+const DEEP: Record<Arch, string> = {cusped: "#3a1220", round: "#2e241c", pointed: "#2a1832", square: "#2a1c14",
+  timber: "#22120a", rough: "#121a24"};
 
 /**
  * The interior frame every indoor room shares: wall, skirting, floor and its boards, in the place's style.
@@ -234,7 +191,7 @@ function PearlValance({s}: {s: Style}) {
  * (light pools, reflections, pillars) and `front` (the blurred near layer, see rich-room.NearDressing).
  */
 export function Interior({p, time, cam, s, children, back, onFloor, floor, front, overlay, lit, lights, dim = "#d4b08e",
-  floorDim = "#d0ae8e", vig = 0.4, dressing}: SettingProps & {s: Style; back: React.ReactNode; onFloor?: React.ReactNode;
+  floorDim = "#d0ae8e", vig = 0.45, dressing}: SettingProps & {s: Style; back: React.ReactNode; onFloor?: React.ReactNode;
   /** Replaces the plain floor. */ floor?: React.ReactNode;
   /** Near layers drawn after the people (see lighting.Foreground). */ front?: React.ReactNode;
   /** Screen-space effects on top of everything (vignette). */ overlay?: React.ReactNode;
@@ -242,6 +199,8 @@ export function Interior({p, time, cam, s, children, back, onFloor, floor, front
   /** Multiply colours for the wall and the floor: warm for day, cool for night. */ dim?: string; floorDim?: string;
   vig?: number; dressing?: Dressing}) {
   const [top, horizon] = p.sky[time] ?? p.sky.day;
+  const deep = DEEP[s.arch];
+  const wall = mix(s.wall, deep, 0.22);
   return (
     <>
       <Layer cam={cam} depth={0.5}>
@@ -251,19 +210,29 @@ export function Interior({p, time, cam, s, children, back, onFloor, floor, front
             <stop offset="1" stopColor={horizon} />
           </linearGradient>
         </defs>
+        {/* A deep wall lit from the middle of the room, not a flat painted one: the light comes from lamps and
+            openings, and the walls fall away into shadow (the cinematic look approved 2026-12-08). */}
+        <defs>
+          <radialGradient id={`rm-wall-${s.arch}`} cx="0.5" cy="0.42" r="0.75">
+            <stop offset="0" stopColor={mix(wall, "#fff2d8", 0.2)} />
+            <stop offset="0.55" stopColor={wall} />
+            <stop offset="1" stopColor={mix(wall, deep, 0.4)} />
+          </radialGradient>
+        </defs>
         <rect x={-400} y={-300} width={2080} height={1100} fill={s.wall} />
+        <rect x={0} y={-300} width={1280} height={1100} fill={`url(#rm-wall-${s.arch})`} />
+        <rect x={-400} y={-300} width={400} height={1100} fill={mix(wall, deep, 0.55)} />
+        <rect x={1280} y={-300} width={400} height={1100} fill={mix(wall, deep, 0.55)} />
         {s.arch === "timber" && Array.from({length: 22}, (_, i) => (
-          <rect key={i} x={-400 + i * 100} y={-300} width={6} height={860} fill={s.shade} opacity={0.5} />
+          <rect key={i} x={-400 + i * 100} y={-300} width={6} height={860} fill={deep} opacity={0.25} />
         ))}
         {s.arch === "rough" && Array.from({length: 3}, (_, row) => Array.from({length: 9}, (_, i) => (
           <rect key={`${row}-${i}`} x={-420 + i * 260 + (row % 2) * 130} y={-60 + row * 160} width={252} height={152}
             rx={6} fill={mix(s.wall, s.shade, 0.15 + 0.25 * random(`rm${row}${i}`))} />
         )))}
-        <WallMotif s={s} />
         <rect x={-400} y={0} width={2080} height={26} fill={s.trim} />
         <rect x={-400} y={560} width={2080} height={14} fill={s.shade} />
         {back}
-        <PearlValance s={s} />
         {dressing?.wall}
         {lit && <>
           {/* The wall fades into shadow toward the sides so the centre stays the brightest. */}
@@ -284,7 +253,15 @@ export function Interior({p, time, cam, s, children, back, onFloor, floor, front
       <Layer cam={cam} depth={1}>
         {floor ?? (lit
           ? <>
-              <TiledFloor id="rm-floor" y={574} base={s.floor} alt={mix(s.floor, s.floorLines, 0.2)} grout={s.floorLines} />
+              {/* A polished floor: smooth, catching the room's light near the wall and darkening toward the camera. */}
+              <defs>
+                <linearGradient id={`rm-floor-${s.arch}`} gradientUnits="userSpaceOnUse" x1="0" y1={574} x2="0" y2={760}>
+                  <stop offset="0" stopColor={mix(mix(s.floor, deep, 0.15), s.metal, 0.12)} />
+                  <stop offset="1" stopColor={mix(s.floor, deep, 0.45)} />
+                </linearGradient>
+              </defs>
+              <rect x={-400} y={574} width={2080} height={700} fill={`url(#rm-floor-${s.arch})`} />
+              <rect x={-400} y={574} width={2080} height={3} fill={s.metal} opacity={0.35} />
               <rect x={-400} y={574} width={2080} height={700} fill={floorDim} style={{mixBlendMode: "multiply"}} />
             </>
           : <>
@@ -314,7 +291,7 @@ function Outdoor({p, time, t, cam, s, children, far, back, ground, lit, lights, 
   front?: React.ReactNode; vig?: number; dressing?: Dressing}) {
   return (
     <>
-      <Layer cam={cam} depth={0}><Sky p={p} time={time} t={t} id="room-out" sunX={1080} /><Clouds p={p} t={t} /></Layer>
+      <Layer cam={cam} depth={0}><VistaSky id="room-out" s={skyOf(time)} t={t} sunX={1080} sunY={Math.min(skyOf(time).sunY, 380)} horizon={480} /></Layer>
       {far && <Layer cam={cam} depth={0.25}>{far}</Layer>}
       <Layer cam={cam} depth={0.5}>{back}{dressing?.wall}{lit && lights}</Layer>
       <Layer cam={cam} depth={1}>
@@ -369,7 +346,6 @@ function Throne(props: RoomProps) {
       <Lamp x={430} y={300} s={s} t={t} />
       <Lamp x={850} y={300} s={s} t={t} i={1} />
       {/* Hanging cloth across the top. */}
-      <Valance x0={-80} x1={1360} top={80} drop={34} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
     </>}
       lights={<>
         <Window id="th-w1" x={140} s={s} time={time} />
@@ -439,7 +415,6 @@ function FeastHall(props: RoomProps) {
         );
       })}
       </g>
-      <Valance x0={-80} x1={1360} top={80} drop={26} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
     </>}
       lights={<>
         {tradition === "Norse" ? <>
@@ -543,7 +518,6 @@ function Treasury(props: RoomProps) {
           M${x + (i ? -24 : 24)} ${y} Q${x + (i ? -20 : 20)} ${y + 20} ${x} ${y + 24} M${x + (i ? -48 : 48)} ${y}
           Q${x + (i ? -40 : 40)} ${y + 40} ${x} ${y + 48}`} stroke={p.bone} strokeWidth={1.5} fill="none" opacity={0.5} />
       ))}
-      <Valance x0={-80} x1={1360} top={80} drop={22} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
     </>}
       lights={!empty ? <>
         {/* The vault's gold, glowing: it is the room's light, spilling out of the door and onto the shelves either side. */}
@@ -704,7 +678,6 @@ function Shrine(props: RoomProps) {
       <path d={`M490 130 Q640 ${190 + 3 * Math.sin(t * 1.5)} 790 130`} stroke={p.cloth.saffron} strokeWidth={10}
         strokeDasharray="10 4" fill="none" />
       {[300, 980].map((x) => <rect key={x} x={x - 6} y={480} width={12} height={80} fill={s.metal} />)}
-      <Valance x0={-80} x1={1360} top={80} drop={22} cloth={s.cloth} trim={s.metal} t={t} scallops={12} />
     </>}
       lights={<>
         {/* The image of the god in its niche: a seated figure in the style's metal, with a halo that breathes. */}
@@ -769,8 +742,10 @@ function Garden(props: RoomProps) {
   const leaf = mix(p.jade, "#0d1f12", 0.3);
   return (
     <Outdoor {...props} lit ground={mix(p.jade, p.honey, 0.25)}
-      far={<>{[[-100, 330], [250, 300], [900, 310], [1250, 340]].map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r={170} fill={mix(p.jade, p.mist, 0.45)} />))}</>}
+      far={<>{[[-60, 1.5], [260, 1.2], [930, 1.3], [1240, 1.6]].map(([x, k], i) => (
+        <g key={i} transform={`translate(${x} 400) scale(${k})`} fill={mix(skyOf(time).sil, skyOf(time).stops[3], 0.45)}>
+          <MarkShape kind={i % 2 ? "broadleaf" : "cypress"} t={t} glow={day.lamp} rim={skyOf(time).sun} />
+        </g>))}</>}
       back={<>
         {/* The garden wall in the building's style, with a gateway through it. */}
         <rect x={-400} y={390} width={2080} height={190} fill={s.wall} />
@@ -782,18 +757,14 @@ function Garden(props: RoomProps) {
         {/* Trees and flowering bushes along it. */}
         {[[160, 300], [1110, 290]].map(([x, y], i) => (
           <g key={x} transform={`rotate(${1.2 * Math.sin(t * 0.8 + i)} ${x} 580)`}>
-            <rect x={x - 12} y={y + 60} width={24} height={220} fill={p.shadow} />
-            <circle cx={x} cy={y} r={110} fill={p.jade} />
-            <circle cx={x - 40} cy={y - 30} r={70} fill={mix(p.jade, p.bone, 0.15)} />
-            {Array.from({length: 7}, (_, k) => <circle key={k} cx={x - 70 + (k * 41) % 140} cy={y - 40 + (k * 53) % 110}
-              r={8} fill={indian ? p.cloth.saffron : p.cloth.rose} />)}
+            <g transform={`translate(${x} 580) scale(2.2)`} fill={mix(skyOf(time).sil, leaf, 0.5)}>
+              <MarkShape kind="broadleaf" t={t} glow={day.lamp} rim={skyOf(time).sun} />
+            </g>
           </g>
         ))}
         {[340, 940].map((x, i) => (
           <g key={x}>
-            <ellipse cx={x} cy={560} rx={90} ry={50} fill={mix(p.jade, p.deep, 0.3)} />
-            {Array.from({length: 6}, (_, k) => <circle key={k} cx={x - 60 + k * 24} cy={540 - (k % 2) * 18} r={9}
-              fill={[p.cloth.red, p.cloth.pink, p.cloth.yellow][(k + i) % 3]} />)}
+            <ellipse cx={x} cy={560} rx={90} ry={50} fill={mix(skyOf(time).sil, leaf, 0.6)} />
           </g>
         ))}
       </>}
