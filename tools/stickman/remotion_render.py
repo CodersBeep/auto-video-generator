@@ -837,6 +837,8 @@ def render_episode(source, work, output, args):
     normalize_and_mux(args.ffmpeg, picture, mixed, rendered)
     rendered.replace(output)
 
+    if not getattr(args, "youtube_copy", True):
+        return  # a queue job carries its own YouTube copy and has no thumbnails: no model call here
     import youtube_packaging
     from spend import BudgetExceeded
 

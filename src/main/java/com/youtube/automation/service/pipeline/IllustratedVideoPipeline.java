@@ -25,7 +25,10 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
-/** Runs the code-drawn Python animation generator for discovered trend jobs. */
+/**
+ * Runs the code-drawn Python animation generator. Episode queue jobs ({@code queue-*}) render their staged episode
+ * with no model calls ({@code preview.py --job}); other jobs still plan from their topic ({@code --topic}).
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -36,6 +39,7 @@ public class IllustratedVideoPipeline {
     private final StorageService storage;
     private final RenderGate gate;
     private final ImageGenerationService images;
+    private final EpisodeJobFolders folders;
 
     @Value("${server.port:8080}")
     private int serverPort;
@@ -52,6 +56,9 @@ public class IllustratedVideoPipeline {
     private int shots;
     @Value("${app.illustrated.timeout:45m}")
     private Duration timeout;
+    /** The narration voice for queue jobs: the only paid call left in their render. */
+    @Value("${app.job-queue.narration-engine:sarvam}")
+    private String narrationEngine;
 
     @Async("pipelineTaskExecutor")
     public CompletableFuture<Void> render(String jobId) {
@@ -62,27 +69,41 @@ public class IllustratedVideoPipeline {
     private void renderClaimed(String jobId) {
         Path output = storage.getVideosPath(jobId).resolve("final.mp4");
         Path logFile = storage.getVideosPath(jobId).resolve("illustrated-render.log");
+        boolean queued = EpisodeJobFolders.isQueueJob(jobId);
+        Path jobFile = queued ? folders.file(EpisodeJobFolders.Stage.RENDERING, jobId) : null;
         try {
             Files.createDirectories(output.getParent());
             Files.deleteIfExists(output);
             Files.deleteIfExists(logFile);
             VideoJob job = jobs.findByJobId(jobId)
                     .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
-            if (!StringUtils.hasText(job.getTopic())) {
-                throw new IllegalStateException("Trend job has no topic to illustrate");
+            List<String> command;
+            if (queued) {
+                if (!Files.isRegularFile(jobFile)) {
+                    throw new IllegalStateException("The episode job file is missing: " + jobFile);
+                }
+                command = List.of(python, renderer, output.toString(), "--job", jobFile.toString());
+                log.info("Starting staged episode for queue job {} from {}", jobId, jobFile);
+            } else {
+                if (!StringUtils.hasText(job.getTopic())) {
+                    throw new IllegalStateException("Trend job has no topic to illustrate");
+                }
+                command = new java.util.ArrayList<>(List.of(python, renderer, output.toString(),
+                        "--topic", job.getTopic(), "--shots", Integer.toString(shots)));
+                if (StringUtils.hasText(job.getTitle())) {
+                    // The planner picks the video format from the title and delivers what it promises.
+                    command.addAll(List.of("--title", job.getTitle()));
+                }
+                log.info("Starting code-drawn episode for job {} with {} shots", jobId, shots);
             }
-            List<String> command = new java.util.ArrayList<>(List.of(python, renderer, output.toString(),
-                    "--topic", job.getTopic(), "--shots", Integer.toString(shots)));
-            if (StringUtils.hasText(job.getTitle())) {
-                // The planner picks the video format from the title and delivers what it promises.
-                command.addAll(List.of("--title", job.getTitle()));
-            }
-            log.info("Starting code-drawn episode for job {} with {} shots", jobId, shots);
             ProcessBuilder builder = new ProcessBuilder(command)
                     .directory(Path.of(".").toAbsolutePath().normalize().toFile())
                     .redirectErrorStream(true)
                     .redirectOutput(logFile.toFile());
-            if (images.isEnabled()) {
+            if (queued) {
+                // No image model ("no AI backgrounds") and no model calls: only the narration voice is paid.
+                builder.environment().put("NARRATION_ENGINE", narrationEngine);
+            } else if (images.isEnabled()) {
                 // The director plans backdrops and signature pictures and asks this app to generate them.
                 builder.environment().put("IMAGE_GENERATOR_URL",
                         "http://127.0.0.1:" + serverPort + contextPath + ImageBridgeController.PATH);
@@ -112,22 +133,43 @@ public class IllustratedVideoPipeline {
             }
 
             Path shotList = output.resolveSibling(output.getFileName().toString().replaceFirst("\\.mp4$", ".shots"));
-            String narration = readNarration(shotList);
+            String narration = readNarration(shotList, queued ? -1 : shots);
             storage.saveFile(storage.getScriptPath(jobId).resolve(AppConstants.SCRIPT_FILE_NAME),
                     narration.getBytes(StandardCharsets.UTF_8));
             Path scenePlan = output.resolveSibling(output.getFileName().toString().replaceFirst("\\.mp4$", ".scenes.json"));
             if (Files.isRegularFile(scenePlan)) {
                 storage.saveFile(storage.getScenesPath(jobId).resolve("illustrated-scenes.json"), Files.readAllBytes(scenePlan));
             }
+            if (queued) {
+                folders.move(jobFile, EpisodeJobFolders.Stage.DONE);  // done/ holds the publish time for the upload
+            }
             states.updateStatus(jobId, VideoStatus.READY_FOR_UPLOAD);
             log.info("Illustrated video ready for private upload: job {} ({})", jobId, output);
         } catch (Exception e) {
             log.error("Illustrated video generation failed for job {}: {}", jobId, e.getMessage(), e);
             states.markFailed(jobId, e.getMessage());
+            if (queued) {
+                failJobFile(jobId, jobFile, e.getMessage(), logFile);
+            }
         }
     }
 
-    private String readNarration(Path shotList) throws IOException {
+    /** Moves a queue job's file to failed/, with the error and the renderer's log beside it. */
+    private void failJobFile(String jobId, Path jobFile, String error, Path logFile) {
+        try {
+            if (!Files.isRegularFile(jobFile)) {
+                return;
+            }
+            String output = Files.isRegularFile(logFile) ? Files.readString(logFile, StandardCharsets.UTF_8) : "";
+            folders.fail(jobFile, "Render failed: " + error + System.lineSeparator() + System.lineSeparator()
+                    + ProcessRunner.tail(output, 200_000));
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not move episode job {} to failed/: {}", jobId, e.getMessage());
+        }
+    }
+
+    /** The narrated lines of a shot list; {@code expected} is the line count it must have, or -1 for any. */
+    private String readNarration(Path shotList, int expected) throws IOException {
         if (!Files.isRegularFile(shotList)) {
             throw new IllegalStateException("Illustrated renderer did not save its shot narration");
         }
@@ -139,8 +181,9 @@ public class IllustratedVideoPipeline {
                 })
                 .filter(StringUtils::hasText)
                 .toList();
-        if (lines.size() != shots) {
-            throw new IllegalStateException("Expected " + shots + " narrated shots, got " + lines.size());
+        if (expected >= 0 ? lines.size() != expected : lines.isEmpty()) {
+            throw new IllegalStateException("Expected " + (expected >= 0 ? expected : "some")
+                    + " narrated shots, got " + lines.size());
         }
         return String.join("\n\n", lines) + "\n";
     }

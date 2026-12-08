@@ -85,7 +85,7 @@ class RemotionEngineTests(unittest.TestCase):
     def test_an_input_is_required(self):
         result = preview("out.mp4")
         self.assertNotEqual(0, result.returncode)
-        self.assertIn("--topic --auto-topic --shot-plan --episode is required", result.stderr)
+        self.assertIn("--topic --auto-topic --shot-plan --episode --job is required", result.stderr)
 
     def test_the_removed_java_engine_is_explained(self):
         result = preview("out.mp4", "--topic", "Pandora's box", engine="java")

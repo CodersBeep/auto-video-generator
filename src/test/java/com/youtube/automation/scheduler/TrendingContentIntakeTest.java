@@ -1,12 +1,11 @@
 package com.youtube.automation.scheduler;
 
 import com.youtube.automation.config.properties.YoutubeProperties;
+import com.youtube.automation.dto.request.CreateVideoJobRequest;
 import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
 import com.youtube.automation.service.pipeline.PipelineService;
-import com.youtube.automation.service.script.ScriptGenerationService;
-import com.youtube.automation.service.script.ScriptGenerationService.TrendIdea;
 import com.youtube.automation.youtube.YoutubeApiClient;
 import com.youtube.automation.youtube.YoutubeApiClient.TrendCandidate;
 import org.junit.jupiter.api.Test;
@@ -19,8 +18,8 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -33,31 +32,28 @@ class TrendingContentIntakeTest {
     private final YoutubeApiClient youtube = mock(YoutubeApiClient.class);
     private final VideoJobRepository jobs = mock(VideoJobRepository.class);
     private final PipelineService pipeline = mock(PipelineService.class);
-    private final ScriptGenerationService scripts = mock(ScriptGenerationService.class);
 
     @Test
-    void preparesANewTopicOnceAndSkipsItWhenMediaAreReady() throws Exception {
+    void recordsANewTopicOnceWithNoModelCall() throws Exception {
         var intake = intake();
         when(jobs.findByJobId(JOB_ID)).thenReturn(Optional.empty()).thenReturn(Optional.of(
-                VideoJob.builder().jobId(JOB_ID).status(VideoStatus.IMAGES_COMPLETED).build()));
+                VideoJob.builder().jobId(JOB_ID).status(VideoStatus.PENDING).build()));
         intake.prepareNextTopic();
         intake.prepareNextTopic();
 
-        var order = inOrder(scripts, pipeline);
-        order.verify(scripts).planTrendIdea("Build better habits", "Source context");
-        order.verify(pipeline).createDiscoveredJob(eq(JOB_ID), any());
-        order.verifyNoMoreInteractions();
+        verify(pipeline, times(1)).createDiscoveredJob(JOB_ID,
+                new CreateVideoJobRequest("Build better habits", null, null, "Source context", null, null, null));
     }
 
     @Test
-    void skipsPreviouslyPreparedScripts() throws Exception {
+    void skipsTopicsAlreadyRecorded() throws Exception {
         var intake = intake();
         when(jobs.findByJobId(JOB_ID)).thenReturn(Optional.of(
-                VideoJob.builder().jobId(JOB_ID).status(VideoStatus.SCRIPT_COMPLETED).build()));
+                VideoJob.builder().jobId(JOB_ID).status(VideoStatus.PENDING).build()));
 
         intake.prepareNextTopic();
 
-        verifyNoInteractions(pipeline, scripts);
+        verifyNoInteractions(pipeline);
     }
 
     @Test
@@ -66,13 +62,10 @@ class TrendingContentIntakeTest {
         when(youtube.findTrendingCandidates(eq(List.of("technology", "science")), eq("IN"), any()))
                 .thenReturn(List.of(candidate("older123456", "An older tech upload", 60, 600_000),
                         candidate(SOURCE_ID, "A new space story", 12, 240_000)));
-        when(scripts.planTrendIdea("A new space story", "Source context"))
-                .thenReturn(new TrendIdea("How astronomers find exoplanets", "The Trick That Reveals Hidden Planets"));
         intake.prepareNextTopic();
 
-        verify(scripts).planTrendIdea("A new space story", "Source context");
-        verify(pipeline).createDiscoveredJob(eq(JOB_ID), eq(new com.youtube.automation.dto.request.CreateVideoJobRequest(
-                "How astronomers find exoplanets", "The Trick That Reveals Hidden Planets", null, null, null, null, null)));
+        verify(pipeline).createDiscoveredJob(JOB_ID,
+                new CreateVideoJobRequest("A new space story", null, null, "Source context", null, null, null));
     }
 
     private TrendCandidate candidate(String id, String title, long hoursAgo, long views) {
@@ -81,14 +74,11 @@ class TrendingContentIntakeTest {
 
     private TrendingContentIntake intake() throws Exception {
         var intake = new TrendingContentIntake(youtube,
-                new YoutubeProperties("test-key", "", "", "test", "22", "private"),
-                jobs, pipeline, scripts);
+                new YoutubeProperties("test-key", "", "", "test", "22", "private"), jobs, pipeline);
         ReflectionTestUtils.setField(intake, "query", "technology,science");
         ReflectionTestUtils.setField(intake, "region", "IN");
         when(youtube.findTrendingCandidates(eq(List.of("technology", "science")), eq("IN"), any()))
                 .thenReturn(List.of(candidate(SOURCE_ID, "Build better habits", 24, 200_000)));
-        when(scripts.planTrendIdea("Build better habits", "Source context"))
-                .thenReturn(new TrendIdea("An explanation of tiny habits", "Why Tiny Habits Work"));
         return intake;
     }
 }

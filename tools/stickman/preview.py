@@ -121,6 +121,9 @@ def main():
     inputs.add_argument("--shot-plan", type=Path,
                         help="stage and render a ready-made script: 'shot | narration' lines (shot names are hints)")
     inputs.add_argument("--episode", type=Path, help="render a staged episode.json (tools/animator)")
+    inputs.add_argument("--job", type=Path,
+                        help="render a queue job (episode_job.py): its staged episode, with no model calls and no "
+                             "YouTube copy or thumbnails, since the job carries its own")
     parser.add_argument("--api-url", help="running main app API base for --auto-topic")
     length = parser.add_mutually_exclusive_group()
     length.add_argument("--shots", type=int, default=24, help="AI shot target, 8–120 (24 is about 2.5 minutes)")
@@ -133,8 +136,8 @@ def main():
     parser.add_argument("--pack", choices=sorted(pack.id for pack in packs.of_kind(*packs.PLANNABLE)),
                         help="visual pack for --topic or --auto-topic (detected from the topic by default)")
     args = parser.parse_args()
-    if args.plan_only and args.episode:
-        parser.error("--plan-only stages a script; an --episode is already staged")
+    if args.plan_only and (args.episode or args.job):
+        parser.error("--plan-only stages a script; an --episode or --job is already staged")
     if (args.pack or args.video_format or args.title) and not (args.topic or args.auto_topic):
         parser.error("--pack, --format and --title require --topic or --auto-topic")
     if args.chapters is not None and (args.minutes is None or not 1 <= args.chapters <= 6):
@@ -191,6 +194,22 @@ def main():
         if not args.plan_only:
             with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
                 render_episode(staged, Path(directory), output, args)
+
+    if args.job:
+        import episode_job
+
+        try:
+            job = episode_job.load(args.job)
+            staged = output.with_suffix(".episode.json")
+            staged.write_text(json.dumps(job["episode"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            # The narration, for the Java app's script record (the same shape as a planner's shot list).
+            output.with_suffix(".shots").write_text(episode_job.shot_lines(job["episode"]), encoding="utf-8")
+            args.youtube_copy = False
+            with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
+                render_episode(staged, Path(directory), output, args)
+        except ValueError as error:
+            parser.exit(1, f"{error}\n")
+        return
 
     if args.episode:
         try:

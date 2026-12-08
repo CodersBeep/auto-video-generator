@@ -5,10 +5,8 @@ import com.youtube.automation.config.properties.YoutubeProperties;
 import com.youtube.automation.dto.request.CreateVideoJobRequest;
 import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.exception.BusinessException;
-import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
 import com.youtube.automation.service.pipeline.PipelineService;
-import com.youtube.automation.service.script.ScriptGenerationService;
 import com.youtube.automation.youtube.YoutubeApiClient;
 import com.youtube.automation.service.trend.TrendRanking;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +24,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * Records one rising YouTube topic a day as a {@code trend-<videoId>} job: a topic to write a staged episode job
+ * from (tools/stickman/episode_job.py). Only the free YouTube Data API is called; these jobs are not rendered.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -36,7 +38,6 @@ public class TrendingContentIntake {
     private final YoutubeProperties youtubeProperties;
     private final VideoJobRepository jobs;
     private final PipelineService pipeline;
-    private final ScriptGenerationService scripts;
 
     @Value("${app.trend-intake.query}")
     private String query;
@@ -63,7 +64,7 @@ public class TrendingContentIntake {
                 String sourceId = candidate.videoId();
                 String jobId = "trend-" + sourceId;
                 VideoJob job = jobs.findByJobId(jobId).orElse(null);
-                if (job != null && job.getStatus() != VideoStatus.PENDING) {
+                if (job != null) {
                     continue;
                 }
 
@@ -73,7 +74,7 @@ public class TrendingContentIntake {
                 }
                 log.info("Selected trend {} with an estimated {} average views per hour",
                         sourceId, Math.round(candidate.averageViewsPerHour(now)));
-                prepareJob(job, jobId, headline, candidate.context());
+                recordTopic(jobId, headline, candidate.context());
                 return;
             }
             log.info("Trend intake found no new topics matching the configured YouTube search");
@@ -86,13 +87,9 @@ public class TrendingContentIntake {
         }
     }
 
-    private void prepareJob(VideoJob job, String jobId, String headline, String context) {
-        var idea = job == null ? scripts.planTrendIdea(headline, context)
-                : new ScriptGenerationService.TrendIdea(job.getTopic(), job.getTitle());
-        var request = new CreateVideoJobRequest(idea.topic(), idea.title(), null, null, null, null, null);
-        if (job == null) {
-            pipeline.createDiscoveredJob(jobId, request);
-        }
-        log.info("Prepared trend job {} for automatic illustrated generation", jobId);
+    private void recordTopic(String jobId, String headline, String context) {
+        pipeline.createDiscoveredJob(jobId, new CreateVideoJobRequest(headline, null, null,
+                StringUtils.hasText(context) ? context : null, null, null, null));
+        log.info("Recorded trend topic {} to write an episode job from: {}", jobId, headline);
     }
 }

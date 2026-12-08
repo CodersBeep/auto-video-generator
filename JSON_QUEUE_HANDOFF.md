@@ -1,0 +1,123 @@
+# Handoff: JSON job queue (decided 2026-12-08)
+
+## Decision
+
+Videos no longer call the Anthropic APIs at render time. Each video is a **fully staged episode JSON**: scenes,
+places, actors and camera, in the same shape as `storage/temp/nachiketa/nachiketa-vibrant.episode.json`.
+Claude writes it in one session from a trend, or the user writes it, and it is shelved in a folder. The **Java app's
+existing scheduler** picks each job up, renders it with the normal engine and uploads it at its scheduled time.
+
+- **Thumbnails are dropped entirely.**
+- **The Claude API is not called at render time.** That covers the script, director, vision and YouTube-packaging calls.
+- **The only paid call left is the narration voice:** Sarvam `shubh_en_narration_gentle` at pace 0.93, about ₹6–7 per 5-minute video.
+- **The work stays in Java for now**, not in a Python cron. This was the user's choice on 2026-12-08.
+
+## Job file format (proposed; confirm with the user before freezing it)
+
+```json
+{
+  "publish_at": "2026-12-12T18:00:00+05:30",
+  "youtube": {"title": "...", "description": "...", "tags": ["...", "..."]},
+  "episode": { "version": 1, "fps": 24, "palette": "aegean", "tradition": "Indian", "format": "story",
+               "cast": {...}, "title": "...", "scenes": [...] }
+}
+```
+
+- **`youtube`** is written in the same sitting as the episode. It replaces `youtube_packaging.metadata`, the Haiku call.
+- **`publish_at`** is the time at which the upload may happen. Rendering can happen earlier.
+
+## Folders
+
+`jobs/queued/` → `jobs/rendering/` → `jobs/done/`, or `jobs/failed/` with the render log next to the file.
+
+- Jobs move between folders only by rename (`Files.move` with `ATOMIC_MOVE`), so a job is never picked up twice.
+- On startup, `JobRecovery` moves anything left in `rendering/` back to `queued/`.
+- Validate each file when it is dropped in, not at render time:
+  - the header fields;
+  - `npx tsx render.ts check` on the episode, run in `tools/animator`;
+  - invalid files go straight to `failed/` with the reason.
+
+## Where things are now (read these first)
+
+**Java**, under `src/main/java/com/youtube/automation/`:
+- **`scheduler/AutomaticPublishingScheduler.java`**
+  - Polls `app.auto-publish.poll-delay` and starts one render per poll, guarded by `RenderGate`.
+  - `dispatchNextRender()` takes the oldest `trend-*` job that is `PENDING` or `SCRIPT_COMPLETED`.
+  - `uploadPrivately()` uploads `READY_FOR_UPLOAD` jobs as private, using `job.getTitle()`, `getDescription()` and `getTags()`.
+- **`service/pipeline/IllustratedVideoPipeline.java`**, in `renderClaimed()`:
+  - Runs `python3 tools/stickman/preview.py <out> --topic <topic> --shots N [--title]`. This is the expensive mode.
+  - Afterwards it reads `<out>.shots` (via `readNarration`) and `<out>.scenes.json`, then sets `READY_FOR_UPLOAD`.
+  - It also sets `IMAGE_GENERATOR_URL` when images are enabled. Drop that: the user said "no ai backgrounds".
+- **`scheduler/TrendingContentIntake.java`** creates `trend-<id>` jobs from YouTube trends on a cron.
+  - Keep its trend fetch. It only uses the YouTube Data API, which is free, and it gives topics to write JSONs from.
+  - Stop it from feeding the render queue.
+- **`entity/VideoJob.java`** already has `title`, `description`, `tags`, `status` and `storagePath`.
+  - Add `publishAt`, and the job's source file path if needed.
+- Config lives in `src/main/resources/application.yml`, under `app.auto-publish`, `app.trend-intake` and `app.illustrated`.
+
+**Python**, under `tools/stickman/`:
+- **`preview.py --episode file.json out.mp4`** already renders a staged episode with no model calls. It was verified on 2026-12-08 with Nachiketa.
+- **Gap 1: `--episode` does not run the free code-only finishing passes.**
+  - These live in `director.finish_myth_staging`: shot pass, narrated places, flat places, varied places, `toured_rooms`, hero pass and `mood_grades.assign`.
+  - For Nachiketa, `director.toured_rooms(episode)` was run by hand before rendering.
+  - Decide whether the job writer runs these once when the JSON is made (simpler, and what the user saw), or `--episode` runs them at render time (shelved jobs then pick up engine improvements).
+  - Any pass that may call a model must stay out of the render path. Check each one.
+- **Gap 2: `--episode` does not write `<out>.shots`, but `IllustratedVideoPipeline.readNarration` requires it.**
+  - Either take the narration from the episode JSON in Java, or have `--episode` write the file.
+- **Packaging and thumbnails:** `remotion_render.render_episode` ends by calling `youtube_packaging.write(...)` (line ~844).
+  - That makes a Haiku call and thumbnail PNGs.
+  - Remove the call, or skip it when the job supplies `youtube` metadata. `--no-thumbnails` exists but still asks for metadata.
+- **Voice engine:** `NARRATION_ENGINE` defaults to `gemini` in `narration.py`, and `.env` doesn't set it.
+  - The 2026-12-08 render needed `NARRATION_ENGINE=sarvam` in the environment.
+  - Make sarvam the configured engine for queue renders, in `.env` or the Java `ProcessBuilder` environment.
+  - Note that the TTS cache (`storage/cache/tts`) was deleted on 2026-12-07.
+
+## Build order
+
+1. **Job format and checker.** A Python `tools/stickman/job_check.py`, or Java, that validates the header and runs `render.ts check`. Add tests.
+2. **Folder intake in Java.** A scheduled scan of `jobs/queued/` that validates each file and creates a `VideoJob` (job id from the file name, plus title, description, tags and `publishAt`), then moves the file to `rendering/`.
+3. **Render by episode.** `IllustratedVideoPipeline` passes `--episode <file>` instead of `--topic`, and sets `NARRATION_ENGINE=sarvam` in the environment. Fix the `.shots` gap. On success move the file to `done/`, on failure to `failed/` with the log.
+4. **Upload at `publish_at`.** `findReadyWithoutUpload` additionally requires `publishAt <= now`. Upload as private, as today, unless the user says otherwise.
+5. **Remove** the `--topic` dispatch, the YouTube packaging call, thumbnails and the image-generator environment from the queue path.
+6. **Test run:**
+   - Drop a job made from `storage/temp/nachiketa/nachiketa-vibrant.episode.json` into `jobs/queued/`.
+   - Watch it go from intake to render to `done/`.
+   - Check the upload request's metadata without actually uploading: mock it, or use a disabled channel.
+   - The Mac must be awake at publish time.
+
+## Rules carried over (see memory)
+
+- **No paid model calls by Claude.** Sarvam narration in a test render spends the user's credits, so say so before running one.
+- **No AI backgrounds, no image model.** Variety comes from the drawn library: rooms, `setting.view`, ornament.
+- **Commit only when asked.** Branch off `main` first.
+
+## State of the repo at handoff
+
+- **Branch `feature/vibrant-look`, not merged.** Three commits:
+  - `67cab23`: mood grades and colours;
+  - `291cb50`: room tours (`places.tour`, `director.toured_rooms`);
+  - `ef50d14`: `setting.view` and room ornament.
+- All tests pass: 780 Python (`python3 -m unittest discover -p "test_*.py"` in `tools/stickman`) and 213 animator (`npm test` in `tools/animator`).
+- **Latest render:** `storage/temp/nachiketa/nachiketa-vibrant.mp4`, brightness 101 and saturation 25. The user said "its good".
+- **Next visual step**, queued after this work: draw new places for outdoor stories, such as Yama's court by the river of the dead, a riverside ghat, a forest path and a palace balcony.
+
+## Status 2026-12-08: steps 1–5 built on branch `feature/json-queue` (not committed)
+
+- **Job file:** `tools/stickman/episode_job.py`.
+  - `check <job.json>` validates the header and YouTube limits, then runs the animator check.
+  - `make <episode.json> <job.json> --publish-at … --title … [--description …] [--tag …]` wraps a staged episode into a job. It writes `*.part` and renames it, so the intake never sees half a file.
+  - Tests are in `test_episode_job.py`.
+- **Gap 1 decided:** the finishing passes run when the episode is staged; `direct()` already runs `finish_myth_staging`. The render runs no passes, so the job renders exactly what was approved.
+- **Gap 2 fixed:** `preview.py --job` writes `<out>.episode.json` and `<out>.shots` from the job. It skips `youtube_packaging`, so there are no Haiku calls and no thumbnails.
+- **Java intake:** `scheduler/EpisodeJobIntake`.
+  - Every minute it checks `jobs/queued/*.json` and saves a `queue-<name>` `VideoJob` as `PENDING`, then moves the file to `rendering/`. Rejected files go to `failed/` with `<name>.log`.
+  - On startup it moves `rendering/` back to `queued/`.
+  - A name already rendered is rejected; rename the file to queue the episode again.
+- **Folders:** `service/pipeline/EpisodeJobFolders`.
+  - `publish_at` is read from the file in `done/`, so the DB schema is unchanged.
+- **Render:** `IllustratedVideoPipeline` uses `--job` for `queue-*` jobs.
+  - It sets `NARRATION_ENGINE` from `app.job-queue.narration-engine`, which defaults to sarvam, and sets no image env.
+  - On success the file moves to `done/`; on failure it moves to `failed/` with the render log.
+- **Scheduler:** it renders the oldest `queue-*` `PENDING` job and no longer renders `trend-*` jobs. It uploads privately once `publish_at` has passed.
+- **Trend intake:** it no longer calls `planTrendIdea`, a model call. It records the raw trend headline and description as `trend-*` topics to write jobs from.
+- **Config:** `app.job-queue.*` in `application.yml`; `/jobs/` is gitignored.

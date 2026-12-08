@@ -235,6 +235,16 @@ app:
     channel-id: ${AUTO_PUBLISH_CHANNEL_ID:}
     poll-delay: ${AUTO_PUBLISH_POLL_DELAY:30s}
 
+  # Fully staged episode JSONs (tools/stickman/episode_job.py) shelved in jobs/queued/; rendered and uploaded at
+  # their publish_at with no model calls. The narration voice is the only paid call.
+  job-queue:
+    enabled: ${JOB_QUEUE_ENABLED:true}
+    dir: ${JOB_QUEUE_DIR:./jobs}
+    poll-delay: ${JOB_QUEUE_POLL_DELAY:1m}
+    checker: ${JOB_QUEUE_CHECKER:./tools/stickman/episode_job.py}
+    check-timeout: ${JOB_QUEUE_CHECK_TIMEOUT:3m}
+    narration-engine: ${JOB_QUEUE_NARRATION_ENGINE:sarvam}
+
   illustrated:
     python: ${ILLUSTRATED_PYTHON:python3}
     renderer: ${ILLUSTRATED_RENDERER:./tools/stickman/preview.py}

@@ -4,6 +4,7 @@ import com.youtube.automation.dto.request.YoutubeUploadRequest;
 import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.repository.VideoJobRepository;
+import com.youtube.automation.service.pipeline.EpisodeJobFolders;
 import com.youtube.automation.service.pipeline.VideoPipelineOrchestrator;
 import com.youtube.automation.service.pipeline.IllustratedVideoPipeline;
 import com.youtube.automation.service.pipeline.RenderGate;
@@ -16,13 +17,22 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.Clock;
+
+/**
+ * Renders one job at a time and uploads rendered jobs privately. Episode queue jobs ({@code queue-*}, from
+ * {@link EpisodeJobIntake}) render first and upload once their {@code publish_at} has passed; trend jobs are topics to
+ * write episodes from and are no longer rendered here, since that would call the script and director models.
+ */
 @Slf4j
 @Component
 @ConditionalOnProperty(prefix = "app.auto-publish", name = "enabled", havingValue = "true")
 public class AutomaticPublishingScheduler {
 
-    private static final PageRequest FIRST = PageRequest.of(0, 1);
+    /** Ready jobs looked at per poll for one that is due: a queue job waiting for its time must not block others. */
+    private static final PageRequest READY = PageRequest.of(0, 50);
     private static final PageRequest OLDEST = PageRequest.of(0, 1, Sort.by("createdAt", "id"));
 
     private final VideoJobRepository jobs;
@@ -31,11 +41,22 @@ public class AutomaticPublishingScheduler {
     private final YoutubeUploadService uploader;
     private final RenderGate gate;
     private final String channelId;
+    private final EpisodeJobFolders folders;
+    private final Clock clock;
 
+    @Autowired
     public AutomaticPublishingScheduler(VideoJobRepository jobs, VideoPipelineOrchestrator renderer,
                                         IllustratedVideoPipeline illustratedRenderer,
                                         YoutubeUploadService uploader, RenderGate gate,
-                                        @Value("${app.auto-publish.channel-id}") String channelId) {
+                                        @Value("${app.auto-publish.channel-id}") String channelId,
+                                        EpisodeJobFolders folders) {
+        this(jobs, renderer, illustratedRenderer, uploader, gate, channelId, folders, Clock.systemUTC());
+    }
+
+    public AutomaticPublishingScheduler(VideoJobRepository jobs, VideoPipelineOrchestrator renderer,
+                                        IllustratedVideoPipeline illustratedRenderer,
+                                        YoutubeUploadService uploader, RenderGate gate, String channelId,
+                                        EpisodeJobFolders folders, Clock clock) {
         if (!channelId.matches("UC[A-Za-z0-9_-]{22}")) {
             throw new IllegalArgumentException("Set AUTO_PUBLISH_CHANNEL_ID to the target YouTube channel ID");
         }
@@ -45,6 +66,8 @@ public class AutomaticPublishingScheduler {
         this.uploader = uploader;
         this.gate = gate;
         this.channelId = channelId;
+        this.folders = folders;
+        this.clock = clock;
     }
 
     @Scheduled(fixedDelayString = "${app.auto-publish.poll-delay}")
@@ -52,16 +75,24 @@ public class AutomaticPublishingScheduler {
         if (!gate.busy()) {
             dispatchNextRender();
         }
-        jobs.findReadyWithoutUpload(VideoStatus.READY_FOR_UPLOAD, channelId, FIRST).stream().findFirst()
+        jobs.findReadyWithoutUpload(VideoStatus.READY_FOR_UPLOAD, channelId, READY).stream()
+                .filter(this::due).findFirst()
                 .ifPresent(this::uploadPrivately);
     }
 
-    /** Starts at most one render per poll: the oldest trend job first, otherwise the oldest prepared job. */
+    /** Queue jobs are due at their publish time; a queue job whose time cannot be read is held back. */
+    private boolean due(VideoJob job) {
+        if (!EpisodeJobFolders.isQueueJob(job.getJobId())) {
+            return true;
+        }
+        return folders.publishAt(job.getJobId()).map(time -> !time.isAfter(clock.instant())).orElse(false);
+    }
+
+    /** Starts at most one render per poll: the oldest queued episode first, otherwise the oldest prepared job. */
     private void dispatchNextRender() {
-        var trend = oldest(jobs.findByJobIdStartingWithAndStatus("trend-", VideoStatus.PENDING, OLDEST))
-                .or(() -> oldest(jobs.findByJobIdStartingWithAndStatus("trend-", VideoStatus.SCRIPT_COMPLETED, OLDEST)));
-        if (trend.isPresent()) {
-            illustratedRenderer.render(trend.get().getJobId());
+        var episode = oldest(jobs.findByJobIdStartingWithAndStatus(EpisodeJobFolders.PREFIX, VideoStatus.PENDING, OLDEST));
+        if (episode.isPresent()) {
+            illustratedRenderer.render(episode.get().getJobId());
             return;
         }
         oldest(jobs.findByStatus(VideoStatus.IMAGES_COMPLETED, OLDEST))

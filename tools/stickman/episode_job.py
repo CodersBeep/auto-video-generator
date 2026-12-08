@@ -1,0 +1,180 @@
+"""Queue jobs: one fully staged episode plus its YouTube copy and publish time, shelved as a JSON file.
+
+    {"publish_at": "2026-12-12T18:00:00+05:30",
+     "youtube": {"title": "...", "description": "...", "tags": ["...", "..."]},
+     "episode": {... a staged episode, as the director writes it ...}}
+
+The Java app's folder intake (jobs/queued -> rendering -> done | failed) runs `check` on every dropped file, and the
+renderer (preview.py --job) renders the episode with no model calls: the only paid call left is the narration voice.
+The code-only finishing passes (shot pass, places, room tours, hero pass, mood grades) run when the episode is
+staged, so the job holds exactly what was approved; nothing re-stages it at render time.
+
+    python3 episode_job.py check <job.json>             print {"problems": [...]}, exit 1 if any
+    python3 episode_job.py make <episode.json> <job.json> --publish-at ... --title ... [--description ...] [--tag ...]
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
+KEYS = {"publish_at", "youtube", "episode"}
+YOUTUBE_KEYS = {"title", "description", "tags"}
+TITLE_LIMIT = 100       # characters, YouTube's limit
+DESCRIPTION_LIMIT = 5000  # bytes, YouTube's limit
+TAGS_LIMIT = 500        # characters of all tags joined by commas, YouTube's limit
+ANGLE_BRACKETS = set("<>")  # YouTube rejects titles and descriptions holding them
+
+
+def publish_time(value):
+    """The publish time as an aware datetime; ValueError unless it is ISO 8601 with a UTC offset."""
+    if not isinstance(value, str):
+        raise ValueError("publish_at must be an ISO 8601 time string")
+    try:
+        text = value.strip()
+        moment = datetime.fromisoformat(text[:-1] + "+00:00" if text[-1:] in "zZ" and text else text)
+    except ValueError:
+        raise ValueError(f"publish_at {value!r} is not an ISO 8601 time") from None
+    if moment.tzinfo is None:
+        raise ValueError(f"publish_at {value!r} needs a UTC offset, such as +05:30")
+    return moment
+
+
+def header_problems(job):
+    """Problems with everything but the episode's drawing: the header, the YouTube copy and the episode's shape."""
+    if not isinstance(job, dict):
+        return ["The job must be a JSON object"]
+    found = [f"Unknown top-level key {key!r}" for key in sorted(set(job) - KEYS)]
+    found += [f"Missing {key!r}" for key in sorted(KEYS - set(job))]
+    if "publish_at" in job:
+        try:
+            publish_time(job["publish_at"])
+        except ValueError as error:
+            found.append(str(error))
+    youtube = job.get("youtube")
+    if "youtube" in job and not isinstance(youtube, dict):
+        found.append("youtube must be an object with title, description and tags")
+    elif isinstance(youtube, dict):
+        found += [f"Unknown youtube key {key!r}" for key in sorted(set(youtube) - YOUTUBE_KEYS)]
+        title = youtube.get("title")
+        if not isinstance(title, str) or not title.strip():
+            found.append("youtube.title must be a nonempty string")
+        else:
+            if len(title) > TITLE_LIMIT:
+                found.append(f"youtube.title is {len(title)} characters; YouTube allows {TITLE_LIMIT}")
+            if ANGLE_BRACKETS & set(title):
+                found.append("youtube.title cannot hold < or >")
+        description = youtube.get("description", "")
+        if not isinstance(description, str):
+            found.append("youtube.description must be a string")
+        else:
+            if len(description.encode("utf-8")) > DESCRIPTION_LIMIT:
+                found.append(f"youtube.description is over YouTube's {DESCRIPTION_LIMIT} bytes")
+            if ANGLE_BRACKETS & set(description):
+                found.append("youtube.description cannot hold < or >")
+        tags = youtube.get("tags", [])
+        if not isinstance(tags, list) or not all(isinstance(tag, str) and tag.strip() for tag in tags):
+            found.append("youtube.tags must be a list of nonempty strings")
+        elif any("," in tag or ANGLE_BRACKETS & set(tag) for tag in tags):
+            found.append("youtube.tags cannot hold commas, < or >")
+        elif len(",".join(tag.strip() for tag in tags)) > TAGS_LIMIT:
+            found.append(f"youtube.tags are over YouTube's {TAGS_LIMIT} characters together")
+    episode = job.get("episode")
+    if "episode" in job:
+        if not isinstance(episode, dict) or not isinstance(episode.get("scenes"), list) or not episode["scenes"]:
+            found.append("episode must be a staged episode with a nonempty scenes list")
+        elif not any(isinstance(s, dict) and str(s.get("narration") or "").strip() for s in episode["scenes"]):
+            found.append("episode has no narrated scene")
+        elif not isinstance(episode.get("cast"), dict):
+            found.append("episode has no cast: it must be staged (direct.py output), not a script")
+    return found
+
+
+def drawing_problems(episode):
+    """Problems the animator finds in the episode (tools/animator render.ts check); empty when it can draw it all."""
+    with tempfile.TemporaryDirectory(prefix="job-check-") as folder:
+        path = Path(folder) / "episode.json"
+        path.write_text(json.dumps(episode, ensure_ascii=False), encoding="utf-8")
+        result = subprocess.run(["node", "--import", "tsx", "render.ts", "check", str(path)], cwd=ANIMATOR,
+                                capture_output=True, text=True)
+    try:
+        return [f"episode: {problem}" for problem in json.loads(result.stdout or result.stderr)["problems"]]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return [f"The animator could not check the episode: {(result.stderr or result.stdout).strip()[:500]}"]
+
+
+def problems(job, draw=True):
+    found = header_problems(job)
+    if not found and draw:
+        found = drawing_problems(job["episode"])
+    return found
+
+
+def load(path):
+    """The job in the file, or ValueError naming what is wrong with its header."""
+    try:
+        job = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"Cannot read the job {path}: {error}") from None
+    found = header_problems(job)
+    if found:
+        raise ValueError(f"The job {path} is invalid: " + "; ".join(found))
+    return job
+
+
+def shot_lines(episode):
+    """'scene id | narration' lines for the narrated scenes, the same shape as a planner's .shots file."""
+    return "".join(f"{scene.get('id', index)} | {' '.join(str(scene['narration']).split())}\n"
+                   for index, scene in enumerate(episode["scenes"]) if str(scene.get("narration") or "").strip())
+
+
+def make(episode, publish_at, title, description="", tags=()):
+    return {"publish_at": publish_at, "youtube": {"title": title, "description": description, "tags": list(tags)},
+            "episode": episode}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check", help="validate a job file")
+    check.add_argument("job", type=Path)
+    check.add_argument("--no-draw", action="store_true", help="skip the animator check")
+    build = commands.add_parser("make", help="wrap a staged episode into a job file and check it")
+    build.add_argument("episode", type=Path)
+    build.add_argument("job", type=Path)
+    build.add_argument("--publish-at", required=True, help="ISO 8601 with offset, e.g. 2026-12-12T18:00:00+05:30")
+    build.add_argument("--title", required=True)
+    build.add_argument("--description", default="")
+    build.add_argument("--tag", action="append", default=[], dest="tags")
+    args = parser.parse_args(argv)
+
+    if args.command == "check":
+        try:
+            job = json.loads(args.job.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            found = [f"Cannot read the job: {error}"]
+        else:
+            found = problems(job, draw=not args.no_draw)
+        print(json.dumps({"problems": found}, ensure_ascii=False))
+        return 1 if found else 0
+
+    episode = json.loads(args.episode.read_text(encoding="utf-8"))
+    job = make(episode, args.publish_at, args.title, args.description, args.tags)
+    found = problems(job)
+    if found:
+        print("\n".join(found), file=sys.stderr)
+        return 1
+    args.job.parent.mkdir(parents=True, exist_ok=True)
+    temporary = args.job.with_name(args.job.name + ".part")  # the intake ignores files until they are complete
+    temporary.write_text(json.dumps(job, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary.replace(args.job)
+    print(f"Wrote {args.job}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
