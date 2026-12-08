@@ -32,7 +32,7 @@ import re
 import emblems
 import shotkinds
 
-TYPES = ("character", "object", "detail", "place", "symbol", "diagram", "inset")
+TYPES = ("character", "object", "detail", "place", "symbol", "diagram", "inset", "lineup")
 INTERNAL_TYPES = TYPES + ("team",)  # `team` is built by code from the sentence, never asked of the model
 FRAMES = ("wide", "medium", "close")
 SYMBOLS = ("light-cone", "radiant-burst", "dark-entity", "arch-inset", "spreading-stain")
@@ -490,12 +490,15 @@ def resolve(item, piece, cast, catalog, scene_ids, context="", before="", refere
             item["inset"] = opening or {"id": item["place"]}
         if kind == shotkinds.INSET and subject is not None and subject[0] != "person":
             subject = None
+    lineup = shotkinds.lineup_of(piece) if kind == shotkinds.LINEUP else None
+    if kind == shotkinds.LINEUP and not (lineup and subject and subject[0] == "person"):
+        kind, lineup = ("character" if subject and subject[0] == "person" else "place"), None
     plan = {"type": kind, "subject": subject, "frame": item.get("frame") if item.get("frame") in FRAMES else None,
             "pose": item.get("pose") if item.get("pose") in POSES else None,
             "gesture": item.get("gesture"), "target": item.get("target"),
             "partner": partner if partner and partner[0] in ("person", "prop") else None,
             "effect": item.get("effect"), "part": part, "team": None, "place": item.get("place"), "inset": item.get("inset"),
-            "blend": bool(item.get("blend")), "text": piece, "setting": None}
+            "blend": bool(item.get("blend")), "text": piece, "setting": None, "lineup": lineup}
     return plan
 
 
@@ -513,7 +516,13 @@ def hook_grammar(plan, piece, cast, catalog, tradition=""):
     if plan["type"] not in ("character", "place") and not (plan["type"] == "object" and present_day(piece)):
         return plan
     drinking = DRINK_WORDS.search(piece) and named
-    if DETAIL_WORDS.search(piece) and re.search(r"throat\w*|neelakantha|nilakantha", piece, re.I) and named:
+    who = next((c for c in named if not cast[c].get("extra")), None) or (
+        plan["subject"][1] if plan["subject"] and plan["subject"][0] == "person" else None)
+    if (lineup := shotkinds.lineup_of(piece)) and who:
+        # "the sixth avatar of Vishnu": the line points at the others, so they are shown, in a row, with the subject.
+        plan.update(type=shotkinds.LINEUP, lineup=lineup, subject=("person", who), partner=None, gesture=None,
+                    frame="wide")
+    elif DETAIL_WORDS.search(piece) and re.search(r"throat\w*|neelakantha|nilakantha", piece, re.I) and named:
         who = next((c for c in named if c == "shiva"), named[0])
         plan.update(type="detail", subject=("person", who), partner=None, part="throat", frame="close")
     elif MONSTER_WORDS.search(piece) and COSMIC_WORDS.search(piece) and not drinking and not shotkinds.explains_sky(
@@ -675,7 +684,7 @@ def default_frame(plan, previous):
     options = {"team": ("wide", "medium", "close"), "character": ("medium", "close", "wide"), "object": ("medium", "close", "wide"),
                "detail": ("close", "medium", "wide"), "place": ("wide", "medium", "close"),
                "symbol": ("wide", "medium", "close"), "diagram": ("wide", "medium", "close"),
-               "inset": ("wide", "medium", "close")}[plan["type"]]
+               "inset": ("wide", "medium", "close"), "lineup": ("wide", "wide", "wide")}[plan["type"]]
     return options[0] if previous is None or previous[0] != plan["type"] else options[1]
 
 
@@ -797,6 +806,8 @@ def camera_for(item, on, frame_ids, length, capable, person, part=None, fill=Non
         return [{"t": 0, "shot": "wide" if item["effect"] in BACKDROP_SYMBOLS or item["effect"] == shotkinds.STAIN else "establishing"}]
     if kind == shotkinds.DIAGRAM or kind == shotkinds.INSET and not on:
         return [{"t": 0, "shot": "wide"}]
+    if kind == shotkinds.LINEUP:
+        return [push({"t": 0, "shot": "wide", "frame": frame_ids}, capable)]
     if kind == "detail":
         if capable["detail"]:
             return [push({"t": 0, "shot": "detail", "on": f"{on}.{part}" if part else on,
@@ -926,6 +937,9 @@ def build_scene(parent, item, index, count, length, cast, catalog, capable, can_
                 scene["setting"] = {"id": VOID}
             scene["timeline"].append({"t": 0.1, "do": "effect", "kind": effect, "from": {"x": 0.5, "y": 0.6},
                                       "amount": 40, "duration": round(length + 2, 2)})  # never fades inside the shot
+    elif kind == shotkinds.LINEUP:
+        frame_ids = shotkinds.build_lineup(scene, item["lineup"], subject[1], cast)
+        person = True
     elif kind == shotkinds.DIAGRAM:
         scene["setting"] = {"id": item["place"], "time": "night"}
         if subject and subject[0] == "person":

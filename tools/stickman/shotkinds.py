@@ -10,6 +10,9 @@ for each, which place and effect the animator draws for it, and how a shot is bu
   corruption
 * places: the underwater cross-section, the nebula and the festival shore for sentences that name them
 * silhouette crowd: dark rows behind a lit front row, for a crowd or an army gathering
+* lineup: a row of figures for a line that places its subject among others ("the sixth avatar of Vishnu", "the youngest
+  of five sons", "one of the seven sages"): the others as dark named silhouettes, the subject lit in its place, so the
+  reference the line makes is shown instead of the camera staying on the subject
 """
 import re
 
@@ -17,6 +20,7 @@ DIAGRAM = "diagram"
 INSET = "inset"
 STAIN = "spreading-stain"
 CROWD = "silhouette-crowd"
+LINEUP = "lineup"
 
 DIAGRAM_WORDS = re.compile(r"\b(?:zodiac\w*|planets?|planetary|orbit\w*|solar system|constellations?|astrolog\w+|horoscopes?|"
                            r"celestial (?:sphere|bod(?:y|ies)|map)|nakshatras?|eclipses?)\b", re.I)
@@ -158,3 +162,89 @@ def inset_spec(opening, person):
     if opening:
         return {"shape": "circle", "at": {"x": 0.68, "y": 0.46}, "size": 0.34, "setting": dict(opening)}
     return {"shape": "circle", "at": {"x": 0.74, "y": 0.66}, "size": 0.2, **({"actor": person} if person else {})}
+
+
+# --- Lineups ----------------------------------------------------------------------------------------------------
+
+def _god(rig="man", head="human", headwear="kirita"):
+    return {"rig": rig, "outfit": "robe", "hair": "short", "headwear": headwear, "skin": "deep-blue", "colour": "yellow",
+            "accent": "gold", "hair_colour": "night", "beard": False, "glasses": False, "head": head,
+            "attachments": ["bare-chest"], "tradition": "indian"}
+
+
+# Ordered series a line can count into, by the noun that counts them. Each member: (id, name, look). Silhouettes, so
+# only the outline has to tell them apart: the boar and lion heads, the dwarf, the axe-man's topknot.
+SERIES = {
+    "avatar": [
+        ("matsya", "Matsya", _god()), ("kurma", "Kurma", _god("large")), ("varaha", "Varaha", _god("large", "boar")),
+        ("narasimha", "Narasimha", _god("large", "lion")), ("vamana", "Vamana", {**_god("child", headwear="none")}),
+        ("parashurama", "Parashurama", {**_god(headwear="jata"), "skin": "brown", "beard": True}),
+        ("rama", "Rama", _god()), ("krishna", "Krishna", _god()), ("buddha", "Buddha", _god(headwear="none")),
+        ("kalki", "Kalki", _god()),
+    ],
+}
+SERIES_WORDS = {"avatar": re.compile(r"\b(?:avatars?|incarnations?) of vishnu\b|\bvishnu'?s \w+ (?:avatar|incarnation)\b", re.I)}
+ORDINALS = {w: i + 1 for i, w in enumerate(("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",
+                                            "ninth", "tenth"))}
+NUMBERS = {w: i + 2 for i, w in enumerate(("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"))}
+ORDINAL_SERIES = re.compile(r"\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s+(?:avatar|incarnation)\b", re.I)
+# "the youngest of five sons", "the third of seven brothers", "one of the seven sages"
+OF_GROUP = re.compile(r"\b(youngest|eldest|oldest|last|one|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|"
+                      r"tenth)\s+of\s+(?:the\s+|his\s+|her\s+|their\s+)?(two|three|four|five|six|seven|eight|nine|ten)\s+"
+                      r"(sons|daughters|brothers|sisters|sages|rishis|children|wives|queens|kings|princes|princesses|"
+                      r"warriors|gods|goddesses|brothers?)\b", re.I)
+
+
+def lineup_of(piece):
+    """The row a sentence calls for, or None: {"size", "at" (the subject's 0-based place), "members" (series
+    entries, or None for figures like the subject)}."""
+    for series, words in SERIES_WORDS.items():
+        if (ordinal := ORDINAL_SERIES.search(piece)) and words.search(piece):
+            n = ORDINALS[ordinal.group(1).lower()]
+            if n >= 2:
+                return {"size": n, "at": n - 1, "members": SERIES[series][:n]}
+    if found := OF_GROUP.search(piece):
+        size, rank = NUMBERS[found.group(2).lower()], found.group(1).lower()
+        at = {"youngest": size - 1, "last": size - 1, "eldest": 0, "oldest": 0, "one": size // 2}.get(
+            rank, ORDINALS.get(rank, 1) - 1)
+        if at < size:
+            return {"size": size, "at": at, "members": None}
+    return None
+
+
+def build_lineup(scene, lineup, subject, cast):
+    """Stage the row in `scene`: silhouettes for the others (added to the cast when the series brings them), the subject
+    lit with its name. Returns the ids to frame."""
+    size, at = lineup["size"], lineup["at"]
+    step = min(0.14, 0.76 / max(1, size - 1))
+    left = 0.5 - step * (size - 1) / 2
+    scale = 0.75 if size <= 6 else 0.6
+    ids = []
+    for i in range(size):
+        x = round(left + step * i, 3)
+        member = lineup["members"][i] if lineup["members"] else None
+        if i == at:
+            cid, label = subject, (cast.get(subject, {}).get("name") if lineup["members"] else None)
+        elif member:
+            cid, label = member[0], member[1]
+            if cid not in cast:
+                cast[cid] = {**member[2], "name": member[1], "role": "one of a series", "extra": True}
+        else:
+            cid, label = f"{subject}-peer-{i + 1}", None
+            if cid not in cast:
+                cast[cid] = {**{k: v for k, v in cast[subject].items() if k not in ("major", "name", "role", "preset")},
+                             "name": f"{cast[subject].get('name', subject)}'s kin", "role": "one of a group", "extra": True}
+        look = cast[cid]
+        actor = {"id": cid, "at": {"x": x}, "pose": "stand", "facing": "right" if x < 0.5 else "left",
+                 "scale": round(scale * (1.12 if i == at else 1.0) * (0.8 if look.get("rig") == "large" else 1), 3)}
+        if look.get("head", "human") in ("human", "monkey", "bear", "elephant"):
+            actor["view"] = "front"
+        if i == at:
+            actor.update(aura=True, emotion="determined")
+        else:
+            actor["silhouette"] = True
+        if label:
+            actor["label"] = label
+        scene["actors"].append(actor)
+        ids.append(cid)
+    return ids

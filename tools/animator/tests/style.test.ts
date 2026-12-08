@@ -50,3 +50,16 @@ test("scene paints the hall from scoped definitions and the disguise in plain cl
   assert.match(html, /fill="#f4ead6"/);
   assert.match(html, /fill="url\(#[^"]+-architecture\)"/);
 });
+
+test("a silhouette actor is drawn flat through the silhouette filter and carries its label", () => {
+  const episode = Episode.parse({
+    cast: {a: {rig: "man"}, b: {rig: "man"}},
+    scenes: [{id: "s", duration: 3, setting: {id: "plain"}, actors: [
+      {id: "a", at: "left", silhouette: true, label: "Matsya"}, {id: "b", at: "right", label: "Parashurama"}]}],
+  });
+  const html = renderToStaticMarkup(createElement(SceneFrame, {episode, scene: episode.scenes[0], frame: 0, fps: 24}));
+  assert.match(html, /<filter id="[^"]+-silhouette"/);
+  assert.equal(html.match(/filter="url\(#[^"]+-silhouette\)"/g)?.length, 1);
+  assert.match(html, />MATSYA</);
+  assert.match(html, />PARASHURAMA</);
+});

@@ -163,6 +163,13 @@ export const Actor = z.object({
   costume: z.array(Costume).optional(),
   form: AnimalForm.nullable().optional(),
   eye_patch: z.boolean().optional(),
+  /**
+   * Drawn as a flat dark shape with a faint rim, the way the reference shows who a line refers to without making
+   * them the subject: the five earlier avatars in a row before the sixth is lit, the brothers of the one who matters.
+   */
+  silhouette: z.boolean().optional(),
+  /** A small caps name under the figure's feet (a lineup: SHANTANU, DEVAVRAT, HER SON; MATSYA ... PARASHURAMA). */
+  label: z.string().min(1).max(24).optional(),
 });
 
 export const Prop = z.object({
@@ -384,6 +391,12 @@ export const Scene = z.object({
     mood: z.enum(MOODS).optional(),
     /** Light layers behind and in front of the figures; left out, the mood's own set is used. */
     lights: z.array(z.enum(LIGHTS)).max(4).optional(),
+    /**
+     * Put the place's sun or moon directly behind one actor's head, sized to it (`size` times the head), the way the
+     * reference frames a hero against a huge disc. Followed every frame, so it stays put through a push-in. Only
+     * cinematic places (world/vista.tsx) draw it; others ignore it.
+     */
+    sun: z.object({behind: z.string(), size: z.number().min(0.6).max(5).default(1.8)}).strict().optional(),
     /** Scene haze strength. Explicit zero also disables the automatic outdoor dusk/night mist. */
     haze: z.number().min(0).max(0.45).optional(),
     /**

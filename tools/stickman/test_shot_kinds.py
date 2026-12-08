@@ -31,6 +31,36 @@ def cut(narration, shots=None, **extra):
     return episode["scenes"]
 
 
+class LineupTests(unittest.TestCase):
+    """A line that places its subject among others shows the others: the camera does not stay on the subject."""
+
+    def test_the_sixth_avatar_shows_the_five_before_him_as_named_silhouettes(self):
+        scenes = cut("Indra rode out at dawn. He was the sixth avatar of Vishnu.",
+                     [{"type": "character", "subject": "indra"}, {"type": "character", "subject": "indra"}])
+        row = scenes[1]
+        self.assertEqual("lineup", row["shot_kind"])
+        self.assertEqual(["Matsya", "Kurma", "Varaha", "Narasimha", "Vamana"],
+                         [a.get("label") for a in row["actors"][:5]])
+        self.assertTrue(all(a.get("silhouette") for a in row["actors"][:5]))
+        lit = row["actors"][5]
+        self.assertEqual("indra", lit["id"])
+        self.assertTrue(lit.get("aura"))
+        self.assertNotIn("silhouette", lit)
+        self.assertEqual("wide", row["camera"][0]["shot"])
+        self.assertEqual(sorted(a["id"] for a in row["actors"]), sorted(row["camera"][0]["frame"]))
+
+    def test_the_youngest_of_five_sons_stands_last_among_four_like_him(self):
+        scenes = cut("Indra was the youngest of five sons.", [{"type": "character", "subject": "indra"}])
+        row = next(s for s in scenes if s["shot_kind"] == "lineup")
+        self.assertEqual(5, len(row["actors"]))
+        self.assertEqual("indra", row["actors"][-1]["id"])
+        self.assertEqual(4, sum(1 for a in row["actors"] if a.get("silhouette")))
+
+    def test_no_lineup_without_a_count(self):
+        scenes = cut("Indra rode out at dawn.", [{"type": "character", "subject": "indra"}])
+        self.assertNotIn("lineup", [s["shot_kind"] for s in scenes])
+
+
 class CatalogTests(unittest.TestCase):
     def test_the_manifest_lists_every_new_place_effect_and_prop(self):
         for place in shotkinds.PLACES:
@@ -45,6 +75,8 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("spreading-stain", shotlist.SYMBOLS)
         self.assertIn("diagram", director.STORY_SHOTS)
         self.assertIn("inset", director.STORY_SHOTS)
+        self.assertIn("lineup", shotlist.TYPES)
+        self.assertIn("lineup", director.STORY_SHOTS)
 
 
 class DiagramTests(unittest.TestCase):

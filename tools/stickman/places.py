@@ -208,7 +208,11 @@ def tour(episode, catalog, hold=TOUR_HOLD):
         if not setting or any(scene.get(key) for key in CHAPTER_BREAK):
             continue
         place = setting.get("id")
-        if setting.get("image") or setting.get("recipe") or scene.get("setpiece") or scene.get("inset"):
+        # Shots that need the open sky stay outside: the sun or moon set behind a head, a vast establishing view,
+        # and a lineup of silhouettes read against the sky.
+        open_sky = (setting.get("sun") or any(key.get("shot") == "extreme-wide" for key in scene.get("camera") or [])
+                    or any(actor.get("silhouette") for actor in scene.get("actors") or []))
+        if setting.get("image") or setting.get("recipe") or scene.get("setpiece") or scene.get("inset") or open_sky:
             previous = None
             continue
         state = places.setdefault(place, {"views": tour_views(place, catalog, tradition), "groups": {}, "uses": {}})

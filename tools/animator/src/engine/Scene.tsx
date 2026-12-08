@@ -19,6 +19,7 @@ import {Infographic} from "../graphics/Infographic";
 import {Ambient} from "../world/ambient";
 import {ImagePlace, SetpiecePlace} from "../world/image-place";
 import {setting} from "../world/settings";
+import {SunContext} from "../world/vista";
 import {FLAT_PLACES} from "../world/flat-places";
 import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
@@ -133,6 +134,11 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
   }) : [];
   const cam = cameraAt(scene, state, t, context);
   const flash = flashAt(scene, t, fps);
+  // setting.sun: the disc sits behind one actor's head, sized to it, wherever the camera has moved.
+  const sunActor = scene.setting.sun && state.actors.find(actor => actor.id === scene.setting.sun!.behind);
+  const sunHead = sunActor && headBounds(sunActor);
+  const sunAt = sunHead && {x: (sunHead.left + sunHead.right) / 2, y: (sunHead.top + sunHead.bottom) / 2,
+    r: (Math.max(sunHead.right - sunHead.left, sunHead.bottom - sunHead.top) / 2) * scene.setting.sun!.size};
   const placeProps = {room, recipe, place: scene.setting.id, empty: scene.setting.empty, p,
     hasBed: scene.props.some(prop => /(?:^|-)bed$/.test(prop.kind)),
     time: scene.setting.time, t: clock, cam, tradition, seed: scene.sequence?.id ?? scene.id};
@@ -205,15 +211,24 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
     // A god given an aura in this scene appears as royalty: halo, glow, a cloud underfoot and falling petals.
     const divine = !override?.disguised && scene.actors.some(spec => spec.id === actor.id && spec.aura)
       && (look.aura || /\b(?:god(?:dess)?|deity)\b/i.test(look.role ?? ""));
+    const spec = scene.actors.find(item => item.id === actor.id);
+    // A silhouette is the figure's own outline filled flat (scene-silhouette), so it reads as "one of these" in a row.
+    const shade = spec?.silhouette ? `url(#${scope}-silhouette)`
+      : mood ? `url(#${scope}-puppet-${actor.id})` : light ? "url(#subject-key)" : night ? "url(#rim)" : undefined;
     things.push({key: `actor-${actor.id}`, z: mount?.spec.z ?? zOf.get(actor.id) ?? 0, air: actor.mode === "fly",
       y: y + 180 * (actor.orbitDepth ?? 0), opacity: actor.opacity,
-      node: <g filter={mood ? `url(#${scope}-puppet-${actor.id})` : light ? "url(#subject-key)" : night ? "url(#rim)" : undefined}>
+      node: <g>{spec?.label && <text x={actor.x} y={actor.y + 34 * Math.max(0.6, actor.scale)} textAnchor="middle"
+        fontFamily="Georgia, 'Times New Roman', serif" fontSize={Math.round(20 * Math.max(0.8, actor.scale))}
+        letterSpacing={spec.label.length > 8 ? 1 : 4} fill="#fff1d2" stroke="#2a1a20" strokeOpacity={0.55} strokeWidth={3} paintOrder="stroke"
+        fontWeight={600}>{spec.label.toUpperCase()}</text>}
+      <g filter={shade}>
+        {divine && !spec?.silhouette && <ActorHalo actor={actor} tradition={tradition} t={clock} />}
         {divine && <ActorHalo actor={actor} tradition={tradition} t={clock} />}
         <Person look={look}
           state={{...actor, eyePatch: override?.disguised ? false : actor.eyePatch, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} weather={scene.setting.weather} />
-        {divine && actor.pose.lie < 0.5 && <DivinePresence actor={actor} t={clock} />}
+        {divine && !spec?.silhouette && actor.pose.lie < 0.5 && <DivinePresence actor={actor} t={clock} />}
         {!!actor.shimmer && <BodyShimmer actor={{...actor, opacity: 1}} t={clock} />}
-      </g>,
+      </g></g>,
     });
   }
   things.sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
@@ -291,9 +306,18 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
             <feComposite in2="edge" operator="in" result="rim" />
             <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="rim" /></feMerge>
           </filter>
+          <filter id={`${scope}-silhouette`} x="-20%" y="-20%" width="140%" height="140%">
+            <feFlood floodColor="#1d1420" floodOpacity="0.94" />
+            <feComposite in2="SourceAlpha" operator="in" result="body" />
+            <feMorphology in="SourceAlpha" operator="erode" radius="2" result="inner" />
+            <feComposite in="SourceAlpha" in2="inner" operator="out" result="edge" />
+            <feFlood floodColor="#e8c890" floodOpacity="0.55" />
+            <feComposite in2="edge" operator="in" result="rim" />
+            <feMerge><feMergeNode in="body" /><feMergeNode in="rim" /></feMerge>
+          </filter>
         </defs>
         {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <PatternContext.Provider value={{tradition, scope}}>
-        <SetViewContext.Provider value={room || recipe ? undefined : scene.setting.view}>
+        <SetViewContext.Provider value={room || recipe ? undefined : scene.setting.view}><SunContext.Provider value={sunAt}>
         {scene.setpiece ? <SetpiecePlace {...scene.setpiece} t={t} duration={scene.duration} cam={cam}>{foreground}</SetpiecePlace>
         : scene.setting.image ? <ImagePlace src={scene.setting.image.src} cam={cam}>{foreground}</ImagePlace>
         : mood && flat && !cam.blur ? <>
@@ -304,7 +328,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
           <g style={{filter: `blur(${cam.blur}px)`}}><Place {...placeProps}>{null}</Place></g>
           <g transform={layerTransform(cam, 1)}>{foreground}</g>
         </> : <Place {...placeProps}>{foreground}</Place>}
-        </SetViewContext.Provider>
+        </SunContext.Provider></SetViewContext.Provider>
         {!painted && <Ambient setting={room ?? scene.setting.id} recipe={recipe} weather={scene.setting.weather}
           time={scene.setting.time} t={clock} cam={cam} p={p} />}
         {scene.setting.weather === "rain" && (

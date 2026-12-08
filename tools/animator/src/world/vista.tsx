@@ -1,6 +1,8 @@
 import React from "react";
 import {random} from "remotion";
-import {Layer, type SettingProps} from "./kit";
+import {Layer, SET_VIEWS, SetViewContext, type SettingProps} from "./kit";
+import {STAGE} from "../engine/layout";
+import {layerCamera} from "../engine/camera";
 import {mix} from "./palette";
 import {Glow, Reflect, Vignette} from "./lighting";
 import type {Setting} from "./settings";
@@ -31,6 +33,20 @@ const SKIES: Record<SkyKey, SkyTone> = {
   heaven: {stops: ["#f3b45e", "#f8cf86", "#fde6b4", "#fff6de"], sun: "#fffdf2", glow: "#ffe6a0", sil: "#b88a5a",
     ground: "#e8c898", night: false, sunR: 110, sunY: 250},
 };
+
+/** Where the scene wants the disc: a point and radius on the actors' layer (depth 1), set by Scene from setting.sun. */
+export const SunContext = React.createContext<{x: number; y: number; r: number} | undefined>(undefined);
+
+/** The disc's place on the sky layer, so it lands on screen exactly over a point of the actors' layer. */
+function skyPoint(cam: SettingProps["cam"], at: {x: number; y: number; r: number}, view?: keyof typeof SET_VIEWS) {
+  const sky = layerCamera(cam, 0);
+  const x = ((at.x - cam.cx) * cam.zoom) / sky.zoom + sky.cx;
+  // The sky layer of a mirrored or slid view (kit Layer) is flipped and shifted: undo that so the disc still lands
+  // behind the head.
+  const turn = view && SET_VIEWS[view];
+  return {x: turn ? (turn.mirror ? STAGE.width - (x - turn.shift) : x - turn.shift) : x, y: ((at.y - cam.cy) * cam.zoom) / sky.zoom + sky.cy,
+    r: (at.r * cam.zoom) / sky.zoom};
+}
 
 export function skyOf(time: string, forced?: SkyKey): SkyTone {
   return SKIES[forced ?? (time in SKIES ? time as SkyKey : "day")];
@@ -211,9 +227,13 @@ function Motes({kind, id, t, s, top, bottom}: {kind: NonNullable<VistaSpec["mote
 
 /** Draws a cinematic place from its spec. */
 export function Vista({spec, time, t, cam, children}: {spec: VistaSpec} & Omit<SettingProps, "p"> & {p?: unknown}) {
-  const s = skyOf(time, spec.sky);
-  const sunX = spec.sunX ?? 900;
-  const sunY = spec.sky || time !== "day" ? Math.min(s.sunY, spec.horizon - s.sunR * 0.55) : s.sunY;
+  const behind = React.useContext(SunContext);
+  const view = React.useContext(SetViewContext);
+  const tone = skyOf(time, spec.sky);
+  const placed = behind && skyPoint(cam, behind, view);
+  const s = placed ? {...tone, sunR: placed.r} : tone;
+  const sunX = placed?.x ?? spec.sunX ?? 900;
+  const sunY = placed?.y ?? (spec.sky || time !== "day" ? Math.min(s.sunY, spec.horizon - s.sunR * 0.55) : s.sunY);
   const id = spec.id;
   const far = spec.bands.filter((b) => b.depth < 1);
   const kind = spec.groundKind ?? "earth";
