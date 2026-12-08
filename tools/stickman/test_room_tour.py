@@ -75,9 +75,15 @@ class RoomTour(unittest.TestCase):
         places.tour(episode, CATALOG)
         self.assertEqual(views(episode)[1], views(episode)[3])
 
-    def test_places_without_rooms_and_images_untouched(self):
-        episode = story([scene(f"s{i}", "They walked.", ["boy"], place="hill-road") for i in range(1, 10)])
-        self.assertEqual(0, places.tour(episode, CATALOG))
+    def test_places_without_rooms_get_other_views(self):
+        episode = story([scene(f"s{i}", "They walked.", ["boy"], place="hill-road") for i in range(1, 15)])
+        places.tour(episode, CATALOG)
+        shown = [s["setting"].get("view") for s in episode["scenes"]]
+        self.assertIsNone(shown[0])
+        self.assertGreaterEqual(len(set(shown)), 3)
+        self.assertTrue(all(s["setting"].get("room") is None for s in episode["scenes"]))
+
+    def test_images_untouched(self):
         imaged = story([scene(f"s{i}", "They spoke.", ["boy"]) for i in range(1, 10)])
         for s in imaged["scenes"]:
             s["setting"]["image"] = {"src": "x.png"}

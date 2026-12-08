@@ -368,6 +368,11 @@ export const Scene = z.object({
     room: z.string().optional(),
     /** The room stripped bare: an empty treasury, a feast eaten, a cold kitchen. */
     empty: z.boolean().optional(),
+    /**
+     * Another view of the same place (world/kit.tsx SET_VIEWS): the far layers mirrored and/or slid sideways behind
+     * the ground, so a long stay in one place shows its other side without moving anyone in it.
+     */
+    view: z.enum(["left", "right", "mirror", "mirror-left", "mirror-right"]).optional(),
     /** A place built from kit parts instead of a library setting (world/recipe.tsx); validated there. */
     recipe: z.record(z.string(), z.unknown()).optional(),
     light: z.enum(["warm", "cool"]).optional(),

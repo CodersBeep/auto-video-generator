@@ -1,15 +1,31 @@
 import React from "react";
 import {random} from "remotion";
 import {type Camera, layerTransform} from "../engine/camera";
+import {STAGE} from "../engine/layout";
 import {type Palette, mix} from "./palette";
 
 /** Shared pieces for settings: depth layers, sky, clouds, hills, ground and floating dust. */
 
 export type SettingProps = {p: Palette; time: string; t: number; cam: Camera; children: React.ReactNode};
 
-export const Layer = ({cam, depth, children}: {cam: Camera; depth: number; children: React.ReactNode}) => (
-  <g transform={layerTransform(cam, depth)}>{children}</g>
-);
+/**
+ * Views of one place: the far layers (sky, hills, buildings, trees: depth below 1) mirrored and/or slid sideways
+ * behind the ground layer, where the people stand. Far layers slide more, as they would if the camera had moved
+ * along the ground, so the other side of the place comes into view.
+ */
+export const SET_VIEWS = {
+  left: {mirror: false, shift: 340}, right: {mirror: false, shift: -340}, mirror: {mirror: true, shift: 0},
+  "mirror-left": {mirror: true, shift: 300}, "mirror-right": {mirror: true, shift: -300},
+} as const;
+export type SetView = keyof typeof SET_VIEWS;
+export const SetViewContext = React.createContext<SetView | undefined>(undefined);
+
+export const Layer = ({cam, depth, children}: {cam: Camera; depth: number; children: React.ReactNode}) => {
+  const view = React.useContext(SetViewContext);
+  const spec = view && depth < 1 ? SET_VIEWS[view] : undefined;
+  const inner = spec ? `translate(${spec.shift * (1 - depth)} 0)${spec.mirror ? ` translate(${STAGE.width} 0) scale(-1 1)` : ""}` : "";
+  return <g transform={layerTransform(cam, depth)}>{inner ? <g transform={inner}>{children}</g> : children}</g>;
+};
 
 /** Broad pale discs with low-contrast bands, painted on the sky layer. */
 export function SkyDisc({x, y, night}: {x: number; y: number; night: boolean}) {

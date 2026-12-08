@@ -43,9 +43,11 @@ export function styleFor(place: string, p: Palette): Style {
   const kind = STYLE_OF[place] ?? "common";
   switch (kind) {
     case "indian": {
-      const wall = mix(p.cloth.saffron, p.bone, 0.62);
-      return {wall, shade: mix(wall, p.shadow, 0.2), trim: mix(p.cloth.saffron, p.clay, 0.45),
-        floor: mix(p.bone, p.clay, 0.25), floorLines: mix(p.clay, p.shadow, 0.3), cloth: p.cloth.red,
+      // Cream walls with deep red trim and gold, and a rose-cream floor: contrasting colours like the reference's
+      // palaces, not one saffron tone from wall to floor.
+      const wall = mix(p.bone, p.cloth.saffron, 0.18);
+      return {wall, shade: mix(wall, p.clay, 0.25), trim: mix(p.cloth.red, "#7a1428", 0.35),
+        floor: mix(p.bone, p.cloth.rose, 0.3), floorLines: mix(p.cloth.red, p.bone, 0.45), cloth: mix(p.cloth.red, "#a0183a", 0.4),
         metal: p.cloth.gold, arch: "cusped", fire: "warm"};
     }
     case "lanka": {
@@ -174,6 +176,56 @@ export const Banner = ({x, top, len, colour, trim, t, i = 0}: {x: number; top: n
   );
 };
 
+/** Which ornament a room style carries: the reference's palaces are covered in pattern, never a flat painted wall. */
+function ornament(s: Style): "floral" | "lattice" | "dots" | undefined {
+  return s.arch === "cusped" ? "floral" : s.arch === "pointed" ? "lattice" : s.arch === "round" ? "dots" : undefined;
+}
+
+/** A faint repeating motif over the wall and a patterned border above the floor, in the style's trim and metal. */
+function WallMotif({s}: {s: Style}) {
+  const kind = ornament(s);
+  if (!kind) return null;
+  const id = `wall-motif-${kind}-${s.wall.slice(1)}`;
+  const ink = mix(s.trim, s.metal, 0.4);
+  return <>
+    <defs>
+      <pattern id={id} width={kind === "lattice" ? 56 : 64} height={kind === "lattice" ? 48 : 64} patternUnits="userSpaceOnUse">
+        {kind === "floral" && <g fill={ink}>
+          {[0, 90, 180, 270].map(a => <ellipse key={a} cx={32} cy={23} rx={4} ry={8} transform={`rotate(${a} 32 32)`} />)}
+          <circle cx={32} cy={32} r={3.2} fill={s.metal} />
+          <circle cx={0} cy={0} r={2.4} /><circle cx={64} cy={0} r={2.4} /><circle cx={0} cy={64} r={2.4} /><circle cx={64} cy={64} r={2.4} />
+        </g>}
+        {kind === "lattice" && <path d="M14 0 L42 0 L56 24 L42 48 L14 48 L0 24 Z" fill="none" stroke={ink} strokeWidth={2.2} />}
+        {kind === "dots" && <g fill={ink}><circle cx={16} cy={16} r={3} /><circle cx={48} cy={48} r={3} /></g>}
+      </pattern>
+    </defs>
+    <rect x={-400} y={26} width={2080} height={514} fill={`url(#${id})`} opacity={0.3} />
+    {/* The border above the floor: a band of the style's cloth colour with diamonds in its metal. */}
+    <rect x={-400} y={528} width={2080} height={32} fill={mix(s.cloth, s.trim, 0.25)} />
+    <rect x={-400} y={528} width={2080} height={3} fill={s.metal} />
+    {Array.from({length: 66}, (_, i) => <path key={i} d={`M${-400 + i * 32 + 16} 533 l9 11 l-9 11 l-9 -11 Z`} fill={s.metal} opacity={0.85} />)}
+  </>;
+}
+
+/** A scalloped valance with pearl strings along the top of the wall, like the reference's palace arcades. */
+function PearlValance({s}: {s: Style}) {
+  if (!ornament(s)) return null;
+  const w = 80, n = Math.ceil(2080 / w);
+  let d = "M-400 26 ";
+  for (let i = 0; i < n; i++) d += `Q${-400 + i * w + w / 2} 74 ${-400 + (i + 1) * w} 26 `;
+  return <g>
+    <path d={d + "Z"} fill={s.cloth} />
+    <path d={d} fill="none" stroke={s.metal} strokeWidth={3} />
+    {Array.from({length: n}, (_, i) => {
+      const x = -400 + i * w + w / 2;
+      return <g key={i}>
+        {Array.from({length: 7}, (_, j) => <circle key={j} cx={x - 30 + j * 10} cy={60 + 14 * Math.sin((j / 6) * Math.PI)} r={2.6} fill="#fff6e4" opacity={0.9} />)}
+        <circle cx={x - w / 2} cy={30} r={4.5} fill={s.metal} />
+      </g>;
+    })}
+  </g>;
+}
+
 /**
  * The interior frame every indoor room shares: wall, skirting, floor and its boards, in the place's style.
  * With `lit` the frame also gives the richer look: it dims the wall (so the room's `lights` read as light and not
@@ -207,9 +259,11 @@ export function Interior({p, time, cam, s, children, back, onFloor, floor, front
           <rect key={`${row}-${i}`} x={-420 + i * 260 + (row % 2) * 130} y={-60 + row * 160} width={252} height={152}
             rx={6} fill={mix(s.wall, s.shade, 0.15 + 0.25 * random(`rm${row}${i}`))} />
         )))}
+        <WallMotif s={s} />
         <rect x={-400} y={0} width={2080} height={26} fill={s.trim} />
         <rect x={-400} y={560} width={2080} height={14} fill={s.shade} />
         {back}
+        <PearlValance s={s} />
         {dressing?.wall}
         {lit && <>
           {/* The wall fades into shadow toward the sides so the centre stays the brightest. */}

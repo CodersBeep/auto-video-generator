@@ -11,6 +11,7 @@ import {lightsOf} from "../world/mood";
 import {MoodBack, MoodGrade, MoodVignette, PuppetShade, FarBlur} from "../world/mood-layers";
 import {PaperGrain} from "../style/texture";
 import {GRADES} from "../world/mood";
+import {SetViewContext} from "../world/kit";
 import {cloth, mix, palette} from "../world/palette";
 import {propEra, propShape} from "../world/props";
 import {Icon} from "../world/icon";
@@ -290,6 +291,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
           </filter>
         </defs>
         {scene.graphic ? <Infographic g={scene.graphic} p={p} t={t} icons={episode.icons} /> : <PatternContext.Provider value={{tradition, scope}}>
+        <SetViewContext.Provider value={room || recipe ? undefined : scene.setting.view}>
         {scene.setpiece ? <SetpiecePlace {...scene.setpiece} t={t} duration={scene.duration} cam={cam}>{foreground}</SetpiecePlace>
         : scene.setting.image ? <ImagePlace src={scene.setting.image.src} cam={cam}>{foreground}</ImagePlace>
         : mood && flat && !cam.blur ? <>
@@ -300,6 +302,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
           <g style={{filter: `blur(${cam.blur}px)`}}><Place {...placeProps}>{null}</Place></g>
           <g transform={layerTransform(cam, 1)}>{foreground}</g>
         </> : <Place {...placeProps}>{foreground}</Place>}
+        </SetViewContext.Provider>
         {!painted && <Ambient setting={room ?? scene.setting.id} recipe={recipe} weather={scene.setting.weather}
           time={scene.setting.time} t={clock} cam={cam} p={p} />}
         {scene.setting.weather === "rain" && (

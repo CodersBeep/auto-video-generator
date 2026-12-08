@@ -154,6 +154,10 @@ TOUR_WORDS = (
     ("kitchen", r"kitchens?|cook\w*|hearth"),
     ("forge", r"forges?|smith\w*|anvils?|hammered"),
 )
+# Places with no rooms get other views of themselves instead: the far layers mirrored or slid sideways behind the
+# ground (animator kit.tsx SET_VIEWS). Written with a leading "@" so they never clash with a room name.
+ANGLES = (None, "@mirror", "@left", "@mirror-right", "@right")
+NO_ANGLES = {"plain", "zodiac-diagram", "eclipse-diagram", "top-down-ocean", "top-down-ground"}
 TOUR_PATTERNS = [(room, re.compile(rf"\b(?:{words})\b", re.I)) for room, words in TOUR_WORDS]
 # Rooms a story goes to only when a line names them: a prison or a bedroom chosen just for variety tells the wrong
 # story, and a throne room needs its ruler seated (posture.py stages that only for a line about the court).
@@ -181,7 +185,9 @@ def tour_views(place, catalog, tradition):
         spec = rooms.get(room)
         owners = [t.lower() for t in (spec or {}).get("traditions", [])] if spec is not None else None
         return spec is not None and (not owners or not tradition or tradition in owners or "other" in owners)
-    return [view for view in TOURS.get(place, ()) if allowed(view)]
+    if place not in TOURS:
+        return [] if place in NO_ANGLES or place not in catalog.get("settings", {}) else list(ANGLES)
+    return [view for view in TOURS[place] if allowed(view)]
 
 
 def named_view(narration, views):
@@ -202,7 +208,7 @@ def tour(episode, catalog, hold=TOUR_HOLD):
         if not setting or any(scene.get(key) for key in CHAPTER_BREAK):
             continue
         place = setting.get("id")
-        if setting.get("image") or setting.get("recipe") or scene.get("setpiece") or place not in TOURS:
+        if setting.get("image") or setting.get("recipe") or scene.get("setpiece") or scene.get("inset"):
             previous = None
             continue
         state = places.setdefault(place, {"views": tour_views(place, catalog, tradition), "groups": {}, "uses": {}})
@@ -210,7 +216,7 @@ def tour(episode, catalog, hold=TOUR_HOLD):
         if len(views) < 2:
             previous = None
             continue
-        before = setting.get("room")
+        before = setting.get("room") or (f"@{setting['view']}" if setting.get("view") else None)
         same_place = previous is not None and previous["setting"].get("id") == place
         current = previous["setting"].get("room") if same_place else None
         group = frozenset(actor["id"] for actor in scene.get("actors", []) if not actor.get("hidden"))
@@ -234,8 +240,8 @@ def tour(episode, catalog, hold=TOUR_HOLD):
         if not fixed and uses.get(view, 0) >= hold + min(uses.get(v, 0) for v in views):
             view = _next_view(state, current if current != view else view)
         rooms = catalog.get("rooms", {})
-        if view is not None and not rooms.get(view, {}).get("outdoor") and outdoor_only(scene):
-            open_air = [v for v in views if v is None or rooms.get(v, {}).get("outdoor")]
+        if view is not None and not view.startswith("@") and not rooms.get(view, {}).get("outdoor") and outdoor_only(scene):
+            open_air = [v for v in views if v is None or v.startswith("@") or rooms.get(v, {}).get("outdoor")]
             view = min(open_air, key=lambda v: (uses.get(v, 0), views.index(v)))  # the herd stays outside
         if group and not joined:
             state["groups"][group] = view  # the people stay where the story last put them
@@ -243,9 +249,11 @@ def tour(episode, catalog, hold=TOUR_HOLD):
             uses[view] = uses.get(view, 0) + 1
         if view != before:
             changed += 1
-            if view is None:
-                setting.pop("room", None)
-            else:
+            setting.pop("room", None)
+            setting.pop("view", None)
+            if view and view.startswith("@"):
+                setting["view"] = view[1:]
+            elif view:
                 setting["room"] = view
             setting.pop("empty", None)
         previous = scene
