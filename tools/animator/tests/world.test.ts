@@ -182,8 +182,8 @@ test("an extreme wide opener keeps the landscape in frame until the first cut", 
   assert.deepEqual(problems, []);
   const s = parsed!.scenes[0];
   const zoom = (t: number) => cameraAt(s, evaluate(s, 620, t), t).zoom;
-  assert.equal(zoom(0), 0.65);
-  assert.ok(zoom(1.9) < 0.7);
+  assert.equal(zoom(0), 0.8);
+  assert.ok(zoom(1.9) < 0.85);
   assert.ok(zoom(2) > 1);
 });
 

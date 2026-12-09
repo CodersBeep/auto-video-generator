@@ -80,10 +80,13 @@ test("a two-person frame covers a walk away and back for the whole shot", () => 
     timeline: [{t: 0.5, do: "move", who: "mimir", to: "far-right", duration: 4},
       {t: 4.5, do: "move", who: "mimir", to: "center-left", duration: 4}]});
   const first = cameraAt(scene, evaluate(scene, GROUND, 0), 0);
+  // Steady to a thousandth of a pixel: frames between the planner's samples can differ in the last float digits.
+  const steady = (cam: {cx: number; cy: number; zoom: number}) => Math.abs(cam.cx - first.cx) < 1e-3
+    && Math.abs(cam.cy - first.cy) < 1e-3 && Math.abs(cam.zoom - first.zoom) < 1e-6;
   for (let frame = 0; frame < 9 * 24; frame++) {
     const time = frame / 24;
     const state = evaluate(scene, GROUND, time);
-    assert.deepEqual(cameraAt(scene, state, time), first);
+    assert.ok(steady(cameraAt(scene, state, time)), `camera moved at ${time}s`);
     assert.equal(clipsFrame(scene, state, group, time), false);
   }
   assert.ok(cameraAt(scene, evaluate(scene, GROUND, 9), 9).zoom > first.zoom);
@@ -121,7 +124,8 @@ test("a group too wide for medium uses a wide shot and stays inside the stage du
   for (const time of [0, 0.5, 1, 1.9]) {
     const state = evaluate(scene, GROUND, time);
     const cam = cameraAt(scene, state, time);
-    assert.ok(Math.abs(cam.zoom - STAGE.width / 1180) < 1e-9);
+    // As tight as a wide shot allows, and wider still when the pair spans more than that.
+    assert.ok(cam.zoom >= 1 && cam.zoom <= STAGE.width / 960 + 1e-9);
     assert.equal(clipsFrame(scene, state, group, time), false);
     const frame = view(cam);
     assert.ok(frame.left >= -1e-9 && frame.top >= -1e-9);
@@ -224,13 +228,15 @@ test("a journey wide stays fixed as the group crosses the stage", () => {
   }
 });
 
-test("a portrait whose subject has yet to appear falls back to the whole stage", () => {
+test("a portrait whose subject has yet to appear falls back to the establishing frame of who is there", () => {
   const scene = Scene.parse({id: "s", duration: 4, setting,
     actors: [{id: "odin", at: "left", hidden: true}, {id: "mimir", at: "far-right"}],
     timeline: [{t: 2, do: "show", who: "odin"}],
     camera: [{t: 0, shot: "close", on: "odin", portrait: "dialogue"}]});
-  const before = cameraAt(scene, evaluate(scene, GROUND, 1), 1);
-  assert.equal(before.zoom, 1);
+  const early = evaluate(scene, GROUND, 1);
+  const before = cameraAt(scene, early, 1);
+  assert.ok(before.zoom >= 1 && before.zoom <= STAGE.width / 1100 + 1e-9);
+  assert.equal(clipsFrame(scene, early, ["mimir"], 1), false);
   assert.ok(cameraAt(scene, evaluate(scene, GROUND, 3), 3).zoom > 2);
 });
 test("an object insert centers the prop and blurs the setting only during the cutaway", () => {
@@ -310,7 +316,7 @@ test("the saved grief cutaway frames the speaker and widens for the fallen figur
   }
   const start = at(cut.start);
   const zoom = cameraAt(scene, start, cut.start, context).zoom;
-  assert.ok(zoom > 1.12 && zoom <= STAGE.width / 820);
+  assert.ok(zoom > 1.12 && zoom <= STAGE.width / 740);
   assert.equal(clipsFrame(scene, start, ["arjuna", "yudhishthira"], cut.start, context), false);
 });
 

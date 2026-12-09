@@ -9,8 +9,17 @@ import {propShape} from "../world/props";
 import {CAPTION_ZONE} from "./Captions";
 import {SIGN_KINDS} from "../world/signs";
 
-/** How much of the stage's width each shot size shows. */
-const VIEW_WIDTH: Record<string, number> = {establishing: 1280, wide: 1180, medium: 820, close: 540, insert: 400};
+/**
+ * How much of the stage's width each shot size shows. An establishing shot of an empty place shows the whole stage;
+ * with people in it, it frames them at this width so they are not specks at its edge.
+ */
+const VIEW_WIDTH: Record<string, number> = {establishing: 1100, wide: 960, medium: 740, close: 540, insert: 400};
+
+/** How wide a close shot opens to keep a figure lying across its foreground whole. */
+const FOREGROUND_WIDTH = 820;
+
+/** The extreme-wide view: wider than the painted stage, for armies and vast places. */
+const EXTREME_WIDE_ZOOM = 0.8;
 
 /** On-screen height (stage px) from which a prop counts as part of a wide shot's picture. */
 const BIG_PROP = 150;
@@ -222,7 +231,7 @@ function protectPortrait(neighbors: Iterable<Neighbor>, subject: Bounds, camera:
 
 /** Widen if a prone figure would dominate or be clipped across the foreground. */
 function protectForeground(state: SceneState, camera: Camera, safe: number, subject?: Bounds): Camera {
-  if (camera.zoom <= STAGE.width / VIEW_WIDTH.medium) return camera;
+  if (camera.zoom <= STAGE.width / FOREGROUND_WIDTH) return camera;
   const halfW = STAGE.width / camera.zoom / 2, halfH = STAGE.height / camera.zoom / 2;
   const bodies = state.actors.filter(actor => actor.opacity > 0 && actor.pose.lie > 0.5)
     .map(actor => personBounds(actor)).filter(body =>
@@ -230,7 +239,7 @@ function protectForeground(state: SceneState, camera: Camera, safe: number, subj
       && body.top < camera.cy + halfH && body.bottom > camera.cy
       && body.right - body.left > halfW * 0.9);
   if (!bodies.length) return camera;
-  const wide = {...camera, zoom: STAGE.width / VIEW_WIDTH.medium};
+  const wide = {...camera, zoom: STAGE.width / FOREGROUND_WIDTH};
   return fitGroup(merge(subject ? [subject, ...bodies] : bodies), wide, safe, true);
 }
 
@@ -304,7 +313,7 @@ function subjectCamera(state: SceneState, on: string | undefined, shot: string, 
 
 function frameOn(state: SceneState, on: string | undefined, shot: string, angle?: string, safe = 0,
                  group?: string[], at?: {x: number; y: number}, fill?: number, portrait?: Portrait): Camera {
-  if (shot === "extreme-wide") return {cx: STAGE.width / 2, cy: 345, zoom: 0.65};
+  if (shot === "extreme-wide") return {cx: STAGE.width / 2, cy: 345, zoom: EXTREME_WIDE_ZOOM};
   if (isSubjectShot(shot)) return subjectCamera(state, on, shot, fill, safe);
   let zoom = STAGE.width / VIEW_WIDTH[shot];
   // A sign is read, not glanced at: its whole board stays in frame (above the caption zone) whatever the shot size.
@@ -324,17 +333,19 @@ function frameOn(state: SceneState, on: string | undefined, shot: string, angle?
   let cx = STAGE.width / 2;
   let cy = STAGE.height / 2;
   const standing = state.actors.filter((a) => a.mode === "stand" && a.opacity > 0);
+  // An establishing shot of an empty place shows the whole painted stage.
+  if (shot === "establishing" && !standing.length) zoom = 1;
   if (at && !on) {
     // A place, not a subject: the view is centred on this frame point (a stretch of sky, a far hillside).
     cx = at.x * STAGE.width;
     cy = at.y * STAGE.height;
-  } else if (!on && shot !== "establishing" && standing.length) {
+  } else if ((!on || shot === "establishing") && standing.length) {
     // No subject named: frame everyone standing, head to feet, as tight as the shot size allows.
     // Someone lying down (knocked back, fallen) spreads out sideways, so they need more room.
     const reach = (a: ActorState) => (90 + 130 * a.pose.lie) * a.scale;
     // A wide shot shows the scene, not just its people: a big thing in it (the serpent rising beside Hanuman, a
     // kraken, a chariot) is part of the picture. Small props are left to the closer shots.
-    const big = shot === "wide" ? [...state.props.values()].filter((p) => p.opacity > 0 && p.base - topOf(p) >= BIG_PROP) : [];
+    const big = shot === "wide" || shot === "establishing" ? [...state.props.values()].filter((p) => p.opacity > 0 && p.base - topOf(p) >= BIG_PROP) : [];
     const half = (p: PlacedProp) => (p.base - topOf(p)) * 0.6;
     const left = Math.min(...standing.map((a) => a.x - reach(a)), ...big.map((p) => p.x - half(p)));
     const right = Math.max(...standing.map((a) => a.x + reach(a)), ...big.map((p) => p.x + half(p)));

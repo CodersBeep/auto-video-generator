@@ -37,6 +37,7 @@ import mood as mood_grades
 import motion
 import myth_actions
 import extras
+import footwork
 import gods
 import hero
 import spectacle
@@ -3759,6 +3760,7 @@ def finish_myth_staging(episode, world=None, tradition=None):
         flat_places(episode)
         varied_places(episode)
         hero_pass(episode)
+        still_pass(episode)
         mood_grades.assign(episode)
 
 
@@ -4032,6 +4034,13 @@ def hero_pass(episode):
             episode["scenes"] = copy.deepcopy(staged_scenes)
             hero.scale_rhythm(episode, softened=refused)
             revert_new_problems(episode, staged_scenes, "Scale rhythm")
+
+
+def still_pass(episode):
+    """No one walks in a story (footwork.py). A scene the checker finds new problems in keeps its walk."""
+    before = copy.deepcopy(episode["scenes"])
+    if footwork.stage(episode):
+        revert_new_problems(episode, before, "Standing still")
 
 
 def revert_new_problems(episode, before, label, quiet=False):
