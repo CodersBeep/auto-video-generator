@@ -454,6 +454,14 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
         starts.append(round(elapsed * fps))
     lengths = [(b - a) / fps for a, b in zip(starts, starts[1:])]
     cue_lists = sound.cue_sequence(scenes, lengths) if library else [[] for _ in scenes]
+    if library:
+        import name_reveals
+
+        # The name hit is the scene's headline sound: it replaces any other cue too close to it.
+        for i, scene in enumerate(scenes):
+            for t, name in name_reveals.hits(scene):
+                if t < lengths[i]:
+                    cue_lists[i] = sorted([cue for cue in cue_lists[i] if abs(cue[0] - t) >= 1.2] + [(t, name)])
     music_beats = [(starts[i] / fps + t, reveal) for i, scene in enumerate(scenes)
                    for t, reveal in sound.climaxes(scene, scene.get("id") in headlines) if 0 <= t < lengths[i]]
     speech, levels = [], []
@@ -468,6 +476,11 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
             speech.extend((clock + a, clock + b) for a, b in windows)
     speech = sound.merge_speech(speech)
     voice_level = median(levels) if levels else sound.VOICE_REFERENCE
+    if library:
+        placed = sound.accents(scenes, [s / fps for s in starts[:-1]], lengths, speech, cue_lists, ambiences,
+                               episode.get("tradition", ""), library)
+        for i, extra in enumerate(placed):
+            cue_lists[i] = sorted(cue_lists[i] + extra)
     count = len(scenes)
     for index, (scene, voice) in enumerate(zip(scenes, voices)):
         start, length = starts[index] / fps, lengths[index]
@@ -812,6 +825,11 @@ def render_episode(source, work, output, args):
         voices = [by_id.get(scene["id"]) for scene in scenes]
         print(f"Packaged the episode: {', '.join(added)}", flush=True)
     refit(scenes)
+    import name_reveals
+
+    revealed = name_reveals.assign(episode)  # after the voice: each title starts on its spoken name
+    if revealed:
+        print("Name reveals: " + ", ".join(revealed), flush=True)
     marker = episode.setdefault("packaging", {})
     if (not marker.get("climax") and (moment := packaging.climax(scenes))
             and packaging.DRAMA.get(moment["key"].get("pattern"), 0) >= 3):

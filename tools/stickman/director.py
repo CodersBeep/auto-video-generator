@@ -93,6 +93,7 @@ ACTIONS = {
     "carry": {"who": "actor", "target": "prop"},
     "give": {"who": "actor", "to": "actor"},
     "throw": {"who": "actor", "to": "place"},
+    "shoot": {"who": "actor", "target": "thing"},
     "push": {"who": "actor", "target": "prop", "to": "place"},
     "grapple": {"who": "prop", "target": "prop"},
     "open": {"who": "part"},
@@ -120,6 +121,7 @@ GUIDE = """Actions, each {"t": seconds from the scene start, "do": name, ...}; a
   pick-up / carry {who, target: prop}   give {who, to: actor}   put-down {who, on: prop (optional)}   drop {who}
   dip / look-into / drop-into {who, target: prop.part}   drink / hold-up / eye-patch {who}
   throw {who, to: place}   push {who, target: prop, to: place}   open / close {who: "prop.part"}
+  shoot {who, target} the held bow draws and looses an arrow that flies to the target and sticks (1.6 s)
   pose {who, pose}   hide / show {who}   shake {who}   effect {kind, from: id or place, amount}
 For a handoff, object use or climb, add camera frame: [actor id, prop id] to keep both visible.
 Places: the ground slots far-left, left, center-left, center, center-right, right, far-right, or {"x": 0-1, "y": 0-1}

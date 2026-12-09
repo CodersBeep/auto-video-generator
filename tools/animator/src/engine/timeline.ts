@@ -11,6 +11,7 @@ import {ease} from "./ease";
 import {GRAPPLE_REACH, GRAPPLE_SECONDS, grappleAt, gripInCreature, hullContact, rockRider, type Grip} from "./grapple";
 import {actorSeed} from "./life";
 import {pathPoint} from "./paths";
+import {flightTilt, POINTED, WIELD, wieldTransform} from "./wield";
 
 /** Height of a standing woman, used where a rough person size is enough. */
 export const PERSON_HEIGHT = 250;
@@ -158,7 +159,7 @@ export function carryAtEnd(scene: SceneSpec, ground: number, options: Options = 
 const POSE_ACTIONS = new Set(["reach", "point-at", "lower-arm", "pose", "strike", "fall-down", "knock-back",
   "clasp", "embrace", "give", "pick-up", "put-down", "throw", "eat", "drink", "dip", "pour", "hold-up",
   "look-into", "drop-into", "jump", "climb", "bow", "kneel", "sit", "stand-up", "cower", "sleep", "wake",
-  "wave", "shrug", "nod", "pray", "think", "celebrate", "recoil", "stagger"]);
+  "wave", "shrug", "nod", "pray", "think", "celebrate", "recoil", "stagger", "shoot"]);
 
 const DEFAULT_DURATION: Record<string, number> = {
   reach: 0.6, "point-at": 0.5, "lower-arm": 0.5, "look-at": 0.3, emote: 0.25, open: 0.7, close: 0.6, pose: 0.45,
@@ -168,8 +169,21 @@ const DEFAULT_DURATION: Record<string, number> = {
   kneel: 0.6, "stand-up": 0.6, cower: 0.4, "fall-down": 0.55, "knock-back": 1, sleep: 1.2, wake: 0.5, sit: 0.7,
   transform: 0.6, reveal: 3.2, pour: 1.4, clasp: 1.6,
   dip: 1, drink: 1.6, "look-into": 0.85, "hold-up": 0.75, "drop-into": 0.5,
-  "pick-up": 0.9, carry: 0.9, give: 1.1, drop: 0.7, throw: 0.7, "put-down": 0.9,
+  "pick-up": 0.9, carry: 0.9, give: 1.1, drop: 0.7, throw: 0.7, "put-down": 0.9, shoot: 1.6,
 };
+
+/** Where in a shot (0..1 of its duration) the string is let go. tools/stickman mirrors it to time the hit. */
+export const SHOOT_RELEASE = 0.72;
+/** Stage pixels per second an arrow flies. */
+const ARROW_SPEED = 1500;
+/** Bows: the hand closes on the grip wrap, at this point of the drawing (library.tsx bow). */
+const BOWS = new Set(["bow", "gandiva"]);
+const BOW_GRIP = {x: -13, y: -85};
+
+/** When a shot's arrow reaches its mark, from the archer's start and the target (both stage points). */
+export function arrowFlight(from: Point, to: Point): number {
+  return clamp(Math.hypot(to.x - from.x, to.y - from.y) / ARROW_SPEED, 0.16, 0.7);
+}
 const EFFECT_DURATION: Record<string, number> = {
   "lightning-strike": 0.9, "sun-disc": 6, "motion-trail": 1.2,
   smoke: 1.8, sparkle: 0.6, dust: 0.8, feathers: 2, drips: 1.6, splash: 0.15, glow: 1.5, rays: 4, rain: 60,
@@ -213,6 +227,7 @@ export function impacts(scene: SceneSpec): {t: number; power: number}[] {
     else if (action.do === "fall-down") found.push({t: action.t + dur, power: 0.4});
     else if (action.do === "jump") found.push({t: action.t + dur * 0.86, power: 0.22});
     else if (action.do === "stagger") found.push({t: action.t + 0.1, power: 0.3});
+    else if (action.do === "shoot") found.push({t: action.t + dur * SHOOT_RELEASE + 0.3, power: 0.25});
   }
   return found;
 }
@@ -368,6 +383,17 @@ function gripAt(actor: ActorState, t: number, near = true): Point {
   if (!facesFront(actor)) return handWorld(actor.body, actor.pose, actor, near);
   const j = viewJoints(actor.body, actor.pose, true);
   return drawnPoint(near ? j.handF : j.handB, standingFrame(actor, t));
+}
+
+/** The elbow on the same arm as gripAt's hand, to give a held weapon the forearm's direction. */
+function elbowAt(actor: ActorState, t: number, near = true): Point {
+  if (!facesFront(actor)) {
+    const j = joints(actor.body, actor.pose);
+    const elbow = near ? j.elbowF : j.elbowB;
+    return {x: actor.x + elbow.x * actor.facing * actor.scale, y: actor.y + elbow.y * actor.scale};
+  }
+  const j = viewJoints(actor.body, actor.pose, true);
+  return drawnPoint(near ? j.elbowF : j.elbowB, standingFrame(actor, t));
 }
 
 /** An icon matching the source actor is a staging placeholder in a reveal scene. */
@@ -549,6 +575,28 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
   }
 
   const parts = new Map<string, number>();
+  /** Archers mid-shot: the aim (degrees in the archer's frame, 0 ahead) their bow is turned square to. */
+  const aims = new Map<string, number>();
+  /** Actors mid-blow ("follow": the weapon continues the arm) or mid-throw (the angle to the target). */
+  const wielding = new Map<string, {to: "follow" | number; amount: number}>();
+  /** A held weapon lost when its holder is knocked down or falls: it spins free and lands beside them. */
+  const loseGrip = (actor: ActorState, at: number, away: number) => {
+    const held = actor.holding;
+    if (!held || t < at) return;
+    actor.holding = null;
+    actor.bothHands = false;
+    const before = at >= 1 / 240 ? earlier(at - 1 / 240).props.get(held) : undefined;
+    const item = props.get(held);
+    if (!item || !before) return;
+    const r = clamp((t - at) / 0.65, 0, 1);
+    const land = {x: before.x + away * 70 * actor.scale, y: ground};
+    const path = pathPoint("arc", {x: before.x, y: before.base}, land, r, ease("in", r), 0.08, []);
+    item.x = path.x;
+    item.base = path.y;
+    // Tumbles, and comes to rest lying on the ground.
+    const rest = away >= 0 ? 90 : -90;
+    item.tilt = before.tilt + (rest + away * 360 - before.tilt) * ease("out", r);
+  };
   for (const prop of scene.props) {
     for (const [part, value] of Object.entries(prop.state)) {
       parts.set(`${prop.id}.${part}`, value === "open" ? 1 : 0);
@@ -1190,6 +1238,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       }
       case "strike": {
         actor.turn *= 1 - Math.min(1, (t - action.t) / 0.15);
+        if (raw < 1) wielding.set(actor.id, {to: "follow", amount: Math.min(ease("inOut", raw / 0.12), 1 - ease("inOut", (raw - 0.85) / 0.15))});
         // Crouch and coil, a very fast swing that lands exactly at STRIKE_IMPACT with a lunge behind it, an overshoot
         // that settles, a held follow-through, then back: the slow build and the sudden hit make it read as a blow.
         const base = actor.pose;
@@ -1214,6 +1263,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       }
       case "knock-back": {
         // Thrown away from where it faces: fast at first, an arc over the first 70%, then a small bounce and stillness.
+        loseGrip(actor, action.t, actor.facing);
         const away = -actor.facing * actor.scale;
         const flight = Math.min(1, raw / 0.45);
         actor.x += away * 220 * ease("out", flight);
@@ -1283,6 +1333,7 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       }
       case "fall-down": {
         // Staggers back, loses balance, drops fast, lands with a thump and a small bounce.
+        loseGrip(actor, action.t + dur * 0.4, actor.facing);
         const a = t - (action.t + dur);
         const prior = action.t >= 1 / 240 ? earlier(action.t - 1 / 240).actors : actors;
         const origin = prior.find(person => person.id === actor.id)!;
@@ -1512,6 +1563,12 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
       case "throw": {
         const held = actor.holding;
         if (!held) break;
+        {
+          // A javelin is carried back and launched on the line to where it will land, a little above it.
+          const to = destination(action.to);
+          wielding.set(actor.id, {to: Math.atan2(to.y - actor.y, Math.max(1, Math.abs(to.x - actor.x))) * 180 / Math.PI - 14,
+            amount: ease("inOut", raw / 0.3)});
+        }
         // Coil back with the whole body, whip through (leaning in, arm overshooting the release), then ease out.
         if (raw < 0.45) toPose(POSES["throw-back"], ease("inOut", raw / 0.45));
         else if (raw < 0.62) toPose(blend(POSES["throw-back"], POSES["throw-over"], ease("out", (raw - 0.45) / 0.17)), 1);
@@ -1531,9 +1588,80 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
           const at = pathPoint("arc", {x: start.x, y: start.base}, to, r, r, 0.18, []);
           thrown.x = at.x;
           thrown.base = at.y;
-          thrown.tilt += 540 * r * actor.facing;
+          if (POINTED.has(thrown.spec.kind)) {
+            // A spear or an arrow flies point first, nosing over as the arc falls.
+            const a = pathPoint("arc", {x: start.x, y: start.base}, to, Math.max(0, r - 0.02), Math.max(0, r - 0.02), 0.18, []);
+            const b = pathPoint("arc", {x: start.x, y: start.base}, to, Math.max(0.02, r), Math.max(0.02, r), 0.18, []);
+            thrown.tilt = flightTilt(thrown.spec.kind, b.x - a.x || actor.facing, b.y - a.y);
+            if (thrown.spec.facing === "left" && thrown.spec.kind === "arrow") thrown.spec = {...thrown.spec, facing: "right"};
+          } else {
+            thrown.tilt += 540 * r * actor.facing;
+          }
         }
         if (raw >= 1) toPose(POSES.idle, rawProgress(action.t + dur, 0.4, t));
+        break;
+      }
+      case "shoot": {
+        // Raise the bow arm along the line to the mark, bring the string hand to the bow, draw it back to the cheek,
+        // hold, loose at SHOOT_RELEASE (the string snaps, the draw hand flies back), and the arrow flies and sticks.
+        const target = point(action.target);
+        if (target.x !== actor.x) actor.facing = target.x < actor.x ? -1 : 1;
+        actor.turn *= 1 - Math.min(1, (t - action.t) / 0.15);
+        const front = facesFront(actor);
+        const settle = raw >= 1 ? 1 - rawProgress(action.t + dur, 0.45, t) : 1;
+        const raise = ease("out", clamp(raw / 0.25, 0, 1)) * settle;
+        const aimFrom = (pose: Pose) => {
+          const joint = viewJoints(actor.body, pose, front);
+          return front ? frontArmShoulder(joint, actor.body, true) : joint.shoulder;
+        };
+        const local = toLocal(actor, target);
+        const shoulder = aimFrom(actor.pose);
+        const far = {x: shoulder.x + (local.x - shoulder.x) * 20, y: shoulder.y + (local.y - shoulder.y) * 20};
+        actor.pose = {...actor.pose, lean: actor.pose.lean - 5 * raise, head: actor.pose.head - 4 * raise,
+          armF: blend(actor.pose, {...actor.pose, armF: reachAngles(actor.body, actor.pose, far, true, front)}, raise).armF};
+        aims.set(actor.id, (Math.atan2(local.y - shoulder.y, Math.max(1, local.x - shoulder.x)) * 180 / Math.PI) * raise);
+        const posed = viewJoints(actor.body, actor.pose, front);
+        const draw = raw < 0.24 ? 0 : raw < 0.6 ? ease("inOut", (raw - 0.24) / 0.36) : raw < SHOOT_RELEASE ? 1 : 0;
+        const cheek = {x: posed.head.x + 4, y: posed.head.y + 14};
+        const string = {x: posed.handF.x + (cheek.x - posed.handF.x) * draw, y: posed.handF.y + (cheek.y - posed.handF.y) * draw};
+        // The draw hand: to the string, along with it, then flung back past the cheek on the release.
+        const after = raw >= SHOOT_RELEASE ? clamp((raw - SHOOT_RELEASE) / (1 - SHOOT_RELEASE), 0, 1) : 0;
+        const fling = {x: cheek.x - 22, y: cheek.y - 6};
+        const handTarget = after > 0 ? {x: cheek.x + (fling.x - cheek.x) * Math.min(1, after * 4), y: cheek.y + (fling.y - cheek.y) * Math.min(1, after * 4)} : string;
+        const reachB = (raw < 0.24 ? ease("inOut", raw / 0.24) : 1) * (after > 0.5 ? 1 - ease("inOut", (after - 0.5) / 0.5) : 1) * settle;
+        actor.pose = {...actor.pose, armB: blend(actor.pose, {...actor.pose,
+          armB: reachAngles(actor.body, actor.pose, handTarget, false, front)}, reachB).armB};
+        const release = action.t + dur * SHOOT_RELEASE;
+        const bow = actor.holding && BOWS.has(props.get(actor.holding)?.spec.kind ?? "") ? actor.holding : undefined;
+        if (bow) {
+          parts.set(`${bow}.draw`, draw);
+          parts.set(`${bow}.nock`, raw >= 0.14 && raw < SHOOT_RELEASE ? 1 : 0);
+          parts.set(`${bow}.snap`, t >= release ? Math.exp(-(t - release) / 0.12) : 0);
+        }
+        // Recoil on the loose: the bow arm kicks a little and settles.
+        if (t >= release) actor.pose = {...actor.pose, lean: actor.pose.lean + spring(t - release, -3, 0.08, 30)};
+        const arrow = action.arrow ? props.get(action.arrow) : undefined;
+        if (arrow) {
+          if (arrow.spec.facing === "left") arrow.spec = {...arrow.spec, facing: "right"};
+          if (t < release) arrow.opacity = 0;
+          else {
+            const archer = earlier(release - 1 / 240).actors.find(person => person.id === actor.id) ?? actor;
+            const from = gripAt(archer, release);
+            const flight = arrowFlight(from, target);
+            const r = clamp((t - release) / flight, 0, 1);
+            const at = (k: number) => pathPoint("arc", from, target, k, k, 0.03, []);
+            const a = at(Math.max(0, Math.min(r, 0.98))), b = at(Math.max(0.02, Math.min(1, r + 0.02)));
+            const heading = flightTilt("arrow", b.x - a.x, b.y - a.y);
+            const here = at(r);
+            // Drawn along +x with its tip at x 84: on arrival it sinks in, the tip buried in the mark.
+            const back = r >= 1 ? 66 * arrow.scale : 0;
+            const rad = heading * Math.PI / 180;
+            arrow.x = here.x - back * Math.cos(rad);
+            arrow.base = here.y - back * Math.sin(rad) + 10 * arrow.scale;
+            arrow.tilt = heading + (r >= 1 ? spring(t - release - flight, 4, 0.12, 40) : 0);
+            arrow.opacity = 1;
+          }
+        }
         break;
       }
       case "push": {
@@ -1719,6 +1847,22 @@ export function evaluate(scene: SceneSpec, ground: number, t: number, options: O
     const height = propShape(prop.spec.kind).height * prop.scale;
     prop.x = hand.x;
     prop.base = hand.y + height * (actor.bothHands ? 0.25 : 0.5);
+    const wield = !actor.bothHands && actor.body !== BODIES.raven ? WIELD[prop.spec.kind] : undefined;
+    if (wield) {
+      // A weapon follows the forearm: blade up at rest, sweeping through a swing, pointing along a thrust.
+      Object.assign(prop, wieldTransform(wield, hand, elbowAt(actor, clock), actor.facing, height, wielding.get(actor.id)));
+    } else if (BOWS.has(prop.spec.kind) && !actor.bothHands) {
+      // A bow is held by its grip, square to the aim, its belly toward the mark.
+      const mirrored = actor.facing === 1;
+      prop.spec = {...prop.spec, facing: mirrored ? "left" : "right"};
+      const aim = aims.get(actor.id) ?? 0;
+      const tilt = mirrored ? aim : -aim;
+      const gx = (mirrored ? -1 : 1) * BOW_GRIP.x * prop.scale, gy = BOW_GRIP.y * prop.scale;
+      const rad = tilt * Math.PI / 180;
+      prop.x = hand.x - (gx * Math.cos(rad) - gy * Math.sin(rad));
+      prop.base = hand.y - (gx * Math.sin(rad) + gy * Math.cos(rad));
+      prop.tilt = tilt;
+    }
     const pour = pours.get(actor.id);
     if (pour?.prop === prop.spec.id && pour.amount > 0) {
       const gripHeight = prop.base - hand.y;

@@ -9,6 +9,7 @@ import {episodeShots, type ShotContext} from "./camera";
 import {Headline} from "./Headline";
 import {MythInsert} from "../graphics/MythInsert";
 import {Counter} from "./Counter";
+import {NameReveal} from "./NameReveal";
 import {PaperFinish, textureOptions} from "../style/texture";
 import {cloth, palette} from "../world/palette";
 
@@ -213,6 +214,16 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         </Sequence>;
       })}
       <PaperFinish {...textureOptions(episode)} />
+      {episode.scenes.map((scene, i) => {
+        const reveal = scene.name_reveal;
+        if (!reveal || scene.card || scene.graphic || scene.replay) return null;
+        const from = slots[i].from + Math.round(reveal.start * fps);
+        // A reveal may run on past its scene's cut into a held line; it never outlasts the episode.
+        const frames = Math.min(Math.round(reveal.duration * fps), totalFrames(episode) - from);
+        return frames > 0 && <Sequence key={`reveal-${scene.id}`} from={from} durationInFrames={frames} name={`Name: ${reveal.name}`}>
+          <NameReveal reveal={reveal} />
+        </Sequence>;
+      })}
       {episode.scenes.map((scene, i) => (
         <Sequence key={`captions-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
           {(!scene.card?.calm || scene.card.subscribe_at !== undefined) && <Captions scene={scene} names={names} />}

@@ -1,3 +1,4 @@
+import {gripPoint, WIELD} from "../src/engine/wield";
 import {createElement, type ReactElement} from "react";
 import {execFileSync} from "node:child_process";
 import {mkdirSync, writeFileSync} from "node:fs";
@@ -62,7 +63,10 @@ test("a picked-up prop follows the hand", () => {
   assert.equal(ann.holding, "blade");
   assert.equal(ann.bothHands, false);
   const hand = handWorld(ann.body, ann.pose, {x: ann.x, y: ann.y, facing: ann.facing, scale: ann.scale});
-  assert.ok(Math.abs(later.props.get("blade")!.x - hand.x) < 1e-6);
+  // A sword is held by its hilt: the grip point, not the middle, is in the hand.
+  const blade = later.props.get("blade")!;
+  const grip = gripPoint(WIELD.sword, blade, propShape("sword").height * blade.scale);
+  assert.ok(Math.hypot(grip.x - hand.x, grip.y - hand.y) < 1e-6);
 });
 
 test("a big jar is hugged in both arms, a spear stays in one hand", () => {

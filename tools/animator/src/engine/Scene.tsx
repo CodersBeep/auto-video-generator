@@ -25,6 +25,8 @@ import {Recipe, RecipeView, type RecipeSpec} from "../world/recipe";
 import {RoomView, ROOMS} from "../world/rooms";
 import {Inset, portraitTransform, setTransform} from "../world/inset";
 import {cameraAt, headBounds, layerCamera, layerTransform, type ShotContext} from "./camera";
+import {cameraSmear, driftCamera, smearOf, type Smear} from "./motion-life";
+import {SmearFilter} from "./Smear";
 import {CharacterTitles} from "./CharacterTitles";
 import {Finish} from "./Finish";
 import {STAGE, type PlacedProp} from "./layout";
@@ -116,7 +118,11 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
   // Flat worlds carry their own time-of-day colours, like the reference's flat vector places: no multiply tint, no mist.
   const flat = Object.hasOwn(FLAT_PLACES, scene.setting.id) && !room && !recipe;
   const mist = !painted && !flat && night && outdoors && scene.setting.haze !== 0;
-  const state = evaluate(scene, place.ground, t, {cast: episode.cast, ...context?.options});
+  const options = {cast: episode.cast, ...context?.options};
+  const state = evaluate(scene, place.ground, t, options);
+  // The frame before this one, for motion blur: what moved far in one frame is smeared along its path.
+  const dt = 1 / fps;
+  const previous = episode.motion_blur && !scene.graphic && t - offset >= dt ? evaluate(scene, place.ground, t - dt, options) : undefined;
   const swatches = tradition && !scene.graphic ? state.actors.flatMap(actor => {
     const look = {...episode.cast[actor.id], ...scene.looks[actor.id]};
     if (look.material !== "flesh" || actor.form || actor.opacity <= 0) return [];
@@ -132,7 +138,20 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
       ...(costume.includes("cloak") ? [{role: look.role, part: "body" as const, baseColor: p.deep}] : []),
     ];
   }) : [];
-  const cam = cameraAt(scene, state, t, context);
+  const life = scene.graphic ? 0 : episode.camera_life;
+  const driftKey = scene.sequence?.id ?? scene.id;
+  const cam = driftCamera(cameraAt(scene, state, t, context), clock, driftKey, life);
+  const camBefore = previous && driftCamera(cameraAt(scene, previous, t - dt, context), clock - dt, driftKey, life);
+  const camSmear = cameraSmear(camBefore, cam);
+  const smears = new Map<string, Smear>();
+  // People on the ground keep their feet sharp (their arms already smear in strikes and throws, and runners get speed
+  // lines); a figure in the air, leaping, flying or falling, is smeared whole.
+  const airborne = (actor: ActorState) => actor.mode === "fly" || actor.y < place.ground - 20;
+  const smearFilter = (key: string, smear: Smear | undefined) => {
+    if (!smear) return undefined;
+    smears.set(key, smear);
+    return `url(#${scope}-smear-${key})`;
+  };
   const flash = flashAt(scene, t, fps);
   // setting.sun: the disc sits behind one actor's head, sized to it, wherever the camera has moved.
   const sunActor = scene.setting.sun && state.actors.find(actor => actor.id === scene.setting.sun!.behind);
@@ -180,9 +199,11 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
       things.push({key: `prop-${prop.spec.id}-back`, z: prop.spec.z, air: false, y: prop.base - 2, opacity,
         node: <g transform={transform} filter={filter ? `url(#${filter})` : undefined}><DrawBack t={clock} /></g>});
     }
+    const before = previous?.props.get(prop.spec.id);
+    const propSmear = smearFilter(`prop-${prop.spec.id}`, camBefore && smearOf(before && {x: before.x, y: before.base}, {x: prop.x, y: prop.base}, camBefore, cam));
     things.push({key: `prop-${prop.spec.id}`, z: mount?.spec.z ?? prop.spec.z, air: holder?.mode === "fly",
       y: mount ? mount.base - 0.75 : holder ? holder.y + 2 + 180 * (holder.orbitDepth ?? 0) : prop.base - 0.5, opacity,
-      node: <g transform={transform}>
+      node: <g filter={propSmear}><g transform={transform}>
         {filter && material && <defs>
           <filter id={filter} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
             <feColorMatrix type="matrix" values={materialMatrix(material)} />
@@ -195,7 +216,7 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
                 open={open} t={clock} grip={state.grips.get(prop.spec.id)} text={prop.spec.text}
                 airborne={shape.carriesRiders && prop.base < place.ground - 45} />}
         </g>
-      </g>,
+      </g></g>,
     });
   }
   for (const actor of state.actors) {
@@ -221,14 +242,14 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         fontFamily="Georgia, 'Times New Roman', serif" fontSize={Math.round(20 * Math.max(0.8, actor.scale))}
         letterSpacing={spec.label.length > 8 ? 1 : 4} fill="#fff1d2" stroke="#2a1a20" strokeOpacity={0.55} strokeWidth={3} paintOrder="stroke"
         fontWeight={600}>{spec.label.toUpperCase()}</text>}
-      <g filter={shade}>
+      <g filter={smearFilter(`actor-${actor.id}`, camBefore && airborne(actor) ? smearOf(previous?.actors.find(item => item.id === actor.id), actor, camBefore, cam) : undefined)}><g filter={shade}>
         {divine && !spec?.silhouette && <ActorHalo actor={actor} tradition={tradition} t={clock} />}
         {divine && <ActorHalo actor={actor} tradition={tradition} t={clock} />}
         <Person look={look}
           state={{...actor, eyePatch: override?.disguised ? false : actor.eyePatch, emotionAt: actor.emotionAt + sequenceTime}} p={p} t={clock} weather={scene.setting.weather} />
         {divine && !spec?.silhouette && actor.pose.lie < 0.5 && <DivinePresence actor={actor} t={clock} />}
         {!!actor.shimmer && <BodyShimmer actor={{...actor, opacity: 1}} t={clock} />}
-      </g></g>,
+      </g></g></g>,
     });
   }
   things.sort((a, b) => a.z - b.z || Number(a.air) - Number(b.air) || a.y - b.y);
@@ -306,6 +327,8 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
             <feComposite in2="edge" operator="in" result="rim" />
             <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="rim" /></feMerge>
           </filter>
+          {[...smears].map(([key, smear]) => <SmearFilter key={key} id={`${scope}-smear-${key}`} smear={smear} />)}
+          {camSmear && <SmearFilter id={`${scope}-camera-smear`} smear={camSmear} userSpace />}
           <filter id={`${scope}-silhouette`} x="-20%" y="-20%" width="140%" height="140%">
             <feFlood floodColor="#1d1420" floodOpacity="0.94" />
             <feComposite in2="SourceAlpha" operator="in" result="body" />
@@ -321,11 +344,12 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
         {scene.setpiece ? <SetpiecePlace {...scene.setpiece} t={t} duration={scene.duration} cam={cam}>{foreground}</SetpiecePlace>
         : scene.setting.image ? <ImagePlace src={scene.setting.image.src} cam={cam}>{foreground}</ImagePlace>
         : mood && flat && !cam.blur ? <>
-          <g filter={`url(#${scope}-far)`}><Place {...placeProps}>{null}</Place></g>
+          <g filter={camSmear ? `url(#${scope}-camera-smear)` : undefined}><g filter={`url(#${scope}-far)`}><Place {...placeProps}>{null}</Place></g></g>
           <g transform={layerTransform(cam, 1)}>{foreground}</g>
         </>
-        : cam.blur ? <>
-          <g style={{filter: `blur(${cam.blur}px)`}}><Place {...placeProps}>{null}</Place></g>
+        : cam.blur || camSmear ? <>
+          <g style={cam.blur ? {filter: `blur(${cam.blur}px)`} : undefined}
+            filter={!cam.blur && camSmear ? `url(#${scope}-camera-smear)` : undefined}><Place {...placeProps}>{null}</Place></g>
           <g transform={layerTransform(cam, 1)}>{foreground}</g>
         </> : <Place {...placeProps}>{foreground}</Place>}
         </SunContext.Provider></SetViewContext.Provider>

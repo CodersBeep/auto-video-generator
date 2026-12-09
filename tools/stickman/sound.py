@@ -78,6 +78,14 @@ SOUNDS.update({
     "clink": (tone("0.3*(sin(2*PI*1850*t)+sin(2*PI*2860*t))*exp(-15*t)", .45), .4),
     "creak": (tone("0.26*(sin(2*PI*(385-120*t)*t)+0.45*sin(2*PI*(785-185*t)*t))*sin(PI*t)^2", 1), .42),
     "swell": (tone("0.19*(sin(2*PI*196*t)+sin(2*PI*293.66*t)+sin(2*PI*392*t))*sin(PI*t/2.2)^2", 2.2), .55),
+    # A bowstring let go: a low plucked note that drops a little as it rings out, with a click of release.
+    "twang": (tone("0.6*sin(2*PI*(150+60*exp(-25*t))*t)*exp(-6*t)+0.25*sin(2*PI*310*t)*exp(-11*t)"
+                   "+0.25*(random(0)*2-1)*exp(-70*t)", .7), .6),
+    # A character's name on screen: a deep falling hit with a short noise attack, and a bright shimmer that rings
+    # on under the name (name_reveals.py). A recording named name-hit.ogg in SOUND_DIR replaces it.
+    "name-hit": (tone("0.85*sin(2*PI*(58-22*t)*t)*exp(-2.6*t)+0.28*(random(0)*2-1)*exp(-26*t)"
+                      "+0.12*(sin(2*PI*880*t)+0.8*sin(2*PI*1318.5*t)+0.6*sin(2*PI*1760*t))*(1-exp(-18*t))*exp(-1.4*t)",
+                      2.6) + ",lowpass=f=7000", .8),
     "roar": (noise(1.5, "brown", 300, 560, "2*sin(PI*t/1.5)*(0.8+0.2*sin(2*PI*44*t))"), .72),
     "growl": (tone("0.44*sin(2*PI*(71-10*t)*t+0.8*sin(2*PI*23*t))*sin(PI*t/1.2)", 1.2), .55),
 })
@@ -184,14 +192,16 @@ PAUSE_FADE_OUT = .12  # seconds to close after the last word, and to reopen befo
 PAUSE_FADE_IN = .2
 OPEN_RAMP = .6  # the bed dips under the first word, and returns after the last
 CLOSE_RAMP = 1.2
-EFFECT_SPACING = setting("EFFECT_SPACING", 3.0)  # seconds between sound effects on the episode clock
+EFFECT_SPACING = setting("EFFECT_SPACING", 3.0)
+BRIDGE = setting("AMBIENCE_BRIDGE", .8)  # seconds the next place's ambience leads the cut (0: off)  # seconds between sound effects on the episode clock
 MINOR_EFFECTS = os.environ.get("SOUND_MINOR_EFFECTS", "0") == "1"
 MINOR_SOUNDS = {"patter", "gasp", "crowd-gasp", "chew", "clink", "creak", "wheels", "hooves", "growl", "whoosh"}
 SWELL_LEAD = 3.6
 SWELL_TAIL = .65
 
 # Seconds an action takes when the timeline gives none (mirrors the animator's defaults for the cued ones).
-DEFAULT = {"eat": 2.0, "strike": 1.2, "fall-down": 0.55, "knock-back": 1.0, "throw": 0.7, "jump": 0.9, "scale": 0.8}
+SHOOT_RELEASE = .72  # where a shot looses its arrow (the animator's timeline.ts SHOOT_RELEASE)
+DEFAULT = {"shoot": 1.6, "eat": 2.0, "strike": 1.2, "fall-down": 0.55, "knock-back": 1.0, "throw": 0.7, "jump": 0.9, "scale": 0.8}
 GRAPPLE_SECONDS = 3.2  # mirrors the animator's grapple.ts
 GRAPPLE_REACH = 0.32
 STRIKE_IMPACT = 0.58  # where a strike's swing lands (patterns.STRIKE_IMPACT)
@@ -311,6 +321,10 @@ def cues(scene):
         elif kind == "emote" and action.get("emotion") in STRONG_REACTIONS and not gasped:
             gasped = True  # one gasp tells it; three is a sound effect
             found.append((t, "crowd-gasp" if len(scene.get("actors", [])) >= 3 else "gasp"))
+        elif kind == "shoot":
+            release = t + SHOOT_RELEASE * length
+            found.append((release, "twang"))
+            found.append((release + .28, "thud"))
         elif kind in ("strike", "hammer"):
             hit = t + STRIKE_IMPACT * length
             strike_sound = "thunder" if STORM.search(f"{who} {equipment}") else (
@@ -463,7 +477,116 @@ def render(ffmpeg, folder):
                          if file else ["-f", "lavfi", "-i", source], path)
             paths.append(path)
         library[name] = (paths, gain * (.24 if name.startswith("step-") else .55 if name == "chime" else 1))
+    for name in RECORDED_ACCENTS:
+        real = recordings(SOUND_DIR, name)
+        if real and name not in library:
+            paths = []
+            for i, file in enumerate(real):
+                path = folder / f"sfx-{name}-{i}.wav"
+                if not path.exists():
+                    _convert(ffmpeg, ["-i", str(file), "-af", "areverse,silenceremove=1:0:-50dB,areverse"], path)
+                paths.append(path)
+            library[name] = (paths, 1.0)
+    # Accents are heard from a distance: the same sounds, quieter, with the top rolled off by the gain alone.
+    for name, (paths, gain) in list(library.items()):
+        library[f"accent:{name}"] = (paths, gain * ACCENT_GAIN)
     return library
+
+
+# --- Environment accents ---------------------------------------------------------------------------------------
+#
+# The mix closes the bed in the pauses between lines (as the reference channel does). A pause is also where a place
+# can speak for itself: one distant sound, alone in the silence (a temple bell, thunder rolling in, a war horn, a
+# log settling in the fire), placed at the start of a longer pause. At most one per scene and well spaced, so they
+# stay events rather than wallpaper. SOUND_ACCENTS=0 turns them off.
+
+ACCENTS_ON = os.environ.get("SOUND_ACCENTS", "1") != "0"
+ACCENT_GAP = setting("ACCENT_GAP", 1.0)  # shortest pause that gets an accent, in seconds
+ACCENT_SPACING = setting("ACCENT_SPACING", 8.0)  # seconds between accents on the episode clock
+ACCENT_CLEAR = 1.5  # seconds kept clear of any other cue
+ACCENT_GAIN = setting("ACCENT_GAIN", .55)
+# Accents that are only played from a recording in SOUND_DIR (there is no formula good enough): drop in e.g.
+# eagle.ogg or wave-1.ogg ... wave-3.ogg and they are used with no code change.
+RECORDED_ACCENTS = ("wave", "eagle", "owl", "wolf-howl", "seagull", "temple-bell", "war-drums", "distant-thunder",
+                    "raven", "horse", "camel", "market", "chant")
+SACRED_PLACES = {"hindu-temple", "shrine", "ashram", "kailash", "mount-meru", "svarga-flat", "ghat-festival", "stepwell",
+                 "cliff-monastery"}
+BATTLE_PLACES = {"battlefield", "chariot-battlefield", "asura-camp", "castle-ward", "fortification"}
+HALL_PLACES = {"norse-hall", "giant-hall", "feast-hall", "smoke-hole-lodge", "mountain-forge"}
+COSMIC_PLACES = {"cosmic-void", "nebula", "space", "zodiac-diagram", "eclipse-diagram", "sky-clouds"}
+DARK_PLACES = {"underworld", "underworld-flat", "cave", "volcanic-basin", "lanka"}
+SEA_SOUND = re.compile(r"\b(?:waves?|tides?|surf|shore)\b", re.I)
+HIGH_PLACES = {"mountains", "mountain-summit", "rocky-mountain", "snowy-mountain-path", "sky", "cliff-over-sea", "kailash"}
+ACCENT_TEXT = [
+    (re.compile(r"\b(?:storms?|thunder\w*|lightning)\b", re.I), ("distant-thunder", "thunder")),
+    (re.compile(r"\b(?:wolf|wolves|howl\w*)\b", re.I), ("wolf-howl",)),
+    (re.compile(r"\b(?:ravens?|crows?)\b", re.I), ("raven",)),
+    (re.compile(r"\b(?:temple|prayers?|worship\w*|offerings?)\b", re.I), ("temple-bell", "bell")),
+    (re.compile(r"\b(?:war|armies|army|battle)\b", re.I), ("war-drums", "horn")),
+]
+
+
+def accent_options(scene, ambience_names=(), tradition=""):
+    """Distant sounds that belong to this place, best first. Names may need a recording (RECORDED_ACCENTS)."""
+    if scene.get("card") or scene.get("graphic") or scene.get("replay"):
+        return []
+    place = scene.get("setting") or {}
+    where = place.get("room") or place.get("id", "")
+    narration = scene.get("narration", "")
+    indian = str(tradition).lower() in ("indian", "hindu")
+    found = []
+    for pattern, names in ACCENT_TEXT:
+        if pattern.search(narration):
+            found += names
+    if place.get("weather") in ("rain", "storm"):
+        found += ["distant-thunder", "thunder"]
+    if where in SACRED_PLACES:
+        found += ["temple-bell", "bell", "chant"] + (["conch"] if indian else [])
+    if where in BATTLE_PLACES:
+        found += ["war-drums"] + (["conch"] if indian else ["horn"])
+    if where in HALL_PLACES or "fire" in ambience_names:
+        found += ["crackle"]
+    if where in COSMIC_PLACES:
+        found += ["shimmer"]
+    if where in DARK_PLACES:
+        found += ["rumble"]
+    if "sea" in ambience_names or SEA_SOUND.search(narration):
+        found += ["wave", "seagull"]
+    if where in HIGH_PLACES or "wind" in ambience_names:
+        found += ["eagle"]
+    if place.get("time") == "night" and ("crickets" in ambience_names or "birds" in ambience_names):
+        found += ["owl"]
+    return list(dict.fromkeys(found))
+
+
+def accents(scenes, starts, lengths, speech, cue_lists, ambiences, tradition, library):
+    """Accent cues per scene, as (scene-local seconds, "accent:<sound>"), in the pauses of `speech` (episode clock)."""
+    out = [[] for _ in scenes]
+    if not ACCENTS_ON or not library:
+        return out
+    gaps = [(a, b) for a, b in pause_gaps(speech) if b - a >= ACCENT_GAP]
+    if speech and speech[0][0] >= ACCENT_GAP + .4:
+        gaps.insert(0, (0.0, speech[0][0]))  # a silent opening: the place is the first thing heard
+    last = -math.inf
+    used = {}
+    for i, scene in enumerate(scenes):
+        options = [name for name in accent_options(scene, ambiences[i], tradition) if name in library]
+        if not options:
+            continue
+        start, length = starts[i], lengths[i]
+        for a, b in gaps:
+            t = (a + .1 if a > 0 else .25) - start
+            if not (0 <= t < length - .4) or a + .1 - last < ACCENT_SPACING:
+                continue
+            if any(abs(t - other) < ACCENT_CLEAR for other, _ in cue_lists[i]):
+                continue
+            # Rotate through the place's sounds so a long stay does not repeat one bell.
+            name = min(options, key=lambda option: (used.get(option, 0), options.index(option)))
+            used[name] = used.get(name, 0) + 1
+            out[i].append((round(t, 3), f"accent:{name}"))
+            last = start + t
+            break
+    return out
 
 
 # --- Music -----------------------------------------------------------------------------------------------------
@@ -480,7 +603,9 @@ MOODS = {
 }
 VOICE_REFERENCE = -18
 MUSIC_BELOW_VOICE = 16
-AMBIENCE_BELOW_VOICE = 32
+# Recorded ambience sits this far under the narrator. Pauses still close it (PAUSE_DB), so the place is heard under
+# the voice and at changes of place, never as hiss in the silences.
+AMBIENCE_BELOW_VOICE = setting("AMBIENCE_BELOW_VOICE", 27)
 FALLBACK_AMBIENCE_BELOW_VOICE = 44
 RACE = re.compile(r"\b(?:rac(?:e|es|ing)|contest|compet(?:e|es|ition)|chase|circles? the world first)\b", re.I)
 FLIGHT = re.compile(
@@ -786,8 +911,13 @@ def pause_gaps(speech):
 
 def pause_gate(speech):
     """1 inside a pause between lines (closed after a short fade), 0 while someone is speaking."""
+    return gate_of(pause_gaps(speech))
+
+
+def gate_of(gaps):
+    """1 inside any of these pauses (closed after a short fade), else 0."""
     gates = [f"min({ramp(a + .04, PAUSE_FADE_OUT)},1-{ramp(b - PAUSE_FADE_IN - .04, PAUSE_FADE_IN)})"
-             for a, b in pause_gaps(speech)]
+             for a, b in gaps]
     if not gates:
         return "0"
     gate = gates[0]
@@ -941,13 +1071,28 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
              + "[music]"]
     labels = ["[music]"]
     previous, current, following = surroundings if surroundings is not None else ((), ambience(scene), ())
-    for i, loop in enumerate(current, 1):
+    # A sound bridge: the next place's ambience rises out of the silence just before the cut, so the ear arrives
+    # first. That loop then carries on at full level from the cut, ungated by the pause it arrives in.
+    bridge = min(BRIDGE, length / 2) if index + 1 < count else 0
+    incoming = [loop for loop in following if loop not in current] if bridge else []
+    bridged_in = index > 0 and BRIDGE > 0
+    for i, loop in enumerate([*current, *incoming], 1):
         path, loop_gain = ambience_loop(ffmpeg, folder, loop, voice_level)
         inputs += ["-i", str(path)]
-        head = "1" if loop in previous else ramp(0, fade_in)
-        tail = "1" if loop in following else f"(1-{ramp(length - fade_out, fade_out)})"
         label = f"[amb{i}]"
-        quiet = f"*(1-{1 - PAUSE_FLOOR:.6f}*{pause_gate(speech)})" if pause_gaps(speech) else ""
+        if loop in incoming:
+            graph.append(f"[{i}:a]{loop_segment(path, start, length)},aresample=48000,"
+                         f"volume='{loop_gain:.8f}*{ramp(length - bridge, bridge)}':eval=frame{label}")
+            labels.append(label)
+            continue
+        arrived = loop not in previous
+        # The opening place is there from the first frame: a quick fade, not a slow one, so it hooks the ear at once.
+        head = "1" if loop in previous or bridged_in else ramp(0, .3 if index == 0 else fade_in)
+        tail = "1" if loop in following else f"(1-{ramp(length - fade_out, fade_out)})"
+        gaps = pause_gaps(speech)
+        if arrived and bridged_in:
+            gaps = [(a, b) for a, b in gaps if not a <= 0 <= b]  # the pause the place arrived in stays open
+        quiet = f"*(1-{1 - PAUSE_FLOOR:.6f}*{gate_of(gaps)})" if gaps else ""
         graph.append(f"[{i}:a]{loop_segment(path, start, length)},aresample=48000,"
                      f"volume='{loop_gain:.8f}*{head}*{tail}{quiet}':eval=frame{label}")
         labels.append(label)

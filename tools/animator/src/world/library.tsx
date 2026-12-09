@@ -287,11 +287,24 @@ export const LIBRARY: Record<string, PropShape> = {
     {[-40, 0, 40].map((x) => <rect key={x} x={x - 2} y={-12} width={4} height={10} fill={p.cloth.red} />)}
     {[-26, -16, -6, 10, 20].map((x) => <circle key={x} cx={x} cy={-7} r={2} fill={p.shadow} />)}
   </g>),
-  bow: prop(170, "archer's longbow with its string (Rama's and Arjuna's bow)", ({p}) => <g>
-    <path d="M10 -170 Q-40 -85 10 0" stroke={wood(p)} strokeWidth={7} fill="none" strokeLinecap="round" />
-    <path d="M10 -170 L10 0" stroke={p.bone} strokeWidth={1.5} />
-    <rect x={-17} y={-95} width={8} height={20} rx={3} fill={p.cloth.red} />
-  </g>, {eras: OLD}),
+  bow: prop(170, "archer's longbow with its string (Rama's and Arjuna's bow)", ({p, open, t}) => {
+    // A shot (timeline "shoot") draws the string back toward the archer (+x here, before the holder mirrors it),
+    // nocks an arrow on it, and lets the string shiver after the release.
+    const draw = open("draw"), nock = open("nock"), snap = open("snap");
+    const pull = 10 + 62 * draw + snap * 7 * Math.sin(t * 95);
+    // The limbs flex as the string comes back.
+    const belly = -40 - 10 * draw;
+    return <g>
+      <path d={`M${10 - 4 * draw} -170 Q${belly} -85 ${10 - 4 * draw} 0`} stroke={wood(p)} strokeWidth={7} fill="none" strokeLinecap="round" />
+      <path d={`M${10 - 4 * draw} -170 L${pull} -85 L${10 - 4 * draw} 0`} stroke={p.bone} strokeWidth={1.5} fill="none" />
+      <rect x={-17 - 4 * draw} y={-95} width={8} height={20} rx={3} fill={p.cloth.red} />
+      {nock > 0 && <g transform={`translate(${pull} -85)`}>
+        <path d="M0 0 L-120 0" stroke={mix(wood(p), p.ink, 0.3)} strokeWidth={3.5} strokeLinecap="round" />
+        <path d="M-118 -6 L-136 0 L-118 6 Z" fill={p.cloth.steel} />
+        <path d="M2 0 L14 -8 L8 0 L14 8 Z" fill={p.cloth.red} />
+      </g>}
+    </g>;
+  }, {eras: OLD}),
   longship: prop(70, "Viking longship with a dragon prow and a striped sail; people stand on its deck", ({p, t}) => {
     const wood = mix(p.clay, p.shadow, 0.45), bob = Math.sin(t * 1.6) * 3;
     const stripes = [p.cloth.red, p.bone, p.cloth.red, p.bone, p.cloth.red];

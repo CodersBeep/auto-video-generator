@@ -48,6 +48,11 @@ VERBS = [
                           r"cuts? down|kills?|killed|punches|punched|attacks?|attacked|wounds?|wounded|beheads?|"
                           r"beheaded|smash|smash\w*\s+(?:in|down|through)|swings?\s+(?:his|her|their|the|a)\s+(?:\w+\s+)?(?:hammer|sword|"
                           r"axe|club|mace|spear|sickle|blade|staff))\b", re.I)),
+    # An archer's shot: "Rama shoots an arrow at the demon", "Arjuna draws his bow", "she takes aim".
+    ("shoot", re.compile(r"\b(shoots?|shot|fires?|fired|looses?|loosed|lets?\s+fly)\s+(?:(?:an?|the|his|her|their|one|"
+                         r"a\s+single|another|\w+)\s+)?(?:\w+\s+)?arrows?\b|\b(draws?|drew|bends?|bent|strings?|strung|raises?|"
+                         r"raised)\s+(?:his|her|their|the|a|its)\s+(?:\w+\s+)?bow\b|\b(shoots?|shot)\s+(?:at|down)\b|"
+                         r"\b(takes?|took)\s+aim\b", re.I)),
     ("sit", re.compile(r"\b(sits?|sat)\b", re.I)),
     ("bow", re.compile(r"\b(bows?|bowed)\s+(?:low|down|deeply|before|to|his|her|their)\b", re.I)),
     ("pray", re.compile(r"\b(prays?|prayed)\b", re.I)),
@@ -93,16 +98,18 @@ VERBS = [
 DONE = {"open": {"open"}, "close": {"close"}, "give": {"give"}, "pick-up": {"pick-up", "carry"},
         "throw": {"throw"}, "drop": {"drop", "drop-into", "put-down"}, "drink": {"drink", "eat"},
         "hold-up": {"hold-up", "celebrate"}, "play": {"hold-up"}, "embrace": {"embrace"}, "kneel": {"kneel"},
-        "sit": {"sit"}, "bow": {"bow"}, "pray": {"pray"}, "cower": {"cower", "recoil"}, "strike": {"strike", "knock-back", "grapple"}, "point-at": {"point-at"},
+        "sit": {"sit"}, "bow": {"bow"}, "pray": {"pray"}, "cower": {"cower", "recoil"}, "strike": {"strike", "knock-back", "grapple"}, "shoot": {"shoot"}, "point-at": {"point-at"},
         "look-at": {"look-at", "look-into"}, "eat": {"eat", "drink"}, "fall-down": {"fall-down", "knock-back", "sleep"},
         "jump": {"jump"}, "climb": {"climb"}, "reach": {"reach", "pick-up"}, "talk-to": {"talk-to"}, "run": {"run-to", "move", "walk-to", "climb"},
         "move": {"walk-to", "run-to", "move", "climb"}}
 LENGTH = {"open": 0.7, "close": 0.6, "give": 1.1, "pick-up": 0.9, "throw": 0.7, "drop": 0.7, "drink": 1.6,
           "hold-up": 0.75, "play": 1.6, "embrace": 2.0, "kneel": 0.6, "sit": 0.7, "bow": 1.5, "pray": 2.0,
           "cower": 0.4, "strike": 1.2, "point-at": 0.8, "look-at": 0.6, "run": 1.1, "move": 1.6, "eat": 2.0,
-          "fall-down": 0.9, "jump": 0.7, "climb": 1.6, "reach": 1.0, "talk-to": 2.2}
+          "fall-down": 0.9, "jump": 0.7, "climb": 1.6, "reach": 1.0, "talk-to": 2.2, "shoot": 1.6}
 # Verbs aimed at someone or something: they need a target, and the camera frames the doer with it.
-AIMED = {"point-at", "look-at", "embrace", "strike", "reach", "talk-to"}
+AIMED = {"point-at", "look-at", "embrace", "strike", "reach", "talk-to", "shoot"}
+BOWS = {"bow", "gandiva"}
+SHOOT_RELEASE = 0.72  # where in a shot the string is let go (the animator's timeline.ts SHOOT_RELEASE)
 # Kneeling, sitting or praying beside someone: the person moves next to them first.
 BESIDE = re.compile(r"\b(beside|by|next to|over|before|at)\s+(her|him|them|[A-Z][\w-]+)", re.I)
 INSTRUMENTS = {"lyre", "flute", "horn", "conch", "guitar", "drum", "violin", "tambourine"}
@@ -387,7 +394,9 @@ def hold_named(scene, narration, catalog, lead):
         if not kind or props[kind].get("height", 999) > HELD_MAX or props[kind].get("floats"):
             continue
         held = {a.get("holding") for a in scene.get("actors", [])}
-        existing = next((p for p in scene.get("props", []) if p.get("kind") == kind), None)
+        # "draws his bow" takes up the scene's bow, whichever bow it is (a plain bow, Arjuna's Gandiva).
+        same = BOWS if kind in BOWS else {kind}
+        existing = next((p for p in scene.get("props", []) if p.get("kind") in same), None)
         if existing and existing["id"] in held:
             return None
         if existing:
@@ -640,6 +649,27 @@ def act_body(scene, action, word, position, narration, catalog, lead):
                 added.append({"t": hit, "do": "stagger", "who": aim, "duration": 0.8})
             else:
                 added.append({"t": hit, "do": "effect", "kind": "smoke", "from": aim, "amount": 12})
+        elif action == "shoot":
+            # The bow goes in the archer's hand, and the string is let go on the verb's word.
+            held = next((p for p in scene.get("props", []) if p["id"] == lead.get("holding")), None)
+            if held and held.get("kind") not in BOWS:
+                return None
+            if not held:
+                bow = next((p for p in scene.get("props", []) if p.get("kind") in BOWS
+                            and p["id"] not in {a.get("holding") for a in scene["actors"]}), None)
+                if not bow:
+                    bow = {"id": f"{me}-bow", "kind": "bow", "at": lead.get("at")}
+                    scene.setdefault("props", []).append(bow)
+                bow.pop("on", None)
+                bow["at"] = lead.get("at")
+                lead["holding"] = bow["id"]
+            start = round(max(0.1, t - SHOOT_RELEASE * length), 2)
+            lead["facing"] = aim
+            added.append({"t": start, "do": "shoot", "who": me, "target": aim, "duration": length})
+            other = next((a for a in scene["actors"] if a["id"] == aim), None)
+            if other:
+                added.append({"t": round(start + SHOOT_RELEASE * length + 0.3, 2), "do": "stagger", "who": aim,
+                              "duration": 0.8})
         elif action == "embrace":
             other = next((a for a in scene["actors"] if a["id"] == aim), None)
             if not other:

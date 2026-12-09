@@ -1,3 +1,4 @@
+import {gripPoint, WIELD} from "../src/engine/wield";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {check} from "../src/spec/check";
@@ -35,7 +36,8 @@ test("a walking actor's torch stays on the hand when switching between profile a
     const item = props.get("torch")!;
     const x = frame.x + hand.x * frame.sx * Math.cos(tilt) - hand.y * frame.sy * Math.sin(tilt);
     const y = frame.y + hand.x * frame.sx * Math.sin(tilt) + hand.y * frame.sy * Math.cos(tilt);
-    assert.ok(Math.hypot(item.x - x, item.base - propShape("torch").height * item.scale / 2 - y) < 1e-6);
+    const grip = gripPoint(WIELD.torch, item, propShape("torch").height * item.scale);
+    assert.ok(Math.hypot(grip.x - x, grip.y - y) < 1e-6);
   }
 });
 

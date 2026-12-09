@@ -116,6 +116,12 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
       `recoil`.
     - Attention: `look-at`, `talk-to` (mouth and hands), `point-at`, `reach`, `lower-arm`, `emote`.
     - Props in hand: `pick-up`, `carry`, `give`, `put-down`, `drop`, `throw`, `push`; `open`, `close`.
+      Weapons and long tools (`src/engine/wield.ts`) are held by their grip and follow the forearm: a blade rests
+      up and forward and sweeps through a `strike`, a spear stands upright and is launched point first by `throw`,
+      and a fighter who is knocked down or falls drops the weapon, which tumbles to the ground.
+    - `shoot` `{who, target, arrow?}` (1.6 s): the held bow is raised square to the target, an arrow is nocked and
+      the string drawn to the cheek, then loosed at 72%; the arrow flies point first and sticks in the target. With
+      no `arrow` named, one is added. `tools/stickman` stages it from lines such as "Rama shoots an arrow at Ravana".
     - `shed` (wings lose feathers) and `effect`.
   - Effects: `smoke`, `sparkle`, `dust`, `feathers`, `drips`, `splash`, `glow`, `rays`, `rain`, `leaves`,
     `sparks`, `bubbles`. An effect emits from an actor or prop (following it as it moves) or a fixed place.
@@ -135,6 +141,14 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
   - `transition_in`: `cut`, `dissolve` (0.5 s), `double-exposure` (1.5 s overprint: the outgoing picture lingers
     semi-transparent over the incoming one, for before-and-after such as Shiva dissolving into Shiva), `fade-black`,
     `fade-white`, `whip` or `wipe`. `examples/object-detail.json` shows all of them.
+  - `name_reveal`: a dramatic title for a major character (`{"who", "name", "epithet", "start", "duration"}`):
+    letters come out of a blur as their spacing tightens, a gold rule draws under them, the epithet settles below.
+    `preview.py` adds these itself (`tools/stickman/name_reveals.py`): one per major character, on the word where
+    the narrator first says the name while they are in shot, with a low hit and shimmer in the mix.
+- `camera_life` (episode, default 1): a slow, non-repeating drift of the drawn camera on every shot, so held shots
+  breathe; 0 holds the frame still. `motion_blur` (default true): thrown props, leaping and flying figures and fast
+  camera pans are smeared along their path, measured on screen so a followed figure stays sharp
+  (`src/engine/motion-life.ts`). Neither changes the planned camera the checker and tests use.
 - `duration` is a minimum: `preview.py` lengthens a scene to fit its narration.
 
 Examples: `pandora-jar.json` (phase 0 proof), `icarus-benchmark.json` (three Icarus shots rebuilt as data),

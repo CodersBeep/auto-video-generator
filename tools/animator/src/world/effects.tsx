@@ -28,14 +28,18 @@ const KINDS: Record<string, Kind> = {
     // reads as glitter rather than as flames streaming up from one point.
     const px = x + (r("x") - 0.5) * (personal ? 84 : 90 + 70 * life);
     const py = y - (personal ? 5 + 28 * r("v") : 30 + 110 * r("v") + 20 * life);
-    const s = (personal ? 5 : 9) * Math.sin(Math.PI * life);
-    return <path key={i} fill={colour ?? p.bone} opacity={Math.sin(Math.PI * life)}
-      d={`M${px} ${py - s * 1.6} L${px + s * 0.3} ${py - s * 0.3} L${px + s * 1.6} ${py} L${px + s * 0.3} ${py + s * 0.3} `
-        + `L${px} ${py + s * 1.6} L${px - s * 0.3} ${py + s * 0.3} L${px - s * 1.6} ${py} L${px - s * 0.3} ${py - s * 0.3} Z`} />;
+    const s = (personal ? 7 : 13) * Math.sin(Math.PI * life);
+    const shine = Math.sin(Math.PI * life);
+    return <g key={i}>
+      <circle cx={px} cy={py} r={s * 2.2} fill={colour ?? "#ffe7a3"} opacity={0.3 * shine} />
+      <path fill={colour ?? "#fff8e0"} opacity={shine}
+        d={`M${px} ${py - s * 1.6} L${px + s * 0.3} ${py - s * 0.3} L${px + s * 1.6} ${py} L${px + s * 0.3} ${py + s * 0.3} `
+          + `L${px} ${py + s * 1.6} L${px - s * 0.3} ${py + s * 0.3} L${px - s * 1.6} ${py} L${px - s * 0.3} ${py - s * 0.3} Z`} />
+    </g>;
   }},
   dust: {life: 1.6, draw: ({i, life, x, y, r}, p, colour) => (
-    <circle key={i} cx={x + (r("x") - 0.5) * 200 * Math.sqrt(life)} cy={y - 50 * life * r("v")} r={6 + 22 * life}
-      fill={colour ?? p.stone} opacity={0.5 * fade(life)} />
+    <circle key={i} cx={x + (r("x") - 0.5) * 280 * Math.sqrt(life)} cy={y - 8 - 70 * life * r("v")} r={10 + 36 * life * (0.7 + 0.6 * r("r"))}
+      fill={colour ?? p.stone} opacity={0.55 * fade(life)} />
   )},
   // A low puff thrown out along the ground: landings, hard stops, the skid of a run. Internal; the timeline adds it.
   puff: {life: 0.6, draw: ({i, life, x, y, r}, p, colour) => {
@@ -82,19 +86,33 @@ const KINDS: Record<string, Kind> = {
     const angle = Math.PI * 2 * r("a");
     const speed = 260 + 260 * r("v");
     const sx = x + Math.cos(angle) * speed * age, sy = y + Math.sin(angle) * speed * age + 300 * age * age;
-    return <path key={i} d={`M${sx} ${sy} L${sx - Math.cos(angle) * 14} ${sy - Math.sin(angle) * 14}`}
-      stroke={colour ?? (r("c") > 0.4 ? p.honey : p.bone)} strokeWidth={3} strokeLinecap="round" opacity={1 - life} />;
+    const tail = 16 + 18 * (1 - life);
+    const d = `M${sx} ${sy} L${sx - Math.cos(angle) * tail} ${sy - Math.sin(angle) * tail}`;
+    const hue = colour ?? (r("c") > 0.4 ? p.honey : "#fff1c2");
+    // The first spark of a burst also marks the hit: a bright star that shrinks away.
+    const star = i === 0 && age < 0.14 ? 30 * (1 - age / 0.14) : 0;
+    return <g key={i} strokeLinecap="round">
+      <path d={d} stroke={hue} strokeWidth={9} opacity={0.3 * (1 - life)} />
+      <path d={d} stroke="#fffbe9" strokeWidth={3.5} opacity={1 - life} />
+      {star > 0 && <path fill="#fffbe9" d={`M${x} ${y - star} L${x + star * 0.22} ${y - star * 0.22} L${x + star} ${y} `
+        + `L${x + star * 0.22} ${y + star * 0.22} L${x} ${y + star} L${x - star * 0.22} ${y + star * 0.22} L${x - star} ${y} `
+        + `L${x - star * 0.22} ${y - star * 0.22} Z`} />}
+    </g>;
   }},
   embers: {life: 2.1, draw: ({i, life, age, x, y, r}, p, colour) => {
     const drift = Math.sin(age * 4 + r("phase") * 7) * (10 + life * 23);
-    return <circle key={i} cx={x + drift + (r("x") - 0.5) * 40} cy={y - age * (36 + r("speed") * 61)}
-      r={2 + r("size") * 2 * (1 - life)} fill={colour ?? (i % 2 ? p.honey : p.cloth.orange)}
-      opacity={1 - life} />;
+    const ex = x + drift + (r("x") - 0.5) * 60, ey = y - age * (40 + r("speed") * 70);
+    const er = 2.5 + r("size") * 3 * (1 - life);
+    const hue = colour ?? (i % 2 ? p.honey : p.cloth.orange);
+    return <g key={i} opacity={1 - life}>
+      <circle cx={ex} cy={ey} r={er * 2.8} fill={hue} opacity={0.28} />
+      <circle cx={ex} cy={ey} r={er} fill={hue} />
+    </g>;
   }},
   "stone-chips": {life: 0.7, draw: ({i, life, age, x, y, r}, p, colour) => {
     const px = x + age * (r("x") - 0.5) * 350;
     const py = y - age * (100 + r("y") * 185) + age * age * 220;
-    const size = 3 + r("size") * 9;
+    const size = 5 + r("size") * 11;
     return <path key={i} transform={`translate(${px} ${py}) rotate(${age * (r("spin") - 0.5) * 520})`}
       d={`M${-size} 1 L1 ${-size} L${size} -2 L${size * 0.3} ${size * 0.6} Z`}
       fill={colour ?? (i % 3 ? p.stone : p.clay)} opacity={1 - life} />;
@@ -161,40 +179,76 @@ function SunDisc({effect, x, y, age, envelope}: {effect: EffectState; x: number;
 }
 
 /** A jagged bolt from the sky (or from `from`) down to `to` or `from`, with a white flash and an impact star. */
+/** Strokes of a strike: [start, end] seconds after it begins. Each stroke is a fresh bolt; between them, darkness. */
+const STROKES: [number, number][] = [[0, 0.1], [0.16, 0.27], [0.34, 0.42]];
+
 function LightningStrike({effect, t, origin, age}: {effect: EffectState; t: number; origin: Point; age: number}) {
   const end = effect.targetAt?.(t) ?? origin;
-  const start = effect.targetAt ? origin : {x: end.x + 40, y: -120};
+  const start = effect.targetAt ? origin : {x: end.x + 70, y: -80};
   const length = Math.hypot(end.x - start.x, end.y - start.y) || 1;
   const nx = -(end.y - start.y) / length, ny = (end.x - start.x) / length;
-  const steps = Math.max(7, Math.round(length / 55));
-  const seed = Math.round(effect.start * 100);
-  const point = (i: number, salt: string) => {
-    const along = i / steps, jag = i === 0 || i === steps ? 0 : (random(`bolt-${seed}-${salt}-${i}`) - 0.5) * 2 * 34;
-    return {x: start.x + (end.x - start.x) * along + nx * jag, y: start.y + (end.y - start.y) * along + ny * jag};
+  const steps = Math.max(9, Math.round(length / 42));
+  const stroke = STROKES.findIndex(([a, b]) => age >= a && age < b);
+  const seed = `${Math.round(effect.start * 100)}-${Math.max(0, stroke)}`;
+  // A bolt: a jagged walk from the sky to the mark, the jags largest in the middle, with a fork or two off it.
+  const bolt = (from: Point, to: Point, count: number, reach: number, salt: string) => {
+    const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+    const px = -(to.y - from.y) / len, py = (to.x - from.x) / len;
+    return Array.from({length: count + 1}, (_, i) => {
+      const along = i / count, swing = Math.sin(Math.PI * along);
+      const jag = i === 0 || i === count ? 0 : (random(`bolt-${seed}-${salt}-${i}`) - 0.5) * 2 * reach * (0.45 + swing);
+      return {x: from.x + (to.x - from.x) * along + px * jag, y: from.y + (to.y - from.y) * along + py * jag};
+    });
   };
-  const main = Array.from({length: steps + 1}, (_, i) => point(i, "m"));
-  const d = main.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(" ");
-  const fork = main[Math.floor(steps * 0.45)];
-  const forkD = `M${fork.x} ${fork.y} l${nx * 70 + (end.x - start.x) * 0.1} ${ny * 70 + (end.y - start.y) * 0.12} l${-nx * 22} ${-ny * 22 + 40}`;
-  const live = age < 0.55 && Math.sin(age * 62) > -0.45;
-  const flash = Math.max(0, 1 - age / 0.28) * 0.85;
+  const line = (points: Point[]) => points.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(" ");
+  const main = bolt(start, end, steps, 30, "m");
+  const forks = [0.3, 0.55].map((share, k) => {
+    const from = main[Math.floor(steps * share)];
+    const side = random(`fork-${seed}-${k}`) > 0.5 ? 1 : -1;
+    const to = {x: from.x + side * nx * (70 + 50 * k) + (end.x - start.x) * 0.15, y: from.y + ny * 40 + length * (0.12 + 0.06 * k)};
+    return line(bolt(from, to, 5, 16, `f${k}`));
+  });
+  const d = line(main);
   const colour = effect.colour ?? "#bfe0ff";
-  const ring = Math.min(1, age / 0.5);
+  const lit = stroke >= 0;
+  // The sky lights on each stroke, strongest on the first.
+  const flash = lit ? [0.55, 0.35, 0.22][stroke] * (1 - (age - STROKES[stroke][0]) / (STROKES[stroke][1] - STROKES[stroke][0])) : 0;
+  const ring = Math.min(1, age / 0.55);
+  const glow = Math.max(0, 1 - age / 0.6);
+  const id = `strike-${seed}`;
   return (
     <g pointerEvents="none" strokeLinecap="round" strokeLinejoin="round" fill="none">
-      <rect x={-1600} y={-1200} width={4600} height={3200} fill="#ffffff" stroke="none" opacity={flash} />
-      {live && <>
-        <path d={d} stroke={colour} strokeWidth={26} opacity={0.35} />
-        <path d={d} stroke={colour} strokeWidth={12} opacity={0.8} />
-        <path d={d} stroke="#ffffff" strokeWidth={5} />
-        <path d={forkD} stroke={colour} strokeWidth={6} opacity={0.9} />
-        <path d={forkD} stroke="#ffffff" strokeWidth={2.5} />
+      <defs>
+        <radialGradient id={`${id}-glow`}>
+          <stop offset="0" stopColor="#ffffff" stopOpacity={0.95} />
+          <stop offset="0.35" stopColor={colour} stopOpacity={0.6} />
+          <stop offset="1" stopColor={colour} stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      {flash > 0 && <rect x={-1600} y={-1200} width={4600} height={3200} fill="#e8f2ff" stroke="none" opacity={flash} />}
+      {lit && <>
+        <path d={d} stroke={colour} strokeWidth={44} opacity={0.16} />
+        <path d={d} stroke={colour} strokeWidth={20} opacity={0.4} />
+        {forks.map((fork, k) => <path key={k} d={fork} stroke={colour} strokeWidth={8} opacity={0.75} />)}
+        <path d={d} stroke={colour} strokeWidth={10} opacity={0.95} />
+        {forks.map((fork, k) => <path key={`c${k}`} d={fork} stroke="#ffffff" strokeWidth={3} />)}
+        <path d={d} stroke="#ffffff" strokeWidth={4.5} />
       </>}
-      <circle cx={end.x} cy={end.y} r={30 + 120 * ring} stroke={colour} strokeWidth={6 * (1 - ring)} opacity={0.9 * (1 - ring)} />
-      {age < 0.4 && <circle cx={end.x} cy={end.y} r={46 * (1 - age / 0.4)} fill="#ffffff" stroke="none" opacity={0.9} />}
+      {/* Where it lands: a hot glow, sparks thrown out, and a ring running out along the ground. */}
+      {glow > 0 && <circle cx={end.x} cy={end.y} r={70 + 50 * (1 - glow)} fill={`url(#${id}-glow)`} stroke="none" opacity={glow} />}
+      {age < 0.5 && Array.from({length: 9}, (_, i) => {
+        const angle = -Math.PI * (0.08 + 0.84 * random(`spark-${effect.start}-${i}`));
+        const fly = ease01(age / 0.5) * (50 + 60 * random(`spark-len-${effect.start}-${i}`));
+        const x = end.x + Math.cos(angle) * fly, y = end.y + Math.sin(angle) * fly + 140 * (age / 0.5) ** 2;
+        return <path key={i} d={`M${x.toFixed(1)} ${y.toFixed(1)} l${(Math.cos(angle) * 10).toFixed(1)} ${(Math.sin(angle) * 10).toFixed(1)}`}
+          stroke="#fff6d8" strokeWidth={3} opacity={1 - age / 0.5} />;
+      })}
+      <circle cx={end.x} cy={end.y} r={36 + 130 * ring} stroke={colour} strokeWidth={6 * (1 - ring)} opacity={0.85 * (1 - ring)} />
     </g>
   );
 }
+
+const ease01 = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 2;
 
 /** The streak a fast flyer or faller leaves: the path it took in the last moments, thin at the tail, drawn behind it. */
 function MotionTrail({effect, t, envelope}: {effect: EffectState; t: number; envelope: number}) {

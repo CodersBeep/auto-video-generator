@@ -245,6 +245,9 @@ export const Action = z.discriminatedUnion("do", [
   /** Sets the held prop down in front of the actor, or on top of another prop. */
   z.object({...base, do: z.literal("put-down"), who: id, on: id.optional()}),
   z.object({...base, do: z.literal("throw"), who: id, to: Destination}),
+  /** Draw the held bow and loose an arrow at a target (default 1.6 s): the arrow flies and sticks. `arrow` names an
+   *  arrow prop to fly; left out, one is added for the shot. */
+  z.object({...base, do: z.literal("shoot"), who: id, target, arrow: id.optional()}),
   /** Walks a prop along in front of the actor's hands. */
   z.object({...base, do: z.literal("push"), who: id, target: id, to: Destination}),
   /** Kraken reaches a boat, grips its hull, then lets go within the given duration. */
@@ -355,7 +358,25 @@ export const Caption = z.object({
   words: z.array(z.object({t: seconds, text: z.string()})).optional(),
 });
 
-export const Scene = z.object({
+/** A shot with no arrow named gets its own hidden arrow prop, so every shot has something in flight. */
+function arrowsForShots(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || !Array.isArray((raw as {timeline?: unknown}).timeline)) return raw;
+  const scene = raw as {timeline: Record<string, unknown>[]; props?: Record<string, unknown>[]; actors?: {id?: string; at?: unknown}[]};
+  if (!scene.timeline.some(cue => cue?.do === "shoot" && !cue.arrow)) return raw;
+  const props = [...(scene.props ?? [])];
+  const timeline = scene.timeline.map((cue, i) => {
+    if (cue?.do !== "shoot" || cue.arrow || typeof cue.who !== "string") return cue;
+    const arrow = `${cue.who}-arrow-${i}`;
+    if (!props.some(prop => prop.id === arrow)) {
+      const archer = scene.actors?.find(actor => actor.id === cue.who);
+      props.push({id: arrow, kind: "arrow", at: archer?.at ?? "center", hidden: true});
+    }
+    return {...cue, arrow};
+  });
+  return {...scene, props, timeline};
+}
+
+export const Scene = z.preprocess(arrowsForShots, z.object({
   id,
   narration: z.string().default(""),
   planned_blocking: z.boolean().optional(),
@@ -365,6 +386,17 @@ export const Scene = z.object({
     role: z.string().min(1).max(60).optional(),
     start: seconds,
   })).optional(),
+  /**
+   * A dramatic name title for a major character (engine/NameReveal.tsx), starting as the narrator says the name.
+   * The Python side (name_reveals.py) picks who gets one and when; `who` is the actor it introduces.
+   */
+  name_reveal: z.object({
+    who: id.optional(),
+    name: z.string().min(1).max(32),
+    epithet: z.string().min(1).max(48).optional(),
+    start: seconds,
+    duration: z.number().min(1.5).max(6).default(3.4),
+  }).optional(),
   duration: z.number().min(0.5).max(120),
   /** Where the scene happens; graphic scenes can leave it out and get plain paper. */
   setting: z.object({
@@ -462,7 +494,7 @@ export const Scene = z.object({
   /** The beat the scene turns on, as the planner marks it; not used when drawing. */
   key: z.object({t: seconds, pattern: z.string().nullish(), word: z.string().optional()}).optional(),
   captions: z.array(Caption).default([]),
-});
+}));
 
 export const MythTradition = z.enum(["Indian", "Greek", "Norse", "other"]);
 export type Tradition = z.infer<typeof MythTradition>;
@@ -481,6 +513,10 @@ export const Episode = z.object({
   packaging: z.object({climax: id.optional()}).optional(),
   /** The finishing layer over story scenes: soft grade, vignette, grain. */
   finish: z.boolean().default(true),
+  /** Slow drift of the drawn camera on every shot (engine/motion-life.ts): 0 holds the frame still, 1 is the default. */
+  camera_life: z.number().min(0).max(2).default(1),
+  /** Smear fast moves (throws, leaps, flights, quick camera moves) along their path. */
+  motion_blur: z.boolean().default(true),
   cast: z.record(id, Look).default({}),
   /** SVG for icon props by name, filled in by the Python side from the icon library. */
   icons: z.record(z.string(), z.string()).default({}),
