@@ -355,13 +355,15 @@ class SafetyBlockTests(unittest.TestCase):
 
 
 class SettingsTests(unittest.TestCase):
-    def test_settings_default_to_gemini_orus_and_edge_is_selectable(self):
+    @patch.object(Path, "is_file", return_value=False)
+    def test_settings_default_to_gemini_orus_and_other_engines_are_selectable(self, _is_file):
         pace = narration.settings({})
         self.assertEqual("gemini", pace["NARRATION_ENGINE"])
         self.assertEqual("Orus", pace["NARRATION_GEMINI_VOICE"])
         self.assertEqual("gemini-3.1-flash-tts-preview", pace["NARRATION_GEMINI_MODEL"])
         self.assertIn("warm, deep-voiced Indian storyteller", pace["NARRATION_STYLE"])
         self.assertEqual("edge", narration.settings({"NARRATION_ENGINE": "edge"})["NARRATION_ENGINE"])
+        self.assertEqual("google-gemini", narration.settings({"NARRATION_ENGINE": "google-gemini"})["NARRATION_ENGINE"])
         self.assertEqual("gemini", narration.settings({"NARRATION_ENGINE": "bogus"})["NARRATION_ENGINE"])
         self.assertEqual("edge", narration.settings({"NARRATION_FALLBACK": "edge"})["NARRATION_FALLBACK"])
         self.assertEqual("", narration.settings({"NARRATION_FALLBACK": "x"})["NARRATION_FALLBACK"])

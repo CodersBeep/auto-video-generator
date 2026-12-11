@@ -866,7 +866,7 @@ def render_episode(source, work, output, args):
     continuing = {index for first, last in lines for index in range(first, last)}  # all but a line's last shot
     narrated = [None] * len(scenes)
     gemini = {}  # scene index (or "cta") -> (voice, words): every line of the episode, in a few requests
-    if pace["NARRATION_ENGINE"] in ("gemini", "magpie", "sarvam"):
+    if pace["NARRATION_ENGINE"] in ("gemini", "magpie", "sarvam", "google", "google-gemini"):
         import gemini_tts
         import magpie_tts
         import sarvam_tts
@@ -874,7 +874,10 @@ def render_episode(source, work, output, args):
         wanted = [(index, scene.get("narration", "")) for index, scene in enumerate(scenes)] \
             + ([("cta", cta)] if cta else [])
         softened = {}
-        engine = {"magpie": magpie_tts, "sarvam": sarvam_tts}.get(pace["NARRATION_ENGINE"], gemini_tts)
+        if pace["NARRATION_ENGINE"] in ("google", "google-gemini"):
+            import google_tts as engine
+        else:
+            engine = {"magpie": magpie_tts, "sarvam": sarvam_tts}.get(pace["NARRATION_ENGINE"], gemini_tts)
         gemini = engine.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish, rewritten=softened)
         # Lines Gemini's safety filter refused were narrated in gentler words: those words now replace the scene's
         # narration, so subtitles, captions, word timings and the saved episode all match what is spoken.

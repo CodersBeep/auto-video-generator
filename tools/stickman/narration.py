@@ -57,7 +57,9 @@ def settings(environ=None):
         if key in TEXT_KEYS:
             value = value.strip()
             if key == "NARRATION_ENGINE":
-                value = value.lower() if value.lower() in ("gemini", "magpie", "sarvam", "edge") else DEFAULTS[key]
+                value = value.lower()
+                if value not in ("gemini", "magpie", "sarvam", "google", "google-gemini", "edge"):
+                    value = DEFAULTS[key]
             elif key == "NARRATION_FALLBACK":
                 value = "edge" if value.lower() == "edge" else ""
             out[key] = value or (DEFAULTS[key] if key != "NARRATION_FALLBACK" else "")
