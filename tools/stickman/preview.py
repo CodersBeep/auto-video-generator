@@ -205,8 +205,22 @@ def main():
             # The narration, for the Java app's script record (the same shape as a planner's shot list).
             output.with_suffix(".shots").write_text(episode_job.shot_lines(job["episode"]), encoding="utf-8")
             args.youtube_copy = False
+            topic = job.get("topic")
+            if topic:
+                for note in job["notes"]:
+                    print(f"Topic note: {note}", flush=True)
+                # The topic's voice, unless the environment already names one.
+                os.environ.setdefault("NARRATION_ENGINE", topic["voice"]["engine"])
+                os.environ.setdefault("SARVAM_PACE", str(topic["voice"]["pace"]))
             with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
-                render_episode(staged, Path(directory), output, args)
+                rendered = render_episode(staged, Path(directory), output, args)
+            if topic:
+                import compile_topic
+
+                # The YouTube copy with the chapter list from the real chapter start times, for the Java app.
+                copy = compile_topic.youtube_copy(topic, rendered)
+                output.with_suffix(".youtube.json").write_text(json.dumps(copy, indent=2, ensure_ascii=False) + "\n",
+                                                               encoding="utf-8")
         except ValueError as error:
             parser.exit(1, f"{error}\n")
         return

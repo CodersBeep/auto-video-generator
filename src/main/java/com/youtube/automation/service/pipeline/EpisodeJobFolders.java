@@ -21,7 +21,9 @@ import java.util.stream.Stream;
 
 /**
  * The episode job queue on disk: {@code queued/ -> rendering/ -> done/}, or {@code failed/} with a log beside the
- * file. Each job file is a fully staged episode plus its YouTube copy and publish time (tools/stickman/episode_job.py).
+ * file. Each job file is a fully staged episode plus its YouTube copy and publish time (tools/stickman/episode_job.py),
+ * or a topic file ({@code "version": 2}, tools/stickman/compile_topic.py) whose copy and publish time sit under
+ * {@code meta}.
  * Its status is the folder it is in, and it changes only by an atomic rename, so a file is never picked up twice.
  *
  * <p>A file {@code nachiketa.json} becomes the job {@code queue-nachiketa}.</p>
@@ -117,7 +119,7 @@ public class EpisodeJobFolders {
             return Optional.empty();
         }
         try {
-            return Optional.of(publishTime(mapper.readTree(file.toFile()).path("publish_at").asText("")));
+            return Optional.of(publishTime(copy(mapper.readTree(file.toFile())).path("publish_at").asText("")));
         } catch (IOException | DateTimeParseException e) {
             return Optional.empty();
         }
@@ -127,16 +129,32 @@ public class EpisodeJobFolders {
         return OffsetDateTime.parse(value.strip().replaceFirst("^(\\d{4}-\\d{2}-\\d{2}) ", "$1T")).toInstant();
     }
 
+    /** True for a topic file (version 2), which keeps its YouTube copy and publish time under {@code meta}. */
+    public static boolean isTopic(JsonNode job) {
+        return job.path("version").asInt(1) == 2;
+    }
+
+    /** The node holding {@code publish_at} and {@code youtube}: the job itself, or a topic file's {@code meta}. */
+    private static JsonNode copy(JsonNode job) {
+        return isTopic(job) ? job.path("meta") : job;
+    }
+
     /** The header of a checked job file: YouTube copy and the episode title, without the scenes. */
     public Header header(Path file) throws IOException {
         JsonNode job = mapper.readTree(file.toFile());
-        JsonNode youtube = job.path("youtube");
+        JsonNode header = copy(job);
+        JsonNode youtube = header.path("youtube");
+        String title = youtube.path("title").asText("").strip();
+        String episodeTitle = (isTopic(job) ? job.path("meta") : job.path("episode")).path("title").asText("").strip();
+        return new Header(title, youtube.path("description").asText(""), tags(youtube),
+                episodeTitle.isEmpty() ? title : episodeTitle, publishTime(header.path("publish_at").asText("")));
+    }
+
+    /** YouTube tags as the job record keeps them: one comma-separated string. */
+    public static String tags(JsonNode youtube) {
         List<String> tags = new java.util.ArrayList<>();
         youtube.path("tags").forEach(tag -> tags.add(tag.asText().strip()));
-        String title = youtube.path("title").asText("").strip();
-        String episodeTitle = job.path("episode").path("title").asText("").strip();
-        return new Header(title, youtube.path("description").asText(""), String.join(",", tags),
-                episodeTitle.isEmpty() ? title : episodeTitle, publishTime(job.path("publish_at").asText("")));
+        return String.join(",", tags);
     }
 
     public record Header(String title, String description, String tags, String topic, Instant publishAt) { }

@@ -2,6 +2,8 @@
  * Command line for the Python pipeline.
  *
  *   tsx render.ts check    <episode.json>                       print problems as JSON, exit 1 if any
+ *   tsx render.ts topic-check <topic.json>                      the same for a topic file (version 2); prints the
+ *                                                               topic with its defaults filled in when it passes
  *   tsx render.ts manifest                                      print what the library can draw
  *   tsx render.ts video    <episode.json> <out.mp4>             render the silent picture track
  *   tsx render.ts still    <episode.json> <scene-id> <seconds> <out.png>
@@ -17,6 +19,7 @@ import {bundle} from "@remotion/bundler";
 import {renderMedia, renderStill, selectComposition} from "@remotion/renderer";
 import {Episode} from "./src/spec/schema";
 import {check, manifest} from "./src/spec/check";
+import {checkTopic} from "./src/spec/topic";
 import {stageImages} from "./src/spec/images";
 import {stageFonts} from "./src/theme/stage-fonts";
 import {sceneFrames} from "./src/engine/Episode";
@@ -61,6 +64,11 @@ async function main() {
     case "check": {
       const {problems} = check(JSON.parse(readFileSync(args[0], "utf-8")));
       console.log(JSON.stringify({problems}));
+      process.exit(problems.length ? 1 : 0);
+    }
+    case "topic-check": {
+      const {topic, problems} = checkTopic(JSON.parse(readFileSync(args[0], "utf-8")));
+      console.log(JSON.stringify(problems.length ? {problems} : {problems, topic}));
       process.exit(problems.length ? 1 : 0);
     }
     case "manifest":

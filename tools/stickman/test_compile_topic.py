@@ -1,0 +1,167 @@
+import copy
+import json
+import unittest
+from pathlib import Path
+
+import compile_topic
+import episode_job
+import remotion_render
+
+TOPICS = Path(__file__).resolve().parent / "topics"
+
+
+def read(name):
+    return json.loads((TOPICS / name).read_text(encoding="utf-8"))
+
+
+class SchemaTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.moon_problems, cls.moon = compile_topic.schema_check(read("moon-south-pole.json"))
+
+    def test_the_worked_example_passes_and_gets_its_defaults(self):
+        self.assertEqual(self.moon_problems, [])
+        self.assertEqual(self.moon["theme"], "myth-dark")
+        self.assertEqual(self.moon["chapters"][0]["beats"][1]["over"], [])
+
+    def test_a_broken_topic_names_every_problem(self):
+        found, topic = compile_topic.schema_check(read("broken-example.json"))
+        self.assertIsNone(topic)
+        text = "\n".join(found)
+        for expected in ('at_word "2020" is not a word of say', "say has 4 sentences", "needs a title for its card",
+                         "every beat outside the end needs show", "the cold open comes first", "the id b1 is used twice",
+                         "ravi is not in the cast"):
+            self.assertIn(expected, text)
+
+    def test_the_job_check_adds_youtube_rules(self):
+        found, _ = episode_job.topic_problems(read("broken-example.json"), draw=False)
+        self.assertIn("meta.publish_at 'next friday' is not an ISO 8601 time", found)
+        self.assertIn("meta.youtube.title cannot hold < or >", found)
+
+
+class CompileTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        _, topic = compile_topic.schema_check(read("moon-south-pole.json"))
+        cls.topic = topic
+        cls.episode, cls.notes = compile_topic.compile_topic(copy.deepcopy(topic), stage=False)
+        cls.scenes = {scene["id"]: scene for scene in cls.episode["scenes"]}
+
+    def test_chapter_cards_are_numbered_with_their_emblems(self):
+        cards = [s["card"] for s in self.episode["scenes"] if (s.get("card") or {}).get("chapter")]
+        self.assertEqual([(c["number"], c["title"]) for c in cards],
+                         [(1, "The crash that taught everything"), (2, "Twenty minutes of terror"),
+                          (3, "Why the south pole matters")])
+        self.assertEqual(cards[0]["emblem"], "moon")
+        self.assertEqual(self.episode["topic"]["roles"]["chapter-c3"], "legacy")
+
+    def test_the_end_beat_becomes_the_calm_question_card(self):
+        end = self.episode["scenes"][-1]
+        self.assertEqual(end["id"], "end")
+        self.assertTrue(end["card"]["calm"])
+        self.assertEqual(end["narration"], "Would you have tried again after the crash?")
+
+    def test_story_beats_are_staged_in_library_places(self):
+        b1 = self.scenes["b1"]
+        self.assertEqual(b1["setting"], {"id": "lab", "mood": "night", "time": "night"})
+        self.assertEqual([(a["id"], a["at"]) for a in b1["actors"]], [("anika", "center-left"), ("ravi", "center-right")])
+        self.assertEqual(b1["camera"][0]["on"], "anika")
+        self.assertIn("beat b1: no place 'mission control'; showing lab", self.notes)
+
+    def test_stamps_start_near_their_word_and_numbers_are_split(self):
+        stamp = self.scenes["c1b1"]["stamp"]
+        self.assertEqual(stamp["at_word"], "2019")
+        self.assertLess(stamp["start"], 1.5)
+        # The first scene carries the story's title for its first seconds; its stamp follows the title.
+        self.assertEqual(self.scenes["b1"]["stamp"]["start"], compile_topic.OPENING_TITLE)
+        number = self.scenes["b2"]["number"]
+        self.assertEqual((number["value"], number["decimals"], number["unit"], number["layout"]), (2.1, 1, "km", "full"))
+        self.assertGreaterEqual(self.scenes["b2"]["duration"], compile_topic.NUMBER_SCENE)
+
+    def test_unbuilt_components_stand_in_with_a_note(self):
+        self.assertEqual(self.scenes["c3b1"]["graphic"], {"type": "map", "data": "India",
+                                                          "heading": "Fourth to land, first at the pole"})
+        self.assertEqual(self.scenes["c1b2"]["graphic"]["type"], "steps")
+        self.assertEqual(self.scenes["c1b3"]["graphic"]["data"], "2019 = 500 m by 500 m; 2023 = 4 km by 2.5 km")
+        self.assertTrue(any("zoom_from wait for the map component" in note for note in self.notes))
+
+    def test_a_chapters_last_beat_holds_longer_and_music_starts_on_the_first_shot(self):
+        self.assertEqual(self.scenes["c1b3"]["hold"], compile_topic.CHAPTER_END_HOLD)
+        self.assertEqual(self.scenes["c1b2"]["hold"], compile_topic.DEFAULT_HOLD)
+        self.assertEqual(self.scenes["b1"]["music"], "low")
+
+    def test_the_compiled_episode_draws(self):
+        self.assertEqual(compile_topic.drawing_problems(self.episode), [])
+
+
+class StagedTest(unittest.TestCase):
+    def test_the_myth_is_cut_into_sentence_shots_that_draw(self):
+        _, topic = compile_topic.schema_check(read("dog-over-paradise.json"))
+        episode, _ = compile_topic.compile_topic(topic)
+        ids = [scene["id"] for scene in episode["scenes"]]
+        self.assertGreater(len(ids), 18)
+        self.assertEqual(ids.count("chapter-climb"), 1)
+        groups = {(s.get("sequence") or {}).get("group") for s in episode["scenes"]}
+        self.assertTrue({"north", "refuse", "embrace"} <= groups)
+        self.assertEqual(compile_topic.drawing_problems(episode), [])
+
+
+class ChapterListTest(unittest.TestCase):
+    def scenes(self, lengths):
+        out = []
+        for index, (kind, seconds) in enumerate(lengths):
+            scene = {"id": f"s{index}", "duration": seconds}
+            if kind == "card":
+                scene["card"] = {"chapter": True, "title": f"Part {index}"}
+            elif kind == "end":
+                scene["id"] = "end"
+            out.append(scene)
+        return {"scenes": out}
+
+    def test_chapter_starts_follow_the_scene_lengths(self):
+        episode = self.scenes([("line", 20), ("card", 3), ("line", 40), ("card", 3), ("line", 70.5), ("end", 5)])
+        self.assertEqual(compile_topic.chapter_list(episode, "Intro"), ["0:00 Intro", "0:20 Part 1", "1:03 Part 3"])
+
+    def test_youtube_ignores_short_chapters_so_none_are_listed(self):
+        episode = self.scenes([("line", 5), ("card", 3), ("line", 40), ("card", 3), ("line", 40), ("end", 5)])
+        self.assertEqual(compile_topic.chapter_list(episode), [])
+
+    def test_the_description_gets_the_list(self):
+        topic = {"meta": {"youtube": {"title": "T", "description": "About.", "tags": []}},
+                 "chapters": [{"role": "cold_open", "title": "The landing"}]}
+        episode = self.scenes([("line", 20), ("card", 3), ("line", 40), ("card", 3), ("line", 40), ("end", 5)])
+        self.assertEqual(compile_topic.youtube_copy(topic, episode)["description"],
+                         "About.\n\nChapters\n0:00 The landing\n0:20 Part 1\n1:03 Part 3")
+
+
+class RenderTimingTest(unittest.TestCase):
+    def test_overlays_move_onto_their_spoken_word_and_the_line_makes_room(self):
+        scenes = [
+            {"id": "a", "duration": 3.0, "sequence": {"group": "b1"}, "words": [[0.0, 0.4, "23rd"], [0.5, 1.2, "2023,"]],
+             "stamp": {"date": "23 August 2023", "at_word": "2023", "start": 0.4, "duration": 4.5}},
+            {"id": "b", "duration": 2.0, "sequence": {"group": "b1"}},
+            {"id": "c", "duration": 4.0, "sequence": {"group": "b2"}},
+        ]
+        moved = remotion_render.fit_overlays(scenes)
+        self.assertEqual(scenes[0]["stamp"]["start"], 0.4)
+        self.assertEqual(len(moved), 1)
+        self.assertAlmostEqual(scenes[1]["duration"], 2.0)  # 0.4 + 4.5 fits in the line's 5 seconds
+        scenes[0]["words"] = [[0.0, 0.4, "23rd"], [1.5, 2.0, "2023"]]
+        remotion_render.fit_overlays(scenes)
+        self.assertEqual(scenes[0]["stamp"]["start"], 1.4)
+        self.assertAlmostEqual(scenes[1]["duration"], 2.95)  # the line's last shot grows; the next line does not
+        self.assertEqual(scenes[2]["duration"], 4.0)
+
+    def test_the_first_scenes_overlay_waits_for_the_story_title(self):
+        scenes = [{"id": "a", "duration": 6.0, "words": [[0.5, 1.0, "2023"]],
+                   "stamp": {"date": "2023", "at_word": "2023", "start": 0, "duration": 4.5}}]
+        remotion_render.fit_overlays(scenes, title=True)
+        self.assertEqual(scenes[0]["stamp"]["start"], remotion_render.OPENING_TITLE)
+        self.assertAlmostEqual(scenes[0]["duration"], 7.55)
+
+    def test_a_beats_hold_sets_the_gap_after_its_line(self):
+        self.assertEqual(remotion_render.line_gap({"narration": "A line.", "hold": 1.2}, {}), 1.2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "broken-example",
+    "title": "A topic with mistakes in it",
+    "publish_at": "next friday",
+    "youtube": {"title": "A topic with <mistakes>"}
+  },
+  "cast": {"anika": {"rig": "woman", "outfit": "coat"}},
+  "chapters": [
+    {"id": "c1", "role": "chapter", "beats": [
+      {"id": "b1", "say": "The lander went silent in 2019.",
+       "show": {"type": "story", "subject": "ravi"},
+       "over": [{"type": "stamp", "date": "7 September 2019", "at_word": "2020"}]},
+      {"id": "b1", "say": "One. Two. Three. Four sentences is too many for one beat."}
+    ]},
+    {"id": "open", "role": "cold_open", "beats": []}
+  ]
+}

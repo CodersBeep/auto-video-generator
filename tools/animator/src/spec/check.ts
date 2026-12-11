@@ -19,6 +19,7 @@ import {ROOMS, ROOM_TRADITIONS} from "../world/rooms";
 import {LIGHTS, MOODS} from "../world/mood";
 import {resolveTheme, THEMES, type Theme} from "../theme/themes";
 import {stampTimes} from "../documentary/Stamp";
+import {topicManifest} from "./topic";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
 function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, context?: ShotContext): string | undefined {
@@ -67,9 +68,22 @@ function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, co
 const READ_HOLD = 1.2;
 
 /** Timing and placement rules for the themed overlays (stamp, number reveal) and chapter cards. */
-function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Theme): string[] {
+export function overlayRoom(episode: EpisodeSpec, index: number): number {
+  const scene = episode.scenes[index];
+  const line = scene.sequence?.group;
+  let room = scene.duration;
+  for (const next of episode.scenes.slice(index + 1)) {
+    if (!line || next.card || next.graphic || next.replay || next.sequence?.group !== line) break;
+    room += next.duration;
+  }
+  return room;
+}
+
+function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Theme, index: number): string[] {
   const problems: string[] = [];
-  const fits = (start: number, duration: number) => start + duration <= scene.duration + 0.05;
+  // An overlay may run on over the next sentence shots of the same line (topic beats are cut into such shots).
+  const room = overlayRoom(episode, index);
+  const fits = (start: number, duration: number) => start + duration <= room + 0.05;
   if (scene.card) {
     if (scene.stamp || scene.number) problems.push("a card scene cannot carry a stamp or a number reveal");
     if (scene.card.number !== undefined && !scene.card.chapter) problems.push("only chapter cards take a number");
@@ -157,7 +171,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
       }
     }
     elapsed += scene.duration;
-    if (theme) problems.push(...documentaryProblems(episode, scene, theme).map(problem => `${where}: ${problem}`));
+    if (theme) problems.push(...documentaryProblems(episode, scene, theme, index).map(problem => `${where}: ${problem}`));
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
     if (scene.setting.room && !ROOMS[scene.setting.room]) problems.push(`${where}: no room ${scene.setting.room}; rooms: ${Object.keys(ROOMS).join(", ")}`);
     if (scene.inset?.setting && !SETTINGS[scene.inset.setting.id]) problems.push(`${where}: inset shows no setting ${scene.inset.setting.id}`);
@@ -268,6 +282,7 @@ export function manifest() {
       number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
       chapter: "card {title, chapter: true, number?, emblem?}: a chapter card over the chapter's blurred first picture; number draws large above the title, emblem is an icon name from the episode's icons.",
     },
+    topic: topicManifest(),
     actions: ACTIONS,
     rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, human_rigs: HUMAN_RIGS, front_heads: FRONT_HEADS, heads: HEADS, presets: Object.fromEntries(Object.entries(PRESETS).map(([id, preset]) => [id, preset.description]))},
     effects: EFFECTS,

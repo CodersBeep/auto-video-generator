@@ -6,6 +6,9 @@
 
 The Java app's folder intake (jobs/queued -> rendering -> done | failed) runs `check` on every dropped file, and the
 renderer (preview.py --job) renders the episode with no model calls: the only paid call left is the narration voice.
+
+A topic file ({"version": 2, "meta": {...}, "chapters": [...]}, compile_topic.py) is a job too: `check` validates it
+and the episode it compiles to, and `load` compiles it, so the renderer takes either kind.
 The code-only finishing passes (shot pass, places, room tours, hero pass, mood grades) run when the episode is
 staged, so the job holds exactly what was approved; nothing re-stages it at render time.
 
@@ -44,12 +47,23 @@ def publish_time(value):
     return moment
 
 
+def is_topic(job):
+    """True for a topic file (version 2), which compile_topic.py turns into the job's episode."""
+    return isinstance(job, dict) and job.get("version") == 2
+
+
 def header_problems(job):
     """Problems with everything but the episode's drawing: the header, the YouTube copy and the episode's shape."""
     if not isinstance(job, dict):
         return ["The job must be a JSON object"]
     found = [f"Unknown top-level key {key!r}" for key in sorted(set(job) - KEYS)]
     found += [f"Missing {key!r}" for key in sorted(KEYS - set(job))]
+    return found + copy_problems(job) + episode_shape_problems(job)
+
+
+def copy_problems(job):
+    """Problems with the publish time and the YouTube copy, the rules YouTube itself enforces."""
+    found = []
     if "publish_at" in job:
         try:
             publish_time(job["publish_at"])
@@ -83,6 +97,11 @@ def header_problems(job):
             found.append("youtube.tags cannot hold commas, < or >")
         elif len(",".join(tag.strip() for tag in tags)) > TAGS_LIMIT:
             found.append(f"youtube.tags are over YouTube's {TAGS_LIMIT} characters together")
+    return found
+
+
+def episode_shape_problems(job):
+    found = []
     episode = job.get("episode")
     if "episode" in job:
         if not isinstance(episode, dict) or not isinstance(episode.get("scenes"), list) or not episode["scenes"]:
@@ -107,7 +126,34 @@ def drawing_problems(episode):
         return [f"The animator could not check the episode: {(result.stderr or result.stdout).strip()[:500]}"]
 
 
+def topic_header(topic):
+    """The publish time and YouTube copy of a topic, in a job's shape, for copy_problems."""
+    meta = topic.get("meta") if isinstance(topic.get("meta"), dict) else {}
+    return {key: value for key, value in (("publish_at", meta.get("publish_at")), ("youtube", meta.get("youtube")))
+            if value is not None}
+
+
+def topic_problems(topic, draw=True):
+    """(problems, notes) for a topic file: its schema, its YouTube copy, then the episode it compiles to."""
+    import compile_topic
+
+    found, parsed = compile_topic.schema_check(topic)
+    # YouTube's own rules on the copy (an offset on the publish time, no < or >), beside the schema's problems.
+    found += [f"meta.{problem}" for problem in copy_problems(topic_header(topic))]
+    if found:
+        return found, []
+    try:
+        episode, notes = compile_topic.compile_topic(parsed, stage=draw)
+    except ValueError as error:
+        return [str(error)], []
+    if draw:
+        found = [f"compiled episode: {problem}" for problem in compile_topic.drawing_problems(episode)]
+    return found, notes
+
+
 def problems(job, draw=True):
+    if is_topic(job):
+        return topic_problems(job, draw)[0]
     found = header_problems(job)
     if not found and draw:
         found = drawing_problems(job["episode"])
@@ -115,11 +161,21 @@ def problems(job, draw=True):
 
 
 def load(path):
-    """The job in the file, or ValueError naming what is wrong with its header."""
+    """The job in the file, or ValueError naming what is wrong with its header. A topic file comes back compiled:
+    {"publish_at", "youtube", "episode", "topic", "notes"}."""
     try:
         job = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise ValueError(f"Cannot read the job {path}: {error}") from None
+    if is_topic(job):
+        import compile_topic
+
+        found, topic = compile_topic.schema_check(job)
+        found = found or [f"meta.{problem}" for problem in copy_problems(topic_header(topic))]
+        if found:
+            raise ValueError(f"The topic {path} is invalid: " + "; ".join(found))
+        episode, notes = compile_topic.compile_topic(topic)
+        return {**topic_header(topic), "episode": episode, "topic": topic, "notes": notes}
     found = header_problems(job)
     if found:
         raise ValueError(f"The job {path} is invalid: " + "; ".join(found))
@@ -158,8 +214,12 @@ def main(argv=None):
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
             found = [f"Cannot read the job: {error}"]
         else:
-            found = problems(job, draw=not args.no_draw)
-        print(json.dumps({"problems": found}, ensure_ascii=False))
+            notes = []
+            if is_topic(job):
+                found, notes = topic_problems(job, draw=not args.no_draw)
+            else:
+                found = problems(job, draw=not args.no_draw)
+        print(json.dumps({"problems": found, "notes": notes} if notes else {"problems": found}, ensure_ascii=False))
         return 1 if found else 0
 
     episode = json.loads(args.episode.read_text(encoding="utf-8"))

@@ -1,5 +1,7 @@
 package com.youtube.automation.service.pipeline;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.constants.AppConstants;
 import com.youtube.automation.exception.ResourceNotFoundException;
@@ -65,6 +67,8 @@ public class IllustratedVideoPipeline {
         gate.render(jobId, () -> states.claimIllustratedRender(jobId), () -> renderClaimed(jobId));
         return CompletableFuture.completedFuture(null);
     }
+
+    private static final ObjectMapper COPY_READER = new ObjectMapper();
 
     private void renderClaimed(String jobId) {
         Path output = storage.getVideosPath(jobId).resolve("final.mp4");
@@ -141,6 +145,7 @@ public class IllustratedVideoPipeline {
                 storage.saveFile(storage.getScenesPath(jobId).resolve("illustrated-scenes.json"), Files.readAllBytes(scenePlan));
             }
             if (queued) {
+                takeRenderedCopy(jobId, output);
                 folders.move(jobFile, EpisodeJobFolders.Stage.DONE);  // done/ holds the publish time for the upload
             }
             states.updateStatus(jobId, VideoStatus.READY_FOR_UPLOAD);
@@ -152,6 +157,29 @@ public class IllustratedVideoPipeline {
                 failJobFile(jobId, jobFile, e.getMessage(), logFile);
             }
         }
+    }
+
+    /**
+     * A topic job's render writes its YouTube copy beside the video, with the chapter list from the real chapter start
+     * times (compile_topic.youtube_copy). That copy replaces the one recorded when the job was queued.
+     */
+    private void takeRenderedCopy(String jobId, Path output) throws IOException {
+        Path copy = output.resolveSibling(output.getFileName().toString().replaceFirst("\\.mp4$", ".youtube.json"));
+        if (!Files.isRegularFile(copy)) {
+            return;
+        }
+        JsonNode youtube = COPY_READER.readTree(copy.toFile());
+        VideoJob job = jobs.findByJobId(jobId).orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
+        String title = youtube.path("title").asText("").strip();
+        if (!title.isEmpty()) {
+            job.setTitle(title);
+        }
+        job.setDescription(youtube.path("description").asText(job.getDescription()));
+        if (youtube.has("tags")) {
+            job.setTags(EpisodeJobFolders.tags(youtube));
+        }
+        jobs.save(job);
+        log.info("Took the rendered YouTube copy for job {} from {}", jobId, copy);
     }
 
     /** Moves a queue job's file to failed/, with the error and the renderer's log beside it. */

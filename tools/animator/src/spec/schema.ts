@@ -69,7 +69,7 @@ export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "f
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
 /** An actor or prop id, optionally with a part: "jar" or "jar.lid". */
 const target = z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/);
-const overlayCopy = (words: number, length: number) => z.string().trim().min(1).max(length)
+export const overlayCopy = (words: number, length: number) => z.string().trim().min(1).max(length)
   .refine(text => /[\p{L}\p{N}]/u.test(text) && text.split(/\s+/).length <= words);
 
 const seconds = z.number().min(0).max(600);
@@ -371,6 +371,8 @@ export const Stamp = z.object({
   style: z.enum(["typewriter", "stencil"]).default("typewriter"),
   start: seconds,
   duration: z.number().min(2.5).max(10).default(4.5),
+  /** The narration word that brings it in: preview.py moves `start` onto that word once the voice is recorded. */
+  at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
 
 /** Largest grid a number reveal draws, one cell per unit. */
@@ -395,6 +397,8 @@ export const NumberReveal = z.object({
   layout: z.enum(["over", "full"]).default("over"),
   start: seconds,
   duration: z.number().min(2.5).max(12).default(5),
+  /** The narration word that brings it in, as for the stamp. */
+  at_word: z.string().trim().min(1).max(32).optional(),
 }).strict().superRefine((n, ctx) => {
   if (n.of !== undefined && n.value > n.of) ctx.addIssue({code: "custom", message: "value is larger than of"});
   if (n.style === "grid") {
@@ -538,10 +542,16 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   stamp: Stamp.optional(),
   /** A number reveal laid over this scene, or filling it (`layout: "full"`). */
   number: NumberReveal.optional(),
+  /** Seconds of picture held after the line's last word (a topic beat's `hold`); preview.py adds it after the voice. */
+  hold: z.number().min(0).max(3).optional(),
+  /** The music bed from this scene on, from a topic beat; carried for the sound stage, not mixed yet. */
+  music: z.enum(["bed", "low", "silent", "swell"]).optional(),
   /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),
   sequence: z.object({id, purpose: z.string(), cast: z.array(id), anchor: id.optional(),
+    /** The narrated line a sentence shot was cut from (tools/stickman/shotlist.py); overlays may span its shots. */
+    group: z.string().optional(),
     headline: overlayCopy(4, 48).optional(), headline_at: z.string().optional(), subline: overlayCopy(7, 84).optional()}).optional(),
   accent: colour.optional(),
   counter: z.object({count: z.number().int().min(1), total: z.number().int().min(1).optional(),
