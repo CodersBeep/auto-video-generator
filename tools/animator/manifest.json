@@ -5106,6 +5106,47 @@
     "number": "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
     "chapter": "card {title, chapter: true, number?, emblem?}: a chapter card over the chapter's blurred first picture; number draws large above the title, emblem is an icon name from the episode's icons."
   },
+  "topic": {
+    "version": 2,
+    "roles": [
+      "cold_open",
+      "question",
+      "chapter",
+      "legacy",
+      "end"
+    ],
+    "beat": "{id, say (1-3 sentences, at most 60 words), show, over[] (stamp, number), transition, hold (seconds of silence after the line), music (bed|low|silent|swell)}",
+    "show": [
+      "story",
+      "number",
+      "map",
+      "timeline",
+      "compare",
+      "process",
+      "quote"
+    ],
+    "stand_ins": {
+      "map": "the map infographic: the country in view and up to two more shaded; pins, routes and zoom arrive with the map component",
+      "timeline": "the timeline infographic (2-5 events)",
+      "compare": "the compare infographic",
+      "process": "the steps infographic (2-4 steps)",
+      "quote": "a close shot of the speaker while the line is spoken; the quote card arrives later"
+    },
+    "story_shots": [
+      "extreme-wide",
+      "establishing",
+      "wide",
+      "medium",
+      "close"
+    ],
+    "voice_engines": [
+      "sarvam",
+      "gemini",
+      "magpie",
+      "edge"
+    ],
+    "grid_cells": 200
+  },
   "actions": [
     "turn-to-view",
     "orbit",

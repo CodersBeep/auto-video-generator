@@ -121,3 +121,19 @@ existing scheduler** picks each job up, renders it with the normal engine and up
 - **Scheduler:** it renders the oldest `queue-*` `PENDING` job and no longer renders `trend-*` jobs. It uploads privately once `publish_at` has passed.
 - **Trend intake:** it no longer calls `planTrendIdea`, a model call. It records the raw trend headline and description as `trend-*` topics to write jobs from.
 - **Config:** `app.job-queue.*` in `application.yml`; `/jobs/` is gitignored.
+
+## Status 2026-12-11: topic files (version 2), stage 2 of the upgrade plan
+
+A queue job can now be a **topic file**: what is said and what is shown, chapter by chapter and beat by beat, with no staging written by hand. The compiler turns it into a staged episode with code only.
+
+- **Schema:** `tools/animator/src/spec/topic.ts` (zod). `tsx render.ts topic-check <topic.json>` prints the problems, one readable line each with its path, or the topic with its defaults filled in. The manifest's `topic` key describes the format.
+- **Compiler:** `tools/stickman/compile_topic.py`.
+  - `check <topic.json>` runs the same check as the queue; `compile <topic.json> <episode.json>` writes the staged episode and prints notes on what it chose (a place mapped to the nearest library place, a stand-in for an unbuilt component).
+  - Story beats are cut into sentence shots and staged by the director's code-only passes (shot pass, room tours, hero pass, standing figures, mood grades). Chapter and legacy chapters get numbered chapter cards; the end beat becomes the calm question card with the call to subscribe.
+  - Stand-ins until stages 3 and 4: map → the map infographic (up to three countries), timeline → timeline infographic, compare → compare infographic, process → steps infographic, quote → the speaker in close-up.
+  - Overlays (`stamp`, `number`) take `at_word`: the compiler estimates the time, and `remotion_render.fit_overlays` moves them onto the spoken word after the voice, lengthening the line's last shot if they need room. On the first scene they wait for the story title (3 seconds).
+  - A beat's `hold` sets the silence after its line (`remotion_render.line_gap`); a chapter's last beat holds 1 second by default.
+- **Queue:** `episode_job.py check` and `load` take topic files beside version 1 jobs. `preview.py --job` compiles a topic, renders it, and writes `<out>.youtube.json` with the chapter list from the real chapter start times (listed only when YouTube would show it: three chapters or more, each at least 10 seconds). The topic's voice applies unless the environment names one (the Java app sets `NARRATION_ENGINE`).
+- **Java:** `EpisodeJobFolders` reads the header and `publish_at` from `meta` for version 2. `IllustratedVideoPipeline` takes title, description and tags from `<out>.youtube.json` after a render, before moving the file to `done/`.
+- **Examples:** `tools/stickman/topics/moon-south-pole.json` (the plan's worked example), `dog-over-paradise.json` (the Yudhishthira myth as beats) and `broken-example.json` (fails with readable reasons).
+- **Not run yet:** a full queued → mp4 render of a topic, because the narration spends Sarvam credits. The Java tests were written but not run here (Maven could not fetch dependencies offline).

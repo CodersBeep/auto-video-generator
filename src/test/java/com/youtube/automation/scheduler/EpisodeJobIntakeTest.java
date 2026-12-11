@@ -38,6 +38,16 @@ class EpisodeJobIntakeTest {
              "episode": {"title": "The boy who waited at Death's door", "cast": {}, "scenes": [{"narration": "A boy."}]}}
             """;
 
+    private static final String TOPIC = """
+            {"version": 2,
+             "meta": {"id": "moon-south-pole", "title": "How India Landed Where No One Had",
+                      "publish_at": "2027-01-10T18:30:00+05:30",
+                      "youtube": {"title": "How India Landed | Chandrayaan-3", "description": "The crash became the plan.",
+                                  "tags": ["ISRO", "Moon landing"]}},
+             "chapters": [{"id": "c1", "title": "The crash", "role": "chapter",
+                           "beats": [{"id": "b1", "say": "A lander went silent.", "show": {"type": "story"}}]}]}
+            """;
+
     @TempDir
     Path root;
     private Path checker;
@@ -90,6 +100,26 @@ class EpisodeJobIntakeTest {
         assertEquals("The boy who waited at Death's door", job.getTopic());
         assertEquals(Instant.parse("2026-12-12T12:30:00Z"), folders.header(
                 folders.file(EpisodeJobFolders.Stage.RENDERING, "queue-nachiketa")).publishAt());
+    }
+
+    @Test
+    void recordsATopicFileFromItsMeta() throws Exception {
+        queue("moon-south-pole.json", TOPIC);
+
+        intake.takeQueuedJobs();
+
+        Path rendering = folders.file(EpisodeJobFolders.Stage.RENDERING, "queue-moon-south-pole");
+        assertTrue(Files.isRegularFile(rendering));
+        var saved = ArgumentCaptor.forClass(VideoJob.class);
+        verify(jobs).save(saved.capture());
+        VideoJob job = saved.getValue();
+        assertEquals("How India Landed | Chandrayaan-3", job.getTitle());
+        assertEquals("The crash became the plan.", job.getDescription());
+        assertEquals("ISRO,Moon landing", job.getTags());
+        assertEquals("How India Landed Where No One Had", job.getTopic());
+        assertEquals(Instant.parse("2027-01-10T13:00:00Z"), folders.header(rendering).publishAt());
+        folders.move(rendering, EpisodeJobFolders.Stage.DONE);
+        assertEquals(Optional.of(Instant.parse("2027-01-10T13:00:00Z")), folders.publishAt("queue-moon-south-pole"));
     }
 
     @Test

@@ -213,11 +213,61 @@ def retime(scene, words):
 
 
 def line_gap(scene, pace):
-    """Seconds of picture after a line's last word: the beat before the next line, longer after the series line."""
+    """Seconds of picture after a line's last word: the beat before the next line, longer after the series line.
+    A topic beat's own `hold` (compile_topic.py) wins."""
+    if scene.get("hold") is not None:
+        return float(scene["hold"])
     text = scene.get("narration", "").lower()
     names = [name.lower() for name in packaging.series_names() if name]
     named = any(name in text for name in names) or "let's begin" in text
     return max(TAIL if not named else 0.0, pace["NARRATION_SERIES_GAP" if named else "NARRATION_LINE_GAP"])
+
+
+OVERLAYS = ("stamp", "number")
+
+
+def spoken_token(word):
+    return re.sub(r"^[^\w]+|[^\w]+$", "", str(word).casefold())
+
+
+def line_end(scenes, index):
+    """Index of the last shot of scenes[index]'s line (scenes sharing sequence.group, as check.ts overlayRoom)."""
+    group = (scenes[index].get("sequence") or {}).get("group")
+    last = index
+    while group and last + 1 < len(scenes):
+        nxt = scenes[last + 1]
+        if any(nxt.get(key) for key in ("card", "graphic", "replay")) or (nxt.get("sequence") or {}).get("group") != group:
+            break
+        last += 1
+    return last
+
+
+OPENING_TITLE = 3.0  # seconds a story's title holds its first scene (Episode.tsx "Opening title")
+
+
+def fit_overlays(scenes, title=False):
+    """After the voice: move each date stamp or number with an `at_word` onto the moment that word is spoken, and
+    lengthen a line's last shot when an overlay would run past the line. Overlays are never shortened below what the
+    writer asked for. With a story `title` on screen, overlays on the first scene wait for it to go. Returns what
+    moved, for the log."""
+    moved = []
+    for index, scene in enumerate(scenes):
+        for kind in OVERLAYS:
+            spec = scene.get(kind)
+            if not isinstance(spec, dict):
+                continue
+            wanted = spoken_token(spec.get("at_word", ""))
+            if wanted:
+                hit = next((start for start, _, word in scene.get("words") or [] if spoken_token(word) == wanted), None)
+                if hit is not None:
+                    spec["start"] = round(max(0.0, hit - 0.1, OPENING_TITLE if title and index == 0 else 0.0), 2)
+                    moved.append(f"{scene['id']} {kind} on \"{spec['at_word']}\" at {spec['start']:.2f}s")
+            last = line_end(scenes, index)
+            room = sum(scenes[i]["duration"] for i in range(index, last + 1))
+            needed = spec.get("start", 0) + spec.get("duration", 0) + 0.05
+            if needed > room:
+                scenes[last]["duration"] = round(scenes[last]["duration"] + needed - room, 3)
+    return moved
 
 
 def narration_max_gap():
@@ -550,6 +600,7 @@ def establishing_only(scene):
 
 
 def render_episode(source, work, output, args):
+    """Narrate, time and render an episode to `output`. Returns the episode as rendered (scenes fitted to the voice)."""
     from preview import caption_timeline  # imported here: preview imports this module lazily
 
     episode = json.loads(Path(source).read_text(encoding="utf-8"))
@@ -828,6 +879,9 @@ def render_episode(source, work, output, args):
         total_narration += spoken
         silence_removed += max(0.0, planned - scene["duration"])
     print(f"Total narration: {total_narration:.2f}s, total silence removed: {silence_removed:.2f}s", flush=True)
+    timed = fit_overlays(scenes, title=episode.get("format") == "story" and bool(episode.get("title")))
+    if timed:
+        print("Overlays on their words: " + "; ".join(timed), flush=True)
     if episode.get("format") != "story" and os.environ.get("PACKAGING", "1") != "0":
         # A cold open on the climax and a bright end card; both are silent under the music bed.
         by_id = {scene["id"]: voice for scene, voice in zip(scenes, voices)}
@@ -866,7 +920,7 @@ def render_episode(source, work, output, args):
     rendered.replace(output)
 
     if not getattr(args, "youtube_copy", True):
-        return  # a queue job carries its own YouTube copy and has no thumbnails: no model call here
+        return episode  # a queue job carries its own YouTube copy and has no thumbnails: no model call here
     import youtube_packaging
     from spend import BudgetExceeded
 
@@ -874,6 +928,7 @@ def render_episode(source, work, output, args):
         youtube_packaging.write(episode, staged, output, animator, thumbnails=not getattr(args, "no_thumbnails", False))
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError, BudgetExceeded) as error:
         quality.warn(f"Video rendered, but YouTube packaging failed ({error})")
+    return episode
 
 
 if __name__ == "__main__":

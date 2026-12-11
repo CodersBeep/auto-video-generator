@@ -1,0 +1,449 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "dog-over-paradise",
+    "title": "He Chose a Dog Over Paradise",
+    "series": "Myths Retold",
+    "publish_at": "2027-01-17T18:30:00+05:30",
+    "youtube": {
+      "title": "He Chose a Dog Over Paradise | Yudhishthira's Last Test",
+      "description": "At the gates of heaven, Yudhishthira refused to leave a dog behind. The last journey of the Pandavas, from the Mahaprasthanika Parva of the Mahabharata.",
+      "tags": [
+        "Mahabharata",
+        "Yudhishthira",
+        "Indian mythology",
+        "Dharma",
+        "myth"
+      ]
+    }
+  },
+  "tradition": "Indian",
+  "voice": {
+    "engine": "sarvam",
+    "pace": 0.93
+  },
+  "cast": {
+    "yudhishthira": {
+      "rig": "man",
+      "outfit": "robe",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "medium",
+      "colour": "white",
+      "accent": "#78394c",
+      "hair_colour": "night",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Yudhishthira",
+      "role": "Calm bearded Pandava king",
+      "item": "staff"
+    },
+    "dog": {
+      "rig": "dog",
+      "outfit": "casual",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "medium",
+      "colour": "clay",
+      "accent": "grey",
+      "hair_colour": "brown",
+      "beard": false,
+      "glasses": false,
+      "head": "human"
+    },
+    "draupadi": {
+      "rig": "woman",
+      "outfit": "sari",
+      "hair": "long",
+      "headwear": "none",
+      "skin": "brown",
+      "colour": "red",
+      "accent": "gold",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "husbands"
+      ],
+      "name": "Draupadi",
+      "role": "Pandava queen and wife"
+    },
+    "bhima": {
+      "rig": "large",
+      "outfit": "tunic",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "tan",
+      "colour": "saffron",
+      "accent": "white",
+      "hair_colour": "black",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Bhima",
+      "role": "Mighty mace-wielding Pandava",
+      "scale": 1.15,
+      "item": "mace"
+    },
+    "arjuna": {
+      "rig": "man",
+      "outfit": "armour",
+      "hair": "long",
+      "headwear": "mukut",
+      "skin": "medium",
+      "colour": "white",
+      "accent": "gold",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Arjuna",
+      "role": "Pandava archer and bowman",
+      "item": "bow"
+    },
+    "nakula": {
+      "rig": "man",
+      "outfit": "tunic",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "medium",
+      "colour": "teal",
+      "accent": "white",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Nakula",
+      "role": "Handsome young Pandava twin"
+    },
+    "sahadeva": {
+      "rig": "man",
+      "outfit": "tunic",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "medium",
+      "colour": "blue",
+      "accent": "white",
+      "hair_colour": "black",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "brothers",
+        "pandavas"
+      ],
+      "name": "Sahadeva",
+      "role": "Wise young Pandava twin"
+    },
+    "indra": {
+      "rig": "man",
+      "outfit": "armour",
+      "hair": "bun",
+      "headwear": "mukut",
+      "skin": "light",
+      "colour": "gold",
+      "accent": "white",
+      "hair_colour": "night",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "name": "Indra",
+      "role": "King of the gods",
+      "force_accent": "#ffd36a",
+      "aura": true,
+      "attachments": [],
+      "item": "lightning"
+    },
+    "dharma": {
+      "rig": "elder",
+      "outfit": "robe",
+      "hair": "short",
+      "headwear": "none",
+      "skin": "tan",
+      "colour": "#f2e4c7",
+      "accent": "#b5a080",
+      "hair_colour": "#98745b",
+      "beard": false,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "gods"
+      ],
+      "name": "Dharma",
+      "role": "God of righteousness, Yudhishthira's father",
+      "aura": true,
+      "attachments": [],
+      "force_accent": "#ffd36a"
+    },
+    "duryodhana": {
+      "rig": "large",
+      "outfit": "armour",
+      "hair": "short",
+      "headwear": "mukut",
+      "skin": "medium",
+      "colour": "purple",
+      "accent": "gold",
+      "hair_colour": "black",
+      "beard": true,
+      "glasses": false,
+      "head": "human",
+      "groups": [
+        "kauravas"
+      ],
+      "name": "Duryodhana",
+      "role": "Kaurava king in heaven",
+      "item": "mace"
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "title": "The door",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "door",
+          "say": "Heaven had a door no dog could pass, and a king who would not go in without his dog.",
+          "show": {
+            "type": "story",
+            "place": "svarga",
+            "subject": "yudhishthira",
+            "cast": [
+              "dog"
+            ],
+            "shot": "medium",
+            "mood": "sacred"
+          },
+          "music": "low"
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "role": "question",
+      "beats": [
+        {
+          "id": "why",
+          "say": "Why would a king who had lost everything turn down paradise for a stray?",
+          "show": {
+            "type": "story",
+            "place": "snowy-mountain-path",
+            "subject": "dog",
+            "shot": "close",
+            "mood": "dawn"
+          },
+          "hold": 1.2
+        }
+      ]
+    },
+    {
+      "id": "climb",
+      "title": "The last climb",
+      "role": "chapter",
+      "emblem": "mountain",
+      "beats": [
+        {
+          "id": "north",
+          "say": "The Mahabharata's Mahaprasthanika Parva shows Yudhishthira walking north over sand, stones and snow, a dog at his heels.",
+          "show": {
+            "type": "story",
+            "place": "snowy-mountain-path",
+            "subject": "yudhishthira",
+            "cast": [
+              "draupadi",
+              "bhima",
+              "dog"
+            ],
+            "shot": "wide"
+          }
+        },
+        {
+          "id": "draupadi",
+          "say": "Draupadi falls on the climb. Bhima asks why; Yudhishthira says she loved Arjuna more than the others.",
+          "show": {
+            "type": "story",
+            "subject": "draupadi",
+            "cast": [
+              "bhima",
+              "yudhishthira"
+            ],
+            "shot": "medium"
+          }
+        },
+        {
+          "id": "sahadeva",
+          "say": "Sahadeva falls next. Yudhishthira says he thought himself the wisest, and wisdom without humility left him.",
+          "show": {
+            "type": "story",
+            "subject": "sahadeva",
+            "cast": [
+              "yudhishthira"
+            ],
+            "shot": "medium"
+          }
+        },
+        {
+          "id": "nakula",
+          "say": "Nakula falls, and Yudhishthira says he was too proud of his beauty.",
+          "show": {
+            "type": "story",
+            "subject": "nakula",
+            "cast": [
+              "yudhishthira"
+            ],
+            "shot": "medium"
+          }
+        },
+        {
+          "id": "arjuna",
+          "say": "Arjuna falls. Yudhishthira says he boasted of defeating all enemies in a day, and broke that promise.",
+          "show": {
+            "type": "story",
+            "subject": "arjuna",
+            "cast": [
+              "yudhishthira"
+            ],
+            "shot": "medium"
+          }
+        },
+        {
+          "id": "bhima",
+          "say": "Bhima falls. Yudhishthira names his gluttony and his pride in his strength, then walks on without looking back.",
+          "show": {
+            "type": "story",
+            "subject": "bhima",
+            "cast": [
+              "yudhishthira"
+            ],
+            "shot": "medium"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "title": "The chariot and the dog",
+      "role": "chapter",
+      "emblem": "dog",
+      "beats": [
+        {
+          "id": "alone",
+          "say": "Alone now, Yudhishthira climbs the mountain, and the scruffy dog keeps pace through the silent cold.",
+          "show": {
+            "type": "story",
+            "subject": "yudhishthira",
+            "cast": [
+              "dog"
+            ],
+            "shot": "wide",
+            "mood": "dusk"
+          }
+        },
+        {
+          "id": "indra",
+          "say": "Indra arrives in a radiant chariot, offering heaven, but the dog must stay behind.",
+          "show": {
+            "type": "story",
+            "subject": "indra",
+            "cast": [
+              "yudhishthira",
+              "dog"
+            ],
+            "shot": "medium"
+          }
+        },
+        {
+          "id": "refuse",
+          "say": "Yudhishthira refuses to enter heaven without the dog: abandoning a faithful companion is not righteous.",
+          "show": {
+            "type": "story",
+            "subject": "yudhishthira",
+            "cast": [
+              "dog",
+              "indra"
+            ],
+            "shot": "close"
+          }
+        },
+        {
+          "id": "dharma",
+          "say": "The scruffy dog transforms into Dharma, god of righteousness and Yudhishthira's father, praising his loyalty.",
+          "show": {
+            "type": "story",
+            "subject": "dharma",
+            "cast": [
+              "yudhishthira"
+            ],
+            "shot": "medium",
+            "mood": "sacred"
+          }
+        }
+      ]
+    },
+    {
+      "id": "heaven",
+      "title": "What heaven was testing",
+      "role": "legacy",
+      "beats": [
+        {
+          "id": "duryodhana",
+          "say": "In heaven, Yudhishthira sees Duryodhana enjoying glory, and asks to be taken where his brothers are.",
+          "show": {
+            "type": "story",
+            "place": "svarga",
+            "subject": "yudhishthira",
+            "cast": [
+              "duryodhana"
+            ],
+            "shot": "medium"
+          }
+        },
+        {
+          "id": "embrace",
+          "say": "His face crumples at the cries. Gods reveal the test; he embraces Draupadi and brothers. Faithfulness outlasts reward.",
+          "show": {
+            "type": "story",
+            "place": "svarga",
+            "subject": "yudhishthira",
+            "cast": [
+              "draupadi",
+              "dharma"
+            ],
+            "shot": "medium"
+          }
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "close",
+          "say": "Would you refuse paradise itself to keep faith with a creature that has no reward to offer you?"
+        }
+      ]
+    }
+  ]
+}

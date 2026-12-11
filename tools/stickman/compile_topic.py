@@ -1,0 +1,571 @@
+"""Compile a topic file (version 2) into a staged episode (version 1), with code only.
+
+A topic says what is said and what is shown, chapter by chapter and beat by beat (tools/animator/src/spec/topic.ts):
+
+    {"version": 2, "meta": {"id", "title", "publish_at", "youtube": {...}}, "theme": "myth-dark", "cast": {...},
+     "chapters": [{"id": "open", "role": "cold_open", "beats": [
+         {"id": "b1", "say": "23rd August 2023. A control room in Bengaluru.",
+          "show": {"type": "story", "place": "lab", "subject": "engineer", "shot": "medium"},
+          "over": [{"type": "stamp", "date": "23 August 2023", "place": "Bengaluru", "at_word": "2023"}]}]}, ...]}
+
+The compiler checks the file against that schema, turns each beat into scenes (a story beat is cut into one shot per
+sentence by the existing sentence-shot pass), puts a chapter card in front of every chapter and legacy chapter, adds
+the end card, and writes episode.json. Times are estimated from word counts here; preview.py narrates, fits every
+scene to the voice and moves each overlay onto its word (remotion_render.fit_overlays). No model is called.
+
+A topic file is also a queue job: episode_job.py checks it, preview.py --job compiles and renders it, and the
+render writes the YouTube copy with the chapter list from the real chapter start times (<video>.youtube.json).
+
+    python3 compile_topic.py check <topic.json>               print {"problems": [...], "notes": [...]}, exit 1 if any
+    python3 compile_topic.py compile <topic.json> <episode.json>   write the staged episode and print the notes
+"""
+
+import argparse
+import copy
+import difflib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
+WORDS_PER_SECOND = 146 / 60  # the narration's measured pace (143-149 words a minute)
+SENTENCE_PAUSE = 0.7         # narration.DEFAULTS["NARRATION_SENTENCE_PAUSE"]
+DEFAULT_HOLD = 0.4           # silence after a line
+CHAPTER_END_HOLD = 1.0       # after a chapter's last line
+CHAPTER_CARD = 3.5           # seconds a chapter card holds
+NUMBER_LEAD = 0.3            # a full-frame number starts this far into its beat
+NUMBER_SCENE = 5.5           # the shortest beat a full-frame number gets
+OVERLAY_LENGTH = {"stamp": 4.5, "number": 5.0}
+OPENING_TITLE = 3.0          # a story's title holds the first scene this long (Episode.tsx); overlays wait for it
+YOUTUBE_CHAPTER_MIN = 10     # YouTube ignores a chapter list with a chapter shorter than this, or fewer than three
+SLOTS = {1: ["center"], 2: ["center-left", "center-right"], 3: ["left", "center", "right"],
+         4: ["left", "center-left", "center-right", "right"]}
+TIME_OF_MOOD = {"day": "day", "dawn": "dawn", "dusk": "dusk", "night": "night", "cosmic": "night", "sacred": "day",
+                "dread": "night"}
+# Plain words for places the library has under another name. The first word that matches picks the place.
+PLACE_WORDS = (
+    ("lab", r"control|mission|lab|laborator|office|computer|isro|nasa|research|hospital"),
+    ("classroom", r"school|class|lecture|university|college"),
+    ("space", r"space|orbit|moon|lunar|planet|stars?|galaxy|rocket"),
+    ("city", r"city|street|capital|parliament|downtown|metro|station"),
+    ("village", r"village|hamlet|farm"),
+    ("home", r"home|house|living|apartment|kitchen"),
+    ("market", r"market|bazaar|shop"),
+    ("hindu-temple", r"temple|mandir|shrine"),
+    ("indian-palace", r"palace|court|durbar|fort"),
+    ("battlefield", r"battle|war|army|front|border|ceasefire"),
+    ("workshop", r"workshop|factory|forge|plant"),
+    ("riverbank", r"river|ganga|ghat"),
+    ("mountains", r"mountain|himalaya|valley|hill|kashmir"),
+    ("desert", r"desert|dune|thar"),
+    ("sandy-shore", r"coast|beach|shore|launch|sriharikota"),
+    ("sea", r"sea|ocean|bay"),
+    ("forest", r"forest|jungle|woods"),
+    ("sky", r"sky|cloud|air"),
+)
+NUMBER_TEXT = re.compile(r"^([^\d\s.,]{1,3})?\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s?([^\d\s][^\d]{0,15})?$")
+
+
+# --- Checking ------------------------------------------------------------------------------------------------------
+
+def schema_check(topic):
+    """(problems, topic with its defaults filled in) from the topic schema (tools/animator render.ts topic-check).
+    The topic is None when there are problems."""
+    with tempfile.TemporaryDirectory(prefix="topic-check-") as folder:
+        path = Path(folder) / "topic.json"
+        path.write_text(json.dumps(topic, ensure_ascii=False), encoding="utf-8")
+        result = subprocess.run(["node", "--import", "tsx", "render.ts", "topic-check", str(path)], cwd=ANIMATOR,
+                                capture_output=True, text=True)
+    try:
+        answer = json.loads(result.stdout or result.stderr)
+        return list(answer["problems"]), answer.get("topic")
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return [f"The animator could not check the topic: {(result.stderr or result.stdout).strip()[:500]}"], None
+
+
+def drawing_problems(episode):
+    """Problems the animator finds in a compiled episode, after graphics and icons are built as the render builds them."""
+    import remotion_render
+
+    prepared = copy.deepcopy(episode)
+    found = remotion_render.prepare(prepared)
+    with tempfile.TemporaryDirectory(prefix="topic-episode-") as folder:
+        path = Path(folder) / "episode.json"
+        path.write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
+        found += remotion_render.problems(path)
+    return found
+
+
+def check(topic):
+    """(problems, notes): problems stop the job; notes say what the compiler chose for the writer to look at. The
+    same check the job queue runs (episode_job.py): schema, YouTube copy, then the compiled episode's drawing."""
+    import episode_job
+
+    return episode_job.topic_problems(topic)
+
+
+# --- Small pieces --------------------------------------------------------------------------------------------------
+
+def words(text):
+    return len(str(text or "").split())
+
+
+def sentences(text):
+    return [s for s in re.split(r"(?<=[.!?])\s+(?=\S)", str(text or "").strip()) if s]
+
+
+def speech_seconds(text):
+    """Seconds the narrator needs for a line, with the pauses between its sentences."""
+    return words(text) / WORDS_PER_SECOND + SENTENCE_PAUSE * max(0, len(sentences(text)) - 1)
+
+
+def token(word):
+    return re.sub(r"^[^\w]+|[^\w]+$", "", str(word).casefold())
+
+
+def word_time(text, wanted):
+    """Estimated seconds into a line at which the voice says `wanted`, or None if the line does not say it."""
+    elapsed = 0.0
+    for sentence in sentences(text):
+        for index, word in enumerate(sentence.split()):
+            if token(word) == token(wanted):
+                return round(elapsed + index / WORDS_PER_SECOND, 2)
+        elapsed += words(sentence) / WORDS_PER_SECOND + SENTENCE_PAUSE
+    return None
+
+
+def number_parts(show):
+    """The episode's number reveal fields from a topic number: "2.1 km" becomes value 2.1, decimals 1, unit km."""
+    value = show["value"]
+    out = {key: show[key] for key in ("unit", "prefix", "decimals", "label", "of", "style") if key in show}
+    if isinstance(value, str):
+        match = NUMBER_TEXT.match(value.strip())
+        if not match:
+            raise ValueError(f"cannot read the figure {value!r}")
+        prefix, whole, fraction, unit = match.groups()
+        out["value"] = float(f"{whole.replace(',', '')}.{fraction or 0}")
+        if out["value"].is_integer():
+            out["value"] = int(out["value"])
+        out.setdefault("decimals", len(fraction or ""))
+        if prefix:
+            out.setdefault("prefix", prefix)
+        if unit and unit.strip():
+            out.setdefault("unit", unit.strip())
+    else:
+        out["value"] = value
+    return out
+
+
+def library_place(wanted, places):
+    """(library place, note or None) for a place written in plain words."""
+    if not wanted:
+        return None, None
+    key = re.sub(r"[^a-z0-9]+", "-", wanted.casefold()).strip("-")
+    if key in places:
+        return key, None
+    for place, pattern in PLACE_WORDS:
+        if place in places and re.search(rf"\b(?:{pattern})", wanted.casefold()):
+            return place, f"no place {wanted!r}; showing {place}"
+    close = difflib.get_close_matches(key, sorted(places), n=1, cutoff=0.72)
+    if close:
+        return close[0], f"no place {wanted!r}; showing {close[0]}"
+    return "plain", f"no place {wanted!r} and none close to it; showing a plain backdrop"
+
+
+def spoken_place(line, places, tradition="", held=None):
+    """A place the line's words name ("on the shore"), as the director's narrated-places pass reads it. A held place
+    that already shows it ("the mountain" on a snowy mountain path) stays."""
+    import director
+
+    named = director.narrated_place(line, tradition)
+    if named and held in named[0]:
+        return held
+    if named and named[1] in places:
+        return named[1]
+    for place, pattern in PLACE_WORDS:
+        if place in places and re.search(rf"\b(?:{pattern})\w*\b", line, re.I):
+            return place
+    return None
+
+
+# --- Beats into scenes ---------------------------------------------------------------------------------------------
+
+def story_scene(beat, show, cast, catalog, held, tradition, notes):
+    """A staged scene for a story beat: the place, the people placed by slot, the framing and a slow push."""
+    import mood as mood_grades
+    import shotlist
+
+    places = catalog["settings"]
+    where = f"beat {beat['id']}"
+    place, note = library_place(show.get("place"), places)
+    if note:
+        notes.append(f"{where}: {note}")
+    if not place:
+        place = spoken_place(beat["say"], places, tradition, held) or held or "plain"
+    setting = {"id": place}
+    if show.get("room"):
+        if show["room"] in catalog.get("rooms", {}):
+            setting["room"] = show["room"]
+        else:
+            notes.append(f"{where}: no room {show['room']!r}; showing {place} without one")
+    if show.get("mood"):
+        setting["mood"] = show["mood"]
+        setting["time"] = mood_grades.TIME_OF_MOOD[show["mood"]]
+    if show.get("time"):
+        setting["time"] = show["time"]
+    who = list(dict.fromkeys([name for name in [show.get("subject"), *(show.get("cast") or [])] if name]))
+    slots = SLOTS[min(len(who), 4)] if who else []
+    actors = []
+    for name, slot in zip(who, slots):
+        actor = {"id": name, "at": slot, "facing": "right" if slot in ("left", "center-left") else
+                 "left" if slot in ("right", "center-right") else "right"}
+        if name == who[0] and show.get("pose"):
+            if show["pose"] in catalog["poses"]:
+                actor["pose"] = show["pose"]
+            else:
+                notes.append(f"{where}: no pose {show['pose']!r}; {name} stands")
+        actors.append(actor)
+    timeline = []
+    gesture = show.get("gesture")
+    if gesture and who:
+        if gesture not in shotlist.GESTURES:
+            notes.append(f"{where}: no gesture {gesture!r}; gestures: {', '.join(shotlist.GESTURES)}")
+        elif gesture in shotlist.NEEDS_TARGET:
+            if len(who) > 1:
+                timeline.append({"t": 0.6, "do": gesture, "who": who[0], "target": who[1]})
+            else:
+                notes.append(f"{where}: {gesture} needs someone to face; left out")
+        else:
+            timeline.append({"t": 0.6, "do": gesture, "who": who[0]})
+    shot = show.get("shot") or ("medium" if who else "wide")
+    camera = {"t": 0, "shot": shot, "push": show.get("push", 0.06)}
+    if who and shot in ("medium", "close"):
+        camera["on"] = who[0]
+    scene = {"id": beat["id"], "narration": beat["say"], "setting": setting, "actors": actors, "props": [],
+             "timeline": timeline, "camera": [camera],
+             "sequence": {"id": beat["id"], "purpose": beat["say"][:160], "cast": who}}
+    if who or show.get("shot"):
+        frame = {"extreme-wide": "wide", "establishing": "wide"}.get(shot, shot)
+        hint = {"type": "character" if who else "place", "frame": frame}
+        if who:
+            hint["subject"] = who[0]
+        scene["shots"] = [hint]  # the sentence-shot pass keeps the beat's own subject and framing for its first shot
+    return scene
+
+
+def graphic_scene(beat, show, notes):
+    """A beat drawn with one of the existing infographics, standing in for a component still to be built."""
+    where = f"beat {beat['id']}"
+    kind = show["type"]
+    if kind == "map":
+        view = show.get("view", "world")
+        countries = ([view.split(":", 1)[1].strip()] if view.startswith("country:") else []) + list(show.get("regions") or [])
+        countries = list(dict.fromkeys(countries))[:3]
+        if not countries:
+            raise ValueError(f"{where}: a map shows a country for now; set view to country:<name> or name regions")
+        waiting = [name for name in ("pins", "routes", "zoom_from") if show.get(name)]
+        if waiting:
+            notes.append(f"{where}: the map infographic shades {', '.join(countries)}; {', '.join(waiting)} wait for "
+                         "the map component (stage 3)")
+        graphic = {"type": "map", "data": "; ".join(countries)}
+    elif kind == "timeline":
+        graphic = {"type": "timeline", "data": "; ".join(f"{event['year']} = {event['label']}" for event in show["events"])}
+    elif kind == "compare":
+        graphic = {"type": "compare", "data": "; ".join(f"{side['title']} = {side['text']}"
+                                                         for side in (show["left"], show["right"]))}
+    else:
+        steps = [step if isinstance(step, dict) else {"text": step} for step in show["steps"]]
+        graphic = {"type": "steps", "data": "; ".join(f"{step['text']} = {step['icon']}" if step.get("icon")
+                                                     else step["text"] for step in steps)}
+    graphic["heading"] = str(show.get("heading", ""))[:40]
+    return {"id": beat["id"], "narration": beat["say"], "graphic": graphic}
+
+
+def number_scene(beat, show):
+    number = {**number_parts(show), "layout": "full", "start": NUMBER_LEAD,
+              "duration": round(max(OVERLAY_LENGTH["number"], speech_seconds(beat["say"])), 2)}
+    return {"id": beat["id"], "narration": beat["say"], "setting": {"id": "plain"}, "actors": [], "props": [],
+            "timeline": [], "camera": [{"t": 0, "shot": "wide"}], "number": number}
+
+
+def quote_scene(beat, show, cast, catalog, held, tradition, notes):
+    """The speaker in close-up while the line is spoken, until the quote card exists."""
+    speaker = show["speaker"]
+    notes.append(f"beat {beat['id']}: the quote card arrives in stage 4; showing "
+                 + (f"{speaker} in close-up" if speaker in cast else "the place, since the speaker is not in the cast"))
+    story = {"type": "story", "shot": "close" if speaker in cast else "wide"}
+    if speaker in cast:
+        story["subject"] = speaker
+    return story_scene(beat, story, cast, catalog, held, tradition, notes)
+
+
+def overlay(spec):
+    """An episode overlay from a topic `over` entry, with the timing left for place_overlays."""
+    kind = spec["type"]
+    if kind == "stamp":
+        out = {key: spec[key] for key in ("date", "place", "sub", "style") if key in spec}
+    else:
+        out = {**number_parts(spec), "layout": "over"}
+    out["duration"] = spec.get("duration", OVERLAY_LENGTH[kind])
+    if spec.get("at_word"):
+        out["at_word"] = spec["at_word"]
+    return kind, out, spec.get("at")
+
+
+def line_room(scenes, index):
+    """Seconds from the start of scenes[index] to the end of its line's last shot."""
+    line = (scenes[index].get("sequence") or {}).get("group")
+    room = scenes[index]["duration"]
+    for scene in scenes[index + 1:]:
+        if not line or scene.get("card") or scene.get("graphic") or (scene.get("sequence") or {}).get("group") != line:
+            break
+        room += scene["duration"]
+    return room
+
+
+def make_room(scenes, index, needed):
+    """Lengthen the last shot of scenes[index]'s line so an overlay that needs `needed` seconds fits."""
+    short = needed - line_room(scenes, index)
+    if short <= 0:
+        return
+    line = (scenes[index].get("sequence") or {}).get("group")
+    last = index
+    for later in range(index + 1, len(scenes)):
+        if not line or (scenes[later].get("sequence") or {}).get("group") != line or scenes[later].get("card"):
+            break
+        last = later
+    scenes[last]["duration"] = round(scenes[last]["duration"] + short + 0.1, 2)
+
+
+def place_overlays(scenes, shots, overlays):
+    """Put each beat's overlays on the shot that speaks their word, `at` seconds in, or on its first shot."""
+    for beat_id, entries in overlays.items():
+        ids = shots[beat_id]
+        members = [i for i, scene in enumerate(scenes) if scene["id"] in ids]
+        for kind, spec, at in entries:
+            target, start = members[0], 0.4
+            if spec.get("at_word"):
+                for i in members:
+                    found = word_time(scenes[i]["narration"], spec["at_word"])
+                    if found is not None:
+                        target, start = i, max(0.0, found - 0.1)
+                        break
+            elif at is not None:
+                elapsed = 0.0
+                for i in members:
+                    if at < elapsed + scenes[i]["duration"] or i == members[-1]:
+                        target, start = i, max(0.0, at - elapsed)
+                        break
+                    elapsed += scenes[i]["duration"]
+            if target == 0:
+                start = max(start, OPENING_TITLE)
+            spec["start"] = round(start, 2)
+            scenes[target][kind] = spec
+            make_room(scenes, target, start + spec["duration"])
+
+
+def estimate(scene):
+    """Planned seconds for a scene: its words at the narrator's pace, its hold, and room for its full-frame number."""
+    if scene.get("card"):
+        return scene["duration"]
+    seconds = speech_seconds(scene.get("narration", "")) + scene.get("hold", DEFAULT_HOLD)
+    number = scene.get("number")
+    if number and number.get("layout") == "full":
+        seconds = max(seconds, NUMBER_SCENE, number["start"] + number["duration"])
+    return round(max(2.0, seconds), 2)
+
+
+# --- The whole topic -----------------------------------------------------------------------------------------------
+
+def compile_topic(topic, *, stage=True):
+    """(episode, notes) for a topic as schema_check returns it. `stage` runs the code-only staging passes."""
+    import director
+    import mood as mood_grades
+    import packaging
+
+    catalog = director.manifest()
+    cast = copy.deepcopy(topic.get("cast") or {})
+    tradition = topic.get("tradition")
+    meta = topic["meta"]
+    notes, scenes, overlays, beats_of = [], [], {}, {}
+    held = None
+    number = 0
+    end_beat = None
+    for chapter in topic["chapters"]:
+        role = chapter["role"]
+        if role == "end":
+            end_beat = (chapter.get("beats") or [None])[0]
+            continue
+        if role in ("chapter", "legacy"):
+            number += 1
+            card = {"title": chapter["title"], "chapter": True, "number": number}
+            if chapter.get("emblem"):
+                card["emblem"] = chapter["emblem"]
+            scenes.append({"id": f"chapter-{chapter['id']}", "narration": "", "duration": CHAPTER_CARD,
+                           "transition_in": "dissolve", "card": card, "chapter_role": role})
+        beats = chapter["beats"]
+        for index, beat in enumerate(beats):
+            show = beat["show"]
+            kind = show["type"]
+            if kind == "story":
+                scene = story_scene(beat, show, cast, catalog, held, tradition, notes)
+                held = scene["setting"]["id"]
+            elif kind == "quote":
+                scene = quote_scene(beat, show, cast, catalog, held, tradition, notes)
+                held = scene["setting"]["id"]
+            elif kind == "number":
+                scene = number_scene(beat, show)
+            else:
+                scene = graphic_scene(beat, show, notes)
+            first = not scenes
+            after_card = bool(scenes) and bool(scenes[-1].get("card"))
+            scene["transition_in"] = beat.get("transition") or ("cut" if first else "dissolve")
+            if after_card and scene["transition_in"] == "cut":
+                scene["transition_in"] = "dissolve"
+            scene["hold"] = beat.get("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
+            if beat.get("music"):
+                scene["music"] = beat["music"]
+            scene["chapter_role"] = role
+            scene["duration"] = estimate(scene)
+            if beat.get("over"):
+                overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
+            beats_of[beat["id"]] = role
+            scenes.append(scene)
+    if end_beat:
+        scenes.append({"id": "end", "narration": end_beat["say"], "duration": packaging.END_LENGTH,
+                       "transition_in": "dissolve", "card": {"title": end_beat["say"], "calm": True}})
+    else:
+        scenes.append({**packaging.end_card(meta["title"]), "transition_in": "dissolve"})
+
+    episode = {"version": 1, "fps": 24, "palette": topic.get("palette", "aegean"), "theme": topic.get("theme", "myth-dark"),
+               "format": "story", "title": meta["title"], "cast": cast, "scenes": scenes}
+    if tradition:
+        episode["tradition"] = tradition
+    roles = {scene["id"]: scene.pop("chapter_role") for scene in scenes if "chapter_role" in scene}
+    timing = {scene["id"]: (scene.pop("hold", DEFAULT_HOLD), scene.pop("music", None)) for scene in scenes
+              if scene["id"] in beats_of}
+    shots = {beat_id: [beat_id] for beat_id in beats_of}
+    if stage:
+        shots.update(staging_passes(episode, director, mood_grades))
+    else:
+        for scene in episode["scenes"]:
+            scene.pop("shots", None)
+    for beat_id, ids in shots.items():
+        members = [scene for scene in episode["scenes"] if scene["id"] in ids]
+        for scene in members:
+            scene.setdefault("sequence", {"id": scene["id"], "purpose": scene["narration"][:160], "cast": []})
+            scene["sequence"]["group"] = beat_id
+            roles[scene["id"]] = beats_of[beat_id]
+        # The beat's hold follows its last shot and its music starts on its first.
+        hold, music = timing[beat_id]
+        if members:
+            members[-1]["hold"] = hold
+            if music:
+                members[0]["music"] = music
+    roles = {scene["id"]: roles[scene["id"]] for scene in episode["scenes"] if scene["id"] in roles}
+    place_overlays(episode["scenes"], shots, overlays)
+    episode["topic"] = {"id": meta["id"], "roles": roles}
+    return episode, notes
+
+
+def staging_passes(episode, director, mood_grades):
+    """The director's code-only story passes, in its order: sentence shots, room tours, hero staging and shot sizes,
+    standing figures, mood grades. Each pass keeps a scene as it was if the checker finds new problems in it.
+    Full-frame numbers sit out the passes, which would stage them as story shots. Returns {beat id: [shot ids]} for
+    the beats the sentence-shot pass cut."""
+    scenes = episode["scenes"]
+    aside = [(scenes[i - 1]["id"] if i else None, scene) for i, scene in enumerate(scenes)
+             if (scene.get("number") or {}).get("layout") == "full"]
+    episode["scenes"] = [scene for scene in scenes if (scene.get("number") or {}).get("layout") != "full"]
+    made = director.shot_pass(episode)
+    director.toured_rooms(episode)
+    director.hero_pass(episode)
+    director.still_pass(episode)
+    mood_grades.assign(episode)
+    for scene in episode["scenes"]:
+        scene.pop("shots", None)
+    for before, scene in aside:
+        ids = made.get(before, [before]) if before else []
+        at = max((i + 1 for i, other in enumerate(episode["scenes"]) if other["id"] in ids), default=0)
+        episode["scenes"].insert(at, scene)
+    return made
+
+
+# --- After the render ----------------------------------------------------------------------------------------------
+
+def clock(seconds):
+    seconds = int(seconds)
+    hours, rest = divmod(seconds, 3600)
+    return f"{hours}:{rest // 60:02}:{rest % 60:02}" if hours else f"{rest // 60}:{rest % 60:02}"
+
+
+def chapter_list(episode, intro="Introduction"):
+    """YouTube chapter lines ("0:00 Introduction") from the episode's scene lengths; [] when YouTube would ignore them
+    (fewer than three chapters, or one shorter than YOUTUBE_CHAPTER_MIN seconds)."""
+    starts, elapsed = [], 0.0
+    for scene in episode["scenes"]:
+        card = scene.get("card") or {}
+        if card.get("chapter"):
+            starts.append((elapsed, card.get("title", "")))
+        elif scene.get("id") == "end" and starts:
+            starts.append((elapsed, None))  # the end card closes the last chapter
+        elapsed += float(scene.get("duration", 0))
+    if not starts or starts[0][0] > 0.05:
+        starts.insert(0, (0.0, intro))
+    ends = [start for start, _ in starts[1:]] + [elapsed]
+    chapters = [(start, title, end) for (start, title), end in zip(starts, ends) if title]
+    if len(chapters) < 3 or any(end - start < YOUTUBE_CHAPTER_MIN for start, _, end in chapters):
+        return []
+    return [f"{clock(start)} {title}" for start, title, _ in chapters]
+
+
+def youtube_copy(topic, episode):
+    """The topic's YouTube copy, with the chapter list appended to the description when YouTube would show it."""
+    youtube = dict(topic["meta"]["youtube"])
+    intro = next((chapter.get("title") for chapter in topic["chapters"] if chapter["role"] == "cold_open"), None)
+    lines = chapter_list(episode, intro or "Introduction")
+    description = youtube.get("description", "").rstrip()
+    if lines:
+        description = (description + "\n\n" if description else "") + "Chapters\n" + "\n".join(lines)
+    youtube["description"] = description[:5000]
+    youtube.setdefault("tags", [])
+    return youtube
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    checking = commands.add_parser("check", help="validate a topic file and the episode it compiles to")
+    checking.add_argument("topic", type=Path)
+    compiling = commands.add_parser("compile", help="write the staged episode for a topic file")
+    compiling.add_argument("topic", type=Path)
+    compiling.add_argument("episode", type=Path)
+    compiling.add_argument("--no-stage", action="store_true", help="skip the staging passes (faster, rougher)")
+    args = parser.parse_args(argv)
+    try:
+        topic = json.loads(args.topic.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        print(json.dumps({"problems": [f"Cannot read the topic: {error}"], "notes": []}))
+        return 1
+    if args.command == "check":
+        found, notes = check(topic)
+        print(json.dumps({"problems": found, "notes": notes}, ensure_ascii=False))
+        return 1 if found else 0
+    found, topic = schema_check(topic)
+    if found:
+        print("\n".join(found), file=sys.stderr)
+        return 1
+    episode, notes = compile_topic(topic, stage=not args.no_stage)
+    args.episode.parent.mkdir(parents=True, exist_ok=True)
+    args.episode.write_text(json.dumps(episode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    for note in notes:
+        print(f"note: {note}")
+    print(f"Wrote {args.episode}: {len(episode['scenes'])} scenes")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

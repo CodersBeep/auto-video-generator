@@ -1,0 +1,259 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "moon-south-pole",
+    "title": "How India Landed Where No One Had",
+    "series": "Science Stories",
+    "publish_at": "2027-01-10T18:30:00+05:30",
+    "youtube": {
+      "title": "How India Landed Where No One Had | Chandrayaan-3",
+      "description": "Four years after a lander went silent above the Moon, Chandrayaan-3 touched down near the lunar south pole. This is how the crash became the plan.",
+      "tags": [
+        "Chandrayaan-3",
+        "ISRO",
+        "Moon landing",
+        "lunar south pole",
+        "science"
+      ]
+    }
+  },
+  "voice": {
+    "engine": "sarvam",
+    "pace": 0.93
+  },
+  "cast": {
+    "anika": {
+      "rig": "woman",
+      "outfit": "coat",
+      "colour": "white",
+      "hair": "bun",
+      "glasses": true,
+      "skin": "brown"
+    },
+    "ravi": {
+      "rig": "man",
+      "outfit": "jacket",
+      "colour": "denim",
+      "hair": "short",
+      "skin": "brown"
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "title": "The landing",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "b1",
+          "say": "23rd August 2023, a little before six in the evening. A control room in Bengaluru goes quiet.",
+          "show": {
+            "type": "story",
+            "place": "mission control",
+            "subject": "anika",
+            "cast": [
+              "ravi"
+            ],
+            "shot": "medium",
+            "mood": "night"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "23 August 2023",
+              "place": "Bengaluru",
+              "at_word": "2023"
+            }
+          ],
+          "music": "low"
+        },
+        {
+          "id": "b2",
+          "say": "Four years earlier, the last lander went silent just 2.1 kilometres above the surface.",
+          "show": {
+            "type": "number",
+            "value": "2.1 km",
+            "label": "above the Moon when contact was lost"
+          }
+        }
+      ]
+    },
+    {
+      "id": "why",
+      "role": "question",
+      "beats": [
+        {
+          "id": "b3",
+          "say": "So how do you land near the south pole of the Moon, where no lander had ever touched down?",
+          "show": {
+            "type": "story",
+            "place": "space",
+            "shot": "wide"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "c1",
+      "title": "The crash that taught everything",
+      "role": "chapter",
+      "emblem": "moon",
+      "beats": [
+        {
+          "id": "c1b1",
+          "say": "On 7 September 2019, Chandrayaan-2's lander began its final descent. Minutes later, the screens showed nothing.",
+          "show": {
+            "type": "story",
+            "place": "lab",
+            "subject": "ravi",
+            "shot": "close",
+            "mood": "night",
+            "gesture": "think"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "7 September 2019",
+              "place": "ISTRAC, Bengaluru",
+              "at_word": "2019"
+            }
+          ]
+        },
+        {
+          "id": "c1b2",
+          "say": "The engineers replayed every second of the fall. Then they rebuilt the lander to survive their own mistakes.",
+          "show": {
+            "type": "process",
+            "steps": [
+              {
+                "text": "Replay the fall",
+                "icon": "film"
+              },
+              {
+                "text": "Find the fault",
+                "icon": "magnifying glass"
+              },
+              {
+                "text": "Widen the zone",
+                "icon": "map"
+              },
+              {
+                "text": "Stronger legs",
+                "icon": "gear"
+              }
+            ],
+            "heading": "What changed"
+          }
+        },
+        {
+          "id": "c1b3",
+          "say": "The new landing zone grew from half a kilometre across to four kilometres by two and a half.",
+          "show": {
+            "type": "compare",
+            "left": {
+              "title": "2019",
+              "text": "500 m by 500 m"
+            },
+            "right": {
+              "title": "2023",
+              "text": "4 km by 2.5 km"
+            },
+            "heading": "The landing zone"
+          }
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "title": "Twenty minutes of terror",
+      "role": "chapter",
+      "emblem": "rocket",
+      "beats": [
+        {
+          "id": "c2b1",
+          "say": "Chandrayaan-3 left Sriharikota on 14 July 2023, India's third mission to the Moon.",
+          "show": {
+            "type": "story",
+            "place": "launch pad",
+            "shot": "wide",
+            "mood": "day"
+          },
+          "over": [
+            {
+              "type": "number",
+              "value": 3,
+              "label": "missions to the Moon",
+              "style": "grid",
+              "at_word": "third"
+            }
+          ]
+        },
+        {
+          "id": "c2b2",
+          "say": "Forty days later, the Vikram lander came down near 69 degrees south. Nobody in the room spoke until the legs touched.",
+          "show": {
+            "type": "story",
+            "place": "lab",
+            "subject": "anika",
+            "cast": [
+              "ravi"
+            ],
+            "shot": "medium",
+            "mood": "night",
+            "gesture": "celebrate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "title": "Why the south pole matters",
+      "role": "legacy",
+      "beats": [
+        {
+          "id": "c3b1",
+          "say": "India became the fourth country to land softly on the Moon, and the first near its south pole.",
+          "show": {
+            "type": "map",
+            "view": "country:India",
+            "zoom_from": "world",
+            "heading": "Fourth to land, first at the pole"
+          }
+        },
+        {
+          "id": "c3b2",
+          "say": "Craters there may hold frozen water. Water means drinking supplies, air and rocket fuel for whoever comes next.",
+          "show": {
+            "type": "timeline",
+            "events": [
+              {
+                "year": 2008,
+                "label": "Chandrayaan-1 finds water signs"
+              },
+              {
+                "year": 2019,
+                "label": "Chandrayaan-2 lander lost"
+              },
+              {
+                "year": 2023,
+                "label": "Chandrayaan-3 lands"
+              }
+            ],
+            "heading": "India and the Moon"
+          }
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "close",
+          "say": "Would you have tried again after the crash?"
+        }
+      ]
+    }
+  ]
+}
