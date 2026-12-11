@@ -46,7 +46,10 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
 FULL_FRAME = ("map", "quote", "chronology")
-OPENING_TITLE = 3.0          # a story's title holds the first scene this long (Episode.tsx); overlays wait for it
+SERIES_CARD = 3.6            # the series card holds at least this long (longer while the series line is spoken)
+LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
+END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
+END_PRESS = 2.2              # ... and when its SUBSCRIBE button is pressed
 YOUTUBE_CHAPTER_MIN = 10     # YouTube ignores a chapter list with a chapter shorter than this, or fewer than three
 SLOTS = {1: ["center"], 2: ["center-left", "center-right"], 3: ["left", "center", "right"],
          4: ["left", "center-left", "center-right", "right"]}
@@ -504,11 +507,86 @@ def place_overlays(scenes, shots, overlays):
                         target, start = i, max(0.0, at - elapsed)
                         break
                     elapsed += scenes[i]["duration"]
-            if target == 0:
-                start = max(start, OPENING_TITLE)
             spec["start"] = round(start, 2)
             scenes[target][kind] = spec
             make_room(scenes, target, start + spec["duration"])
+
+
+# --- The series opening and ending ---------------------------------------------------------------------------------
+
+def series_identity(meta):
+    """{name, channel} for the series card, the end card and the corner mark: the topic's series, else SERIES_NAME
+    when it is set (never the placeholder), and CHANNEL_NAME."""
+    import packaging
+
+    series, channel = packaging.series_names()
+    name = meta.get("series") or (series if explicit_series() else "")
+    return {key: value for key, value in (("name", name), ("channel", channel)) if value}
+
+
+def explicit_series():
+    """True when SERIES_NAME is set by the environment or the project's .env (not the built-in placeholder)."""
+    import os
+    import packaging
+
+    if os.environ.get("SERIES_NAME"):
+        return True
+    path = Path(packaging.__file__).resolve().parents[2] / ".env"
+    return path.is_file() and any(line.split("=", 1)[0].strip() == "SERIES_NAME" and line.split("=", 1)[1].strip()
+                                  for line in path.read_text(encoding="utf-8").splitlines() if "=" in line)
+
+
+def series_line(meta, identity):
+    """What the voice says on the series card, or "" for a silent card."""
+    line = meta.get("series_line")
+    if line is False:
+        return ""
+    if line:
+        return line
+    if not identity.get("name"):
+        return ""
+    on = f" on {identity['channel']}" if identity.get("channel") else ""
+    return f"You're watching {identity['name']}{on}."
+
+
+def series_card(meta, identity):
+    """The card after the opening: the mark, the series and the title, with the series line spoken over it."""
+    line = series_line(meta, identity)
+    scene = {"id": "series", "narration": line, "duration": SERIES_CARD, "transition_in": "dissolve",
+             "card": {"title": meta["title"], "series": True}, "chapter_role": "question"}
+    if line:
+        scene["duration"] = round(max(SERIES_CARD, speech_seconds(line) + 1.2), 2)
+        scene["hold"] = 0.6
+    return scene
+
+
+STAMP_SKIP = {"a", "an", "the", "of", "in", "on", "at", "to", "by", "and", "after", "before", "from", "since", "until"}
+
+
+def opening_stamp(chapter):
+    """The cold open's own stamp as an `over` entry for its first beat: on the first word of the date that the voice
+    says, else as the beat starts."""
+    stamp = dict(chapter["stamp"])
+    say = chapter["beats"][0]["say"]
+    spoken = {token(word) for word in say.split()}
+    stamp["type"] = "stamp"
+    for word in stamp["date"].split():
+        if token(word) in spoken and token(word) and token(word) not in STAMP_SKIP:
+            stamp["at_word"] = token(word)
+            break
+    else:
+        stamp["at"] = 0.2
+    return stamp
+
+
+def end_scene(end_beat, meta):
+    """The end card: the closing question, then (after the call to subscribe that preview.py narrates) the channel
+    mark and SUBSCRIBE; with no question, the mark and SUBSCRIBE alone."""
+    if end_beat:
+        return {"id": "end", "narration": end_beat["say"], "duration": END_CARD, "transition_in": "dissolve",
+                "card": {"title": end_beat["say"], "calm": True}}
+    return {"id": "end", "narration": "", "duration": END_CARD, "transition_in": "dissolve",
+            "card": {"title": "", "calm": True, "end_at": 0.0, "subscribe_at": END_PRESS}}
 
 
 def estimate(scene):
@@ -537,7 +615,6 @@ def compile_topic(topic, *, stage=True):
     """(episode, notes) for a topic as schema_check returns it. `stage` runs the code-only staging passes."""
     import director
     import mood as mood_grades
-    import packaging
 
     catalog = director.manifest()
     cast = copy.deepcopy(topic.get("cast") or {})
@@ -548,11 +625,14 @@ def compile_topic(topic, *, stage=True):
     last_view = None
     number = 0
     end_beat = None
+    identity = series_identity(meta)
     for chapter in topic["chapters"]:
         role = chapter["role"]
         if role == "end":
             end_beat = (chapter.get("beats") or [None])[0]
             continue
+        if role in ("chapter", "legacy") and not any((scene.get("card") or {}).get("series") for scene in scenes):
+            scenes.append(series_card(meta, identity))
         if role in ("chapter", "legacy"):
             number += 1
             card = {"title": chapter["title"], "chapter": True, "number": number}
@@ -560,7 +640,12 @@ def compile_topic(topic, *, stage=True):
                 card["emblem"] = chapter["emblem"]
             scenes.append({"id": f"chapter-{chapter['id']}", "narration": "", "duration": CHAPTER_CARD,
                            "transition_in": "dissolve", "card": card, "chapter_role": role})
-        beats = chapter["beats"]
+        beats = [dict(beat) for beat in chapter["beats"]]
+        if role == "cold_open" and chapter.get("stamp"):
+            beats[0]["over"] = [opening_stamp(chapter), *beats[0].get("over", [])]
+        if role == "legacy" and beats:
+            beats[0].setdefault("music", "low")  # the ending slows down: a quieter bed under the present day
+            beats[-1].setdefault("hold", LEGACY_END_HOLD)
         for index, beat in enumerate(beats):
             show = beat["show"]
             kind = show["type"]
@@ -595,17 +680,17 @@ def compile_topic(topic, *, stage=True):
             beats_of[beat["id"]] = role
             scenes.append(scene)
     hand_offs(scenes)
-    if end_beat:
-        scenes.append({"id": "end", "narration": end_beat["say"], "duration": packaging.END_LENGTH,
-                       "transition_in": "dissolve", "card": {"title": end_beat["say"], "calm": True}})
-    else:
-        scenes.append({**packaging.end_card(meta["title"]), "transition_in": "dissolve"})
+    if not any((scene.get("card") or {}).get("series") for scene in scenes):
+        scenes.append(series_card(meta, identity))  # a topic with no chapters of its own still names its series
+    scenes.append(end_scene(end_beat, meta))
 
     episode = {"version": 1, "fps": 24, "palette": topic.get("palette", "aegean"), "theme": topic.get("theme", "myth-dark"),
                "format": "story", "title": meta["title"], "cast": cast, "scenes": scenes}
     if tradition:
         episode["tradition"] = tradition
+    episode["series"] = {**identity, "corner_logo": True}
     roles = {scene["id"]: scene.pop("chapter_role") for scene in scenes if "chapter_role" in scene}
+    roles["end"] = "end"
     timing = {scene["id"]: (scene.pop("hold", DEFAULT_HOLD), scene.pop("music", None)) for scene in scenes
               if scene["id"] in beats_of}
     shots = {beat_id: [beat_id] for beat_id in beats_of}
@@ -645,11 +730,12 @@ def hand_offs(scenes):
 def staging_passes(episode, director, mood_grades):
     """The director's code-only story passes, in its order: sentence shots, room tours, hero staging and shot sizes,
     standing figures, mood grades. Each pass keeps a scene as it was if the checker finds new problems in it.
-    Full-frame pictures (numbers, maps, quotes, name cards and timelines) sit out the passes, which would stage them
-    as story shots. Returns {beat id: [shot ids]} for the beats the sentence-shot pass cut."""
+    Full-frame pictures (numbers, maps, quotes, name cards and timelines) and the series card sit out the passes,
+    which would stage them as story shots. Returns {beat id: [shot ids]} for the beats the sentence-shot pass cut."""
     scenes = episode["scenes"]
-    aside = [(scenes[i - 1]["id"] if i else None, scene) for i, scene in enumerate(scenes) if full_frame(scene)]
-    episode["scenes"] = [scene for scene in scenes if not full_frame(scene)]
+    set_aside = lambda scene: full_frame(scene) or (scene.get("card") or {}).get("series")  # noqa: E731
+    aside = [(scenes[i - 1]["id"] if i else None, scene) for i, scene in enumerate(scenes) if set_aside(scene)]
+    episode["scenes"] = [scene for scene in scenes if not set_aside(scene)]
     made = director.shot_pass(episode)
     director.toured_rooms(episode)
     director.hero_pass(episode)

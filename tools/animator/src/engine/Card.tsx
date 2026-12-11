@@ -6,31 +6,45 @@ import {OrnamentFrame} from "../style/ornaments";
 import type {Tradition} from "../spec/schema";
 import {fontStack, resolveTheme, type Theme} from "../theme/themes";
 import {Icon} from "../world/icon";
+import {LogoMark, MARK_DRAW} from "../documentary/Series";
 
-/** The closing card after a story's question: a play mark and a SUBSCRIBE button that is pressed at `pressAt`. */
-function EndCard({theme, t, from, pressAt}: {theme: Theme; t: number; from: number; pressAt?: number}) {
+/** Identity for the end card: a topic episode's series and channel (the episode's `series`). */
+export type SeriesIdentity = {name?: string; channel?: string};
+
+/**
+ * The closing card after a story's question: a play mark and a SUBSCRIBE button that is pressed at `pressAt`. A topic
+ * episode's card shows the channel mark drawing itself and the series name instead, the same in every video.
+ */
+function EndCard({theme, t, from, pressAt, series}: {theme: Theme; t: number; from: number; pressAt?: number;
+  series?: SeriesIdentity}) {
   const show = ease("out", Math.min(1, Math.max(0, (t - from) / theme.motion.enter)));
   const pressed = pressAt !== undefined && t >= pressAt;
   const {palette: c} = theme;
   return <AbsoluteFill style={{justifyContent: "center", alignItems: "center", opacity: show,
     background: `radial-gradient(ellipse at 50% 45%, ${c.background} 0%, ${c.background_edge} 120%)`,
     transform: `translateY(${(1 - show) * theme.motion.slide}px)`}}>
-    <svg viewBox="0 0 160 112" width={200} height={140} style={{marginBottom: 28}}>
+    {series ? <div style={{marginBottom: 30}}>
+      <LogoMark theme={theme} size={170} draw={Math.min(1, Math.max(0, (t - from) / MARK_DRAW))} />
+    </div> : <svg viewBox="0 0 160 112" width={200} height={140} style={{marginBottom: 28}}>
       <circle cx="80" cy="56" r="50" fill={c.action} stroke={c.accent} strokeWidth="4" />
       <path d="M66 32 L66 80 L106 56 Z" fill="#fff" />
-    </svg>
+    </svg>}
     <div style={{fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: 68, color: c.ink,
-      textAlign: "center", lineHeight: 1.1, letterSpacing: "0.02em"}}>{theme.copy.end_line}</div>
+      textAlign: "center", lineHeight: 1.1, letterSpacing: "0.02em"}}>
+      {series?.name ? `More ${series.name}` : theme.copy.end_line}</div>
     <div style={{marginTop: 22, height: 3, width: 300, background: c.accent}} />
+    {series?.channel && <div style={{marginTop: 20, fontFamily: fontStack(theme, "text"), fontWeight: 500, fontSize: 34,
+      letterSpacing: "0.06em", color: c.muted}}>{series.channel}</div>}
     <div style={{marginTop: 34, padding: "14px 54px", borderRadius: 14, fontFamily: fontStack(theme, "figures"), fontWeight: 600,
       fontSize: 40, letterSpacing: "0.16em", color: "#fff", background: pressed ? "#6b6b6b" : c.action,
       transform: `scale(${pressed ? 0.96 : 1})`}}>{pressed ? "SUBSCRIBED" : "SUBSCRIBE"}</div>
   </AbsoluteFill>;
 }
 
-export function Card({title, p, calm = false, overlay = false, subscribeAt, endAt, tradition, theme = resolveTheme(undefined)}: {
+export function Card({title, p, calm = false, overlay = false, subscribeAt, endAt, tradition, theme = resolveTheme(undefined),
+  series}: {
   title: string; p: Palette; calm?: boolean; overlay?: boolean; subscribeAt?: number; endAt?: number;
-  tradition?: Tradition; theme?: Theme;
+  tradition?: Tradition; theme?: Theme; series?: SeriesIdentity;
 }) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -40,8 +54,11 @@ export function Card({title, p, calm = false, overlay = false, subscribeAt, endA
   const rise = ease("out", Math.min(1, frame / riseFrames));
   const gone = endAt !== undefined ? ease("out", Math.min(1, Math.max(0, (t - endAt) / 0.35))) : 0;
   const opacity = (question ? 0.8 + 0.2 * rise : rise) * (1 - gone);
+  // An end card with no question to show first opens straight on the closing card, over the theme's dark.
+  const silentEnd = endAt !== undefined && !title.trim();
   return (
-    <AbsoluteFill style={{background: overlay ? undefined : `radial-gradient(ellipse at 50% 45%, ${p.bone} 0%, ${p.honey} 70%, ${p.clay} 125%)`}}>
+    <AbsoluteFill style={{background: overlay ? undefined : silentEnd ? theme.palette.background_edge
+      : `radial-gradient(ellipse at 50% 45%, ${p.bone} 0%, ${p.honey} 70%, ${p.clay} 125%)`}}>
       {!calm && !overlay && <svg viewBox="0 0 1920 1080" width="100%" height="100%" style={{position: "absolute"}}>
         {Array.from({length: 14}, (_, i) => {
           const a = (i / 14) * Math.PI * 2 + t * 0.08;
@@ -63,7 +80,8 @@ export function Card({title, p, calm = false, overlay = false, subscribeAt, endA
             </div>}
         </div>
       </AbsoluteFill>
-      {endAt !== undefined && <EndCard theme={theme} t={t} from={endAt + 0.3} pressAt={subscribeAt} />}
+      {endAt !== undefined && <EndCard theme={theme} t={t} from={silentEnd ? endAt : endAt + 0.3} pressAt={subscribeAt}
+        series={series} />}
     </AbsoluteFill>
   );
 }

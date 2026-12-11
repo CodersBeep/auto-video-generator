@@ -72,8 +72,8 @@ class CompileTest(unittest.TestCase):
         stamp = self.scenes["c1b1"]["stamp"]
         self.assertEqual(stamp["at_word"], "2019")
         self.assertLess(stamp["start"], 1.5)
-        # The first scene carries the story's title for its first seconds; its stamp follows the title.
-        self.assertEqual(self.scenes["b1"]["stamp"]["start"], compile_topic.OPENING_TITLE)
+        # The title now sits on the series card, so the cold open's stamp lands on its own word.
+        self.assertLess(self.scenes["b1"]["stamp"]["start"], 1.5)
         number = self.scenes["b2"]["number"]
         self.assertEqual((number["value"], number["decimals"], number["unit"], number["layout"]), (2.1, 1, "km", "full"))
         self.assertGreaterEqual(self.scenes["b2"]["duration"], compile_topic.NUMBER_SCENE)
@@ -259,3 +259,64 @@ class RenderTimingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SeriesOpeningAndEndingTest(unittest.TestCase):
+    """Stage 5: every topic of a series opens and closes the same way."""
+
+    @classmethod
+    def setUpClass(cls):
+        _, moon = compile_topic.schema_check(read("moon-south-pole.json"))
+        _, dog = compile_topic.schema_check(read("dog-over-paradise.json"))
+        cls.moon, _ = compile_topic.compile_topic(copy.deepcopy(moon), stage=False)
+        cls.dog, _ = compile_topic.compile_topic(copy.deepcopy(dog))
+
+    def ids(self, episode):
+        return [scene["id"] for scene in episode["scenes"]]
+
+    def test_the_series_card_comes_after_the_question_and_before_chapter_one(self):
+        for episode in (self.moon, self.dog):
+            ids = self.ids(episode)
+            series = ids.index("series")
+            self.assertTrue(ids[series + 1].startswith("chapter-"))
+            card = episode["scenes"][series]["card"]
+            self.assertTrue(card["series"])
+        self.assertEqual(self.moon["scenes"][self.ids(self.moon).index("series")]["narration"],
+                         "You're watching Science Stories.")
+        self.assertEqual(self.moon["scenes"][self.ids(self.moon).index("series")]["card"]["title"],
+                         "How India Landed Where No One Had")
+        self.assertEqual(self.moon["series"]["name"], "Science Stories")
+        self.assertTrue(self.moon["series"]["corner_logo"])
+
+    def test_the_cold_open_stamp_lands_on_its_spoken_word_or_at_the_start(self):
+        stamp = self.moon["scenes"][0]["stamp"]
+        self.assertLess(stamp["start"], 1.5)
+        chapter = {"stamp": {"date": "After the great war"}, "beats": [{"say": "The brothers walked north."}]}
+        self.assertEqual(compile_topic.opening_stamp(chapter)["at"], 0.2)
+        chapter = {"stamp": {"date": "August 2023"}, "beats": [{"say": "In 2023 a lander came down."}]}
+        self.assertEqual(compile_topic.opening_stamp(chapter)["at_word"], "2023")
+
+    def test_the_series_line_can_be_changed_or_silenced(self):
+        identity = {"name": "Science Stories", "channel": "Karan Explains"}
+        self.assertEqual(compile_topic.series_line({}, identity), "You're watching Science Stories on Karan Explains.")
+        self.assertEqual(compile_topic.series_line({"series_line": "A Science Stories film."}, identity),
+                         "A Science Stories film.")
+        self.assertEqual(compile_topic.series_line({"series_line": False}, identity), "")
+        silent = compile_topic.series_card({"title": "T", "series_line": False}, identity)
+        self.assertEqual((silent["narration"], silent["duration"]), ("", compile_topic.SERIES_CARD))
+
+    def test_the_legacy_chapter_drops_the_music_and_holds_before_the_end_card(self):
+        scenes = {scene["id"]: scene for scene in self.moon["scenes"]}
+        self.assertEqual(scenes["c3b1"]["music"], "low")
+        self.assertEqual(scenes["c3b2"]["hold"], compile_topic.LEGACY_END_HOLD)
+        self.assertEqual(scenes["end"]["duration"], compile_topic.END_CARD)
+        self.assertEqual(self.moon["topic"]["roles"]["end"], "end")
+
+    def test_a_topic_without_a_question_ends_on_the_silent_mark(self):
+        end = compile_topic.end_scene(None, {})
+        self.assertEqual((end["narration"], end["card"]["title"], end["card"]["end_at"]), ("", "", 0.0))
+        self.assertEqual(end["card"]["subscribe_at"], compile_topic.END_PRESS)
+
+    def test_both_topics_draw(self):
+        self.assertEqual(compile_topic.drawing_problems(self.moon), [])
+        self.assertEqual(compile_topic.drawing_problems(self.dog), [])

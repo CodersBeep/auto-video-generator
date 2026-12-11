@@ -19,6 +19,7 @@ import {MapGraphic} from "../documentary/RegionMap";
 import {QuoteGraphic} from "../documentary/QuoteCard";
 import {PersonCard, PersonGraphic} from "../documentary/PersonCard";
 import {TimelineGraphic} from "../documentary/Timeline";
+import {CornerLogo, SeriesCard} from "../documentary/Series";
 
 /**
  * The documentary picture that fills a scene, if it has one: a region map, a quote card, a timeline, a full-frame
@@ -137,8 +138,11 @@ function Shot({episode, scene, context, nextScene, nextContext, theme}: {
         number={scene.card.number} emblem={scene.card.emblem ? episode.icons[scene.card.emblem] : undefined} />
     </AbsoluteFill>
   );
+  if (scene.card?.series) return <SeriesCard title={scene.card.title} series={episode.series?.name}
+    channel={episode.series?.channel} theme={theme} />;
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
-    subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} theme={theme} />;
+    subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} theme={theme}
+    series={episode.series} />;
   // A map, quote card, timeline or full-frame person card or number is the scene's whole picture.
   const picture = documentaryPicture(episode, scene, theme, frame / fps, fps, width, height);
   if (picture) return picture;
@@ -169,6 +173,24 @@ export function headlineStart(scenes: EpisodeSpec["scenes"], start: number, end:
     return offset < 0 ? -1 : start + offset;
   }
   return -1;
+}
+
+/**
+ * Where the corner mark shows: runs of pictures after the series card, broken by every card (chapter cards and the
+ * end card carry their own type). Each run is [first scene, last scene], inclusive.
+ */
+export function cornerLogoRuns(episode: EpisodeSpec): [number, number][] {
+  if (!episode.series || episode.series.corner_logo === false) return [];
+  const from = episode.scenes.findIndex(scene => scene.card?.series);
+  if (from < 0) return [];
+  const runs: [number, number][] = [];
+  for (let i = from + 1; i < episode.scenes.length; i++) {
+    if (episode.scenes[i].card) continue;
+    const last = runs[runs.length - 1];
+    if (last && last[1] === i - 1) last[1] = i;
+    else runs.push([i, i]);
+  }
+  return runs;
 }
 
 /** The whole episode: scenes with their transitions, and captions on top. */
@@ -210,7 +232,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
           </Sequence>
         );
       })}
-      {episode.format === "story" && episode.title &&
+      {episode.format === "story" && episode.title && !episode.series &&
         <Sequence durationInFrames={Math.min(slots[0].frames, Math.round(3 * fps))} name="Opening title">
           <Headline tradition={episode.tradition} title={episode.title} opening elapsed={0} fadeOut={0.35}
             remaining={Math.min(slots[0].frames / fps, 3)} />
@@ -246,6 +268,13 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         </Sequence>;
       })}
       <PaperFinish {...textureOptions(episode)} grainOpacity={theme.texture.grain} vignetteStrength={theme.texture.vignette} />
+      {cornerLogoRuns(episode).map(([first, last]) => {
+        const from = slots[first].from;
+        const frames = slots[last].from + slots[last].frames - from;
+        return <Sequence key={`corner-${episode.scenes[first].id}`} from={from} durationInFrames={frames} name="Corner mark">
+          <CornerLogo theme={theme} length={frames / fps} />
+        </Sequence>;
+      })}
       {episode.scenes.map((scene, i) => {
         // Documentary overlays: the date and place stamp, and a number reveal laid over the picture.
         if (scene.card) return null;
@@ -276,7 +305,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
       })}
       {episode.scenes.map((scene, i) => (
         <Sequence key={`captions-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
-          {(!scene.card?.calm || scene.card.subscribe_at !== undefined) && !scene.quote?.read
+          {(!scene.card?.calm || scene.card.subscribe_at !== undefined) && !scene.quote?.read && !scene.card?.series
             && <Captions scene={scene} names={names} />}
         </Sequence>
       ))}

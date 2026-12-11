@@ -300,3 +300,21 @@ class EveryPlaceTests(unittest.TestCase):
         missing = [k for k in places if k not in quiet and k not in sound.AMBIENCE_FOR and k not in sound.QUIET_PLACES
                    and not re.search('["\']?' + re.escape(k) + '["\']?\\s*:', ambient)]
         self.assertEqual([], missing, "a new place needs an entry in sound.AMBIENCE_FOR or ambient.tsx AMBIENT")
+
+
+class SeriesEndingMusicTest(unittest.TestCase):
+    def test_a_level_holds_until_changed_and_the_end_card_comes_back_up(self):
+        scenes = [{"id": "a", "music": "low"}, {"id": "b"}, {"id": "c", "music": "bed"}, {"id": "d", "music": "low"},
+                  {"id": "end", "card": {"title": ""}}]
+        levels = sound.music_levels(scenes)
+        self.assertAlmostEqual(levels[0], sound.MUSIC_LEVELS["low"])
+        self.assertAlmostEqual(levels[1], sound.MUSIC_LEVELS["low"])
+        self.assertEqual(levels[2], 1.0)
+        self.assertEqual(levels[4], 1.0)
+
+    def test_the_legacy_chapter_and_end_card_share_the_calm_cue(self):
+        scenes = [{"id": "c1"}, {"id": "c3"}, {"id": "end"}]
+        roles = {"c1": "chapter", "c3": "legacy", "end": "end"}
+        self.assertEqual(sound.slow_ending(scenes, ["tense", "tense", "tense"], roles), ["tense", "calm", "calm"])
+        self.assertEqual(sound.slow_ending(scenes, ["tense"] * 3, {"c1": "chapter", "end": "end"}), ["tense"] * 3)
+        self.assertEqual(sound.slow_ending(scenes, ["tense"] * 3, {}), ["tense"] * 3)
