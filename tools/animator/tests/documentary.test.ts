@@ -85,5 +85,5 @@ test("the checker names overlay timing and placement problems", () => {
   has("control-room: the stamp needs");
   has("the-distance: the number reveal runs past the end of the scene");
   has("chapter-one: chapter emblem unicorn-made-up is not in the episode's icons");
-  has("end: a card scene cannot carry a stamp or a number reveal");
+  has("end: a card scene cannot carry a stamp, a number reveal or a name card");
 });

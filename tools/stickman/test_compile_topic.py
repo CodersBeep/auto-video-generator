@@ -98,6 +98,72 @@ class CompileTest(unittest.TestCase):
         self.assertEqual(compile_topic.drawing_problems(self.episode), [])
 
 
+class PeopleTest(unittest.TestCase):
+    """Stage 4: name cards, quote cards and timelines in the Kashmir example."""
+
+    @classmethod
+    def setUpClass(cls):
+        problems, topic = compile_topic.schema_check(read("kashmir-1947.json"))
+        assert problems == [], problems
+        cls.topic = topic
+        cls.episode, cls.notes = compile_topic.compile_topic(copy.deepcopy(topic))
+        cls.scenes = {scene["id"]: scene for scene in cls.episode["scenes"]}
+
+    def test_the_chapter_draws(self):
+        self.assertEqual(compile_topic.drawing_problems(self.episode), [])
+
+    def test_a_name_card_goes_over_the_shot_that_names_the_person(self):
+        carrying = [s for s in self.episode["scenes"] if s.get("person")]
+        over = next(s["person"] for s in carrying if s["person"]["layout"] == "over")
+        self.assertEqual((over["name"], over["portrait"], over["at_word"]), ("Maharaja Hari Singh", "hari-singh", "Maharaja"))
+        full = self.scenes["prime-minister"]["person"]
+        self.assertEqual((full["layout"], full["portrait"], full["years"]), ("full", "nehru", "1889–1964"))
+        self.assertEqual(self.scenes["prime-minister"]["actors"], [])
+
+    def test_a_quote_the_line_reads_appears_as_it_is_spoken(self):
+        quote = self.scenes["tryst"]["quote"]
+        self.assertEqual((quote["speaker"], quote["portrait"], quote["year"]), ("Jawaharlal Nehru", "nehru", "1947"))
+        self.assertTrue(quote["read"])
+        self.assertGreater(quote["start"], 2.0)  # "On the night of 14 August he told the assembly:" comes first
+        self.assertGreater(quote["reveal"], 4.0)
+        self.assertGreaterEqual(self.scenes["tryst"]["duration"] + 0.01, compile_topic.quote_seconds(quote))
+
+    def test_a_quote_the_line_does_not_read_shows_whole(self):
+        topic = copy.deepcopy(self.topic)
+        topic["chapters"][1]["beats"][1]["say"] = "Nehru spoke to the assembly at midnight."
+        episode, notes = compile_topic.compile_topic(topic, stage=False)
+        quote = next(s["quote"] for s in episode["scenes"] if s.get("quote"))
+        self.assertNotIn("read", quote)
+        self.assertEqual(quote["start"], compile_topic.QUOTE_LEAD)
+        self.assertTrue(any("does not read the quote" in note for note in notes))
+
+    def test_timeline_events_arrive_on_their_years_and_hand_off_to_the_story_shot(self):
+        scene = self.scenes["dates"]
+        chronology = scene["chronology"]
+        starts = [event["start"] for event in chronology["events"]]
+        self.assertEqual([event["year"] for event in chronology["events"]], ["1846", "1947", "1949", "1972", "2019"])
+        self.assertTrue(all(b - a >= compile_topic.TRAVEL for a, b in zip(starts, starts[1:])))
+        self.assertEqual(chronology["focus"], 1)
+        self.assertTrue(chronology["hand_off"])
+        self.assertGreaterEqual(scene["duration"] + 0.01, compile_topic.chronology_seconds(chronology))
+        following = self.episode["scenes"][self.episode["scenes"].index(scene) + 1]
+        self.assertEqual(following["sequence"]["group"], "accession")
+        self.assertEqual(following["transition_in"], "dissolve")
+
+    def test_untimed_events_share_the_line(self):
+        starts = compile_topic.event_starts("One two three four five six seven eight nine ten eleven twelve.",
+                                            [{}, {}, {}, {"at": 1.0}])
+        self.assertEqual(starts[0], 0.4)
+        self.assertTrue(all(b - a >= compile_topic.TRAVEL for a, b in zip(starts, starts[1:])))
+
+    def test_a_timeline_at_the_end_of_a_chapter_does_not_hand_off(self):
+        _, moon = compile_topic.schema_check(read("moon-south-pole.json"))
+        episode, _ = compile_topic.compile_topic(moon, stage=False)
+        chronology = next(s["chronology"] for s in episode["scenes"] if s.get("chronology"))
+        self.assertNotIn("hand_off", chronology)
+        self.assertFalse(any(s.get("graphic", {}).get("type") == "timeline" for s in episode["scenes"]))
+
+
 class StagedTest(unittest.TestCase):
     def test_the_myth_is_cut_into_sentence_shots_that_draw(self):
         _, topic = compile_topic.schema_check(read("dog-over-paradise.json"))
@@ -162,6 +228,30 @@ class RenderTimingTest(unittest.TestCase):
         remotion_render.fit_overlays(scenes, title=True)
         self.assertEqual(scenes[0]["stamp"]["start"], remotion_render.OPENING_TITLE)
         self.assertAlmostEqual(scenes[0]["duration"], 7.55)
+
+    def test_a_read_quote_follows_the_voice_and_holds_to_be_read(self):
+        scene = {"id": "q", "duration": 5.0, "words": [[0.0, 0.3, "He"], [0.4, 0.8, "said:"], [1.0, 1.3, "Freedom"],
+                                                         [1.4, 1.6, "is"], [2.5, 3.0, "near."]],
+                 "quote": {"text": "Freedom is near.", "speaker": "A speaker", "start": 2.0, "reveal": 1.0, "read": True}}
+        moved = remotion_render.fit_quote(scene)
+        self.assertEqual((scene["quote"]["start"], scene["quote"]["reveal"]), (0.9, 1.5))
+        self.assertEqual(len(moved), 1)
+        self.assertAlmostEqual(scene["duration"], 5.0)
+        scene["words"][-1] = [5.0, 5.5, "near."]
+        remotion_render.fit_quote(scene)
+        self.assertAlmostEqual(scene["duration"], 0.9 + 4.0 + 0.3 + remotion_render.READ_HOLD)
+
+    def test_timeline_events_move_onto_their_years_and_stay_apart(self):
+        scene = {"id": "t", "duration": 3.0, "words": [[0.2, 0.6, "In"], [1.0, 1.4, "1846,"], [1.5, 1.9, "1947"]],
+                 "chronology": {"events": [{"year": "1846", "label": "Treaty of Amritsar", "start": 0.4, "at_word": "1846"},
+                                           {"year": "1947", "label": "Instrument of Accession", "start": 2.0,
+                                            "at_word": "1947"}], "hand_off": True}}
+        remotion_render.fit_chronology(scene)
+        first, second = scene["chronology"]["events"]
+        self.assertEqual(first["start"], 0.9)
+        self.assertAlmostEqual(second["start"], 0.9 + remotion_render.TRAVEL + 0.1)
+        self.assertAlmostEqual(scene["duration"], second["start"] + remotion_render.TRAVEL + remotion_render.EVENT_READ
+                               + remotion_render.HAND_OFF)
 
     def test_a_beats_hold_sets_the_gap_after_its_line(self):
         self.assertEqual(remotion_render.line_gap({"narration": "A line.", "hold": 1.2}, {}), 1.2)

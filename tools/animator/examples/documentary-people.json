@@ -1,0 +1,430 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "theme": "myth-dark",
+  "format": "story",
+  "title": "How Kashmir Joined India",
+  "cast": {
+    "hari-singh": {
+      "rig": "man",
+      "extra_arms": 0,
+      "stature": 1,
+      "heads": 1,
+      "insignia": [],
+      "outfit": "coat",
+      "colour": "ivory",
+      "accent": "gold",
+      "hair": "short",
+      "hair_colour": "night",
+      "headwear": "turban",
+      "beard": true,
+      "glasses": false,
+      "skin": "brown",
+      "head": "human",
+      "material": "flesh",
+      "attachments": []
+    },
+    "nehru": {
+      "rig": "man",
+      "extra_arms": 0,
+      "stature": 1,
+      "heads": 1,
+      "insignia": [],
+      "outfit": "coat",
+      "colour": "white",
+      "accent": "white",
+      "hair": "short",
+      "hair_colour": "night",
+      "headwear": "cap",
+      "beard": false,
+      "glasses": false,
+      "skin": "brown",
+      "head": "human",
+      "material": "flesh",
+      "attachments": []
+    }
+  },
+  "scenes": [
+    {
+      "id": "maharajaa",
+      "narration": "In the autumn of 1947, one man still had to choose.",
+      "duration": 5.33,
+      "setting": {
+        "id": "palace",
+        "mood": "dusk",
+        "time": "dusk"
+      },
+      "actors": [
+        {
+          "id": "hari-singh",
+          "at": {
+            "x": 0.5
+          },
+          "pose": "stand",
+          "scale": 1.15,
+          "facing": "right",
+          "view": "front"
+        }
+      ],
+      "props": [],
+      "timeline": [],
+      "looks": {},
+      "shot_kind": "character",
+      "presence": {
+        "present": [
+          "hari-singh"
+        ],
+        "enters": {},
+        "leaves": {},
+        "falls": [],
+        "transforms": {},
+        "moves": [],
+        "dialogue": [],
+        "facing": [],
+        "postures": {
+          "hari-singh": {
+            "pose": "stand",
+            "on": "none"
+          }
+        },
+        "posture_changes": {}
+      },
+      "camera": [
+        {
+          "t": 0,
+          "shot": "medium",
+          "on": "hari-singh",
+          "frame": [
+            "hari-singh"
+          ],
+          "follow": true,
+          "push": 0.06
+        }
+      ],
+      "sequence": {
+        "id": "maharajaa",
+        "purpose": "In the autumn of 1947, one man still had to choose.",
+        "cast": [
+          "hari-singh"
+        ],
+        "group": "maharaja"
+      },
+      "line": "maharaja",
+      "transition_in": "cut"
+    },
+    {
+      "id": "maharajab",
+      "narration": "Maharaja Hari Singh ruled Jammu and Kashmir from his palace in Srinagar.",
+      "duration": 5.82,
+      "setting": {
+        "id": "palace",
+        "mood": "dusk",
+        "time": "dusk"
+      },
+      "actors": [
+        {
+          "id": "hari-singh",
+          "at": {
+            "x": 0.5
+          },
+          "pose": "stand",
+          "facing": "right",
+          "scale": 1.4,
+          "view": "front"
+        }
+      ],
+      "props": [],
+      "timeline": [],
+      "looks": {},
+      "shot_kind": "detail",
+      "presence": {
+        "present": [
+          "hari-singh"
+        ],
+        "enters": {},
+        "leaves": {},
+        "falls": [],
+        "transforms": {},
+        "moves": [],
+        "dialogue": [],
+        "facing": [],
+        "postures": {
+          "hari-singh": {
+            "pose": "stand",
+            "on": "none"
+          }
+        },
+        "posture_changes": {}
+      },
+      "camera": [
+        {
+          "t": 0,
+          "shot": "detail",
+          "on": "hari-singh.face",
+          "push": 0.06
+        }
+      ],
+      "sequence": {
+        "id": "maharajab",
+        "purpose": "Maharaja Hari Singh ruled Jammu and Kashmir from his palace in Srinagar.",
+        "cast": [
+          "hari-singh"
+        ],
+        "group": "maharaja"
+      },
+      "line": "maharaja",
+      "transition_in": "dissolve",
+      "hold": 1.0,
+      "person": {
+        "name": "Maharaja Hari Singh",
+        "role": "Last ruler of Jammu and Kashmir",
+        "years": "1895–1961",
+        "portrait": "hari-singh",
+        "layout": "over",
+        "duration": 5.0,
+        "at_word": "Maharaja",
+        "start": 0.0
+      }
+    },
+    {
+      "id": "chapter-midnight",
+      "narration": "",
+      "duration": 3.5,
+      "transition_in": "dissolve",
+      "card": {
+        "title": "Midnight, 1947",
+        "chapter": true,
+        "number": 1,
+        "emblem": "clock"
+      }
+    },
+    {
+      "id": "prime-minister",
+      "narration": "In Delhi, Jawaharlal Nehru was about to become India's first prime minister.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "person": {
+        "name": "Jawaharlal Nehru",
+        "role": "First Prime Minister of India",
+        "years": "1889–1964",
+        "portrait": "nehru",
+        "layout": "full",
+        "start": 0.3,
+        "duration": 5.0
+      },
+      "transition_in": "dissolve",
+      "duration": 5.33,
+      "sequence": {
+        "id": "prime-minister",
+        "purpose": "In Delhi, Jawaharlal Nehru was about to become India's first prime minister.",
+        "cast": [],
+        "group": "prime-minister"
+      },
+      "hold": 0.4
+    },
+    {
+      "id": "tryst",
+      "narration": "On the night of 14 August he told the assembly: At the stroke of the midnight hour, when the world sleeps, India will awake to life and freedom.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "quote": {
+        "text": "At the stroke of the midnight hour, when the world sleeps, India will awake to life and freedom.",
+        "speaker": "Jawaharlal Nehru",
+        "portrait": "nehru",
+        "role": "Prime Minister",
+        "source": "Tryst with Destiny speech",
+        "year": "1947",
+        "start": 4.01,
+        "reveal": 6.99,
+        "read": true
+      },
+      "transition_in": "dissolve",
+      "duration": 12.5,
+      "sequence": {
+        "id": "tryst",
+        "purpose": "On the night of 14 August he told the assembly: At the stroke of the midnight hour, when the world sleeps, India will awake to life and freedom.",
+        "cast": [],
+        "group": "tryst"
+      },
+      "hold": 0.4
+    },
+    {
+      "id": "dates",
+      "narration": "Kashmir's story runs from the Treaty of Amritsar in 1846 to the accession of 1947, the ceasefire line of 1949, the Simla Agreement of 1972 and the change of 2019.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "chronology": {
+        "events": [
+          {
+            "year": "1846",
+            "label": "Treaty of Amritsar",
+            "start": 3.6,
+            "emblem": "scroll",
+            "at_word": "1846"
+          },
+          {
+            "year": "1947",
+            "label": "Instrument of Accession",
+            "start": 5.65,
+            "emblem": "pen",
+            "at_word": "1947"
+          },
+          {
+            "year": "1949",
+            "label": "Karachi Agreement ceasefire line",
+            "start": 7.71,
+            "emblem": "dove",
+            "at_word": "1949"
+          },
+          {
+            "year": "1972",
+            "label": "Simla Agreement, Line of Control",
+            "start": 9.76,
+            "emblem": "handshake",
+            "at_word": "1972"
+          },
+          {
+            "year": "2019",
+            "label": "Article 370 removed",
+            "start": 11.82,
+            "emblem": "open book",
+            "at_word": "2019"
+          }
+        ],
+        "focus": 1,
+        "heading": "Kashmir in five dates",
+        "hand_off": true
+      },
+      "transition_in": "dissolve",
+      "duration": 17.52,
+      "sequence": {
+        "id": "dates",
+        "purpose": "Kashmir's story runs from the Treaty of Amritsar in 1846 to the accession of 1947, the ceasefire line of 1949, the Simla Agreement of 1972 and the change of 201",
+        "cast": [],
+        "group": "dates"
+      },
+      "hold": 0.4
+    },
+    {
+      "id": "accessiona",
+      "narration": "On 26 October 1947, the Maharaja signed the Instrument of Accession, and Kashmir joined India.",
+      "duration": 7.16,
+      "setting": {
+        "id": "palace",
+        "mood": "night",
+        "time": "night"
+      },
+      "actors": [
+        {
+          "id": "hari-singh",
+          "at": {
+            "x": 0.5
+          },
+          "pose": "stand",
+          "scale": 1.15,
+          "facing": "right",
+          "view": "front"
+        }
+      ],
+      "props": [],
+      "timeline": [],
+      "looks": {},
+      "shot_kind": "character",
+      "presence": {
+        "present": [
+          "hari-singh"
+        ],
+        "enters": {},
+        "leaves": {},
+        "falls": [],
+        "transforms": {},
+        "moves": [],
+        "dialogue": [],
+        "facing": [],
+        "postures": {
+          "hari-singh": {
+            "pose": "stand",
+            "on": "none"
+          }
+        },
+        "posture_changes": {}
+      },
+      "camera": [
+        {
+          "t": 0,
+          "shot": "close",
+          "on": "hari-singh",
+          "frame": [
+            "hari-singh"
+          ],
+          "follow": true,
+          "portrait": "push"
+        }
+      ],
+      "sequence": {
+        "id": "accessiona",
+        "purpose": "On 26 October 1947, the Maharaja signed the Instrument of Accession, and Kashmir joined India.",
+        "cast": [
+          "hari-singh"
+        ],
+        "group": "accession"
+      },
+      "line": "accession",
+      "transition_in": "dissolve",
+      "hold": 1.0
+    },
+    {
+      "id": "end",
+      "narration": "Which date would you have picked to tell this story?",
+      "duration": 3.2,
+      "transition_in": "dissolve",
+      "card": {
+        "title": "Which date would you have picked to tell this story?",
+        "calm": true
+      }
+    }
+  ],
+  "topic": {
+    "id": "kashmir-1947",
+    "roles": {
+      "maharajaa": "cold_open",
+      "maharajab": "cold_open",
+      "chapter-midnight": "chapter",
+      "prime-minister": "chapter",
+      "tryst": "chapter",
+      "dates": "chapter",
+      "accessiona": "chapter"
+    }
+  }
+}

@@ -19,6 +19,9 @@ import {ROOMS, ROOM_TRADITIONS} from "../world/rooms";
 import {LIGHTS, MOODS} from "../world/mood";
 import {resolveTheme, THEMES, type Theme} from "../theme/themes";
 import {stampTimes} from "../documentary/Stamp";
+import {quoteShown} from "../documentary/QuoteCard";
+import {personTimes} from "../documentary/PersonCard";
+import {chronologyDone, overlappingLabels, timelineLayout, TRAVEL} from "../documentary/Timeline";
 import {topicManifest} from "./topic";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
@@ -85,7 +88,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const room = overlayRoom(episode, index);
   const fits = (start: number, duration: number) => start + duration <= room + 0.05;
   if (scene.card) {
-    if (scene.stamp || scene.number) problems.push("a card scene cannot carry a stamp or a number reveal");
+    if (scene.stamp || scene.number || scene.person) problems.push("a card scene cannot carry a stamp, a number reveal or a name card");
     if (scene.card.number !== undefined && !scene.card.chapter) problems.push("only chapter cards take a number");
     if (scene.card.emblem && !episode.icons[scene.card.emblem]) {
       problems.push(`chapter emblem ${scene.card.emblem} is not in the episode's icons`);
@@ -109,6 +112,57 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     if (number.layout === "over" && scene.counter) problems.push("a number reveal over the picture and a counter cannot share a scene");
     if (number.layout === "full" && (scene.graphic || scene.replay)) problems.push("a full-frame number reveal is the scene's picture; drop the graphic or replay");
     if (scene.map) problems.push("a number reveal cannot share a scene with a map; give the figure its own beat");
+  }
+  const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
+    scene.person?.layout === "full" && "a full-frame person card", scene.number?.layout === "full" && "a full-frame number"]
+    .filter(Boolean);
+  if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
+  if ((scene.quote || scene.chronology) && (scene.graphic || scene.replay || scene.card)) {
+    problems.push(`${scene.quote ? "a quote card" : "a timeline"} is the scene's picture; drop the graphic, replay or card`);
+  }
+  if ((scene.quote || scene.chronology) && (scene.stamp || scene.number || scene.person)) {
+    problems.push(`nothing goes over ${scene.quote ? "a quote card" : "a timeline"}; give the stamp, number or name card its own beat`);
+  }
+  if (scene.quote) {
+    const {quote} = scene;
+    if (quote.portrait && !episode.cast[quote.portrait]) problems.push(`the quote's portrait ${quote.portrait} is not in the cast`);
+    const shown = quoteShown(quote);
+    if (shown + READ_HOLD > scene.duration + 0.05) {
+      problems.push(`the quote is all on screen at ${shown.toFixed(1)}s and needs ${READ_HOLD}s to be read; the scene ends at ${scene.duration}s`);
+    }
+  }
+  if (scene.person) {
+    const {person} = scene;
+    if (person.portrait && !episode.cast[person.portrait]) problems.push(`the name card's portrait ${person.portrait} is not in the cast`);
+    if (person.layout === "over") {
+      if (scene.card || scene.graphic || scene.replay) problems.push("a name card goes over a story shot or a map");
+      if (!fits(person.start, person.duration)) problems.push("the name card runs past the end of the scene; start it earlier or shorten it");
+      const needed = personTimes(person, theme).settled + READ_HOLD + theme.motion.exit;
+      if (person.duration < needed) problems.push(`the name card needs ${needed.toFixed(1)}s to come in and be read; it has ${person.duration}s`);
+      const meets = (other?: {start: number; duration: number}) => !!other && other.start < person.start + person.duration
+        && person.start < other.start + other.duration;
+      if (meets(scene.stamp)) problems.push("the stamp and the name card both sit lower left; let one finish before the other starts");
+      if (meets(scene.name_reveal)) problems.push("the name reveal and the name card both sit lower left; keep one");
+    } else if (person.start + personTimes(person, theme).settled + READ_HOLD > scene.duration + 0.05) {
+      problems.push("the full-frame name card cannot be read before the scene ends; start it earlier or lengthen the beat");
+    }
+  }
+  if (scene.chronology) {
+    const {chronology} = scene;
+    for (const event of chronology.events) {
+      if (event.emblem && !episode.icons[event.emblem]) problems.push(`timeline emblem ${event.emblem} is not in the episode's icons`);
+    }
+    chronology.events.forEach((event, i) => {
+      const before = chronology.events[i - 1];
+      if (before && event.start - before.start < TRAVEL) {
+        problems.push(`timeline events ${before.year} and ${event.year} arrive ${(event.start - before.start).toFixed(1)}s apart; the cursor needs ${TRAVEL}s to travel`);
+      }
+    });
+    const done = chronologyDone(chronology);
+    if (done > scene.duration + 0.05) problems.push(`the timeline needs ${done.toFixed(1)}s for its cursor and last label; the scene ends at ${scene.duration}s`);
+    for (const [a, b] of overlappingLabels(timelineLayout(chronology))) {
+      problems.push(`the timeline labels for ${chronology.events[a].year} and ${chronology.events[b].year} overlap`);
+    }
   }
   if (scene.map) {
     const {map} = scene;
@@ -299,6 +353,9 @@ export function manifest() {
       number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
       map: "scene.map: a region map filling the frame, written {view, zoom_from?, regions[], pins[], routes[], lines[], heading?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines before the render. Stamps can sit over it; a number cannot.",
       chapter: "card {title, chapter: true, number?, emblem?}: a chapter card over the chapter's blurred first picture; number draws large above the title, emblem is an icon name from the episode's icons.",
+      quote: "scene.quote {text, speaker, portrait?, role?, year?, source?, start, reveal, read}: a named person's words filling the frame, their drawn portrait (a cast id) in a gold medallion beside them. A quote the voice reads (read: true) appears word by word from start over reveal seconds, and the captions step aside. text up to 180 characters (30 words), speaker 48, source 60. Nothing goes over it.",
+      person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
+      chronology: "scene.chronology {events[] ({year, label, emblem?, start}), span?, focus?, heading?, hand_off}: a timeline filling the frame, events on a long axis with a cursor that travels to each at its start (at least 0.9 s apart). Events sit by their year when every year reads as a number, evenly otherwise; labels alternate above and below the axis and never overlap. focus is the event the cursor rests on; hand_off pushes in on it as the scene ends. 2 to 8 events, labels up to 44 characters.",
     },
     topic: topicManifest(),
     actions: ACTIONS,

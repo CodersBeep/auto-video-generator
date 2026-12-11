@@ -448,6 +448,78 @@ export const RegionMap = z.object({
   heading: overlayCopy(8, 48).optional(),
 }).strict();
 
+/** A year as written on screen: "1947", "3300 BCE", "c. 1500", "1857–58". */
+const yearText = z.string().trim().min(1).max(14).regex(/\d/, "a year needs digits");
+
+/**
+ * A named person's words on a full-frame card (documentary/QuoteCard.tsx): their drawn portrait in a medallion,
+ * the words, then the name, role, year and source. `portrait` is a cast id; left out, a large quote mark stands in.
+ * When the voice reads the quote (`read`), the words appear as they are spoken, from `start` over `reveal` seconds,
+ * and the captions step aside so the words are not on screen twice.
+ */
+export const Quote = z.object({
+  text: overlayCopy(30, 180),
+  speaker: overlayCopy(6, 48),
+  portrait: id.optional(),
+  role: overlayCopy(8, 48).optional(),
+  year: yearText.optional(),
+  source: overlayCopy(10, 60).optional(),
+  start: seconds.default(0),
+  reveal: z.number().min(0).max(40).default(0),
+  read: z.boolean().default(false),
+}).strict();
+
+/**
+ * A real person's name card (documentary/PersonCard.tsx): name, role and years. `over` sits lower left over a story
+ * shot of them; `full` fills the frame with their portrait in a medallion beside the card.
+ */
+export const Person = z.object({
+  name: overlayCopy(6, 40),
+  role: overlayCopy(8, 48).optional(),
+  years: z.string().trim().min(1).max(24).optional(),
+  portrait: id.optional(),
+  layout: z.enum(["over", "full"]).default("over"),
+  start: seconds.default(0),
+  duration: z.number().min(2.5).max(12).default(5),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict();
+
+/** Most events a timeline holds. */
+export const MAX_EVENTS = 8;
+
+/**
+ * Events on a long axis with a cursor that travels from one to the next (documentary/Timeline.tsx). Events sit by
+ * their year when every year reads as a number, evenly otherwise; the view pans with the cursor when the axis is
+ * longer than the frame. Each event arrives at `start` seconds; `focus` is the event the cursor rests on at the end
+ * (the last by default). `hand_off` pushes in on that event as the scene ends, into the story shot after it.
+ */
+export const Chronology = z.object({
+  events: z.array(z.object({
+    year: yearText,
+    label: overlayCopy(7, 44),
+    /** An icon name from the episode's `icons`, drawn over the year. */
+    emblem: z.string().min(1).max(48).optional(),
+    start: seconds,
+    at_word: z.string().trim().min(1).max(32).optional(),
+  }).strict()).min(2).max(MAX_EVENTS),
+  /** The years the axis covers; left out, the events' own span with a margin. */
+  span: z.tuple([z.number().int(), z.number().int()]).refine(([a, b]) => a < b, "span is [first year, last year]")
+    .optional(),
+  focus: z.number().int().min(0).max(MAX_EVENTS - 1).optional(),
+  heading: overlayCopy(8, 48).optional(),
+  hand_off: z.boolean().default(false),
+}).strict().superRefine((chronology, ctx) => {
+  if (chronology.focus !== undefined && chronology.focus >= chronology.events.length) {
+    ctx.addIssue({code: "custom", message: "focus names an event the timeline does not have", path: ["focus"]});
+  }
+  chronology.events.forEach((event, i) => {
+    if (i > 0 && event.start < chronology.events[i - 1].start) {
+      ctx.addIssue({code: "custom", message: "events arrive in order: the cursor travels from one to the next",
+        path: ["events", i, "start"]});
+    }
+  });
+});
+
 /** A shot with no arrow named gets its own hidden arrow prop, so every shot has something in flight. */
 function arrowsForShots(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || !Array.isArray((raw as {timeline?: unknown}).timeline)) return raw;
@@ -552,6 +624,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
     size: z.number().min(0.08).max(0.7).default(0.3),
     setting: z.object({id: z.string(), time: z.enum(["dawn", "day", "dusk", "night"]).optional(), room: z.string().optional()}).optional(),
     actor: id.optional(),
+    /** How much closer than head and shoulders the `actor` portrait is drawn (the quote and name cards use 1.5). */
+    zoom: z.number().min(0.6).max(2.5).optional(),
     ring: colour.optional(),
   }).optional(),
   /** Draws this infographic full-frame instead of the setting and cast. */
@@ -583,6 +657,12 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   number: NumberReveal.optional(),
   /** A region map filling the frame: the scene's whole picture. */
   map: RegionMap.optional(),
+  /** A quote card filling the frame: the scene's whole picture. */
+  quote: Quote.optional(),
+  /** A person's name card over the picture, or filling it (`layout: "full"`). */
+  person: Person.optional(),
+  /** A timeline filling the frame: the scene's whole picture (the `timeline` field is the scene's action cues). */
+  chronology: Chronology.optional(),
   /** Seconds of picture held after the line's last word (a topic beat's `hold`); preview.py adds it after the voice. */
   hold: z.number().min(0).max(3).optional(),
   /** The music bed from this scene on, from a topic beat; carried for the sound stage, not mixed yet. */
@@ -746,4 +826,7 @@ export type GraphicSpec = z.infer<typeof Graphic>;
 export type StampSpec = z.infer<typeof Stamp>;
 export type NumberRevealSpec = z.infer<typeof NumberReveal>;
 export type RegionMapSpec = z.infer<typeof RegionMap>;
+export type QuoteSpec = z.infer<typeof Quote>;
+export type PersonSpec = z.infer<typeof Person>;
+export type ChronologySpec = z.infer<typeof Chronology>;
 export type ThemeOverridesSpec = z.infer<typeof ThemeOverrides>;
