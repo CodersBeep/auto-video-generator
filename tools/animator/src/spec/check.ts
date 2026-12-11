@@ -108,6 +108,23 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     if (number.duration < needed) problems.push(`the number reveal needs ${needed.toFixed(1)}s to count and be read; it has ${number.duration}s`);
     if (number.layout === "over" && scene.counter) problems.push("a number reveal over the picture and a counter cannot share a scene");
     if (number.layout === "full" && (scene.graphic || scene.replay)) problems.push("a full-frame number reveal is the scene's picture; drop the graphic or replay");
+    if (scene.map) problems.push("a number reveal cannot share a scene with a map; give the figure its own beat");
+  }
+  if (scene.map) {
+    const {map} = scene;
+    if (scene.graphic || scene.replay || scene.card) problems.push("a map is the scene's picture; drop the graphic, replay or card");
+    const camera = map.camera.from ? map.camera.start + map.camera.duration : 0;
+    if (camera > scene.duration) problems.push(`the map's zoom runs ${camera.toFixed(1)}s, past the scene's ${scene.duration}s`);
+    const elements: [string, {start: number; duration?: number}][] = [
+      ...map.regions.map(entry => [`region ${entry.name}`, entry] as [string, typeof entry]),
+      ...map.pins.map(entry => [`pin ${entry.label}`, entry] as [string, typeof entry]),
+      ...map.routes.map((entry, i) => [`route ${entry.label ?? i + 1}`, entry] as [string, typeof entry]),
+      ...map.lines.map((entry, i) => [`line ${entry.label ?? i + 1}`, entry] as [string, typeof entry]),
+    ];
+    for (const [name, entry] of elements) {
+      const end = entry.start + (entry.duration ?? 0.5) + 0.5;
+      if (end > scene.duration + 0.05) problems.push(`the map's ${name} comes in at ${entry.start}s and cannot be read before the scene ends at ${scene.duration}s`);
+    }
   }
   return problems;
 }
@@ -280,6 +297,7 @@ export function manifest() {
     overlays: {
       stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil, start, duration 2.5-10 (default 4.5)}: a date and place typed on lower left, clear of the captions. date up to 32 characters, place 48, sub 60. Not on card scenes, not while a name reveal shows.",
       number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
+      map: "scene.map: a region map filling the frame, written {view, zoom_from?, regions[], pins[], routes[], lines[], heading?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines before the render. Stamps can sit over it; a number cannot.",
       chapter: "card {title, chapter: true, number?, emblem?}: a chapter card over the chapter's blurred first picture; number draws large above the title, emblem is an icon name from the episode's icons.",
     },
     topic: topicManifest(),

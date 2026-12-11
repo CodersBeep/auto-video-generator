@@ -104,17 +104,48 @@ export const NumberShow = z.object({type: z.literal("number"), ...numberFields})
 
 const label = (words: number, length: number) => overlayCopy(words, length);
 
-/** A region map. Stage 3 draws it fully; until then the compiler shows the countries on the map infographic. */
+/** A view or a place to zoom from: "world", "country:India", "region:Jammu and Kashmir", or [west, south, east, north]. */
+const mapArea = z.union([
+  z.string().trim().regex(/^(world|(country|region):[\p{L} .,'()-]{2,60})$/u,
+    "use world, country:<name>, region:<state or province> or [west, south, east, north]"),
+  z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90), z.number().min(-180).max(180),
+    z.number().min(-90).max(90)]).refine(([w, s, e, n]) => w < e && s < n, "a box is [west, south, east, north]"),
+]);
+/** A place from the bundled gazetteer ("Srinagar", "Leh, India") or a pin's label on the same map. */
+const mapPlace = z.string().trim().min(2).max(60);
+const mapPoint = z.union([mapPlace, z.object({lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180)}).strict()]);
+
+/**
+ * A region map (documentary/RegionMap.tsx). The camera zooms from `zoom_from` (or the last map's view, with
+ * "previous") to `view` and everything drawn; regions shade, pins drop, routes and lines draw themselves, each on
+ * its `at_word` or `at` seconds, or one after another when neither is given.
+ */
 export const MapShow = z.object({
   type: z.literal("map"),
-  /** "world", or "country:India". */
-  view: z.string().trim().regex(/^(world|country:[\p{L} .'-]{2,40})$/u, "use world or country:<name>").default("world"),
-  /** Countries to shade, besides the one in view (at most three in all for now). */
-  regions: z.array(z.string().trim().min(2).max(40)).max(3).optional(),
-  pins: z.array(z.object({label: label(4, 32), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180),
-    at_word: z.string().trim().min(1).max(32).optional()}).strict()).max(8).optional(),
-  routes: z.array(z.object({from: label(4, 32), to: label(4, 32)}).strict()).max(4).optional(),
-  zoom_from: z.enum(["world"]).optional(),
+  view: mapArea.default("world"),
+  zoom_from: z.union([mapArea, z.literal("previous")]).optional(),
+  /** Countries or states to shade: "Pakistan", "region:Punjab, India", or {name, label, at_word}. */
+  regions: z.array(z.union([z.string().trim().min(2).max(60),
+    z.object({name: z.string().trim().min(2).max(60), label: label(4, 32).optional(), ...timing}).strict()]))
+    .max(6).optional(),
+  /** A place by name ({label: "Srinagar"}), or a label at {lat, lon} for a place the gazetteer lacks. */
+  pins: z.array(z.object({label: label(4, 32), place: mapPlace.optional(), lat: z.number().min(-90).max(90).optional(),
+    lon: z.number().min(-180).max(180).optional(), ...timing}).strict()
+    .refine(pin => (pin.lat === undefined) === (pin.lon === undefined), "give lat and lon together")
+    .refine(pin => pin.lat === undefined || pin.place === undefined, "give a place or lat and lon, not both"))
+    .max(8).optional(),
+  /** A route that draws itself from one place to another, through `via`. */
+  routes: z.array(z.object({from: mapPoint, to: mapPoint, via: z.array(mapPoint).max(3).optional(),
+    label: label(4, 32).optional(), style: z.enum(["solid", "dashed"]).optional(),
+    curve: z.number().min(-0.5).max(0.5).optional(), ...timing}).strict()).max(4).optional(),
+  /** A border or ceasefire line, dashed by default: a bundled `boundary` ("Line of control") `between` two
+   * countries, or a line `through` places and points. */
+  lines: z.array(z.object({boundary: z.string().trim().min(3).max(60).optional(),
+    between: z.tuple([z.string().trim().min(2).max(60), z.string().trim().min(2).max(60)]).optional(),
+    through: z.array(mapPoint).min(2).max(12).optional(), label: label(4, 32).optional(),
+    style: z.enum(["solid", "dashed"]).optional(), ...timing}).strict()
+    .refine(line => !!line.boundary !== !!line.through, "give a boundary or points to run through, not both")
+    .refine(line => !line.between || !!line.boundary, "between goes with a boundary")).max(4).optional(),
   heading: label(8, 48).optional(),
 }).strict();
 
@@ -178,8 +209,10 @@ export const Beat = z.object({
   if (words > SAY_WORDS) issue(`say has ${words} words; a beat holds at most ${SAY_WORDS}`, ["say"]);
   const spoken = new Set(tokens(beat.say));
   const timed = [...beat.over.map((over, index) => ({over, path: ["over", index]})),
-    ...(beat.show?.type === "map" ? (beat.show.pins ?? []).map((pin, index) => ({over: pin as {at_word?: string; at?: number},
-      path: ["show", "pins", index]})) : [])];
+    ...(beat.show?.type === "map" ? (["regions", "pins", "routes", "lines"] as const).flatMap(kind =>
+      ((beat.show as z.infer<typeof MapShow>)[kind] ?? []).map((entry, index) => ({
+        over: (typeof entry === "string" ? {} : entry) as {at_word?: string; at?: number},
+        path: ["show", kind, index]}))) : [])];
   for (const {over, path} of timed) {
     if (over.at_word !== undefined) {
       const wanted = tokens(over.at_word);
@@ -295,8 +328,10 @@ export function topicManifest() {
     beat: "{id, say (1-3 sentences, at most 60 words), show, over[] (stamp, number), transition, hold (seconds of " +
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
+    map: "{view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
+      "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
+      "style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
     stand_ins: {
-      map: "the map infographic: the country in view and up to two more shaded; pins, routes and zoom arrive with the map component",
       timeline: "the timeline infographic (2-5 events)",
       compare: "the compare infographic",
       process: "the steps infographic (2-4 steps)",

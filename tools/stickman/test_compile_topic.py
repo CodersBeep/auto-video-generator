@@ -78,12 +78,16 @@ class CompileTest(unittest.TestCase):
         self.assertEqual((number["value"], number["decimals"], number["unit"], number["layout"]), (2.1, 1, "km", "full"))
         self.assertGreaterEqual(self.scenes["b2"]["duration"], compile_topic.NUMBER_SCENE)
 
-    def test_unbuilt_components_stand_in_with_a_note(self):
-        self.assertEqual(self.scenes["c3b1"]["graphic"], {"type": "map", "data": "India",
-                                                          "heading": "Fourth to land, first at the pole"})
+    def test_maps_are_region_map_scenes_and_infographics_stay(self):
+        scene = self.scenes["c3b1"]
+        self.assertEqual(scene["map"], {"view": "country:India", "zoom_from": "world",
+                                        "heading": "Fourth to land, first at the pole"})
+        self.assertNotIn("graphic", scene)
+        # Long enough for the zoom from the world to land and the map to be read.
+        self.assertGreaterEqual(scene["duration"], 4.0)
+        self.assertFalse(any("map component" in note for note in self.notes))
         self.assertEqual(self.scenes["c1b2"]["graphic"]["type"], "steps")
         self.assertEqual(self.scenes["c1b3"]["graphic"]["data"], "2019 = 500 m by 500 m; 2023 = 4 km by 2.5 km")
-        self.assertTrue(any("zoom_from wait for the map component" in note for note in self.notes))
 
     def test_a_chapters_last_beat_holds_longer_and_music_starts_on_the_first_shot(self):
         self.assertEqual(self.scenes["c1b3"]["hold"], compile_topic.CHAPTER_END_HOLD)

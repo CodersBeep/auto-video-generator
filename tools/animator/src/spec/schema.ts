@@ -409,6 +409,45 @@ export const NumberReveal = z.object({
   }
 });
 
+/** A longitude and latitude in degrees. */
+const lonLat = z.tuple([z.number().min(-200).max(200), z.number().min(-90).max(90)]);
+/** [west, south, east, north] in degrees. */
+const mapBox = z.tuple([z.number(), z.number(), z.number(), z.number()])
+  .refine(([w, s, e, n]) => w < e && s < n, "a map box is [west, south, east, north]");
+const mapRing = z.array(lonLat).min(3);
+const mapLand = z.array(z.object({name: z.string(), focus: z.boolean().optional(), rings: z.array(mapRing)})).max(400);
+const mapTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
+const mapLabel = overlayCopy(5, 32);
+
+/**
+ * A region map filling the frame (documentary/RegionMap.tsx), as built by tools/stickman/maps.py from a compact spec
+ * ({view, zoom_from, regions, pins, routes, lines, heading}). The camera moves from `from` to `to` (boxes in degrees),
+ * then pushes in slowly; regions shade, lines and routes draw themselves and pins drop, each at its `start`.
+ */
+export const RegionMap = z.object({
+  /** The latitude the map's projection is true at (x is scaled by its cosine). */
+  lat0: z.number().min(-80).max(80),
+  camera: z.object({from: mapBox.optional(), to: mapBox, start: seconds.default(0),
+    duration: z.number().min(0).max(6).default(0), push: z.number().min(0).max(0.2).default(0.04)}),
+  /** Countries, coarse enough for the widest view of the move. */
+  land: mapLand,
+  /** The same land in detail around the view the camera settles on; it takes over as the camera closes in. */
+  detail: z.object({clip: mapBox, land: mapLand}).optional(),
+  /** State and province borders inside the countries in focus. */
+  states: z.array(mapRing).max(3000).default([]),
+  regions: z.array(z.object({name: z.string(), label: mapLabel.optional(), at: lonLat, rings: z.array(mapRing).min(1),
+    ...mapTiming})).max(6).default([]),
+  labels: z.array(z.object({text: z.string().min(1).max(60), at: lonLat})).max(8).default([]),
+  pins: z.array(z.object({label: mapLabel, at: lonLat, ...mapTiming})).max(8).default([]),
+  routes: z.array(z.object({points: z.array(lonLat).min(2).max(400), label: mapLabel.optional(), label_at: lonLat.optional(),
+    style: z.enum(["solid", "dashed"]).default("solid"), duration: z.number().min(0.3).max(6).default(1.6), ...mapTiming}))
+    .max(4).default([]),
+  lines: z.array(z.object({paths: z.array(z.array(lonLat).min(2)).min(1).max(60), label: mapLabel.optional(),
+    label_at: lonLat.optional(), style: z.enum(["solid", "dashed"]).default("dashed"),
+    duration: z.number().min(0.3).max(6).default(1.8), ...mapTiming})).max(4).default([]),
+  heading: overlayCopy(8, 48).optional(),
+}).strict();
+
 /** A shot with no arrow named gets its own hidden arrow prop, so every shot has something in flight. */
 function arrowsForShots(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || !Array.isArray((raw as {timeline?: unknown}).timeline)) return raw;
@@ -542,6 +581,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   stamp: Stamp.optional(),
   /** A number reveal laid over this scene, or filling it (`layout: "full"`). */
   number: NumberReveal.optional(),
+  /** A region map filling the frame: the scene's whole picture. */
+  map: RegionMap.optional(),
   /** Seconds of picture held after the line's last word (a topic beat's `hold`); preview.py adds it after the voice. */
   hold: z.number().min(0).max(3).optional(),
   /** The music bed from this scene on, from a topic beat; carried for the sound stage, not mixed yet. */
@@ -704,4 +745,5 @@ export type DestinationSpec = z.infer<typeof Destination>;
 export type GraphicSpec = z.infer<typeof Graphic>;
 export type StampSpec = z.infer<typeof Stamp>;
 export type NumberRevealSpec = z.infer<typeof NumberReveal>;
+export type RegionMapSpec = z.infer<typeof RegionMap>;
 export type ThemeOverridesSpec = z.infer<typeof ThemeOverrides>;

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "theme": "myth-dark",
+  "format": "story",
+  "cast": {},
+  "scenes": [
+    {
+      "id": "india",
+      "narration": "India sits between the mountains and the sea.",
+      "duration": 6,
+      "transition_in": "cut",
+      "setting": {"id": "plain"}, "actors": [], "props": [], "timeline": [], "camera": [{"t": 0, "shot": "wide"}],
+      "map": {"view": "country:India", "zoom_from": "world", "heading": "India"}
+    },
+    {
+      "id": "kashmir",
+      "narration": "In the far north lies Kashmir: Srinagar, Pahalgam and Jammu, with the Line of Control to the west.",
+      "duration": 10,
+      "transition_in": "dissolve",
+      "setting": {"id": "plain"}, "actors": [], "props": [], "timeline": [], "camera": [{"t": 0, "shot": "wide"}],
+      "map": {
+        "view": "region:Jammu and Kashmir",
+        "zoom_from": "country:India",
+        "regions": [{"name": "region:Jammu and Kashmir", "label": "Jammu and Kashmir"}],
+        "pins": [{"label": "Srinagar"}, {"label": "Pahalgam", "lat": 34.0161, "lon": 75.315}, {"label": "Jammu"}],
+        "lines": [{"boundary": "Line of control", "between": ["India", "Pakistan"], "label": "Line of Control"}],
+        "heading": "Kashmir"
+      }
+    },
+    {
+      "id": "road-north",
+      "narration": "The road north runs from Delhi to Srinagar.",
+      "duration": 7,
+      "transition_in": "dissolve",
+      "setting": {"id": "plain"}, "actors": [], "props": [], "timeline": [], "camera": [{"t": 0, "shot": "wide"}],
+      "map": {
+        "view": "region:Punjab, India",
+        "pins": [{"label": "Delhi", "place": "New Delhi"}, {"label": "Srinagar"}],
+        "routes": [{"from": "Delhi", "to": "Srinagar", "label": "Delhi to Srinagar"}],
+        "heading": "The road north"
+      }
+    }
+  ]
+}

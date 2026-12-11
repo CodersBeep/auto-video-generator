@@ -76,3 +76,27 @@ test("the manifest describes topic files", () => {
   assert.equal(manifest.version, 2);
   assert.ok(manifest.show.includes("map"));
 });
+
+test("a map beat names places and times each element on a word of the line", () => {
+  const say = "In the far north lies Kashmir, with Srinagar and the Line of Control.";
+  const map = {type: "map", view: "region:Jammu and Kashmir", zoom_from: "country:India",
+    regions: ["region:Jammu and Kashmir"], pins: [{label: "Srinagar", at_word: "Srinagar"}, {label: "Pahalgam", lat: 34.02, lon: 75.32}],
+    lines: [{boundary: "Line of control", between: ["India", "Pakistan"], at_word: "control"}],
+    routes: [{from: "Delhi", to: {lat: 34.08, lon: 74.8}, style: "dashed"}]};
+  assert.deepEqual(checkTopic(minimal([{id: "b1", say, show: map}])).problems, []);
+  const {problems} = checkTopic(minimal([{id: "b1", say, show: {...map, view: "Kashmir",
+    pins: [{label: "Leh", lat: 34.1}, {label: "Jammu", at_word: "Jammu"}],
+    lines: [{boundary: "Line of control", through: ["Srinagar", "Jammu"]}]}}]));
+  assert.ok(problems.some(p => p.startsWith("chapters.0.beats.0.show.view: use world, country:")), problems.join("\n"));
+  assert.ok(problems.includes("chapters.0.beats.0.show.pins.0: give lat and lon together"), problems.join("\n"));
+  assert.ok(problems.includes('chapters.0.beats.0.show.pins.1.at_word: at_word "Jammu" is not a word of say'), problems.join("\n"));
+  assert.ok(problems.includes("chapters.0.beats.0.show.lines.0: give a boundary or points to run through, not both"), problems.join("\n"));
+});
+
+test("zoom_from previous and boxes are views a map can take", () => {
+  const beats = [{id: "b1", say: "India.", show: {type: "map", view: "country:India"}},
+    {id: "b2", say: "The north.", show: {type: "map", view: [72, 30, 80, 37], zoom_from: "previous"}}];
+  assert.deepEqual(checkTopic(minimal(beats)).problems, []);
+  const {problems} = checkTopic(minimal([{id: "b1", say: "x.", show: {type: "map", view: [80, 30, 72, 37]}}]));
+  assert.ok(problems.length > 0);
+});
