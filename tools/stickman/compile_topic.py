@@ -38,7 +38,14 @@ CHAPTER_END_HOLD = 1.0       # after a chapter's last line
 CHAPTER_CARD = 3.5           # seconds a chapter card holds
 NUMBER_LEAD = 0.3            # a full-frame number starts this far into its beat
 NUMBER_SCENE = 5.5           # the shortest beat a full-frame number gets
-OVERLAY_LENGTH = {"stamp": 4.5, "number": 5.0}
+OVERLAY_LENGTH = {"stamp": 4.5, "number": 5.0, "person": 5.0}
+READ_HOLD = 1.2              # seconds a card's text stays fully on screen to be read (check.ts READ_HOLD)
+QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its scene
+# The travelling cursor of a timeline (documentary/Timeline.tsx): seconds to move between events, to read one, to
+# go back to the focus event, and to zoom into a story shot at the end.
+TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
+EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
+FULL_FRAME = ("map", "quote", "chronology")
 OPENING_TITLE = 3.0          # a story's title holds the first scene this long (Episode.tsx); overlays wait for it
 YOUTUBE_CHAPTER_MIN = 10     # YouTube ignores a chapter list with a chapter shorter than this, or fewer than three
 SLOTS = {1: ["center"], 2: ["center-left", "center-right"], 3: ["left", "center", "right"],
@@ -324,15 +331,117 @@ def number_scene(beat, show):
             "timeline": [], "camera": [{"t": 0, "shot": "wide"}], "number": number}
 
 
-def quote_scene(beat, show, cast, catalog, held, tradition, notes):
-    """The speaker in close-up while the line is spoken, until the quote card exists."""
+def plain_scene(beat, **picture):
+    return {"id": beat["id"], "narration": beat["say"], "setting": {"id": "plain"}, "actors": [], "props": [],
+            "timeline": [], "camera": [{"t": 0, "shot": "wide"}], **picture}
+
+
+def read_span(say, text):
+    """(start, seconds) of the estimated moment `say` speaks `text` word for word, or None when it doesn't."""
+    wanted = [token(word) for word in str(text).split() if token(word)]
+    spoken = []
+    elapsed = 0.0
+    for sentence in sentences(say):
+        for index, word in enumerate(sentence.split()):
+            spoken.append((token(word), elapsed + index / WORDS_PER_SECOND))
+        elapsed += words(sentence) / WORDS_PER_SECOND + SENTENCE_PAUSE
+    for at in range(len(spoken) - len(wanted) + 1):
+        if [word for word, _ in spoken[at:at + len(wanted)]] == wanted:
+            return round(spoken[at][1], 2), round(spoken[at + len(wanted) - 1][1] - spoken[at][1], 2)
+    return None
+
+
+def quote_scene(beat, show, cast, notes):
+    """A full-frame quote card (documentary/QuoteCard.tsx). A speaker in the cast is drawn beside the words; when the
+    beat's line reads the quote, its words appear as they are spoken and the captions step aside."""
     speaker = show["speaker"]
-    notes.append(f"beat {beat['id']}: the quote card arrives in stage 4; showing "
-                 + (f"{speaker} in close-up" if speaker in cast else "the place, since the speaker is not in the cast"))
-    story = {"type": "story", "shot": "close" if speaker in cast else "wide"}
+    quote = {"text": show["text"], "speaker": show.get("name") or speaker}
     if speaker in cast:
-        story["subject"] = speaker
-    return story_scene(beat, story, cast, catalog, held, tradition, notes)
+        quote["portrait"] = speaker
+    for key in ("role", "source"):
+        if show.get(key):
+            quote[key] = show[key]
+    if show.get("year") is not None:
+        quote["year"] = str(show["year"])
+    span = read_span(beat["say"], show["text"])
+    if span:
+        quote.update(start=max(0.0, round(span[0] - 0.1, 2)), reveal=round(span[1], 2), read=True)
+    else:
+        quote["start"] = QUOTE_LEAD
+        notes.append(f"beat {beat['id']}: the line does not read the quote word for word, so the card shows it whole "
+                     "while the narrator speaks")
+    return plain_scene(beat, quote=quote)
+
+
+def person_fields(spec):
+    out = {key: spec[key] for key in ("name", "role", "years") if spec.get(key)}
+    if spec.get("cast"):
+        out["portrait"] = spec["cast"]
+    return out
+
+
+def person_scene(beat, show):
+    person = {**person_fields(show), "layout": "full", "start": 0.3,
+              "duration": round(min(12.0, max(OVERLAY_LENGTH["person"], speech_seconds(beat["say"]))), 2)}
+    return plain_scene(beat, person=person)
+
+
+def event_starts(say, events):
+    """Seconds into the line at which each timeline event arrives: on its word, at its `at`, or sharing the line
+    evenly. Events stay in order and at least the cursor's travel apart."""
+    fixed = []
+    for event in events:
+        found = word_time(say, event["at_word"]) if event.get("at_word") else None
+        fixed.append(max(0.0, found - 0.1) if found is not None else event.get("at"))
+    spoken = speech_seconds(say)
+    step = max(EVENT_GAP, spoken / len(events))
+    starts, last = [], None
+    for index, at in enumerate(fixed):
+        if at is None:
+            at = 0.4 if last is None else last + step
+        if last is not None:
+            at = max(at, last + TRAVEL + 0.1)
+        starts.append(round(at, 2))
+        last = at
+    return starts
+
+
+def chronology_scene(beat, show):
+    """A full-frame timeline (documentary/Timeline.tsx): a long axis and a cursor travelling event to event."""
+    events = []
+    for event, start in zip(show["events"], event_starts(beat["say"], show["events"])):
+        out = {"year": str(event["year"]), "label": event["label"], "start": start}
+        if event.get("emblem"):
+            out["emblem"] = event["emblem"]
+        if event.get("at_word"):
+            out["at_word"] = event["at_word"]
+        events.append(out)
+    chronology = {"events": events}
+    for key in ("span", "focus", "heading"):
+        if show.get(key) is not None:
+            chronology[key] = list(show[key]) if key == "span" else show[key]
+    return plain_scene(beat, chronology=chronology)
+
+
+def chronology_seconds(chronology):
+    """When the timeline has finished: the last event read, the cursor back on the focus, the hand-off done."""
+    events = chronology["events"]
+    focus = chronology.get("focus", len(events) - 1)
+    back = RETURN_WAIT + TRAVEL if focus < len(events) - 1 else 0.0
+    return events[-1]["start"] + TRAVEL + EVENT_READ + back + (HAND_OFF if chronology.get("hand_off") else 0.0)
+
+
+def quote_seconds(quote):
+    return quote["start"] + quote.get("reveal", 0.0) + 0.3 + READ_HOLD
+
+
+def is_story(scene):
+    return not scene.get("card") and not scene.get("graphic") and not full_frame(scene)
+
+
+def full_frame(scene):
+    return any(scene.get(key) for key in FULL_FRAME) or any((scene.get(key) or {}).get("layout") == "full"
+                                                            for key in ("number", "person"))
 
 
 def overlay(spec):
@@ -340,6 +449,8 @@ def overlay(spec):
     kind = spec["type"]
     if kind == "stamp":
         out = {key: spec[key] for key in ("date", "place", "sub", "style") if key in spec}
+    elif kind == "person":
+        out = {**person_fields(spec), "layout": "over"}
     else:
         out = {**number_parts(spec), "layout": "over"}
     out["duration"] = spec.get("duration", OVERLAY_LENGTH[kind])
@@ -353,7 +464,7 @@ def line_room(scenes, index):
     line = (scenes[index].get("sequence") or {}).get("group")
     room = scenes[index]["duration"]
     for scene in scenes[index + 1:]:
-        if not line or scene.get("card") or scene.get("graphic") or (scene.get("sequence") or {}).get("group") != line:
+        if not line or not is_story(scene) or (scene.get("sequence") or {}).get("group") != line:
             break
         room += scene["duration"]
     return room
@@ -410,6 +521,13 @@ def estimate(scene):
         seconds = max(seconds, NUMBER_SCENE, number["start"] + number["duration"])
     if scene.get("map"):
         seconds = max(seconds, scene.pop("map_seconds", 0.0))
+    if scene.get("quote"):
+        seconds = max(seconds, quote_seconds(scene["quote"]))
+    if scene.get("chronology"):
+        seconds = max(seconds, chronology_seconds(scene["chronology"]))
+    person = scene.get("person")
+    if person and person.get("layout") == "full":
+        seconds = max(seconds, person["start"] + 1.5 + READ_HOLD)
     return round(max(2.0, seconds), 2)
 
 
@@ -450,8 +568,11 @@ def compile_topic(topic, *, stage=True):
                 scene = story_scene(beat, show, cast, catalog, held, tradition, notes)
                 held = scene["setting"]["id"]
             elif kind == "quote":
-                scene = quote_scene(beat, show, cast, catalog, held, tradition, notes)
-                held = scene["setting"]["id"]
+                scene = quote_scene(beat, show, cast, notes)
+            elif kind == "person":
+                scene = person_scene(beat, show)
+            elif kind == "timeline":
+                scene = chronology_scene(beat, show)
             elif kind == "number":
                 scene = number_scene(beat, show)
             elif kind == "map":
@@ -473,6 +594,7 @@ def compile_topic(topic, *, stage=True):
                 overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
             beats_of[beat["id"]] = role
             scenes.append(scene)
+    hand_offs(scenes)
     if end_beat:
         scenes.append({"id": "end", "narration": end_beat["say"], "duration": packaging.END_LENGTH,
                        "transition_in": "dissolve", "card": {"title": end_beat["say"], "calm": True}})
@@ -510,16 +632,22 @@ def compile_topic(topic, *, stage=True):
     return episode, notes
 
 
+def hand_offs(scenes):
+    """A timeline whose next beat is a story shot zooms into its focus event and hands the picture on."""
+    for index, scene in enumerate(scenes[:-1]):
+        chronology = scene.get("chronology")
+        if chronology and is_story(scenes[index + 1]):
+            chronology["hand_off"] = True
+            scenes[index + 1]["transition_in"] = "dissolve"
+            scene["duration"] = estimate(scene)
+
+
 def staging_passes(episode, director, mood_grades):
     """The director's code-only story passes, in its order: sentence shots, room tours, hero staging and shot sizes,
     standing figures, mood grades. Each pass keeps a scene as it was if the checker finds new problems in it.
-    Full-frame numbers and maps sit out the passes, which would stage them as story shots. Returns {beat id: [shot
-    ids]} for the beats the sentence-shot pass cut."""
+    Full-frame pictures (numbers, maps, quotes, name cards and timelines) sit out the passes, which would stage them
+    as story shots. Returns {beat id: [shot ids]} for the beats the sentence-shot pass cut."""
     scenes = episode["scenes"]
-
-    def full_frame(scene):
-        return (scene.get("number") or {}).get("layout") == "full" or bool(scene.get("map"))
-
     aside = [(scenes[i - 1]["id"] if i else None, scene) for i, scene in enumerate(scenes) if full_frame(scene)]
     episode["scenes"] = [scene for scene in scenes if not full_frame(scene)]
     made = director.shot_pass(episode)

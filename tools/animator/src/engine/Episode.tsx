@@ -16,6 +16,28 @@ import {resolveTheme, type Theme} from "../theme/themes";
 import {Stamp} from "../documentary/Stamp";
 import {NumberGraphic, NumberReveal} from "../documentary/NumberReveal";
 import {MapGraphic} from "../documentary/RegionMap";
+import {QuoteGraphic} from "../documentary/QuoteCard";
+import {PersonCard, PersonGraphic} from "../documentary/PersonCard";
+import {TimelineGraphic} from "../documentary/Timeline";
+
+/**
+ * The documentary picture that fills a scene, if it has one: a region map, a quote card, a timeline, a full-frame
+ * person card or number. `t` is seconds into the scene. Stamps, numbers and name cards can still sit over a map.
+ */
+export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["scenes"][number], theme: Theme, t: number,
+  fps: number, width: number, height: number): React.ReactNode {
+  if (scene.replay) return null;
+  if (scene.map) return <MapGraphic map={scene.map} theme={theme} t={t} duration={scene.duration} width={width} height={height} />;
+  if (scene.quote) return <QuoteGraphic quote={scene.quote} episode={episode} theme={theme} t={t} fps={fps} width={width}
+    height={height} />;
+  if (scene.chronology) return <TimelineGraphic chronology={scene.chronology} episode={episode} theme={theme} t={t}
+    duration={scene.duration} width={width} height={height} />;
+  if (scene.person?.layout === "full") return <PersonGraphic person={scene.person} episode={episode} theme={theme} t={t}
+    fps={fps} width={width} height={height} />;
+  if (scene.number?.layout === "full") return <NumberGraphic number={scene.number} theme={theme}
+    t={t - scene.number.start} width={width} height={height} />;
+  return null;
+}
 
 /** Frames each scene occupies; rounding is carried forward so the total matches the narration track. */
 export function sceneFrames(episode: EpisodeSpec): {from: number; frames: number}[] {
@@ -108,9 +130,8 @@ function Shot({episode, scene, context, nextScene, nextContext, theme}: {
   if (scene.card?.chapter) return (
     <AbsoluteFill style={{background: "#39323b"}}>
       {nextScene && <AbsoluteFill style={{filter: "blur(14px) brightness(0.66)", transform: "scale(1.04)"}}>
-        {nextScene.map && !nextScene.replay
-          ? <MapGraphic map={nextScene.map} theme={theme} t={0} duration={nextScene.duration} width={width} height={height} />
-          : <SceneFrame episode={episode} scene={nextScene} frame={0} fps={fps} context={nextContext} showTitles={false} />}
+        {documentaryPicture(episode, nextScene, theme, 0, fps, width, height)
+          ?? <SceneFrame episode={episode} scene={nextScene} frame={0} fps={fps} context={nextContext} showTitles={false} />}
       </AbsoluteFill>}
       <ChapterCard title={scene.card.title} p={palette(episode.palette)} tradition={episode.tradition} theme={theme}
         number={scene.card.number} emblem={scene.card.emblem ? episode.icons[scene.card.emblem] : undefined} />
@@ -118,12 +139,9 @@ function Shot({episode, scene, context, nextScene, nextContext, theme}: {
   );
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
     subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} theme={theme} />;
-  // A region map is the scene's whole picture; stamps and figures can still sit over it.
-  if (scene.map && !scene.replay) return <MapGraphic map={scene.map} theme={theme} t={frame / fps}
-    duration={scene.duration} width={width} height={height} />;
-  // A full-frame number reveal is the scene's whole picture, on the theme's backdrop.
-  if (scene.number?.layout === "full" && !scene.replay) return <NumberGraphic number={scene.number} theme={theme}
-    t={frame / fps - scene.number.start} width={width} height={height} />;
+  // A map, quote card, timeline or full-frame person card or number is the scene's whole picture.
+  const picture = documentaryPicture(episode, scene, theme, frame / fps, fps, width, height);
+  if (picture) return picture;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
   if (!scene.replay || !source) return <Scene episode={episode} scene={scene} context={context} showTitles={episode.format !== "story"} />;
   // The cold open pushes in on the climax as it plays: the first image of the video is already moving.
@@ -236,6 +254,8 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
             node: <Stamp stamp={scene.stamp} theme={theme} />},
           scene.number?.layout === "over" && {key: "number", start: scene.number.start, duration: scene.number.duration,
             node: <NumberReveal number={scene.number} theme={theme} />},
+          scene.person?.layout === "over" && {key: "person", start: scene.person.start, duration: scene.person.duration,
+            node: <PersonCard person={scene.person} episode={episode} theme={theme} />},
         ].filter(Boolean) as {key: string; start: number; duration: number; node: React.ReactNode}[];
         return overlays.map(overlay => {
           const from = slots[i].from + Math.round(overlay.start * fps);
@@ -256,7 +276,8 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
       })}
       {episode.scenes.map((scene, i) => (
         <Sequence key={`captions-${scene.id}`} from={slots[i].from} durationInFrames={slots[i].frames}>
-          {(!scene.card?.calm || scene.card.subscribe_at !== undefined) && <Captions scene={scene} names={names} />}
+          {(!scene.card?.calm || scene.card.subscribe_at !== undefined) && !scene.quote?.read
+            && <Captions scene={scene} names={names} />}
         </Sequence>
       ))}
     </AbsoluteFill>

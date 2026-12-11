@@ -223,7 +223,11 @@ def line_gap(scene, pace):
     return max(TAIL if not named else 0.0, pace["NARRATION_SERIES_GAP" if named else "NARRATION_LINE_GAP"])
 
 
-OVERLAYS = ("stamp", "number")
+OVERLAYS = ("stamp", "number", "person")
+FULL_FRAME = ("card", "graphic", "replay", "map", "quote", "chronology")
+READ_HOLD = 1.2  # seconds a card's words stay whole on screen to be read (check.ts)
+# The timeline's travelling cursor (documentary/Timeline.tsx): move, read, return to the focus, hand off.
+TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 
 
 def spoken_token(word):
@@ -236,7 +240,7 @@ def line_end(scenes, index):
     last = index
     while group and last + 1 < len(scenes):
         nxt = scenes[last + 1]
-        if any(nxt.get(key) for key in ("card", "graphic", "replay", "map")) or (nxt.get("sequence") or {}).get("group") != group:
+        if any(nxt.get(key) for key in FULL_FRAME) or (nxt.get("sequence") or {}).get("group") != group:
             break
         last += 1
     return last
@@ -268,6 +272,58 @@ def fit_overlays(scenes, title=False):
             if needed > room:
                 scenes[last]["duration"] = round(scenes[last]["duration"] + needed - room, 3)
         moved += fit_map(scene)
+        moved += fit_quote(scene)
+        moved += fit_chronology(scene)
+    return moved
+
+
+def fit_quote(scene):
+    """After the voice: a quote the narrator reads appears word by word from the moment the voice starts it, and the
+    card holds until the last word can be read."""
+    quote = scene.get("quote")
+    if not isinstance(quote, dict):
+        return []
+    moved = []
+    wanted = [spoken_token(word) for word in quote["text"].split() if spoken_token(word)]
+    spoken = [(start, spoken_token(word)) for start, _, word in scene.get("words") or []]
+    if quote.get("read") and wanted:
+        for at in range(len(spoken) - len(wanted) + 1):
+            if [word for _, word in spoken[at:at + len(wanted)]] == wanted:
+                first, last = spoken[at][0], spoken[at + len(wanted) - 1][0]
+                quote["start"] = round(max(0.0, first - 0.1), 2)
+                quote["reveal"] = round(last - first, 2)
+                moved.append(f"{scene['id']} quote read from {quote['start']:.2f}s over {quote['reveal']:.2f}s")
+                break
+    needed = round(quote.get("start", 0) + quote.get("reveal", 0) + 0.3 + READ_HOLD, 3)
+    if needed > scene["duration"]:
+        scene["duration"] = needed
+    return moved
+
+
+def fit_chronology(scene):
+    """After the voice: each timeline event with an `at_word` arrives as its word is spoken, events keep their order
+    and the cursor's travel time apart, and the timeline holds until it has finished."""
+    chronology = scene.get("chronology")
+    if not isinstance(chronology, dict):
+        return []
+    moved = []
+    words = scene.get("words") or []
+    last = None
+    for event in chronology["events"]:
+        wanted = spoken_token(event.get("at_word", ""))
+        hit = next((start for start, _, word in words if spoken_token(word) == wanted), None) if wanted else None
+        if hit is not None:
+            event["start"] = round(max(0.0, hit - 0.1), 2)
+            moved.append(f"{scene['id']} timeline {event['year']} on \"{event['at_word']}\" at {event['start']:.2f}s")
+        if last is not None and event["start"] < last + TRAVEL:
+            event["start"] = round(last + TRAVEL + 0.1, 2)
+        last = event["start"]
+    events = chronology["events"]
+    focus = chronology.get("focus", len(events) - 1)
+    needed = (events[-1]["start"] + TRAVEL + EVENT_READ + (RETURN_WAIT + TRAVEL if focus < len(events) - 1 else 0)
+              + (HAND_OFF if chronology.get("hand_off") else 0))
+    if needed > scene["duration"]:
+        scene["duration"] = round(needed, 3)
     return moved
 
 
@@ -435,6 +491,16 @@ def prepare(episode):
                 used.add(name)
             else:
                 found.append(f"{where}: no icon looks like {wanted!r} for the chapter emblem; name a common object")
+        for event in (scene.get("chronology") or {}).get("events", []):
+            wanted = event.get("emblem")
+            if not wanted:
+                continue
+            name = wanted if icons.exists(wanted) else icons.resolve(wanted)
+            if name:
+                event["emblem"] = name
+                used.add(name)
+            else:
+                found.append(f"{where}: no icon looks like {wanted!r} for the {event.get('year')} event; name a common object")
         for prop in scene.get("props", []):
             if prop.get("kind") != "icon":
                 continue

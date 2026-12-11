@@ -14,6 +14,8 @@ export type InsetSpec = {
   /** Radius, as a share of the frame height. */
   size: number;
   ring?: string;
+  /** How much closer than head and shoulders an actor portrait is drawn. */
+  zoom?: number;
 };
 
 export const INSET_GOLD = "#e8b84a";
@@ -70,7 +72,8 @@ export function setTransform(spec: InsetSpec): string {
 /** Content transform that puts a head with the given bounds in the middle of the opening, at a bust-portrait scale. */
 export function portraitTransform(spec: InsetSpec, head: {left: number; right: number; top: number; bottom: number}): string {
   const g = insetGeometry(spec);
-  const k = (g.r * 2 * 0.62) / Math.max(1, head.bottom - head.top);
+  const zoom = spec.zoom ?? 1;
+  const k = (g.r * 2 * 0.62 * zoom) / Math.max(1, head.bottom - head.top);
   const hx = (head.left + head.right) / 2, hy = (head.top + head.bottom) / 2;
-  return `translate(${g.cx} ${g.cy + g.r * 0.05}) scale(${k}) translate(${-hx} ${-hy})`;
+  return `translate(${g.cx} ${g.cy + g.r * 0.05 * zoom}) scale(${k}) translate(${-hx} ${-hy})`;
 }

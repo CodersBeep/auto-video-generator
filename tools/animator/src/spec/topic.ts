@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, overlayCopy} from "./schema";
+import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy} from "./schema";
 import {MOODS} from "../world/mood";
 import {DEFAULT_THEME} from "../theme/themes";
 
@@ -77,8 +77,24 @@ export const NumberOver = z.object({
   ...timing,
 }).strict();
 
+/** A real person's name, role and years; `cast` is their cast id, when they are drawn. */
+const personFields = {
+  name: overlayCopy(6, 40),
+  role: overlayCopy(8, 48).optional(),
+  years: z.string().trim().min(1).max(24).optional(),
+  cast: id.optional(),
+};
+
+/** A name card lower left over a story shot of the person (documentary/PersonCard.tsx). */
+export const PersonOver = z.object({
+  type: z.literal("person"),
+  ...personFields,
+  duration: z.number().min(2.5).max(12).optional(),
+  ...timing,
+}).strict();
+
 /** Text laid over the beat's picture. */
-export const Over = z.discriminatedUnion("type", [StampOver, NumberOver]);
+export const Over = z.discriminatedUnion("type", [StampOver, NumberOver, PersonOver]);
 
 /** A staged story shot: the existing engine (people, places, moods), cut into one shot per sentence by the compiler. */
 export const StoryShow = z.object({
@@ -103,6 +119,9 @@ export const StoryShow = z.object({
 export const NumberShow = z.object({type: z.literal("number"), ...numberFields}).strict();
 
 const label = (words: number, length: number) => overlayCopy(words, length);
+
+/** A thing in plain words for a picture ("magnifier", "rocket", "treaty"); the closest library icon is drawn. */
+const icon = z.string().trim().min(1).max(32).optional();
 
 /** A view or a place to zoom from: "world", "country:India", "region:Jammu and Kashmir", or [west, south, east, north]. */
 const mapArea = z.union([
@@ -149,16 +168,20 @@ export const MapShow = z.object({
   heading: label(8, 48).optional(),
 }).strict();
 
-/** Events in order (the timeline infographic, 2 to 5 events, until stage 4's travelling cursor). */
+/**
+ * Events in order on a long axis, with a cursor that travels from one to the next (documentary/Timeline.tsx). Each
+ * event arrives on its `at_word` or `at` seconds, or they share the line evenly. Years that read as numbers ("1947",
+ * "3300 BCE") place the events by date; `span` widens the axis; `focus` is the event the cursor rests on at the end.
+ */
 export const TimelineShow = z.object({
   type: z.literal("timeline"),
-  events: z.array(z.object({year: z.union([z.string().trim().min(1).max(14), z.number().int()]), label: label(6, 40)})
-    .strict()).min(2).max(5),
+  events: z.array(z.object({year: z.union([z.string().trim().min(1).max(14).regex(/\d/, "a year needs digits"),
+    z.number().int()]), label: label(7, 44), emblem: icon, ...timing}).strict()).min(2).max(MAX_EVENTS),
+  span: z.tuple([z.number().int(), z.number().int()]).refine(([a, b]) => a < b, "span is [first year, last year]")
+    .optional(),
+  focus: z.number().int().min(0).max(MAX_EVENTS - 1).optional(),
   heading: label(8, 48).optional(),
 }).strict();
-
-/** A thing in plain words for an infographic's picture ("magnifier", "rocket"); left out, the words pick one. */
-const icon = z.string().trim().min(1).max(32).optional();
 
 /** Two sides with matching facts (the compare infographic). */
 const side = z.object({title: label(3, 18), text: label(8, 40)}).strict();
@@ -176,19 +199,27 @@ export const ProcessShow = z.object({
   heading: label(8, 48).optional(),
 }).strict();
 
-/** A named person's words. Until stage 4's quote card, the compiler shows the speaker in close-up as the line plays. */
+/**
+ * A named person's words on a quote card (documentary/QuoteCard.tsx). A speaker who is in the cast is drawn in a
+ * medallion beside the words; `name` is the name shown (needed when `speaker` is a cast id). When `say` reads the
+ * quote, its words appear as the voice speaks them.
+ */
 export const QuoteShow = z.object({
   type: z.literal("quote"),
   text: overlayCopy(30, 180),
   /** A cast id, or a name. */
   speaker: z.string().trim().min(1).max(48),
+  name: overlayCopy(6, 48).optional(),
   role: label(8, 48).optional(),
   year: z.union([z.string().trim().min(1).max(12), z.number().int()]).optional(),
   source: label(10, 60).optional(),
 }).strict();
 
+/** A real person's name card filling the frame, beside their drawn portrait when they are in the cast. */
+export const PersonShow = z.object({type: z.literal("person"), ...personFields}).strict();
+
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, CompareShow,
-  ProcessShow, QuoteShow]);
+  ProcessShow, QuoteShow, PersonShow]);
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -212,7 +243,12 @@ export const Beat = z.object({
     ...(beat.show?.type === "map" ? (["regions", "pins", "routes", "lines"] as const).flatMap(kind =>
       ((beat.show as z.infer<typeof MapShow>)[kind] ?? []).map((entry, index) => ({
         over: (typeof entry === "string" ? {} : entry) as {at_word?: string; at?: number},
-        path: ["show", kind, index]}))) : [])];
+        path: ["show", kind, index]}))) : []),
+    ...(beat.show?.type === "timeline" ? beat.show.events.map((event: {at_word?: string; at?: number},
+      index: number) => ({over: event, path: ["show", "events", index]})) : [])];
+  if (beat.show?.type === "timeline" && beat.show.focus !== undefined && beat.show.focus >= beat.show.events.length) {
+    issue("focus names an event the timeline does not have", ["show", "focus"]);
+  }
   for (const {over, path} of timed) {
     if (over.at_word !== undefined) {
       const wanted = tokens(over.at_word);
@@ -226,6 +262,13 @@ export const Beat = z.object({
   if (kinds.filter(kind => kind === "number").length > 1) issue("a beat takes one number over the picture", ["over"]);
   if (kinds.includes("number") && beat.show && beat.show.type !== "story") {
     issue("a number goes over a story picture only", ["over"]);
+  }
+  if (kinds.filter(kind => kind === "person").length > 1) issue("a beat takes one name card", ["over"]);
+  if (kinds.includes("person") && beat.show && beat.show.type !== "story") {
+    issue("a name card goes over a story shot of the person only", ["over"]);
+  }
+  if (kinds.includes("person") && kinds.includes("stamp")) {
+    issue("the stamp and the name card both sit lower left; give them separate beats", ["over"]);
   }
   if (kinds.length && beat.show && !["story", "map"].includes(beat.show.type)) {
     issue(`text goes over story and map pictures only, not over a ${beat.show.type}`, ["over"]);
@@ -301,9 +344,20 @@ export const Topic = z.object({
   if (seen.has("end")) issue("the id end is kept for the end card", ["chapters"]);
   topic.chapters.forEach((chapter, i) => chapter.beats.forEach((beat, b) => {
     const show = beat.show;
+    const path = ["chapters", i, "beats", b];
+    if (show?.type === "person" && show.cast && !topic.cast[show.cast]) issue(`${show.cast} is not in the cast`, [...path, "show", "cast"]);
+    if (show?.type === "quote" && !topic.cast[show.speaker] && /^[a-z][a-z0-9-]*$/.test(show.speaker) && !show.name) {
+      issue(`${show.speaker} is not in the cast; give the speaker's name as it should be shown`, [...path, "show", "speaker"]);
+    }
+    if (show?.type === "quote" && topic.cast[show.speaker] && !show.name) {
+      issue(`give the name shown for ${show.speaker} (name)`, [...path, "show", "name"]);
+    }
+    beat.over.forEach((over, o) => {
+      if (over.type === "person" && over.cast && !topic.cast[over.cast]) issue(`${over.cast} is not in the cast`, [...path, "over", o, "cast"]);
+    });
     if (show?.type !== "story") return;
     for (const who of [show.subject, ...(show.cast ?? [])].filter(Boolean) as string[]) {
-      if (!topic.cast[who]) issue(`${who} is not in the cast`, ["chapters", i, "beats", b, "show"]);
+      if (!topic.cast[who]) issue(`${who} is not in the cast`, [...path, "show"]);
     }
   }));
 });
@@ -325,17 +379,21 @@ export function topicManifest() {
   return {
     version: 2,
     roles: ROLES,
-    beat: "{id, say (1-3 sentences, at most 60 words), show, over[] (stamp, number), transition, hold (seconds of " +
+    beat: "{id, say (1-3 sentences, at most 60 words), show, over[] (stamp, number, person), transition, hold (seconds of " +
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
     map: "{view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
       "style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
+    quote: "{text (up to 180 characters), speaker (a cast id or a name), name (shown; needed for a cast id), role, year, " +
+      "source}: a quote card; a speaker in the cast is drawn in a medallion; words the voice reads appear as spoken",
+    person: "{name, role, years, cast}: a name card. As show it fills the frame beside the person's drawn portrait; as " +
+      "over (with at_word or at, duration) it sits lower left over a story shot of them, never in a beat with a stamp",
+    timeline: "{events[] ({year, label (up to 44 characters), emblem, at_word or at}), span [first, last], focus, heading}: " +
+      "2-8 events on a long axis with a travelling cursor; numeric years place events by date",
     stand_ins: {
-      timeline: "the timeline infographic (2-5 events)",
-      compare: "the compare infographic",
-      process: "the steps infographic (2-4 steps)",
-      quote: "a close shot of the speaker while the line is spoken; the quote card arrives later",
+      compare: "the compare infographic, until stage 6",
+      process: "the steps infographic (2-4 steps), until stage 6",
     },
     story_shots: STORY_SHOTS,
     voice_engines: VOICE_ENGINES,

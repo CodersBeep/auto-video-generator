@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "kashmir-1947",
+    "title": "How Kashmir Joined India",
+    "series": "History Stories",
+    "publish_at": "2027-01-24T18:30:00+05:30",
+    "youtube": {
+      "title": "How Kashmir Joined India | 1947",
+      "description": "A short history of the accession of Jammu and Kashmir, from the Treaty of Amritsar to 2019.",
+      "tags": ["Kashmir", "1947", "Instrument of Accession", "history"]
+    }
+  },
+  "theme": "myth-dark",
+  "cast": {
+    "hari-singh": {"rig": "man", "outfit": "coat", "colour": "ivory", "accent": "gold", "headwear": "turban", "beard": true, "hair": "short", "skin": "brown"},
+    "nehru": {"rig": "man", "outfit": "coat", "colour": "white", "accent": "white", "headwear": "cap", "hair": "short", "skin": "brown"}
+  },
+  "chapters": [
+    {"id": "open", "role": "cold_open", "beats": [
+      {"id": "maharaja", "say": "In the autumn of 1947, one man still had to choose. Maharaja Hari Singh ruled Jammu and Kashmir from his palace in Srinagar.",
+       "show": {"type": "story", "place": "palace", "subject": "hari-singh", "shot": "medium", "mood": "dusk"},
+       "over": [{"type": "person", "name": "Maharaja Hari Singh", "role": "Last ruler of Jammu and Kashmir", "years": "1895–1961", "cast": "hari-singh", "at_word": "Maharaja"}]}
+    ]},
+    {"id": "midnight", "title": "Midnight, 1947", "role": "chapter", "emblem": "clock", "beats": [
+      {"id": "prime-minister", "say": "In Delhi, Jawaharlal Nehru was about to become India's first prime minister.",
+       "show": {"type": "person", "name": "Jawaharlal Nehru", "role": "First Prime Minister of India", "years": "1889–1964", "cast": "nehru"}},
+      {"id": "tryst", "say": "On the night of 14 August he told the assembly: At the stroke of the midnight hour, when the world sleeps, India will awake to life and freedom.",
+       "show": {"type": "quote", "text": "At the stroke of the midnight hour, when the world sleeps, India will awake to life and freedom.", "speaker": "nehru", "name": "Jawaharlal Nehru", "role": "Prime Minister", "year": 1947, "source": "Tryst with Destiny speech"}},
+      {"id": "dates", "say": "Kashmir's story runs from the Treaty of Amritsar in 1846 to the accession of 1947, the ceasefire line of 1949, the Simla Agreement of 1972 and the change of 2019.",
+       "show": {"type": "timeline", "heading": "Kashmir in five dates", "focus": 1, "events": [
+         {"year": 1846, "label": "Treaty of Amritsar", "emblem": "scroll", "at_word": "1846"},
+         {"year": 1947, "label": "Instrument of Accession", "emblem": "pen", "at_word": "1947"},
+         {"year": 1949, "label": "Karachi Agreement ceasefire line", "emblem": "dove", "at_word": "1949"},
+         {"year": 1972, "label": "Simla Agreement, Line of Control", "emblem": "handshake", "at_word": "1972"},
+         {"year": 2019, "label": "Article 370 removed", "emblem": "open book", "at_word": "2019"}
+       ]}},
+      {"id": "accession", "say": "On 26 October 1947, the Maharaja signed the Instrument of Accession, and Kashmir joined India.",
+       "show": {"type": "story", "place": "palace", "subject": "hari-singh", "shot": "close", "mood": "night"}}
+    ]},
+    {"id": "end", "role": "end", "beats": [{"id": "bye", "say": "Which date would you have picked to tell this story?"}]}
+  ]
+}
