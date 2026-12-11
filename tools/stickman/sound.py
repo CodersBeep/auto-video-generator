@@ -722,6 +722,37 @@ def moods(scenes):
     return out
 
 
+# A topic beat's `music` (compile_topic.py), as gain on the bed from that scene on: low is 6 dB down, swell 4 dB up.
+MUSIC_LEVELS = {"bed": 1.0, "low": 10 ** (-6 / 20), "silent": 0.0, "swell": 10 ** (4 / 20)}
+LEVEL_RAMP = 0.8  # seconds the bed takes to reach a new level
+
+
+def music_levels(scenes):
+    """The bed's gain for each scene: a scene's `music` holds until a later scene changes it. Cards keep the level
+    before them, except the end card, which comes back to the full bed under the mark."""
+    levels, level = [], 1.0
+    for scene in scenes:
+        if scene.get("music") in MUSIC_LEVELS:
+            level = MUSIC_LEVELS[scene["music"]]
+        elif scene.get("id") == "end" and scene.get("card"):
+            level = 1.0
+        levels.append(level)
+    return levels
+
+
+def slow_ending(scenes, moods_, roles):
+    """A topic's present-day ending (its legacy chapter) and the end card after it share one calm cue, slower and
+    quieter than the chapters before it, so every video of a series ends the same way."""
+    if not roles:
+        return moods_
+    out = list(moods_)
+    ending = [i for i, scene in enumerate(scenes) if roles.get(scene.get("id")) in ("legacy", "end")]
+    if any(roles.get(scenes[i].get("id")) == "legacy" for i in ending):
+        for i in ending:
+            out[i] = "calm"
+    return out
+
+
 def music_track(name, tradition="", rng=None, previous=None):
     """Choose a recording for a new score cue, excluding the previous piece when possible."""
     tracks = sorted(p for p in (MUSIC_DIR / name).glob("*")
@@ -1032,8 +1063,9 @@ def wave_length(path):
 
 def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=None, *,
         speech=(), beats=(), surroundings=None, fade_in=AMBIENCE_FADE, fade_out=AMBIENCE_FADE, track=None,
-        voice_level=VOICE_REFERENCE, music_end=False, piece_duration=None, span=None):
-    """Render a scene's score and ambience against the episode clock."""
+        voice_level=VOICE_REFERENCE, music_end=False, piece_duration=None, span=None, bed_levels=(1.0, 1.0)):
+    """Render a scene's score and ambience against the episode clock. `bed_levels` is the bed's gain (music_levels) at the
+    end of the scene before and in this one; a change ramps in over LEVEL_RAMP seconds."""
     name = name or mood(scene)
     offset = start if offset is None else offset
     track = track or music_track(name)
@@ -1064,7 +1096,9 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
         inputs = ["-f", "lavfi", "-i", tone(notes, length)]
         segment = f"atrim=duration={length:.6f}"
         gain = level * 10 ** ((voice_level - VOICE_REFERENCE) / 20)
-    envelope = f"{gain:.6f}*({bed_level(speech, span)})*({score_dynamics(beats)})"
+    before, now = bed_levels
+    shift = f"({before:.6f}+{now - before:.6f}*{ramp(0, LEVEL_RAMP)})" if abs(now - before) > 1e-6 else f"{now:.6f}"
+    envelope = f"{gain:.6f}*{shift}*({bed_level(speech, span)})*({score_dynamics(beats)})"
     graph = [f"[0:a]{segment},aresample=48000,volume='{envelope}':eval=frame"
              + (",afade=t=in:d=0.35" if new_piece else "")
              + (f",afade=t=out:st={max(0, length - .4):.6f}:d=0.4" if music_end or index == count - 1 else "")

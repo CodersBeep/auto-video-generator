@@ -221,6 +221,7 @@
       "id": "open",
       "title": "The door",
       "role": "cold_open",
+      "stamp": {"date": "After the great war", "place": "The road to Svarga", "sub": "Mahaprasthanika Parva"},
       "beats": [
         {
           "id": "door",

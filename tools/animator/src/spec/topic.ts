@@ -275,6 +275,14 @@ export const Beat = z.object({
   }
 });
 
+/** The date and place a cold open starts on ("23 August 2023", "Bengaluru"): laid over its first beat. */
+export const OpeningStamp = z.object({
+  date: overlayCopy(6, 32),
+  place: overlayCopy(8, 48).optional(),
+  sub: overlayCopy(10, 60).optional(),
+  style: z.enum(["typewriter", "stencil"]).optional(),
+}).strict();
+
 export const Chapter = z.object({
   id,
   /** Shown on the chapter card and in the YouTube chapter list; needed for chapter and legacy. */
@@ -282,6 +290,8 @@ export const Chapter = z.object({
   role: z.enum(ROLES),
   /** A thing in plain words drawn above the chapter number ("moon", "sword"). */
   emblem: z.string().trim().min(1).max(48).optional(),
+  /** cold_open only: the date and place stamped on its first beat, as the voice first says the date. */
+  stamp: OpeningStamp.optional(),
   beats: z.array(Beat).max(40).default([]),
 }).strict();
 
@@ -290,7 +300,11 @@ export const Topic = z.object({
   meta: z.object({
     id,
     title: z.string().trim().min(1).max(100),
+    /** The series named on the series card and the end card ("History Stories"). */
     series: z.string().trim().min(1).max(60).optional(),
+    /** What the voice says on the series card. Left out: "You're watching <series>." (with the channel when
+     * CHANNEL_NAME is set); false keeps the card silent. */
+    series_line: z.union([z.string().trim().min(8).max(120), z.literal(false)]).optional(),
     publish_at: z.string().trim().min(10).max(40),
     youtube: z.object({
       title: z.string().trim().min(1).max(100),
@@ -323,6 +337,10 @@ export const Topic = z.object({
     if (role === "end" && i !== roles.length - 1) issue("the end comes last", [...path, "role"]);
     if ((role === "chapter" || role === "legacy") && !chapter.title) issue(`a ${role} needs a title for its card`, [...path, "title"]);
     if (chapter.emblem && role !== "chapter" && role !== "legacy") issue("only chapter and legacy cards take an emblem", [...path, "emblem"]);
+    if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
+    if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
+      issue("the cold open's first beat already has a stamp or a name card; give the stamp once", [...path, "stamp"]);
+    }
     if (role === "end") {
       if (chapter.beats.length > 1) issue("the end takes one beat at most: the closing question", [...path, "beats"]);
       chapter.beats.forEach((beat, b) => {
@@ -342,6 +360,7 @@ export const Topic = z.object({
     seen.add(value);
   }
   if (seen.has("end")) issue("the id end is kept for the end card", ["chapters"]);
+  if (seen.has("series")) issue("the id series is kept for the series card", ["chapters"]);
   topic.chapters.forEach((chapter, i) => chapter.beats.forEach((beat, b) => {
     const show = beat.show;
     const path = ["chapters", i, "beats", b];
@@ -379,6 +398,11 @@ export function topicManifest() {
   return {
     version: 2,
     roles: ROLES,
+    series: "Every video opens the same way: the cold open (its `stamp` {date, place} lands on the first beat as the " +
+      "voice says the date), the question, then the series card (the series and the title, with the voice saying " +
+      "meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and " +
+      "a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from " +
+      "the series card on",
     beat: "{id, say (1-3 sentences, at most 60 words), show, over[] (stamp, number, person), transition, hold (seconds of " +
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,

@@ -247,6 +247,7 @@ def line_end(scenes, index):
 
 
 OPENING_TITLE = 3.0  # seconds a story's title holds its first scene (Episode.tsx "Opening title")
+SERIES_CARD = 3.6    # the series card holds at least this long (compile_topic.SERIES_CARD)
 
 
 def fit_overlays(scenes, title=False):
@@ -602,7 +603,8 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
     fps = episode.get("fps", 24)
     library = sound.render(ffmpeg, work) if sound.enabled() else None
     segments, elapsed = [], 0.0
-    music_moods = sound.moods(scenes)
+    music_moods = sound.slow_ending(scenes, sound.moods(scenes), (episode.get("topic") or {}).get("roles") or {})
+    music_levels = sound.music_levels(scenes)
     music_rng = random.Random(episode.get("title") or title or "")
     track, piece_start, piece_end = None, 0.0, 0
     effect_turns = {}
@@ -658,7 +660,8 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
             beats=[(t - start, reveal) for t, reveal in music_beats if t - sound.SWELL_LEAD < start + length and t + sound.SWELL_TAIL > start],
             surroundings=(previous, ambiences[index], following), fade_in=fade, fade_out=fade, track=track,
             voice_level=voice_level, music_end=index + 1 == piece_end,
-            piece_duration=starts[piece_end] / fps - piece_start)
+            piece_duration=starts[piece_end] / fps - piece_start,
+            bed_levels=(music_levels[index - 1] if index else music_levels[0], music_levels[index]))
         cues = cue_lists[index]
         if voice:
             inputs = ["-i", str(voice), "-i", str(bed)]
@@ -968,6 +971,8 @@ def render_episode(source, work, output, args):
                          travel_shift=travel_shift, held_next=held_next, tail=line_gap(scene, pace))
         if scene.get("card", {}).get("calm"):
             scene["duration"] = max(scene["duration"], packaging.END_LENGTH)
+        if scene.get("card", {}).get("series"):
+            scene["duration"] = max(scene["duration"], SERIES_CARD)  # the mark, the series and the title can be read
         if words:
             # After the retime, which moves the choreography: these cues are already on their words.
             acted = performance.cue(scene, words)
@@ -978,7 +983,9 @@ def render_episode(source, work, output, args):
         total_narration += spoken
         silence_removed += max(0.0, planned - scene["duration"])
     print(f"Total narration: {total_narration:.2f}s, total silence removed: {silence_removed:.2f}s", flush=True)
-    timed = fit_overlays(scenes, title=episode.get("format") == "story" and bool(episode.get("title")))
+    # A topic's title is on its series card, so the first shot carries no opening title for overlays to wait for.
+    timed = fit_overlays(scenes, title=episode.get("format") == "story" and bool(episode.get("title"))
+                         and not episode.get("series"))
     if timed:
         print("Overlays on their words: " + "; ".join(timed), flush=True)
     if episode.get("format") != "story" and os.environ.get("PACKAGING", "1") != "0":

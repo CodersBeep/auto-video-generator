@@ -650,6 +650,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
     number: z.number().int().min(1).max(99).optional(),
     /** A chapter card's emblem: an icon name from the episode's `icons`, drawn above the number. */
     emblem: z.string().min(1).max(48).optional(),
+    /** The series card after a topic's opening: the series name (the episode's `series`), the title and the mark. */
+    series: z.literal(true).optional(),
     subscribe_at: z.number().nonnegative().optional(), end_at: z.number().nonnegative().optional()}).optional(),
   /** A date and place stamp laid over this scene. */
   stamp: Stamp.optional(),
@@ -665,7 +667,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   chronology: Chronology.optional(),
   /** Seconds of picture held after the line's last word (a topic beat's `hold`); preview.py adds it after the voice. */
   hold: z.number().min(0).max(3).optional(),
-  /** The music bed from this scene on, from a topic beat; carried for the sound stage, not mixed yet. */
+  /** The music bed from this scene on, from a topic beat: bed (as mixed), low (6 dB down), silent, swell (4 dB up). */
   music: z.enum(["bed", "low", "silent", "swell"]).optional(),
   /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
@@ -713,6 +715,17 @@ export const Episode = z.object({
   format: z.literal("story").optional(),
   title: z.string().optional(),
   caption_names: z.array(z.string()).optional(),
+  /**
+   * The series identity of a topic episode (compile_topic.py): the series card and the end card name the series and
+   * the channel, and the channel mark sits in a corner from the series card on. With a series card the title is on
+   * it, so the story's opening title stays off the first shot.
+   */
+  series: z.object({
+    name: z.string().max(60).optional(),
+    channel: z.string().max(60).optional(),
+    /** The mark in the top right corner of every picture after the series card, cards aside. */
+    corner_logo: z.boolean().default(true),
+  }).optional(),
   tradition: MythTradition.optional(),
   /** Paper and vignette each default on for story episodes. */
   paper_grain: z.boolean().optional(),
