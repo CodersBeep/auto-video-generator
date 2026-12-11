@@ -1,5 +1,6 @@
 import React from "react";
 import {Composition} from "remotion";
+import "./theme/load-fonts";
 import sample from "../examples/pandora-jar.json";
 import {Episode as EpisodeView, totalFrames} from "./engine/Episode";
 import {Thumbnail} from "./engine/Thumbnail";

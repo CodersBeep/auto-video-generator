@@ -212,9 +212,10 @@ def package_story(episode, title, question, *, chapters=None, hook_beats=HOOK_BE
         scenes = []
         for index, scene in enumerate(episode["scenes"]):
             if index in starts:
+                number = sum(1 for other in scenes if (other.get("card") or {}).get("chapter")) + 1
                 scenes.append({
                     "id": f"chapter-{starts[index].partition('.')[0]}", "narration": "", "duration": CHAPTER_LENGTH,
-                    "transition_in": "dissolve", "card": {"title": starts[index], "chapter": True},
+                    "transition_in": "dissolve", "card": {"title": starts[index], "chapter": True, "number": number},
                 })
                 scene["transition_in"] = "dissolve"
             elif scene["transition_in"] != "continue":

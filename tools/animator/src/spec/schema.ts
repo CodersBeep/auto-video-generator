@@ -2,6 +2,7 @@ import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
 import {LIGHTS, MOODS} from "../world/mood";
 import {PRESET_NAMES, expandPreset} from "../rigs/presets";
+import {DEFAULT_THEME} from "../theme/themes";
 
 /**
  * episode.json: the contract between the Python planner and this renderer.
@@ -358,6 +359,52 @@ export const Caption = z.object({
   words: z.array(z.object({t: seconds, text: z.string()})).optional(),
 });
 
+/**
+ * A date and a place typed on over the picture, lower left (documentary/Stamp.tsx): "23 August 2023 · Bengaluru".
+ * `start` is seconds into the scene; the topic compiler will set it from the word that triggers it.
+ */
+export const Stamp = z.object({
+  date: overlayCopy(6, 32),
+  place: overlayCopy(8, 48).optional(),
+  /** A smaller third line: "Mission control, ISTRAC". */
+  sub: overlayCopy(10, 60).optional(),
+  style: z.enum(["typewriter", "stencil"]).default("typewriter"),
+  start: seconds,
+  duration: z.number().min(2.5).max(10).default(4.5),
+}).strict();
+
+/** Largest grid a number reveal draws, one cell per unit. */
+export const MAX_GRID_CELLS = 200;
+
+/**
+ * One figure counted up with what it means (documentary/NumberReveal.tsx): "93,000 soldiers surrendered".
+ * `over` lays it on the right of the picture; `full` fills the frame. `grid` fills one cell per unit, out of `of`
+ * when given ("4 of 10"), so it suits small counts only.
+ */
+export const NumberReveal = z.object({
+  value: z.number().finite().min(0).max(1e12),
+  /** Decimal places shown while counting and at rest. */
+  decimals: z.number().int().min(0).max(2).default(0),
+  prefix: z.string().trim().min(1).max(3).optional(),
+  /** Written after the figure: a word ("km", "days") or a sign ("%"). */
+  unit: z.string().trim().min(1).max(16).refine(text => text.split(/\s+/).length <= 2).optional(),
+  label: overlayCopy(10, 60),
+  /** The whole the value is part of; drawn as "of 176" under the figure, and as the grid's size. */
+  of: z.number().finite().positive().max(1e12).optional(),
+  style: z.enum(["count", "grid"]).default("count"),
+  layout: z.enum(["over", "full"]).default("over"),
+  start: seconds,
+  duration: z.number().min(2.5).max(12).default(5),
+}).strict().superRefine((n, ctx) => {
+  if (n.of !== undefined && n.value > n.of) ctx.addIssue({code: "custom", message: "value is larger than of"});
+  if (n.style === "grid") {
+    const cells = n.of ?? n.value;
+    if (!Number.isInteger(n.value) || !Number.isInteger(cells) || cells < 1 || cells > MAX_GRID_CELLS) {
+      ctx.addIssue({code: "custom", message: `a grid needs whole numbers and at most ${MAX_GRID_CELLS} cells`});
+    }
+  }
+});
+
 /** A shot with no arrow named gets its own hidden arrow prop, so every shot has something in flight. */
 function arrowsForShots(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || !Array.isArray((raw as {timeline?: unknown}).timeline)) return raw;
@@ -482,7 +529,15 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** A cold open: replays another scene's frames from `from` seconds, pushing in to `push` zoom. */
   replay: z.object({scene: id, from: z.number().min(0), push: z.number().min(1).max(2).default(1.25)}).optional(),
   card: z.object({title: z.string().default(""), calm: z.boolean().optional(), chapter: z.literal(true).optional(),
+    /** A chapter card's number, drawn large above the title ("01"). */
+    number: z.number().int().min(1).max(99).optional(),
+    /** A chapter card's emblem: an icon name from the episode's `icons`, drawn above the number. */
+    emblem: z.string().min(1).max(48).optional(),
     subscribe_at: z.number().nonnegative().optional(), end_at: z.number().nonnegative().optional()}).optional(),
+  /** A date and place stamp laid over this scene. */
+  stamp: Stamp.optional(),
+  /** A number reveal laid over this scene, or filling it (`layout: "full"`). */
+  number: NumberReveal.optional(),
   /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),
@@ -499,8 +554,29 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
 export const MythTradition = z.enum(["Indian", "Greek", "Norse", "other"]);
 export type Tradition = z.infer<typeof MythTradition>;
 
+const themeColour = z.string().regex(/^(#[0-9a-f]{6}|rgba?\([0-9., ]+\))$/i, "use #rrggbb or rgba(...)");
+/** Overrides of a named theme (theme/themes.ts), group by group. */
+export const ThemeOverrides = z.object({
+  base: z.string().optional(),
+  palette: z.object(Object.fromEntries(["background", "background_edge", "pool", "ink", "muted", "accent", "highlight",
+    "action"].map(key => [key, themeColour.optional()]))).strict().optional(),
+  fonts: z.object(Object.fromEntries(["display", "text", "figures", "typewriter"].map(key => [key,
+    z.string().min(1).max(40).optional()]))).strict().optional(),
+  locale: z.string().min(2).max(12).optional(),
+  spacing: z.object({safe_x: z.number().min(0).max(0.2).optional(), safe_y: z.number().min(0).max(0.2).optional(),
+    unit: z.number().min(2).max(24).optional()}).strict().optional(),
+  texture: z.object({grain: z.number().min(0).max(0.3).optional(), vignette: z.number().min(0).max(0.6).optional()})
+    .strict().optional(),
+  motion: z.object({enter: z.number().min(0.05).max(2).optional(), exit: z.number().min(0.05).max(2).optional(),
+    slide: z.number().min(0).max(120).optional(), type_rate: z.number().min(4).max(120).optional(),
+    count: z.number().min(0.3).max(4).optional(), stagger: z.number().min(0).max(1).optional()}).strict().optional(),
+  copy: z.object({end_line: z.string().min(1).max(40).optional()}).strict().optional(),
+}).strict();
+
 export const Episode = z.object({
   version: z.literal(1).default(1),
+  /** The series look (theme/themes.ts): a theme name, or a base theme with overrides. */
+  theme: z.union([z.string(), ThemeOverrides]).default(DEFAULT_THEME),
   fps: z.number().int().min(12).max(60).default(24),
   palette: z.string().default("aegean"),
   format: z.literal("story").optional(),
@@ -616,3 +692,6 @@ export type ActorSpec = z.infer<typeof Actor>;
 export type PlaceSpec = z.infer<typeof Place>;
 export type DestinationSpec = z.infer<typeof Destination>;
 export type GraphicSpec = z.infer<typeof Graphic>;
+export type StampSpec = z.infer<typeof Stamp>;
+export type NumberRevealSpec = z.infer<typeof NumberReveal>;
+export type ThemeOverridesSpec = z.infer<typeof ThemeOverrides>;

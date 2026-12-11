@@ -1,4 +1,4 @@
-import React from "react";
+import React, {useMemo} from "react";
 import {AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec} from "../spec/schema";
 import {Captions} from "./Captions";
@@ -12,6 +12,9 @@ import {Counter} from "./Counter";
 import {NameReveal} from "./NameReveal";
 import {PaperFinish, textureOptions} from "../style/texture";
 import {cloth, palette} from "../world/palette";
+import {resolveTheme, type Theme} from "../theme/themes";
+import {Stamp} from "../documentary/Stamp";
+import {NumberGraphic, NumberReveal} from "../documentary/NumberReveal";
 
 /** Frames each scene occupies; rounding is carried forward so the total matches the narration track. */
 export function sceneFrames(episode: EpisodeSpec): {from: number; frames: number}[] {
@@ -95,22 +98,26 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
 }
 
 /** A scene's picture: the scene itself, a replay of another scene (the cold open), or the end card. */
-function Shot({episode, scene, context, nextScene, nextContext}: {
+function Shot({episode, scene, context, nextScene, nextContext, theme}: {
   episode: EpisodeSpec; scene: EpisodeSpec["scenes"][number]; context: ShotContext;
-  nextScene?: EpisodeSpec["scenes"][number]; nextContext?: ShotContext;
+  nextScene?: EpisodeSpec["scenes"][number]; nextContext?: ShotContext; theme: Theme;
 }) {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
+  const {fps, width, height} = useVideoConfig();
   if (scene.card?.chapter) return (
     <AbsoluteFill style={{background: "#39323b"}}>
       {nextScene && <AbsoluteFill style={{filter: "blur(14px) brightness(0.66)", transform: "scale(1.04)"}}>
         <SceneFrame episode={episode} scene={nextScene} frame={0} fps={fps} context={nextContext} showTitles={false} />
       </AbsoluteFill>}
-      <ChapterCard title={scene.card.title} p={palette(episode.palette)} tradition={episode.tradition} />
+      <ChapterCard title={scene.card.title} p={palette(episode.palette)} tradition={episode.tradition} theme={theme}
+        number={scene.card.number} emblem={scene.card.emblem ? episode.icons[scene.card.emblem] : undefined} />
     </AbsoluteFill>
   );
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
-    subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} />;
+    subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} theme={theme} />;
+  // A full-frame number reveal is the scene's whole picture, on the theme's backdrop.
+  if (scene.number?.layout === "full" && !scene.replay) return <NumberGraphic number={scene.number} theme={theme}
+    t={frame / fps - scene.number.start} width={width} height={height} />;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
   if (!scene.replay || !source) return <Scene episode={episode} scene={scene} context={context} showTitles={episode.format !== "story"} />;
   // The cold open pushes in on the climax as it plays: the first image of the video is already moving.
@@ -143,6 +150,7 @@ export function headlineStart(scenes: EpisodeSpec["scenes"], start: number, end:
 /** The whole episode: scenes with their transitions, and captions on top. */
 export function Episode({episode}: {episode: EpisodeSpec}) {
   const {fps} = useVideoConfig();
+  const theme = useMemo(() => resolveTheme(episode.theme), [episode.theme]);
   const slots = sceneFrames(episode);
   const contexts = episodeShots(episode, sceneGround);
   const firstSequence = episode.scenes.find(scene => scene.sequence)?.sequence?.id;
@@ -172,7 +180,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
           <Sequence key={scene.id} from={slots[i].from} durationInFrames={length} name={scene.id}>
             <Transition enter={{kind: into, frames: frames(into)}}
               exit={{kind: next, frames: next === "whip" || next === "slide" ? tail : fadeOut}} length={length}>
-              <Shot episode={episode} scene={scene} context={contexts[i]}
+              <Shot episode={episode} scene={scene} context={contexts[i]} theme={theme}
                 nextScene={episode.scenes[i + 1]} nextContext={contexts[i + 1]} />
             </Transition>
           </Sequence>
@@ -213,7 +221,23 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
           </Sequence>)}
         </Sequence>;
       })}
-      <PaperFinish {...textureOptions(episode)} />
+      <PaperFinish {...textureOptions(episode)} grainOpacity={theme.texture.grain} vignetteStrength={theme.texture.vignette} />
+      {episode.scenes.map((scene, i) => {
+        // Documentary overlays: the date and place stamp, and a number reveal laid over the picture.
+        if (scene.card) return null;
+        const overlays = [
+          scene.stamp && {key: "stamp", start: scene.stamp.start, duration: scene.stamp.duration,
+            node: <Stamp stamp={scene.stamp} theme={theme} />},
+          scene.number?.layout === "over" && {key: "number", start: scene.number.start, duration: scene.number.duration,
+            node: <NumberReveal number={scene.number} theme={theme} />},
+        ].filter(Boolean) as {key: string; start: number; duration: number; node: React.ReactNode}[];
+        return overlays.map(overlay => {
+          const from = slots[i].from + Math.round(overlay.start * fps);
+          const frames = Math.min(Math.round(overlay.duration * fps), totalFrames(episode) - from);
+          return frames > 0 && <Sequence key={`${overlay.key}-${scene.id}`} from={from} durationInFrames={frames}
+            name={`${overlay.key}: ${scene.id}`}>{overlay.node}</Sequence>;
+        });
+      })}
       {episode.scenes.map((scene, i) => {
         const reveal = scene.name_reveal;
         if (!reveal || scene.card || scene.graphic || scene.replay) return null;

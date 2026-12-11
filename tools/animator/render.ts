@@ -18,6 +18,7 @@ import {renderMedia, renderStill, selectComposition} from "@remotion/renderer";
 import {Episode} from "./src/spec/schema";
 import {check, manifest} from "./src/spec/check";
 import {stageImages} from "./src/spec/images";
+import {stageFonts} from "./src/theme/stage-fonts";
 import {sceneFrames} from "./src/engine/Episode";
 
 /**
@@ -43,6 +44,7 @@ function load(file: string) {
   // Pictures are named relative to the episode file; copy the ones that exist next to the bundle.
   const staged = stageImages(episode, path.dirname(path.resolve(file)));
   publicDir = staged.publicDir;
+  stageFonts(publicDir);
   return staged.episode;
 }
 
@@ -95,6 +97,7 @@ async function main() {
       // Portraits can use saved staging even if a video-only asset is missing.
       const parsed = Episode.parse(JSON.parse(readFileSync(file, "utf-8")));
       const {episode, publicDir: staging} = stageImages(parsed, path.dirname(path.resolve(file)));
+      stageFonts(staging);
       const words: unknown = JSON.parse(readFileSync(metadata, "utf-8")).thumbnail_words;
       if (!Array.isArray(words) || words.length !== 3 || words.some(word => typeof word !== "string" || !word.trim())) {
         throw new Error("Expected three thumbnail_words in the YouTube metadata");

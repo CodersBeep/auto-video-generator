@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "theme": "myth-dark",
+  "format": "story",
+  "cast": {
+    "anika": {"rig": "woman", "outfit": "coat", "colour": "white", "hair": "bun", "glasses": true, "skin": "brown"},
+    "ravi": {"rig": "man", "outfit": "jacket", "colour": "denim", "hair": "short", "skin": "brown"}
+  },
+  "scenes": [
+    {
+      "id": "control-room",
+      "narration": "Sample text: Bengaluru, the evening of 23 August 2023. A room full of engineers watches one screen.",
+      "duration": 9,
+      "setting": {"id": "lab", "time": "night"},
+      "actors": [
+        {"id": "anika", "at": "center-left", "facing": "right", "emotion": "curious"},
+        {"id": "ravi", "at": "center-right", "facing": "left"}
+      ],
+      "props": [{"id": "laptop", "kind": "laptop", "at": "center", "era": "modern"}],
+      "timeline": [
+        {"t": 1.5, "do": "look-at", "who": "anika", "target": "laptop"},
+        {"t": 3.0, "do": "think", "who": "ravi"}
+      ],
+      "camera": [{"t": 0, "shot": "wide", "push": 0.06}],
+      "stamp": {"date": "23 August 2023", "place": "ISTRAC, Bengaluru", "sub": "Mission operations", "start": 0.8,
+        "duration": 6.5}
+    },
+    {
+      "id": "chapter-one",
+      "narration": "",
+      "duration": 4,
+      "transition_in": "dissolve",
+      "card": {"title": "The long road to the Moon", "chapter": true, "number": 1, "emblem": "moon"}
+    },
+    {
+      "id": "the-distance",
+      "narration": "Sample text: the Moon is, on average, three hundred and eighty-four thousand kilometres away.",
+      "duration": 10,
+      "transition_in": "dissolve",
+      "setting": {"id": "space", "time": "night"},
+      "props": [{"id": "moon", "kind": "moon", "at": {"x": 0.3, "y": 0.4}, "scale": 1.6}],
+      "camera": [{"t": 0, "shot": "wide", "push": 0.05}],
+      "number": {"value": 384400, "unit": "km", "label": "the average distance from Earth to the Moon", "start": 1.2,
+        "duration": 7.5}
+    },
+    {
+      "id": "forty-days",
+      "narration": "Sample text: Chandrayaan-3 took forty days to get there.",
+      "duration": 8,
+      "transition_in": "dissolve",
+      "setting": {"id": "plain"},
+      "number": {"value": 40, "unit": "days", "label": "from launch on 14 July to touchdown on 23 August",
+        "style": "grid", "layout": "full", "start": 0.3, "duration": 7.5}
+    },
+    {
+      "id": "chapter-two",
+      "narration": "",
+      "duration": 4,
+      "transition_in": "dissolve",
+      "card": {"title": "2. Touchdown", "chapter": true, "number": 2}
+    },
+    {
+      "id": "landing",
+      "narration": "Sample text: at four minutes past six in the evening, the lander settles on the grey ground.",
+      "duration": 8,
+      "transition_in": "dissolve",
+      "setting": {"id": "space", "time": "night"},
+      "props": [{"id": "moon", "kind": "moon", "at": {"x": 0.62, "y": 0.42}, "scale": 2.2}],
+      "camera": [{"t": 0, "shot": "wide", "push": 0.06}],
+      "stamp": {"date": "6:04 pm IST", "place": "Near the Moon's south pole", "style": "stencil", "start": 0.6,
+        "duration": 5.5}
+    },
+    {
+      "id": "celebration",
+      "narration": "Sample text: the room erupts. Only four countries had ever landed softly on the Moon.",
+      "duration": 9,
+      "transition_in": "dissolve",
+      "setting": {"id": "lab", "time": "night"},
+      "actors": [
+        {"id": "anika", "at": "left", "facing": "right", "emotion": "happy"},
+        {"id": "ravi", "at": "center-left", "facing": "left", "emotion": "happy"}
+      ],
+      "timeline": [
+        {"t": 0.4, "do": "celebrate", "who": "ravi"},
+        {"t": 0.9, "do": "celebrate", "who": "anika"}
+      ],
+      "camera": [{"t": 0, "shot": "wide"}],
+      "number": {"value": 4, "label": "countries had landed softly on the Moon by that night", "start": 2,
+        "duration": 6.5}
+    },
+    {
+      "id": "end",
+      "narration": "Sample text: where should India go next?",
+      "duration": 8,
+      "transition_in": "dissolve",
+      "card": {"title": "Where should India go next?", "calm": true, "end_at": 3, "subscribe_at": 6}
+    }
+  ]
+}

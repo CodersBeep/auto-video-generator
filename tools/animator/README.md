@@ -150,12 +150,28 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
   camera pans are smeared along their path, measured on screen so a followed figure stays sharp
   (`src/engine/motion-life.ts`). Neither changes the planned camera the checker and tests use.
 - `duration` is a minimum: `preview.py` lengthens a scene to fit its narration.
+- `theme` (episode, default `"myth-dark"`): the shared look for documentary overlays and cards: fonts, colours,
+  spacing, grain and vignette, motion timing and the end card's line (`src/theme/themes.ts`). Give a theme's name,
+  or overrides on top of one: `{"base": "myth-dark", "palette": {"accent": "#9fd3ff"}, "locale": "en-IN"}`. A
+  second look (for example a light poster style) is one more entry in `THEMES`. The fonts are bundled in
+  `public/fonts` under the SIL Open Font License: Cinzel for display, EB Garamond for text, Oswald for figures and
+  Courier Prime for the typewriter stamp.
+- `stamp` on a scene: a date-and-place line typed in lower left, `{"date", "place", "sub", "style", "start",
+  "duration"}`. `typewriter` types it with a caret; `stencil` thumps the letters in. The checker makes sure it has
+  time to type and be read, and that it does not share the corner with a name reveal.
+- `number` on a scene: a figure counted up with what it means, `{"value", "unit", "label", "of", "decimals",
+  "prefix", "style", "layout", "start", "duration"}`. `layout: "over"` puts it on the right of the picture;
+  `"full"` makes it the scene's picture. `style: "grid"` fills one cell per unit (up to 200), out of `of` when set.
+  Figures are grouped by the theme's `locale` (`en-IN` writes 3,84,400).
+- `card.number` and `card.emblem` on a chapter card: the chapter's number, drawn large, and an icon from the
+  library above the title. `tools/stickman/packaging.py` fills in the number.
 
 Examples: `pandora-jar.json` (phase 0 proof), `icarus-benchmark.json` (three Icarus shots rebuilt as data),
 `showcase.json` (night light, rain, flight, wipe and whip transitions, leaves, dust), `pandora-short.json`
 (five-scene story with three characters), `action-reel.json` (throw, push, climb, sleep and more) and
 `cast-lineup.json` (every body type with different outfits) and `world-tour.json` (eleven scenes across
-settings, props, icons, weather and graphics).
+settings, props, icons, weather and graphics) and `documentary-kit.json` (a 60 s sample with both stamp
+styles, two chapter cards and three number reveals; its narration is sample text).
 
 ## Layout
 
@@ -166,6 +182,9 @@ settings, props, icons, weather and graphics).
 | `src/rigs` | Characters: skeleton, body types, poses and kinematics (`body.ts`), costumes and faces (`Person.tsx`), the Icarus flyer and wings |
 | `src/world` | Palettes, the setting kit, outdoor and indoor settings, the prop library, icons, effects |
 | `src/graphics` | Infographics ported from the Java renderer |
+| `src/theme` | The shared theme, bundled fonts and motion helpers |
+| `src/documentary` | The date-and-place stamp and the number reveal |
+| `public/fonts` | Bundled fonts and their licences |
 | `manifest.json` | What the library can draw, for the planner; a test keeps it current |
 | `examples` | Hand-written test episodes |
 | `tests` | Checker tests and reference frames |
