@@ -122,6 +122,15 @@ existing scheduler** picks each job up, renders it with the normal engine and up
 - **Trend intake:** it no longer calls `planTrendIdea`, a model call. It records the raw trend headline and description as `trend-*` topics to write jobs from.
 - **Config:** `app.job-queue.*` in `application.yml`; `/jobs/` is gitignored.
 
+## Status 2026-12-11: region maps, stage 3 of the upgrade plan
+
+A map beat is now a full-frame region map drawn by code (`tools/animator/src/documentary/RegionMap.tsx`), not the infographic.
+
+- **Writing one:** `show: {type: "map", view, zoom_from, regions[], pins[], routes[], lines[], heading}`. `view` and `zoom_from` are `world`, `country:India`, `region:Jammu and Kashmir` (a state or province; `region:Punjab, India` settles a shared name) or a box `[west, south, east, north]`; `zoom_from: "previous"` starts on the last map's view. Pins and route ends are gazetteer places (`Srinagar`, `Leh, India`) or `{lat, lon}`. Lines follow a bundled boundary (`{boundary: "Line of control", between: ["India", "Pakistan"]}`, dashed) or run `through` places. Every element takes `at_word` or `at`.
+- **Building:** `tools/stickman/maps.py` turns names into outlines and points, frames the camera on the view and everything drawn, cuts a coarse layer for the zoom and a detailed one for where it lands, places country labels clear of what is drawn, and gives each element a start. `compile_topic.py` writes the compact form and checks it; `remotion_render.prepare` builds it; `remotion_render.fit_map` moves elements onto their spoken words after the voice and holds the scene until all of it can be read.
+- **Data:** Natural Earth 1:10m (public domain) in `tools/stickman/assets/maps`, rebuilt by `build_assets.py maps`. Borders are Natural Earth's de facto lines; Kashmir follows its default point of view, not India's official map.
+- **Example:** `tools/animator/examples/documentary-maps.json` (India from the world; Kashmir with three pins and the Line of Control; a Delhi to Srinagar route), with frame references in `tools/animator/tests/reference/doc-map-*.png`.
+
 ## Status 2026-12-11: topic files (version 2), stage 2 of the upgrade plan
 
 A queue job can now be a **topic file**: what is said and what is shown, chapter by chapter and beat by beat, with no staging written by hand. The compiler turns it into a staged episode with code only.
@@ -130,7 +139,7 @@ A queue job can now be a **topic file**: what is said and what is shown, chapter
 - **Compiler:** `tools/stickman/compile_topic.py`.
   - `check <topic.json>` runs the same check as the queue; `compile <topic.json> <episode.json>` writes the staged episode and prints notes on what it chose (a place mapped to the nearest library place, a stand-in for an unbuilt component).
   - Story beats are cut into sentence shots and staged by the director's code-only passes (shot pass, room tours, hero pass, standing figures, mood grades). Chapter and legacy chapters get numbered chapter cards; the end beat becomes the calm question card with the call to subscribe.
-  - Stand-ins until stages 3 and 4: map → the map infographic (up to three countries), timeline → timeline infographic, compare → compare infographic, process → steps infographic, quote → the speaker in close-up.
+  - Stand-ins until stage 4: timeline → timeline infographic, compare → compare infographic, process → steps infographic, quote → the speaker in close-up. Maps are drawn by the region map component (stage 3, below).
   - Overlays (`stamp`, `number`) take `at_word`: the compiler estimates the time, and `remotion_render.fit_overlays` moves them onto the spoken word after the voice, lengthening the line's last shot if they need room. On the first scene they wait for the story title (3 seconds).
   - A beat's `hold` sets the silence after its line (`remotion_render.line_gap`); a chapter's last beat holds 1 second by default.
 - **Queue:** `episode_job.py check` and `load` take topic files beside version 1 jobs. `preview.py --job` compiles a topic, renders it, and writes `<out>.youtube.json` with the chapter list from the real chapter start times (listed only when YouTube would show it: three chapters or more, each at least 10 seconds). The topic's voice applies unless the environment names one (the Java app sets `NARRATION_ENGINE`).

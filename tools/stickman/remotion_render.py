@@ -236,7 +236,7 @@ def line_end(scenes, index):
     last = index
     while group and last + 1 < len(scenes):
         nxt = scenes[last + 1]
-        if any(nxt.get(key) for key in ("card", "graphic", "replay")) or (nxt.get("sequence") or {}).get("group") != group:
+        if any(nxt.get(key) for key in ("card", "graphic", "replay", "map")) or (nxt.get("sequence") or {}).get("group") != group:
             break
         last += 1
     return last
@@ -267,6 +267,33 @@ def fit_overlays(scenes, title=False):
             needed = spec.get("start", 0) + spec.get("duration", 0) + 0.05
             if needed > room:
                 scenes[last]["duration"] = round(scenes[last]["duration"] + needed - room, 3)
+        moved += fit_map(scene)
+    return moved
+
+
+def fit_map(scene):
+    """After the voice: drop each pin, shade each region and draw each line or route of a built map on the word
+    that names it (never before the camera has nearly arrived), and hold the map until all of it can be read."""
+    import maps
+
+    record = scene.get("map")
+    if not isinstance(record, dict) or "camera" not in record:
+        return []
+    moved = []
+    camera = record["camera"]
+    settle = camera.get("start", 0) + camera.get("duration", 0) if camera.get("from") else 0.0
+    words = scene.get("words") or []
+    for kind, entry in maps.timed_elements(record):
+        wanted = spoken_token(entry.get("at_word", ""))
+        if not wanted:
+            continue
+        hit = next((start for start, _, word in words if spoken_token(word) == wanted), None)
+        if hit is not None:
+            entry["start"] = round(max(0.0, hit - 0.1, settle - 0.4), 2)
+            moved.append(f"{scene['id']} map {kind[:-1]} on \"{entry['at_word']}\" at {entry['start']:.2f}s")
+    needed = round(maps.last_moment(record), 3)
+    if needed > scene["duration"]:
+        scene["duration"] = needed
     return moved
 
 
@@ -364,7 +391,7 @@ def prepare(episode):
     """Turn the planner-friendly forms into what the animator draws, in place.
 
     A graphic written as {"type", "data", "heading"} is built by graphics.build (with country outlines for
-    maps); an icon prop or a chapter card's emblem names a thing in plain words and gets the closest library icon.
+    maps); a region map written as {"view", "regions", "pins", ...} is built by maps.build; an icon prop or a chapter card's emblem names a thing in plain words and gets the closest library icon.
     Every icon used is
     embedded once in episode["icons"]. Returns problems the planner can fix, in plain words.
     """
@@ -390,6 +417,12 @@ def prepare(episode):
                 found.append(f"{where}: {graphic.get('type')} graphic: {error}")
             else:
                 scene["graphic"] = {**built, "heading": graphic.get("heading", "")}
+        if isinstance(scene.get("map"), dict):
+            import maps
+            try:
+                scene["map"] = maps.build(scene["map"])
+            except maps.MapError as error:
+                found.append(f"{where}: map: {error}")
         for item in (scene.get("graphic") or {}).get("items", []):
             if item.get("icon"):
                 used.add(item["icon"])

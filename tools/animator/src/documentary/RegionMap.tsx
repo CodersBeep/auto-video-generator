@@ -1,0 +1,330 @@
+import React, {useMemo} from "react";
+import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
+import type {RegionMapSpec} from "../spec/schema";
+import {ease} from "../engine/ease";
+import {mix} from "../world/palette";
+import {fontStack, px as scaled, type Theme} from "../theme/themes";
+
+/**
+ * A region map filling the frame, drawn from the Natural Earth outlines that tools/stickman/maps.py cut for the scene.
+ * The camera zooms from `camera.from` to `camera.to` (wide to close, the zoom even on a log scale) and then pushes in
+ * slowly. Shaded regions, borders and ceasefire lines (dashed, drawing themselves), routes (drawing themselves with
+ * an arrowhead) and pins (dropping in with a label) each come in at their `start`, which the voice timing has set to
+ * the word that names them.
+ */
+export function RegionMap({map, theme, duration}: {map: RegionMapSpec; theme: Theme; duration: number}) {
+  const frame = useCurrentFrame();
+  const {fps, width, height} = useVideoConfig();
+  return <MapGraphic map={map} theme={theme} t={frame / fps} duration={duration} width={width} height={height} />;
+}
+
+type Box = [number, number, number, number];
+type LonLat = [number, number];
+/** A view of the plane: its centre and width in plane units (x = lon * cos(lat0), y = -lat). */
+type View = {cx: number; cy: number; w: number};
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+
+/** The 16:9 (or the frame's own shape) view that holds a box. */
+export function viewOf(box: Box, k: number, aspect: number): View {
+  const [w, s, e, n] = box;
+  const width = (e - w) * k, height = n - s;
+  return {cx: (w + e) / 2 * k, cy: -(s + n) / 2, w: Math.max(width, height * aspect)};
+}
+
+/**
+ * The camera at `t`: the zoom runs on a log scale, and the centre moves in step with how much of the zoom is done,
+ * so the place being zoomed into stays in frame the whole way. After the move the view narrows by `push` until the
+ * scene ends.
+ */
+export function cameraAt(map: RegionMapSpec, t: number, duration: number, aspect: number): View {
+  const k = Math.cos(map.lat0 * Math.PI / 180);
+  const to = viewOf(map.camera.to as Box, k, aspect);
+  const {start, duration: moving, push} = map.camera;
+  let view = to;
+  if (map.camera.from && moving > 0) {
+    const from = viewOf(map.camera.from as Box, k, aspect);
+    const p = ease("travel", (t - start) / moving);
+    const w = from.w * (to.w / from.w) ** p;
+    const share = Math.abs(from.w - to.w) > 1e-9 ? (from.w - w) / (from.w - to.w) : p;
+    view = {cx: from.cx + (to.cx - from.cx) * share, cy: from.cy + (to.cy - from.cy) * share, w};
+  }
+  const settled = map.camera.from ? start + moving : 0;
+  const pushed = ease("inOut", (t - settled) / Math.max(0.5, duration - settled));
+  return {...view, w: view.w * (1 - push * pushed)};
+}
+
+/** SVG path data for rings in plane units. */
+function ringsPath(rings: LonLat[][], k: number): string {
+  let d = "";
+  for (const ring of rings) {
+    d += "M" + ring.map(([lon, lat]) => `${(lon * k).toFixed(3)} ${(-lat).toFixed(3)}`).join("L") + "Z";
+  }
+  return d;
+}
+
+/** The share 0..1 of a polyline from its start, as screen points. */
+function partOf(points: [number, number][], share: number): [number, number][] {
+  if (share >= 1) return points;
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) {
+    lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  }
+  const goal = lengths[lengths.length - 1] * share;
+  const out: [number, number][] = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    if (lengths[i] <= goal) { out.push(points[i]); continue; }
+    const f = (goal - lengths[i - 1]) / Math.max(1e-9, lengths[i] - lengths[i - 1]);
+    out.push([points[i - 1][0] + (points[i][0] - points[i - 1][0]) * f, points[i - 1][1] + (points[i][1] - points[i - 1][1]) * f]);
+    break;
+  }
+  return out;
+}
+
+const line = (points: [number, number][]) => "M" + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L");
+
+/** Graticule spacing in degrees for a view `degrees` wide: about six lines across. */
+function graticuleStep(degrees: number): number {
+  for (const step of [1, 2, 5, 10, 15, 30]) if (degrees / step <= 8) return step;
+  return 30;
+}
+
+type Rect = {x: number; y: number; w: number; h: number};
+const overlapping = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Where a pin's label goes: to the right, then left, above or below, the first spot that stays in the safe frame
+ * and clear of labels already placed.
+ */
+export function placeLabel(at: [number, number], size: [number, number], gap: number, frame: Rect, taken: Rect[]): Rect {
+  const [w, h] = size;
+  const [x, y] = at;
+  const spots: Rect[] = [
+    {x: x + gap, y: y - h / 2, w, h}, {x: x - gap - w, y: y - h / 2, w, h},
+    {x: x - w / 2, y: y - gap * 1.4 - h, w, h}, {x: x - w / 2, y: y + gap, w, h},
+  ];
+  const inside = (r: Rect) => r.x >= frame.x && r.y >= frame.y && r.x + r.w <= frame.x + frame.w && r.y + r.h <= frame.y + frame.h;
+  return spots.find(r => inside(r) && !taken.some(o => overlapping(r, o)))
+    ?? spots.find(inside) ?? spots[0];
+}
+
+/** A rough width for a line of type, so labels can be placed before the browser lays them out. */
+const textWidth = (text: string, size: number, spacing = 0) => [...text].length * size * (0.56 + spacing);
+
+export function MapGraphic({map, theme, t, duration, width, height}: {map: RegionMapSpec; theme: Theme; t: number;
+  duration: number; width: number; height: number}) {
+  const px = scaled(height);
+  const {palette: c} = theme;
+  const k = Math.cos(map.lat0 * Math.PI / 180);
+  const aspect = width / height;
+  const view = cameraAt(map, t, duration, aspect);
+  const scale = width / view.w;
+  const toScreen = ([lon, lat]: LonLat): [number, number] =>
+    [(lon * k - view.cx) * scale + width / 2, (-lat - view.cy) * scale + height / 2];
+  const settledView = viewOf(map.camera.to as Box, k, aspect);
+
+  const shapes = useMemo(() => ({
+    land: map.land.map(country => ({focus: !!country.focus, d: ringsPath(country.rings as LonLat[][], k)})),
+    detail: map.detail?.land.map(country => ({focus: !!country.focus, d: ringsPath(country.rings as LonLat[][], k)})),
+    states: ringsPath(map.states as LonLat[][], k),
+    regions: map.regions.map(region => ringsPath(region.rings as LonLat[][], k)),
+  }), [map, k]);
+
+  const sea = c.background;
+  const landFill = mix(c.background, c.muted, 0.17);
+  const focusFill = mix(c.background, c.accent, 0.3);
+  const coast = mix(c.background, c.muted, 0.5);
+  const id = `map-${React.useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const transform = `translate(${width / 2} ${height / 2}) scale(${scale}) translate(${-view.cx} ${-view.cy})`;
+
+  // The detail layer fades in over the coarse one as the view narrows to the box it was cut for. The coarse land
+  // stays whole beneath it (two half-faded layers would show the box's edge), and only once the detail is solid does
+  // the coarse land inside the box fade, taking its rougher coastline with it.
+  let detail = 0, coarseInside = 1;
+  if (map.detail) {
+    const [w, , e] = map.detail.clip;
+    const clipWidth = (e - w) * k;
+    detail = map.camera.from ? clamp01((clipWidth - view.w) / (clipWidth * 0.25)) : 1;
+    coarseInside = map.camera.from ? 1 - clamp01((clipWidth * 0.75 - view.w) / (clipWidth * 0.08)) : 0;
+  }
+  const clip = map.detail?.clip as Box | undefined;
+  const clipRect = clip && {x: clip[0] * k, y: -clip[3], width: (clip[2] - clip[0]) * k, height: clip[3] - clip[1]};
+  // Country labels and state borders belong to the close view: they come in as the camera arrives.
+  const near = clamp01((settledView.w * 1.5 - view.w) / (settledView.w * 0.5));
+
+  const degreesWide = view.w / k;
+  const step = graticuleStep(degreesWide);
+  const graticule: string[] = [];
+  const west = (view.cx - view.w / 2) / k, east = (view.cx + view.w / 2) / k;
+  const north = -(view.cy - view.w / aspect / 2), south = -(view.cy + view.w / aspect / 2);
+  for (let lon = Math.ceil(west / step) * step; lon <= east; lon += step) {
+    graticule.push(line([toScreen([lon, Math.max(-85, south - 1)]), toScreen([lon, Math.min(85, north + 1)])]));
+  }
+  for (let lat = Math.ceil(south / step) * step; lat <= north; lat += step) {
+    graticule.push(line([toScreen([west - 1, lat]), toScreen([east + 1, lat])]));
+  }
+
+  const countryLand = (layer: {focus: boolean; d: string}[]) => <>
+    {layer.map((country, i) => <path key={i} d={country.d} fill={country.focus ? focusFill : landFill}
+      stroke={coast} strokeWidth={px(country.focus ? 1.8 : 1.2)} vectorEffect="non-scaling-stroke"
+      strokeLinejoin="round" />)}
+  </>;
+
+  const labelSize = px(30);
+  const pillSize = px(32);
+  const frameRect: Rect = {x: width * theme.spacing.safe_x * 0.6, y: height * theme.spacing.safe_y * 0.6,
+    w: width * (1 - theme.spacing.safe_x * 1.2), h: height * (1 - theme.spacing.safe_y * 1.2)};
+  const taken: Rect[] = [];
+  const pill = (key: string, text: string, at: [number, number], tone: string, shown: number, placed?: Rect) => {
+    const w = textWidth(text, pillSize) + px(30), h = pillSize * 1.5;
+    const r = placed ?? {x: at[0] - w / 2, y: at[1] - h / 2, w, h};
+    taken.push(r);
+    return <div key={key} style={{position: "absolute", left: r.x, top: r.y, height: h, padding: `0 ${px(15)}px`,
+      display: "flex", alignItems: "center", whiteSpace: "nowrap", borderRadius: h / 2, background: c.pool,
+      border: `${Math.max(1, px(2))}px solid ${tone}`, color: c.ink, fontFamily: fontStack(theme, "text"),
+      fontWeight: 600, fontSize: pillSize, opacity: shown, transform: `translateY(${px(10) * (1 - shown)}px)`,
+      boxShadow: "0 4px 18px rgba(0,0,0,0.45)"}}>{text}</div>;
+  };
+
+  const overlays: React.ReactNode[] = [];
+  const marks: React.ReactNode[] = [];
+
+  map.regions.forEach((region, i) => {
+    const shown = ease("out", (t - region.start) / 0.7);
+    if (shown <= 0) return;
+    marks.push(<path key={`region-${i}`} d={shapes.regions[i]} transform={transform} fill={c.accent}
+      fillOpacity={0.36 * shown} stroke={c.accent} strokeOpacity={shown} strokeWidth={px(3)}
+      vectorEffect="non-scaling-stroke" strokeLinejoin="round" />);
+    if (region.label) overlays.push(pill(`region-label-${i}`, region.label, toScreen(region.at as LonLat), c.accent,
+      ease("out", (t - region.start - 0.3) / 0.5)));
+  });
+
+  map.lines.forEach((entry, i) => {
+    const share = ease("inOut", (t - entry.start) / entry.duration);
+    if (share <= 0) return;
+    const dash = entry.style === "dashed" ? `${px(20)} ${px(13)}` : undefined;
+    for (const [j, path] of entry.paths.entries()) {
+      const d = line(partOf((path as LonLat[]).map(toScreen), share));
+      marks.push(<path key={`line-${i}-${j}-under`} d={d} fill="none" stroke={c.background_edge} strokeOpacity={0.7}
+        strokeWidth={px(10)} strokeLinecap="round" strokeLinejoin="round" />);
+      marks.push(<path key={`line-${i}-${j}`} d={d} fill="none" stroke={c.action} strokeWidth={px(5)}
+        strokeDasharray={dash} strokeLinejoin="round" />);
+    }
+    if (entry.label && entry.label_at) overlays.push(pill(`line-label-${i}`, entry.label, toScreen(entry.label_at as LonLat),
+      c.action, ease("out", (t - entry.start - entry.duration * 0.6) / 0.5)));
+  });
+
+  map.routes.forEach((route, i) => {
+    // The eased curve only comes within a hair of 1, so the end is decided by the clock.
+    const done = t - route.start >= route.duration;
+    const share = done ? 1 : ease("travel", (t - route.start) / route.duration);
+    if (share <= 0) return;
+    const points = (route.points as LonLat[]).map(toScreen);
+    // A route ending on a pin stops short of it, so the arrowhead shows below the marker.
+    const end = points[points.length - 1];
+    const pinned = map.pins.some(pin => {
+      const [x, y] = toScreen(pin.at as LonLat);
+      return Math.hypot(x - end[0], y - end[1]) < px(24);
+    });
+    const length = points.slice(1).reduce((sum, p, j) => sum + Math.hypot(p[0] - points[j][0], p[1] - points[j][1]), 0);
+    const reach = pinned && length > px(120) ? (length - px(20)) / length : 1;
+    const drawn = partOf(points, share * reach);
+    const d = line(drawn);
+    const dash = route.style === "dashed" ? `${px(18)} ${px(12)}` : undefined;
+    marks.push(<path key={`route-${i}-case`} d={d} fill="none" stroke={c.background_edge} strokeOpacity={0.75}
+      strokeWidth={px(13)} strokeLinecap="round" strokeLinejoin="round" />);
+    marks.push(<path key={`route-${i}`} d={d} fill="none" stroke={c.accent} strokeWidth={px(6)} strokeLinecap="round"
+      strokeLinejoin="round" strokeDasharray={dash} />);
+    const tip = drawn[drawn.length - 1];
+    const before = drawn.length > 1 ? drawn[drawn.length - 2] : points[0];
+    const angle = Math.atan2(tip[1] - before[1], tip[0] - before[0]) * 180 / Math.PI;
+    if (!done) {
+      marks.push(<circle key={`route-${i}-head`} cx={tip[0]} cy={tip[1]} r={px(10)} fill={c.highlight}
+        stroke={c.background_edge} strokeWidth={px(3)} />);
+    } else {
+      const size = px(26);
+      marks.push(<path key={`route-${i}-arrow`} d={`M ${size * 0.5} 0 L ${-size * 0.55} ${-size * 0.6} L ${-size * 0.25} 0 L ${-size * 0.55} ${size * 0.6} Z`}
+        transform={`translate(${tip[0]} ${tip[1]}) rotate(${angle})`} fill={c.accent} stroke={c.background_edge}
+        strokeWidth={px(3)} strokeLinejoin="round" />);
+    }
+    if (route.label && route.label_at) overlays.push(pill(`route-label-${i}`, route.label, toScreen(route.label_at as LonLat),
+      c.accent, ease("out", (t - route.start - route.duration * 0.5) / 0.5)));
+  });
+
+  // Every pin's marker is kept clear by the labels, including pins still to drop, so no label moves when they do.
+  const head = px(15);
+  for (const pin of map.pins) {
+    const [x, y] = toScreen(pin.at as LonLat);
+    taken.push({x: x - head, y: y - head * 3.3, w: head * 2, h: head * 3.4});
+  }
+  map.pins.forEach((pin, i) => {
+    const local = t - pin.start;
+    if (local <= 0) return;
+    const [x, y] = toScreen(pin.at as LonLat);
+    const drop = ease("out", local / 0.45);
+    const bounce = local < 0.45 ? 0 : Math.sin(Math.min(1, (local - 0.45) / 0.3) * Math.PI) * px(8);
+    const lift = px(70) * (1 - drop) + bounce;
+    const pulse = clamp01((local - 0.35) / 1.1);
+    marks.push(<g key={`pin-${i}`}>
+      <ellipse cx={x} cy={y} rx={px(14) * drop} ry={px(5) * drop} fill="rgba(0,0,0,0.5)" />
+      {pulse > 0 && pulse < 1 && <circle cx={x} cy={y} r={px(10) + px(48) * ease("out", pulse)} fill="none"
+        stroke={c.highlight} strokeWidth={px(3)} opacity={1 - pulse} />}
+      <g transform={`translate(${x} ${y - lift})`} opacity={clamp01(local / 0.15)}>
+        <path d={`M 0 0 C ${-head * 0.35} ${-head * 1.1} ${-head} ${-head * 1.5} ${-head} ${-head * 2.2}
+          A ${head} ${head} 0 1 1 ${head} ${-head * 2.2} C ${head} ${-head * 1.5} ${head * 0.35} ${-head * 1.1} 0 0 Z`}
+          fill={c.highlight} stroke={c.background_edge} strokeWidth={px(3)} />
+        <circle cx={0} cy={-head * 2.2} r={head * 0.42} fill={c.background_edge} />
+      </g>
+    </g>);
+    const w = textWidth(pin.label, pillSize) + px(30), h = pillSize * 1.5;
+    const spot = placeLabel([x, y - head * 1.3], [w, h], px(26), frameRect, taken);
+    overlays.push(pill(`pin-label-${i}`, pin.label, [x, y], c.highlight, ease("out", (local - 0.35) / 0.45), spot));
+  });
+
+  const heading = map.heading;
+  const headingIn = ease("out", (t - 0.2) / theme.motion.enter);
+  return (
+    <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, ${sea} 0%, ${c.background_edge} 125%)`,
+      overflow: "hidden"}}>
+      <svg width={width} height={height} style={{position: "absolute", inset: 0}}>
+        <defs>
+          {clipRect && <>
+            <clipPath id={`${id}-in`}><rect {...clipRect} /></clipPath>
+            <mask id={`${id}-out`} maskUnits="userSpaceOnUse" x={-1e5} y={-1e5} width={2e5} height={2e5}>
+              <rect x={-1e5} y={-1e5} width={2e5} height={2e5} fill="white" />
+              <rect {...clipRect} fill="black" />
+            </mask>
+          </>}
+        </defs>
+        <g stroke={c.muted} strokeOpacity={0.08} strokeWidth={px(1.5)} fill="none">
+          {graticule.map((d, i) => <path key={i} d={d} />)}
+        </g>
+        <g transform={transform}>
+          {clipRect && coarseInside < 1 ? <>
+            <g mask={`url(#${id}-out)`}>{countryLand(shapes.land)}</g>
+            {coarseInside > 0 && <g clipPath={`url(#${id}-in)`} opacity={coarseInside}>{countryLand(shapes.land)}</g>}
+          </> : countryLand(shapes.land)}
+          {shapes.detail && detail > 0 && <g opacity={detail}>{countryLand(shapes.detail)}</g>}
+          {shapes.states && <path d={shapes.states} fill="none" stroke={c.muted} strokeOpacity={0.38 * near}
+            strokeWidth={px(1.1)} strokeDasharray={`${px(4)} ${px(4)}`} vectorEffect="non-scaling-stroke" />}
+        </g>
+        {marks}
+      </svg>
+      {map.labels.map((label, i) => {
+        const [x, y] = toScreen(label.at as LonLat);
+        return <div key={`country-${i}`} style={{position: "absolute", left: x, top: y, transform: "translate(-50%, -50%)",
+          fontFamily: fontStack(theme, "display"), fontWeight: 600, fontSize: labelSize, letterSpacing: "0.22em",
+          textTransform: "uppercase", whiteSpace: "nowrap", color: c.muted, opacity: 0.8 * near,
+          textShadow: `0 2px 10px ${c.background_edge}`}}>{label.text}</div>;
+      })}
+      {overlays}
+      {heading && <div style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`,
+        top: `${theme.spacing.safe_y * 100}%`, opacity: headingIn, transform: `translateY(${px(theme.motion.slide) * (1 - headingIn)}px)`}}>
+        <div style={{fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: px(54), letterSpacing: "0.08em",
+          color: c.ink, textShadow: `0 2px 14px ${c.background_edge}`}}>{heading}</div>
+        <div style={{marginTop: px(theme.spacing.unit * 1.5), height: px(3), width: px(220) * ease("entrance", (t - 0.4) / 0.7),
+          background: c.accent}} />
+      </div>}
+    </AbsoluteFill>
+  );
+}

@@ -256,22 +256,55 @@ def story_scene(beat, show, cast, catalog, held, tradition, notes):
     return scene
 
 
-def graphic_scene(beat, show, notes):
-    """A beat drawn with one of the existing infographics, standing in for a component still to be built."""
+def map_scene(beat, show, previous, notes):
+    """A full-frame region map (documentary/RegionMap.tsx), written in the compact form maps.build expands in
+    remotion_render.prepare. Elements with an `at_word` start where the word is estimated to fall, and move onto the
+    spoken word once the voice is recorded. `previous` is the last map's view, for zoom_from "previous"."""
+    import maps
+
     where = f"beat {beat['id']}"
+    spec = {"view": show.get("view", "world")}
+    zoom = show.get("zoom_from")
+    if zoom == "previous":
+        if previous is None:
+            notes.append(f"{where}: zoom_from previous, but no map comes before it; the map opens on its view")
+        else:
+            spec["zoom_from"] = previous
+    elif zoom:
+        spec["zoom_from"] = zoom
+
+    def timed(entry):
+        out = {key: value for key, value in entry.items() if key not in ("at", "at_word")}
+        if entry.get("at_word"):
+            out["at_word"] = entry["at_word"]
+            found = word_time(beat["say"], entry["at_word"])
+            if found is not None:
+                out["start"] = round(max(0.0, found - 0.1), 2)
+        elif entry.get("at") is not None:
+            out["start"] = entry["at"]
+        return out
+
+    spec["regions"] = [timed({"name": entry}) if isinstance(entry, str) else timed(entry)
+                       for entry in show.get("regions") or []]
+    spec["pins"] = [timed(entry) for entry in show.get("pins") or []]
+    spec["routes"] = [timed(entry) for entry in show.get("routes") or []]
+    spec["lines"] = [timed(entry) for entry in show.get("lines") or []]
+    if show.get("heading"):
+        spec["heading"] = show["heading"]
+    spec = {key: value for key, value in spec.items() if value not in ([], None, "")}
+    try:
+        built = maps.build(spec)
+    except maps.MapError as error:
+        raise ValueError(f"{where}: map: {error}") from None
+    return {"id": beat["id"], "narration": beat["say"], "setting": {"id": "plain"}, "actors": [], "props": [],
+            "timeline": [], "camera": [{"t": 0, "shot": "wide"}], "map": spec,
+            "map_seconds": round(maps.last_moment(built), 2)}
+
+
+def graphic_scene(beat, show, notes):
+    """A beat drawn with one of the existing infographics."""
     kind = show["type"]
-    if kind == "map":
-        view = show.get("view", "world")
-        countries = ([view.split(":", 1)[1].strip()] if view.startswith("country:") else []) + list(show.get("regions") or [])
-        countries = list(dict.fromkeys(countries))[:3]
-        if not countries:
-            raise ValueError(f"{where}: a map shows a country for now; set view to country:<name> or name regions")
-        waiting = [name for name in ("pins", "routes", "zoom_from") if show.get(name)]
-        if waiting:
-            notes.append(f"{where}: the map infographic shades {', '.join(countries)}; {', '.join(waiting)} wait for "
-                         "the map component (stage 3)")
-        graphic = {"type": "map", "data": "; ".join(countries)}
-    elif kind == "timeline":
+    if kind == "timeline":
         graphic = {"type": "timeline", "data": "; ".join(f"{event['year']} = {event['label']}" for event in show["events"])}
     elif kind == "compare":
         graphic = {"type": "compare", "data": "; ".join(f"{side['title']} = {side['text']}"
@@ -375,6 +408,8 @@ def estimate(scene):
     number = scene.get("number")
     if number and number.get("layout") == "full":
         seconds = max(seconds, NUMBER_SCENE, number["start"] + number["duration"])
+    if scene.get("map"):
+        seconds = max(seconds, scene.pop("map_seconds", 0.0))
     return round(max(2.0, seconds), 2)
 
 
@@ -392,6 +427,7 @@ def compile_topic(topic, *, stage=True):
     meta = topic["meta"]
     notes, scenes, overlays, beats_of = [], [], {}, {}
     held = None
+    last_view = None
     number = 0
     end_beat = None
     for chapter in topic["chapters"]:
@@ -418,6 +454,9 @@ def compile_topic(topic, *, stage=True):
                 held = scene["setting"]["id"]
             elif kind == "number":
                 scene = number_scene(beat, show)
+            elif kind == "map":
+                scene = map_scene(beat, show, last_view, notes)
+                last_view = scene["map"]["view"]
             else:
                 scene = graphic_scene(beat, show, notes)
             first = not scenes
@@ -474,12 +513,15 @@ def compile_topic(topic, *, stage=True):
 def staging_passes(episode, director, mood_grades):
     """The director's code-only story passes, in its order: sentence shots, room tours, hero staging and shot sizes,
     standing figures, mood grades. Each pass keeps a scene as it was if the checker finds new problems in it.
-    Full-frame numbers sit out the passes, which would stage them as story shots. Returns {beat id: [shot ids]} for
-    the beats the sentence-shot pass cut."""
+    Full-frame numbers and maps sit out the passes, which would stage them as story shots. Returns {beat id: [shot
+    ids]} for the beats the sentence-shot pass cut."""
     scenes = episode["scenes"]
-    aside = [(scenes[i - 1]["id"] if i else None, scene) for i, scene in enumerate(scenes)
-             if (scene.get("number") or {}).get("layout") == "full"]
-    episode["scenes"] = [scene for scene in scenes if (scene.get("number") or {}).get("layout") != "full"]
+
+    def full_frame(scene):
+        return (scene.get("number") or {}).get("layout") == "full" or bool(scene.get("map"))
+
+    aside = [(scenes[i - 1]["id"] if i else None, scene) for i, scene in enumerate(scenes) if full_frame(scene)]
+    episode["scenes"] = [scene for scene in scenes if not full_frame(scene)]
     made = director.shot_pass(episode)
     director.toured_rooms(episode)
     director.hero_pass(episode)

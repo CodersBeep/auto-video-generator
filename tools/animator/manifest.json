@@ -5104,6 +5104,7 @@
   "overlays": {
     "stamp": "scene.stamp {date, place?, sub?, style: typewriter|stencil, start, duration 2.5-10 (default 4.5)}: a date and place typed on lower left, clear of the captions. date up to 32 characters, place 48, sub 60. Not on card scenes, not while a name reveal shows.",
     "number": "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
+    "map": "scene.map: a region map filling the frame, written {view, zoom_from?, regions[], pins[], routes[], lines[], heading?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines before the render. Stamps can sit over it; a number cannot.",
     "chapter": "card {title, chapter: true, number?, emblem?}: a chapter card over the chapter's blurred first picture; number draws large above the title, emblem is an icon name from the episode's icons."
   },
   "topic": {
@@ -5125,8 +5126,8 @@
       "process",
       "quote"
     ],
+    "map": "{view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] (names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
     "stand_ins": {
-      "map": "the map infographic: the country in view and up to two more shaded; pins, routes and zoom arrive with the map component",
       "timeline": "the timeline infographic (2-5 events)",
       "compare": "the compare infographic",
       "process": "the steps infographic (2-4 steps)",
