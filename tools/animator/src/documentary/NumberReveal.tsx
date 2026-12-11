@@ -1,0 +1,112 @@
+import React from "react";
+import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
+import type {NumberRevealSpec} from "../spec/schema";
+import {ease} from "../engine/ease";
+import {fontStack, px as scaled, type Theme} from "../theme/themes";
+import {counted, presence} from "../theme/motion";
+
+/**
+ * One figure counted up with what it means: "93,000 soldiers surrendered". The figure counts from zero and settles,
+ * the "of 176" line and a rule follow, then the label. `over` sits on the right of the picture on a soft dark pool;
+ * `full` fills the frame on the theme's backdrop. The `grid` style fills one cell per unit, so a small count reads
+ * as a quantity ("40 days" as forty squares, "4 of 10" as four lit out of ten).
+ */
+export function NumberReveal({number, theme}: {number: NumberRevealSpec; theme: Theme}) {
+  const frame = useCurrentFrame();
+  const {fps, height, width} = useVideoConfig();
+  return <NumberGraphic number={number} theme={theme} t={frame / fps} height={height} width={width} />;
+}
+
+/** The figure as written at `progress` of the count, grouped by the theme's locale. */
+export function formatFigure(number: NumberRevealSpec, theme: Theme, progress: number): string {
+  const value = number.value * progress;
+  // Round down while counting so the last figure shown is the value itself, never one past it.
+  const factor = 10 ** number.decimals;
+  const shown = progress >= 1 ? number.value : Math.floor(value * factor) / factor;
+  return new Intl.NumberFormat(theme.locale, {minimumFractionDigits: number.decimals,
+    maximumFractionDigits: number.decimals}).format(shown);
+}
+
+/** Columns and rows for a grid of `cells`, close to the box's shape. */
+export function gridShape(cells: number, aspect: number): {cols: number; rows: number} {
+  const cols = Math.max(1, Math.min(cells, Math.round(Math.sqrt(cells * aspect))));
+  return {cols, rows: Math.ceil(cells / cols)};
+}
+
+function Grid({number, theme, t, boxWidth, boxHeight, px}: {number: NumberRevealSpec; theme: Theme; t: number;
+  boxWidth: number; boxHeight: number; px: (size: number) => number}) {
+  const cells = number.of ?? number.value;
+  const {cols, rows} = gridShape(cells, boxWidth / boxHeight);
+  const pitch = Math.min(boxWidth / cols, boxHeight / rows);
+  const gap = Math.max(px(3), pitch * 0.16);
+  const filled = Math.floor(number.value * counted(theme, t, 0.25));
+  const {palette: c} = theme;
+  return <div style={{display: "grid", gridTemplateColumns: `repeat(${cols}, ${pitch - gap}px)`, gap,
+    justifyContent: "inherit"}}>
+    {Array.from({length: cells}, (_, i) => {
+      const shown = ease("out", (t - i * Math.min(0.012, 0.3 / cells)) / 0.25);
+      const lit = i < filled;
+      return <div key={i} style={{width: pitch - gap, height: pitch - gap, borderRadius: px(3), opacity: shown,
+        background: lit ? c.accent : "transparent", border: `${Math.max(1, px(2))}px solid ${lit ? c.accent : c.muted}`,
+        boxShadow: lit ? `0 0 ${px(10)}px ${c.accent}55` : undefined, boxSizing: "border-box",
+        transform: `scale(${lit && i === filled - 1 ? 1.12 : 1})`}} />;
+    })}
+  </div>;
+}
+
+export function NumberGraphic({number, theme, t, height, width}: {number: NumberRevealSpec; theme: Theme; t: number;
+  height: number; width: number}) {
+  const px = scaled(height);
+  const {palette: c, motion} = theme;
+  const full = number.layout === "full";
+  const grid = number.style === "grid";
+  const {entered, opacity} = presence(theme, t, number.duration);
+  if (opacity <= 0 && !full) return null;
+  const progress = counted(theme, t, 0.1);
+  const settled = ease("out", (t - 0.1 - motion.count * 0.85) / 0.3);
+  const rule = ease("entrance", (t - 0.35) / 0.7);
+  const label = ease("out", (t - 0.55 - motion.stagger) / motion.enter);
+  const figureSize = px((full ? 230 : 168) * (grid ? 0.62 : 1));
+  const align = full ? "center" : "flex-end";
+  const block = (
+    <div style={{display: "flex", flexDirection: "column", alignItems: align, textAlign: full ? "center" : "right",
+      opacity: full ? 1 : opacity,
+      transform: `translateY(${px(motion.slide) * (1 - entered)}px)`, textShadow: full ? undefined : "0 2px 14px rgba(0,0,0,0.6)"}}>
+      <div style={{fontFamily: fontStack(theme, "figures"), fontWeight: 600, fontSize: figureSize, lineHeight: 1,
+        color: c.highlight, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap",
+        transform: `scale(${1 + 0.04 * Math.sin(Math.PI * settled)})`, transformOrigin: full ? "center" : "right center"}}>
+        {number.prefix && <span style={{fontSize: "0.6em", marginRight: "0.08em"}}>{number.prefix}</span>}
+        {formatFigure(number, theme, progress)}
+        {number.unit && <span style={{fontWeight: 400, fontSize: "0.38em", color: c.ink, marginLeft: "0.22em",
+          letterSpacing: "0.02em"}}>{number.unit}</span>}
+      </div>
+      {number.of !== undefined && !grid && <div style={{marginTop: px(theme.spacing.unit), fontFamily: fontStack(theme, "figures"),
+        fontWeight: 400, fontSize: px(full ? 48 : 38), letterSpacing: "0.12em", color: c.muted, opacity: label}}>
+        OF {new Intl.NumberFormat(theme.locale).format(number.of)}</div>}
+      {grid && <div style={{marginTop: px(theme.spacing.unit * 2), opacity: entered}}>
+        <Grid number={number} theme={theme} t={t} px={px}
+          boxWidth={full ? width * 0.62 : width * 0.3} boxHeight={full ? height * 0.36 : height * 0.26} />
+      </div>}
+      <div style={{marginTop: px(theme.spacing.unit * 2), height: px(3), width: px(full ? 360 : 260) * rule,
+        background: full ? c.accent : `linear-gradient(270deg, ${c.accent} 0%, ${c.accent} 75%, transparent 100%)`}} />
+      <div style={{marginTop: px(theme.spacing.unit * 1.75), maxWidth: px(full ? 1300 : 640),
+        fontFamily: fontStack(theme, "text"), fontWeight: 600, fontSize: px(full ? 54 : 44), lineHeight: 1.2,
+        color: c.ink, opacity: label, transform: `translateY(${px(12) * (1 - label)}px)`}}>{number.label}</div>
+    </div>
+  );
+  if (full) {
+    return <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, ${c.background} 0%, ${c.background_edge} 120%)`,
+      justifyContent: "center", alignItems: "center", padding: `${theme.spacing.safe_y * 100}% ${theme.spacing.safe_x * 100}%`}}>
+      {block}
+    </AbsoluteFill>;
+  }
+  return (
+    <AbsoluteFill style={{pointerEvents: "none"}}>
+      <AbsoluteFill style={{background: `radial-gradient(ellipse 46% 52% at 84% 44%, ${c.pool} 0%, transparent 100%)`,
+        opacity}} />
+      <div style={{position: "absolute", right: `${theme.spacing.safe_x * 100}%`, top: "20%", maxWidth: "44%"}}>
+        {block}
+      </div>
+    </AbsoluteFill>
+  );
+}

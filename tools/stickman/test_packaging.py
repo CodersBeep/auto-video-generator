@@ -81,6 +81,14 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual("s8", order[order.index("chapter-1") - 1], "the series line is the last hook beat")
         self.assertEqual("s9", order[order.index("chapter-1") + 1])
 
+    def test_chapter_cards_carry_their_number_for_the_card_to_draw(self):
+        episode = {"scenes": [{"id": f"s{i}", "narration": "x", "duration": 3, "transition_in": "dissolve"} for i in range(1, 7)]}
+        packaging.package_story(episode, "T", None, chapters=[{"name": "First", "beats": 3}, {"name": "Second", "beats": 3}],
+                                hook_beats=1)
+        cards = [s["card"] for s in episode["scenes"] if s.get("card", {}).get("chapter")]
+        self.assertEqual([1, 2], [card["number"] for card in cards])
+        self.assertEqual(["1. First", "2. Second"], [card["title"] for card in cards])
+
     def test_stories_open_cold_without_a_title_box_unless_asked(self):
         episode = {"format": "story", "title": "Why the Gods Needed Their Greatest Enemies", "scenes": [{"id": "s1"}]}
         with patch("ai_episode.local_settings", return_value={}):

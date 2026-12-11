@@ -17,6 +17,8 @@ import {FLOATS, PROPS, propEra} from "../world/props";
 import {SETTINGS} from "../world/settings";
 import {ROOMS, ROOM_TRADITIONS} from "../world/rooms";
 import {LIGHTS, MOODS} from "../world/mood";
+import {resolveTheme, THEMES, type Theme} from "../theme/themes";
+import {stampTimes} from "../documentary/Stamp";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
 function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, context?: ShotContext): string | undefined {
@@ -61,6 +63,41 @@ function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, co
   }
 }
 
+/** Seconds a reader needs after the last line of an overlay has arrived. */
+const READ_HOLD = 1.2;
+
+/** Timing and placement rules for the themed overlays (stamp, number reveal) and chapter cards. */
+function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Theme): string[] {
+  const problems: string[] = [];
+  const fits = (start: number, duration: number) => start + duration <= scene.duration + 0.05;
+  if (scene.card) {
+    if (scene.stamp || scene.number) problems.push("a card scene cannot carry a stamp or a number reveal");
+    if (scene.card.number !== undefined && !scene.card.chapter) problems.push("only chapter cards take a number");
+    if (scene.card.emblem && !episode.icons[scene.card.emblem]) {
+      problems.push(`chapter emblem ${scene.card.emblem} is not in the episode's icons`);
+    }
+  }
+  if (scene.stamp) {
+    const {stamp} = scene;
+    if (!fits(stamp.start, stamp.duration)) problems.push("the stamp runs past the end of the scene; start it earlier or shorten it");
+    const needed = stampTimes(stamp, theme).sub + (stamp.sub ? theme.motion.enter : 0) + READ_HOLD + theme.motion.exit;
+    if (stamp.duration < needed) problems.push(`the stamp needs ${needed.toFixed(1)}s to type and be read; it has ${stamp.duration}s`);
+    const reveal = scene.name_reveal;
+    if (reveal && reveal.start < stamp.start + stamp.duration && stamp.start < reveal.start + reveal.duration) {
+      problems.push("the stamp and the name reveal both sit lower left; let one finish before the other starts");
+    }
+  }
+  if (scene.number) {
+    const {number} = scene;
+    if (!fits(number.start, number.duration)) problems.push("the number reveal runs past the end of the scene; start it earlier or shorten it");
+    const needed = 0.55 + theme.motion.stagger + Math.max(theme.motion.count, theme.motion.enter) + READ_HOLD;
+    if (number.duration < needed) problems.push(`the number reveal needs ${needed.toFixed(1)}s to count and be read; it has ${number.duration}s`);
+    if (number.layout === "over" && scene.counter) problems.push("a number reveal over the picture and a counter cannot share a scene");
+    if (number.layout === "full" && (scene.graphic || scene.replay)) problems.push("a full-frame number reveal is the scene's picture; drop the graphic or replay");
+  }
+  return problems;
+}
+
 /**
  * Validates an episode and checks the library can draw everything in it.
  * Returns readable problems (for the planner's repair loop) instead of throwing.
@@ -73,6 +110,12 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   const episode = parsed.data;
   const problems: string[] = [];
   if (!PALETTES[episode.palette]) problems.push(`palette ${episode.palette} does not exist`);
+  let theme: Theme | undefined;
+  try {
+    theme = resolveTheme(episode.theme);
+  } catch (error) {
+    problems.push(`theme: ${error instanceof Error ? error.message : String(error)}`);
+  }
   let contexts: ShotContext[] | undefined;
   let shotsFailed = false;
   let elapsed = 0;
@@ -114,6 +157,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
       }
     }
     elapsed += scene.duration;
+    if (theme) problems.push(...documentaryProblems(episode, scene, theme).map(problem => `${where}: ${problem}`));
     if (!SETTINGS[scene.setting.id]) problems.push(`${where}: no setting ${scene.setting.id}`);
     if (scene.setting.room && !ROOMS[scene.setting.room]) problems.push(`${where}: no room ${scene.setting.room}; rooms: ${Object.keys(ROOMS).join(", ")}`);
     if (scene.inset?.setting && !SETTINGS[scene.inset.setting.id]) problems.push(`${where}: inset shows no setting ${scene.inset.setting.id}`);
@@ -218,6 +262,12 @@ export function manifest() {
     moods: MOODS,
     light_layers: LIGHTS,
     palettes: Object.keys(PALETTES),
+    themes: Object.fromEntries(Object.values(THEMES).map(theme => [theme.name, theme.description])),
+    overlays: {
+      stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil, start, duration 2.5-10 (default 4.5)}: a date and place typed on lower left, clear of the captions. date up to 32 characters, place 48, sub 60. Not on card scenes, not while a name reveal shows.",
+      number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
+      chapter: "card {title, chapter: true, number?, emblem?}: a chapter card over the chapter's blurred first picture; number draws large above the title, emblem is an icon name from the episode's icons.",
+    },
     actions: ACTIONS,
     rig_options: {outfits: OUTFITS, hair: HAIR, headwear: HEADWEAR, skins: SKINS, rigs: RIGS, human_rigs: HUMAN_RIGS, front_heads: FRONT_HEADS, heads: HEADS, presets: Object.fromEntries(Object.entries(PRESETS).map(([id, preset]) => [id, preset.description]))},
     effects: EFFECTS,

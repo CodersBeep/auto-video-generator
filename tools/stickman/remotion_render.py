@@ -314,7 +314,8 @@ def prepare(episode):
     """Turn the planner-friendly forms into what the animator draws, in place.
 
     A graphic written as {"type", "data", "heading"} is built by graphics.build (with country outlines for
-    maps); an icon prop names a thing in plain words and gets the closest library icon. Every icon used is
+    maps); an icon prop or a chapter card's emblem names a thing in plain words and gets the closest library icon.
+    Every icon used is
     embedded once in episode["icons"]. Returns problems the planner can fix, in plain words.
     """
     import graphics
@@ -342,6 +343,15 @@ def prepare(episode):
         for item in (scene.get("graphic") or {}).get("items", []):
             if item.get("icon"):
                 used.add(item["icon"])
+        card = scene.get("card")
+        if isinstance(card, dict) and card.get("emblem"):
+            wanted = card["emblem"]
+            name = wanted if icons.exists(wanted) else icons.resolve(wanted)
+            if name:
+                card["emblem"] = name
+                used.add(name)
+            else:
+                found.append(f"{where}: no icon looks like {wanted!r} for the chapter emblem; name a common object")
         for prop in scene.get("props", []):
             if prop.get("kind") != "icon":
                 continue

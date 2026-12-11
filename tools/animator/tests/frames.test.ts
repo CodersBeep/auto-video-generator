@@ -51,14 +51,20 @@ const CASES = [
   {episode: "mood-grades", scene: "night", at: 1.5, name: "mood-night"},
   {episode: "mood-grades", scene: "sacred", at: 1.5, name: "mood-sacred"},
   {episode: "mood-grades", scene: "dread", at: 1.5, name: "mood-dread"},
+  {episode: "documentary-kit", scene: "control-room", at: 4.5, name: "doc-stamp-typewriter"},
+  {episode: "documentary-kit", scene: "landing", at: 3.5, name: "doc-stamp-stencil"},
+  {episode: "documentary-kit", scene: "chapter-one", at: 2.5, name: "doc-chapter-card"},
+  {episode: "documentary-kit", scene: "the-distance", at: 6, name: "doc-number-over"},
+  {episode: "documentary-kit", scene: "forty-days", at: 5, name: "doc-number-grid"},
+  {episode: "documentary-kit", scene: "end", at: 5.5, name: "doc-end-card"},
 ];
 
 /** Episodes with graphics or icons go through the Python prepare step, as preview.py does. */
 function load(name: string): unknown {
   const source = path.join(root, "examples", `${name}.json`);
   const raw = JSON.parse(readFileSync(source, "utf-8"));
-  const needsPython = raw.scenes.some((s: {graphic?: unknown; props?: {kind: string}[]}) =>
-    s.graphic || s.props?.some((p) => p.kind === "icon"));
+  const needsPython = raw.scenes.some((s: {graphic?: unknown; props?: {kind: string}[]; card?: {emblem?: string}}) =>
+    s.graphic || s.props?.some((p) => p.kind === "icon") || s.card?.emblem);
   if (!needsPython) return raw;
   mkdirSync(output, {recursive: true});
   const prepared = path.join(output, `${name}.prepared.json`);

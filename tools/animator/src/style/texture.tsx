@@ -24,13 +24,17 @@ export function textureOptions(episode: Pick<EpisodeSpec, "format" | "paper_grai
   return {grain: episode.paper_grain ?? story, vignette: episode.warm_vignette ?? story};
 }
 
-export const PaperFinish = React.memo(function PaperFinish({grain, vignette}: {grain: boolean; vignette: boolean}) {
-  if (!grain && !vignette) return null;
+/** Grain opacity and the vignette's darkest edge default to the myth look's (theme/themes.ts). */
+export const PaperFinish = React.memo(function PaperFinish({grain, vignette, grainOpacity = 0.075, vignetteStrength = 0.19}: {
+  grain: boolean; vignette: boolean; grainOpacity?: number; vignetteStrength?: number;
+}) {
+  if ((!grain || grainOpacity <= 0) && (!vignette || vignetteStrength <= 0)) return null;
+  const edge = +vignetteStrength.toFixed(3), middle = +(vignetteStrength * 0.055 / 0.19).toFixed(3);
   return <AbsoluteFill aria-hidden style={{pointerEvents: "none"}}>
-    {vignette && <AbsoluteFill style={{
-      background: "radial-gradient(ellipse at 50% 46%, transparent 46%, rgba(85,43,25,.055) 72%, rgba(59,28,15,.19) 100%)",
+    {vignette && vignetteStrength > 0 && <AbsoluteFill style={{
+      background: `radial-gradient(ellipse at 50% 46%, transparent 46%, rgba(85,43,25,${middle}) 72%, rgba(59,28,15,${edge}) 100%)`,
     }} />}
-    {grain && <AbsoluteFill style={{backgroundImage: PAPER, opacity: 0.075}} />}
+    {grain && grainOpacity > 0 && <AbsoluteFill style={{backgroundImage: PAPER, opacity: grainOpacity}} />}
   </AbsoluteFill>;
 });
 
