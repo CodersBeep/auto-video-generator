@@ -21,6 +21,7 @@
       "beats": [
         {
           "id": "stairway",
+          "pictures": ["Dholavira reservoir", "Dholavira water"],
           "say": "These stone steps lead into a reservoir. When the water fell, you could walk farther down to reach it.",
           "show": {
             "type": "photo",
@@ -31,7 +32,7 @@
         },
         {
           "id": "dry-city",
-          "say": "The Harappans built it in a city without a river that flowed all year.",
+          "say": "The Harappans built their city without a year-round river.",
           "show": {
             "type": "cutout",
             "file": "File:Ruins in dholavira.jpg",
@@ -151,7 +152,7 @@
           "say": "What the builders could control was what happened after the rain fell. At Dholavira, that decision shaped the whole city.",
           "shows": [
             {"type": "host", "framing": "medium", "gesture": "open"},
-            {"type": "photo", "file": "File:Ruins in dholavira.jpg", "caption": "The remains of Dholavira", "move": "pull-out", "at_word": "At"}
+            {"type": "photo", "file": "File:Dholavira archaeological site.jpg", "caption": "The remains of Dholavira", "move": "pull-out", "at_word": "At"}
           ]
         }
       ]

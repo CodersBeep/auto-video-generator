@@ -9,6 +9,7 @@ import logging
 import os
 from pathlib import Path
 import re
+from threading import Event, Lock
 from time import monotonic
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
@@ -29,11 +30,13 @@ LOG = logging.getLogger(__name__)
 WIKIMEDIA = "Wikimedia Commons"
 MET = "The Metropolitan Museum of Art"
 ARTIC = "Art Institute of Chicago"
+ARTIC_HOSTS = {"api.artic.edu", "www.artic.edu"}
 LOC = "Library of Congress"
 SMITHSONIAN = "Smithsonian Open Access"
 PDM = "https://creativecommons.org/publicdomain/mark/1.0/"
 CC0 = "https://creativecommons.org/publicdomain/zero/1.0/"
-LOC_RIGHTS = "https://www.loc.gov/rr/print/195_copr.html"
+LOC_BLOCKED = Event()
+LOC_LOCK = Lock()
 BANNED = {"pexels", "unsplash"}
 OPENVERSE_SOURCES = {
     "wikimedia": WIKIMEDIA, "flickr": "Flickr", "met": MET, "artic": ARTIC,
@@ -65,7 +68,10 @@ def _read(url, *, deadline, limit=None, headers=None):
     timeout = min(TIMEOUT, deadline - monotonic())
     if timeout <= 0:
         raise TimeoutError("request budget exhausted")
-    request = Request(url, headers={"User-Agent": commons.USER_AGENT, **(headers or {})})
+    request_headers = {"User-Agent": commons.USER_AGENT, **(headers or {})}
+    if urlsplit(url).hostname in ARTIC_HOSTS:
+        request_headers["AIC-User-Agent"] = commons.USER_AGENT
+    request = Request(url, headers=request_headers)
     with urlopen(request, timeout=timeout) as response:
         return response.read(limit) if limit is not None else response.read()
 
@@ -152,14 +158,10 @@ def _int(value):
     return int(value) if str(value).isdigit() else 0
 
 
-def _allowed(source, name, url):
-    return commons.allowed_licence(name, url) or (source, name, url) == (LOC, "No known restrictions", LOC_RIGHTS)
-
-
 def _candidate(source, ident, rank, title, url, size, author, licence, licence_url, page):
     image_url, file_url = _web_url(url), _web_url(page)
     title = _text(title)
-    if not (ident and title and image_url and file_url and _allowed(source, licence, licence_url)):
+    if not (ident and title and image_url and file_url and commons.allowed_licence(licence, licence_url)):
         return None
     if commons.GENERATED.search(title):
         return None
@@ -257,7 +259,7 @@ def _loc_rights(item):
             # A qualified or conflicting advisory needs human review.
             if all(re.fullmatch(r"(?:no known (?:copyright )?restrictions(?: on publication)?|"
                                 r"(?:in the )?public domain)\.?\s*(?:https?://\S+)?", note) for note in notes):
-                return "Public domain" if any("public domain" in note for note in notes) else "No known restrictions"
+                return "Public domain" if any("public domain" in note for note in notes) else ""
             return ""
     return ""
 
@@ -280,6 +282,18 @@ def _loc_image(data, urls, requests):
 
 
 def _loc(query, requests):
+    with LOC_LOCK:
+        if LOC_BLOCKED.is_set():
+            return
+        try:
+            yield from _loc_results(query, requests)
+        except HTTPError as error:
+            if error.code == 403:
+                LOC_BLOCKED.set()  # A new compiler process can try the source again.
+            raise
+
+
+def _loc_results(query, requests):
     data = requests.json("https://www.loc.gov/photos/", q=query, fo="json", c=LIMIT)
     for rank, result in enumerate(data["results"]):
         page = _web_url(result.get("id"))
@@ -305,7 +319,7 @@ def _loc(query, requests):
             author = ", ".join(name for entry in author for name in (entry if isinstance(entry, dict) else [entry])
                                if isinstance(name, str))
         yield _candidate(LOC, page, rank, item.get("title") or result.get("title"), url, size, author,
-                         licence, PDM if licence == "Public domain" else LOC_RIGHTS, page)
+                         licence, PDM, page)
 
 
 def _smithsonian(query, requests):
@@ -343,6 +357,8 @@ SOURCES = {WIKIMEDIA: _commons, "Openverse": _openverse, MET: _met, ARTIC: _arti
 
 
 def _source(name, search, query):
+    if name == LOC and LOC_BLOCKED.is_set():
+        return []
     found = []
     try:
         found.extend(photo for photo in search(query, Requests()) if photo is not None)
@@ -418,7 +434,7 @@ def search(query):
 
 def get(photo):
     """Download an allowed picture to the atomic JPEG cache and return its episode record."""
-    if not _allowed(photo.source, photo.licence, photo.licence_url):
+    if not commons.allowed_licence(photo.licence, photo.licence_url):
         raise ValueError(f"licence {photo.licence!r} is not allowed")
     url = _web_url(photo.image_url)
     if not url:

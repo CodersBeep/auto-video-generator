@@ -114,7 +114,7 @@ def _candidate(page):
     if not allowed_licence(licence, field("LicenseUrl")):
         raise CommonsError(f"{title}: licence {licence or 'unknown'} is not allowed")
     if any(GENERATED.search(text) for text in (title, field("Categories"), field("ImageDescription"), field("Credit"))):
-        raise CommonsError(f"{title}: image metadata indicates AI generation")
+        raise CommonsError(f"{title}: AI-generated images are not allowed")
     thumbnail = urlsplit(info.get("thumburl") or info.get("url", ""))
     if thumbnail.scheme != "https" or thumbnail.hostname not in ("upload.wikimedia.org", "thumb.wikimedia.org"):
         raise CommonsError(f"{title}: Wikimedia did not supply a usable thumbnail")

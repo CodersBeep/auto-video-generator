@@ -4,6 +4,7 @@ from dataclasses import replace
 from io import BytesIO
 import json
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -36,6 +37,7 @@ def offline(tmp_path, monkeypatch):
     monkeypatch.setattr(images, "urlopen", forbidden)
     monkeypatch.setattr(commons, "urlopen", forbidden)
     monkeypatch.setattr(images, "CACHE", tmp_path / "search")
+    monkeypatch.setattr(images, "LOC_BLOCKED", type(images.LOC_BLOCKED)())
     monkeypatch.delenv("SMITHSONIAN_API_KEY", raising=False)
 
 
@@ -59,6 +61,8 @@ def recorded(monkeypatch):
         assert request.get_header("User-agent") == commons.USER_AGENT
         seen.append(request)
         url = urlsplit(request.full_url)
+        if url.netloc in ("api.artic.edu", "www.artic.edu"):
+            assert request.get_header("Aic-user-agent") == commons.USER_AGENT
         if request.get_header("Range"):
             return BytesIO(JPEG_HEADER)
         response = endpoints.get(url.netloc + url.path, endpoints.get(url.netloc))
@@ -80,7 +84,7 @@ def test_search_captures_all_sources_and_reuses_cached_responses(recorded, monke
     assert met.author == "Kiyohara Yukinobu" and met.licence == "Public domain"
     assert artic.image_url.endswith("/full/1686,/0/default.jpg")
     assert (met.width, met.height) == (1920, 1080)
-    assert loc.licence == "No known restrictions" and (loc.width, loc.height) == (554, 1024)
+    assert loc.licence == "Public domain" and (loc.width, loc.height) == (554, 1024)
     assert smith.author == "F. F. Crugar" and smith.licence_url == images.CC0
     assert (smith.width, smith.height) == (2885, 4000)
     assert all(p.image_url.startswith("https://") and p.file_url.startswith("https://") for p in
@@ -106,7 +110,7 @@ def test_sources_skip_unknown_rights_and_excluded_material(recorded, monkeypatch
     data["openverse"]["results"] = excluded
     data["met_object"]["isPublicDomain"] = False
     data["artic"]["data"][0]["is_public_domain"] = False
-    data["loc_item"]["item"]["rights_advisory"] = "Publication might be restricted"
+    data["loc_item"]["item"]["rights_advisory"] = "No known restrictions on publication."
     row = data["smithsonian"]["response"]["rows"][0]["content"]["descriptiveNonRepeating"]
     row["online_media"]["media"][0]["usage"]["access"] = "Usage conditions apply"
     monkeypatch.setenv("SMITHSONIAN_API_KEY", "fixture-key")
@@ -129,6 +133,24 @@ def test_one_provider_can_fail_without_losing_the_others(recorded, monkeypatch, 
     assert images.SMITHSONIAN not in groups
     assert all("api.si.edu" not in request.full_url for request in seen)
     assert "Art Institute of Chicago image search stopped (TimeoutError)" in caplog.text
+
+
+def test_loc_403_skips_subsequent_queries(recorded, monkeypatch, caplog):
+    http = images.urlopen
+    attempts = []
+
+    def blocked(request, **kwargs):
+        if urlsplit(request.full_url).hostname == "www.loc.gov":
+            attempts.append(request.full_url)
+            raise HTTPError(request.full_url, 403, "Forbidden", {}, None)
+        return http(request, **kwargs)
+
+    monkeypatch.setattr(images, "urlopen", blocked)
+    for query in ("first", "second"):
+        groups = images.search_sources(query)
+        assert groups[images.LOC] == [] and groups[images.ARTIC]
+    assert len(attempts) == 1
+    assert caplog.text.count("Library of Congress image search stopped (HTTP 403)") == 1
 
 
 @pytest.mark.parametrize("name,url", [
@@ -264,7 +286,8 @@ def test_auto_fill_uses_beat_pool_then_topic_and_cuts_on_words(monkeypatch):
     scenes = [scene for scene in episode["scenes"] if scene.get("photo")]
     assert [scene["photo"]["file_url"] for scene in scenes] == [first.file_url, new.file_url, fallback.file_url, last.file_url]
     assert [scene["photo"]["move"] for scene in scenes] == ["push-in", "pan-left", "pull-out", "pan-right"]
-    assert [scene["transition_in"] for scene in scenes[1:]] == ["cut"] * 3
+    assert [scene["transition_in"] for scene in scenes[1:]] == ["leak"] * 3
+    assert all(scene["photo"]["style"] == "full-bleed" for scene in scenes)
     assert " ".join(scene["narration"] for scene in scenes) == SAY
     assert all(scene["sequence"]["group"] == "photo" for scene in scenes)
     assert [scene.get("hold") for scene in scenes] == [0, 0, 0, 0.5]

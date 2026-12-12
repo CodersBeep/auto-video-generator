@@ -5,7 +5,7 @@ import {ease} from "../engine/ease";
 import {KEYWORD_IN, type KeywordSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {SourceTag} from "./kit";
-import {FittedText} from "./CinematicType";
+import {FittedText, TextHalo} from "./CinematicType";
 
 const letters = new Intl.Segmenter(undefined, {granularity: "grapheme"});
 
@@ -27,8 +27,9 @@ export function GoldText({text, sub, elapsed, duration, theme, size, width, heig
   const bloom = Math.sin(Math.PI * progress);
   const opacity = duration === undefined ? 1 : ease("inOut", (duration - elapsed) / 0.45);
   const font = keywordFont(theme);
-  return <div data-keyword style={{position: "relative", display: "flex", flexDirection: "column", opacity, color: "#ffd84a",
-    textShadow: `0 2px 4px #271000, 0 0 ${size * (0.18 + 0.2 * bloom)}px #ff871bb0, 0 0 ${size * 0.64}px #ff8b2755`}}>
+  return <div data-keyword style={{position: "relative", isolation: "isolate", display: "flex", flexDirection: "column", opacity, color: "#ffd84a",
+    textShadow: `0 1px 2px #120a05, 0 2px 6px #160c08e0, 0 0 ${size * (0.18 + 0.2 * bloom)}px #ff871bb0, 0 0 ${size * 0.64}px #ff8b2755`}}>
+    <TextHalo />
     <FittedText copy={text} font={font} size={size} width={width} height={size * 1.6}>
       {chars.slice(0, shown).join("")}<span aria-hidden style={{visibility: "hidden"}}>{chars.slice(shown).join("")}</span>
     </FittedText>

@@ -8,6 +8,7 @@ import {imageUrl} from "../world/image-place";
 import {DEFAULT_PHOTO_SOURCE, type BeforeAfterSpec, type PhotoSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {PaperGrain} from "../style/texture";
+import {TextHalo} from "./CinematicType";
 
 export const PHOTO_MOVE_MAX = 10;
 export const PHOTO_TEXT_IN = 0.45;
@@ -63,9 +64,10 @@ export function ArchivalLabel({photo, theme, caption, opacity = 1, left, right}:
 }) {
   return <div style={{position: "absolute", left, right, display: "flex", justifyContent: "flex-start",
     bottom: `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`}}>
-    <div style={{maxWidth: "100%", boxSizing: "border-box", borderLeft: "2px solid #dfb06e", padding: "0.6cqh 0.65cqw",
+    <div style={{position: "relative", isolation: "isolate", maxWidth: "100%", boxSizing: "border-box", borderLeft: "2px solid #dfb06e", padding: "0.6cqh 0.65cqw",
       background: "#1b110ed9", color: "#f2e5d4", fontFamily: theme.fonts.text, fontSize: "1.45cqh",
-      lineHeight: 1.25, overflowWrap: "anywhere"}}>
+      lineHeight: 1.25, overflowWrap: "anywhere", textShadow: "0 1px 3px #100b08"}}>
+      <TextHalo inset="-70% -14%" />
       {caption && <div style={{opacity, fontSize: "2.4cqh", fontWeight: 600, marginBottom: "0.24cqh"}}>{caption}</div>}
       <Credit photo={photo} />
     </div>
@@ -118,7 +120,11 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
     <ArchivalImage {...photo} t={t} duration={duration} frame={frame} />
     {photo.heading && <div style={{position: "absolute", left: xSafe, right: xSafe, top: `${theme.spacing.safe_y * 100}%`,
       fontFamily: theme.fonts.display, fontSize: "4cqh", fontWeight: 700, color: "#fff1da",
-      textShadow: "0 2px 10px #100b08", opacity}}>{photo.heading}</div>}
+      textShadow: "0 1px 3px #100b08, 0 2px 10px #100b08", opacity}}>
+      <span style={{position: "relative", isolation: "isolate"}}>
+        <TextHalo />{photo.heading}
+      </span>
+    </div>}
     <ArchivalLabel photo={photo} theme={theme} caption={photo.caption} opacity={opacity} left={xSafe} right={xSafe} />
   </AbsoluteFill>;
   const {x, y, ox, oy, dx, scale} = photoMotion(photo, t, duration);

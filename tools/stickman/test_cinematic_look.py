@@ -1,5 +1,4 @@
 """Compile and time archival cards through the documentary pipeline."""
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import commons
@@ -7,6 +6,7 @@ import compile_topic
 import coverage
 import editing
 import explainer_cards
+import images
 import quality_gate
 
 
@@ -14,6 +14,7 @@ def test_archival_cards_compile_stage_and_credit(tmp_path, monkeypatch):
     original = "File:Archive.jpg"
     newer = "File:Modern.jpg"
     searches, downloads = [], []
+    third = "Another Delhi pillar"
 
     def get(title):
         downloads.append(title)
@@ -23,20 +24,29 @@ def test_archival_cards_compile_stage_and_credit(tmp_path, monkeypatch):
                                      "https://creativecommons.org/licenses/by/4.0/",
                                      "https://commons.wikimedia.org/wiki/" + title)
 
-    def search(query, *, photos_only):
-        assert photos_only
+    def search(query):
         searches.append(query)
-        return [SimpleNamespace(credit=SimpleNamespace(title=newer))], []
+        return [images.Candidate(str(index), title, f"https://example.org/{index}.jpg", 1920, 1080,
+                                 "Archive contributor", "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/",
+                                 f"https://example.org/photos/{index}", "City Archive")
+                for index, title in enumerate((newer, third))]
+
+    def download(candidate):
+        photo = images.record(candidate)
+        (tmp_path / photo["src"].split("/")[-1]).write_bytes(candidate.title.encode())
+        return photo
 
     monkeypatch.setattr(commons, "CACHE", tmp_path)
     monkeypatch.setattr(commons, "get", get)
-    monkeypatch.setattr(commons, "search", search)
+    monkeypatch.setattr(images, "CACHE", tmp_path)
+    monkeypatch.setattr(images, "search", search)
+    monkeypatch.setattr(images, "get", download)
 
     def beat(id, show, **fields):
         return {"id": id, "say": "The archive shows Delhi today and again in older pictures.", "show": show, **fields}
 
-    keyword = {"text": "Today", "sub": "Delhi", "place": "left", "at_word": "today"}
-    split = {"type": "split", "heading": "Delhi", "colour": "blue",
+    keyword = {"text": "Today in 2026", "sub": "Delhi", "place": "left", "at_word": "today"}
+    split = {"type": "split", "heading": "2026", "colour": "blue",
              "left": {"file": original, "keyword": keyword}, "right": {"search": "Delhi pillar", "keyword": {
                  "text": "Older", "at": 0.75}}}
     photo = {"type": "photo", "file": original, "style": "framed", "grade": "bw", "keyword": keyword}
@@ -50,9 +60,11 @@ def test_archival_cards_compile_stage_and_credit(tmp_path, monkeypatch):
             beat("next-split", split, transition="leak"),
             beat("map", {"type": "map", "base": "paper", "view": "country:India",
                          "pins": [{"label": "Delhi", "at_word": "Delhi"}], "keyword": keyword}, transition="leak"),
-            beat("wave", {"type": "wave", "label": "Alternating current", "colour": "#77aaff", "frequency": 2.5}),
+            beat("wave", {"type": "wave", "label": "Current in 2026", "colour": "#77aaff", "frequency": 2.5}),
         ]}
     ]}
+    raw["facts"] = [{"id": "year", "claim": "Archive visited in 2026", "value": "2026",
+                     "source": "https://example.org/record", "publisher": "City Archive"}]
     problems, topic = compile_topic.schema_check(raw)
     assert problems == []
 
@@ -62,20 +74,23 @@ def test_archival_cards_compile_stage_and_credit(tmp_path, monkeypatch):
         episode, _ = compile_topic.compile_topic(topic, stage=stage)
         scenes = {scene["id"]: scene for scene in episode["scenes"]}
         assert searches == ["Delhi pillar"]
-        assert downloads == [original, newer]
+        assert downloads == [original]
         assert scenes["photo"]["photo"]["style"] == "framed"
         assert scenes["photo"]["photo"]["grade"] == "bw"
-        assert scenes["split"]["split"]["heading"] == "Delhi"
+        assert scenes["split"]["split"]["heading"] == "2026"
+        assert scenes["split"]["split"]["source_tag"] == "City Archive"
         assert scenes["split"]["split"]["colour"] == "blue"
         assert scenes["split"]["split"]["left"]["src"] == scenes["photo"]["photo"]["src"]
         assert scenes["split"]["split"]["right"]["keyword"]["start"] == 0.75
+        assert scenes["split"]["split"]["right"]["source"] == "City Archive"
         at = compile_topic.word_time(scenes["photo"]["narration"], "today")
         for key in ("photo", "map", "cutout"):
-            assert scenes[key]["keyword"] == {**keyword, "start": at}
+            assert scenes[key]["keyword"] == {**keyword, "start": at, "source_tag": "City Archive"}
         assert scenes["split"]["split"]["left"]["keyword"]["start"] == at
         assert scenes["map"]["map"]["base"] == "paper"
         assert scenes["map"]["map"]["pins"][0]["at_word"] == "Delhi"
-        assert scenes["wave"]["wave"] == {"label": "Alternating current", "colour": "#77aaff", "frequency": 2.5}
+        assert scenes["wave"]["wave"] == {"label": "Current in 2026", "colour": "#77aaff", "frequency": 2.5,
+                                          "source_tag": "City Archive"}
         assert [scenes[key]["transition_in"] for key in ("split", "cutout", "host", "next-split", "map")] == [
             "leak", "cut", "cut", "cut", "leak"]
         editing.transitions(episode)
@@ -89,9 +104,9 @@ def test_archival_cards_compile_stage_and_credit(tmp_path, monkeypatch):
 
     commons.stage_images(episode, tmp_path / "out")
     for photo in commons.photos(scenes["split"]):
-        assert (tmp_path / "out" / photo["src"]).read_bytes() == b"cached jpeg"
+        assert (tmp_path / "out" / photo["src"]).read_bytes() == (b"cached jpeg" if photo["title"] == original else newer.encode())
     credits = compile_topic.youtube_copy(topic, episode)["description"]
-    assert [line.split(" — ")[0] for line in credits.splitlines()[1:]] == [original, newer]
+    assert [line.split(" — ")[0] for line in credits.split("\n\nPhotos\n")[1].splitlines()] == [original, newer, third]
     scenes["split"]["words"] = [(3.3, 3.6, "Today.")]
     assert explainer_cards.fit(scenes["split"])
     assert scenes["split"]["split"]["left"]["keyword"]["start"] == 3.3

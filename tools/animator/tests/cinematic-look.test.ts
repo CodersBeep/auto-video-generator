@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync} from "node:fs";
+import {createRequire} from "node:module";
+import {createElement, type ReactNode} from "react";
 import os from "node:os";
 import path from "node:path";
 import {test} from "node:test";
@@ -7,10 +9,10 @@ import {fileURLToPath} from "node:url";
 import {bundle} from "@remotion/bundler";
 import {openBrowser, renderStill, selectComposition} from "@remotion/renderer";
 import {PNG} from "pngjs";
-import {keywordFont} from "../src/documentary/Keyword";
-import {fullBleedMotion} from "../src/documentary/Photo";
+import {KeywordOverlay, keywordFont} from "../src/documentary/Keyword";
+import {ArchivalLabel, fullBleedMotion} from "../src/documentary/Photo";
 import {CAPTION_ZONE} from "../src/engine/Captions";
-import {sceneFrames} from "../src/engine/Episode";
+import {documentaryPicture, sceneFrames} from "../src/engine/Episode";
 import {check} from "../src/spec/check";
 import {stageImages} from "../src/spec/images";
 import {Episode} from "../src/spec/schema";
@@ -18,6 +20,10 @@ import {BOUNDS_MARK, FRAME, outsideSafeArea, safeArea, sheetMoments, type TextBo
 import {Beat} from "../src/spec/topic";
 import {stageFonts} from "../src/theme/stage-fonts";
 import {resolveTheme} from "../src/theme/themes";
+
+const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
+  renderToStaticMarkup: (node: ReactNode) => string;
+};
 
 // These Commons fixtures were resized for the test. The modern photo retains CC BY-SA 3.0.
 const archive = {src: `images/commons/${"a".repeat(64)}.jpg`,
@@ -83,6 +89,35 @@ test("cinematic episode scenes validate timing, count distinct contact-sheet pic
   }
   assert.match(keywordFont(resolveTheme(undefined)), /Cinzel/);
   assert.match(keywordFont(resolveTheme({fonts: {display: "Oswald"}})), /EB Garamond/);
+});
+
+test("archival labels retain photo sources and cinematic copy draws fact sources", () => {
+  const theme = resolveTheme(undefined);
+  const right = {...modern, src: `images/search/${"b".repeat(64)}.jpg`, source: "City Archive"};
+  const source_tag = "UNESCO";
+  const episode = Episode.parse({scenes: [
+    {id: "split", duration: 4, split: {left: archive, right: {...right, keyword: {text: "2026", source_tag}},
+      heading: "2026", source_tag}},
+    {id: "wave", duration: 4, wave: {label: "Current in 2026", source_tag}},
+  ]});
+  const label = renderToStaticMarkup(createElement(ArchivalLabel, {photo: right, theme, left: "5%", right: "5%"}));
+  assert.match(label, /Photo: Shaili Yadav, CC BY-SA 3.0, City Archive/);
+  assert.match(label, /radial-gradient/);
+  const keyword = renderToStaticMarkup(createElement(KeywordOverlay, {keyword: {
+    text: "2026", start: 0, place: "center", source_tag}, t: 2, duration: 4, theme, width: 1920, height: 1080}));
+  assert.match(keyword, /Source: UNESCO/);
+  assert.match(keyword, /radial-gradient/);
+  for (const scene of episode.scenes) {
+    // Render the labels directly where the image layer would otherwise require Remotion's browser context.
+    if (scene.wave) {
+      const markup = renderToStaticMarkup(documentaryPicture(episode, scene, theme, 2, 24, 1920, 1080));
+      assert.match(markup, /Source: UNESCO/);
+    } else {
+      assert.equal(scene.split?.source_tag, source_tag);
+      assert.equal(scene.split?.right.keyword?.source_tag, source_tag);
+      assert.equal(scene.split?.right.source, right.source);
+    }
+  }
 });
 
 test("cinematic stills render credited photos, typed labels, glow strokes and the film burn", {timeout: 90_000}, async t => {
