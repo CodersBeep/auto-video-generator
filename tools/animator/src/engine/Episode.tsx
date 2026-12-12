@@ -24,6 +24,7 @@ import {DocumentGraphic} from "../documentary/Document";
 import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
 import {CutawayGraphic} from "../documentary/Cutaway";
+import {BeforeAfterGraphic, PhotoGraphic} from "../documentary/Photo";
 import {OverPicture} from "../documentary/kit";
 
 /**
@@ -44,6 +45,8 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
   if (scene.process) return <ProcessGraphic process={scene.process} episode={episode} theme={theme} t={t} width={width}
     height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
+  if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.before_after) return <BeforeAfterGraphic pair={scene.before_after} theme={theme} t={t} />;
   if (scene.person?.layout === "full") return <PersonGraphic person={scene.person} episode={episode} theme={theme} t={t}
     fps={fps} width={width} height={height} />;
   if (scene.number?.layout === "full") return <NumberGraphic number={scene.number} theme={theme}

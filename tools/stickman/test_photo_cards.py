@@ -1,0 +1,81 @@
+"""Photo compilation, cache staging, description copy and quality gate."""
+import json
+from pathlib import Path
+
+import commons
+import compile_topic
+import episode_job
+import explainer_cards
+import quality_gate
+
+EXAMPLE = Path(__file__).parent / "topics" / "kailasa-ellora-photos.json"
+
+
+def test_compile_keeps_photo_scenes_whole_and_adds_each_credit_once(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(commons, "CACHE", tmp_path / "commons")
+    commons.CACHE.mkdir()
+
+    def get(title):
+        calls.append(title)
+        name = str(len(calls)) * 64 + ".jpg"
+        path = commons.CACHE / name
+        path.write_bytes(b"cached jpeg")
+        return path, commons.Credit(title, "Archive contributor", "CC BY 4.0",
+                                    "https://creativecommons.org/licenses/by/4.0/",
+                                    "https://commons.wikimedia.org/wiki/" + title.replace(" ", "_"))
+
+    monkeypatch.setattr(commons, "get", get)
+    problems, topic = compile_topic.schema_check(json.loads(EXAMPLE.read_text()))
+    assert problems == []
+    episode, _ = compile_topic.compile_topic(topic)
+    assert len(calls) == 2
+    by_id = {scene["id"]: scene for scene in episode["scenes"]}
+    photo, pair = by_id["courtyard-photo"], by_id["archive-wipe"]
+    assert photo["photo"]["caption"] == "Temple and cliff"
+    assert photo["photo"]["move"] == "push-in"
+    assert photo["photo"]["start"] == compile_topic.word_time(photo["narration"], "courtyard")
+    assert pair["before_after"]["start"] == 2
+    assert pair["before_after"]["after"]["src"] == photo["photo"]["src"]
+    assert quality_gate.gate(episode) == []
+    commons.stage_images(episode, tmp_path / "output")
+    assert (tmp_path / "output" / photo["photo"]["src"]).read_bytes() == b"cached jpeg"
+    topic["meta"]["youtube"]["description"] = "é" * 2499
+    description = compile_topic.youtube_copy(topic, episode)["description"]
+    assert len(description.encode("utf-8")) <= 5000
+    credits = description.split("\n\nPhotos\n")[1]
+    assert len(credits.splitlines()) == 2
+    assert all(credits.count(title) == 1 for title in calls)
+    assert "Archive contributor — CC BY 4.0 — https://commons.wikimedia.org/" in credits
+
+
+def test_compile_check_names_the_beat_and_file_field_on_fetch_failure(monkeypatch):
+    def get(title):
+        raise commons.CommonsError("licence CC BY-NC 4.0 is not allowed")
+
+    monkeypatch.setattr(commons, "get", get)
+    problems, _ = episode_job.topic_problems(json.loads(EXAMPLE.read_text()), draw=False)
+    assert len(problems) == 1
+    assert "beat courtyard-photo show.file" in problems[0]
+    assert "CC BY-NC 4.0 is not allowed" in problems[0]
+
+
+def test_fit_moves_the_wipe_to_speech_and_keeps_time_for_reading():
+    scene = {"id": "wipe", "before_after": {"start": 2, "at_word": "today"},
+             "duration": 3.0, "words": [(2.8, 3.0, "Today.")] }
+    assert explainer_cards.fit(scene)
+    assert scene["before_after"]["start"] == 2.8
+    assert scene["duration"] == 5.2
+
+
+def test_gate_limits_motion_credit_and_counts_the_cards_as_distinct_kinds():
+    photo = {"id": "p", "duration": 10, "sequence": {"group": "p"}, "photo": {"start": 0}}
+    wipe = {"id": "w", "duration": 10, "before_after": {"start": 2, "before": {}, "after": {}}}
+    assert quality_gate.kinds_shown([photo, wipe]) == {"photo", "before/after"}
+    assert quality_gate.still_seconds(wipe) == 10 - 2 - explainer_cards.WIPE_SECONDS
+    assert quality_gate.gate({"scenes": [photo]}) == []
+    photo["duration"] = 10.01
+    assert any("at most 10 s" in issue for issue in quality_gate.gate({"scenes": [photo]}))
+    assert any("3 photos in a row" in issue for issue in quality_gate.gate({"scenes": [photo] * 3}))
+    late = {**wipe, "duration": 14, "sequence": {"group": "w"}}
+    assert any("nothing new" in issue for issue in quality_gate.gate({"scenes": [late]}))

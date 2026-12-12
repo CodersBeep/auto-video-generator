@@ -4,10 +4,10 @@
  * The episode JSON names pictures relative to its own folder ("images/ab12.png"). Chrome cannot read that folder,
  * so before bundling, render.ts calls `stageImages`: every picture that exists is copied into a temporary public
  * folder under `episode-assets/<src>` (bundle({publicDir}) serves it, and the components load it with
- * staticFile). A picture that is missing or unreadable is dropped from the episode with a warning, so the scene
- * falls back to the library setting (setting.id) instead of crashing the render.
+ * staticFile). Missing backdrops and set pieces fall back to the library setting. Missing Commons photos stop staging
+ * because the scene and its attribution depend on the image.
  */
-import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, statSync} from "node:fs";
+import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -23,7 +23,7 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
     cpSync(source, path.join(publicDir, RELIEF_DIR), {recursive: true, filter: file => !file.endsWith(".md")});
   }
   const staged = new Map<string, boolean>();
-  const usable = (src: string, scene: string) => {
+  const usable = (src: string, scene: string, required = false) => {
     if (!staged.has(src)) {
       const from = path.resolve(folder, src);
       const inside = path.relative(path.resolve(folder), from);
@@ -32,19 +32,28 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         const to = path.join(publicDir, IMAGE_ROOT, src);
         mkdirSync(path.dirname(to), {recursive: true});
         copyFileSync(from, to);
-      } else warn(`scene ${scene}: image ${src} is missing; drawing the library setting instead`);
+      } else if (!required) warn(`scene ${scene}: image ${src} is missing; drawing the library setting instead`);
       staged.set(src, ok);
     }
     return staged.get(src)!;
   };
-  const scenes = episode.scenes.map(scene => {
-    const keepImage = !scene.setting.image || usable(scene.setting.image.src, scene.id);
-    const keepPiece = !scene.setpiece || usable(scene.setpiece.src, scene.id);
-    if (keepImage && keepPiece) return scene;
-    const {image: _image, ...setting} = scene.setting;
-    const {setpiece: _setpiece, ...rest} = scene;
-    return {...rest, setting: keepImage ? scene.setting : setting,
-      ...(keepPiece ? {setpiece: scene.setpiece} : {})} as typeof scene;
-  });
-  return {episode: {...episode, scenes}, publicDir};
+  try {
+    const scenes = episode.scenes.map(scene => {
+      const photos = scene.photo ? [scene.photo] : scene.before_after ? [scene.before_after.before, scene.before_after.after] : [];
+      for (const photo of photos) {
+        if (!usable(photo.src, scene.id, true)) throw new Error(`scene ${scene.id}: Commons image ${photo.src} is missing`);
+      }
+      const keepImage = !scene.setting.image || usable(scene.setting.image.src, scene.id);
+      const keepPiece = !scene.setpiece || usable(scene.setpiece.src, scene.id);
+      if (keepImage && keepPiece) return scene;
+      const {image: _image, ...setting} = scene.setting;
+      const {setpiece: _setpiece, ...rest} = scene;
+      return {...rest, setting: keepImage ? scene.setting : setting,
+        ...(keepPiece ? {setpiece: scene.setpiece} : {})} as typeof scene;
+    });
+    return {episode: {...episode, scenes}, publicDir};
+  } catch (error) {
+    rmSync(publicDir, {recursive: true, force: true});
+    throw error;
+  }
 }

@@ -1,6 +1,7 @@
 import {z} from "zod";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
-  MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase} from "./schema";
+  MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
+  CommonsTitle, COMMONS_FOCUS, PHOTO_MOVES} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -282,8 +283,28 @@ export const QuoteShow = z.object({
 /** A real person's name card filling the frame, beside their drawn portrait when they are in the cast. */
 export const PersonShow = z.object({type: z.literal("person"), ...personFields}).strict();
 
+export const PhotoShow = z.object({
+  type: z.literal("photo"),
+  file: CommonsTitle,
+  caption: label(8, 48).optional(),
+  heading: label(8, 48).optional(),
+  focus: z.enum(COMMONS_FOCUS).default("center"),
+  move: z.enum(PHOTO_MOVES).default("push-in"),
+  ...timing,
+}).strict();
+
+const photoSide = z.object({file: CommonsTitle, label: label(3, 20)}).strict();
+
+export const BeforeAfterShow = z.object({
+  type: z.literal("before_after"),
+  before: photoSide,
+  after: photoSide,
+  heading: label(8, 48).optional(),
+  ...timing,
+}).strict();
+
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow]);
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow]);
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -310,7 +331,8 @@ export const Beat = z.object({
         path: ["show", kind, index]}))) : []),
     ...(beat.show?.type === "timeline" ? beat.show.events.map((event: {at_word?: string; at?: number},
       index: number) => ({over: event, path: ["show", "events", index]})) : []),
-    ...(beat.show?.type === "document" ? [{over: beat.show as {at_word?: string; at?: number}, path: ["show"]}] : []),
+    ...((beat.show?.type === "document" || beat.show?.type === "photo" || beat.show?.type === "before_after")
+      ? [{over: beat.show, path: ["show"]}] : []),
     ...(beat.show?.type === "compare" ? (beat.show.rows ?? []).map((row, index) =>
       ({over: row, path: ["show", "rows", index]})) : []),
     ...(beat.show?.type === "process" ? beat.show.steps.map((step, index) =>
@@ -468,6 +490,10 @@ export const Topic = z.object({
     if ((role === "chapter" || role === "legacy") && !chapter.title) issue(`a ${role} needs a title for its card`, [...path, "title"]);
     if (chapter.emblem && role !== "chapter" && role !== "legacy") issue("only chapter and legacy cards take an emblem", [...path, "emblem"]);
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
+    const openingShow = chapter.beats[0]?.show?.type;
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after")) {
+      issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
+    }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
       issue("the cold open's first beat already has a stamp or a name card; give the stamp once", [...path, "stamp"]);
     }
@@ -548,6 +574,8 @@ export function topicManifest() {
     document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
+    photo: "{file (exact Commons File: title), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
+    before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +
       "two sides with matching facts face each other across a centre rule; give rows, or one text per side",
     process: "{steps[] (2-6; text up to 32 characters, or {text, icon, id, at_word or at}), edges[] ({from, to, label}: " +

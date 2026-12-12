@@ -23,6 +23,7 @@ import {quoteShown} from "../documentary/QuoteCard";
 import {personTimes} from "../documentary/PersonCard";
 import {chronologyDone, overlappingLabels, timelineLayout, TRAVEL} from "../documentary/Timeline";
 import {documentDone, documentLayout} from "../documentary/Document";
+import {PHOTO_TEXT_IN, WIPE_SECONDS} from "../documentary/Photo";
 import {compareDone, compareLayout} from "../documentary/Compare";
 import {processDone, processOverlaps} from "../documentary/Process";
 import {cutawayDone, cutawayLayout} from "../documentary/Cutaway";
@@ -124,12 +125,13 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   }
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
-    scene.cutaway && "a cutaway",
+    scene.cutaway && "a cutaway", scene.photo && "a photo", scene.before_after && "a before/after",
     scene.person?.layout === "full" && "a full-frame person card", scene.number?.layout === "full" && "a full-frame number"]
     .filter(Boolean);
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
-    : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway" : undefined;
+    : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
+      : scene.photo ? "a photo" : scene.before_after ? "a before/after" : undefined;
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
   }
@@ -139,6 +141,10 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const late = (what: string, done: number) => {
     if (done > scene.duration + 0.05) problems.push(`${what} needs ${done.toFixed(1)}s to come in and be read; the scene ends at ${scene.duration}s`);
   };
+  if (scene.photo && (scene.photo.caption || scene.photo.heading)) {
+    late("the photo text", scene.photo.start + PHOTO_TEXT_IN + READ_HOLD);
+  }
+  if (scene.before_after) late("the before/after", scene.before_after.start + WIPE_SECONDS + READ_HOLD);
   if (scene.document) {
     const {document} = scene;
     late("the document", documentDone(document));
@@ -443,6 +449,8 @@ export function manifest() {
       quote: "scene.quote {text, speaker, portrait?, role?, year?, source?, start, reveal, read}: a named person's words filling the frame, their drawn portrait (a cast id) in a gold medallion beside them. A quote the voice reads (read: true) appears word by word from start over reveal seconds, and the captions step aside. text up to 180 characters (30 words), speaker 48, source 60. Nothing goes over it.",
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
+      photo: "scene.photo {src, title, author, licence, licence_url, file_url, caption?, heading?, move, focus, start}: full-frame Commons photo. The heading and caption fade in at start.",
+      before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
       compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",
       process: "scene.process {steps[] ({id, text, icon?, start}), edges? ({from, to, label?}), layout: row|column|cycle, heading?}: steps with arrows filling the frame: a landing sequence, how a law is passed. Left out, edges join each step to the next (and a cycle back to the first); two edges out of a step branch, and the steps after it stack side by side. Each step's arrows draw in at its start (at least 0.55 s apart), then its card pops in with its number and icon. 2 to 6 steps, text up to 32 characters. Nothing goes over it.",
       cutaway: `scene.cutaway {subject, parts[] ({part, label?, start}), reveal: one-by-one|top-down, heading?}: a labelled cross-section filling the frame, drawn by code. one-by-one opens the shell at once and lights each part in turn as its label draws out; top-down sweeps a cut down the subject, labelling each part as the cut reaches it (parts must come top to bottom). Parts at least 0.6 s apart, 1 to 6 labelled. Subjects: ${Object.values(CUTAWAY_SUBJECTS).map(s => `${s.id} (${s.description}; parts ${s.parts.map(p => p.id).join(", ")})`).join("; ")}. Nothing goes over it.`,

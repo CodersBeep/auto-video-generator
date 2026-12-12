@@ -22,6 +22,7 @@ render writes the YouTube copy with the chapter list from the real chapter start
 
 import argparse
 import copy
+from dataclasses import asdict
 import difflib
 import json
 import re
@@ -30,6 +31,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import commons
 import coverage
 import explainer_cards as cards
 
@@ -48,7 +50,7 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 # go back to the focus event, and to zoom into a story shot at the end.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
-FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway")
+FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after")
 SERIES_CARD = 3.6            # the series card holds at least this long (longer while the series line is spoken)
 LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
 END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
@@ -408,6 +410,32 @@ def plain_scene(beat, **picture):
             "timeline": [], "camera": [{"t": 0, "shot": "wide"}], **picture}
 
 
+def photo_scene(beat, show, resolved):
+    def resolve(file, field):
+        try:
+            if file not in resolved:
+                image, credit = commons.get(file)
+                resolved[file] = {"src": f"images/commons/{image.name}", **asdict(credit)}
+            return resolved[file]
+        except commons.CommonsError as error:
+            raise ValueError(f"beat {beat['id']} show.{field} ({file}): {error}") from error
+
+    kind = show["type"]
+    picture = {key: show[key] for key in ("heading", "at_word") if key in show}
+    if kind == "photo":
+        picture.update(resolve(show["file"], "file"))
+        picture.update({key: show[key] for key in ("caption", "focus", "move") if key in show})
+        default_at = 0.0
+    else:
+        for side in ("before", "after"):
+            entry = show[side]
+            picture[side] = {**resolve(entry["file"], f"{side}.file"), "label": entry["label"]}
+        default_at = cards.WIPE_AT
+    at = word_time(beat["say"], show["at_word"]) if "at_word" in show else show.get("at")
+    picture["start"] = default_at if at is None else at
+    return plain_scene(beat, **{kind: picture})
+
+
 def read_span(say, text):
     """(start, seconds) of the estimated moment `say` speaks `text` word for word, or None when it doesn't."""
     wanted = [token(word) for word in str(text).split() if token(word)]
@@ -721,6 +749,7 @@ def compile_topic(topic, *, stage=True):
     tradition = topic.get("tradition")
     meta = topic["meta"]
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
+    resolved_photos = {}
     held = None
     last_view = None
     number = 0
@@ -769,6 +798,8 @@ def compile_topic(topic, *, stage=True):
                 scene = compare_scene(beat, show)
             elif kind == "process":
                 scene = process_scene(beat, show)
+            elif kind in ("photo", "before_after"):
+                scene = photo_scene(beat, show, resolved_photos)
             else:
                 scene = cutaway_scene(beat, show)
             first = not scenes
@@ -901,8 +932,26 @@ def youtube_copy(topic, episode):
     intro = next((chapter.get("title") for chapter in topic["chapters"] if chapter["role"] == "cold_open"), None)
     lines = chapter_list(episode, intro or "Introduction")
     description = youtube.get("description", "").rstrip()
-    if lines:
-        description = (description + "\n\n" if description else "") + "Chapters\n" + "\n".join(lines)
+    chapters = "Chapters\n" + "\n".join(lines) if lines else ""
+    credits = {}
+    for scene in episode["scenes"]:
+        for photo in commons.photos(scene):
+            credits.setdefault(photo["file_url"], " — ".join(
+                photo[key] for key in ("title", "author", "licence", "file_url")))
+    if credits:
+        # Reserve space for every attribution, even when the supplied description is already at the limit.
+        block = "Photos\n" + "\n".join(credits.values()).replace("<", "‹").replace(">", "›")
+        room = 5000 - len(block.encode("utf-8"))
+        if room < 0:
+            raise ValueError("YouTube description: the Photos credits block exceeds 5000 bytes")
+        chapters_size = len(chapters.encode("utf-8")) + 2 if chapters else 0
+        if chapters_size > room:
+            chapters, chapters_size = "", 0
+        description = description.encode("utf-8")[:max(0, room - chapters_size - 2)]
+        description = description.decode("utf-8", errors="ignore").rstrip()
+        description = "\n\n".join(part for part in (description, chapters, block) if part)
+    elif chapters:
+        description = "\n\n".join(part for part in (description, chapters) if part)
     youtube["description"] = description[:5000]
     youtube.setdefault("tags", [])
     return youtube
@@ -931,7 +980,12 @@ def main(argv=None):
     if found:
         print("\n".join(found), file=sys.stderr)
         return 1
-    episode, notes = compile_topic(topic, stage=not args.no_stage)
+    try:
+        episode, notes = compile_topic(topic, stage=not args.no_stage)
+        commons.stage_images(episode, args.episode.parent)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
     args.episode.parent.mkdir(parents=True, exist_ok=True)
     args.episode.write_text(json.dumps(episode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     for note in notes:

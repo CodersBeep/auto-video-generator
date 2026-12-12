@@ -145,6 +145,7 @@ def topic_problems(topic, draw=True):
         return found, []
     try:
         episode, notes = compile_topic.compile_topic(parsed, stage=draw)
+        compile_topic.youtube_copy(parsed, episode)
     except ValueError as error:
         return [str(error)], []
     if draw:

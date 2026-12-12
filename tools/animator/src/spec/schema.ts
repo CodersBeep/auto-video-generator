@@ -568,6 +568,43 @@ export const DocumentReveal = z.object({
 
 /** Most rows a comparison holds. */
 export const MAX_COMPARE_ROWS = 5;
+export const COMMONS_FOCUS = ["center", "left", "right", "top", "bottom"] as const;
+export const PHOTO_MOVES = ["push-in", "pull-out", "pan-left", "pan-right"] as const;
+export const CommonsTitle = z.string().trim().max(260).regex(/^File:[^\[\]{}<>|#\r\n]+$/u,
+  "use an exact Commons title beginning with File:");
+
+const commonsPhoto = {
+  src: z.string().regex(/^images\/commons\/[a-f0-9]{64}\.jpg$/),
+  title: CommonsTitle,
+  author: z.string().min(1),
+  licence: z.string().min(1),
+  licence_url: z.union([z.string().url(), z.literal("")]),
+  file_url: z.string().url(),
+};
+
+export const Photo = z.object({
+  ...commonsPhoto,
+  caption: overlayCopy(8, 48).optional(),
+  heading: overlayCopy(8, 48).optional(),
+  focus: z.enum(COMMONS_FOCUS).default("center"),
+  move: z.enum(PHOTO_MOVES).default("push-in"),
+  start: z.number().nonnegative().default(0),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict();
+
+const labelledPhoto = z.object({...commonsPhoto, label: overlayCopy(3, 20)}).strict();
+
+export const BeforeAfter = z.object({
+  before: labelledPhoto,
+  after: labelledPhoto,
+  heading: overlayCopy(8, 48).optional(),
+  start: z.number().nonnegative(),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict();
+
+export type PhotoSpec = z.infer<typeof Photo>;
+export type BeforeAfterSpec = z.infer<typeof BeforeAfter>;
+
 const compareSide = z.object({
   title: overlayCopy(4, 24),
   /** A line under the title ("before the crash", "after Article 370"). */
@@ -835,6 +872,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   document: DocumentReveal.optional(),
   /** Two sides with matching facts filling the frame. */
   compare: Comparison.optional(),
+  photo: Photo.optional(),
+  before_after: BeforeAfter.optional(),
   /** Steps with arrows filling the frame. */
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */

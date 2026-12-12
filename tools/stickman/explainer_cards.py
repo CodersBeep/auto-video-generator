@@ -21,7 +21,10 @@ STEP_GAP = 0.55              # steps at least this far apart (check.ts)
 # documentary/Cutaway.tsx
 LEADER, OPEN, OPEN_AT, SWEEP_OUT = 0.5, 0.8, 0.4, 0.8
 PART_GAP = 0.6               # parts at least this far apart (check.ts)
-FULL_FRAME = ("document", "compare", "process", "cutaway")
+# documentary/Photo.tsx
+PHOTO_MOVE_MAX, PHOTO_TEXT_IN, WIPE_SECONDS = 10.0, 0.45, 1.2
+WIPE_AT = 2.0
+FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after")
 
 
 def _token(word):
@@ -112,10 +115,18 @@ def cutaway_seconds(cutaway):
     return max(last + LEADER + 0.3, opened) + READ_HOLD
 
 
+def photo_seconds(photo):
+    return photo["start"] + PHOTO_TEXT_IN + READ_HOLD if photo.get("caption") or photo.get("heading") else 0.0
+
+
+def before_after_seconds(pair):
+    return pair["start"] + WIPE_SECONDS + READ_HOLD
+
+
 def seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
     for key, done in (("document", document_seconds), ("compare", compare_seconds), ("process", process_seconds),
-                      ("cutaway", cutaway_seconds)):
+                      ("cutaway", cutaway_seconds), ("photo", photo_seconds), ("before_after", before_after_seconds)):
         if scene.get(key):
             return done(scene[key])
     return 0.0
@@ -155,6 +166,11 @@ def fit(scene):
             if last is not None and item["start"] < last + gap:
                 item["start"] = round(last + gap, 2)
             last = item["start"]
+    for key in ("photo", "before_after"):
+        picture = scene.get(key)
+        if picture and (at := hit(picture)) is not None:
+            picture["start"] = round(max(0, at), 2)
+            moved.append(f"{scene['id']} {key} on \"{picture['at_word']}\" at {picture['start']:.2f}s")
     needed = seconds(scene)
     if needed > scene.get("duration", 0):
         scene["duration"] = round(needed, 3)
