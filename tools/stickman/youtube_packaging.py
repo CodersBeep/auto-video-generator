@@ -98,11 +98,13 @@ def thumbnail_phrases(raw, titles=()):
 
 
 def attributed_description(episode, description, chapters="", ledger_sources=None):
-    """Reserve description space for every source and photo credit."""
-    credits, sources = {}, {}
+    """Reserve description space for every source and picture credit."""
+    credits, footage, sources = {}, {}, {}
     for scene in episode["scenes"]:
         for photo in commons.photos(scene):
             credits.setdefault((photo.get("src"), photo["file_url"]), photo)
+        if clip := scene.get("clip"):
+            footage.setdefault((clip["file_url"], clip["author"], clip["licence"]), clip)
         for kind, label in (("wiki", "title"), ("headline", "outlet"), ("post", "name")):
             if evidence := scene.get(kind):
                 attribution = f"{evidence[label]} — Wikipedia · CC BY-SA 4.0" if kind == "wiki" else evidence[label]
@@ -123,26 +125,26 @@ def attributed_description(episode, description, chapters="", ledger_sources=Non
                 elif line.strip():
                     sources.setdefault(line, line.strip())
             description = "\n\n".join(part for part in (description[:heading.start()].rstrip(), rest) if part)
-    if credits or sources:
-        # Reserve space for the source URLs and photo attribution before truncating the supplied description.
+    if credits or footage or sources:
         blocks = []
         if sources:
             blocks.append("Sources\n" + "\n".join(sources.values()))
 
         def credit_block(fields):
             parts = list(blocks)
-            if credits:
-                parts.append("Photos\n" + "\n".join(" — ".join(photo[key] for key in fields)
-                                                   for photo in credits.values()))
+            for heading, group in (("Photos", credits), ("Video clips", footage)):
+                if group:
+                    parts.append(heading + "\n" + "\n".join(" — ".join(item[key] for key in fields)
+                                                           for item in group.values()))
             return "\n\n".join(parts).replace("<", "‹").replace(">", "›")
 
         fields = ("author", "licence", "file_url")
         block = credit_block(("title", *fields))
-        if credits and len(block.encode("utf-8")) > 5000:
+        if (credits or footage) and len(block.encode("utf-8")) > 5000:
             block = credit_block(fields)
         room = 5000 - len(block.encode("utf-8"))
         if room < 0:
-            label = "source and photo credits" if sources else "Photos credits block"
+            label = "source and picture credits" if footage else "source and photo credits" if sources else "Photos credits block"
             raise ValueError(f"YouTube description: the {label} exceeds 5000 bytes")
         chapters_size = len(chapters.encode("utf-8")) + 2 if chapters else 0
         if chapters_size > room:

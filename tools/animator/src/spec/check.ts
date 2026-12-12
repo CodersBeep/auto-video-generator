@@ -132,7 +132,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const evidence = EVIDENCE_KINDS.find(kind => scene[kind]);
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
-    scene.cutaway && "a cutaway", scene.photo && "a photo", scene.before_after && "a before/after",
+    scene.cutaway && "a cutaway", scene.photo && "a photo", scene.clip && "a clip", scene.before_after && "a before/after",
     scene.split && "a split screen", scene.wave && "a wave",
     scene.board && "an evidence board", scene.cutout && "a photo cutout",
     scene.chart && "a chart", scene.facts && "a facts card", scene.host && "a host shot", scene.kinetic_title && "a kinetic title",
@@ -142,7 +142,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
     : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
-      : scene.photo ? "a photo" : scene.before_after ? "a before/after"
+      : scene.photo ? "a photo" : scene.clip ? "a clip" : scene.before_after ? "a before/after"
       : scene.split ? "a split screen" : scene.wave ? "a wave"
       : scene.board ? "an evidence board" : scene.cutout ? "a photo cutout"
       : scene.chart ? "a chart" : scene.facts ? "a facts card" : scene.host ? "a host shot" : scene.kinetic_title ? "a kinetic title" : evidence && `a ${evidence} card`;
@@ -158,8 +158,9 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (scene.photo && (scene.photo.caption || scene.photo.heading)) {
     late("the photo text", scene.photo.start + PHOTO_TEXT_IN + READ_HOLD);
   }
+  if (scene.clip?.caption) late("the clip caption", PHOTO_TEXT_IN + READ_HOLD);
   if (scene.before_after) late("the before/after", scene.before_after.start + WIPE_SECONDS + READ_HOLD);
-  if (scene.keyword && !(scene.photo || scene.cutout || scene.map)) problems.push("a keyword goes over a photo, cutout or map");
+  if (scene.keyword && !(scene.photo || scene.clip || scene.cutout || scene.map)) problems.push("a keyword goes over a photo, clip, cutout or map");
   for (const entry of [scene.keyword, scene.split?.left.keyword, scene.split?.right.keyword]) {
     if (entry) late("the keyword", entry.start + KEYWORD_IN + READ_HOLD);
   }
@@ -514,7 +515,8 @@ export function manifest() {
       host: "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
       picture_cuts: "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
       photo: "scene.photo {src, title, author, licence, licence_url, file_url, style, grade, caption?, heading?, move, focus, start}: full-bleed or framed Commons photo. The heading and caption fade in at start.",
-      keyword: "scene.keyword {text, sub?, place, start}: gold serif text typed over a photo, cutout or map.",
+      clip: "scene.clip {src, title, author, licence, licence_url, file_url, source, media_seconds, grade, caption?}: silent full-bleed archival footage.",
+      keyword: "scene.keyword {text, sub?, place, start}: gold serif text typed over a photo, clip, cutout or map.",
       split: "scene.split {left, right (photo source and credit plus optional keyword), heading?, colour}: two photos with a glowing divider.",
       wave: "scene.wave {label, colour, frequency}: a glowing sine wave with travelling lights.",
       board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",

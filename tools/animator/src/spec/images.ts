@@ -54,6 +54,9 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
           throw new Error(`scene ${scene.id}: ${kind} ${photo.src} is missing`);
         }
       }
+      if (scene.clip && !usable(scene.clip.src, scene.id, true)) {
+        throw new Error(`scene ${scene.id}: clip ${scene.clip.src} is missing`);
+      }
       const keepImage = !scene.setting.image || usable(scene.setting.image.src, scene.id);
       const keepPiece = !scene.setpiece || usable(scene.setpiece.src, scene.id);
       if (keepImage && keepPiece) return scene;

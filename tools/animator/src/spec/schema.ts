@@ -628,6 +628,21 @@ const photoFields = {
 };
 
 export const DEFAULT_PHOTO_SOURCE = "Wikimedia Commons";
+export const clipLicence = z.string().trim().regex(freeLicence,
+  "Use a clip with a public domain, CC0, CC BY or CC BY-SA licence");
+export const clipSource = z.string().trim().url().regex(/^https?:\/\//i, "give the clip's HTTP source URL");
+export const clipGrade = photoLook.grade;
+export const Clip = z.object({
+  ...photoFields,
+  src: z.string().regex(/^clips\/prepared\/[a-f0-9]{64}\.mp4$/),
+  licence: clipLicence,
+  file_url: clipSource,
+  source: z.string().trim().min(1),
+  media_seconds: z.number().min(3).max(8),
+  grade: clipGrade,
+  caption: overlayCopy(8, 48).optional(),
+}).strict();
+export type ClipSpec = z.infer<typeof Clip>;
 
 export const Photo = z.object({
   ...photoFields,
@@ -1032,6 +1047,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** Two sides with matching facts filling the frame. */
   compare: Comparison.optional(),
   photo: Photo.optional(),
+  clip: Clip.optional(),
   keyword: Keyword.optional(),
   split: Split.optional(),
   wave: Wave.optional(),

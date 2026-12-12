@@ -140,6 +140,8 @@ def still_seconds(scene):
     length = float(scene.get("duration", 0))
     if photo := scene.get("photo"):
         return max(0.0, length - PHOTO_MOVE_MAX) if photo.get("style") == "framed" else 0.0
+    if clip := scene.get("clip"):
+        return max(0.0, length - clip["media_seconds"])
     if scene.get("split") or scene.get("wave"):
         return 0.0
     if pair := scene.get("before_after"):
@@ -226,7 +228,7 @@ def moving(scene):
         return True
     if kind == "cutout":
         return scene[kind]["layout"] == "wall" or bool(scene[kind].get("icons"))
-    if kind in (*STEPPED, "chronology", "before_after", "split", "wave", "host", "kinetic_title", *EVIDENCE_KINDS):
+    if kind in (*STEPPED, "chronology", "clip", "before_after", "split", "wave", "host", "kinetic_title", *EVIDENCE_KINDS):
         return True
     if kind == "map":
         drawn = scene["map"]
@@ -267,7 +269,7 @@ def framing_problems(episode):
 def shot_lengths(scene):
     """Durations between successive cuts on the picture clock."""
     length = scene["duration"]
-    if scene.get("photo") or scene.get("split") or scene.get("wave"):
+    if any(scene.get(key) for key in ("photo", "clip", "split", "wave")):
         return [length]
     cuts = set(scene.get("picture_cuts", []))
     if full_frame_kind(scene):
@@ -291,16 +293,17 @@ def gate(episode):
     problems = []
     roles = episode.get("topic", {}).get("roles", {})
     for scene in episode["scenes"]:
-        if exempt(scene, roles) and not (scene.get("photo") or scene.get("split")):
+        archival = scene.get("photo") or scene.get("clip") or scene.get("split")
+        if exempt(scene, roles) and not archival:
             continue
         # Cards with timed reveals answer to the still rule below.
-        photo = scene.get("photo") or scene.get("split")
-        if full_frame_kind(scene) and not photo:
+        if full_frame_kind(scene) and not archival:
             continue
-        limit = PICTURE_MAX if photo else SHOT_MAX
+        limit = PICTURE_MAX if archival else SHOT_MAX
         for length in shot_lengths(scene):
-            if photo and length > limit + 0.005:
-                problems.append(f"shot {scene['id']}: the {picture(scene)} holds {length:.1f} s with one move; "
+            if archival and length > limit + 0.005:
+                move = "" if scene.get("clip") else " with one move"
+                problems.append(f"shot {scene['id']}: the {picture(scene)} holds {length:.1f} s{move}; "
                                 f"show a new picture within {PICTURE_MAX:g} s (add a show with at_word, or split the line)")
             elif length > limit + 0.005:
                 problems.append(f"shot {scene['id']}: the {picture(scene)} holds {length:.1f} s between cuts; "
@@ -380,6 +383,7 @@ def sheet(episode, out, *, base=None):
     """Render the contact sheet for an episode: <out>.sheet-N.png pages and <out>.sheet.json. Returns the sheet record
     {"pages", "tiles", "problems"}: problems are text found outside the safe area. `base` is the folder the episode's
     pictures are named from (the folder of its file)."""
+    import clips
     import commons
     import remotion_render
 
@@ -391,7 +395,7 @@ def sheet(episode, out, *, base=None):
     # Topic photos start in the shared cache. Stage them in a scratch episode folder, preserving any other
     # relative images from the source episode.
     with tempfile.TemporaryDirectory(prefix="topic-sheet-") as scratch:
-        if any(commons.photos(scene) for scene in prepared["scenes"]):
+        if any(commons.photos(scene) or scene.get("clip") for scene in prepared["scenes"]):
             scratch = Path(scratch)
             for scene in prepared["scenes"]:
                 for picture in (scene.get("setpiece"), (scene.get("setting") or {}).get("image")):
@@ -404,6 +408,7 @@ def sheet(episode, out, *, base=None):
                         target.parent.mkdir(parents=True, exist_ok=True)
                         target.symlink_to(source)
             commons.stage_images(prepared, scratch, source=folder)
+            clips.stage(prepared, scratch, source=folder)
             folder = scratch
         with tempfile.NamedTemporaryFile("w", suffix=".episode.json", dir=folder, delete=False, encoding="utf-8") as file:
             json.dump(prepared, file, ensure_ascii=False)
@@ -429,7 +434,7 @@ def compiled(path):
     found, topic = compile_topic.schema_check(data)
     if found:
         return None, found
-    episode, _ = compile_topic.compile_topic(topic)
+    episode, _ = compile_topic.compile_topic(topic, folder=Path(path).parent)
     return episode, []
 
 

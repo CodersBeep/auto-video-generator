@@ -1,11 +1,11 @@
 import React from "react";
-import {AbsoluteFill, Img} from "remotion";
+import {AbsoluteFill, Freeze, Img, OffthreadVideo, useCurrentFrame} from "remotion";
 import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
 import {setpieceMotion} from "../engine/setpiece";
 import {STAGE} from "../engine/layout";
 import {imageUrl} from "../world/image-place";
-import {DEFAULT_PHOTO_SOURCE, type BeforeAfterSpec, type PhotoSpec} from "../spec/schema";
+import {DEFAULT_PHOTO_SOURCE, type BeforeAfterSpec, type ClipSpec, type PhotoSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {PaperGrain} from "../style/texture";
 import {TextHalo} from "./CinematicType";
@@ -29,8 +29,10 @@ function PhotoImage({src, style}: {src: string; style?: React.CSSProperties}) {
     style={{width: "100%", height: "100%", objectFit: "cover", ...style}} />;
 }
 
-export function Credit({photo, label}: {photo: Pick<PhotoSpec, "author" | "licence" | "source">; label?: string}) {
-  return <div>{label && `${label} · `}Photo: {photo.author}, {photo.licence}, {photo.source ?? DEFAULT_PHOTO_SOURCE}</div>;
+export function Credit({photo, label, kind = "Photo"}: {
+  photo: Pick<PhotoSpec, "author" | "licence" | "source">; label?: string; kind?: "Photo" | "Video";
+}) {
+  return <div>{label && `${label} · `}{kind}: {photo.author}, {photo.licence}, {photo.source ?? DEFAULT_PHOTO_SOURCE}</div>;
 }
 
 export function fullBleedMotion(photo: Pick<PhotoSpec, "focus" | "move">, t: number, duration: number) {
@@ -50,17 +52,27 @@ export function ArchivalImage({src, grade, focus, move, t, duration, frame}: {
   return <AbsoluteFill data-photo-full-bleed style={{overflow: "hidden", background: "#19120e"}}>
     <PhotoImage src={src} style={{objectPosition: `${x * 100}% ${y * 100}%`, transformOrigin: origin,
       transform: `translateX(${dx}%) scale(${scale})`,
-      filter: grade === "bw" ? "grayscale(1) contrast(1.09)" : "sepia(.19) saturate(1.06) contrast(1.09)"}} />
+      filter: archivalFilter(grade)}} />
+    <ArchivalFinish grade={grade} frame={frame} />
+  </AbsoluteFill>;
+}
+
+function archivalFilter(grade: PhotoSpec["grade"]) {
+  return grade === "bw" ? "grayscale(1) contrast(1.09)" : "sepia(.19) saturate(1.06) contrast(1.09)";
+}
+
+function ArchivalFinish({grade, frame}: {grade: PhotoSpec["grade"]; frame: number}) {
+  return <>
     {grade === "warm" && <AbsoluteFill style={{mixBlendMode: "soft-light", opacity: 0.25,
       background: "linear-gradient(145deg, #ffd198, transparent 72%)"}} />}
     <AbsoluteFill style={{background: "radial-gradient(ellipse at 50% 44%, transparent 33%, #130d0860 75%, #100b08b8 100%)"}} />
     <PaperGrain opacity={0.065} position={`${frame * 53 % 192}px ${frame * 79 % 192}px`} />
-  </AbsoluteFill>;
+  </>;
 }
 
-export function ArchivalLabel({photo, theme, caption, opacity = 1, left, right}: {
+export function ArchivalLabel({photo, theme, caption, opacity = 1, left, right, kind}: {
   photo: Pick<PhotoSpec, "author" | "licence" | "source">; theme: Theme; caption?: string; opacity?: number;
-  left: string; right: string;
+  left: string; right: string; kind?: "Photo" | "Video";
 }) {
   return <div style={{position: "absolute", left, right, display: "flex", justifyContent: "flex-start",
     bottom: `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`}}>
@@ -69,9 +81,29 @@ export function ArchivalLabel({photo, theme, caption, opacity = 1, left, right}:
       lineHeight: 1.25, overflowWrap: "anywhere", textShadow: "0 1px 3px #100b08"}}>
       <TextHalo inset="-70% -14%" />
       {caption && <div style={{opacity, fontSize: "2.4cqh", fontWeight: 600, marginBottom: "0.24cqh"}}>{caption}</div>}
-      <Credit photo={photo} />
+      <Credit photo={photo} kind={kind} />
     </div>
   </div>;
+}
+
+export function clipFrame(frame: number, fps: number, seconds: number) {
+  return Math.min(frame, Math.max(0, Math.ceil(seconds * fps) - 1));
+}
+
+export function ClipGraphic({clip, t, fps, theme}: {clip: ClipSpec; t: number; fps: number; theme: Theme}) {
+  const current = useCurrentFrame();
+  const frame = Math.round(t * fps);
+  const videoFrame = clipFrame(frame, fps, clip.media_seconds);
+  const safe = `${theme.spacing.safe_x * 100}%`;
+  return <AbsoluteFill data-clip-full-bleed style={{overflow: "hidden", containerType: "size", background: "#19120e"}}>
+    <Freeze frame={videoFrame} active={current !== videoFrame}>
+      <OffthreadVideo muted src={imageUrl(clip.src)}
+        style={{width: "100%", height: "100%", objectFit: "cover", filter: archivalFilter(clip.grade)}} />
+    </Freeze>
+    <ArchivalFinish grade={clip.grade} frame={frame} />
+    <ArchivalLabel photo={clip} kind="Video" theme={theme} caption={clip.caption}
+      opacity={ease("out", t / PHOTO_TEXT_IN)} left={safe} right={safe} />
+  </AbsoluteFill>;
 }
 
 /**

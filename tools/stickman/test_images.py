@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+import clips
 import commons
 import compile_topic
 import images
@@ -36,6 +37,7 @@ def offline(tmp_path, monkeypatch):
 
     monkeypatch.setattr(images, "urlopen", forbidden)
     monkeypatch.setattr(commons, "urlopen", forbidden)
+    monkeypatch.setattr(clips, "search", lambda query: [])
     monkeypatch.setattr(images, "CACHE", tmp_path / "search")
     monkeypatch.setattr(images, "LOC_BLOCKED", type(images.LOC_BLOCKED)())
     monkeypatch.delenv("SMITHSONIAN_API_KEY", raising=False)
@@ -318,3 +320,24 @@ def test_auto_fill_keeps_long_photo_when_search_pool_is_empty(monkeypatch):
     [scene] = [scene for scene in episode["scenes"] if scene.get("photo")]
     assert scene["narration"] == SAY and scene["duration"] > quality_gate.PICTURE_MAX
     assert any("show a new picture within 6.5 s" in issue for issue in quality_gate.gate(episode))
+
+
+def test_compile_autofill_can_replace_a_photo_slot_with_footage(monkeypatch):
+    first = candidate("first", "Original temple")
+    extra = [candidate(str(index), f"Courtyard view {index}") for index in range(3)]
+    monkeypatch.setattr(images, "search", lambda query: [first] if query == "temple" else extra)
+    monkeypatch.setattr(images, "urlopen", lambda request, timeout: BytesIO(JPEG_HEADER + request.full_url.encode()))
+    footage = clips.Candidate("record", "Temple quarry footage", "", "", "https://example.org/quarry.mp4",
+                              25, 1920, 1080, 200, "Archive", "CC0", images.CC0,
+                              "https://example.org/quarry", clips.IA)
+    record = {"src": f"clips/prepared/{'a' * 64}.mp4", "media_seconds": 4,
+              **{key: getattr(footage, key) for key in ("title", "file_url", "author", "licence", "licence_url", "source")}}
+    monkeypatch.setattr(clips, "search", lambda query: [footage])
+    monkeypatch.setattr(clips, "prepare", lambda candidate, start=None: dict(record))
+    topic = normalize(topic_with({"id": "photo", "say": SAY, "show": {"type": "photo", "search": "temple"}}))
+    episode, _ = compile_topic.compile_topic(topic, stage=False)
+    scenes = [scene for scene in episode["scenes"] if scene.get("sequence", {}).get("group") == "photo"]
+    assert len(scenes) >= 3 and scenes[0].get("photo")
+    assert sum("clip" in scene for scene in scenes) == 1
+    assert " ".join(scene["narration"] for scene in scenes) == SAY
+    assert compile_topic.drawing_problems(episode) == []

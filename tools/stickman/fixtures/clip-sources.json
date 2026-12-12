@@ -1,0 +1,182 @@
+{
+  "commons": {
+    "query": {
+      "pages": [
+        {
+          "pageid": 81352741,
+          "ns": 6,
+          "title": "File:Bhatsa Dam in Monsoon Part 1.webm",
+          "index": 2,
+          "imagerepository": "local",
+          "imageinfo": [
+            {
+              "size": 8136909,
+              "width": 640,
+              "height": 352,
+              "duration": 30.041,
+              "url": "https://upload.wikimedia.org/wikipedia/commons/6/6b/Bhatsa_Dam_in_Monsoon_Part_1.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+              "descriptionurl": "https://commons.wikimedia.org/wiki/File:Bhatsa_Dam_in_Monsoon_Part_1.webm",
+              "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/81352741",
+              "commonmetadata": [
+                {
+                  "name": "Software",
+                  "value": [
+                    {
+                      "name": 0,
+                      "value": "Lavf58.27.103"
+                    },
+                    {
+                      "name": 1,
+                      "value": "Lavc58.52.101 libvpx"
+                    },
+                    {
+                      "name": 2,
+                      "value": "Lavc58.52.101 libvorbis"
+                    }
+                  ]
+                }
+              ],
+              "extmetadata": {
+                "Categories": {
+                  "value": "Self-published work|Spillways in India|Bhatsa Dam",
+                  "source": "commons-categories",
+                  "hidden": ""
+                },
+                "ImageDescription": {
+                  "value": "Gates of the Bhatsa Dam Are opens due to overflow of water",
+                  "source": "commons-desc-page"
+                },
+                "Artist": {
+                  "value": "<a href=\"//commons.wikimedia.org/wiki/User:Feroze_Ahmad_2\" title=\"User:Feroze Ahmad 2\">Feroze Ahmad 2</a>",
+                  "source": "commons-desc-page"
+                },
+                "LicenseShortName": {
+                  "value": "CC BY-SA 4.0",
+                  "source": "commons-desc-page",
+                  "hidden": ""
+                },
+                "LicenseUrl": {
+                  "value": "https://creativecommons.org/licenses/by-sa/4.0",
+                  "source": "commons-desc-page"
+                }
+              },
+              "mime": "video/webm",
+              "mediatype": "VIDEO"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "ia": {
+    "dni.ncaa.CVI-SUR_R_119-UM": {
+      "metadata": {
+        "identifier": "dni.ncaa.CVI-SUR_R_119-UM",
+        "description": "<table style=\"border-collapse:collapse;border:1px solid #000000;\"><tr><th colspan=\"2\" style=\"background-color:#eee;padding:3px;border:1px solid #000000;\">Administrative</th></tr><tr><th style=\"text-align:left;padding:3px;border:1px solid #000000;\">Source</th><td style=\"text-align:left;padding:3px;border:1px solid #000000;\">Cinema Vision India, Mumbai ( CVI )</td></tr><tr><th style=\"text-align:left;padding:3px;border:1px solid #000000;\">Collection</th><td style=\"text-align:left;padding:3px;border:1px solid #000000;\">Surabhi TV Series</td></tr><tr><th style=\"text-align:left;padding:3px;border:1p",
+        "licenseurl": "http://creativecommons.org/licenses/by-nc/4.0/",
+        "mediatype": "movies",
+        "subject": "Monuments and Sites",
+        "title": "Visit to Dholavira Site in Gujarat (Vol. V)"
+      },
+      "files": [
+        {
+          "name": "CVI-SUR_R_119-UM.ia.mp4",
+          "source": "derivative",
+          "format": "h.264 IA",
+          "size": "99674081",
+          "length": "1229.61",
+          "height": "480",
+          "width": "640"
+        },
+        {
+          "name": "CVI-SUR_R_119-UM.mp4",
+          "source": "original",
+          "size": "99674081",
+          "format": "MPEG4",
+          "length": "1229.61",
+          "height": "480",
+          "width": "640"
+        }
+      ]
+    },
+    "nps-video-safr-excerpt-from-e-a-poe-s-story-of-a-sea-voyage-gone-wrong": {
+      "metadata": {
+        "identifier": "nps-video-safr-excerpt-from-e-a-poe-s-story-of-a-sea-voyage-gone-wrong",
+        "creator": "NPS",
+        "description": "Excerpt from E.A. Poe's Story of a Sea Voyage Gone Wrong\n\nSUMMARY (from the NPS AudioVideo record)\nA reading by Lynn Cullivan from E.A. Poe's short story \"A Descent Into the Maelstrom\" (1841), where a man tells a story of fantastical events at sea. Published in many versions including Great stories of the sea and ships (1992), http://keys.bywatersolutions.com/cgi-bin/koha/opac-detail.pl?biblionumber=27236, a complete publication history of the story is available here: http://www.eapoe.org/works/info/pt032.htm\n\nMORE FROM SAN FRANCISCO MARITIME NATIONAL HISTORICAL PARK IN THIS MIRROR (11 other t",
+        "licenseurl": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "mediatype": "movies",
+        "subject": [
+          "San Francisco Maritime National Historical Park",
+          "National Park Service",
+          "public domain video",
+          "NPS"
+        ],
+        "title": "Excerpt from E.A. Poe's Story of a Sea Voyage Gone Wrong (San Francisco Maritime National Historical Park, NPS video)"
+      },
+      "files": [
+        {
+          "name": "safr-ExcerptfromEAPoe27sStoryofaSeaVoyageGoneWrong_480x270.mp4",
+          "source": "original",
+          "size": "1870001",
+          "format": "MPEG4",
+          "length": "49.92",
+          "width": "480",
+          "height": "270"
+        }
+      ]
+    }
+  },
+  "nasa": {
+    "collection": {
+      "items": [
+        {
+          "data": [
+            {
+              "center": "JSC",
+              "description": "Coverage of the imagery and views received from the Orion spacecraft on Nov. 16 following liftoff of Orion atop the Space Launch System from the Kennedy Space Center in Florida just hours before. Orion is completing a 25-day test flight of all key systems as part of Artemis I mission.   Follow the mission:  Twitter: https://twitter.com/NASAArtemis Instagram: https://www.instagram.com/nasaartemis Facebook: https://www.facebook.com/NASAArtemis  Get the latest from NASA weekly: www.nasa.gov/subscribe",
+              "keywords": [
+                "Artemis I Resource Reel",
+                "Artemis 1",
+                "Orion",
+                "Artemis 1 First Imagery of Earth"
+              ],
+              "media_type": "video",
+              "nasa_id": "art001m1503201544_Orion_Spacecraft_Earth_Imagery_221116",
+              "title": "Imagery of Earth from Orion Spacecraft - Nov. 16, 2022"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "nasa_asset": {
+    "collection": {
+      "items": [
+        {
+          "href": "http://images-assets.nasa.gov/video/art001m1503201544_Orion_Spacecraft_Earth_Imagery_221116/art001m1503201544_Orion_Spacecraft_Earth_Imagery_221116~orig.mp4"
+        },
+        {
+          "href": "http://images-assets.nasa.gov/video/art001m1503201544_Orion_Spacecraft_Earth_Imagery_221116/art001m1503201544_Orion_Spacecraft_Earth_Imagery_221116~large.mp4"
+        },
+        {
+          "href": "http://images-assets.nasa.gov/video/art001m1503201544_Orion_Spacecraft_Earth_Imagery_221116/art001m1503201544_Orion_Spacecraft_Earth_Imagery_221116~mobile.mp4"
+        },
+        {
+          "href": "http://images-assets.nasa.gov/video/art001m1503201544_Orion_Spacecraft_Earth_Imagery_221116/metadata.json"
+        }
+      ]
+    }
+  },
+  "nasa_metadata": {
+    "File:FileSize": "2.7 GiB",
+    "QuickTime:Duration": "0:50:25",
+    "QuickTime:ImageHeight": 720,
+    "QuickTime:ImageWidth": 1280
+  },
+  "nasa_head": {
+    "~orig.mp4": 2936218458,
+    "~large.mp4": 1979991726,
+    "~mobile.mp4": 129411920
+  }
+}

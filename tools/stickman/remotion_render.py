@@ -923,12 +923,12 @@ def render_episode(source, work, output, args):
             and packaging.DRAMA.get(moment["key"].get("pattern"), 0) >= 3):
         marker["climax"] = moment["id"]
     staged = work / "episode.json"
-    # Generated backdrops and set pieces live in images/ beside the source episode; the animator resolves their
-    # src against the staged copy's folder, so the work folder needs the same images/.
-    images = Path(source).resolve().parent / "images"
-    linked = Path(work) / "images"
-    if images.is_dir() and images != linked.resolve() and not linked.exists():
-        linked.symlink_to(images, target_is_directory=True)
+    # The animator resolves media relative to the copy of the episode in the work folder.
+    for directory in ("images", "clips"):
+        assets = Path(source).resolve().parent / directory
+        linked = Path(work) / directory
+        if assets.is_dir() and assets != linked.resolve() and not linked.exists():
+            linked.symlink_to(assets, target_is_directory=True)
     if recover:
         validate_staging(staged)
     else:

@@ -32,7 +32,7 @@ EVIDENCE_KINDS = ("wiki", "search", "headline", "post")
 EVIDENCE_AT = {"wiki": 0.9, "search": 1.05, "headline": 0.7, "post": 0.55}
 EVIDENCE_SWEEP, EVIDENCE_REVEAL, SEARCH_ROW_IN, SEARCH_STAGGER = 0.65, 0.4, 0.24, 0.095
 
-PHOTO_LIKE = ("photo", "before_after", "split", "cutout")
+PHOTO_LIKE = ("photo", "clip", "before_after", "split", "cutout")
 FULL_FRAME = ("document", "compare", "process", "cutaway", *PHOTO_LIKE, "wave", "board", "kinetic_title",
               *DATA_ITEMS, *EVIDENCE_KINDS)
 KEYWORD_IN = 0.6
@@ -131,7 +131,7 @@ def cutaway_seconds(cutaway):
 
 
 def photo_seconds(photo):
-    return photo["start"] + PHOTO_TEXT_IN + READ_HOLD if photo.get("caption") or photo.get("heading") else 0.0
+    return photo.get("start", 0) + PHOTO_TEXT_IN + READ_HOLD if photo.get("caption") or photo.get("heading") else 0.0
 
 
 def before_after_seconds(pair):
@@ -186,7 +186,8 @@ def card_seconds(scene):
     if title := scene.get("kinetic_title"):
         return title_settled(title) + READ_HOLD
     for key, done in (("document", document_seconds), ("compare", compare_seconds), ("process", process_seconds),
-                      ("cutaway", cutaway_seconds), ("photo", photo_seconds), ("before_after", before_after_seconds)):
+                      ("cutaway", cutaway_seconds), ("photo", photo_seconds), ("clip", photo_seconds),
+                      ("before_after", before_after_seconds)):
         if scene.get(key):
             return done(scene[key])
     return 0.0

@@ -27,7 +27,7 @@ import {DocumentGraphic} from "../documentary/Document";
 import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
 import {CutawayGraphic} from "../documentary/Cutaway";
-import {BeforeAfterGraphic, PhotoGraphic} from "../documentary/Photo";
+import {BeforeAfterGraphic, ClipGraphic, PhotoGraphic} from "../documentary/Photo";
 import {ChartGraphic} from "../documentary/Chart";
 import {FactsGraphic} from "../documentary/Facts";
 import {HostDesk} from "../host/HostDesk";
@@ -47,7 +47,7 @@ function pictureFraming(scene: EpisodeSpec["scenes"][number], t: number) {
 
 function pictureScale(scene: EpisodeSpec["scenes"][number], t: number): number {
   const {shot} = pictureFraming(scene, t);
-  if (scene.photo || scene.map || scene.split || scene.wave || !shot) return 1;
+  if (scene.photo || scene.clip || scene.map || scene.split || scene.wave || !shot) return 1;
   // Older staged episodes may still carry picture cuts. Treat them as one slow push, never a jump between crops.
   return 1 + 0.03 * ease("inOut", t / Math.max(0.1, scene.duration));
 }
@@ -88,6 +88,7 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
   if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} frame={Math.round(t * fps)} />;
+  if (scene.clip) return <ClipGraphic clip={scene.clip} theme={theme} t={t} fps={fps} />;
   if (scene.split) return <SplitGraphic split={scene.split} theme={theme} t={t} duration={scene.duration}
     frame={Math.round(t * fps)} width={width} height={height} />;
   if (scene.wave) return <WaveGraphic wave={scene.wave} theme={theme} t={t} width={width} height={height} />;

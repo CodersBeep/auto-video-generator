@@ -133,7 +133,7 @@ def topic_header(topic):
             if value is not None}
 
 
-def topic_problems(topic, draw=True):
+def topic_problems(topic, draw=True, *, folder=None):
     """(problems, notes) for a topic file: its schema, its YouTube copy, then the episode it compiles to (its drawing
     and the quality gate's pacing and variety rules, quality_gate.py)."""
     import compile_topic
@@ -148,7 +148,7 @@ def topic_problems(topic, draw=True):
     if found:
         return found, research_notes
     try:
-        episode, notes = compile_topic.compile_topic(parsed, stage=draw)
+        episode, notes = compile_topic.compile_topic(parsed, stage=draw, folder=folder)
         compile_topic.youtube_copy(parsed, episode)
     except ValueError as error:
         return [str(error)], research_notes
@@ -184,7 +184,11 @@ def load(path):
         found = found or [f"meta.{problem}" for problem in copy_problems(topic_header(topic))]
         if found:
             raise ValueError(f"The topic {path} is invalid: " + "; ".join(found))
-        episode, notes = compile_topic.compile_topic(topic)
+        folder = Path(path).parent
+        # Queue transitions move the job JSON. Authored media stays beside the original queued job.
+        if folder.name == "rendering" and (folder.parent / "queued").is_dir():
+            folder = folder.parent / "queued"
+        episode, notes = compile_topic.compile_topic(topic, folder=folder)
         return {**topic_header(topic), "episode": episode, "topic": topic, "notes": notes}
     found = header_problems(job)
     if found:
@@ -226,7 +230,7 @@ def main(argv=None):
         else:
             notes = []
             if is_topic(job):
-                found, notes = topic_problems(job, draw=not args.no_draw)
+                found, notes = topic_problems(job, draw=not args.no_draw, folder=args.job.parent)
             else:
                 found = problems(job, draw=not args.no_draw)
         print(json.dumps({"problems": found, "notes": notes} if notes else {"problems": found}, ensure_ascii=False))

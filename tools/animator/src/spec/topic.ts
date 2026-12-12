@@ -6,7 +6,7 @@ import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
   CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
-  keywordFields, photoLook, splitFields, waveFields} from "./schema";
+  keywordFields, photoLook, clipGrade, clipLicence, clipSource, splitFields, waveFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -311,6 +311,23 @@ export const PhotoShow = z.object({
   ...timing,
 }).strict();
 
+const archiveId = z.string().trim().min(1).max(200).regex(/^[\w.-]+$/);
+export const ClipShow = z.object({
+  type: z.literal("clip"),
+  file: CommonsTitle.optional(),
+  ia: archiveId.optional(),
+  nasa: z.string().trim().min(1).max(240).regex(/^[^\x00-\x1f\x7f/\\]+$/u).optional(),
+  search: pictureQuery.optional(),
+  local: z.string().trim().max(260).regex(/^clips\/(?:[\p{L}\p{N}_ -][\p{L}\p{N}_ .-]*\/)*[\p{L}\p{N}_ -][\p{L}\p{N}_ .-]*\.mp4$/iu).optional(),
+  author: z.string().trim().min(1).max(200).optional(),
+  licence: clipLicence.optional(),
+  source: clipSource.optional(),
+  start: z.number().finite().nonnegative().optional(),
+  grade: clipGrade,
+  caption: label(8, 48).optional(),
+  keyword,
+}).strict();
+
 const splitSide = z.union([
   z.object({file: CommonsTitle, keyword}).strict(),
   z.object({search: pictureQuery, keyword}).strict(),
@@ -370,7 +387,7 @@ const HeadlineShow = z.object({type: z.literal("headline"), ...headlineFields, .
 const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: CommonsTitle.optional(), ...timing}).strict();
 
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, ClipShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
   WikiShow, SearchShow, HeadlineShow, PostShow, TitleShow, SplitShow, WaveShow]);
 const CutShow = z.object({at_word: timing.at_word}).passthrough().transform((entry, ctx) => {
   const {at_word, ...picture} = entry;
@@ -460,6 +477,18 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
   if (beat.show?.type === "photo" || (beat.show?.type === "cutout" && beat.show.layout === "subject")) {
     if (Boolean(beat.show.file) === Boolean(beat.show.search)) {
       issue("give either a Commons file or an image search query", ["show", "file"]);
+    }
+  }
+  if (beat.show?.type === "clip") {
+    const {file, ia, nasa, search, local, author, licence, source} = beat.show;
+    if ([file, ia, nasa, search, local].filter(Boolean).length !== 1) {
+      issue("give one of file, ia, nasa, search or local for a clip", ["show", "type"]);
+    }
+    if (local && !(author && licence && source)) {
+      issue("give the author, licence and source URL for the local clip", ["show", "local"]);
+    }
+    if (!local && (author || licence || source)) {
+      issue("author, licence and source can be supplied for local clips", ["show", "author"]);
     }
   }
   if (beat.show?.type === "cutout") {
@@ -649,7 +678,7 @@ export const Topic = z.object({
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingBeat = chapter.beats[0];
     const openingShow = (openingBeat?.show ?? openingBeat?.shows?.[0])?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || openingShow === "split" || openingShow === "wave" || (openingShow && evidenceKind(openingShow)))) {
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "clip" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || openingShow === "split" || openingShow === "wave" || (openingShow && evidenceKind(openingShow)))) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -741,7 +770,8 @@ export function topicManifest() {
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
     photo: "{file (exact Commons File: title) or search (image query), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, keyword?, at_word or at}: photo with motion and credit. Timing cues the caption and heading.",
-    keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, cutout, map, or either side of a split.",
+    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (video query), or local (clips/name.mp4 with author, licence and source URL); start? (seconds into the source), caption?, keyword?, grade? (warm|bw)}: credited, silent full-bleed video.",
+    keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",
     split: "{left, right ({file or search, keyword?}), heading?, colour? (orange|blue)}: two credited photos with a glowing divider.",
     wave: "{label, colour? (#RRGGBB), frequency? (0.5–8 cycles across the frame)}: a glowing sine wave.",
     board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",

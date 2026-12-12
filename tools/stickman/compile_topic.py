@@ -35,6 +35,7 @@ import commons
 import coverage
 import facts
 import images
+import clips
 import wikipedia
 import explainer_cards as cards
 import activities
@@ -119,12 +120,12 @@ def drawing_problems(episode):
     return found
 
 
-def check(topic):
+def check(topic, *, folder=None):
     """(problems, notes): problems stop the job; notes say what the compiler chose for the writer to look at. The
     same check the job queue runs (episode_job.py): schema, YouTube copy, then the compiled episode's drawing."""
     import episode_job
 
-    return episode_job.topic_problems(topic)
+    return episode_job.topic_problems(topic, folder=folder)
 
 
 # --- Small pieces --------------------------------------------------------------------------------------------------
@@ -465,6 +466,25 @@ def photo_scene(beat, show, resolved):
     at = word_time(beat["say"], show["at_word"]) if "at_word" in show else show.get("at")
     picture["start"] = default_at if at is None else at
     return plain_scene(beat, **{kind: picture})
+
+
+def clip_scene(beat, show, folder):
+    key = next(key for key in ("file", "ia", "nasa", "search", "local") if key in show)
+    value, start = show[key], show.get("start")
+    try:
+        if key == "local":
+            candidate, path = clips.local_candidate(show, folder)
+            clip = clips.prepare(candidate, start=start, local=path)
+        elif key == "search":
+            clip = pick_clip(clips.search(value), set(), start=start)
+            if clip is None:
+                raise clips.ClipError("no relevant, freely licensed clip could be prepared")
+        else:
+            clip = clips.prepare(clips.named(key, value), start=start)
+    except (OSError, ValueError) as error:
+        raise ValueError(f"beat {beat['id']} show.{key} ({value}): {error}") from error
+    clip.update({key: show[key] for key in ("grade", "caption") if key in show})
+    return plain_scene(beat, clip=clip)
 
 
 def keyword_card(beat, keyword, ledger=()):
@@ -859,9 +879,11 @@ class PhotoFinder:
         shows = [(beat, index, show) for chapter in topic["chapters"] if chapter["role"] != "end"
                  for beat in chapter["beats"] for index, show in enumerate(beat.get("shows") or [beat["show"]])]
         self.named = [(beat, field, file) for beat, _, show in shows
-                      for field, file in named_picture_fields(show)]
+                      if show["type"] != "clip" for field, file in named_picture_fields(show)]
         self.authored = {}
         for beat, index, show in shows:
+            if show["type"] == "clip":
+                continue
             for side, entry in [(None, show), *((side, show[side]) for side in ("left", "right") if side in show)]:
                 if query := entry.get("search"):
                     choice = self.pick(query)
@@ -952,6 +974,7 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
     for index, choice in enumerate(choices[:count - 1], 1):
         finder.use(choice)
         pictures.append({"type": "photo", "_photo": choice[0], "_fill": True,
+                         "_clip_queries": [*beat.get("pictures", []), show.get("search"), caption],
                          "style": "full-bleed", "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
     cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=PICTURE_MAX)
     if cuts is None:
@@ -1011,7 +1034,47 @@ def expand_shows(beats, used, finder, title):
                    "slice_seconds": None if last and not filled else duration, "picture_slot": True}
 
 
-def compile_topic(topic, *, stage=True):
+def pick_clip(candidates, used, *, start=None):
+    for candidate in candidates:
+        if candidate.file_url in used:
+            continue
+        try:
+            return clips.prepare(candidate, start=start)
+        except (OSError, ValueError) as error:
+            clips.LOG.warning("%s rejected %s during preparation: %s", candidate.source, candidate.title, error)
+    return None
+
+
+def fill_clips(scenes, shows, title):
+    """Replace eligible photo autofill slots, keeping at least two pictures between clips."""
+    pictures = [scene for scene in scenes if cards.photo_like(scene)]
+    used = {scene["clip"]["file_url"] for scene in pictures if scene.get("clip")}
+    subject = title.split(":", 1)[0].strip()
+    searches, filled_groups = {}, set()
+    for index, scene in enumerate(pictures):
+        show = shows.get(scene["id"], {})
+        group = (scene.get("sequence") or {}).get("group", scene["id"])
+        if not scene.get("photo") or not show.get("_fill") or group in filled_groups:
+            continue
+        if any(other.get("clip") for other in pictures[max(0, index - 2):index + 3]):
+            continue
+        spoken = clips.terms(scene["narration"])
+        queries = [query for query in show.get("_clip_queries", []) if query and
+                   (words := clips.terms(query)) and words <= spoken]
+        for query in dict.fromkeys([*queries, subject]):
+            if not clips.terms(query):
+                continue
+            if query not in searches:
+                searches[query] = clips.search(query)
+            if clip := pick_clip(searches[query], used):
+                clip["grade"] = scene.pop("photo").get("grade", "warm")
+                scene["clip"] = clip
+                used.add(clip["file_url"])
+                filled_groups.add(group)
+                break
+
+
+def compile_topic(topic, *, stage=True, folder=None):
     """(episode, notes) for a topic as schema_check returns it. `stage` runs the code-only staging passes."""
     import director
     import mood as mood_grades
@@ -1090,6 +1153,8 @@ def compile_topic(topic, *, stage=True):
                 scene = plain_scene(beat, host={key: value for key, value in show.items() if key != "type"})
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
+            elif kind == "clip":
+                scene = clip_scene(beat, show, folder or Path.cwd())
             elif kind == "split":
                 scene = split_scene(beat, show, resolved_photos, ledger)
             elif kind == "wave":
@@ -1187,6 +1252,7 @@ def compile_topic(topic, *, stage=True):
     # Resolve archival transitions on the final picture order, with plain cuts beside the host.
     previous = {}
     scenes = episode["scenes"]
+    fill_clips(scenes, shows, meta["title"])
     for index, scene in enumerate(scenes):
         if scene.get("host") or previous.get("host"):
             scene["transition_in"] = "cut"
@@ -1302,7 +1368,7 @@ def main(argv=None):
         print(json.dumps({"problems": [f"Cannot read the topic: {error}"], "notes": []}))
         return 1
     if args.command == "check":
-        found, notes = check(topic)
+        found, notes = check(topic, folder=args.topic.parent)
         print(json.dumps({"problems": found, "notes": notes}, ensure_ascii=False))
         return 1 if found else 0
     found, topic = schema_check(topic)
@@ -1310,8 +1376,9 @@ def main(argv=None):
         print("\n".join(found), file=sys.stderr)
         return 1
     try:
-        episode, notes = compile_topic(topic, stage=not args.no_stage)
+        episode, notes = compile_topic(topic, stage=not args.no_stage, folder=args.topic.parent)
         commons.stage_images(episode, args.episode.parent)
+        clips.stage(episode, args.episode.parent)
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
