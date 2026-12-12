@@ -112,13 +112,26 @@ export function placeLabel(at: [number, number], size: [number, number], gap: nu
 /** A rough width for a line of type, so labels can be placed before the browser lays them out. */
 const textWidth = (text: string, size: number, spacing = 0) => [...text].length * size * (0.56 + spacing);
 
-export function MapGraphic({map, theme, t, duration, width, height}: {map: RegionMapSpec; theme: Theme; t: number;
-  duration: number; width: number; height: number}) {
+export function MapGraphic({map, theme, t, duration, width, height, framing}: {map: RegionMapSpec; theme: Theme; t: number;
+  duration: number; width: number; height: number; framing?: {shot: number; progress: number}}) {
   const px = scaled(height);
   const {palette: c} = theme;
   const k = Math.cos(map.lat0 * Math.PI / 180);
   const aspect = width / height;
   const view = cameraAt(map, t, duration, aspect);
+  if (framing?.shot) {
+    const detail = framing.shot % 2 === 1;
+    const pin = [...map.pins].reverse().find(pin => pin.start <= t);
+    if (detail && pin) {
+      const [lon, lat] = pin.at;
+      const limit = view.w * 0.14;
+      view.cx += Math.max(-limit, Math.min(limit, (lon * k - view.cx) * 0.3));
+      view.cy += Math.max(-limit / aspect, Math.min(limit / aspect, (-lat - view.cy) * 0.3));
+    } else {
+      view.cx += view.w * (0.07 - 0.14 * framing.progress);
+    }
+    view.w *= detail ? 0.82 - 0.05 * framing.progress : 0.94;
+  }
   const scale = width / view.w;
   const toScreen = ([lon, lat]: LonLat): [number, number] =>
     [(lon * k - view.cx) * scale + width / 2, (-lat - view.cy) * scale + height / 2];

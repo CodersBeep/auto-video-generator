@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "fast-cuts-sample",
+    "title": "Kailasa in Two Views",
+    "series": "History Stories",
+    "publish_at": "2027-02-14T18:30:00+05:30",
+    "youtube": {
+      "title": "Kailasa in Two Views",
+      "description": "How the Kailasa temple was carved at Ellora.\n\nSource\nhttps://www.britannica.com/place/Ellora-Caves"
+    }
+  },
+  "chapters": [
+    {
+      "id": "ellora",
+      "role": "chapter",
+      "title": "Carving Kailasa",
+      "beats": [
+        {
+          "id": "changing-views",
+          "say": "Kailasa was carved into rock at Ellora. Here in Maharashtra, it stands among the Ellora caves.",
+          "shows": [
+            {"type": "story", "place": "hindu-temple", "shot": "wide", "mood": "day"},
+            {"type": "map", "view": "region:Maharashtra", "heading": "Ellora, Maharashtra", "at_word": "Here"}
+          ]
+        },
+        {
+          "id": "carving",
+          "say": "Workers started at the top of the rock and carved downward until the temple stood free of the cliff.",
+          "show": {
+            "type": "process",
+            "heading": "Carving from the top",
+            "steps": [
+              {"text": "Start at the top", "icon": "mountain"},
+              {"text": "Carve downward", "icon": "hammer", "at_word": "downward"}
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

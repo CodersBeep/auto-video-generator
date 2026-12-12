@@ -317,6 +317,15 @@ export const FactsShow = z.object({
 
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
   CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, ChartShow, FactsShow]);
+const CutShow = z.object({at_word: timing.at_word}).passthrough().transform((entry, ctx) => {
+  const {at_word, ...picture} = entry;
+  const parsed = Show.safeParse(picture);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) ctx.addIssue(issue);
+    return z.NEVER;
+  }
+  return {...parsed.data, at_word};
+});
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -324,6 +333,7 @@ export const Beat = z.object({
   /** 1 to 3 sentences of narration. The beat lasts as long as the voice, plus `hold`. */
   say: z.string().trim().min(1).max(600),
   show: Show.optional(),
+  shows: z.array(CutShow).min(2).optional(),
   over: z.array(Over).max(3).default([]),
   transition: z.enum(BEAT_TRANSITIONS as [string, ...string[]]).optional(),
   /** Seconds of silence after the line (default 0.4; 1.0 at a chapter's end). */
@@ -335,6 +345,26 @@ export const Beat = z.object({
   if (count > SAY_SENTENCES) issue(`say has ${count} sentences; a beat holds at most ${SAY_SENTENCES}`, ["say"]);
   const words = beat.say.split(/\s+/).length;
   if (words > SAY_WORDS) issue(`say has ${words} words; a beat holds at most ${SAY_WORDS}`, ["say"]);
+  if (beat.show && beat.shows) issue("give show or shows", ["shows"]);
+  const spoken = new Set(tokens(beat.say));
+  const pictures = beat.shows?.map((show, index) => ({show, path: ["shows", index]}))
+    ?? (beat.show ? [{show: beat.show, path: ["show"]}] : []);
+  for (const {show, path} of pictures) {
+    if (beat.shows && "at_word" in show && show.at_word) {
+      if (path[1] === 0 && tokens(beat.say)[0] !== tokens(show.at_word)[0]) {
+        issue("the first picture starts at the first word", [...path, "at_word"]);
+      }
+      if (tokens(show.at_word).length !== 1 || !spoken.has(tokens(show.at_word)[0])) {
+        issue(`at_word "${show.at_word}" must be one word of say`, [...path, "at_word"]);
+      }
+    }
+    checkBeatPicture({...beat, show: beat.shows ? {...show, at_word: undefined} as z.infer<typeof Show> : show}, (message, field) =>
+      issue(message, field[0] === "show" ? [...path, ...field.slice(1)] : field));
+  }
+});
+
+function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: z.infer<typeof Over>[]},
+  issue: (message: string, path: (string | number)[]) => void) {
   const spoken = new Set(tokens(beat.say));
   const timed: {over: {at_word?: string; at?: number}; path: (string | number)[]}[] = [
     ...beat.over.map((over, index) => ({over, path: ["over", index]})),
@@ -431,7 +461,7 @@ export const Beat = z.object({
   if (kinds.length && beat.show && !["story", "map"].includes(beat.show.type)) {
     issue(`text goes over story and map pictures only, not over a ${beat.show.type}`, ["over"]);
   }
-});
+}
 
 /** The date and place a cold open starts on ("23 August 2023", "Bengaluru"): laid over its first beat. */
 export const OpeningStamp = z.object({
@@ -507,7 +537,8 @@ export const Topic = z.object({
     if ((role === "chapter" || role === "legacy") && !chapter.title) issue(`a ${role} needs a title for its card`, [...path, "title"]);
     if (chapter.emblem && role !== "chapter" && role !== "legacy") issue("only chapter and legacy cards take an emblem", [...path, "emblem"]);
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
-    const openingShow = chapter.beats[0]?.show?.type;
+    const openingBeat = chapter.beats[0];
+    const openingShow = (openingBeat?.show ?? openingBeat?.shows?.[0])?.type;
     if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after")) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
@@ -517,12 +548,12 @@ export const Topic = z.object({
     if (role === "end") {
       if (chapter.beats.length > 1) issue("the end takes one beat at most: the closing question", [...path, "beats"]);
       chapter.beats.forEach((beat, b) => {
-        if (beat.show || beat.over.length) issue("the end card shows the line itself; leave out show and over", [...path, "beats", b]);
+        if (beat.show || beat.shows || beat.over.length) issue("the end card shows the line itself; leave out show and over", [...path, "beats", b]);
       });
     } else {
       if (!chapter.beats.length) issue("this chapter has no beats", [...path, "beats"]);
       chapter.beats.forEach((beat, b) => {
-        if (!beat.show) issue("every beat outside the end needs show", [...path, "beats", b, "show"]);
+        if (!beat.show && !beat.shows) issue("every beat outside the end needs show or shows", [...path, "beats", b, "show"]);
       });
     }
   });
@@ -535,23 +566,26 @@ export const Topic = z.object({
   if (seen.has("end")) issue("the id end is kept for the end card", ["chapters"]);
   if (seen.has("series")) issue("the id series is kept for the series card", ["chapters"]);
   topic.chapters.forEach((chapter, i) => chapter.beats.forEach((beat, b) => {
-    const show = beat.show;
     const path = ["chapters", i, "beats", b];
-    if (show?.type === "person" && show.cast && !topic.cast[show.cast]) issue(`${show.cast} is not in the cast`, [...path, "show", "cast"]);
-    if (show?.type === "quote" && !topic.cast[show.speaker] && /^[a-z][a-z0-9-]*$/.test(show.speaker) && !show.name) {
-      issue(`${show.speaker} is not in the cast; give the speaker's name as it should be shown`, [...path, "show", "speaker"]);
-    }
-    if (show?.type === "quote" && topic.cast[show.speaker] && !show.name) {
-      issue(`give the name shown for ${show.speaker} (name)`, [...path, "show", "name"]);
-    }
     beat.over.forEach((over, o) => {
       if (over.type === "person" && over.cast && !topic.cast[over.cast]) issue(`${over.cast} is not in the cast`, [...path, "over", o, "cast"]);
     });
-    if (show?.type !== "story") return;
-    for (const who of [show.subject, ...(show.cast ?? [])].filter(Boolean) as string[]) {
-      if (!topic.cast[who]) issue(`${who} is not in the cast`, [...path, "show"]);
+    const pictures = beat.shows?.map((show, index) => ({show, path: [...path, "shows", index]}))
+      ?? (beat.show ? [{show: beat.show, path: [...path, "show"]}] : []);
+    for (const {show, path} of pictures) {
+      if (show.type === "person" && show.cast && !topic.cast[show.cast]) issue(`${show.cast} is not in the cast`, [...path, "cast"]);
+      if (show.type === "quote" && !topic.cast[show.speaker] && /^[a-z][a-z0-9-]*$/.test(show.speaker) && !show.name) {
+        issue(`${show.speaker} is not in the cast; give the speaker's name as it should be shown`, [...path, "speaker"]);
+      }
+      if (show.type === "quote" && topic.cast[show.speaker] && !show.name) {
+        issue(`give the name shown for ${show.speaker} (name)`, [...path, "name"]);
+      }
+      if (show.type !== "story") continue;
+      for (const who of [show.subject, ...(show.cast ?? [])].filter(Boolean) as string[]) {
+        if (!topic.cast[who]) issue(`${who} is not in the cast`, path);
+      }
+      if ((show.subject || show.cast?.length) && !show.about) issue(ABOUT_NEEDED, [...path, "about"]);
     }
-    if ((show.subject || show.cast?.length) && !show.about) issue(ABOUT_NEEDED, [...path, "show", "about"]);
   }));
 });
 
@@ -576,9 +610,10 @@ export function topicManifest() {
       "meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and " +
       "a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from " +
       "the series card on",
-    beat: "{id, say (1-3 sentences, at most 60 words), show, over[] (stamp, number, person), transition, hold (seconds of " +
+    beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], over[] (stamp, number, person), transition, hold (seconds of " +
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
+    shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
     map: "{view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
       "style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",

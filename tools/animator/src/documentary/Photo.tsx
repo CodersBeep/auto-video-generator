@@ -53,8 +53,16 @@ function PhotoFrame({theme, heading, footer, children}: {
   </AbsoluteFill>;
 }
 
-export function PhotoGraphic({photo, duration, t, theme}: {photo: PhotoSpec; duration: number; t: number; theme: Theme}) {
-  const {x, y, ox, oy, dx, scale} = photoMotion(photo, t, duration);
+export function PhotoGraphic({photo, duration, t, theme, framing}: {
+  photo: PhotoSpec; duration: number; t: number; theme: Theme;
+  framing?: {shot: number; elapsed: number; length: number};
+}) {
+  const shot = framing?.shot ?? 0;
+  const focus = shot % 3 === 2 ? (photo.focus === "left" ? "right" : "left") : photo.focus;
+  const move = shot % 3 === 2 ? "pan-right" : shot % 3 === 1 ? "push-in" : photo.move;
+  const {x, y, ox, oy, dx, scale} = photoMotion({focus, move}, framing?.elapsed ?? t, framing?.length ?? duration);
+  // Each reframe is a clearly different crop: a tight push on the subject, then a wide-ish pan from the other side.
+  const crop = shot % 3 === 1 ? 1.45 : shot % 3 === 2 ? 1.25 : 1;
   const opacity = ease("out", (t - photo.start) / PHOTO_TEXT_IN);
   return <PhotoFrame theme={theme} heading={photo.heading && <div style={{opacity}}>{photo.heading}</div>}
     footer={<>
@@ -63,7 +71,7 @@ export function PhotoGraphic({photo, duration, t, theme}: {photo: PhotoSpec; dur
     </>}>
     <PhotoImage src={photo.src} style={{objectPosition: `${x * 100}% ${y * 100}%`,
       transformOrigin: `${ox / STAGE.width * 100}% ${oy / STAGE.height * 100}%`,
-      transform: `translateX(${dx / STAGE.width * 100}%) scale(${scale})`}} />
+      transform: `translateX(${dx / STAGE.width * 100}%) scale(${scale * crop})`}} />
   </PhotoFrame>;
 }
 

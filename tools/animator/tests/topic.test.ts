@@ -110,3 +110,14 @@ test("map base accepts flat and relief and names the field for other values", ()
   }
   assert.match(checkTopic(withBase("satellite")).problems.join("\n"), /chapters\.0\.beats\.0\.show\.base:/);
 });
+
+test("a beat can cut between existing show types on a spoken word", () => {
+  const beat = {id: "b1", say: "The scene opens on a hill. Here the map takes over.",
+    shows: [{type: "story", place: "mountains"}, {type: "map", view: "country:India", at_word: "Here"}]};
+  const result = checkTopic(minimal([beat]));
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.topic?.chapters[0].beats[0].shows?.[1].at_word, "Here");
+  assert.ok(checkTopic(minimal([{...beat, show: {type: "story"}}])).problems.some(p => p.includes("give show or shows")));
+  beat.shows[1].at_word = "missing";
+  assert.ok(checkTopic(minimal([beat])).problems.some(p => p.startsWith("chapters.0.beats.0.shows.1.at_word:")));
+});

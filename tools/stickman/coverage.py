@@ -76,10 +76,11 @@ def about_problems(topic, catalog):
     found = []
     for chapter in topic["chapters"]:
         for beat in chapter.get("beats") or []:
-            about = (beat.get("show") or {}).get("about")
-            if about and not about_subject(about, catalog):
-                found.append(f"beat {beat['id']}: about {about!r} is not a library prop or icon; name one "
-                             "(sundial, clock, telescope, sun, watch, compass) or say place")
+            for show in beat.get("shows") or [beat.get("show") or {}]:
+                about = show.get("about")
+                if about and not about_subject(about, catalog):
+                    found.append(f"beat {beat['id']}: about {about!r} is not a library prop or icon; name one "
+                                 "(sundial, clock, telescope, sun, watch, compass) or say place")
     return found
 
 
@@ -346,6 +347,8 @@ def cut_or_dissolve(scenes, kept):
         scene, before = scenes[index], scenes[index - 1]
         group = (scene.get("sequence") or {}).get("group") or scene["id"]
         enters = group != ((before.get("sequence") or {}).get("group") or before["id"])
+        if scene.get("picture_slot") and not enters:
+            continue
         if (group in kept and enters) or scene.get("card") or before.get("card"):
             continue
         if (before.get("chronology") or {}).get("hand_off"):
@@ -433,7 +436,8 @@ def edit(episode, beats, catalog, originals=None, kept=()):
 
     def subject_of(scene):
         group = (scene.get("sequence") or {}).get("group") or scene.get("line") or scene["id"]
-        return subjects.get(group) or spoken_subject(scene.get("narration", ""), catalog)
+        key = scene["id"] if scene.get("picture_slot") else group
+        return subjects.get(key) or spoken_subject(scene.get("narration", ""), catalog)
 
     restore_subjects(scenes, beats, originals or {})
     cap_faces(scenes, subject_of)

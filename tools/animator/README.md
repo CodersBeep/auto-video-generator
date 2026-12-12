@@ -237,3 +237,22 @@ A `before_after` takes `before` and `after` objects, each with a `file` and a `l
 ```
 
 The cache lives at `storage/cache/commons/`. The compile command copies assets alongside the staged episode under `images/commons/`. Keep that directory with the episode if you move it. The topic's generated YouTube description includes a deduplicated Photos credit block.
+
+## Cutting between pictures in a topic
+
+Give a beat a `shows` array when its narration should carry across pictures. The first picture starts with the line. Each later picture can give an `at_word` to start on that word. Without a cue, the compiler chooses a word near a natural break. Inside a show, a timed item such as a map pin uses a word spoken during that picture.
+
+```json
+{
+  "id": "changing-views",
+  "say": "Kailasa was carved into rock at Ellora. Here in Maharashtra, it stands among the Ellora caves.",
+  "shows": [
+    {"type": "story", "place": "hindu-temple", "shot": "wide"},
+    {"type": "map", "view": "region:Maharashtra", "at_word": "Here"}
+  ]
+}
+```
+
+Each authored picture needs at least 1.8 seconds. Long single-picture beats get reframed automatically. Timed cards keep their reveals running through the camera changes. The pacing report in `quality_gate.py check` gives the average and longest shot and flags any picture held over five seconds outside the cold open, cards, and host scenes.
+
+The complete example is in `tools/stickman/topics/fast-cuts-sample.json`.

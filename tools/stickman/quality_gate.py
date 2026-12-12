@@ -5,8 +5,8 @@ The rules (stage 7 of the upgrade plan), checked on the episode a topic compiles
 - Beat length. No beat is shorter than BEAT_MIN seconds (it would flash by), and no picture sits on screen longer than
   STILL_MAX seconds with nothing new appearing in it. A story shot counts whole unless a stamp, number or name card
   appears over it; a map, timeline, quote, document, comparison, process or cutaway counts the longest stretch
-  between the parts it reveals on words, so a long card that keeps adding steps passes and one that has said
-  everything and lingers does not.
+  between the parts it reveals on words. Outside the cold open, host scenes and title cards, no camera framing
+  holds over SHOT_MAX seconds. The CLI reports the average and longest shot across those scenes.
 - Repeats. The same kind of picture never shows more than REPEAT_MAX times in a row: three maps running, or three
   story shots of the same kind and size (three medium character shots). Chapter, series and end cards break a run.
 - Variety. Every body chapter (and the legacy chapter) shows at least CHAPTER_KINDS kinds of picture: documentary
@@ -46,9 +46,11 @@ import tempfile
 from pathlib import Path
 
 from explainer_cards import PHOTO_MOVE_MAX, WIPE_SECONDS
+from shot_pacing import exempt
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
+SHOT_MAX = 5.0      # maximum hold between picture cuts in an ordinary beat
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
 CHAPTER_KINDS = 3    # kinds of picture a body chapter shows at least
@@ -64,7 +66,7 @@ NAMES = {"chronology": "timeline", "person": "name card", "before_after": "befor
 # Fields of a scene that are staging, not a component's reveals.
 STAGING = {"timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line", "narration",
            "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "lead", "backdrop", "inset",
-           "cutaway_at"}
+           "cutaway_at", "picture_slot", "picture_cuts"}
 
 
 def name(kind):
@@ -134,16 +136,18 @@ def still_seconds(scene):
     """The longest stretch in seconds with nothing new appearing in the scene's picture."""
     length = float(scene.get("duration", 0))
     if scene.get("photo"):
-        return max(0.0, length - PHOTO_MOVE_MAX)
+        return max(0.0, max(shot_lengths(scene)) - PHOTO_MOVE_MAX)
     if pair := scene.get("before_after"):
         start = min(length, pair["start"])
-        return max(start, length - start - WIPE_SECONDS)
+        times = [0.0, start, min(length, start + WIPE_SECONDS), length, *scene.get("picture_cuts", [])]
+        marks = sorted(t for t in times if 0 <= t <= length)
+        return max(b - a for a, b in zip(marks, marks[1:]))
     # A story shot is one picture for its whole length, unless a stamp, number or name card appears over it; a
     # documentary card changes each time one of its parts appears.
     fields = [item for key, item in scene.items() if key not in STAGING] if full_frame_kind(scene) else \
         [scene[kind] for kind in overlays(scene)]
-    cuts = [] if full_frame_kind(scene) else [float(key["t"]) for key in scene.get("camera") or []
-                                               if key.get("ease") == "cut" and number(key.get("t"))]
+    cuts = scene.get("picture_cuts", []) if full_frame_kind(scene) else [
+        float(key["t"]) for key in scene.get("camera") or [] if key.get("ease") == "cut" and number(key.get("t"))]
     times = sorted({t for item in fields for t in reveal_times(item) if 0 < t < length} | {t for t in cuts if 0 < t < length})
     marks = [0.0, *times, length]
     return max(b - a for a, b in zip(marks, marks[1:]))
@@ -247,9 +251,34 @@ def framing_problems(episode):
     return found
 
 
+def shot_lengths(scene):
+    """Durations between successive cuts on the picture clock."""
+    length = scene["duration"]
+    cuts = set(scene.get("picture_cuts", []))
+    if not full_frame_kind(scene):
+        cuts.update(key.get("t", 0) for key in scene.get("camera", []) if key.get("ease") == "cut")
+    marks = [0.0, *(t for t in sorted(cuts) if 0 < t < length), length]
+    return [end - start for start, end in zip(marks, marks[1:])]
+
+
+def shot_summary(episode):
+    roles = episode.get("topic", {}).get("roles", {})
+    lengths = [length for scene in episode["scenes"] if not exempt(scene, roles) for length in shot_lengths(scene)]
+    return {"count": len(lengths), "average_seconds": round(sum(lengths) / len(lengths), 2) if lengths else 0,
+            "longest_seconds": round(max(lengths, default=0), 2), "target_average_seconds": [2, 4]}
+
+
 def gate(episode):
     """Problems with the episode's pacing and variety; [] when it passes. Each names the beat or chapter to change."""
     problems = []
+    roles = episode.get("topic", {}).get("roles", {})
+    for scene in episode["scenes"]:
+        if exempt(scene, roles):
+            continue
+        for length in shot_lengths(scene):
+            if length > SHOT_MAX + 0.005:
+                problems.append(f"shot {scene['id']}: the {picture(scene)} holds {length:.1f} s between cuts; "
+                                f"hold each picture for at most {SHOT_MAX:g} s")
     for beat, scenes in beats(episode):
         seconds = sum(float(scene.get("duration", 0)) for scene in scenes)
         if seconds < BEAT_MIN - 0.005:
@@ -261,7 +290,7 @@ def gate(episode):
                 shot = f" (shot {scene['id']})" if scene["id"] != beat else ""
                 problems.append(f"beat {beat}{shot}: the {picture(scene)} shows only its heading for {first:.1f} s; "
                                 f"its first part comes within {HEADING_MAX:g} s, so time it to an earlier word")
-            if scene.get("photo") and scene["duration"] > PHOTO_MOVE_MAX + 0.005:
+            if scene.get("photo") and max(shot_lengths(scene)) > PHOTO_MOVE_MAX + 0.005:
                 problems.append(f"beat {beat}: the photo runs {scene['duration']:.1f} s; a photo move lasts "
                                 f"at most {PHOTO_MOVE_MAX:g} s, so shorten the line or split the beat")
                 continue
@@ -386,7 +415,10 @@ def main(argv=None):
         found += record["problems"]
         for page in record["pages"]:
             print(page, file=sys.stderr)
-    print(json.dumps({"problems": found}, indent=2, ensure_ascii=False))
+    report = {"problems": found}
+    if episode is not None:
+        report["shots"] = shot_summary(episode)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
     return 1 if found else 0
 
 
