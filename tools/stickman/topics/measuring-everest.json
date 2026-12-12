@@ -22,27 +22,68 @@
     "pace": 0.93
   },
   "cast": {
-    "sikdar": {"rig": "man", "outfit": "coat", "colour": "white", "hair": "short", "skin": "brown"},
-    "everest": {"rig": "man", "outfit": "coat", "colour": "denim", "accent": "gold", "hair": "short", "beard": true, "skin": "light"},
-    "waugh": {"rig": "man", "outfit": "jacket", "colour": "denim", "hair": "short", "skin": "light"},
-    "surveyor": {"rig": "man", "outfit": "jacket", "colour": "ivory", "headwear": "turban", "hair": "short", "skin": "brown"}
+    "sikdar": {
+      "rig": "man",
+      "outfit": "coat",
+      "colour": "white",
+      "hair": "short",
+      "skin": "brown"
+    },
+    "everest": {
+      "rig": "man",
+      "outfit": "coat",
+      "colour": "denim",
+      "accent": "gold",
+      "hair": "short",
+      "beard": true,
+      "skin": "light"
+    },
+    "waugh": {
+      "rig": "man",
+      "outfit": "jacket",
+      "colour": "denim",
+      "hair": "short",
+      "skin": "light"
+    },
+    "surveyor": {
+      "rig": "man",
+      "outfit": "jacket",
+      "colour": "ivory",
+      "headwear": "turban",
+      "hair": "short",
+      "skin": "brown"
+    }
   },
   "chapters": [
     {
       "id": "open",
       "role": "cold_open",
-      "stamp": {"date": "March 1856", "place": "Dehra Dun"},
+      "stamp": {
+        "date": "March 1856",
+        "place": "Dehra Dun"
+      },
       "beats": [
         {
           "id": "letter",
           "say": "March 1856. In Dehra Dun, a letter is written that will change every map of the world.",
-          "show": {"type": "story", "place": "workshop", "subject": "waugh", "shot": "medium", "mood": "dusk", "gesture": "think"},
+          "show": {
+            "type": "story",
+            "place": "workshop",
+            "subject": "waugh",
+            "shot": "medium",
+            "mood": "dusk",
+            "gesture": "think"
+          },
           "music": "low"
         },
         {
           "id": "height",
           "say": "It gives the height of a mountain that no one had ever climbed: twenty nine thousand and two feet.",
-          "show": {"type": "number", "value": "29,002 ft", "label": "the height of Peak XV, announced in 1856"}
+          "show": {
+            "type": "number",
+            "value": "29,002 ft",
+            "label": "the height of Peak XV, announced in 1856"
+          }
         }
       ]
     },
@@ -53,7 +94,12 @@
         {
           "id": "question",
           "say": "So how do you measure a mountain you are not even allowed to walk up to?",
-          "show": {"type": "story", "place": "mountains", "shot": "extreme-wide", "mood": "dawn"},
+          "show": {
+            "type": "story",
+            "place": "mountains",
+            "shot": "extreme-wide",
+            "mood": "dawn"
+          },
           "hold": 1.0
         }
       ]
@@ -67,8 +113,21 @@
         {
           "id": "baseline",
           "say": "On 10 April 1802, William Lambton began measuring a straight line on the ground near Madras. It ran for about twelve kilometres.",
-          "show": {"type": "story", "place": "plain", "subject": "surveyor", "shot": "wide", "mood": "day"},
-          "over": [{"type": "stamp", "date": "10 April 1802", "place": "Madras", "at_word": "1802"}]
+          "show": {
+            "type": "story",
+            "place": "plain",
+            "subject": "surveyor",
+            "shot": "wide",
+            "mood": "day"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "10 April 1802",
+              "place": "Madras",
+              "at_word": "1802"
+            }
+          ]
         },
         {
           "id": "triangles",
@@ -77,10 +136,26 @@
             "type": "process",
             "heading": "How triangulation works",
             "steps": [
-              {"text": "Measure a baseline", "icon": "ruler", "at_word": "baseline"},
-              {"text": "Sight a far point", "icon": "telescope", "at_word": "sight"},
-              {"text": "Measure the angles", "icon": "compass", "at_word": "angles"},
-              {"text": "Work out the distance", "icon": "calculator", "at_word": "trigonometry"}
+              {
+                "text": "Measure a baseline",
+                "icon": "ruler",
+                "at_word": "baseline"
+              },
+              {
+                "text": "Sight a far point",
+                "icon": "telescope",
+                "at_word": "sight"
+              },
+              {
+                "text": "Measure the angles",
+                "icon": "compass",
+                "at_word": "angles"
+              },
+              {
+                "text": "Work out the distance",
+                "icon": "calculator",
+                "at_word": "trigonometry"
+              }
             ]
           }
         },
@@ -92,19 +167,50 @@
             "view": "country:India",
             "zoom_from": "world",
             "heading": "The Great Arc",
-            "pins": [{"label": "Madras", "place": "Chennai", "at_word": "triangle"}],
-            "routes": [{"from": {"lat": 8.08, "lon": 77.55}, "to": {"lat": 30.32, "lon": 78.03}, "label": "About 2,400 km", "at_word": "crept"}]
+            "pins": [
+              {
+                "label": "Madras",
+                "place": "Chennai",
+                "at_word": "triangle"
+              }
+            ],
+            "routes": [
+              {
+                "from": {
+                  "lat": 8.08,
+                  "lon": 77.55
+                },
+                "to": {
+                  "lat": 30.32,
+                  "lon": 78.03
+                },
+                "label": "About 2,400 km",
+                "at_word": "crept"
+              }
+            ]
           }
         },
         {
           "id": "theodolite",
-          "say": "The great theodolite that measured the angles weighed about half a ton. It took a team of men to carry it from hill to hill.",
-          "show": {"type": "story", "place": "hill-road", "subject": "surveyor", "shot": "medium", "mood": "day"}
+          "say": "The great theodolite weighed about half a ton, and a team of men carried it from hill to hill. Lambton died in 1823, still working on the arc.",
+          "show": {
+            "type": "story",
+            "place": "hill-road",
+            "subject": "surveyor",
+            "shot": "medium",
+            "mood": "day"
+          }
         },
         {
           "id": "everest-takes-over",
-          "say": "Lambton died in 1823, still working on the arc. George Everest took over, and in 1830 he became Surveyor General of India.",
-          "show": {"type": "person", "name": "George Everest", "role": "Surveyor General of India", "years": "1790–1866", "cast": "everest"}
+          "say": "In 1823 George Everest took over the arc. In 1830 he became Surveyor General of India.",
+          "show": {
+            "type": "person",
+            "name": "George Everest",
+            "role": "Surveyor General of India",
+            "years": "1790–1866",
+            "cast": "everest"
+          }
         }
       ]
     },
@@ -119,23 +225,73 @@
           "say": "By the 1840s the survey reached the foothills. But Nepal was closed to foreigners, so the peaks had to be measured from India.",
           "show": {
             "type": "map",
-            "view": [80, 24, 92, 31],
+            "view": [
+              80,
+              24,
+              92,
+              31
+            ],
             "zoom_from": "previous",
             "heading": "Watching from the plains",
-            "regions": [{"name": "Nepal", "label": "Closed to foreigners", "at_word": "nepal"}],
-            "pins": [{"label": "Peak XV", "lat": 27.988, "lon": 86.925, "at_word": "peaks"}]
+            "regions": [
+              {
+                "name": "Nepal",
+                "label": "Closed to foreigners",
+                "at_word": "nepal"
+              }
+            ],
+            "pins": [
+              {
+                "label": "Peak XV",
+                "lat": 27.988,
+                "lon": 86.925,
+                "at_word": "peaks"
+              }
+            ]
           }
         },
         {
           "id": "far-away",
           "say": "From 1849 to 1851, James Nicolson sighted one distant summit from six stations. Most of them were more than a hundred and sixty kilometres away.",
-          "show": {"type": "story", "place": "snowy-mountain-path", "subject": "surveyor", "shot": "wide", "mood": "dawn"},
-          "over": [{"type": "number", "value": 6, "label": "stations that sighted Peak XV", "style": "grid", "at_word": "six"}]
+          "show": {
+            "type": "story",
+            "place": "snowy-mountain-path",
+            "subject": "surveyor",
+            "shot": "wide",
+            "mood": "dawn"
+          },
+          "over": [
+            {
+              "type": "number",
+              "value": 6,
+              "label": "stations that sighted Peak XV",
+              "style": "grid",
+              "at_word": "six"
+            }
+          ]
         },
         {
           "id": "sikdar-card",
-          "say": "The readings went to Radhanath Sikdar, a mathematician from Calcutta. He had joined the survey in 1831 as a computer, a person who did calculations by hand.",
-          "show": {"type": "person", "name": "Radhanath Sikdar", "role": "Chief Computer of the survey", "years": "1813–1870", "cast": "sikdar"}
+          "say": "The readings went to Radhanath Sikdar, a mathematician from Calcutta.",
+          "show": {
+            "type": "person",
+            "name": "Radhanath Sikdar",
+            "role": "Chief Computer of the survey",
+            "years": "1813–1870",
+            "cast": "sikdar"
+          }
+        },
+        {
+          "id": "computer",
+          "say": "He had joined the survey in 1831 as a computer. That was a person who did the calculations by hand.",
+          "show": {
+            "type": "story",
+            "place": "classroom",
+            "subject": "sikdar",
+            "shot": "medium",
+            "mood": "day",
+            "gesture": "think"
+          }
         },
         {
           "id": "corrections",
@@ -145,17 +301,40 @@
             "heading": "From readings to a height",
             "layout": "column",
             "steps": [
-              {"text": "Six sets of angles", "icon": "telescope", "at_word": "angles"},
-              {"text": "Correct for bending light", "icon": "sun", "at_word": "light"},
-              {"text": "Correct for the curve", "icon": "globe", "at_word": "curves"},
-              {"text": "Solve each triangle", "icon": "calculator", "at_word": "solved"}
+              {
+                "text": "Six sets of angles",
+                "icon": "telescope",
+                "at_word": "angles"
+              },
+              {
+                "text": "Correct for bending light",
+                "icon": "sun",
+                "at_word": "light"
+              },
+              {
+                "text": "Correct for the curve",
+                "icon": "globe",
+                "at_word": "curves"
+              },
+              {
+                "text": "Solve each triangle",
+                "icon": "calculator",
+                "at_word": "solved"
+              }
             ]
           }
         },
         {
           "id": "result",
           "say": "By 1852 the answer was clear. Peak XV was higher than Kangchenjunga, which everyone had thought was the tallest.",
-          "show": {"type": "story", "place": "classroom", "subject": "sikdar", "shot": "close", "mood": "night", "gesture": "hold-up"}
+          "show": {
+            "type": "story",
+            "place": "classroom",
+            "subject": "sikdar",
+            "shot": "close",
+            "mood": "night",
+            "gesture": "hold-up"
+          }
         }
       ]
     },
@@ -168,7 +347,16 @@
         {
           "id": "two-feet",
           "say": "The sums came to exactly twenty nine thousand feet. It is often said two feet were added, so the figure would not look like a guess.",
-          "show": {"type": "story", "place": "workshop", "subject": "waugh", "cast": ["sikdar"], "shot": "medium", "mood": "dusk"}
+          "show": {
+            "type": "story",
+            "place": "workshop",
+            "subject": "waugh",
+            "cast": [
+              "sikdar"
+            ],
+            "shot": "medium",
+            "mood": "dusk"
+          }
         },
         {
           "id": "letter-card",
@@ -178,7 +366,11 @@
             "kind": "letter",
             "title": "Peak XV",
             "meta": "Dehra Dun, March 1856",
-            "lines": ["Height of Peak XV: 29,002 feet", "Higher than Kangchenjunga", "Proposed name: Mont Everest"],
+            "lines": [
+              "Height of Peak XV: 29,002 feet",
+              "Higher than Kangchenjunga",
+              "Proposed name: Mont Everest"
+            ],
             "highlight": 2,
             "stamp": "1856",
             "at_word": "name"
@@ -187,7 +379,14 @@
         {
           "id": "waugh-quote",
           "say": "Waugh wrote of a mountain most probably the highest in the world, without any local name that we can discover.",
-          "show": {"type": "quote", "text": "Most probably the highest in the world, without any local name that we can discover.", "speaker": "waugh", "name": "Andrew Waugh", "role": "Surveyor General of India", "year": 1856}
+          "show": {
+            "type": "quote",
+            "text": "Most probably the highest in the world, without any local name that we can discover.",
+            "speaker": "waugh",
+            "name": "Andrew Waugh",
+            "role": "Surveyor General of India",
+            "year": 1856
+          }
         },
         {
           "id": "dates",
@@ -197,12 +396,38 @@
             "heading": "From a line to a name",
             "focus": 4,
             "events": [
-              {"year": 1802, "label": "Survey begins at Madras", "emblem": "ruler"},
-              {"year": 1830, "label": "Everest becomes Surveyor General", "emblem": "compass"},
-              {"year": 1852, "label": "Peak XV found highest", "emblem": "pen"},
-              {"year": 1856, "label": "29,002 feet announced", "emblem": "scroll"},
-              {"year": 1865, "label": "The name made official", "emblem": "flag", "at_word": "1865"},
-              {"year": 1953, "label": "First ascent", "emblem": "mountain", "at_word": "1953"}
+              {
+                "year": 1802,
+                "label": "Survey begins at Madras",
+                "emblem": "ruler"
+              },
+              {
+                "year": 1830,
+                "label": "Everest becomes Surveyor General",
+                "emblem": "compass"
+              },
+              {
+                "year": 1852,
+                "label": "Peak XV found highest",
+                "emblem": "pen"
+              },
+              {
+                "year": 1856,
+                "label": "29,002 feet announced",
+                "emblem": "scroll"
+              },
+              {
+                "year": 1865,
+                "label": "The name made official",
+                "emblem": "flag",
+                "at_word": "1865"
+              },
+              {
+                "year": 1953,
+                "label": "First ascent",
+                "emblem": "mountain",
+                "at_word": "1953"
+              }
             ]
           }
         }
@@ -219,11 +444,29 @@
           "show": {
             "type": "compare",
             "heading": "Then and now",
-            "left": {"title": "1856", "sub": "The Great Trigonometrical Survey", "emblem": "telescope"},
-            "right": {"title": "2020", "sub": "Nepal and China", "emblem": "satellite"},
+            "left": {
+              "title": "1856",
+              "sub": "The Great Trigonometrical Survey",
+              "emblem": "telescope"
+            },
+            "right": {
+              "title": "2020",
+              "sub": "Nepal and China",
+              "emblem": "satellite"
+            },
             "rows": [
-              {"label": "Height", "left": "29,002 ft (8,840 m)", "right": "8,848.86 m", "at_word": "8,848.86"},
-              {"label": "Measured from", "left": "Stations in India", "right": "The summit itself", "at_word": "summit"}
+              {
+                "label": "Height",
+                "left": "29,002 ft (8,840 m)",
+                "right": "8,848.86 m",
+                "at_word": "8,848.86"
+              },
+              {
+                "label": "Measured from",
+                "left": "Stations in India",
+                "right": "The summit itself",
+                "at_word": "summit"
+              }
             ]
           }
         },
@@ -235,15 +478,28 @@
             "subject": "earth",
             "heading": "What lifts the Himalaya",
             "parts": [
-              {"part": "crust", "label": "The crust, where plates collide", "at_word": "crust"},
-              {"part": "mantle", "label": "The mantle beneath", "at_word": "pushing"}
+              {
+                "part": "crust",
+                "label": "The crust, where plates collide",
+                "at_word": "crust"
+              },
+              {
+                "part": "mantle",
+                "label": "The mantle beneath",
+                "at_word": "pushing"
+              }
             ]
           }
         },
         {
           "id": "legacy",
           "say": "The peak carries the name of a man who never saw it. The sums that found it were done by a mathematician in Calcutta.",
-          "show": {"type": "story", "place": "mountains", "shot": "wide", "mood": "dusk"}
+          "show": {
+            "type": "story",
+            "place": "mountains",
+            "shot": "wide",
+            "mood": "dusk"
+          }
         }
       ]
     },
@@ -251,7 +507,10 @@
       "id": "end",
       "role": "end",
       "beats": [
-        {"id": "close", "say": "Whose name would you have given the mountain?"}
+        {
+          "id": "close",
+          "say": "Whose name would you have given the mountain?"
+        }
       ]
     }
   ]
