@@ -787,7 +787,7 @@ def render_episode(source, work, output, args):
              "-of", "default=nw=1:nk=1", str(voice)], text=True))
 
     end = scenes[-1]
-    cta = (packaging.story_cta(episode.get("title"))
+    cta = (packaging.story_cta(episode.get("title"), myth=bool(episode.get("tradition")))
            if episode.get("format") == "story" and end.get("id") == "end"
            and (end.get("card") or {}).get("calm") and end.get("narration", "").strip() else None)
     headlines = {scenes[i]["id"] for i in sound.headline_turns(scenes)} if episode.get("format") == "story" else set()

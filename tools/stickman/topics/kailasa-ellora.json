@@ -1,0 +1,367 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "kailasa-ellora",
+    "title": "The Temple Carved From a Hill",
+    "series": "History Stories",
+    "publish_at": "2027-02-07T18:30:00+05:30",
+    "youtube": {
+      "title": "The Temple Carved From a Hill | Kailasa, Ellora",
+      "description": "In the eighth century, workers at Ellora cut a whole temple out of one basalt hill, from the top down. The story of the Kailasa temple, Cave 16.",
+      "tags": [
+        "Kailasa temple",
+        "Ellora caves",
+        "Rashtrakuta",
+        "history of India",
+        "Maharashtra",
+        "rock-cut architecture"
+      ]
+    }
+  },
+  "cast": {
+    "carver": {
+      "rig": "man",
+      "outfit": "tunic",
+      "colour": "clay",
+      "accent": "cream",
+      "hair": "short",
+      "skin": "brown",
+      "beard": true,
+      "tradition": "plain",
+      "name": "Stone carver",
+      "role": "One of the Ellora workers"
+    },
+    "king": {
+      "rig": "man",
+      "outfit": "robe",
+      "colour": "gold",
+      "accent": "red",
+      "headwear": "crown",
+      "hair": "long",
+      "skin": "brown",
+      "beard": true,
+      "tradition": "plain",
+      "name": "Krishna I",
+      "role": "Rashtrakuta king"
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "stamp": {
+        "date": "Around 760 CE",
+        "place": "Ellora, Maharashtra",
+        "sub": "Cave 16",
+        "style": "typewriter"
+      },
+      "beats": [
+        {
+          "id": "climb",
+          "say": "Around 760, at Ellora, workers climb to the top of a basalt hill and begin to cut downward.",
+          "show": {
+            "type": "story",
+            "about": "hammer",
+            "place": "rocky-mountain",
+            "subject": "carver",
+            "shot": "wide",
+            "mood": "dawn"
+          },
+          "music": "low"
+        },
+        {
+          "id": "tonnes",
+          "say": "By the time they stopped, an estimated two hundred thousand tonnes of rock had been carried away.",
+          "show": {
+            "type": "number",
+            "value": "200,000 tonnes",
+            "label": "of rock cut away, by one estimate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "role": "question",
+      "beats": [
+        {
+          "id": "why",
+          "say": "What was left behind was a temple. So how do you build a temple by taking stone away?",
+          "show": {
+            "type": "story",
+            "place": "hindu-temple",
+            "shot": "establishing",
+            "mood": "day"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "cut",
+      "role": "chapter",
+      "title": "One rock, from the top down",
+      "emblem": "hammer",
+      "beats": [
+        {
+          "id": "where",
+          "say": "Ellora sits in the hills of Maharashtra, about thirty kilometres from Aurangabad.",
+          "show": {
+            "type": "map",
+            "view": "region:Maharashtra",
+            "zoom_from": "country:India",
+            "heading": "Ellora, Maharashtra",
+            "pins": [
+              {
+                "label": "Ellora",
+                "lat": 20.026,
+                "lon": 75.179,
+                "at_word": "ellora"
+              },
+              {
+                "label": "Aurangabad",
+                "lat": 19.876,
+                "lon": 75.343,
+                "at_word": "aurangabad"
+              }
+            ]
+          }
+        },
+        {
+          "id": "caves",
+          "say": "Ellora has thirty four caves, cut by Buddhists, Hindus and Jains. Kailasa is cave sixteen.",
+          "show": {
+            "type": "number",
+            "value": 34,
+            "label": "caves at Ellora: Buddhist, Hindu and Jain",
+            "style": "grid"
+          }
+        },
+        {
+          "id": "how",
+          "say": "First they cut three deep trenches into the hill. Then they carved the temple from the top, finishing each level before going lower.",
+          "show": {
+            "type": "process",
+            "heading": "Building by taking away",
+            "steps": [
+              {
+                "text": "Cut three trenches",
+                "icon": "pick"
+              },
+              {
+                "text": "Carve from the top",
+                "icon": "hammer",
+                "at_word": "top"
+              },
+              {
+                "text": "Finish each level",
+                "icon": "ladder",
+                "at_word": "finishing"
+              },
+              {
+                "text": "Work downward",
+                "icon": "down-arrow",
+                "at_word": "lower"
+              }
+            ]
+          }
+        },
+        {
+          "id": "parts",
+          "say": "At the top is the shikhara, the tower. Below it lies the mandapa, the pillared hall, and deep inside, the shrine.",
+          "show": {
+            "type": "cutaway",
+            "subject": "temple",
+            "reveal": "top-down",
+            "heading": "Inside Kailasa",
+            "parts": [
+              {
+                "part": "shikhara",
+                "label": "The tower"
+              },
+              {
+                "part": "mandapa",
+                "label": "The pillared hall",
+                "at_word": "mandapa"
+              },
+              {
+                "part": "garbhagriha",
+                "label": "The shrine",
+                "at_word": "shrine"
+              }
+            ]
+          }
+        },
+        {
+          "id": "mistake",
+          "say": "There was no room for mistakes. Stone cut away in the wrong place could never be put back.",
+          "show": {
+            "type": "story",
+            "about": "hammer",
+            "place": "rocky-mountain",
+            "subject": "carver",
+            "shot": "close",
+            "mood": "day"
+          }
+        }
+      ]
+    },
+    {
+      "id": "king",
+      "role": "chapter",
+      "title": "A mountain for Shiva",
+      "emblem": "crown",
+      "beats": [
+        {
+          "id": "krishna",
+          "say": "The work is credited to Krishna the First, a king of the Rashtrakuta dynasty, in the eighth century.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "indian-palace",
+            "subject": "king",
+            "shot": "medium",
+            "mood": "day"
+          },
+          "over": [
+            {
+              "type": "person",
+              "name": "Krishna I",
+              "role": "Rashtrakuta king",
+              "years": "8th century",
+              "cast": "king",
+              "at_word": "krishna"
+            }
+          ]
+        },
+        {
+          "id": "kailash",
+          "say": "The temple is named for Mount Kailash, Shiva's home in the Himalayas. The builders made a mountain of their own.",
+          "show": {
+            "type": "compare",
+            "heading": "Two Kailashas",
+            "left": {
+              "title": "Mount Kailash",
+              "sub": "Shiva's home in the Himalayas",
+              "emblem": "mountain"
+            },
+            "right": {
+              "title": "Kailasa temple",
+              "sub": "Cave 16, Ellora",
+              "emblem": "temple"
+            },
+            "rows": [
+              {
+                "label": "Where",
+                "left": "The Himalayas",
+                "right": "Ellora, Maharashtra"
+              },
+              {
+                "label": "Made of",
+                "left": "Snow and rock",
+                "right": "One basalt hill",
+                "at_word": "builders"
+              }
+            ]
+          }
+        },
+        {
+          "id": "plates",
+          "say": "A copper plate grant from 812 says even the gods, in their sky chariots, stopped to stare.",
+          "show": {
+            "type": "document",
+            "kind": "order",
+            "title": "Copper plate grant",
+            "meta": "Baroda plates, 812 CE",
+            "lines": [
+              "A temple on the hill at Elapura",
+              "Gods in their sky chariots stop in wonder",
+              "Its own builder asks how he made it"
+            ],
+            "highlight": 1,
+            "at_word": "gods",
+            "stamp": "812 CE",
+            "heading": "What the plates say"
+          }
+        },
+        {
+          "id": "builder",
+          "say": "The same plates say its builder was amazed too. He asked how he could ever have made it.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "hindu-temple",
+            "subject": "carver",
+            "pose": "think",
+            "shot": "wide",
+            "mood": "dusk"
+          }
+        }
+      ]
+    },
+    {
+      "id": "today",
+      "role": "legacy",
+      "title": "Still standing",
+      "beats": [
+        {
+          "id": "dates",
+          "say": "Kailasa was carved around 760. Ellora became a World Heritage Site in 1983, and the temple still stands today.",
+          "show": {
+            "type": "timeline",
+            "heading": "Kailasa, Cave 16",
+            "focus": 2,
+            "events": [
+              {
+                "year": 760,
+                "label": "Kailasa is carved",
+                "emblem": "hammer",
+                "at_word": "760"
+              },
+              {
+                "year": 1983,
+                "label": "World Heritage Site",
+                "emblem": "globe",
+                "at_word": "1983"
+              },
+              {
+                "year": 2026,
+                "label": "Still standing",
+                "emblem": "temple",
+                "at_word": "stands"
+              }
+            ]
+          }
+        },
+        {
+          "id": "found",
+          "say": "Most buildings are put together. This one was found inside a hill, by people who took away everything that was not the temple.",
+          "show": {
+            "type": "story",
+            "place": "hindu-temple",
+            "shot": "extreme-wide",
+            "mood": "dusk"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "Today",
+              "place": "Ellora, Maharashtra",
+              "at_word": "most"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "close",
+          "say": "If you had to carve it, where would you make the very first cut?"
+        }
+      ]
+    }
+  ]
+}
