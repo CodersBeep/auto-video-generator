@@ -228,6 +228,7 @@
           "say": "Heaven had a door no dog could pass, and a king who would not go in without his dog.",
           "show": {
             "type": "story",
+            "about": "door",
             "place": "svarga",
             "subject": "yudhishthira",
             "cast": [
@@ -249,6 +250,7 @@
           "say": "Why would a king who had lost everything turn down paradise for a stray?",
           "show": {
             "type": "story",
+            "about": "place",
             "place": "snowy-mountain-path",
             "subject": "dog",
             "shot": "close",
@@ -269,6 +271,7 @@
           "say": "The Mahabharata's Mahaprasthanika Parva shows Yudhishthira walking north over sand, stones and snow, a dog at his heels.",
           "show": {
             "type": "story",
+            "about": "place",
             "place": "snowy-mountain-path",
             "subject": "yudhishthira",
             "cast": [
@@ -284,6 +287,7 @@
           "say": "Draupadi falls on the climb. Bhima asks why; Yudhishthira says she loved Arjuna more than the others.",
           "show": {
             "type": "story",
+            "about": "place",
             "subject": "draupadi",
             "cast": [
               "bhima",
@@ -297,6 +301,7 @@
           "say": "Sahadeva falls next. Yudhishthira says he thought himself the wisest, and wisdom without humility left him.",
           "show": {
             "type": "story",
+            "about": "place",
             "subject": "sahadeva",
             "cast": [
               "yudhishthira"
@@ -309,6 +314,7 @@
           "say": "Nakula falls, and Yudhishthira says he was too proud of his beauty.",
           "show": {
             "type": "story",
+            "about": "place",
             "subject": "nakula",
             "cast": [
               "yudhishthira"
@@ -321,6 +327,7 @@
           "say": "Arjuna falls. Yudhishthira says he boasted of defeating all enemies in a day, and broke that promise.",
           "show": {
             "type": "story",
+            "about": "place",
             "subject": "arjuna",
             "cast": [
               "yudhishthira"
@@ -333,6 +340,7 @@
           "say": "Bhima falls. Yudhishthira names his gluttony and his pride in his strength.",
           "show": {
             "type": "story",
+            "about": "place",
             "subject": "bhima",
             "cast": [
               "yudhishthira"
@@ -345,6 +353,7 @@
           "say": "Then he walks on without looking back.",
           "show": {
             "type": "story",
+            "about": "place",
             "subject": "yudhishthira",
             "cast": [
               "dog"
@@ -365,6 +374,7 @@
           "say": "Alone now, Yudhishthira climbs the mountain, and the scruffy dog keeps pace through the silent cold.",
           "show": {
             "type": "story",
+            "about": "place",
             "subject": "yudhishthira",
             "cast": [
               "dog"
@@ -377,7 +387,8 @@
           "id": "indra",
           "say": "Indra arrives in a radiant chariot, offering heaven, but the dog must stay behind.",
           "show": {
-            "type": "story",
+            "type": "story", "gesture": "wave",
+            "about": "celestial-chariot",
             "subject": "indra",
             "cast": [
               "yudhishthira",
@@ -391,6 +402,7 @@
           "say": "Yudhishthira refuses to enter heaven without the dog: abandoning a faithful companion is not righteous.",
           "show": {
             "type": "story",
+            "about": "place",
             "subject": "yudhishthira",
             "cast": [
               "dog",
@@ -404,6 +416,7 @@
           "say": "The scruffy dog transforms into Dharma, god of righteousness and Yudhishthira's father, praising his loyalty.",
           "show": {
             "type": "story",
+            "about": "place",
             "subject": "dharma",
             "cast": [
               "yudhishthira"
@@ -423,7 +436,8 @@
           "id": "duryodhana",
           "say": "In heaven, Yudhishthira sees Duryodhana enjoying glory, and asks to be taken where his brothers are.",
           "show": {
-            "type": "story",
+            "type": "story", "gesture": "recoil",
+            "about": "place",
             "place": "svarga",
             "subject": "yudhishthira",
             "cast": [
@@ -437,6 +451,7 @@
           "say": "His face crumples at the cries. Gods reveal the test; he embraces Draupadi and brothers. Faithfulness outlasts reward.",
           "show": {
             "type": "story",
+            "about": "place",
             "place": "svarga",
             "subject": "yudhishthira",
             "cast": [

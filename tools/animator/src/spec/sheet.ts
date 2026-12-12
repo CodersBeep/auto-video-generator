@@ -109,13 +109,25 @@ export function momentOf(scene: Scene): number {
   return Math.round(Math.max(0, Math.min(last, at)) * 100) / 100;
 }
 
-/** One moment per scene of the episode, in order, with the beat and chapter it belongs to. */
+/** Seconds after a camera cut that its picture is taken: the cut has landed and the camera has started to move. */
+export const AFTER_CUT = 0.6;
+
+/**
+ * One moment per scene of the episode, in order, with the beat and chapter it belongs to. A story shot that cuts away
+ * mid-line (to what the line is about, tools/stickman/coverage.py) gives two: the face before the cut, the cutaway
+ * after it.
+ */
 export function sheetMoments(episode: EpisodeSpec): Moment[] {
   let chapter = "";
-  return episode.scenes.map((scene, index) => {
+  return episode.scenes.flatMap((scene, index) => {
     if (scene.card?.chapter) chapter = scene.card.title ?? scene.id;
-    return {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene),
-      at: momentOf(scene)};
+    const base = {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene)};
+    const cut = fullFrame(scene) || scene.card ? undefined
+      : (scene.camera ?? []).find(key => key.ease === "cut" && key.t > 0.5 && key.t < scene.duration - AFTER_CUT);
+    if (!cut) return [{...base, at: momentOf(scene)}];
+    const before = Math.round(Math.max(0, Math.min(momentOf(scene), cut.t - 0.3)) * 100) / 100;
+    const after = Math.round(Math.min(scene.duration - 0.05, cut.t + AFTER_CUT) * 100) / 100;
+    return [{...base, at: before}, {...base, kind: `${base.kind}, cut to ${cut.shot}`, at: after}];
   });
 }
 

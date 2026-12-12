@@ -686,11 +686,29 @@ function withPush(scene: SceneSpec, state: SceneState, t: number, cam: Camera): 
   if (!push) return cam;
   const end = keys[i + 1]?.t ?? scene.duration;
   const progress = ease("inOut", clamp((t - keys[i].t) / Math.max(0.01, end - keys[i].t), 0, 1));
-  const pushed = {...cam, zoom: cam.zoom * (1 + push * progress)};
+  const pushed = moved(cam, push, progress, keys[i].move ?? "in");
   if (!keys[i].follow) return pushed;
   // A followed subject must stay inside the frame as the push closes in on it.
   const bounds = groupBounds(state, references(keys[i]), followPortrait(keys[i]), !followPortrait(keys[i]));
   return bounds ? fitGroup(bounds, pushed, scene.captions.length ? CAPTION_ZONE : 0, !followPortrait(keys[i])) : pushed;
+}
+
+/**
+ * The key's slow move at `progress` (0..1): in closes in by `amount`; out starts that much closer and pulls back to the
+ * planned frame; left and right travel sideways by `amount` of the view's width, centred on the planned frame. A
+ * sideways move on a frame that already shows the whole stage first closes in just enough to have room to travel,
+ * and never shows past the stage's edge.
+ */
+export function moved(cam: Camera, amount: number, progress: number, move: "in" | "out" | "left" | "right"): Camera {
+  if (move === "in") return {...cam, zoom: cam.zoom * (1 + amount * progress)};
+  if (move === "out") return {...cam, zoom: cam.zoom * (1 + amount * (1 - progress))};
+  // A view wider than the painted stage (extreme wide) has no edge to travel to: it closes in instead.
+  if (cam.zoom < 1) return {...cam, zoom: cam.zoom * (1 + amount * progress)};
+  const zoom = Math.max(cam.zoom, 1 / (1 - amount));
+  const viewW = STAGE.width / zoom;
+  const sign = move === "right" ? 1 : -1;
+  const cx = clamp(cam.cx + sign * (progress - 0.5) * amount * viewW, viewW / 2, STAGE.width - viewW / 2);
+  return {...cam, zoom, cx};
 }
 
 /** Camera at time t, retaining the current shot's subjects until the next key takes over. */

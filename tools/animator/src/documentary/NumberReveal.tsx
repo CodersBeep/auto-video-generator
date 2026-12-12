@@ -4,6 +4,7 @@ import type {NumberRevealSpec} from "../spec/schema";
 import {ease} from "../engine/ease";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {counted, presence} from "../theme/motion";
+import {OverPicture, cardGround} from "./kit";
 
 /**
  * One figure counted up with what it means: "93,000 soldiers surrendered". The figure counts from zero and settles,
@@ -59,6 +60,7 @@ export function NumberGraphic({number, theme, t, height, width}: {number: Number
   const px = scaled(height);
   const {palette: c, motion} = theme;
   const full = number.layout === "full";
+  const over = React.useContext(OverPicture);
   const grid = number.style === "grid";
   const {entered, opacity} = presence(theme, t, number.duration);
   if (opacity <= 0 && !full) return null;
@@ -95,7 +97,7 @@ export function NumberGraphic({number, theme, t, height, width}: {number: Number
     </div>
   );
   if (full) {
-    return <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, ${c.background} 0%, ${c.background_edge} 120%)`,
+    return <AbsoluteFill style={{background: cardGround(theme, "50% 45%", over),
       justifyContent: "center", alignItems: "center", padding: `${theme.spacing.safe_y * 100}% ${theme.spacing.safe_x * 100}%`}}>
       {block}
     </AbsoluteFill>;

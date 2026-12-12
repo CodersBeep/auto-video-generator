@@ -79,6 +79,7 @@
           "say": "At its foot, a shadow crosses a line on a marble scale. A moment later, it moves again.",
           "show": {
             "type": "story",
+            "about": "sundial",
             "place": "indian-palace",
             "shot": "close",
             "subject": "observer",
@@ -97,6 +98,7 @@
           "say": "How can a shadow tell you what time it is, and why might your watch disagree?",
           "show": {
             "type": "story",
+            "about": "watch",
             "place": "indian-palace",
             "shot": "extreme-wide",
             "time": "day"
@@ -134,6 +136,7 @@
           "say": "Jai Singh gave his astronomers instruments they could walk around, climb, and read with the naked eye.",
           "show": {
             "type": "story",
+            "about": "sundial",
             "place": "indian-palace",
             "shot": "medium",
             "subject": "jaisingh",
@@ -240,6 +243,7 @@
           "say": "As Earth turns, the edge of the shadow moves. Read its position against the lines to get the time.",
           "show": {
             "type": "story",
+            "about": "sundial",
             "place": "indian-palace",
             "shot": "close",
             "subject": "observer",
@@ -269,6 +273,7 @@
           "say": "At solar noon the Sun is at its highest point for the day. That moment depends on where you stand.",
           "show": {
             "type": "story",
+            "about": "sun",
             "place": "sky",
             "shot": "wide",
             "time": "day",
@@ -360,6 +365,7 @@
           "say": "Today you can stand by the Samrat Yantra and watch the edge creep across the scale.",
           "show": {
             "type": "story",
+            "about": "sundial",
             "place": "indian-palace",
             "shot": "medium",
             "subject": "visitor",

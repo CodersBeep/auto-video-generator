@@ -61,6 +61,7 @@
           "say": "Patan, Gujarat, around 1063. Queen Udayamati begins a stepwell, remembered as a memorial to King Bhima.",
           "show": {
             "type": "story",
+            "about": "place",
             "place": "indian-palace",
             "subject": "udayamati",
             "shot": "medium",
@@ -211,6 +212,7 @@
           "say": "Vishnu appears more than any other god. His ten avatars, the Dashavatara, are carved along the walls.",
           "show": {
             "type": "story",
+            "about": "statue",
             "place": "stepwell",
             "subject": "vishnu",
             "shot": "medium",
@@ -278,6 +280,7 @@
           "say": "In the 1890s, the archaeologists Henry Cousens and James Burgess found a great pit here. Only the well shaft and a few pillars showed above the ground.",
           "show": {
             "type": "story",
+            "about": "shovel",
             "place": "plain",
             "subject": "cousens",
             "shot": "wide",
@@ -318,6 +321,7 @@
           "say": "During the excavation, a figure of Queen Udayamati herself was found in the stepwell.",
           "show": {
             "type": "story",
+            "about": "statue",
             "place": "stepwell",
             "subject": "udayamati",
             "shot": "close",

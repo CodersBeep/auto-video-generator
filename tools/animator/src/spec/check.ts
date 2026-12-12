@@ -37,7 +37,11 @@ function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, co
   for (const [index, key] of keys.entries()) {
     if (!key.frame?.length) continue;
     const start = Math.ceil((index === 0 ? 0 : key.t) * episode.fps);
-    const endTime = context?.master ? scene.duration : Math.min(scene.duration, keys[index + 1]?.t ?? scene.duration);
+    // A held master view keeps this framing to the scene's end, unless the camera cuts away first (a cutaway to what
+    // the line is about, coverage.py): from the cut on, the frame shows something else.
+    const cutAt = keys.slice(index + 1).find(next => next.ease === "cut")?.t;
+    const endTime = context?.master ? Math.min(scene.duration, cutAt ?? scene.duration)
+      : Math.min(scene.duration, keys[index + 1]?.t ?? scene.duration);
     const end = Math.ceil(endTime * episode.fps) - 1;
     if (end < start) continue;
     const samples = new Set<number>([start, end]);

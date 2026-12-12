@@ -69,6 +69,7 @@
           "say": "Dehradun, 1852. A clerk in a survey office runs his numbers one more time. He has already checked them twice.",
           "show": {
             "type": "story",
+            "about": "notebook",
             "place": "workshop",
             "subject": "sikdar",
             "shot": "medium",
@@ -114,6 +115,7 @@
           "say": "So how do you measure a mountain you are not allowed to climb, from a hundred and fifty kilometres away, with nothing but brass, glass and arithmetic?",
           "show": {
             "type": "story",
+            "about": "mountain",
             "place": "plain",
             "subject": "porter",
             "shot": "wide",
@@ -134,6 +136,7 @@
           "say": "In April 1802, an infantry officer named William Lambton stretched a steel chain across the plain near Madras.",
           "show": {
             "type": "story",
+            "about": "chains",
             "place": "plain",
             "subject": "lambton",
             "cast": [
@@ -158,6 +161,7 @@
           "say": "Lambton had fought in America before he came to India. He believed the true shape of the Earth could be measured here, and he talked the East India Company into paying for it.",
           "show": {
             "type": "story",
+            "about": "map",
             "place": "city",
             "subject": "lambton",
             "shot": "medium",
@@ -207,6 +211,7 @@
           "say": "Know one side and two angles, and the other sides follow. Each new side becomes the base of the next triangle.",
           "show": {
             "type": "story",
+            "about": "blackboard",
             "place": "classroom",
             "subject": "lambton",
             "shot": "close",
@@ -218,6 +223,7 @@
           "say": "It sounds simple. But an error of a single second of arc, carried through hundreds of triangles, could move a town on the map by hundreds of metres. So every angle was read again and again, and averaged.",
           "show": {
             "type": "story",
+            "about": "map",
             "place": "lab",
             "subject": "lambton",
             "cast": [
@@ -264,6 +270,7 @@
           "say": "The angles were taken with a great theodolite, a brass instrument that weighed about half a tonne.",
           "show": {
             "type": "story",
+            "about": "telescope",
             "place": "workshop",
             "subject": "porter",
             "cast": [
@@ -277,6 +284,7 @@
           "say": "It took a dozen men to carry it. On one hill tower it swung into a wall and had to be rebuilt by hand.",
           "show": {
             "type": "story",
+            "about": "telescope",
             "place": "hill-road",
             "subject": "porter",
             "shot": "wide",
@@ -356,6 +364,7 @@
           "say": "His assistant, George Everest, took over. He was precise, impatient, and often ill with fever.",
           "show": {
             "type": "story",
+            "about": "place",
             "place": "forest",
             "subject": "everest",
             "shot": "medium",
@@ -377,6 +386,7 @@
           "say": "Everest was in his thirties when he took charge. He went home to England to recover, and came back with new instruments and a plan to finish the arc properly.",
           "show": {
             "type": "story",
+            "about": "telescope",
             "place": "city",
             "subject": "everest",
             "shot": "wide",
@@ -428,6 +438,7 @@
           "say": "Why go north at all? A long line from south to north shows how the Earth curves. Compare the distance on the ground with the change in the stars overhead, and you learn the planet's true shape.",
           "show": {
             "type": "story",
+            "about": "star",
             "place": "plain",
             "subject": "everest",
             "shot": "close",
@@ -448,6 +459,7 @@
           "say": "On the flat plains there were no hills to sight from. So the surveyors built towers of brick and stone, some ten metres high. Each one took months to raise.",
           "show": {
             "type": "story",
+            "about": "watchtower",
             "place": "terraced-fields",
             "subject": "porter",
             "cast": [
@@ -461,6 +473,7 @@
           "say": "At night, men on distant towers burned blue lights. By day they flashed mirrors at the sun, so the theodolite could find them.",
           "show": {
             "type": "story",
+            "about": "lantern",
             "place": "plain",
             "subject": "porter",
             "shot": "close",
@@ -473,6 +486,7 @@
           "say": "Then came the forests. Malaria and tigers killed more of the survey's men than any battle of the time.",
           "show": {
             "type": "story",
+            "about": "place",
             "place": "forest-dark",
             "subject": "porter",
             "cast": [
@@ -487,6 +501,7 @@
           "say": "Villagers sometimes took the towers and lights for spying, or for magic. Parties waited weeks for the haze to clear, so that a lamp sixty kilometres away could be seen at all.",
           "show": {
             "type": "story",
+            "about": "lantern",
             "place": "village",
             "subject": "porter",
             "shot": "medium",
@@ -562,6 +577,7 @@
           "say": "The survey hired young men who were good at mathematics. They were called computers.",
           "show": {
             "type": "story",
+            "about": "notebook",
             "place": "lab",
             "subject": "sikdar",
             "shot": "medium"
@@ -583,6 +599,7 @@
           "say": "Sikdar had studied at Hindu College in Calcutta, and his teachers sent his name to Everest. Everest valued him so highly that he refused to let him move to another job.",
           "show": {
             "type": "story",
+            "about": "book",
             "place": "classroom",
             "subject": "sikdar",
             "cast": [
@@ -630,6 +647,7 @@
           "say": "The peaks were more than a hundred and fifty kilometres away. They were given Roman numerals instead of names.",
           "show": {
             "type": "story",
+            "about": "mountain",
             "place": "mountains",
             "subject": "porter",
             "shot": "extreme-wide",
@@ -641,6 +659,7 @@
           "say": "From the plains, Peak XV did not even look like the highest. Nearer peaks seemed taller, the way a near hill can hide a far one. Only the numbers could tell them apart.",
           "show": {
             "type": "story",
+            "about": "mountain",
             "place": "mountains",
             "subject": "porter",
             "shot": "wide",
@@ -683,6 +702,7 @@
           "say": "The readings were worked through by hand, in long columns of logarithms. A slip in a single digit would have spoiled the whole result, so each sum was done twice by different men.",
           "show": {
             "type": "story",
+            "about": "notebook",
             "place": "lab",
             "subject": "sikdar",
             "shot": "close",
@@ -694,6 +714,7 @@
           "say": "The story told in the survey is that Sikdar walked into his chief's office and said he had found the highest mountain in the world.",
           "show": {
             "type": "story",
+            "about": "mountain",
             "place": "workshop",
             "subject": "sikdar",
             "shot": "close",
@@ -705,6 +726,7 @@
           "say": "The survey checked for four more years before it said so in public. Every station was worked out again, because a mistake here would be noticed by every scientist in Europe.",
           "show": {
             "type": "story",
+            "about": "notebook",
             "place": "classroom",
             "subject": "sikdar",
             "cast": [
@@ -775,6 +797,7 @@
           "say": "Beyond the Himalayas lay Tibet, closed to the British. So the survey trained men from the mountains, and sent them across dressed as traders and pilgrims.",
           "show": {
             "type": "story",
+            "about": "place",
             "place": "snowfield-road",
             "subject": "porter",
             "shot": "wide",
@@ -869,6 +892,7 @@
           "say": "He boiled water to read the height. Water boils at a lower temperature the higher you climb, so a thermometer hidden in his walking stick was his altimeter.",
           "show": {
             "type": "story",
+            "about": "thermometer",
             "place": "snowy-mountain-path",
             "subject": "porter",
             "shot": "close",
@@ -880,6 +904,7 @@
           "say": "In 1877 the Royal Geographical Society gave him its gold medal, for some of the boldest walking ever done for a map.",
           "show": {
             "type": "story",
+            "about": "mountain",
             "place": "mountains",
             "subject": "porter",
             "shot": "extreme-wide",
@@ -944,6 +969,7 @@
           "say": "Each new figure differs by a few metres. Snow on the summit rises and falls, the rock under the Himalayas is still pushed north, and even the level of the sea is a matter of definition.",
           "show": {
             "type": "story",
+            "about": "mountain",
             "place": "snowy-mountain-path",
             "subject": "porter",
             "shot": "wide",
@@ -964,6 +990,7 @@
           "say": "The towers of the Great Arc still stand in some villages. The office in Dehradun is still where India's maps are made.",
           "show": {
             "type": "story",
+            "about": "watchtower",
             "place": "village",
             "subject": "porter",
             "shot": "wide",
@@ -983,6 +1010,7 @@
           "say": "Radhanath Sikdar and the explorer Nain Singh appeared together on an Indian postage stamp in 2004. Most of the survey's chainmen and lamp carriers are not remembered by name at all.",
           "show": {
             "type": "story",
+            "about": "letter",
             "place": "classroom",
             "subject": "sikdar",
             "shot": "close"

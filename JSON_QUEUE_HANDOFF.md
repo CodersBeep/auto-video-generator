@@ -157,3 +157,19 @@ Every topic is checked for pacing and variety before it is queued, and a contact
 - **Queue:** `episode_job.topic_problems` adds the gate's problems (prefixed `quality gate:`), so the Java intake moves a failing file to `failed/` with the reasons. No Java change.
 - **Safe areas and the contact sheet:** `tsx render.ts sheet <episode.json> <prefix>` renders one still per picture at its fullest moment, measures every line of text in the browser, and writes `<prefix>.sheet-N.png` (30 stills a page, each labelled with its time, beat, kind and chapter, with text outside the safe area outlined in red) and `<prefix>.sheet.json`. `quality_gate.py sheet <topic.json> <prefix>` runs it from a topic. `preview.py --job` makes the sheet before narration and stops if any text crosses the safe area, so no narration requests are sent on a bad layout (`--no-sheet` skips it).
 - **Examples:** `tools/stickman/topics/great-arc.json` is a sample topic of about ten minutes (its facts need checking before it is published); `tools/stickman/fixtures/gate-bad-topic.json` breaks every rule on purpose. Tests: `test_quality_gate.py`, `tools/animator/tests/sheet.test.ts`.
+
+## Status 2026-12-12: edited coverage (cutaways, camera moves, cuts)
+
+A topic's story shots are now edited after staging, so a talking person is not held on screen for a whole line.
+
+- **Topic field:** a story beat with a `subject` or `cast` must name what the picture shows while they talk: `show.about`, a library prop (`sundial`, `telescope`, `notebook`, `monitor`...), an icon (`watch`, `sun`, `scroll`, `mountain`...) or `place`. A few everyday words map to props (`shadow`, `dial`, `yantra` → `sundial`). The schema refuses a missing `about`; the compiler refuses one it cannot draw. All topics in `tools/stickman/topics` have it.
+- **Editing pass:** `tools/stickman/coverage.py`, run last by `compile_topic.py` (after overlays are placed). It, in order:
+  - puts back a beat's subject or gesture when the sentence-shot pass dropped it;
+  - shows a face once per line, for at most 3 seconds, then cuts to what the line is about with the voice continuing; a later shot of the same face becomes a cutaway with the speaker in a small round inset (`scene.inset`), closer each time;
+  - changes the size or subject of a shot that would look the same as the one before;
+  - gives every story shot a slow camera move (`camera[].move`: in, out, left, right), alternating, sized by its length;
+  - cuts between shots in one place (with a short lead of the next picture under the end of the line, `scene.lead`, a J cut), and dissolves where the place or time changes; a writer's transition into a beat is kept;
+  - puts full-frame number, process and compare cards over a blurred, darkened still of the chapter's place (`scene.backdrop`) instead of a flat colour.
+- **Gate, two new rules:** a face fills the frame at most 4 seconds in a row across shots; every body chapter has at least one moving picture (a number, process, compare, map with pins or routes, a highlighted document, or a story shot with an action or an animated prop). Identical framing in consecutive story shots fails too.
+- **Animator:** `moved()` in `engine/camera.ts`, the `sundial` prop (its shadow sweeps the scale), the backdrop under cards (`Episode.tsx`, `documentary/kit.tsx`), and the contact sheet takes two stills of a shot that cuts mid-line (`spec/sheet.ts`). `check.ts` checks a held shot's framing only up to its next cut.
+- **Tests:** `tools/stickman/test_coverage.py`, `tools/animator/tests/editing.test.ts`.

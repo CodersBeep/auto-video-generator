@@ -24,6 +24,7 @@ import {DocumentGraphic} from "../documentary/Document";
 import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
 import {CutawayGraphic} from "../documentary/Cutaway";
+import {OverPicture} from "../documentary/kit";
 
 /**
  * The documentary picture that fills a scene, if it has one: a region map, a quote card, a timeline, a document, a
@@ -132,9 +133,10 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
 }
 
 /** A scene's picture: the scene itself, a replay of another scene (the cold open), or the end card. */
-function Shot({episode, scene, context, nextScene, nextContext, theme}: {
+function Shot({episode, scene, context, nextScene, nextContext, ground, groundContext, theme}: {
   episode: EpisodeSpec; scene: EpisodeSpec["scenes"][number]; context: ShotContext;
-  nextScene?: EpisodeSpec["scenes"][number]; nextContext?: ShotContext; theme: Theme;
+  nextScene?: EpisodeSpec["scenes"][number]; nextContext?: ShotContext;
+  ground?: EpisodeSpec["scenes"][number]; groundContext?: ShotContext; theme: Theme;
 }) {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
@@ -155,6 +157,12 @@ function Shot({episode, scene, context, nextScene, nextContext, theme}: {
     series={episode.series} />;
   // A map, quote card, timeline, document, comparison, process, cutaway or full-frame person card or number is the scene's whole picture.
   const picture = documentaryPicture(episode, scene, theme, frame / fps, fps, width, height);
+  if (picture && ground && overPicture(scene)) return (
+    <AbsoluteFill>
+      <BackdropPicture episode={episode} scene={ground} context={groundContext} fps={fps} />
+      <OverPicture.Provider value={true}>{picture}</OverPicture.Provider>
+    </AbsoluteFill>
+  );
   if (picture) return picture;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);
   if (!scene.replay || !source) return <Scene episode={episode} scene={scene} context={context} showTitles={episode.format !== "story"} />;
@@ -166,6 +174,33 @@ function Shot({episode, scene, context, nextScene, nextContext, theme}: {
         context={episodeShots(episode, sceneGround)[episode.scenes.indexOf(source)]} />
     </AbsoluteFill>
   );
+}
+
+/** Full-frame pictures that can sit over the story's place (a scene's `backdrop`) instead of a flat card. */
+export function overPicture(scene: EpisodeSpec["scenes"][number]): boolean {
+  return Boolean(scene.process || scene.compare || scene.number?.layout === "full");
+}
+
+/** Blur and dim of the place behind a full-frame card: soft enough that the card's text stays the subject. */
+export const BACKDROP_LOOK = {blur: 10, brightness: 0.55};
+
+/** The story scene a card refers to, held at its last frame, softened behind the card. */
+function BackdropPicture({episode, scene, context, fps}: {
+  episode: EpisodeSpec; scene: EpisodeSpec["scenes"][number]; context?: ShotContext; fps: number;
+}) {
+  const last = Math.max(0, Math.round(scene.duration * fps) - 1);
+  return <AbsoluteFill style={{filter: `blur(${BACKDROP_LOOK.blur}px) brightness(${BACKDROP_LOOK.brightness})`,
+    transform: "scale(1.05)"}}>
+    <SceneFrame episode={episode} scene={scene} frame={last} fps={fps} context={context} showTitles={false} />
+  </AbsoluteFill>;
+}
+
+/** Frames a scene's picture comes in ahead of its line (an L-cut): only on a plain cut, and never past the scene before. */
+export function leadFrames(episode: EpisodeSpec, i: number, fps: number): number {
+  const scene = episode.scenes[i];
+  if (i === 0 || !scene.lead || scene.transition_in !== "cut") return 0;
+  const before = episode.scenes[i - 1];
+  return Math.round(Math.min(scene.lead, before.duration / 3) * fps);
 }
 
 /** Start a sequence overlay on its turn. Older reveal headlines can use their staged reveal cue. */
@@ -231,13 +266,17 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         // Overlapping transitions extend this scene under the next; fades happen inside each scene.
         const tail = OVERLAPS.has(next) ? frames(next) : 0;
         const fadeOut = next.startsWith("fade") ? frames(next) : 0;
-        const length = slots[i].frames + tail;
+        const lead = leadFrames(episode, i, fps);
+        const length = slots[i].frames + tail + lead;
+        const groundAt = scene.backdrop ? episode.scenes.findIndex(other => other.id === scene.backdrop) : -1;
         return (
-          <Sequence key={scene.id} from={slots[i].from} durationInFrames={length} name={scene.id}>
+          <Sequence key={scene.id} from={slots[i].from - lead} durationInFrames={length} name={scene.id}>
             <Transition enter={{kind: into, frames: frames(into)}}
               exit={{kind: next, frames: next === "whip" || next === "slide" ? tail : fadeOut}} length={length}>
               <Shot episode={episode} scene={scene} context={contexts[i]} theme={theme}
-                nextScene={episode.scenes[i + 1]} nextContext={contexts[i + 1]} />
+                nextScene={episode.scenes[i + 1]} nextContext={contexts[i + 1]}
+                ground={groundAt >= 0 ? episode.scenes[groundAt] : undefined}
+                groundContext={groundAt >= 0 ? contexts[groundAt] : undefined} />
             </Transition>
           </Sequence>
         );

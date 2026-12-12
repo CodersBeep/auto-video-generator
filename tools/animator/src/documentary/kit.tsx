@@ -18,10 +18,35 @@ export function cardArea(theme: Theme, frameWidth = 1920, heading = false) {
   return {left, right: frameWidth - left, top, bottom, width: frameWidth - 2 * left, height: bottom - top};
 }
 
-export function Backdrop({theme, focus = "50% 50%", children}: {theme: Theme; focus?: string; children: React.ReactNode}) {
+/**
+ * True while a full-frame card is drawn over a picture of the story's place (a scene's `backdrop`, engine/Episode.tsx):
+ * the card's own ground turns into a dark veil, so the place shows through around the text.
+ */
+export const OverPicture = React.createContext(false);
+
+/** A colour of the theme ("#1c1a24" or "rgb(...)") at the given opacity. */
+export function withAlpha(colour: string, alpha: number): string {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim());
+  if (!hex) return colour;
+  const digits = hex[1].length === 3 ? hex[1].split("").map(d => d + d).join("") : hex[1];
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(digits.slice(i, i + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/** Opacity of the veil over the picture: the middle, where the text sits, darker than the edges. */
+export const VEIL = {centre: 0.74, edge: 0.5};
+
+/** The ground of a full-frame card: the theme's gradient, or the veil over the story's place. */
+export function cardGround(theme: Theme, focus: string, over: boolean): string {
   const c = theme.palette;
-  return <AbsoluteFill style={{background: `radial-gradient(ellipse at ${focus}, ${c.background} 0%, ${c.background_edge} 120%)`,
-    overflow: "hidden"}}>{children}</AbsoluteFill>;
+  return over
+    ? `radial-gradient(ellipse at ${focus}, ${withAlpha(c.background, VEIL.centre)} 0%, ${withAlpha(c.background_edge, VEIL.edge)} 120%)`
+    : `radial-gradient(ellipse at ${focus}, ${c.background} 0%, ${c.background_edge} 120%)`;
+}
+
+export function Backdrop({theme, focus = "50% 50%", children}: {theme: Theme; focus?: string; children: React.ReactNode}) {
+  const over = React.useContext(OverPicture);
+  return <AbsoluteFill style={{background: cardGround(theme, focus, over), overflow: "hidden"}}>{children}</AbsoluteFill>;
 }
 
 /** The card's heading, top left, with its accent rule drawing out under it. */

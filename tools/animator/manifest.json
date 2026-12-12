@@ -2070,6 +2070,17 @@
       ],
       "floats": false
     },
+    "sundial": {
+      "description": "great stone sundial seen from the front: a tall gnomon wall over a curved marble scale, its shadow sweeping across the marks",
+      "parts": [],
+      "height": 150,
+      "eras": [
+        "ancient",
+        "medieval",
+        "modern"
+      ],
+      "floats": false
+    },
     "telescope": {
       "description": "telescope on a tripod",
       "parts": [
@@ -5145,6 +5156,7 @@
     "compare": "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: two sides with matching facts face each other across a centre rule; give rows, or one text per side",
     "process": "{steps[] (2-6; text up to 32 characters, or {text, icon, id, at_word or at}), edges[] ({from, to, label}: step ids or numbers from 1; left out, each step leads to the next), layout (row|column|cycle), heading}: steps whose arrows draw in as each arrives; two edges out of a step branch, a cycle loops back",
     "cutaway": "{subject (lander|rocket|earth|ground|temple), parts[] (part names, or {part, label, at_word or at}; 1-6), reveal (one-by-one|top-down), heading}: a cross-section drawn by code, each part labelled as the voice names it; parts per subject: lander (tanks, rover, solar, antenna, legs, engines, velocimeter, cameras); rocket (payload, upper-stage, core-stage, boosters, fairing, engines); earth (crust, mantle, outer-core, inner-core); ground (topsoil, subsoil, groundwater, bedrock); temple (garbhagriha, mandapa, kalasha, amalaka, shikhara, plinth)",
+    "story": "{place, room, time, mood, subject, cast[], pose, gesture, shot, push, about}: a drawn shot. With someone on screen, about names what the picture cuts to while they talk (a library prop, an icon in a word or two, or place); the face holds for a short look, never a whole line",
     "story_shots": [
       "extreme-wide",
       "establishing",

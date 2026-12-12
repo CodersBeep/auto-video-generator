@@ -119,7 +119,18 @@ export const StoryShow = z.object({
   gesture: id.optional(),
   shot: z.enum(STORY_SHOTS as [string, ...string[]]).optional(),
   push: z.number().min(0).max(0.3).optional(),
+  /**
+   * What the picture shows while the line is spoken, beside the person saying or doing it: a library prop
+   * ("sundial", "clock", "telescope"), an icon in a word or two ("sun", "watch", "compass"), or "place" for the
+   * setting itself. The compiler cuts to it after a short look at the face, so nobody talks over their own face
+   * for a whole line. Needed whenever someone is on screen (subject or cast).
+   */
+  about: z.string().trim().min(1).max(32).optional(),
 }).strict();
+
+/** The rule for a story beat with someone on screen, worded for the writer. */
+export const ABOUT_NEEDED = "someone is on screen, so name what the picture shows while they talk (about): a library " +
+  "prop such as sundial or clock, an icon such as sun or watch, or place for the setting";
 
 /** A figure filling the frame (documentary/NumberReveal.tsx). */
 export const NumberShow = z.object({type: z.literal("number"), ...numberFields}).strict();
@@ -496,6 +507,7 @@ export const Topic = z.object({
     for (const who of [show.subject, ...(show.cast ?? [])].filter(Boolean) as string[]) {
       if (!topic.cast[who]) issue(`${who} is not in the cast`, [...path, "show"]);
     }
+    if ((show.subject || show.cast?.length) && !show.about) issue(ABOUT_NEEDED, [...path, "show", "about"]);
   }));
 });
 
@@ -544,6 +556,9 @@ export function topicManifest() {
       "1-6), reveal (one-by-one|top-down), heading}: a cross-section drawn by code, each part labelled as the voice " +
       "names it; parts per subject: " + Object.values(CUTAWAY_SUBJECTS).map(subject =>
         `${subject.id} (${subject.parts.map(part => part.id).join(", ")})`).join("; "),
+    story: "{place, room, time, mood, subject, cast[], pose, gesture, shot, push, about}: a drawn shot. With someone " +
+      "on screen, about names what the picture cuts to while they talk (a library prop, an icon in a word or two, or " +
+      "place); the face holds for a short look, never a whole line",
     story_shots: STORY_SHOTS,
     voice_engines: VOICE_ENGINES,
     grid_cells: MAX_GRID_CELLS,
