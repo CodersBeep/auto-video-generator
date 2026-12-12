@@ -145,6 +145,24 @@ A queue job can now be a **topic file**: what is said and what is shown, chapter
 - **Examples:** `tools/stickman/topics/moon-south-pole.json` (the plan's worked example), `dog-over-paradise.json` (the Yudhishthira myth as beats) and `broken-example.json` (fails with readable reasons).
 - **Not run yet:** a full queued → mp4 render of a topic, because the narration uses the Cloud project's quota. The Java tests were written but not run here (Maven could not fetch dependencies offline).
 
+### Gather facts before drafting a topic
+
+Run from the repository root.
+
+```sh
+python3 tools/stickman/facts.py lookup "Rani ki Vav"
+python3 tools/stickman/facts.py summary "Rani ki Vav"
+python3 tools/stickman/facts.py topic-skeleton "Rani ki Vav" --id rani-ki-vav > /tmp/rani-draft.json
+python3 tools/stickman/facts.py check-topic /tmp/rani-draft.json
+(cd tools/animator && npx tsx render.ts topic-check /tmp/rani-draft.json)
+```
+
+`lookup` accepts a subject name or Wikidata QID. It reports claims by property ID with source links where available, date precision, and measurement units. `summary` gives the English Wikipedia lead and links to individual sections. Both use public Wikimedia APIs and cache successful responses by URL in `storage/cache/facts/`.
+
+`topic-skeleton` writes a version 2 draft with a `Sources:` block and TODO narration. It adds a pin when Wikidata has Earth coordinates and a timeline when it can place at least two dated events. Add any missing evidence, replace the TODOs and the placeholder `publish_at`, and run the full topic check before queueing.
+
+`check-topic` reports numbers in `say` lines that appear among the subject's dates or measurements, and flags the rest for review. A numerical match still needs a source that supports the narration's context and units. The command uses the draft's sources or topic ID to find the subject. Pass `--subject Q7293002` to override that choice. The check is advisory and exits zero.
+
 ## Status 2026-12-12: quality gate and contact sheet, stage 7 of the upgrade plan
 
 Every topic is checked for pacing and variety before it is queued, and a contact sheet is saved next to each render.

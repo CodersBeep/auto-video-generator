@@ -1,0 +1,527 @@
+{
+  "https://www.wikidata.org/w/api.php?action=wbsearchentities&search=Kailasa+temple&language=en&format=json&limit=5": {
+    "searchinfo": {
+      "search": "Kailasa temple"
+    },
+    "search": [
+      {
+        "id": "Q1268562",
+        "title": "Q1268562",
+        "pageid": 1209231,
+        "concepturi": "http://www.wikidata.org/entity/Q1268562",
+        "repository": "wikidata",
+        "url": "//www.wikidata.org/wiki/Q1268562",
+        "display": {
+          "label": {
+            "value": "Kailasa Temple, Ellora",
+            "language": "en"
+          },
+          "description": {
+            "value": "temple in Ellora, India",
+            "language": "en"
+          }
+        },
+        "label": "Kailasa Temple, Ellora",
+        "description": "temple in Ellora, India",
+        "match": {
+          "type": "label",
+          "language": "en",
+          "text": "Kailasa Temple, Ellora"
+        }
+      }
+    ],
+    "success": 1
+  },
+  "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q1268562&props=labels%7Cdescriptions%7Cclaims%7Csitelinks&languages=en&sitefilter=enwiki&format=json": {
+    "entities": {
+      "Q1268562": {
+        "type": "item",
+        "id": "Q1268562",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "Kailasa Temple, Ellora"
+          }
+        },
+        "descriptions": {
+          "en": {
+            "language": "en",
+            "value": "temple in Ellora, India"
+          }
+        },
+        "claims": {
+          "P373": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P373",
+                "hash": "9b37a914fcd45abc512818ca0655fd6a1f3daf23",
+                "datavalue": {
+                  "value": "Kailasa Temple, Ellora",
+                  "type": "string"
+                },
+                "datatype": "string"
+              },
+              "type": "statement",
+              "id": "q1268562$09D6C09C-B192-45CF-B11F-4BD54AAAEBDA",
+              "rank": "normal",
+              "references": [
+                {
+                  "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+                  "snaks": {
+                    "P143": [
+                      {
+                        "snaktype": "value",
+                        "property": "P143",
+                        "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+                        "datavalue": {
+                          "value": {
+                            "entity-type": "item",
+                            "numeric-id": 328,
+                            "id": "Q328"
+                          },
+                          "type": "wikibase-entityid"
+                        },
+                        "datatype": "wikibase-item"
+                      }
+                    ]
+                  },
+                  "snaks-order": [
+                    "P143"
+                  ]
+                }
+              ]
+            }
+          ],
+          "P625": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P625",
+                "hash": "d5cb34e1b4c805c2918429efa82b9b3bc2a72058",
+                "datavalue": {
+                  "value": {
+                    "latitude": 20.02388889,
+                    "longitude": 75.17916667,
+                    "altitude": null,
+                    "precision": 0.00027777777777778,
+                    "globe": "http://www.wikidata.org/entity/Q2"
+                  },
+                  "type": "globecoordinate"
+                },
+                "datatype": "globe-coordinate"
+              },
+              "type": "statement",
+              "id": "Q1268562$86D264FE-1260-4F85-BC3B-F544EC91DD28",
+              "rank": "normal",
+              "references": [
+                {
+                  "hash": "9a24f7c0208b05d6be97077d855671d1dfdbc0dd",
+                  "snaks": {
+                    "P143": [
+                      {
+                        "snaktype": "value",
+                        "property": "P143",
+                        "hash": "d38375ffe6fe142663ff55cd783aa4df4301d83d",
+                        "datavalue": {
+                          "value": {
+                            "entity-type": "item",
+                            "numeric-id": 48183,
+                            "id": "Q48183"
+                          },
+                          "type": "wikibase-entityid"
+                        },
+                        "datatype": "wikibase-item"
+                      }
+                    ]
+                  },
+                  "snaks-order": [
+                    "P143"
+                  ]
+                }
+              ]
+            }
+          ],
+          "P361": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P361",
+                "hash": "9597c2ef3721263367a5893b60da207e54417246",
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 189616,
+                    "id": "Q189616"
+                  },
+                  "type": "wikibase-entityid"
+                },
+                "datatype": "wikibase-item"
+              },
+              "type": "statement",
+              "id": "Q1268562$15a8712b-470a-e601-baf2-2514e4b90de7",
+              "rank": "normal"
+            }
+          ],
+          "P17": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P17",
+                "hash": "18fb076bdc1c07e578546d1670ba193b768531ac",
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 668,
+                    "id": "Q668"
+                  },
+                  "type": "wikibase-entityid"
+                },
+                "datatype": "wikibase-item"
+              },
+              "type": "statement",
+              "id": "Q1268562$1864b664-4175-f0cd-6559-f52c406749f2",
+              "rank": "normal"
+            }
+          ],
+          "P18": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P18",
+                "hash": "229dbe7e244db7d8145aba97130daa8e657c0f18",
+                "datavalue": {
+                  "value": "Ellora Cave 16 si0308.jpg",
+                  "type": "string"
+                },
+                "datatype": "commonsMedia"
+              },
+              "type": "statement",
+              "id": "Q1268562$53840962-DFCC-48C6-A7C6-DBA7A7F372CD",
+              "rank": "normal",
+              "references": [
+                {
+                  "hash": "c456dc5cd2117249948c288206ff3f8b1bf574f0",
+                  "snaks": {
+                    "P143": [
+                      {
+                        "snaktype": "value",
+                        "property": "P143",
+                        "hash": "e17507043402fe54ae6c4d65cc51f46cec987de9",
+                        "datavalue": {
+                          "value": {
+                            "entity-type": "item",
+                            "numeric-id": 8449,
+                            "id": "Q8449"
+                          },
+                          "type": "wikibase-entityid"
+                        },
+                        "datatype": "wikibase-item"
+                      }
+                    ]
+                  },
+                  "snaks-order": [
+                    "P143"
+                  ]
+                }
+              ]
+            }
+          ],
+          "P131": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P131",
+                "hash": "641227ae608828627b5a4f2f553dcac206885524",
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 592942,
+                    "id": "Q592942"
+                  },
+                  "type": "wikibase-entityid"
+                },
+                "datatype": "wikibase-item"
+              },
+              "type": "statement",
+              "id": "Q1268562$8797D3CC-FB46-4A88-8DE9-F81BF6DA5317",
+              "rank": "normal",
+              "references": [
+                {
+                  "hash": "b923549ec363f37b6753da11d0114e011e910ffe",
+                  "snaks": {
+                    "P143": [
+                      {
+                        "snaktype": "value",
+                        "property": "P143",
+                        "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+                        "datavalue": {
+                          "value": {
+                            "entity-type": "item",
+                            "numeric-id": 328,
+                            "id": "Q328"
+                          },
+                          "type": "wikibase-entityid"
+                        },
+                        "datatype": "wikibase-item"
+                      }
+                    ],
+                    "P4656": [
+                      {
+                        "snaktype": "value",
+                        "property": "P4656",
+                        "hash": "29d36423f1d7bc7e220f308e04ee015b97b33ef0",
+                        "datavalue": {
+                          "value": "https://en.wikipedia.org/w/index.php?title=Kailasa_temple,_Ellora&oldid=943338396",
+                          "type": "string"
+                        },
+                        "datatype": "url"
+                      }
+                    ]
+                  },
+                  "snaks-order": [
+                    "P143",
+                    "P4656"
+                  ]
+                }
+              ]
+            }
+          ],
+          "P112": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P112",
+                "hash": "8426ff6988fb7b1a7543afd772b99a1c92221c8c",
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 856691,
+                    "id": "Q856691"
+                  },
+                  "type": "wikibase-entityid"
+                },
+                "datatype": "wikibase-item"
+              },
+              "type": "statement",
+              "id": "Q1268562$49191f5f-41de-760f-e6bd-ae353deffe89",
+              "rank": "normal"
+            }
+          ],
+          "P571": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P571",
+                "hash": "d13181d32767b3758c30ed490eefba41a757bbad",
+                "datavalue": {
+                  "value": {
+                    "time": "+0773-00-00T00:00:00Z",
+                    "timezone": 0,
+                    "before": 0,
+                    "after": 0,
+                    "precision": 9,
+                    "calendarmodel": "http://www.wikidata.org/entity/Q1985786"
+                  },
+                  "type": "time"
+                },
+                "datatype": "time"
+              },
+              "type": "statement",
+              "id": "Q1268562$b88dcccf-403a-312e-2f56-8df4e4ac0764",
+              "rank": "normal"
+            }
+          ]
+        },
+        "sitelinks": {
+          "enwiki": {
+            "site": "enwiki",
+            "title": "Kailasa Temple, Ellora",
+            "badges": []
+          }
+        }
+      }
+    },
+    "success": 1
+  },
+  "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q189616%7CQ592942%7CQ668%7CQ856691&props=labels&languages=en&format=json": {
+    "entities": {
+      "Q189616": {
+        "type": "item",
+        "id": "Q189616",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "Ellora Caves"
+          }
+        }
+      },
+      "Q592942": {
+        "type": "item",
+        "id": "Q592942",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "Aurangabad district"
+          }
+        }
+      },
+      "Q668": {
+        "type": "item",
+        "id": "Q668",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "India"
+          }
+        }
+      },
+      "Q856691": {
+        "type": "item",
+        "id": "Q856691",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "Rashtrakuta dynasty"
+          }
+        }
+      }
+    },
+    "success": 1
+  },
+  "https://en.wikipedia.org/api/rest_v1/page/summary/Kailasa_Temple%2C_Ellora": {
+    "title": "Kailasa Temple, Ellora",
+    "content_urls": {
+      "desktop": {
+        "page": "https://en.wikipedia.org/wiki/Kailasa_Temple%2C_Ellora",
+        "revisions": "https://en.wikipedia.org/wiki/Kailasa_Temple%2C_Ellora?action=history",
+        "edit": "https://en.wikipedia.org/wiki/Kailasa_Temple%2C_Ellora?action=edit",
+        "talk": "https://en.wikipedia.org/wiki/Talk:Kailasa_Temple%2C_Ellora"
+      },
+      "mobile": {
+        "page": "https://en.wikipedia.org/wiki/Kailasa_Temple%2C_Ellora",
+        "revisions": "https://en.wikipedia.org/wiki/Special:History/Kailasa_Temple%2C_Ellora",
+        "edit": "https://en.wikipedia.org/wiki/Kailasa_Temple%2C_Ellora?action=edit",
+        "talk": "https://en.wikipedia.org/wiki/Talk:Kailasa_Temple%2C_Ellora"
+      }
+    },
+    "extract": "The Kailasha or Kailasha-natha temple is the largest of the rock-cut Hindu temples at the Ellora Caves in Chhatrapati Sambhaji Nagar district of Maharashtra, India.."
+  },
+  "https://en.wikipedia.org/w/api.php?action=parse&page=Kailasa+Temple%2C+Ellora&prop=sections&redirects=1&format=json&formatversion=2": {
+    "warnings": {
+      "main": {
+        "warnings": "Subscribe to the mediawiki-api-announce mailing list at <https://lists.wikimedia.org/postorius/lists/mediawiki-api-announce.lists.wikimedia.org/> for notice of API deprecations and breaking changes. Use [[Special:ApiFeatureUsage]] to see usage of deprecated features by your application."
+      },
+      "parse": {
+        "warnings": "\"prop=sections\" has been deprecated. Please use \"prop=tocdata\" instead."
+      }
+    },
+    "parse": {
+      "title": "Kailasa Temple, Ellora",
+      "pageid": 3547094,
+      "redirects": [],
+      "sections": [
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "History",
+          "number": "1",
+          "index": "1",
+          "fromtitle": "Kailasa_Temple,_Ellora",
+          "byteoffset": 3279,
+          "anchor": "History",
+          "linkAnchor": "History"
+        },
+        {
+          "toclevel": 2,
+          "level": "3",
+          "line": "Chalukya-Pallava influence",
+          "number": "1.1",
+          "index": "2",
+          "fromtitle": "Kailasa_Temple,_Ellora",
+          "byteoffset": 8347,
+          "anchor": "Chalukya-Pallava_influence",
+          "linkAnchor": "Chalukya-Pallava_influence"
+        },
+        {
+          "toclevel": 2,
+          "level": "3",
+          "line": "Construction method",
+          "number": "1.2",
+          "index": "3",
+          "fromtitle": "Kailasa_Temple,_Ellora",
+          "byteoffset": 10468,
+          "anchor": "Construction_method",
+          "linkAnchor": "Construction_method"
+        },
+        {
+          "toclevel": 2,
+          "level": "3",
+          "line": "Sultanate and Mughal encounters",
+          "number": "1.3",
+          "index": "4",
+          "fromtitle": "Kailasa_Temple,_Ellora",
+          "byteoffset": 12758,
+          "anchor": "Sultanate_and_Mughal_encounters",
+          "linkAnchor": "Sultanate_and_Mughal_encounters"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "Architecture",
+          "number": "2",
+          "index": "5",
+          "fromtitle": "Kailasa_Temple,_Ellora",
+          "byteoffset": 14674,
+          "anchor": "Architecture",
+          "linkAnchor": "Architecture"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "In art and literature",
+          "number": "3",
+          "index": "6",
+          "fromtitle": "Kailasa_Temple,_Ellora",
+          "byteoffset": 18934,
+          "anchor": "In_art_and_literature",
+          "linkAnchor": "In_art_and_literature"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "See also",
+          "number": "4",
+          "index": "7",
+          "fromtitle": "Kailasa_Temple,_Ellora",
+          "byteoffset": 19845,
+          "anchor": "See_also",
+          "linkAnchor": "See_also"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "References",
+          "number": "5",
+          "index": "8",
+          "fromtitle": "Kailasa_Temple,_Ellora",
+          "byteoffset": 19900,
+          "anchor": "References",
+          "linkAnchor": "References"
+        },
+        {
+          "toclevel": 2,
+          "level": "3",
+          "line": "Bibliography",
+          "number": "5.1",
+          "index": "9",
+          "fromtitle": "Kailasa_Temple,_Ellora",
+          "byteoffset": 19928,
+          "anchor": "Bibliography",
+          "linkAnchor": "Bibliography"
+        }
+      ],
+      "showtoc": true
+    }
+  }
+}
