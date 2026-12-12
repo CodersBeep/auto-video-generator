@@ -201,3 +201,30 @@ npm run typecheck && npm test
 
 The frame test renders key frames and compares them with `tests/reference`. After an intended visual
 change, run `UPDATE_REFERENCES=1 npm test` and look at the new PNGs before committing them.
+
+## Commons photos in version 2 topics
+
+Use an exact Commons file title in a `photo` or `before_after` beat. Both types fill the frame and include attribution. Use `commons.py search` to find eligible titles, then `get` to cache the JPEG and its credit. The compiler fetches uncached titles automatically. It accepts public domain, CC0, CC BY, and CC BY-SA files.
+
+```sh
+python3 tools/stickman/commons.py search "Kailasa Ellora"
+python3 tools/stickman/commons.py get "File:Ellora Caves, India, Kailasa Temple.jpg"
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/kailasa-ellora-photos.json
+python3 tools/stickman/quality_gate.py sheet tools/stickman/topics/kailasa-ellora-photos.json storage/cache/photo-sheets/kailasa
+```
+
+A `photo` takes an optional `caption` and `heading` of up to 8 words and 48 characters each. `focus` can be `center`, `left`, `right`, `top`, or `bottom`. `move` can be `push-in` (the default), `pull-out`, `pan-left`, or `pan-right`. Keep the beat at or below 10 seconds. `at_word` or `at` cues the heading and caption.
+
+A `before_after` takes `before` and `after` objects, each with a `file` and a `label` of up to 3 words and 20 characters. It also takes an optional `heading` of up to 8 words and 48 characters. Use `at_word` or `at` to cue the wipe. It starts at 2 seconds by default.
+
+```json
+{
+  "type": "before_after",
+  "before": {"file": "File:Kailash temple,Ellora,1880 (1).jpg", "label": "1880"},
+  "after": {"file": "File:Ellora Caves, India, Kailasa Temple.jpg", "label": "Modern view"},
+  "heading": "Kailasa across time",
+  "at": 2
+}
+```
+
+The cache lives at `storage/cache/commons/`. The compile command copies assets alongside the staged episode under `images/commons/`. Keep that directory with the episode if you move it. The topic's generated YouTube description includes a deduplicated Photos credit block.
