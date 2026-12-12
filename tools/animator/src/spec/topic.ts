@@ -464,6 +464,9 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
   }
   if (beat.show?.type === "cutout") {
     const cutout = beat.show;
+    if (cutout.label && cutout.keyword?.place === "top") {
+      issue("a top keyword overlaps the cutout label; move the keyword or remove the label", ["show", "keyword", "place"]);
+    }
     if (cutout.layout === "wall") {
       if (!cutout.items) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
       if (cutout.file || cutout.search || cutout.icons.length || cutout.eye_bar || cutout.eyes) {

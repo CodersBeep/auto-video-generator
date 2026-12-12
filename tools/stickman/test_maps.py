@@ -54,6 +54,18 @@ class BuildTest(unittest.TestCase):
         for pin in self.record["pins"]:
             self.assertTrue(inside_box(pin["at"], camera["to"]), pin)
 
+    def test_an_explicit_site_view_keeps_nearby_pins_apart(self):
+        view = [70.207, 23.883, 70.221, 23.893]
+        record = maps.build({"view": view, "pins": [
+            {"label": "North stream", "lat": 23.891, "lon": 70.212},
+            {"label": "South stream", "lat": 23.8855, "lon": 70.216},
+        ]})
+        west, south, east, north = record["camera"]["to"]
+        self.assertLess(east - west, 0.02)
+        self.assertLess(north - south, 0.015)
+        for pin in record["pins"]:
+            self.assertTrue(inside_box(pin["at"], record["camera"]["to"]), pin)
+
     def test_elements_come_in_one_after_another_after_the_zoom(self):
         starts = [entry["start"] for _, entry in maps.timed_elements(self.record)]
         settle = self.record["camera"]["start"] + self.record["camera"]["duration"]

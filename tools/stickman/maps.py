@@ -438,7 +438,8 @@ def build(spec):
     if base not in ("flat", "relief", "paper"):
         raise MapError("base must be flat, relief or paper")
     prefer = []
-    view, focus, _ = area(spec.get("view", "world"))
+    requested_view = spec.get("view", "world")
+    view, focus, _ = area(requested_view)
     if focus:
         prefer.append(focus)
     regions_in = list(spec.get("regions") or [])
@@ -488,19 +489,23 @@ def build(spec):
     target = union(view, *drawn)
     width, height = target[2] - target[0], target[3] - target[1]
     # Pins and route ends need room for the marker and its label, not only their point.
-    pad = (0.18 if pinned or routes else 0.1) if spec.get("view", "world") != "world" else 0.0
+    pad = (0.18 if pinned or routes else 0.1) if requested_view != "world" else 0.0
     to = grow(target, pad) if pad else target
     to = (to[0], max(-85.0, to[1]), to[2], min(85.0, to[3]))
-    if width < 0.6 or height < 0.4:  # a lone pin: show the country around it
+    # Keep intentional site-scale boxes. A small named region needs more geographic context.
+    explicit_view = isinstance(requested_view, (list, tuple))
+    if not explicit_view and (width < 0.6 or height < 0.4):
         to = grow((target[0] - 0.6, target[1] - 0.4, target[2] + 0.6, target[3] + 0.4), 0.1)
     lat0 = max(-70.0, min(70.0, (to[1] + to[3]) / 2))
     start = None
     if spec.get("zoom_from"):
         start = area(spec["zoom_from"], prefer)[0]
-    camera = {"to": [round(v, 3) for v in to], "start": 0.0, "duration": 0.0, "push": 0.04}
+    camera = {"to": [round(v, 6 if explicit_view else 3) for v in to],
+              "start": 0.0, "duration": 0.0, "push": 0.04}
     if start:
         ratio = max((start[2] - start[0]) / max(to[2] - to[0], 1e-6), (to[2] - to[0]) / max(start[2] - start[0], 1e-6))
-        camera.update({"from": [round(v, 3) for v in start], "start": ZOOM_START,
+        camera.update({"from": [round(v, 6 if isinstance(spec["zoom_from"], (list, tuple)) else 3) for v in start],
+                       "start": ZOOM_START,
                        "duration": round(min(3.4, 1.4 + 0.45 * math.log2(max(ratio, 1.0))), 2)})
 
     # Geometry: a coarse layer for the whole journey, and a detailed layer for the view the camera settles on.

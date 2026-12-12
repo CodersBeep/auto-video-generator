@@ -38,11 +38,17 @@ const input = {scenes: [
   {id: "photo", duration: 4, picture_cuts: [2], photo: {...modern, caption: "Qutb complex"},
     keyword: {text: "Iron Pillar", sub: "New Delhi", place: "right", start: 0.8}},
   {id: "split", duration: 4, transition_in: "leak", split: {
-    left: {...archive, keyword: {text: "1872"}}, right: {...modern, keyword: {text: "Today"}}, colour: "blue", heading: "Delhi"}},
+    left: {...archive, keyword: {text: "1872", place: "bottom"}},
+    right: {...modern, keyword: {text: "Today", place: "bottom"}}, colour: "blue", heading: "Delhi"}},
   {id: "map", duration: 4, map: {base: "paper", lat0: 28, camera: {to: [68, 21, 84, 35]}, heading: "Northern India",
     land: [{name: "India", rings: [[[67, 31], [76, 35], [84, 28], [88, 22], [78, 18], [67, 31]]]}],
-    pins: [{at: [77.2, 28.6], label: "New Delhi", start: 0.8}]}},
+    pins: [{at: [77.2, 28.6], label: "New Delhi", start: 0.8}]},
+    keyword: {text: "The Qutb complex", sub: "Delhi", place: "top", start: 0.8}},
   {id: "wave", duration: 4, wave: {label: "Alternating Current", colour: "#56c9ff", frequency: 2.5}},
+  {id: "cutout", duration: 4, cutout: {layout: "subject", colour: "red", photo: archive, label: "The archive"},
+    keyword: {text: "Iron Pillar", sub: "New Delhi", place: "center", start: 0.8}},
+  {id: "left", duration: 4, photo: archive,
+    keyword: {text: "The Iron Pillar at the Qutb complex", place: "left", start: 0.8}},
 ]};
 
 test("cinematic topic shows accept their fields and validate timed keywords and split sources", () => {
@@ -64,6 +70,10 @@ test("cinematic topic shows accept their fields and validate timed keywords and 
     {...split, right: {search: "Delhi", file: archive.title}}, {...split, right: {}},
     {type: "map", base: "satellite"}, {type: "wave", label: "Wave", frequency: 0}, {type: "wave", label: "Wave", colour: "?"}
   ]) assert.equal(Beat.safeParse({...beat, show}).success, false, JSON.stringify(show));
+  const cutout = {type: "cutout", file: archive.title, label: "From the archive", keyword};
+  assert.ok(Beat.safeParse({...beat, show: cutout}).success);
+  const overlap = Beat.safeParse({...beat, shows: [{...cutout, keyword: {...keyword, place: "top"}}]});
+  assert.match(overlap.error?.message ?? "", /top keyword overlaps the cutout label/);
 });
 
 test("cinematic episode scenes validate timing, count distinct contact-sheet pictures and keep motion smooth", () => {
@@ -71,7 +81,7 @@ test("cinematic episode scenes validate timing, count distinct contact-sheet pic
   assert.deepEqual(check(input).problems, []);
   assert.equal(episode.scenes[0].photo?.style, "full-bleed");
   assert.equal(episode.scenes[1].transition_in, "leak");
-  assert.deepEqual(sheetMoments(episode).map(({kind}) => kind), ["photo", "split", "map", "wave"]);
+  assert.deepEqual(sheetMoments(episode).map(({kind}) => kind), ["photo", "split", "map", "wave", "cutout", "photo"]);
   assert.match(check({scenes: [{...input.scenes[0], picture_cuts: [], duration: 1}]}).problems.join(), /keyword needs/);
   assert.match(check({scenes: [{...input.scenes[3], split: input.scenes[1].split}]}).problems.join(), /cannot share a scene/);
   assert.match(check({scenes: [{id: "bad-license", duration: 4, split: {
@@ -153,16 +163,27 @@ test("cinematic stills render credited photos, typed labels, glow strokes and th
     return {boxes, image: PNG.sync.read(readFileSync(output))};
   }
   const texts = (boxes: TextBox[]) => boxes.map(box => box.text).join(" ");
-  const photo = await still(0, 2);
+  const moments = sheetMoments(episode);
+  const photo = await still(0, moments[0].at);
   assert.match(texts(photo.boxes), /Iron Pillar.*New Delhi|New Delhi.*Iron Pillar/);
   assert.ok(photo.boxes.find(box => box.text.includes("Shaili Yadav"))!.y1 < FRAME.height * (1 - CAPTION_ZONE));
   assert.doesNotMatch(texts((await still(0, 0.5)).boxes), /Iron Pillar/);
-  const split = await still(1, 2);
+  const split = await still(1, moments[1].at);
   assert.match(texts(split.boxes), /Henry Hardy Cole.*1872.*Shaili Yadav.*Today.*Delhi/);
-  const map = await still(2, 1.75);
+  const map = await still(2, moments[2].at);
   assert.match(texts(map.boxes), /New Delhi/);
+  assert.match(texts(map.boxes), /The Qutb complex/);
   const wave = await still(3, 2);
   assert.match(texts(wave.boxes), /Alternating Current/);
+  const cutout = await still(4, moments[4].at);
+  assert.match(texts(cutout.boxes), /The archive.*Iron Pillar/);
+  const left = await still(5, moments[5].at);
+  assert.match(texts(left.boxes), /The Iron Pillar at the Qutb complex/);
+  for (const [boxes, keyword] of [[photo.boxes, "Iron Pillar"], [split.boxes, "Today"], [map.boxes, "The Qutb complex"],
+    [cutout.boxes, "Iron Pillar"], [left.boxes, "The Iron Pillar at the Qutb complex"]] as const) {
+    const box = boxes.find(box => box.text === keyword);
+    assert.ok(box && box.y1 < FRAME.height * (1 - CAPTION_ZONE), keyword);
+  }
   const leak = await still(1, 0.2);
   const pixel = (png: PNG, x: number, y: number, channel = 0) => png.data[(y * png.width + x) * 4 + channel];
   const warmth = (png: PNG) => {
