@@ -930,6 +930,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   looks: z.record(id, LookOverride).default({}),
   props: z.array(Prop).max(30).default([]),
   timeline: z.array(Action).default([]),
+  /** Cue times for cuts within a documentary picture. The card keeps its scene clock. */
+  picture_cuts: z.array(seconds.positive()).optional(),
   camera: z.array(CameraKey).min(1).default([{t: 0, shot: "wide", ease: "inOut", shake: 0}]),
   /** The actor voicing this scene's narration, whose mouth follows the voice. */
   speaker: id.optional(),
@@ -1105,6 +1107,10 @@ export const Episode = z.object({
       if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref) && !things.has(ref.split(".")[0])) {
         issue(`${ref} is not in scene ${scene.id}`);
       }
+    }
+    const cuts = scene.picture_cuts ?? [];
+    if (cuts.some((at, index) => at >= scene.duration || at <= (cuts[index - 1] ?? 0))) {
+      issue("picture cuts must be in order and inside the scene");
     }
     for (const key of scene.camera) {
       if ((key.shot === "object" || key.shot === "detail") && !key.on) issue(`a ${key.shot} shot needs "on" (the prop or actor part it frames)`);

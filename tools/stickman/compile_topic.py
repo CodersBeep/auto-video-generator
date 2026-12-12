@@ -8,9 +8,8 @@ A topic says what is said and what is shown, chapter by chapter and beat by beat
           "show": {"type": "story", "place": "lab", "subject": "engineer", "shot": "medium"},
           "over": [{"type": "stamp", "date": "23 August 2023", "place": "Bengaluru", "at_word": "2023"}]}]}, ...]}
 
-The compiler checks the file against that schema, turns each beat into scenes (a story beat is cut into one shot per
-sentence by the existing sentence-shot pass), puts a chapter card in front of every chapter and legacy chapter, adds
-the end card, and writes episode.json. Times are estimated from word counts here; preview.py narrates, fits every
+The compiler checks the topic, stages its pictures, adds chapter and end cards, then writes episode.json.
+Authored shows share a narration group. The staging and pacing passes also cut long story shots and reframe cards. Times are estimated from word counts here; preview.py narrates, fits every
 scene to the voice and moves each overlay onto its word (remotion_render.fit_overlays). No model is called.
 
 A topic file is also a queue job: episode_job.py checks it, preview.py --job compiles and renders it, and the
@@ -35,6 +34,7 @@ import commons
 import coverage
 import wikipedia
 import explainer_cards as cards
+import shot_pacing
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 WORDS_PER_SECOND = 146 / 60  # the narration's measured pace (143-149 words a minute)
@@ -780,6 +780,32 @@ def estimate(scene):
 
 # --- The whole topic -----------------------------------------------------------------------------------------------
 
+def expand_shows(beats, used):
+    for beat in beats:
+        if not beat.get("shows"):
+            yield beat
+            continue
+        parts = shot_pacing.authored_parts(beat, speech_seconds(beat["say"]) + beat["hold"])
+        for index, (show, (text, duration)) in enumerate(zip(beat["shows"], parts)):
+            last = index == len(parts) - 1
+            sid = beat["id"] if index == 0 else f"{beat['id']}-picture-{index + 1}"
+            while index and sid in used:
+                sid += "x"
+            used.add(sid)
+            picture = {key: value for key, value in show.items() if key != "at_word"}
+            for entries in picture.values():
+                if isinstance(entries, list):
+                    for item in entries:
+                        if isinstance(item, dict) and item.get("at_word") and word_time(text, item["at_word"]) is None:
+                            raise ValueError(f"beat {beat['id']}: show {index + 1} does not speak {item['at_word']!r}")
+            yield {"id": sid, "group": beat["id"], "say": text,
+                   "show": picture,
+                   "over": [], "hold": beat["hold"] if last else 0.0,
+                   "music": beat.get("music") if index == 0 else None,
+                   "transition": "cut" if index else beat.get("transition"),
+                   "slice_seconds": None if last else duration, "picture_slot": True}
+
+
 def compile_topic(topic, *, stage=True):
     """(episode, notes) for a topic as schema_check returns it. `stage` runs the code-only staging passes."""
     import director
@@ -801,6 +827,9 @@ def compile_topic(topic, *, stage=True):
     number = 0
     end_beat = None
     identity = series_identity(meta)
+    groups = {}
+    used = {beat["id"] for chapter in topic["chapters"] for beat in chapter.get("beats", [])}
+    used.update(f"chapter-{chapter['id']}" for chapter in topic["chapters"])
     for chapter in topic["chapters"]:
         role = chapter["role"]
         if role == "end":
@@ -824,6 +853,10 @@ def compile_topic(topic, *, stage=True):
             beats[0].setdefault("music", "low")  # the ending slows down: a quieter bed under the present day
             beats[-1].setdefault("hold", LEGACY_END_HOLD)
         for index, beat in enumerate(beats):
+            beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
+            if beat.get("shows") and beat.get("over"):
+                overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
+        for beat in expand_shows(beats, used):
             show = beat["show"]
             kind = show["type"]
             if kind == "story":
@@ -866,11 +899,17 @@ def compile_topic(topic, *, stage=True):
             if (kind != "title" and not beat.get("transition") and scenes and full_frame(scenes[-1]) and full_frame(scene)
                     and not scenes[-1].get("card")):
                 scene["transition_in"] = CARD_TO_CARD  # two papers dissolved together read as one jumble of text
-            scene["hold"] = beat.get("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
+            scene["hold"] = beat["hold"]
             if beat.get("music"):
                 scene["music"] = beat["music"]
             scene["chapter_role"] = role
             scene["duration"] = estimate(scene)
+            if beat.get("picture_slot"):
+                groups[beat["id"]] = beat["group"]
+                scene["picture_slot"] = True
+                scene.pop("shots", None)
+                if beat["slice_seconds"] is not None:
+                    scene["duration"] = beat["slice_seconds"]
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
             beats_of[beat["id"]] = role
@@ -905,7 +944,7 @@ def compile_topic(topic, *, stage=True):
         members = [scene for scene in episode["scenes"] if scene["id"] in ids]
         for scene in members:
             scene.setdefault("sequence", {"id": scene["id"], "purpose": scene["narration"][:160], "cast": []})
-            scene["sequence"]["group"] = beat_id
+            scene["sequence"]["group"] = groups.get(beat_id, beat_id)
             roles[scene["id"]] = beats_of[beat_id]
         # The beat's hold follows its last shot and its music starts on its first.
         hold, music = timing[beat_id]
@@ -914,6 +953,9 @@ def compile_topic(topic, *, stage=True):
             if music:
                 members[0]["music"] = music
     roles = {scene["id"]: roles[scene["id"]] for scene in episode["scenes"] if scene["id"] in roles}
+    for sid, group in groups.items():
+        if sid != group:
+            shots[group].extend(shots[sid])
     place_overlays(episode["scenes"], shots, overlays)
     if stage:
         # The editor's pass, last: faces held only for a short look, cutaways to what each line is about, varied
@@ -927,6 +969,7 @@ def compile_topic(topic, *, stage=True):
             scene.pop("lead", None)
         previous = scene
     episode["topic"] = {"id": meta["id"], "roles": roles}
+    shot_pacing.pace(episode)
     return episode, notes
 
 
@@ -934,7 +977,7 @@ def hand_offs(scenes):
     """A timeline whose next beat is a story shot zooms into its focus event and hands the picture on."""
     for index, scene in enumerate(scenes[:-1]):
         chronology = scene.get("chronology")
-        if chronology and is_story(scenes[index + 1]):
+        if chronology and not scene.get("picture_slot") and is_story(scenes[index + 1]):
             chronology["hand_off"] = True
             scenes[index + 1]["transition_in"] = "dissolve"
             scene["duration"] = estimate(scene)

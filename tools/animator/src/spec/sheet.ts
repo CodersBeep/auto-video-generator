@@ -131,13 +131,23 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
     if (scene.card?.chapter) chapter = scene.card.title ?? scene.id;
     const base = {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene)};
     if (scene.host) return [{...base, at: hostMoment(scene, episode.fps) ?? momentOf(scene)}];
+    const cuts = fullFrame(scene) ? (scene.picture_cuts ?? []).map(t => ({t, shot: "reframe"}))
+      : scene.card ? [] : (scene.camera ?? []).filter(key => key.ease === "cut" && key.t > 0 && key.t < scene.duration);
+    const edges = [0, ...cuts.map(cut => cut.t), scene.duration];
+    const moments = edges.slice(0, -1).map((start, i) => {
+      const end = edges[i + 1];
+      const at = cuts.length ? Math.max(start + Math.min(AFTER_CUT, (end - start) / 2), Math.min(momentOf(scene), end - 0.3)) : momentOf(scene);
+      return {...base, kind: i ? `${base.kind}, cut to ${cuts[i - 1].shot}` : base.kind, at: Math.round(at * 100) / 100};
+    });
     if (scene.before_after) {
       const start = scene.before_after.start;
+      const wipeEnd = start + WIPE_SECONDS;
       return [
         {...base, kind: "before_after, before", at: Math.max(0, start - 0.3)},
         {...base, kind: "before_after, wipe", at: start + WIPE_SECONDS / 2},
-        {...base, kind: "before_after, after", at: momentOf(scene)},
-      ];
+        {...base, kind: "before_after, after", at: Math.max(wipeEnd, momentOf(scene))},
+        ...moments.slice(1),
+      ].sort((a, b) => a.at - b.at);
     }
     if (scene.kinetic_title) {
       const {style, start} = scene.kinetic_title;
@@ -146,12 +156,7 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
         {...base, kind: `title, ${style} settled`, at: momentOf(scene)},
       ];
     }
-    const cut = fullFrame(scene) || scene.card ? undefined
-      : (scene.camera ?? []).find(key => key.ease === "cut" && key.t > 0.5 && key.t < scene.duration - AFTER_CUT);
-    if (!cut) return [{...base, at: momentOf(scene)}];
-    const before = Math.round(Math.max(0, Math.min(momentOf(scene), cut.t - 0.3)) * 100) / 100;
-    const after = Math.round(Math.min(scene.duration - 0.05, cut.t + AFTER_CUT) * 100) / 100;
-    return [{...base, at: before}, {...base, kind: `${base.kind}, cut to ${cut.shot}`, at: after}];
+    return moments;
   });
 }
 

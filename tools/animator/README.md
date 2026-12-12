@@ -304,3 +304,21 @@ Give a beat a `title` show to fill the frame with one to three words. Use an exp
 `glow` (the default) brings the text in with light streaks. `slam` adds a brief flash and shake. `type` writes the title with a cursor. `count` counts from zero and accepts numeric text such as `1806` or `1,234.5`. Set `at_word` to a word from the beat's narration, or use `at` in seconds. The title starts at the beginning of the beat by default. The compiler leaves time after the entrance to read it.
 
 Chapter and legacy cards in topics with no `tradition` or with the series `History Stories` use the dark gradient and display `CHAPTER N` in card order. Set `meta.chapter_style` to `"dark"` to use the same style for a myth topic. Other myth topics keep their existing chapter treatment. In episode JSON, use `scene.kinetic_title` with `start` in seconds for the title, and `card.style: "dark"` with `card.chapter: true` for a dark chapter. The sample topic is `tools/stickman/topics/kinetic-titles.json`.
+## Cutting between pictures in a topic
+
+Give a beat a `shows` array when its narration should carry across pictures. The first picture starts with the line. Each later picture can give an `at_word` to start on that word. Without a cue, the compiler chooses a word near a natural break. Inside a show, a timed item such as a map pin uses a word spoken during that picture.
+
+```json
+{
+  "id": "changing-views",
+  "say": "Kailasa was carved into rock at Ellora. Here in Maharashtra, it stands among the Ellora caves.",
+  "shows": [
+    {"type": "story", "place": "hindu-temple", "shot": "wide"},
+    {"type": "map", "view": "region:Maharashtra", "at_word": "Here"}
+  ]
+}
+```
+
+Each authored picture needs at least 1.8 seconds. Long single-picture beats get reframed automatically. Timed cards keep their reveals running through the camera changes. The pacing report in `quality_gate.py check` gives the average and longest shot and flags any picture held over five seconds outside the cold open, cards, and host scenes.
+
+The complete example is in `tools/stickman/topics/fast-cuts-sample.json`.

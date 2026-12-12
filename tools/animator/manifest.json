@@ -5121,6 +5121,7 @@
     "person": "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
     "document": "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
     "host": "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
+    "picture_cuts": "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
     "photo": "scene.photo {src, title, author, licence, licence_url, file_url, caption?, heading?, move, focus, start}: full-frame Commons photo. The heading and caption fade in at start.",
     "before_after": "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
     "wiki": "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
@@ -5145,7 +5146,7 @@
       "end"
     ],
     "series": "Every video opens the same way: the cold open (its `stamp` {date, place} lands on the first beat as the voice says the date), the question, then the series card (the series and the title, with the voice saying meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from the series card on",
-    "beat": "{id, say (1-3 sentences, at most 60 words), show, over[] (stamp, number, person), transition, hold (seconds of silence after the line), music (bed|low|silent|swell)}",
+    "beat": "{id, say (1-3 sentences, at most 60 words), show or shows[], over[] (stamp, number, person), transition, hold (seconds of silence after the line), music (bed|low|silent|swell)}",
     "show": [
       "story",
       "number",
@@ -5168,6 +5169,7 @@
       "post",
       "title"
     ],
+    "shows": "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
     "map": "{view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] (names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
     "quote": "{text (up to 180 characters), speaker (a cast id or a name), name (shown; needed for a cast id), role, year, source}: a quote card; a speaker in the cast is drawn in a medallion; words the voice reads appear as spoken",
     "person": "{name, role, years, cast}: a name card. As show it fills the frame beside the person's drawn portrait; as over (with at_word or at, duration) it sits lower left over a story shot of them, never in a beat with a stamp",

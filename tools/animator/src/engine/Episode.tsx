@@ -32,6 +32,29 @@ import {HostDesk} from "../host/HostDesk";
 import {KineticTitleGraphic} from "../documentary/KineticTitle";
 import {OverPicture} from "../documentary/kit";
 
+function pictureFraming(scene: EpisodeSpec["scenes"][number], t: number) {
+  const cuts = scene.picture_cuts ?? [];
+  const shot = cuts.filter(at => at <= t).length;
+  const start = cuts[shot - 1] ?? 0;
+  const length = (cuts[shot] ?? scene.duration) - start;
+  return {shot, elapsed: Math.max(0, t - start), length, progress: ease("inOut", (t - start) / Math.max(0.1, length))};
+}
+
+function pictureScale(scene: EpisodeSpec["scenes"][number], t: number): number {
+  const {shot, progress} = pictureFraming(scene, t);
+  if (scene.photo || scene.map || !shot) return 1;
+  // A cut has to change the picture clearly: a 3% punch reads as a glitch, so alternate full and a 14% punch-in.
+  return shot % 2 ? 1.14 + 0.02 * progress : 1 + 0.012 * progress;
+}
+
+function DocumentaryPunch({picture, scene, t}: {
+  picture: React.ReactNode; scene: EpisodeSpec["scenes"][number]; t: number;
+}) {
+  const scale = pictureScale(scene, t);
+  if (scale === 1) return picture;
+  return <AbsoluteFill style={{transform: `scale(${scale})`}}>{picture}</AbsoluteFill>;
+}
+
 /**
  * The documentary picture that fills a scene, if it has one: a region map, a quote card, a timeline, a document, a
  * comparison, a process, a cutaway, a full-frame person card or number. `t` is seconds into the scene. Stamps, numbers and name cards can still sit over a map.
@@ -40,7 +63,16 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
   fps: number, width: number, height: number): React.ReactNode {
   if (scene.replay) return null;
   if (scene.host) return <HostDesk episode={episode} scene={scene} t={t} />;
-  if (scene.map) return <MapGraphic map={scene.map} theme={theme} t={t} duration={scene.duration} width={width} height={height} />;
+  const scale = pictureScale(scene, t);
+  if (scale > 1) {
+    // Lay out copy inside the part of the safe area that survives the camera crop.
+    const {safe_x, safe_y} = theme.spacing;
+    theme = {...theme, spacing: {...theme.spacing,
+      safe_x: 0.5 - (0.5 - safe_x) / scale, safe_y: 0.5 - (0.5 - safe_y) / scale}};
+  }
+  const framing = pictureFraming(scene, t);
+  if (scene.map) return <MapGraphic map={scene.map} theme={theme} t={t} duration={scene.duration} width={width}
+    height={height} framing={framing} />;
   if (scene.quote) return <QuoteGraphic quote={scene.quote} episode={episode} theme={theme} t={t} fps={fps} width={width}
     height={height} />;
   if (scene.chronology) return <TimelineGraphic chronology={scene.chronology} episode={episode} theme={theme} t={t}
@@ -51,7 +83,8 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
   if (scene.process) return <ProcessGraphic process={scene.process} episode={episode} theme={theme} t={t} width={width}
     height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
-  if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration}
+    framing={scene.picture_cuts?.length ? framing : undefined} />;
   if (scene.wiki) return <WikiGraphic card={scene.wiki} theme={theme} t={t} duration={scene.duration} />;
   if (scene.search) return <SearchGraphic card={scene.search} theme={theme} t={t} duration={scene.duration} />;
   if (scene.headline) return <HeadlineGraphic card={scene.headline} theme={theme} t={t} duration={scene.duration} />;
@@ -176,7 +209,8 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
     subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} theme={theme}
     series={episode.series} />;
   // A map, quote card, timeline, document, comparison, process, cutaway or full-frame person card or number is the scene's whole picture.
-  const picture = documentaryPicture(episode, scene, theme, frame / fps, fps, width, height);
+  const documentary = documentaryPicture(episode, scene, theme, frame / fps, fps, width, height);
+  const picture = documentary && <DocumentaryPunch picture={documentary} scene={scene} t={frame / fps} />;
   if (picture && ground && overPicture(scene)) return (
     <AbsoluteFill>
       <BackdropPicture episode={episode} scene={ground} context={groundContext} fps={fps} />

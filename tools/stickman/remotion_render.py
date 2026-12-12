@@ -796,7 +796,10 @@ def render_episode(source, work, output, args):
     wanted = [(index, scene.get("narration", "")) for index, scene in enumerate(scenes)]
     if cta:
         wanted.append(("cta", cta))
-    clips = google_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish)
+    joined = {index + 1 for index in continuing if scenes[index].get("picture_slot")}
+    cut_durations = {}
+    clips = google_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish, joined=joined,
+                                    cut_durations=cut_durations)
     narrated = [clips.get(index) for index in range(len(scenes))]
     cta_audio = clips.get("cta")
     voices = [item[0] if item else None for item in narrated]
@@ -839,6 +842,8 @@ def render_episode(source, work, output, args):
                 end["captions"] = pages
             total_narration += spoken + (cta_words[-1][1] if cta_words else cta_length)
             continue
+        if scene.get("camera"):
+            scene["camera"] = [key for key in scene["camera"] if not key.get("paced")]
         travel_shift = 0.0
         if args.subtitles and not scene.get("card", {}).get("calm"):
             scene["captions"] = word_captions(words, scene.get("narration")) if words \
@@ -858,8 +863,11 @@ def render_episode(source, work, output, args):
         if index in continuing:
             # A slice of a line's one take: the shot lasts exactly as long as its slice, so the next shot starts on
             # the next word and the voice never gaps or doubles at the cut.
-            fit_duration(scene, audio_length, fps=fps, max_gap=max_gap, travel_shift=travel_shift,
-                         held_next=held_next, continuous=True)
+            if scene.get("picture_slot"):
+                scene["duration"] = cut_durations[index]
+            else:
+                fit_duration(scene, audio_length, fps=fps, max_gap=max_gap, travel_shift=travel_shift,
+                             held_next=held_next, continuous=True)
         else:
             fit_duration(scene, spoken, audio_length=audio_length, fps=fps, max_gap=max_gap,
                          travel_shift=travel_shift, held_next=held_next, tail=line_gap(scene, pace))
@@ -878,8 +886,13 @@ def render_episode(source, work, output, args):
         silence_removed += max(0.0, planned - scene["duration"])
     print(f"Total narration: {total_narration:.2f}s, total silence removed: {silence_removed:.2f}s", flush=True)
     # A topic's title is on its series card, so the first shot carries no opening title for overlays to wait for.
+    slice_lengths = {i: scenes[i]["duration"] for i in continuing if scenes[i].get("picture_slot")}
     timed = fit_overlays(scenes, title=episode.get("format") == "story" and bool(episode.get("title"))
                          and not episode.get("series"))
+    for i, length in slice_lengths.items():
+        if scenes[i]["duration"] > length + 0.05:
+            raise ValueError(f"Picture {scenes[i]['id']} needs more reading time before its cut")
+        scenes[i]["duration"] = length
     if timed:
         print("Overlays on their words: " + "; ".join(timed), flush=True)
     if episode.get("format") != "story" and os.environ.get("PACKAGING", "1") != "0":
@@ -889,6 +902,12 @@ def render_episode(source, work, output, args):
         voices = [by_id.get(scene["id"]) for scene in scenes]
         print(f"Packaged the episode: {', '.join(added)}", flush=True)
     refit(scenes)
+    if episode.get("topic"):
+        import shot_pacing
+        for scene in scenes:
+            if scene.get("picture_slot") and scene["duration"] < shot_pacing.MIN_SHOT - 0.001:
+                raise ValueError(f"Picture {scene['id']} lasts under {shot_pacing.MIN_SHOT:g}s with the aligned voice")
+        shot_pacing.pace(episode)
     import name_reveals
 
     revealed = name_reveals.assign(episode)  # after the voice: each title starts on its spoken name

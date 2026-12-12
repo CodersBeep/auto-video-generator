@@ -186,20 +186,28 @@ def cache_key(model, voice, style, text):
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
 
 
-def chunk_items(items, max_words):
+def chunk_items(items, max_words, joined=()):
     """Pack [(key, text)] in order into requests of at most max_words words, never splitting an item.
 
-    An item longer than max_words is a request of its own. Returns a list of lists of (key, text).
+    Items with a key in joined stay with the preceding item, even when that line exceeds max_words.
+    Returns a list of lists of (key, text).
     """
     chunks, current, words, size = [], [], 0, 0
+    groups = []
     for key, text in items:
-        count = len(text.split())
-        byte_count = len(text.encode("utf-8"))
+        if groups and key in joined:
+            groups[-1].append((key, text))
+        else:
+            groups.append([(key, text)])
+    for group in groups:
+        line = " ".join(text for _, text in group)
+        count = len(line.split())
+        byte_count = len(line.encode("utf-8"))
         if current and (words + count > max_words or size + 2 + byte_count > MAX_BYTES):
             chunks.append(current)
             current, words, size = [], 0, 0
         size += byte_count + (2 if current else 0)
-        current.append((key, text))
+        current.extend(group)
         words += count
     if current:
         chunks.append(current)
@@ -303,7 +311,7 @@ def take_for(text, ffmpeg, work, name, aligner=None, requester=None):
     return wav, words
 
 
-def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None):
+def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None, joined=(), cut_durations=None):
     """Narrate each batch once and return its aligned MP3 clips by item key."""
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
@@ -315,12 +323,17 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
         # A line start keeps a short natural beat (the picture adds its own hold); other pauses are capped.
         line_limit = max(.1, pace["NARRATION_LINE_GAP"] / 2)
         squeezed = work / f"google-take-{number}-tight.wav"
-        words = squeeze_audio(ffmpeg, wav, words, align.silences(ffmpeg, wav), [f for f in firsts if f], line_limit,
+        words = squeeze_audio(ffmpeg, wav, words, align.silences(ffmpeg, wav), [f for (key, _), f in zip(chunk, firsts) if f and key not in joined], line_limit,
                               pace["NARRATION_MAX_PAUSE"], squeezed)
         length = (probe or _probe)(ffmpeg, squeezed)
         quiet = align.silences(ffmpeg, squeezed)
         words = align.snap_words(words, quiet)
         cuts = refine_cuts(narration.cut_times(words, firsts, length), quiet)
+        for i, ((key, _), first) in enumerate(zip(chunk, firsts)):
+            if i and key in joined:
+                cuts[i] = words[first][0]
+        if cut_durations is not None:
+            cut_durations.update({key: cuts[i + 1] - cuts[i] for i, (key, _) in enumerate(chunk)})
         words = [[max(a, cuts[i]), max(b, cuts[i]), w] for i, (first, end) in enumerate(zip(firsts, firsts[1:] + [len(words)]))
                  for a, b, w in words[first:end]]
         paths = [work / f"voice-{k}.mp3" for k, _ in chunk]
@@ -335,13 +348,16 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
     def render_chunk(chunk):
         nonlocal number
         number += 1
-        text = "\n\n".join(t for _, t in chunk)
+        text = chunk[0][1] + "".join((" " if key in joined else "\n\n") + part for key, part in chunk[1:])
         try:
             wav, words = take_for(text, ffmpeg, work, f"google-take-{number}", aligner, requester)
         except NarrationBlocked as error:
             if len(chunk) == 1:
                 raise NarrationBlocked(f"Gemini rejected narration for item {chunk[0][0]}: {error}") from None
-            midpoint = len(chunk) // 2
+            starts = [i for i, (key, _) in enumerate(chunk) if i and key not in joined]
+            if not starts:
+                raise
+            midpoint = min(starts, key=lambda i: abs(i - len(chunk) / 2))
             render_chunk(chunk[:midpoint])
             render_chunk(chunk[midpoint:])
             return
@@ -352,7 +368,7 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
         chunk_words = int(value)
     except ValueError:
         chunk_words = CHUNK_WORDS
-    for chunk in chunk_items([(k, t.strip()) for k, t in items if t and t.strip()], max(1, chunk_words)):
+    for chunk in chunk_items([(k, t.strip()) for k, t in items if t and t.strip()], max(1, chunk_words), joined):
         render_chunk(chunk)
     return out
 
