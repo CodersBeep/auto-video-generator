@@ -1,5 +1,13 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "century", "claim": "The observatory took shape in the eighteenth century", "value": "18th century", "source": "https://whc.unesco.org/document/105315#page=13"},
+    {"id": "instruments", "claim": "Number of instruments at the Jaipur observatory", "value": "19", "source": "https://www.tourism.rajasthan.gov.in/jantar-mantar.html", "publisher": "Rajasthan Tourism"},
+    {"id": "ramp", "claim": "Approximate height of the Samrat Yantra", "value": "27 m", "source": "https://en.wikipedia.org/wiki/Jantar_Mantar%2C_Jaipur", "estimate": true},
+    {"id": "marks", "claim": "Interval between the finest marks", "value": "2 s", "source": "https://www.jantarmantar.org/learn/observatories/instruments/samrat/index.html", "publisher": "Jantar Mantar"},
+    {"id": "early-instruments", "claim": "Many instruments were already in place by this year", "value": "1728", "source": "https://whc.unesco.org/document/105315#page=13"},
+    {"id": "heritage", "claim": "Jantar Mantar inscribed on the World Heritage List", "value": "2010", "source": "https://whc.unesco.org/en/decisions/3996/"}
+  ],
   "meta": {
     "id": "jaipur-sundial",
     "title": "How Jaipur’s Giant Sundial Tells Time",
@@ -115,7 +123,7 @@
       "beats": [
         {
           "id": "where",
-          "say": "In Jaipur, Maharaja Sawai Jai Singh the Second built an observatory now called Jantar Mantar.",
+          "say": "In Jaipur, Maharaja Sawai Jai Singh II built an observatory now called Jantar Mantar.",
           "show": {
             "type": "map",
             "view": "region:Rajasthan",
@@ -219,7 +227,7 @@
           "say": "Before noon, the shadow crosses the west scale. After noon, it reaches the east scale.",
           "show": {
             "type": "compare",
-            "heading": "Two scales for one day",
+            "heading": "Scales for morning and afternoon",
             "left": {
               "title": "Before noon",
               "emblem": "sun"
@@ -285,7 +293,7 @@
           "say": "The dial tells Jaipur’s solar time. Your watch follows Indian Standard Time, shared across the country.",
           "show": {
             "type": "compare",
-            "heading": "Two ways to tell time",
+            "heading": "Ways to tell time",
             "left": {
               "title": "The sundial",
               "emblem": "sun"

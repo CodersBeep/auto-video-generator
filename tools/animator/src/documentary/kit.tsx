@@ -71,3 +71,17 @@ export function Heading({text, theme, t, height, opacity = 1, size = 54}: {text?
 /** 0..1 as `t` passes from `from` over `length` seconds, eased. */
 export const arrive = (t: number, from: number, length: number, curve: Parameters<typeof ease>[0] = "out") =>
   ease(curve, Math.min(1, Math.max(0, (t - from) / Math.max(0.001, length))));
+
+/** Small attribution inside the safe area, above the subtitle band. */
+export function SourceTag({text, theme, height, opacity = 1, inline = false}: {
+  text?: string; theme: Theme; height: number; opacity?: number; inline?: boolean;
+}) {
+  if (!text) return null;
+  const px = scaled(height);
+  return <div style={{...(inline ? {position: "relative", alignSelf: "center", textAlign: "center"} : {
+    position: "absolute", right: `${theme.spacing.safe_x * 100}%`,
+    bottom: `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.2}%`, maxWidth: "64%", textAlign: "right",
+  }), padding: `${px(4)}px ${px(8)}px`, borderRadius: px(3),
+    background: "rgba(12, 11, 14, 0.68)", color: "#f5eddd", fontFamily: fontStack(theme, "text"),
+    fontSize: px(22), lineHeight: 1.2, textShadow: "none", opacity}}>Source: {text}</div>;
+}

@@ -77,9 +77,12 @@ const target = z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/);
 export const overlayCopy = (words: number, length: number) => z.string().trim().min(1).max(length)
   .refine(text => /[\p{L}\p{N}]/u.test(text) && text.split(/\s+/).length <= words);
 
+const sourceTag = z.string().trim().min(1).optional();
+
 const seconds = z.number().min(0).max(600);
 
 export const KineticTitle = z.object({
+  source_tag: sourceTag,
   ...titleFields,
   start: seconds.default(0),
   at_word: z.string().trim().min(1).max(32).optional(),
@@ -404,6 +407,7 @@ export const MAX_GRID_CELLS = 200;
  * when given ("4 of 10"), so it suits small counts only.
  */
 export const NumberReveal = z.object({
+  source_tag: sourceTag,
   value: z.number().finite().min(0).max(1e12),
   /** Decimal places shown while counting and at rest. */
   decimals: z.number().int().min(0).max(2).default(0),
@@ -516,6 +520,7 @@ export const MAX_EVENTS = 8;
  * (the last by default). `hand_off` pushes in on that event as the scene ends, into the story shot after it.
  */
 export const Chronology = z.object({
+  source_tag: sourceTag,
   events: z.array(z.object({
     year: yearText,
     label: overlayCopy(7, 44),
@@ -593,7 +598,7 @@ export const keywordFields = {
   sub: overlayCopy(8, 48).optional(),
   place: z.enum(["top", "center", "bottom", "left", "right"]).default("center"),
 };
-export const Keyword = z.object({...keywordFields, start: z.number().nonnegative().default(0),
+export const Keyword = z.object({...keywordFields, source_tag: sourceTag, start: z.number().nonnegative().default(0),
   at_word: z.string().trim().min(1).max(32).optional()}).strict();
 export type KeywordSpec = z.infer<typeof Keyword>;
 export const splitFields = {
@@ -605,7 +610,7 @@ export const waveFields = {
   colour: z.string().regex(/^#[0-9a-f]{6}$/i).default("#59caff"),
   frequency: z.number().min(0.5).max(8).default(2),
 };
-export const Wave = z.object(waveFields).strict();
+export const Wave = z.object({...waveFields, source_tag: sourceTag}).strict();
 export type WaveSpec = z.infer<typeof Wave>;
 export const CommonsTitle = z.string().trim().max(260).regex(/^File:[^\[\]{}<>|#\r\n]+$/u,
   "use an exact Commons title beginning with File:");
@@ -637,7 +642,7 @@ export const Photo = z.object({
 
 const SplitSide = z.object({...photoFields, licence: photoFields.licence.regex(freeLicence, freeLicenceMessage),
   keyword: Keyword.optional()}).strict();
-export const Split = z.object({...splitFields, left: SplitSide, right: SplitSide}).strict();
+export const Split = z.object({...splitFields, source_tag: sourceTag, left: SplitSide, right: SplitSide}).strict();
 export type SplitSpec = z.infer<typeof Split>;
 
 const labelledPhoto = z.object({...photoFields, label: overlayCopy(3, 20)}).strict();
@@ -755,11 +760,13 @@ export const factFields = {
 const revealTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
 
 export const Chart = z.object({
+  source_tag: sourceTag,
   ...chartFields,
   series: z.array(z.object({...chartPointFields, ...revealTiming}).strict()).min(2).max(8),
 }).strict();
 
 export const Facts = z.object({
+  source_tag: sourceTag,
   heading: overlayCopy(8, 48),
   items: z.array(z.object({...factFields, ...revealTiming}).strict()).min(3).max(5),
 }).strict();

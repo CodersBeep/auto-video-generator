@@ -3,7 +3,7 @@ import type {EpisodeSpec, FactsSpec} from "../spec/schema";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {Icon} from "../world/icon";
 import {palette} from "../world/palette";
-import {arrive, Backdrop, cardArea, DATA_IN, Heading, withAlpha} from "./kit";
+import {SourceTag, arrive, Backdrop, cardArea, DATA_IN, Heading, withAlpha} from "./kit";
 
 export function FactsGraphic({facts, episode, theme, t, width, height}: {facts: FactsSpec; episode: EpisodeSpec;
   theme: Theme; t: number; width: number; height: number}) {
@@ -35,5 +35,6 @@ export function FactsGraphic({facts, episode, theme, t, width, height}: {facts: 
           fontWeight: 600, lineHeight: 1.13, overflowWrap: "anywhere", paddingRight: px(28)}}>{item.text}</div>
       </div>;
     })}
+    <SourceTag text={facts.source_tag} theme={theme} height={height} />
   </Backdrop>;
 }

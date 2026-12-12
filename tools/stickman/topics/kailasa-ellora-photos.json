@@ -1,5 +1,15 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "cave-count", "claim": "Count of the main caves at Ellora", "value": "34", "source": "https://asi.gov.in/pages/WorldHeritageElloraCaves"},
+    {"id": "cave-number", "claim": "Kailasa is Cave 16", "value": "16", "source": "https://asi.gov.in/pages/WorldHeritageElloraCaves"},
+    {"id": "period", "claim": "Most of the excavation is attributed to eighth-century king Krishna I", "value": "8th century", "source": "https://en.wikipedia.org/wiki/Kailasa_Temple%2C_Ellora"},
+    {"id": "krishna-reign", "claim": "Approximate reign of Krishna I, to whom most of Kailasa’s excavation is attributed", "value": "756–773 CE", "source": "https://en.wikipedia.org/wiki/Kailasa_Temple%2C_Ellora", "estimate": true},
+    {"id": "distance", "claim": "Approximate road distance from Aurangabad to the caves", "value": "30 km", "source": "https://asi.gov.in/pages/WorldHeritageElloraCaves", "estimate": true},
+    {"id": "grant", "claim": "Approximate date of the Baroda copper-plate grant praising the temple", "value": "812–813 CE", "source": "https://asi.gov.in/pages/WorldHeritageElloraCaves", "estimate": true},
+    {"id": "inscription", "claim": "Ellora Caves inscribed on the World Heritage List", "value": "1983", "source": "https://whc.unesco.org/en/list/243/"},
+    {"id": "excavated-rock", "claim": "Upper end of published estimates of rock removed", "value": "200,000 tonnes", "source": "https://www.guinnessworldrecords.com/world-records/83537-largest-monolithic-building", "publisher": "Guinness World Records", "estimate": true}
+  ],
   "meta": {
     "id": "kailasa-ellora-photos",
     "title": "The Temple Carved From a Hill",
@@ -50,7 +60,7 @@
       "id": "open",
       "role": "cold_open",
       "stamp": {
-        "date": "Around 760 CE",
+        "date": "8th century CE",
         "place": "Ellora, Maharashtra",
         "sub": "Cave 16",
         "style": "typewriter"
@@ -58,7 +68,7 @@
       "beats": [
         {
           "id": "climb",
-          "say": "Around 760, at Ellora, workers climb to the top of a basalt hill and begin to cut downward.",
+          "say": "In the eighth century, at Ellora, workers climb to the top of a basalt hill and begin to cut downward.",
           "show": {
             "type": "story",
             "about": "hammer",
@@ -71,11 +81,11 @@
         },
         {
           "id": "tonnes",
-          "say": "By the time they stopped, an estimated two hundred thousand tonnes of rock had been carried away.",
+          "say": "They removed up to an estimated two hundred thousand tonnes of rock.",
           "show": {
             "type": "number",
             "value": "200,000 tonnes",
-            "label": "of rock cut away, by one estimate"
+            "label": "of rock removed, upper estimate"
           }
         }
       ]
@@ -100,7 +110,7 @@
     {
       "id": "cut",
       "role": "chapter",
-      "title": "One rock, from the top down",
+      "title": "From the top down",
       "emblem": "hammer",
       "beats": [
         {
@@ -150,13 +160,13 @@
         },
         {
           "id": "how",
-          "say": "First they cut three deep trenches into the hill. Then they carved the temple from the top, finishing each level before going lower.",
+          "say": "They cut deep trenches into the hill. Then they carved the temple from the top, finishing each level before going lower.",
           "show": {
             "type": "process",
             "heading": "Building by taking away",
             "steps": [
               {
-                "text": "Cut three trenches",
+                "text": "Cut deep trenches",
                 "icon": "pick"
               },
               {
@@ -250,7 +260,7 @@
           "say": "The temple is named for Mount Kailash, Shiva's home in the Himalayas. The builders made a mountain of their own.",
           "show": {
             "type": "compare",
-            "heading": "Two Kailashas",
+            "heading": "Mountain and temple",
             "left": {
               "title": "Mount Kailash",
               "sub": "Shiva's home in the Himalayas",
@@ -270,7 +280,7 @@
               {
                 "label": "Made of",
                 "left": "Snow and rock",
-                "right": "One basalt hill",
+                "right": "A basalt hillside",
                 "at_word": "builders"
               }
             ]
@@ -278,12 +288,12 @@
         },
         {
           "id": "plates",
-          "say": "A copper plate grant from 812 says even the gods, in their sky chariots, stopped to stare.",
+          "say": "A copper plate from around 812 to 813 CE says even the gods stopped to stare.",
           "show": {
             "type": "document",
             "kind": "order",
             "title": "Copper plate grant",
-            "meta": "Baroda plates, 812 CE",
+            "meta": "Baroda plates, c. 812–813 CE",
             "lines": [
               "A temple on the hill at Elapura",
               "Gods in their sky chariots stop in wonder",
@@ -291,7 +301,7 @@
             ],
             "highlight": 1,
             "at_word": "gods",
-            "stamp": "812 CE",
+            "stamp": "c. 812–813 CE",
             "heading": "What the plates say"
           }
         },
@@ -317,41 +327,35 @@
       "beats": [
         {
           "id": "dates",
-          "say": "Kailasa was carved around 760. Ellora became a World Heritage Site in 1983, and the temple still stands today.",
+          "say": "Most of the carving is linked to Krishna's reign. Ellora became a World Heritage Site in 1983, and the temple still stands today.",
           "show": {
             "type": "timeline",
             "heading": "Kailasa, Cave 16",
-            "focus": 2,
+            "focus": 1,
             "events": [
               {
-                "year": 760,
-                "label": "Kailasa is carved",
+                "year": "c. 756–773",
+                "label": "Reign of Krishna I",
                 "emblem": "hammer",
-                "at_word": "760"
+                "at_word": "reign"
               },
               {
                 "year": 1983,
                 "label": "World Heritage Site",
                 "emblem": "globe",
                 "at_word": "1983"
-              },
-              {
-                "year": 2026,
-                "label": "Still standing",
-                "emblem": "temple",
-                "at_word": "stands"
               }
             ]
           }
         },
         {
           "id": "archive-wipe",
-          "say": "An 1880 photograph records the temple. Look again today and the surrounding cliff still frames the monument.",
+          "say": "An archival photograph records the temple. Look again today and the surrounding cliff still frames the monument.",
           "show": {
             "type": "before_after",
             "before": {
               "file": "File:Kailash temple,Ellora,1880 (1).jpg",
-              "label": "1880"
+              "label": "Archival view"
             },
             "after": {
               "file": "File:Ellora Caves, India, Kailasa Temple.jpg",
@@ -363,7 +367,7 @@
         },
         {
           "id": "found",
-          "say": "Most buildings are put together. This one was found inside a hill, by people who took away everything that was not the temple.",
+          "say": "Most buildings are put together. This temple was found inside a hill, by people who took away everything that was not the temple.",
           "show": {
             "type": "story",
             "place": "hindu-temple",
@@ -387,7 +391,7 @@
       "beats": [
         {
           "id": "close",
-          "say": "If you had to carve it, where would you make the very first cut?"
+          "say": "If you had to carve it, where would you make a cut into the hillside?"
         }
       ]
     }

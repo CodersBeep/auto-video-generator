@@ -24,7 +24,7 @@ def test_host_shots_survive_coverage_and_cut_to_cards():
         hosts = [(i, scene) for i, scene in enumerate(scenes) if scene.get("host")]
         assert [scene["host"]["framing"] for _, scene in hosts] == ["medium", "close", "angle"]
         assert [scene["host"]["gesture"] for _, scene in hosts] == ["open", "point", "count"]
-        assert [scene["host"]["at_word"] for _, scene in hosts] == ["size", "surface", "Two"]
+        assert [scene["host"]["at_word"] for _, scene in hosts] == ["size", "surface", "Look"]
         for index, scene in hosts:
             assert not coverage.is_story(scene)
             assert quality_gate.moving(scene)

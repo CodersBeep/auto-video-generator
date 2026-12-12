@@ -42,7 +42,7 @@ export function WaveGraphic({wave, theme, t, width, height}: {
     </svg>
     <PaperGrain opacity={0.08} />
     <AbsoluteFill style={{top: height * Math.max(0.15, theme.spacing.safe_y), height: "auto", alignItems: "center"}}>
-      <GoldText text={wave.label} elapsed={t} theme={theme} width={right - left} size={height * 0.084} />
+      <GoldText text={wave.label} elapsed={t} theme={theme} height={height} sourceTag={wave.source_tag} width={right - left} size={height * 0.084} />
     </AbsoluteFill>
   </AbsoluteFill>;
 }

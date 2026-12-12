@@ -51,7 +51,7 @@ class CompileTest(unittest.TestCase):
     def test_chapter_cards_are_numbered_with_their_emblems(self):
         cards = [s["card"] for s in self.episode["scenes"] if (s.get("card") or {}).get("chapter")]
         self.assertEqual([(c["number"], c["title"]) for c in cards],
-                         [(1, "The crash that taught everything"), (2, "Twenty minutes of terror"),
+                         [(1, "The crash that taught everything"), (2, "The descent to the Moon"),
                           (3, "Why the south pole matters")])
         self.assertEqual(cards[0]["emblem"], "moon")
         self.assertEqual(self.episode["topic"]["roles"]["chapter-c3"], "legacy")
@@ -82,7 +82,7 @@ class CompileTest(unittest.TestCase):
     def test_maps_are_region_map_scenes_and_infographics_stay(self):
         scene = self.scenes["c3b1"]
         self.assertEqual(scene["map"], {"view": "country:India", "zoom_from": "world",
-                                        "heading": "Fourth to land, first at the pole"})
+                                        "heading": "Fourth to land, first near the south pole"})
         self.assertNotIn("graphic", scene)
         # Long enough for the zoom from the world to land and the map to be read.
         self.assertGreaterEqual(scene["duration"], 4.0)
@@ -90,7 +90,7 @@ class CompileTest(unittest.TestCase):
         self.assertNotIn("graphic", self.scenes["c1b2"])
         self.assertEqual([step["text"] for step in self.scenes["c1b2"]["process"]["steps"]][0], "Replay the fall")
         rows = self.scenes["c1b3"]["compare"]["rows"]
-        self.assertEqual((rows[0]["left"], rows[0]["right"]), ("500 m by 500 m", "4 km by 2.5 km"))
+        self.assertEqual((rows[0]["left"], rows[0]["right"]), ("500 m by 500 m", "4 km by 2.4 km"))
 
     def test_the_landing_is_a_process_and_the_lander_a_cutaway(self):
         descent = self.scenes["descent"]["process"]
@@ -299,7 +299,7 @@ class SeriesOpeningAndEndingTest(unittest.TestCase):
         self.assertEqual(self.moon["scenes"][self.ids(self.moon).index("series")]["narration"],
                          "You're watching Science Stories.")
         self.assertEqual(self.moon["scenes"][self.ids(self.moon).index("series")]["card"]["title"],
-                         "How India Landed Where No One Had")
+                         "How India Reached the Lunar South Pole")
         self.assertEqual(self.moon["series"]["name"], "Science Stories")
         self.assertTrue(self.moon["series"]["corner_logo"])
 

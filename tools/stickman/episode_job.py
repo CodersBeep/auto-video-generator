@@ -137,24 +137,28 @@ def topic_problems(topic, draw=True):
     """(problems, notes) for a topic file: its schema, its YouTube copy, then the episode it compiles to (its drawing
     and the quality gate's pacing and variety rules, quality_gate.py)."""
     import compile_topic
+    import facts
 
     found, parsed = compile_topic.schema_check(topic)
     # YouTube's own rules on the copy (an offset on the publish time, no < or >), beside the schema's problems.
     found += [f"meta.{problem}" for problem in copy_problems(topic_header(topic))]
     if found:
         return found, []
+    found, research_notes = facts.topic_problems(parsed)
+    if found:
+        return found, research_notes
     try:
         episode, notes = compile_topic.compile_topic(parsed, stage=draw)
         compile_topic.youtube_copy(parsed, episode)
     except ValueError as error:
-        return [str(error)], []
+        return [str(error)], research_notes
     if draw:
         import quality_gate
 
         found = [f"compiled episode: {problem}" for problem in compile_topic.drawing_problems(episode)]
         # Pacing and variety (stage 7): beat lengths, repeats and kinds of picture per chapter, on the staged shots.
         found += [f"quality gate: {problem}" for problem in quality_gate.gate(episode)]
-    return found, notes
+    return found, research_notes + notes
 
 
 def problems(job, draw=True):

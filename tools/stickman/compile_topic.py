@@ -33,6 +33,7 @@ from pathlib import Path
 
 import commons
 import coverage
+import facts
 import images
 import wikipedia
 import explainer_cards as cards
@@ -466,7 +467,7 @@ def photo_scene(beat, show, resolved):
     return plain_scene(beat, **{kind: picture})
 
 
-def keyword_card(beat, keyword):
+def keyword_card(beat, keyword, ledger=()):
     record = {key: value for key, value in keyword.items() if key != "at"}
     if word := keyword.get("at_word"):
         at = word_time(beat["say"], word)
@@ -474,17 +475,19 @@ def keyword_card(beat, keyword):
             raise ValueError(f"beat {beat['id']}: picture does not speak keyword cue {word!r}")
     else:
         at = keyword.get("at", 0)
+    if source := facts.card_sources(keyword, ledger):
+        record["source_tag"] = source
     return {**record, "start": at}
 
 
-def split_scene(beat, show, resolved):
+def split_scene(beat, show, resolved, ledger):
     split = {key: show[key] for key in ("heading", "colour") if key in show}
     for side in ("left", "right"):
         entry = show[side]
         split[side] = dict(entry["_photo"] if "_photo" in entry else
                            resolve_photo(beat, entry["file"], f"{side}.file", resolved))
         if keyword := entry.get("keyword"):
-            split[side]["keyword"] = keyword_card(beat, keyword)
+            split[side]["keyword"] = keyword_card(beat, keyword, ledger)
     return plain_scene(beat, split=split)
 
 
@@ -639,7 +642,7 @@ def full_frame(scene):
                                                             for key in ("number", "person"))
 
 
-def overlay(spec):
+def overlay(spec, ledger=()):
     """An episode overlay from a topic `over` entry, with the timing left for place_overlays."""
     kind = spec["type"]
     if kind == "stamp":
@@ -648,6 +651,8 @@ def overlay(spec):
         out = {**person_fields(spec), "layout": "over"}
     else:
         out = {**number_parts(spec), "layout": "over"}
+        if source := facts.card_sources(spec, ledger):
+            out["source_tag"] = source
     out["duration"] = spec.get("duration", OVERLAY_LENGTH[kind])
     if spec.get("at_word"):
         out["at_word"] = spec["at_word"]
@@ -909,7 +914,10 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
     from quality_gate import PICTURE_MAX
 
     start = word_time(text, show["at_word"]) if show.get("at_word") else show.get("at")
-    readable = cards.photo_seconds({**show, "start": start or 0})
+    picture = {"photo": {**show, "start": start or 0}}
+    if keyword := show.get("keyword"):
+        picture["keyword"] = keyword_card({**beat, "say": text}, keyword)
+    readable = cards.seconds(picture)
     if max(duration, readable) <= PICTURE_MAX:
         return [(show, text, duration, False)]
     first_min = max(shot_pacing.MIN_SHOT, readable)
@@ -1015,6 +1023,7 @@ def compile_topic(topic, *, stage=True):
     cast = copy.deepcopy(topic.get("cast") or {})
     tradition = topic.get("tradition")
     meta = topic["meta"]
+    ledger = facts.ledger_index(topic)
     dark_chapters = (meta.get("chapter_style") == "dark" or not tradition
                      or meta.get("series", "").casefold() == "history stories")
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
@@ -1053,7 +1062,7 @@ def compile_topic(topic, *, stage=True):
         for index, beat in enumerate(beats):
             beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
             if beat.get("over"):
-                overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
+                overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
         for beat in expand_shows(beats, used, finder, meta["title"]):
             show = beat["show"]
             kind = show["type"]
@@ -1082,7 +1091,7 @@ def compile_topic(topic, *, stage=True):
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
             elif kind == "split":
-                scene = split_scene(beat, show, resolved_photos)
+                scene = split_scene(beat, show, resolved_photos, ledger)
             elif kind == "wave":
                 scene = plain_scene(beat, wave={key: value for key, value in show.items() if key != "type"})
             elif kind in cards.EVIDENCE_KINDS:
@@ -1096,7 +1105,12 @@ def compile_topic(topic, *, stage=True):
             else:
                 scene = cutaway_scene(beat, show)
             if keyword := show.get("keyword"):
-                scene["keyword"] = keyword_card(beat, keyword)
+                scene["keyword"] = keyword_card(beat, keyword, ledger)
+            card_key = {"timeline": "chronology", "title": "kinetic_title"}.get(kind, kind)
+            if card_key in ("number", "chart", "facts", "chronology", "kinetic_title", "split", "wave"):
+                screen = {"heading": show.get("heading")} if kind == "split" else show
+                if source := facts.card_sources(screen, ledger):
+                    scene[card_key]["source_tag"] = source
             first = not scenes
             after_card = bool(scenes) and bool(scenes[-1].get("card"))
             scene["transition_in"] = beat.get("transition") or ("cut" if first or kind == "title" else "dissolve")
@@ -1119,7 +1133,7 @@ def compile_topic(topic, *, stage=True):
                 if beat["slice_seconds"] is not None:
                     scene["duration"] = beat["slice_seconds"]
             if beat.get("over"):
-                overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
+                overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
             beats_of[beat["id"]] = role
             shows[beat["id"]] = {**show, "say": beat["say"]}
             if beat.get("transition"):
@@ -1267,7 +1281,7 @@ def youtube_copy(topic, episode):
     lines = chapter_list(episode, intro or "Introduction")
     description = youtube.get("description", "").rstrip()
     chapters = "Chapters\n" + "\n".join(lines) if lines else ""
-    youtube["description"] = attributed_description(episode, description, chapters)
+    youtube["description"] = attributed_description(episode, description, chapters, facts.ledger_sources(topic))
     youtube.setdefault("tags", [])
     return youtube
 

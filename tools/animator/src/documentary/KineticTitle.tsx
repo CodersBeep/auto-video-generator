@@ -1,3 +1,4 @@
+import {SourceTag} from "./kit";
 import React from "react";
 import {AbsoluteFill} from "remotion";
 import {ease} from "../engine/ease";
@@ -93,6 +94,7 @@ export function KineticTitleGraphic({title, t, theme, width, height}: {
         <FittedText copy={sub} font={fontStack(theme, "text")} size={px(64)} width={safeWidth * 0.92} height={px(82)} />
       </div>}
     </div>
+    <SourceTag text={title.source_tag} theme={theme} height={height} opacity={opacity} />
     {flash > 0 && <AbsoluteFill aria-hidden style={{background: "#fff3db", opacity: flash}} />}
   </AbsoluteFill>;
 }

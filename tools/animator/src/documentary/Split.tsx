@@ -39,7 +39,7 @@ export function SplitGraphic({split, t, duration, frame, theme, width, height}: 
     </AbsoluteFill>)}
     {split.heading && <AbsoluteFill style={{alignItems: "center", justifyContent: "center", pointerEvents: "none"}}>
       <div style={{padding: "0.7cqh 1.6cqw", background: "radial-gradient(ellipse, #1a0e0bea 40%, #1a0e0b00 75%)"}}>
-        <GoldText text={split.heading} elapsed={t} theme={theme} width={width * 0.22} size={height * 0.064} />
+        <GoldText text={split.heading} elapsed={t} theme={theme} height={height} sourceTag={split.source_tag} width={width * 0.22} size={height * 0.064} />
       </div>
     </AbsoluteFill>}
   </AbsoluteFill>;

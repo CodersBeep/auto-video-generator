@@ -5150,6 +5150,7 @@
       "legacy",
       "end"
     ],
+    "ledger": "facts[] ({id, claim, value, source: HTTPS URL, quote?, publisher?, estimate?}). Source figures in say and screen copy against this ledger or the topic subject's Wikidata record. Qualify estimates in narration. Set subject to a Wikidata item id or name when it differs from the topic id.",
     "series": "Every video opens the same way: the cold open (its `stamp` {date, place} lands on the first beat as the voice says the date), the question, then the series card (the series and the title, with the voice saying meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from the series card on",
     "beat": "{id, say (1-3 sentences, at most 60 words), show or shows[], over[] (stamp, number, person), transition, hold (seconds of silence after the line), music (bed|low|silent|swell)}",
     "show": [

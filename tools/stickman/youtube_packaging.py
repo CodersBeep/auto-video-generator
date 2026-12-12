@@ -3,9 +3,11 @@
 import json
 import math
 from pathlib import Path
+import re
 
 import ai_episode
 import commons
+import facts
 
 MIN_CHAPTER = 10
 SUBSCRIBE = "Subscribe for more animated myths."
@@ -95,7 +97,7 @@ def thumbnail_phrases(raw, titles=()):
     return phrases[:3]
 
 
-def attributed_description(episode, description, chapters=""):
+def attributed_description(episode, description, chapters="", ledger_sources=None):
     """Reserve description space for every source and photo credit."""
     credits, sources = {}, {}
     for scene in episode["scenes"]:
@@ -105,6 +107,22 @@ def attributed_description(episode, description, chapters=""):
             if evidence := scene.get(kind):
                 attribution = f"{evidence[label]} — Wikipedia · CC BY-SA 4.0" if kind == "wiki" else evidence[label]
                 sources.setdefault(evidence["url"], f"{attribution} — {evidence['url']}")
+    if ledger_sources:
+        for url, publisher in ledger_sources.items():
+            sources.setdefault(url, f"{publisher} — {url}")
+        heading = re.search(r"(?im)^Sources:?[^\S\n]*$", description)
+        if heading:
+            tail = description[heading.end():].lstrip("\n")
+            block, _, rest = tail.partition("\n\n")
+            for line in block.splitlines():
+                url = re.search(r"https://[^\s<>]+", line)
+                if url and facts.source_url(url[0]):
+                    publisher = facts.publisher({"source": url[0]})
+                    attribution = line.strip().removeprefix("- ")
+                    sources.setdefault(url[0], f"{publisher} — {url[0]}" if attribution == url[0] else attribution)
+                elif line.strip():
+                    sources.setdefault(line, line.strip())
+            description = "\n\n".join(part for part in (description[:heading.start()].rstrip(), rest) if part)
     if credits or sources:
         # Reserve space for the source URLs and photo attribution before truncating the supplied description.
         blocks = []
