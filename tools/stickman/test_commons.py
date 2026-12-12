@@ -71,3 +71,9 @@ def test_search_ranks_eligible_photos_and_gives_rejection_reasons():
     request = parse_qs(urlsplit(http.call_args.args[0].full_url).query)
     assert request["gsrsearch"] == ["Ellora Kailasa"]
     assert request["gsrnamespace"] == ["6"]
+
+
+
+def test_doubled_template_text_is_printed_once():
+    assert commons._undoubled("Unknown authorUnknown author") == "Unknown author"
+    assert commons._undoubled("Henry Hardy Cole") == "Henry Hardy Cole"

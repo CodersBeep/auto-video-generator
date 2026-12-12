@@ -1,0 +1,326 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "iron-pillar-delhi",
+    "title": "The Pillar That Will Not Rust",
+    "series": "History Stories",
+    "publish_at": "2027-02-14T18:30:00+05:30",
+    "youtube": {
+      "title": "The Pillar That Will Not Rust | The Iron Pillar of Delhi",
+      "description": "Around 1,600 years ago, smiths in Gupta India forged a seven-metre column of iron. It still stands in Delhi, and it has barely rusted. Here is why.\n\nSources:\nhttps://en.wikipedia.org/wiki/Iron_pillar_of_Delhi\nhttps://www.wikidata.org/wiki/Q543419\nhttps://whc.unesco.org/en/list/233/",
+      "tags": [
+        "Iron Pillar of Delhi",
+        "Qutb Minar",
+        "Gupta Empire",
+        "history of India",
+        "metallurgy",
+        "Delhi"
+      ]
+    }
+  },
+  "cast": {
+    "smith": {
+      "rig": "man",
+      "outfit": "tunic",
+      "colour": "clay",
+      "accent": "cream",
+      "hair": "short",
+      "skin": "brown",
+      "beard": true,
+      "tradition": "plain",
+      "name": "Iron smith",
+      "role": "A Gupta-era smith"
+    },
+    "king": {
+      "rig": "man",
+      "outfit": "robe",
+      "colour": "gold",
+      "accent": "red",
+      "headwear": "crown",
+      "hair": "long",
+      "skin": "brown",
+      "beard": true,
+      "tradition": "plain",
+      "name": "Chandragupta II",
+      "role": "Gupta emperor"
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "stamp": {
+        "date": "Around 400 CE",
+        "place": "Gupta India",
+        "style": "typewriter"
+      },
+      "beats": [
+        {
+          "id": "forged",
+          "say": "Around 400, smiths in Gupta India hammered out a single column of iron, more than seven metres tall.",
+          "show": {
+            "type": "story",
+            "about": "hammer",
+            "place": "village",
+            "subject": "smith",
+            "shot": "wide",
+            "mood": "dusk"
+          },
+          "music": "low"
+        },
+        {
+          "id": "today-photo",
+          "say": "Sixteen centuries later, it still stands in Delhi, and it has barely rusted.",
+          "show": {
+            "type": "photo",
+            "file": "File:Iron Pillar at Qutab.jpg",
+            "caption": "The pillar today, in Delhi",
+            "move": "push-in",
+            "focus": "right"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "role": "question",
+      "beats": [
+        {
+          "id": "why",
+          "say": "Iron left out in the rain turns to rust within years. So why hasn't this one?",
+          "show": {
+            "type": "photo",
+            "file": "File:Iron Pillar, Qutub Complex, Delhi.jpg",
+            "caption": "Seven metres of iron, out in the weather",
+            "move": "push-in"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "column",
+      "role": "chapter",
+      "title": "A king's column",
+      "emblem": "crown",
+      "beats": [
+        {
+          "id": "where",
+          "say": "The pillar stands in the Qutb complex at Mehrauli, in the south of Delhi.",
+          "show": {
+            "type": "map",
+            "base": "relief",
+            "view": [
+              74.5,
+              26.8,
+              79.9,
+              30.4
+            ],
+            "zoom_from": "country:India",
+            "heading": "Mehrauli, Delhi",
+            "pins": [
+              {
+                "label": "Iron Pillar",
+                "lat": 28.5247,
+                "lon": 77.1851,
+                "at_word": "mehrauli"
+              }
+            ]
+          }
+        },
+        {
+          "id": "size",
+          "say": "It is seven point two metres tall, and it weighs more than six tonnes.",
+          "show": {
+            "type": "number",
+            "value": "7.2 m",
+            "label": "tall, and more than six tonnes of iron"
+          }
+        },
+        {
+          "id": "chandra",
+          "say": "Its inscription praises a king named Chandra, most likely Chandragupta the Second of the Gupta dynasty.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "indian-palace",
+            "subject": "king",
+            "shot": "medium",
+            "mood": "day"
+          },
+          "over": [
+            {
+              "type": "person",
+              "name": "Chandragupta II",
+              "role": "Gupta emperor",
+              "years": "c. 375–415",
+              "cast": "king",
+              "at_word": "chandragupta"
+            }
+          ]
+        },
+        {
+          "id": "painting",
+          "say": "Centuries later it stood in a mosque courtyard in Delhi, as this old painting shows.",
+          "show": {
+            "type": "photo",
+            "file": "File:The Mosque of Delhi and the Iron Pillar.jpg",
+            "caption": "An early painting of the courtyard",
+            "move": "pull-out"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rust",
+      "role": "chapter",
+      "title": "Why it does not rust",
+      "emblem": "microscope",
+      "beats": [
+        {
+          "id": "recipe",
+          "say": "Three things set this iron apart. It is rich in phosphorus, it has almost no sulphur, and it was hammered, not cast.",
+          "show": {
+            "type": "facts",
+            "heading": "What makes this iron different",
+            "items": [
+              {
+                "text": "Rich in phosphorus",
+                "icon": "test-tube"
+              },
+              {
+                "text": "Almost no sulphur",
+                "icon": "sparkles",
+                "at_word": "sulphur"
+              },
+              {
+                "text": "Hammered, not cast",
+                "icon": "hammer",
+                "at_word": "hammered"
+              }
+            ]
+          }
+        },
+        {
+          "id": "film",
+          "say": "Rain wets the iron. A thin skin forms on its surface, and over the years that skin seals the metal from the air.",
+          "show": {
+            "type": "process",
+            "heading": "How the iron protects itself",
+            "steps": [
+              {
+                "text": "Rain wets the iron",
+                "icon": "cloud-with-rain"
+              },
+              {
+                "text": "A thin film forms",
+                "icon": "droplet",
+                "at_word": "skin"
+              },
+              {
+                "text": "The film seals the metal",
+                "icon": "shield",
+                "at_word": "seals"
+              }
+            ]
+          }
+        },
+        {
+          "id": "scientist",
+          "say": "In the early two thousands, metallurgist R. Balasubramaniam of IIT Kanpur worked out how that layer forms.",
+          "show": {
+            "type": "person",
+            "name": "R. Balasubramaniam",
+            "role": "Metallurgist, IIT Kanpur"
+          }
+        },
+        {
+          "id": "smiths",
+          "say": "The smiths who made it could not have known the chemistry. They only knew how to work good iron.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "village",
+            "subject": "smith",
+            "shot": "close",
+            "mood": "dusk"
+          }
+        }
+      ]
+    },
+    {
+      "id": "today",
+      "role": "legacy",
+      "title": "Hands off the pillar",
+      "beats": [
+        {
+          "id": "fence",
+          "say": "Visitors once hugged it, backs to the iron, for luck. In 1997 a fence went up around it.",
+          "show": {
+            "type": "before_after",
+            "heading": "Then and now",
+            "before": {
+              "file": "File:1872 photograph of the Hindu Iron Pillar, from the Qutb complex west, colonnade of the Quwwat-ul-Islam Mosque in the background.jpg",
+              "label": "1872"
+            },
+            "after": {
+              "file": "File:Iron Pillar of Delhi-Q543419N -Mehrauli -Delhi -DL-161.jpg",
+              "label": "Today"
+            },
+            "at_word": "fence"
+          }
+        },
+        {
+          "id": "dates",
+          "say": "It was made around 400. The Qutb complex became a World Heritage Site in 1993, and the pillar still stands.",
+          "show": {
+            "type": "timeline",
+            "heading": "The Iron Pillar",
+            "focus": 2,
+            "events": [
+              {
+                "year": 400,
+                "label": "Forged for a Gupta king",
+                "emblem": "hammer",
+                "at_word": "400"
+              },
+              {
+                "year": 1993,
+                "label": "World Heritage Site",
+                "emblem": "globe",
+                "at_word": "1993"
+              },
+              {
+                "year": 2026,
+                "label": "Still standing",
+                "emblem": "shield",
+                "at_word": "stands"
+              }
+            ]
+          }
+        },
+        {
+          "id": "monsoons",
+          "say": "Sixteen hundred years of monsoons, and the iron is still there.",
+          "show": {
+            "type": "photo",
+            "file": "File:Iron Pillar Delhi.jpg",
+            "caption": "Visitors at the pillar today",
+            "move": "pull-out",
+            "focus": "top"
+          }
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "close",
+          "say": "If you could build one thing to last sixteen hundred years, what would it be?"
+        }
+      ]
+    }
+  ]
+}

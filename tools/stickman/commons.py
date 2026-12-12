@@ -104,9 +104,15 @@ def _candidate(page):
     width, height = info.get("width", 0), info.get("height", 0)
     if not width or not height or not info.get("descriptionurl"):
         raise CommonsError(f"{title}: Wikimedia did not supply image dimensions or a file page")
-    author = field("Artist") or "Unknown author"
+    author = _undoubled(field("Artist")) or "Unknown author"
     credit = Credit(title, author, licence, field("LicenseUrl") or _licence_url(licence), info["descriptionurl"])
     return Candidate(credit, width, height, thumbnail)
+
+
+def _undoubled(text):
+    """Commons templates such as {{Unknown|author}} print their text twice (a hidden copy and a shown one)."""
+    half = len(text) // 2
+    return text[:half] if len(text) % 2 == 0 and half and text[:half] == text[half:] else text
 
 
 def _licence_url(licence):
