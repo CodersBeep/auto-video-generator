@@ -292,3 +292,15 @@ cd tools/animator
 npx tsx render.ts check tests/fixtures/evidence-cards.json
 npx tsx render.ts stills tests/fixtures/evidence-cards.json tests/output/evidence-cards wiki-entry@2.5 find-reporting@2.5 news-clipping@2.5 news-web@2.5 public-post@2.5
 ```
+
+## Kinetic titles and dark chapters
+
+Give a beat a `title` show to fill the frame with one to three words. Use an explicit newline to arrange the words across lines of up to 14 characters each. The optional `sub` is one line of up to 48 characters. The title uses the theme's staged figures or typewriter face and shrinks to fit the safe area.
+
+```json
+{"type":"title","text":"STEP 1\nSCRIPTING","sub":"Start with one clear idea","style":"slam","colour":"#ffb793","at_word":"step"}
+```
+
+`glow` (the default) brings the text in with light streaks. `slam` adds a brief flash and shake. `type` writes the title with a cursor. `count` counts from zero and accepts numeric text such as `1806` or `1,234.5`. Set `at_word` to a word from the beat's narration, or use `at` in seconds. The title starts at the beginning of the beat by default. The compiler leaves time after the entrance to read it.
+
+Chapter and legacy cards in topics with no `tradition` or with the series `History Stories` use the dark gradient and display `CHAPTER N` in card order. Set `meta.chapter_style` to `"dark"` to use the same style for a myth topic. Other myth topics keep their existing chapter treatment. In episode JSON, use `scene.kinetic_title` with `start` in seconds for the title, and `card.style: "dark"` with `card.chapter: true` for a dark chapter. The sample topic is `tools/stickman/topics/kinetic-titles.json`.

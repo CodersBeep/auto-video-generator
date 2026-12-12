@@ -32,7 +32,9 @@ EVIDENCE_KINDS = ("wiki", "search", "headline", "post")
 EVIDENCE_AT = {"wiki": 0.9, "search": 1.05, "headline": 0.7, "post": 0.55}
 EVIDENCE_SWEEP, EVIDENCE_REVEAL, SEARCH_ROW_IN, SEARCH_STAGGER = 0.65, 0.4, 0.24, 0.095
 
-FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", *DATA_ITEMS, *EVIDENCE_KINDS)
+FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", "kinetic_title", *DATA_ITEMS, *EVIDENCE_KINDS)
+# Keep in sync with tools/animator/src/spec/kinetic-title.ts.
+TITLE_ENTRANCE = {"glow": 0.7, "slam": 0.55, "type": 1.0, "count": 1.15}
 
 
 def _token(word):
@@ -137,6 +139,10 @@ def evidence_reveal(kind, card):
     return EVIDENCE_SWEEP if card.get("highlight") else EVIDENCE_REVEAL
 
 
+def title_settled(title):
+    return title["start"] + TITLE_ENTRANCE[title.get("style", "glow")]
+
+
 def seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
     for kind in EVIDENCE_KINDS:
@@ -145,6 +151,8 @@ def seconds(scene):
     for key, items in DATA_ITEMS.items():
         if scene.get(key):
             return scene[key][items][-1]["start"] + DATA_IN + READ_HOLD
+    if title := scene.get("kinetic_title"):
+        return title_settled(title) + READ_HOLD
     for key, done in (("document", document_seconds), ("compare", compare_seconds), ("process", process_seconds),
                       ("cutaway", cutaway_seconds), ("photo", photo_seconds), ("before_after", before_after_seconds)):
         if scene.get(key):
@@ -157,16 +165,12 @@ def seconds(scene):
 def fit(scene):
     """Moves each item with an `at_word` onto the moment its word is spoken (in `scene["words"]`), keeps items in
     order and apart, and holds the scene until the card has been read. Returns what moved, for the log."""
-    words = scene.get("words") or []
+    words = [(word["t"], word["text"]) if isinstance(word, dict) else (word[0], word[2])
+             for word in scene.get("words") or []]
 
     def hit(item):
         wanted = _token(item.get("at_word", ""))
-        if wanted:
-            for entry in words:
-                start, word = (entry["t"], entry["text"]) if isinstance(entry, dict) else (entry[0], entry[2])
-                if _token(word) == wanted:
-                    return start
-        return None
+        return next((start for start, word in words if _token(word) == wanted), None) if wanted else None
 
     moved = []
     doc = scene.get("document")
@@ -195,7 +199,7 @@ def fit(scene):
             if last is not None and item["start"] < last + gap:
                 item["start"] = round(last + gap, 2)
             last = item["start"]
-    for key in ("photo", "before_after", *EVIDENCE_KINDS):
+    for key in ("photo", "before_after", "kinetic_title", *EVIDENCE_KINDS):
         picture = scene.get(key)
         if picture and (at := hit(picture)) is not None:
             picture["start"] = round(max(0, at), 2)

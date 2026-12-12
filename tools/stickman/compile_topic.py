@@ -51,7 +51,7 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 # go back to the focus event, and to zoom into a story shot at the end.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
-FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "host", *cards.EVIDENCE_KINDS)
+FULL_FRAME = ("map", "quote", "chronology", "host", *cards.FULL_FRAME)
 SERIES_CARD = 3.6            # the series card holds at least this long (longer while the series line is spoken)
 LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
 END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
@@ -435,6 +435,13 @@ def resolve_photo(beat, file, field, resolved):
         raise ValueError(f"beat {beat['id']} show.{field} ({file}): {error}") from error
 
 
+def title_scene(beat, show):
+    title = {key: show[key] for key in ("text", "sub", "style", "colour", "at_word") if key in show}
+    at = word_time(beat["say"], show["at_word"]) if "at_word" in show else show.get("at")
+    title["start"] = at if at is not None else 0
+    return plain_scene(beat, kinetic_title=title)
+
+
 def photo_scene(beat, show, resolved):
     kind = show["type"]
     picture = {key: show[key] for key in ("heading", "at_word") if key in show}
@@ -785,6 +792,8 @@ def compile_topic(topic, *, stage=True):
     cast = copy.deepcopy(topic.get("cast") or {})
     tradition = topic.get("tradition")
     meta = topic["meta"]
+    dark_chapters = (meta.get("chapter_style") == "dark" or not tradition
+                     or meta.get("series", "").casefold() == "history stories")
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
     resolved_photos, resolved_articles = {}, {}
     held = None
@@ -802,6 +811,8 @@ def compile_topic(topic, *, stage=True):
         if role in ("chapter", "legacy"):
             number += 1
             card = {"title": chapter["title"], "chapter": True, "number": number}
+            if dark_chapters:
+                card["style"] = "dark"
             if chapter.get("emblem"):
                 card["emblem"] = chapter["emblem"]
             scenes.append({"id": f"chapter-{chapter['id']}", "narration": "", "duration": CHAPTER_CARD,
@@ -841,16 +852,18 @@ def compile_topic(topic, *, stage=True):
                 scene = photo_scene(beat, show, resolved_photos)
             elif kind in cards.EVIDENCE_KINDS:
                 scene = evidence_scene(beat, show, resolved_photos, resolved_articles)
+            elif kind == "title":
+                scene = title_scene(beat, show)
             elif kind in cards.DATA_ITEMS:
                 scene = data_scene(beat, show)
             else:
                 scene = cutaway_scene(beat, show)
             first = not scenes
             after_card = bool(scenes) and bool(scenes[-1].get("card"))
-            scene["transition_in"] = beat.get("transition") or ("cut" if first else "dissolve")
-            if after_card and scene["transition_in"] == "cut":
+            scene["transition_in"] = beat.get("transition") or ("cut" if first or kind == "title" else "dissolve")
+            if after_card and scene["transition_in"] == "cut" and kind != "title":
                 scene["transition_in"] = "dissolve"
-            if (not beat.get("transition") and scenes and full_frame(scenes[-1]) and full_frame(scene)
+            if (kind != "title" and not beat.get("transition") and scenes and full_frame(scenes[-1]) and full_frame(scene)
                     and not scenes[-1].get("card")):
                 scene["transition_in"] = CARD_TO_CARD  # two papers dissolved together read as one jumble of text
             scene["hold"] = beat.get("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)

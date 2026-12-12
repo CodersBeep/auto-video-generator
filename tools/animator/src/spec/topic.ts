@@ -1,5 +1,6 @@
 import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle} from "./evidence";
 import {z} from "zod";
+import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
   CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields} from "./schema";
@@ -316,6 +317,8 @@ export const FactsShow = z.object({
   items: z.array(z.union([factFields.text, z.object({...factFields, ...timing}).strict()])).min(3).max(5),
 }).strict();
 
+export const TitleShow = z.object({type: z.literal("title"), ...titleFields, ...timing}).strict();
+
 export const HostShow = HostShot.extend({type: z.literal("host")});
 
 const WikiShow = z.object({
@@ -328,7 +331,7 @@ const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: Com
 
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
   CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, HostShow, ChartShow, FactsShow,
-  WikiShow, SearchShow, HeadlineShow, PostShow]);
+  WikiShow, SearchShow, HeadlineShow, PostShow, TitleShow]);
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -356,7 +359,7 @@ export const Beat = z.object({
         path: ["show", kind, index]}))) : []),
     ...(beat.show?.type === "timeline" ? beat.show.events.map((event: {at_word?: string; at?: number},
       index: number) => ({over: event, path: ["show", "events", index]})) : []),
-    ...(beat.show && (beat.show.type === "document" || beat.show.type === "photo" || beat.show.type === "before_after" || beat.show.type === "host" ||
+    ...(beat.show && (beat.show.type === "document" || beat.show.type === "photo" || beat.show.type === "before_after" || beat.show.type === "host" || beat.show.type === "title" ||
       evidenceKind(beat.show.type))
       ? [{over: beat.show as {at_word?: string; at?: number}, path: ["show"]}] : []),
     ...(beat.show?.type === "compare" ? (beat.show.rows ?? []).map((row, index) =>
@@ -369,6 +372,9 @@ export const Beat = z.object({
       ({over: typeof item === "string" ? {} : item, path: ["show", "items", index]})) : []),
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
+  if (beat.show?.type === "title" && beat.show.style === "count" && !isCountTitle(beat.show.text)) {
+    issue("count titles need a number (for example 1806 or 1,234.5)", ["show", "text"]);
+  }
   if (beat.show?.type === "document") {
     const doc = beat.show;
     if (doc.highlight !== undefined && doc.highlight >= doc.lines.length) {
@@ -477,6 +483,7 @@ export const Topic = z.object({
     /** The series named on the series card and the end card ("History Stories"). */
     series: z.string().trim().min(1).max(60).optional(),
     host: HostLook.optional(),
+    chapter_style: z.literal("dark").optional(),
     /** What the voice says on the series card. Left out: "You're watching <series>." (with the channel when
      * CHANNEL_NAME is set); false keeps the card silent. */
     series_line: z.union([z.string().trim().min(8).max(120), z.literal(false)]).optional(),
@@ -527,7 +534,7 @@ export const Topic = z.object({
     if (chapter.emblem && role !== "chapter" && role !== "legacy") issue("only chapter and legacy cards take an emblem", [...path, "emblem"]);
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingShow = chapter.beats[0]?.show?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "host" || (openingShow && evidenceKind(openingShow)))) {
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "host" || openingShow === "title" || (openingShow && evidenceKind(openingShow)))) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -617,6 +624,8 @@ export function topicManifest() {
     search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",
     headline: "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), at_word or at}: sourced headline with a timed red highlight or reveal.",
     post: "{name, handle?, date, text, url, portrait? (Commons File: title), replies?, likes?, at_word or at}: sourced post with a timed quote reveal.",
+    title: "{text (1–3 words, up to 14 characters per line), sub?, style (glow|slam|type|count), colour (#RRGGBB), at_word or at}: a full-frame kinetic title; count takes numeric text.",
+    chapter_style: "meta.chapter_style: dark gives chapter and legacy cards a dark gradient and a chapter number in order. Default for topics without a tradition and for History Stories.",
     compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +
       "two sides with matching facts face each other across a centre rule; give rows, or one text per side",
     chart: "{kind (bar|line|rank), heading, unit?, source, series[] (2-8 {label, value, highlight?, at_word or at})}: " +
