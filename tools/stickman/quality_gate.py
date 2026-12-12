@@ -58,13 +58,13 @@ ANIMATED_PROPS = {"sundial", "clock", "globe", "flask", "campfire", "candle", "t
                   "sacred-flame", "floating-lamps", "coin-stream", "storm-cloud", "lightning"}
 STEPPED = ("process", "compare", "cutaway", "chart", "facts")
 BODY_ROLES = ("chapter", "legacy")
-DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts")
+DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "host")
 OVERLAYS = ("stamp", "number", "person")
 NAMES = {"chronology": "timeline", "person": "name card", "before_after": "before/after"}
 # Fields of a scene that are staging, not a component's reveals.
 STAGING = {"timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line", "narration",
            "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "lead", "backdrop", "inset",
-           "cutaway_at"}
+           "cutaway_at", "words"}
 
 
 def name(kind):
@@ -93,6 +93,8 @@ def story_kind(scene):
 def picture(scene):
     """What the viewer sees, for the repeat rule: "map", or "story medium character"."""
     kind = full_frame_kind(scene)
+    if kind == "host":
+        return f"host {scene[kind].get('framing', 'medium')}"
     if kind:
         return name(kind)
     shot_kind, size = story_kind(scene)
@@ -209,7 +211,7 @@ def moving(scene):
     kind = full_frame_kind(scene)
     if scene.get("number"):
         return True
-    if kind in (*STEPPED, "chronology", "before_after"):
+    if kind in (*STEPPED, "chronology", "before_after", "host"):
         return True
     if kind == "map":
         drawn = scene["map"]
@@ -268,7 +270,7 @@ def gate(episode):
             still = still_seconds(scene)
             if still > STILL_MAX + 0.005:
                 what = picture(scene)
-                fix = ("split its line into two beats" if not full_frame_kind(scene)
+                fix = ("split its line into two beats" if scene.get("host") or not full_frame_kind(scene)
                        else "reveal its parts on later words, or shorten its line")
                 shot = f" (shot {scene['id']})" if scene["id"] != beat else ""
                 problems.append(f"beat {beat}{shot}: the {what} holds {still:.1f} s with nothing new; a picture "

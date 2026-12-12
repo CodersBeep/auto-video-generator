@@ -7,6 +7,7 @@
  * The measuring itself runs in the browser (engine/TextBounds.tsx).
  */
 import type {EpisodeSpec} from "./schema";
+import {hostMoment} from "../host/performance";
 import {WIPE_SECONDS} from "../documentary/Photo";
 import type {Theme} from "../theme/themes";
 
@@ -21,9 +22,9 @@ export const SLACK = 2;
 export const BOUNDS_MARK = "TEXT_BOUNDS ";
 /** Fields of a scene that are staging, not a picture's parts (tools/stickman/quality_gate.py STAGING). */
 const STAGING = new Set(["timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line",
-  "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions",
+  "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions", "words",
   "key", "accent", "counter", "replay", "inset", "time"]);
-const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts"] as const;
+const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "host"] as const;
 const OVERLAYS = ["stamp", "number", "person"] as const;
 
 type Scene = EpisodeSpec["scenes"][number];
@@ -123,6 +124,7 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
   return episode.scenes.flatMap((scene, index) => {
     if (scene.card?.chapter) chapter = scene.card.title ?? scene.id;
     const base = {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene)};
+    if (scene.host) return [{...base, at: hostMoment(scene, episode.fps) ?? momentOf(scene)}];
     if (scene.before_after) {
       const start = scene.before_after.start;
       return [

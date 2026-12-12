@@ -1,0 +1,209 @@
+import React from "react";
+import {ease, lerp} from "../engine/ease";
+import type {ActorState} from "../engine/timeline";
+import {POSES, stature, viewJoints, type Pose} from "../rigs/body";
+import {Person} from "../rigs/Person";
+import {outline} from "../rigs/finish";
+import {DEFAULT_HOST_LOOK, type EpisodeSpec, type LookSpec, type SceneSpec} from "../spec/schema";
+import {mix, palette, type Palette} from "../world/palette";
+import {hostPerformance} from "./performance";
+
+const BOOKS = ["#ce7158", "#e4a94f", "#638d8a", "#a97975", "#7e9162", "#edc87c",
+  "#729fa7", "#b95c48", "#977a9e", "#dcc39a"];
+
+function Books({x, y, count, seed}: {x: number; y: number; count: number; seed: number}) {
+  let offset = 0;
+  return <g transform={`translate(${x} ${y})`}>
+    {Array.from({length: count}, (_, i) => {
+      const width = 19 + (i * 13 + seed) % 19;
+      const height = 66 + (i * 37 + seed * 19) % 69;
+      const colour = BOOKS[(i + seed) % BOOKS.length];
+      const left = offset;
+      offset += width + 4;
+      return <g key={i} transform={`translate(${left} 0) rotate(${i === count - 1 ? 8 : 0})`}>
+        <rect x={0} y={-height} width={width} height={height} rx={3} fill={colour} />
+        <rect x={width - 5} y={3 - height} width={3} height={height - 5} rx={1} fill="#524047" opacity={0.16} />
+        <path d={`M4 ${16 - height} h${width - 8} M4 -15 h${width - 8}`}
+          stroke="#fff4d9" strokeWidth={2} opacity={0.6} />
+      </g>;
+    })}
+  </g>;
+}
+
+function Plant({x, y}: {x: number; y: number}) {
+  return <g transform={`translate(${x} ${y})`}>
+    <path d="M0 -30 Q-2 -94 -38 -110 M0 -25 Q4 -80 33 -100 M-1 -40 Q-9 -95 -2 -122"
+      stroke="#54765a" strokeWidth={4} fill="none" />
+    <path d="M-15 -84 Q-50 -82 -62 -118 Q-31 -126 -15 -84Z M8 -62 Q27 -107 58 -106 Q52 -74 8 -62Z"
+      fill="#6d9571" />
+    <path d="M-3 -89 Q-22 -125 0 -142 Q16 -116 -3 -89Z M-6 -60 Q-39 -55 -53 -87 Q-23 -92 -6 -60Z"
+      fill="#8cac75" />
+    <path d="M-29 -42 H29 L22 -5 Q0 5 -22 -5Z" fill="#c4785f" />
+    <ellipse cy={-41} rx={29} ry={5} fill="#a6604e" />
+  </g>;
+}
+
+function Shelves({id, angle}: {id: string; angle: boolean}) {
+  return <g transform={angle ? "translate(-80 -15) skewY(2)" : undefined} style={{filter: "blur(2.3px)"}}>
+    <rect x={-200} y={-180} width={1640} height={1000} fill={`url(#${id}-wall)`} />
+    <rect x={-100} y={-50} width={445} height={780} rx={12} fill="#dba78a" />
+    <rect x={858} y={-50} width={475} height={780} rx={12} fill="#d2a88f" />
+    {[-85, 877].map(x => <g key={x}>
+      <rect x={x} y={-45} width={410} height={720} rx={6} fill="#ba876e" opacity={0.32} />
+      <rect x={x + 6} y={-45} width={396} height={720} rx={6} fill="#e0b79e" />
+      {[156, 332, 508].map(y => <rect key={y} x={x + 6} y={y} width={396} height={29}
+        fill="#a67b65" opacity={0.14} />)}
+    </g>)}
+    <Books x={14} y={151} count={8} seed={5} />
+    <Books x={-35} y={328} count={7} seed={9} />
+    <Books x={177} y={504} count={4} seed={2} />
+    <Books x={901} y={151} count={8} seed={1} />
+    <Books x={1013} y={328} count={7} seed={7} />
+    <Books x={896} y={504} count={7} seed={4} />
+    <Plant x={100} y={505} />
+    <g transform="translate(938 327)">
+      <path d="M-23 0 Q-40 -30 -14 -51 V-64 H14 V-51 Q40 -30 23 0Z" fill="#629391" />
+      <path d="M-16 -4 Q-24 -30 -10 -46" stroke="#9fbbb0" strokeWidth={5} fill="none" />
+    </g>
+    {[151, 328, 504].map(y => <g key={y}>
+      <path d={`M-100 ${y} H345 v14 H-100Z M858 ${y} H1333 v14 H858Z`} fill="#b47f64" />
+      <path d={`M-100 ${y} H345 M858 ${y} H1333`} stroke="#f2d0ae" strokeWidth={4} />
+    </g>)}
+    {[327, 858].map(x => <rect key={x} x={x} y={-50} width={18} height={770} fill="#c49373" />)}
+    <rect x={-150} y={-100} width={1500} height={850} fill="#fff0cf" opacity={0.13} />
+  </g>;
+}
+
+function Lamp({id, angle}: {id: string; angle: boolean}) {
+  return <g transform={`translate(${angle ? 302 : 368} 424)`} style={{filter: "blur(1.2px)"}}>
+    <ellipse cy={-150} rx={221} ry={203} fill={`url(#${id}-glow)`} />
+    <path d="M0 141 V-121" stroke="#926d52" strokeWidth={9} />
+    <path d="M2 137 V-121" stroke="#e7b87a" strokeWidth={2} />
+    <ellipse cy={-116} rx={58} ry={9} fill="#f1bb70" />
+    <path d="M-58 -116 L-37 -190 H38 L58 -116 Q0 -106 -58 -116Z" fill={`url(#${id}-shade)`} />
+    <path d="M-54 -116 Q0 -105 54 -116" stroke="#fff5c7" strokeWidth={3} fill="none" />
+  </g>;
+}
+
+/** A boom-arm podcast mic: the clamp sits on the desk edge at `deskY`, the capsule at (x, y) beside the host's chin,
+ *  its grille end pointing up and in at the mouth without covering it. */
+function Microphone({id, x, y, deskY, angle}: {id: string; x: number; y: number; deskY: number; angle: boolean}) {
+  const d = deskY - y - 4; // the clamp's foot, in the capsule's frame
+  const bx = 170, elbow = {x: angle ? 128 : 150, y: d * 0.32};
+  return <g transform={`translate(${x} ${y})`}>
+    <path d={`M${bx} ${d} V${d - 28} L${elbow.x} ${elbow.y} 24 22`} fill="none" stroke="#393b42" strokeWidth={12}
+      strokeLinecap="round" strokeLinejoin="round" />
+    <path d={`M${bx - 1} ${d - 30} L${elbow.x} ${elbow.y - 5} 25 18`} fill="none" stroke="#777780" strokeWidth={2.5} />
+    <path d={`M${bx + 3} ${d - 6} Q${bx + 3} ${d - 30} ${bx - 10} ${d - 36} L${elbow.x - 8} ${elbow.y - 14} 38 16`}
+      fill="none" stroke="#55505a" strokeWidth={3} />
+    {[elbow, {x: bx, y: d - 28}].map(joint =>
+      <circle key={joint.y} cx={joint.x} cy={joint.y} r={8} fill="#575560" stroke="#33323b" strokeWidth={2} />)}
+    <path d={`M${bx - 17} ${d + 5} V${d - 7} Q${bx} ${d - 13} ${bx + 13} ${d - 7} V${d + 10}Z`} fill="#33343a" />
+    <g transform="rotate(32)">
+      <path d="M-34 11 V25 Q-34 39 -20 39 H21 Q33 39 33 27 V14" fill="none" stroke="#44444e" strokeWidth={6} />
+      <rect x={-59} y={-21} width={115} height={45} rx={21} fill={`url(#${id}-mic)`} stroke="#34323a" strokeWidth={2} />
+      <path d="M-15 -20 V23" stroke="#6f6a72" strokeWidth={2} />
+      {[-11, -5, 1, 7, 13].map(y => <path key={y} d={`M-48 ${y} H-22`} stroke="#a09aa0" strokeWidth={1.4} opacity={0.62} />)}
+    </g>
+  </g>;
+}
+
+const REST: Pose = {...POSES.idle, armF: [13, 30], armB: [-13, -30]};
+const GESTURE_ARMS = {
+  open: {armB: [-31, -92], armF: REST.armF},
+  point: {armB: [-18, -108], armF: REST.armF},
+  count: {armB: [-34, -129], armF: REST.armF},
+  shrug: {armB: [-37, -89], armF: [37, 89]},
+  none: REST,
+} satisfies Record<string, Pick<Pose, "armB" | "armF">>;
+
+function GestureHand({kind, colour}: {kind: "open" | "point" | "count"; colour: string}) {
+  const fingers = {
+    open: "M-5 0 L-8 -7 Q-9 -10 -6 -10 L-3 -7 L-5 -16 Q-5 -19 -2 -18 L0 -10 L0 -20 Q2 -23 4 -20 L4 -10 L6 -17 Q8 -19 9 -16 L8 -8 L10 -12 Q12 -13 13 -10 L10 2 Q8 9 2 9 Q-4 9 -5 0Z",
+    point: "M-5 0 L-6 -7 Q-6 -10 -3 -9 L-1 -6 L1 -16 Q2 -20 5 -18 Q7 -17 5 -13 L4 -7 Q10 -9 11 -4 L10 3 Q8 9 2 9 Q-4 9 -5 0Z",
+    count: "M-5 0 L-7 -6 Q-8 -9 -5 -10 L-2 -7 L-4 -17 Q-5 -20 -2 -21 Q0 -21 1 -17 L3 -10 L5 -19 Q6 -22 9 -21 Q11 -20 10 -17 L8 -8 Q12 -9 12 -5 L10 3 Q8 9 2 9 Q-4 9 -5 0Z",
+  };
+  return <path d={fingers[kind]} transform="translate(-1 -4) scale(.8)" fill={colour} {...outline(colour, 1)} />;
+}
+
+function Presenter({scene, look, p, t, x, clip}: {
+  scene: SceneSpec; look: LookSpec; p: Palette; t: number; x: number; clip: string;
+}) {
+  const {mouth, stress, gesture, amount} = hostPerformance(scene).at(t);
+  const body = stature(look.rig, look.stature);
+  const arms = GESTURE_ARMS[gesture];
+  const pose: Pose = {...REST,
+    armB: [lerp(REST.armB[0], arms.armB[0], amount), lerp(REST.armB[1], arms.armB[1], amount)],
+    armF: [lerp(REST.armF[0], arms.armF[0], amount), lerp(REST.armF[1], arms.armF[1], amount)],
+    head: 2 * Math.sin(t * 1.15) - 6 * stress + (gesture === "shrug" ? 8 * amount : 0),
+  };
+  const joints = viewJoints(body, pose, true);
+  const scale = 380 / (joints.hip.y - joints.head.y);
+  const state: ActorState = {
+    id: "desk-host", x, y: 555 - joints.hip.y * scale - 4 * stress, scale,
+    view: "front", facing: 1, tilt: 0, mode: "stand", flight: "hover", pose, body, mouth,
+    talking: mouth > 0 ? 1 : 0, gaitKind: "walk", gaitAmount: 0, gaitPhase: 0, lookAt: null,
+    emotion: "neutral", emotionFrom: "neutral", emotionAt: 0, eyesClosed: 0, holding: null,
+    bothHands: false, seat: null, wingLoss: 0, smear: 0, smearFrom: null, smearTip: 0,
+    squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: 1, turn: 0,
+  };
+  const handsVisible = amount > 0.22;
+  const skin = p.skin[look.skin];
+  return <g clipPath={clip} style={{filter: "drop-shadow(-2px 0 1px #ffd29a) drop-shadow(0 0 16px #ffdda477)"}}>
+    <g data-host-gesture={handsVisible ? gesture : undefined}>
+      <style>{`
+        [data-host-gesture] [data-arm=far] [data-detail=hand],
+        [data-host-gesture=shrug] [data-arm=near] [data-detail=hand] {display: none}
+      `}</style>
+      <Person look={look} state={state} p={p} t={t} />
+    </g>
+    {handsVisible && <g transform={`translate(${state.x} ${state.y}) scale(${state.scale})`}>
+      <g transform={`translate(${joints.handB.x} ${joints.handB.y}) rotate(${lerp(-110, -24, amount)})`}>
+        <GestureHand kind={gesture === "count" || gesture === "point" ? gesture : "open"}
+          colour={mix(skin, mix(skin, p.shadow, 0.26), 0.4)} />
+      </g>
+      {gesture === "shrug" && <g transform={`translate(${joints.handF.x} ${joints.handF.y}) scale(-1 1) rotate(${lerp(-110, -24, amount)})`}>
+        <GestureHand kind="open" colour={skin} />
+      </g>}
+    </g>}
+  </g>;
+}
+
+export function HostDesk({episode, scene, t}: {episode: EpisodeSpec; scene: SceneSpec; t: number}) {
+  const id = `host-${React.useId().replace(/[^\w-]/g, "")}`;
+  const framing = scene.host?.framing ?? "medium";
+  const angle = framing === "angle";
+  const x = angle ? 695 : 600;
+  const zoom = (framing === "close" ? 1.36 : 1) + 0.045 * ease("linear", t / scene.duration);
+  const desk = angle ? "M-250 532 L1450 570" : "M-250 545 H1450";
+  return <svg width="100%" height="100%" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id={`${id}-wall`} cx=".48" cy=".44" r=".78">
+        <stop stopColor="#fff0c9" /><stop offset=".64" stopColor="#edc4a6" /><stop offset="1" stopColor="#b68f83" />
+      </radialGradient>
+      <radialGradient id={`${id}-glow`}>
+        <stop stopColor="#fff4b3" stopOpacity=".85" /><stop offset="1" stopColor="#ffdd81" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id={`${id}-shade`} x2="100%" y2="15%">
+        <stop stopColor="#eab86c" /><stop offset=".5" stopColor="#ffe1a1" /><stop offset="1" stopColor="#edb967" />
+      </linearGradient>
+      <linearGradient id={`${id}-wood`} x2="0%" y2="100%">
+        <stop stopColor="#d4a184" /><stop offset=".23" stopColor="#c09176" /><stop offset="1" stopColor="#9e705f" />
+      </linearGradient>
+      <linearGradient id={`${id}-mic`} x2="0%" y2="100%">
+        <stop stopColor="#76737e" /><stop offset=".45" stopColor="#4b4955" /><stop offset="1" stopColor="#272932" />
+      </linearGradient>
+      <clipPath id={`${id}-waist`}><path d={`${desk} V-150 H-250Z`} /></clipPath>
+    </defs>
+    <g transform={`translate(${x} 210) scale(${zoom}) translate(${-x} -210)`}>
+      <Shelves id={id} angle={angle} />
+      <Lamp id={id} angle={angle} />
+      <Presenter scene={scene} look={episode.host ?? DEFAULT_HOST_LOOK} p={palette(episode.palette)} t={t}
+        x={x} clip={`url(#${id}-waist)`} />
+      <path d={`${desk} V785 H-250Z`} fill={`url(#${id}-wood)`} />
+      <path d={desk} fill="none" stroke="#edbd96" strokeWidth={5} />
+      <path d={desk} transform="translate(0 22)" fill="none" stroke="#936653" opacity={0.32} strokeWidth={3} />
+      <Microphone id={id} x={x + 118} y={angle ? 286 : 280} deskY={angle ? 552 : 545} angle={angle} />
+    </g>
+  </svg>;
+}

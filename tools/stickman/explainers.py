@@ -306,7 +306,7 @@ def refit(scenes):
             introductions.setdefault(intro["person"], (index, intro))
         if index == 0 or scene.get("transition_in") != "continue":
             heading = scene.get("sequence")
-        blocked = (index == 0 or any(scene.get(k) for k in ("card", "graphic", "replay"))
+        blocked = (index == 0 or any(scene.get(k) for k in ("card", "graphic", "replay", "host"))
                    or scenes[index - 1].get("card")
                    or heading and heading.get("id") != first_sequence and heading.get("headline"))
         if not blocked:

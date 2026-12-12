@@ -50,7 +50,7 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 # go back to the focus event, and to zoom into a story shot at the end.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
-FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts")
+FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "host")
 SERIES_CARD = 3.6            # the series card holds at least this long (longer while the series line is spoken)
 LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
 END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
@@ -812,6 +812,8 @@ def compile_topic(topic, *, stage=True):
                 scene = compare_scene(beat, show)
             elif kind == "process":
                 scene = process_scene(beat, show)
+            elif kind == "host":
+                scene = plain_scene(beat, host={key: value for key, value in show.items() if key != "type"})
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
             elif kind in cards.DATA_ITEMS:
@@ -845,6 +847,8 @@ def compile_topic(topic, *, stage=True):
 
     episode = {"version": 1, "fps": 24, "palette": topic.get("palette", "aegean"), "theme": topic.get("theme", "myth-dark"),
                "format": "story", "title": meta["title"], "cast": cast, "scenes": scenes}
+    if "host" in meta:
+        episode["host"] = meta["host"]
     if tradition:
         episode["tradition"] = tradition
     episode["series"] = {**identity, "corner_logo": True}
@@ -877,6 +881,13 @@ def compile_topic(topic, *, stage=True):
         # The editor's pass, last: faces held only for a short look, cutaways to what each line is about, varied
         # framing, camera moves, cuts inside a place and L-cuts, cards over their place (coverage.py).
         coverage.edit(episode, shows, catalog, originals, kept=written_transitions)
+    # Cuts beside the host are picture cuts at the spoken boundary, including across chapter cards.
+    previous = {}
+    for scene in episode["scenes"]:
+        if scene.get("host") or previous.get("host"):
+            scene["transition_in"] = "cut"
+            scene.pop("lead", None)
+        previous = scene
     episode["topic"] = {"id": meta["id"], "roles": roles}
     return episode, notes
 

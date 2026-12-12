@@ -127,14 +127,14 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
     scene.cutaway && "a cutaway", scene.photo && "a photo", scene.before_after && "a before/after",
-    scene.chart && "a chart", scene.facts && "a facts card",
+    scene.chart && "a chart", scene.facts && "a facts card", scene.host && "a host shot",
     scene.person?.layout === "full" && "a full-frame person card", scene.number?.layout === "full" && "a full-frame number"]
     .filter(Boolean);
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
     : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
       : scene.photo ? "a photo" : scene.before_after ? "a before/after"
-      : scene.chart ? "a chart" : scene.facts ? "a facts card" : undefined;
+      : scene.chart ? "a chart" : scene.facts ? "a facts card" : scene.host ? "a host shot" : undefined;
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
   }
@@ -287,7 +287,8 @@ const LOOK_COLOURS = ["colour", "accent", "hair_colour", "force_accent"] as cons
  *  draw them in clay, so an "ivory" coat came out red. */
 export function unknownColours(episode: EpisodeSpec): string[] {
   const cloth = PALETTES[episode.palette]?.cloth ?? {};
-  const looks: [string, Record<string, unknown>][] = [
+  const looks: (readonly [string, Record<string, unknown>])[] = [
+    ...(episode.host ? [["host", episode.host] as const] : []),
     ...Object.entries(episode.cast).map(([id, look]) => [`cast ${id}`, look] as [string, Record<string, unknown>]),
     ...episode.scenes.flatMap(scene => Object.entries(scene.looks ?? {})
       .map(([id, look]) => [`scene ${scene.id}: look ${id}`, look] as [string, Record<string, unknown>])),
@@ -474,6 +475,7 @@ export function manifest() {
       quote: "scene.quote {text, speaker, portrait?, role?, year?, source?, start, reveal, read}: a named person's words filling the frame, their drawn portrait (a cast id) in a gold medallion beside them. A quote the voice reads (read: true) appears word by word from start over reveal seconds, and the captions step aside. text up to 180 characters (30 words), speaker 48, source 60. Nothing goes over it.",
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
+      host: "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
       photo: "scene.photo {src, title, author, licence, licence_url, file_url, caption?, heading?, move, focus, start}: full-frame Commons photo. The heading and caption fade in at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
       compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",

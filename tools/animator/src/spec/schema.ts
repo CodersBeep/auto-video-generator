@@ -769,6 +769,28 @@ function arrowsForShots(raw: unknown): unknown {
   return {...scene, props, timeline};
 }
 
+export const HOST_FRAMINGS = ["medium", "close", "angle"] as const;
+export const HOST_GESTURES = ["open", "point", "count", "shrug", "none"] as const;
+export const HostShot = z.object({
+  framing: z.enum(HOST_FRAMINGS).default("medium"),
+  gesture: z.enum(HOST_GESTURES).optional(),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict();
+
+export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",
+  "the desk host needs a human front-view rig");
+export const DEFAULT_HOST_LOOK = Look.parse({
+  rig: "man", tradition: "plain", outfit: "casual", colour: "red", accent: "cream",
+  hair: "short", hair_colour: "night", headwear: "none", beard: true, glasses: false,
+  skin: "brown", head: "human", material: "flesh",
+});
+
+const SpokenWord = z.object({t: seconds, text: z.string().min(1), end: seconds.optional()});
+const TimedWord = z.union([SpokenWord,
+  // The narration pipeline uses [start, end, text] for the audio and timing passes.
+  z.tuple([seconds, seconds, z.string().min(1)]).transform(([t, end, text]) => ({t, end, text})),
+]);
+
 export const Scene = z.preprocess(arrowsForShots, z.object({
   id,
   narration: z.string().default(""),
@@ -902,6 +924,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   compare: Comparison.optional(),
   photo: Photo.optional(),
   before_after: BeforeAfter.optional(),
+  host: HostShot.optional(),
   /** Steps with arrows filling the frame. */
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */
@@ -935,6 +958,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** The beat the scene turns on, as the planner marks it; not used when drawing. */
   key: z.object({t: seconds, pattern: z.string().nullish(), word: z.string().optional()}).optional(),
   captions: z.array(Caption).default([]),
+  words: z.array(TimedWord).optional(),
 }));
 
 export const MythTradition = z.enum(["Indian", "Greek", "Norse", "other"]);
@@ -990,6 +1014,7 @@ export const Episode = z.object({
   camera_life: z.number().min(0).max(2).default(1),
   /** Smear fast moves (throws, leaps, flights, quick camera moves) along their path. */
   motion_blur: z.boolean().default(true),
+  host: HostLook.optional(),
   cast: z.record(id, Look).default({}),
   /** SVG for icon props by name, filled in by the Python side from the icon library. */
   icons: z.record(z.string(), z.string()).default({}),
@@ -1000,6 +1025,9 @@ export const Episode = z.object({
     const props = new Set(scene.props.map((p) => p.id));
     const issue = (message: string) => ctx.addIssue({code: "custom", path: ["scenes", i], message});
     const before = episode.scenes[i - 1];
+    if ((scene.host || before?.host) && (scene.transition_in !== "cut" || scene.lead)) {
+      issue("host shots require a plain cut at both edges");
+    }
     if (scene.transition_in === "continue") {
       if (!before || before.graphic || before.card || before.replay || scene.graphic || scene.card || scene.replay) {
         issue("continue requires a staged scene on each side");
