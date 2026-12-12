@@ -1,8 +1,8 @@
 import {SCENERY_SETTINGS} from "./scenery-settings";
 import {SceneryClouds} from "./scenery";
 import React from "react";
-import {type Palette, mix} from "./palette";
-import {Clouds, Dust, Layer, type SettingProps, Sky, SkyDisc, Tree} from "./kit";
+import {mix} from "./palette";
+import {Layer, type SettingProps, Sky, SkyDisc, Tree} from "./kit";
 import {Birds, Cumulus, NearClouds, SunGlitter, WaterSparkle, GodRays, Grass, Haze, Motes, NearFrame, OutdoorVignette, Stones, SunGlow, SunPool, skyLight} from "./outdoor-light";
 import {Reflect, TiledFloor} from "./lighting";
 import {OUTDOOR} from "./outdoor";

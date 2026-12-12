@@ -10,8 +10,6 @@ import type {Point} from "./body";
  * front head's frame (face about 54 wide, forehead top near y -30); body pieces use the figure's own frame.
  */
 
-const metalOf = (p: Palette, accent: string, flesh: boolean) => (flesh ? accent : cloth(p, "gold"));
-
 /** A pointed leaf, base at the origin and tip at +x. */
 function Leaf({length, width, fill, rotate, x, y}: {length: number; width: number; fill: string; rotate: number; x: number; y: number}) {
   return <path d={`M0 0 Q${length * 0.45} ${-width} ${length} 0 Q${length * 0.45} ${width} 0 0Z`}

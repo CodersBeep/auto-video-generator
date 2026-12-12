@@ -9,7 +9,6 @@ import story
 import verbs
 
 
-SIDES = {"left", "right"}
 TRAVEL = {"move", "walk-to", "run-to", "climb", "fly", "ascend", "descend", "push"}
 MOTION = re.compile(r"\b(?:walk|run|ran|approach|leave|leav|left|follow|climb|arriv|"
                     r"return|enter|exit|carr|rid|rode|driv|drove|fl(?:y|ies|ew)|cross|swap|circl|"

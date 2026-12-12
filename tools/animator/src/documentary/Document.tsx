@@ -1,5 +1,5 @@
 import React from "react";
-import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
+import {AbsoluteFill} from "remotion";
 import type {DocumentSpec} from "../spec/schema";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {arrive, Backdrop, cardArea, READ_HOLD} from "./kit";
@@ -61,12 +61,6 @@ export function documentLayout(doc: DocumentSpec, theme: Theme) {
   }
   const perRow = Math.floor(column / (24 * GLYPH));
   return {size: 24, rows: doc.lines.reduce((sum, line) => sum + Math.ceil([...line].length / perRow), 0), fits: false};
-}
-
-export function DocumentCard({document, theme}: {document: DocumentSpec; theme: Theme}) {
-  const frame = useCurrentFrame();
-  const {fps, width, height} = useVideoConfig();
-  return <DocumentGraphic document={document} theme={theme} t={frame / fps} width={width} height={height} />;
 }
 
 /**

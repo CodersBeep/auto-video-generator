@@ -1,5 +1,4 @@
 import React from "react";
-import {useCurrentFrame, useVideoConfig} from "remotion";
 import type {CompareSpec, EpisodeSpec} from "../spec/schema";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {Icon} from "../world/icon";
@@ -27,12 +26,6 @@ export function compareLayout(compare: CompareSpec, theme: Theme) {
   // Each side's column holds about 44 characters on two lines at the largest size.
   const size = Math.max(28, Math.min(44, rowHeight / 2.9));
   return {size, rowHeight, head, fits: rowHeight >= 88};
-}
-
-export function CompareCard({compare, episode, theme}: {compare: CompareSpec; episode: EpisodeSpec; theme: Theme}) {
-  const frame = useCurrentFrame();
-  const {fps, width, height} = useVideoConfig();
-  return <CompareGraphic compare={compare} episode={episode} theme={theme} t={frame / fps} width={width} height={height} />;
 }
 
 /**

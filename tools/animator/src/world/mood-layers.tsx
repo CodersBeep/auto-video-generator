@@ -15,22 +15,6 @@ const screen = {mixBlendMode: "screen"} as const;
 const multiply = {mixBlendMode: "multiply"} as const;
 const {width: W, height: H} = STAGE;
 
-/** The multiply tint at a height of the frame (0 top .. 1 bottom): the same stops MoodGrade paints. */
-export function gradeAt(mood: Mood, ground: number, frac: number): string {
-  const g = GRADES[mood];
-  const horizon = Math.min(0.86, Math.max(0.34, ground / H));
-  const stops: [number, string][] = [[0, g.sky], [horizon * 0.82, mix(g.sky, g.horizon, 0.65)], [horizon, g.horizon],
-    [Math.min(1, horizon + 0.18), g.ground], [1, g.ground]];
-  const f = Math.min(1, Math.max(0, frac));
-  for (let i = 1; i < stops.length; i++) {
-    if (f <= stops[i][0]) {
-      const [a, b] = [stops[i - 1], stops[i]];
-      return mix(a[1], b[1], b[0] === a[0] ? 1 : (f - a[0]) / (b[0] - a[0]));
-    }
-  }
-  return g.ground;
-}
-
 /** The grade over the whole picture (screen space): sky, horizon and ground tints, then the horizon glow. */
 export function MoodGrade({mood, id, ground, t, glow = true}: {mood: Mood; id: string; ground: number; t: number; glow?: boolean}) {
   const g = GRADES[mood];
@@ -132,50 +116,6 @@ export function MoodBack({mood, id, layers, focus, ground, t}: {mood: Mood; id: 
         <ellipse cx={focus.x} cy={Math.min(ground + 14, focus.y)} rx={300 * s} ry={46 * s}
           fill={`url(#${id}-pool)`} opacity={0.9 + 0.1 * Math.sin(t * 1.3)} />
       </g>}
-    </g>
-  );
-}
-
-/** Mist in front of the figures' feet: it is what makes the set read as several layers rather than one. */
-export function MoodFront({mood, id, layers, ground, t}: {mood: Mood; id: string; layers: readonly LightLayer[];
-  ground: number; t: number}) {
-  if (!layers.includes("haze-bands")) return null;
-  const g = GRADES[mood];
-  return (
-    <g pointerEvents="none">
-      <defs>
-        <linearGradient id={`${id}-front`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={g.haze} stopOpacity={0} />
-          <stop offset="0.6" stopColor={g.haze} stopOpacity={g.hazeStrength * 0.8} />
-          <stop offset="1" stopColor={g.haze} stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <rect x={-300 + 40 * Math.sin(t * 0.1)} y={ground - 22} width={1900} height={90} fill={`url(#${id}-front)`} />
-    </g>
-  );
-}
-
-/** A dark near layer: rolling mounds and grass along the bottom edge, blurred and kept to the outer frame. */
-export function NearSilhouette({mood, id, seed}: {mood: Mood; id: string; seed: string}) {
-  const g = GRADES[mood];
-  const colour = mix(g.sky, "#000000", 0.55);
-  const bump = (x0: number, dir: 1 | -1) => {
-    const w = 260 + 120 * random(`${seed}w${x0}`), h = 90 + 60 * random(`${seed}h${x0}`);
-    let d = `M${x0} ${H + 4} L${x0} ${H - h * 0.4} Q${x0 + dir * w * 0.35} ${H - h} ${x0 + dir * w} ${H - h * 0.55} L${x0 + dir * w * 1.2} ${H + 4} Z`;
-    for (let i = 0; i < 7; i++) {
-      const bx = x0 + dir * (10 + i * 22 * (0.7 + random(`${seed}g${x0}${i}`) * 0.6));
-      const bh = 30 + 44 * random(`${seed}b${x0}${i}`);
-      d += ` M${bx} ${H - h * 0.5} Q${bx + 4 * dir} ${H - h * 0.5 - bh * 0.6} ${bx + 12 * dir} ${H - h * 0.5 - bh} Q${bx + 11 * dir} ${H - h * 0.5 - bh * 0.4} ${bx + 16 * dir} ${H - h * 0.5} Z`;
-    }
-    return d;
-  };
-  return (
-    <g pointerEvents="none">
-      <defs><filter id={`${id}-near`} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
-        <feGaussianBlur stdDeviation={2.4} /></filter></defs>
-      <g filter={`url(#${id}-near)`} fill={colour} opacity={0.88}>
-        <path d={bump(-20, 1)} /><path d={bump(W + 20, -1)} />
-      </g>
     </g>
   );
 }

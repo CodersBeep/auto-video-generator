@@ -1,6 +1,6 @@
 import React from "react";
 import {random} from "remotion";
-import {Layer, SkyDisc, type SettingProps} from "./kit";
+import {Layer, type SettingProps} from "./kit";
 import {mix, type Palette} from "./palette";
 import {Birds, Boulder, Cumulus, Grass, Haze, NearClouds, NearFrame, OutdoorVignette, SunGlitter, SunGlow, Stones, skyLight}
   from "./outdoor-light";

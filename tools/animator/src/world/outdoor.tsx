@@ -2,7 +2,7 @@ import React from "react";
 import {random} from "remotion";
 import type {Setting} from "./settings";
 import {Clouds, Dust, Ground, Layer, Ridge, type SettingProps, Sky, Tree} from "./kit";
-import {type Palette, mix} from "./palette";
+import {mix} from "./palette";
 import {Forest, Mountains, OpenSky, Village} from "./outdoor-places";
 
 const ALL = ["ancient", "medieval", "modern", "future"];

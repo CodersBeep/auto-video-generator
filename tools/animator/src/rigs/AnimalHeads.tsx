@@ -9,8 +9,6 @@ import {cloth, mix, type Palette} from "../world/palette";
  * mouth) so emotions and lip-sync work the same on every head; each kind adds its own ears, snout and extras.
  * Coordinates are the head's own: centre (0, 0), facing right, rx/ry the head's radii.
  */
-export const ANIMAL_HEADS = ["bear", "bird", "bull", "lion", "boar", "horse"] as const;
-export type AnimalHeadKind = typeof ANIMAL_HEADS[number];
 
 /** Fur or feather colour, also used for the hands so the figure reads as one creature. */
 export function furOf(kind: string, p: Palette): string {

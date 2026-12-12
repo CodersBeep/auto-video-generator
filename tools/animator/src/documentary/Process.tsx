@@ -1,5 +1,4 @@
 import React from "react";
-import {useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec, ProcessSpec} from "../spec/schema";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {Icon} from "../world/icon";
@@ -129,12 +128,6 @@ export function arrowPath(from: Box, to: Box, others: Box[]) {
   return {d: `M${startPoint.x} ${startPoint.y} Q${control.x} ${control.y} ${end.x} ${end.y}`, start: startPoint, end,
     control, mid: {x: 0.25 * startPoint.x + 0.5 * control.x + 0.25 * end.x, y: 0.25 * startPoint.y + 0.5 * control.y
       + 0.25 * end.y}};
-}
-
-export function ProcessCard({process, episode, theme}: {process: ProcessSpec; episode: EpisodeSpec; theme: Theme}) {
-  const frame = useCurrentFrame();
-  const {fps, width, height} = useVideoConfig();
-  return <ProcessGraphic process={process} episode={episode} theme={theme} t={frame / fps} width={width} height={height} />;
 }
 
 /**

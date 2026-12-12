@@ -30,7 +30,7 @@ import {SmearFilter} from "./Smear";
 import {CharacterTitles} from "./CharacterTitles";
 import {Finish} from "./Finish";
 import {STAGE, type PlacedProp} from "./layout";
-import {evaluate, faceOf, flashAt, type ActorState, type EffectState} from "./timeline";
+import {evaluate, flashAt, type ActorState, type EffectState} from "./timeline";
 
 /** Time-of-day light over the whole picture; the sky gradients already carry most of the change. */
 const SHADE: Record<string, {colour: string}> = {

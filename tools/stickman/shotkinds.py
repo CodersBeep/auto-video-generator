@@ -24,7 +24,6 @@ LINEUP = "lineup"
 
 DIAGRAM_WORDS = re.compile(r"\b(?:zodiac\w*|planets?|planetary|orbit\w*|solar system|constellations?|astrolog\w+|horoscopes?|"
                            r"celestial (?:sphere|bod(?:y|ies)|map)|nakshatras?|eclipses?)\b", re.I)
-ECLIPSE_WORDS = re.compile(r"\b(?:eclipses?|moon|shadow|shadows|covers? the sun|blocks? the sun)\b", re.I)
 SPREAD_WORDS = re.compile(r"\b(?:spread\w*|seep\w*|stain\w*|flood\w*|ooze\w*|creep\w*|engulf\w*|taint\w*|pollut\w*|"
                           r"contaminat\w*|corrupt\w*|leak\w*|poisoned|poisons|poisoning|blackened?|darkened?)\b", re.I)
 STAIN_CAUSE = re.compile(r"\b(?:poison\w*|halahala|kalakuta|venom\w*|corrupt\w*|taint\w*|blight\w*|plague|curse\w*|"
@@ -65,7 +64,6 @@ HALL_FOR = {"indian": "indian-palace", "greek": "palace", "norse": "norse-hall"}
 SHOT_PLACES = (("ocean-depths", UNDERWATER_WORDS), ("nebula", NEBULA_WORDS), ("ghat-festival", FESTIVAL_WORDS))
 PLACES = {"zodiac-diagram", "eclipse-diagram", "ocean-depths", "nebula", "top-down-ocean", "top-down-ground", "ghat-festival"}
 DIAGRAM_PLACES = {"zodiac-diagram", "eclipse-diagram"}
-NEEDS = {DIAGRAM: DIAGRAM_PLACES, INSET: set()}
 
 
 def diagram_place(piece, catalog):

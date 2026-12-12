@@ -13,8 +13,6 @@ import {actorSeed} from "./life";
 import {pathPoint} from "./paths";
 import {flightTilt, POINTED, WIELD, wieldTransform} from "./wield";
 
-/** Height of a standing woman, used where a rough person size is enough. */
-export const PERSON_HEIGHT = 250;
 /** Emotions that turn the head toward the camera, so a reaction reads as a face, not a profile. */
 const TURN_TO_CAMERA = new Set(["shock", "fear", "sad", "happy", "laughing", "smug", "curious"]);
 const WALK_SPEED = 190; // stage pixels per second at scale 1
@@ -259,11 +257,6 @@ function envelope(p: number) {
 
 function poseEntry(elapsed: number, duration: number) {
   return ease("inOut", rawProgress(0, Math.min(0.5, duration), elapsed));
-}
-
-function standingHeight(actor: ActorState) {
-  const b = actor.body;
-  return (b.thigh + b.shin + b.torso + b.neck + 2 * b.headRy) * actor.scale;
 }
 
 /**

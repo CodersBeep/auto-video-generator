@@ -497,7 +497,6 @@ export const Topic = z.object({
 });
 
 export type TopicSpec = z.infer<typeof Topic>;
-export type BeatSpec = z.infer<typeof Beat>;
 
 /** Validates a topic file; problems are readable lines for the job's failed/ log. */
 export function checkTopic(raw: unknown): {topic?: TopicSpec; problems: string[]} {

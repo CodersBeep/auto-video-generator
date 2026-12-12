@@ -1,7 +1,6 @@
 import React from "react";
 import {random} from "remotion";
 import {Layer, type SettingProps} from "./kit";
-import {mix} from "./palette";
 import type {Setting} from "./settings";
 import {FlatOverlay, Gradient, Stars, Streaks, tone, W0, W1} from "./flat-places";
 import {FloatingLamp, SilhouetteCrowd} from "./silhouette-crowd";

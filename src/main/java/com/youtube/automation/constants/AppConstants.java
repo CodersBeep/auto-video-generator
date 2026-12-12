@@ -11,8 +11,6 @@ public final class AppConstants {
     private AppConstants() { }
 
 
-    public static final int MAX_SCENE_COUNT = 120;
-
     public static final String SCRIPT_FILE_NAME = "script.txt";
     public static final String STORYBOARD_MANIFEST_FILE = "storyboard.json";
     public static final String VIDEO_FILE_EXTENSION = ".mp4";

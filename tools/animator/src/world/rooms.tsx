@@ -924,8 +924,6 @@ export const ROOMS: Record<string, {description: string; outdoor?: boolean; Draw
   gate: {description: "city gate: walls and towers around a great open gate (arrivals, departures, sieges)", outdoor: true, Draw: Gate},
 };
 
-export const ROOM_IDS = Object.keys(ROOMS);
-
 /** A place drawn as one of its rooms, in the place's style. */
 export function RoomView({room, place, empty, tradition, seed = place, ...props}: SettingProps & {
   room: string; place: string; empty?: boolean; hasBed?: boolean; tradition?: Tradition; seed?: string;

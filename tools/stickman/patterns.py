@@ -241,9 +241,6 @@ def cut(t, shot, on=None, shake=0.0, low=False):
     return key
 
 
-_LOOMING = {}
-
-
 def looms(cast, who):
     """Giants and the gods of myth are shot from below; ordinary people are not."""
     look = cast.get(who, {})
