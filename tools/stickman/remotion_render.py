@@ -186,7 +186,7 @@ def line_gap(scene, pace):
 
 
 OVERLAYS = ("stamp", "number", "person")
-FULL_FRAME = ("card", "graphic", "replay", "map", "quote", "chronology", "document", "compare", "process", "cutaway")
+FULL_FRAME = ("card", "graphic", "replay", "map", "quote", "chronology", "document", "compare", "process", "cutaway", "chart", "facts")
 READ_HOLD = 1.2  # seconds a card's words stay whole on screen to be read (check.ts)
 # The timeline's travelling cursor (documentary/Timeline.tsx): move, read, return to the focus, hand off.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
@@ -468,6 +468,8 @@ def prepare(episode):
         icon_fields = [(step, "icon", f"process step {step.get('id')}") for step in (scene.get("process") or {}).get("steps", [])]
         icon_fields += [(scene["compare"][key], "emblem", f"comparison's {key} side") for key in ("left", "right")
                         if isinstance(scene.get("compare"), dict)]
+        icon_fields += [(item, "icon", f"facts item {i + 1}")
+                        for i, item in enumerate((scene.get("facts") or {}).get("items", []))]
         for holder, field, what in icon_fields:
             wanted = holder.get(field)
             if not wanted:

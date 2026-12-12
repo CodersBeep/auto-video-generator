@@ -48,7 +48,7 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 # go back to the focus event, and to zoom into a story shot at the end.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
-FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway")
+FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "chart", "facts")
 SERIES_CARD = 3.6            # the series card holds at least this long (longer while the series line is spoken)
 LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
 END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
@@ -392,6 +392,20 @@ def cutaway_scene(beat, show):
     if show.get("heading"):
         cutaway["heading"] = show["heading"]
     return plain_scene(beat, cutaway=cutaway)
+
+
+def data_scene(beat, show):
+    kind = show["type"]
+    key = cards.DATA_ITEMS[kind]
+    items = [item if isinstance(item, dict) else {"text": item} for item in show[key]]
+    if show.get("kind") == "rank":
+        items.sort(key=lambda item: item["value"], reverse=True)
+    starts = cards.spread(items, speech_seconds(beat["say"]), cards.DATA_LEAD, cards.DATA_GAP,
+                          lambda word: word_time(beat["say"], word))
+    card = {field: show[field] for field in ("heading", "kind", "unit", "source") if field in show}
+    card[key] = [{**{field: value for field, value in item.items() if field != "at"}, "start": start}
+                 for item, start in zip(items, starts)]
+    return plain_scene(beat, **{kind: card})
 
 
 def number_scene(beat, show):
@@ -767,6 +781,8 @@ def compile_topic(topic, *, stage=True):
                 scene = compare_scene(beat, show)
             elif kind == "process":
                 scene = process_scene(beat, show)
+            elif kind in cards.DATA_ITEMS:
+                scene = data_scene(beat, show)
             else:
                 scene = cutaway_scene(beat, show)
             first = not scenes

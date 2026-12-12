@@ -368,6 +368,45 @@ class ExplainerCardsTest(unittest.TestCase):
 
 
 
+class DataCardsTest(unittest.TestCase):
+    def test_chart_ranks_stably_and_follows_narration_after_alignment(self):
+        beat = {"id": "pop", "say": "Leading areas first. The other areas follow."}
+        show = {"type": "chart", "kind": "rank", "heading": "Area", "source": "Example",
+                "series": [{"label": "Other", "value": 3, "at_word": "other"},
+                           {"label": "Leading", "value": 10, "highlight": True, "at": 0.8},
+                           {"label": "Equal", "value": 3}]}
+        scene = compile_topic.data_scene(beat, show)
+        self.assertEqual(scene["chart"]["source"], "Example")
+        self.assertEqual(scene["chart"]["series"][0], {"label": "Leading", "value": 10, "highlight": True, "start": 0.8})
+        self.assertEqual([point["label"] for point in scene["chart"]["series"]], ["Leading", "Other", "Equal"])
+        scene["words"] = [(4.2, 4.4, "Other,")]
+        scene["duration"] = 3
+        self.assertIn('chart point 2 on "other"', remotion_render.fit_overlays([scene])[0])
+        self.assertEqual(scene["chart"]["series"][1]["start"], 4.1)
+        self.assertEqual(scene["chart"]["series"][2]["start"], 4.75)
+        self.assertEqual(scene["duration"], 6.55)
+
+    def test_facts_share_the_spoken_line_and_load_icons(self):
+        beat = {"id": "x", "say": "Each fact gets its own moment as the narrator speaks through this line."}
+        show = {"type": "facts", "heading": "Three facts", "items": ["First", {"text": "Second", "icon": "lotus"}, "Third"]}
+        scene = compile_topic.data_scene(beat, show)
+        items = scene["facts"]["items"]
+        self.assertEqual([item["text"] for item in items], ["First", "Second", "Third"])
+        self.assertAlmostEqual(items[1]["start"] - items[0]["start"], items[2]["start"] - items[1]["start"], delta=0.02)
+        episode = {"scenes": [scene]}
+        self.assertEqual(remotion_render.prepare(episode), [])
+        self.assertIn(items[1]["icon"], episode["icons"])
+
+    def test_the_copied_topic_compiles_and_draws_both_cards(self):
+        found, topic = compile_topic.schema_check(read("kailasa-ellora-charts.json"))
+        self.assertEqual(found, [])
+        episode, _ = compile_topic.compile_topic(topic)
+        scenes = {scene["id"]: scene for scene in episode["scenes"]}
+        self.assertEqual(scenes["india-population"]["chart"]["kind"], "line")
+        self.assertEqual(len(scenes["cave-groups"]["facts"]["items"]), 3)
+        self.assertEqual(compile_topic.drawing_problems(episode), [])
+
+
 class OverlayFramingTest(unittest.TestCase):
     """The Everest test render showed a "6 stations" number running on over the next shot, a detail of a face."""
 

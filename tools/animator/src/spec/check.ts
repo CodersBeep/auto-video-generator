@@ -26,6 +26,7 @@ import {documentDone, documentLayout} from "../documentary/Document";
 import {compareDone, compareLayout} from "../documentary/Compare";
 import {processDone, processOverlaps} from "../documentary/Process";
 import {cutawayDone, cutawayLayout} from "../documentary/Cutaway";
+import {DATA_GAP, dataDone} from "../documentary/kit";
 import {CUTAWAY_SUBJECTS} from "../documentary/cutaway-subjects";
 import {topicManifest} from "./topic";
 
@@ -124,12 +125,13 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   }
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
-    scene.cutaway && "a cutaway",
+    scene.cutaway && "a cutaway", scene.chart && "a chart", scene.facts && "a facts card",
     scene.person?.layout === "full" && "a full-frame person card", scene.number?.layout === "full" && "a full-frame number"]
     .filter(Boolean);
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
-    : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway" : undefined;
+    : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
+    : scene.chart ? "a chart" : scene.facts ? "a facts card" : undefined;
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
   }
@@ -139,6 +141,28 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const late = (what: string, done: number) => {
     if (done > scene.duration + 0.05) problems.push(`${what} needs ${done.toFixed(1)}s to come in and be read; the scene ends at ${scene.duration}s`);
   };
+  const reveals = (what: string, items: {start: number}[]) => {
+    if (items[0].start > 2.505) problems.push(`${what} must show its first part within 2.5s`);
+    items.forEach((item, i) => {
+      if (i > 0 && item.start - items[i - 1].start < DATA_GAP - 0.005) {
+        problems.push(`${what} parts ${i} and ${i + 1} need at least ${DATA_GAP}s between starts`);
+      }
+    });
+    late(what, dataDone(items));
+  };
+  if (scene.chart) {
+    const {kind, series} = scene.chart;
+    reveals("the chart", series);
+    if (kind === "rank" && series.some((point, i) => i > 0 && point.value > series[i - 1].value)) {
+      problems.push("chart.rank points must be in descending value order");
+    }
+  }
+  if (scene.facts) {
+    reveals("the facts card", scene.facts.items);
+    for (const item of scene.facts.items) {
+      if (item.icon && !episode.icons[item.icon]) problems.push(`facts icon ${item.icon} is not in the episode's icons`);
+    }
+  }
   if (scene.document) {
     const {document} = scene;
     late("the document", documentDone(document));
@@ -444,6 +468,8 @@ export function manifest() {
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
       compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",
+      chart: "scene.chart {kind: bar|line|rank, heading, unit?, source, series[] ({label, value, highlight?, start, at_word?})}: 2 to 8 points with starts at least 0.65 s apart. Rank values are in descending order.",
+      facts: "scene.facts {heading, items[] ({text, icon?, start, at_word?})}: 3 to 5 facts with starts at least 0.65 s apart.",
       process: "scene.process {steps[] ({id, text, icon?, start}), edges? ({from, to, label?}), layout: row|column|cycle, heading?}: steps with arrows filling the frame: a landing sequence, how a law is passed. Left out, edges join each step to the next (and a cycle back to the first); two edges out of a step branch, and the steps after it stack side by side. Each step's arrows draw in at its start (at least 0.55 s apart), then its card pops in with its number and icon. 2 to 6 steps, text up to 32 characters. Nothing goes over it.",
       cutaway: `scene.cutaway {subject, parts[] ({part, label?, start}), reveal: one-by-one|top-down, heading?}: a labelled cross-section filling the frame, drawn by code. one-by-one opens the shell at once and lights each part in turn as its label draws out; top-down sweeps a cut down the subject, labelling each part as the cut reaches it (parts must come top to bottom). Parts at least 0.6 s apart, 1 to 6 labelled. Subjects: ${Object.values(CUTAWAY_SUBJECTS).map(s => `${s.id} (${s.description}; parts ${s.parts.map(p => p.id).join(", ")})`).join("; ")}. Nothing goes over it.`,
       chronology: "scene.chronology {events[] ({year, label, emblem?, start}), span?, focus?, heading?, hand_off}: a timeline filling the frame, events on a long axis with a cursor that travels to each at its start (at least 0.9 s apart). Events sit by their year when every year reads as a number, evenly otherwise; labels alternate above and below the axis and never overlap. focus is the event the cursor rests on; hand_off pushes in on it as the scene ends. 2 to 8 events, labels up to 44 characters.",

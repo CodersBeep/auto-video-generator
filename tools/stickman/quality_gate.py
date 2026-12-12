@@ -54,9 +54,9 @@ HEADING_MAX = 2.5    # seconds a step-by-step card may show only its heading bef
 FACE_RUN_MAX = 4.0   # seconds one face may fill the frame in a row
 ANIMATED_PROPS = {"sundial", "clock", "globe", "flask", "campfire", "candle", "torch", "lamp", "lantern", "brazier",
                   "sacred-flame", "floating-lamps", "coin-stream", "storm-cloud", "lightning"}
-STEPPED = ("process", "compare", "cutaway")  # cards that open on a heading and add parts on words (a timeline draws its line at once)
+STEPPED = ("process", "compare", "cutaway", "chart", "facts")
 BODY_ROLES = ("chapter", "legacy")
-DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway")
+DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "chart", "facts")
 OVERLAYS = ("stamp", "number", "person")
 NAMES = {"chronology": "timeline", "person": "name card"}
 # Fields of a scene that are staging, not a component's reveals.
@@ -202,7 +202,7 @@ def moving(scene):
     kind = full_frame_kind(scene)
     if scene.get("number"):
         return True
-    if kind in ("process", "compare", "cutaway", "chronology"):
+    if kind in (*STEPPED, "chronology"):
         return True
     if kind == "map":
         drawn = scene["map"]
