@@ -4,8 +4,10 @@ from dataclasses import asdict, dataclass
 from html.parser import HTMLParser
 import hashlib
 import json
+from math import isfinite
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,6 +19,7 @@ API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "auto-video-generator/1.0 (documentary cards)"
 CACHE = Path(__file__).resolve().parents[2] / "storage" / "cache" / "commons"
 IMAGE_PATH = re.compile(r"images/commons/([a-f0-9]{64}\.jpg)")
+CLIP_PATH = re.compile(r"images/clips/[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}\.mp4")
 CC_LICENCE = r"CC BY(?:-SA)? (\d+(?:\.\d+)*)(?: ((?!NC\b|ND\b)[A-Z]{2,3}|International|Unported|Generic))?"
 FREE_LICENCE = re.compile(rf"(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|{CC_LICENCE})", re.I)
 GENERATED = re.compile(r"\b(?:ai[- _]?generated|generative[- _]ai|midjourney|dall[- _·]?e|stable diffusion)\b", re.I)
@@ -252,11 +255,48 @@ def photos(scene):
     return extras
 
 
+def _stage_clip(src, folder, source):
+    target = Path(folder) / src
+    if not target.is_file() or not target.stat().st_size:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        local = Path(source or folder) / src
+        with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
+            temp = Path(scratch) / target.name
+            shutil.copyfile(local, temp)
+            temp.replace(target)
+    result = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                             "stream=duration:format=duration", "-of", "json", str(target)],
+                            capture_output=True, text=True, check=True)
+    info = json.loads(result.stdout)
+    stream = info.get("streams", [])
+    if not stream:
+        raise ValueError("missing video stream")
+    seconds = stream[0].get("duration")
+    if seconds in (None, "N/A"):
+        seconds = info.get("format", {}).get("duration", "0")
+    length = float(seconds)
+    if not isfinite(length) or length <= 0:
+        raise ValueError("invalid video duration")
+    return length
+
+
 def stage_images(episode, folder, *, source=None):
-    """Copy cached JPEGs beside an episode for the animator's relative image staging."""
+    """Stage documentary media beside an episode and prepare offline photo depth."""
+    import depth
     import images
 
+    depths, clips = {}, {}
     for scene in episode["scenes"]:
+        if clip := scene.get("clip"):
+            src = clip["src"]
+            try:
+                if not CLIP_PATH.fullmatch(src) or not allowed_licence(clip["licence"], clip["licence_url"]):
+                    raise ValueError("invalid clip path or licence")
+                if src not in clips:
+                    clips[src] = _stage_clip(src, folder, source)
+                clip["length"] = clips[src]
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                raise CommonsError(f"beat {scene['id']}: cannot stage clip {src}: {error}") from error
         for photo in photos(scene):
             src = photo["src"]
             match = IMAGE_PATH.fullmatch(src) or images.IMAGE_PATH.fullmatch(src)
@@ -264,15 +304,19 @@ def stage_images(episode, folder, *, source=None):
                 raise CommonsError(f"beat {scene['id']}: invalid photo path {src}")
             cache = CACHE if src.startswith("images/commons/") else images.CACHE
             target = Path(folder) / src
-            if target.is_file() and target.stat().st_size:
-                continue
-            try:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                local = Path(source) / src if source else target
-                original = local if local.is_file() and local.stat().st_size else cache / match[1]
-                _atomic_write(target, original.read_bytes())
-            except OSError as error:
-                raise CommonsError(f"beat {scene['id']}: cannot stage {photo['title']}: {error}") from error
+            if not target.is_file() or not target.stat().st_size:
+                try:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    local = Path(source) / src if source else target
+                    original = local if local.is_file() and local.stat().st_size else cache / match[1]
+                    _atomic_write(target, original.read_bytes())
+                except OSError as error:
+                    raise CommonsError(f"beat {scene['id']}: cannot stage {photo['title']}: {error}") from error
+            if photo is scene.get("photo") and photo.get("style") != "framed" and photo.get("motion") != "flat":
+                if target not in depths:
+                    depths[target] = depth.stage(target)
+                if depths[target]:
+                    photo["motion"] = "parallax"
 
 
 def main():

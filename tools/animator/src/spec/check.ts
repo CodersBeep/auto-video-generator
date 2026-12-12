@@ -132,7 +132,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const evidence = EVIDENCE_KINDS.find(kind => scene[kind]);
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
-    scene.cutaway && "a cutaway", scene.photo && "a photo", scene.before_after && "a before/after",
+    scene.cutaway && "a cutaway", scene.photo && "a photo", scene.clip && "a clip", scene.before_after && "a before/after",
     scene.split && "a split screen", scene.wave && "a wave",
     scene.board && "an evidence board", scene.cutout && "a photo cutout",
     scene.chart && "a chart", scene.facts && "a facts card", scene.host && "a host shot", scene.kinetic_title && "a kinetic title",
@@ -142,7 +142,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
     : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
-      : scene.photo ? "a photo" : scene.before_after ? "a before/after"
+      : scene.photo ? "a photo" : scene.clip ? "a clip" : scene.before_after ? "a before/after"
       : scene.split ? "a split screen" : scene.wave ? "a wave"
       : scene.board ? "an evidence board" : scene.cutout ? "a photo cutout"
       : scene.chart ? "a chart" : scene.facts ? "a facts card" : scene.host ? "a host shot" : scene.kinetic_title ? "a kinetic title" : evidence && `a ${evidence} card`;
@@ -513,7 +513,8 @@ export function manifest() {
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
       host: "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
       picture_cuts: "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
-      photo: "scene.photo {src, title, author, licence, licence_url, file_url, style, grade, caption?, heading?, move, focus, start}: full-bleed or framed Commons photo. The heading and caption fade in at start.",
+      photo: "scene.photo {src, title, author, licence, licence_url, file_url, style, grade, caption?, heading?, move, motion?, atmosphere?, focus, start}: full-bleed or framed photo. The heading and caption fade in at start. An adjacent .depth.png enables parallax on full-bleed photos.",
+      clip: "scene.clip {src, title, author, licence, licence_url, file_url, source?, atmosphere?, length?}: muted, credited local MP4 footage.",
       keyword: "scene.keyword {text, sub?, place, start}: gold serif text typed over a photo, cutout or map.",
       split: "scene.split {left, right (photo source and credit plus optional keyword), heading?, colour}: two photos with a glowing divider.",
       wave: "scene.wave {label, colour, frequency}: a glowing sine wave with travelling lights.",

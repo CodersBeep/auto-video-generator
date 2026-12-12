@@ -9,6 +9,8 @@ import {DEFAULT_PHOTO_SOURCE, type BeforeAfterSpec, type PhotoSpec} from "../spe
 import type {Theme} from "../theme/themes";
 import {PaperGrain} from "../style/texture";
 import {TextHalo} from "./CinematicType";
+import {AtmosphereLayer} from "./Atmosphere";
+import {Parallax} from "./Parallax";
 
 export const PHOTO_MOVE_MAX = 10;
 export const PHOTO_TEXT_IN = 0.45;
@@ -29,8 +31,11 @@ function PhotoImage({src, style}: {src: string; style?: React.CSSProperties}) {
     style={{width: "100%", height: "100%", objectFit: "cover", ...style}} />;
 }
 
-export function Credit({photo, label}: {photo: Pick<PhotoSpec, "author" | "licence" | "source">; label?: string}) {
-  return <div>{label && `${label} · `}Photo: {photo.author}, {photo.licence}, {photo.source ?? DEFAULT_PHOTO_SOURCE}</div>;
+export function Credit({photo, label, media = "Photo"}: {
+  photo: Pick<PhotoSpec, "author" | "licence" | "source">; label?: string; media?: "Photo" | "Footage";
+}) {
+  const source = photo.source ?? (media === "Photo" ? DEFAULT_PHOTO_SOURCE : undefined);
+  return <div>{label && `${label} · `}{media}: {photo.author}, {photo.licence}{source && `, ${source}`}</div>;
 }
 
 export function fullBleedMotion(photo: Pick<PhotoSpec, "focus" | "move">, t: number, duration: number) {
@@ -42,25 +47,27 @@ export function fullBleedMotion(photo: Pick<PhotoSpec, "focus" | "move">, t: num
   return {x, y, dx, scale, origin: pan ? "50% 50%" : `${x * 100}% ${y * 100}%`};
 }
 
-export function ArchivalImage({src, grade, focus, move, t, duration, frame}: {
-  src: string; grade: PhotoSpec["grade"]; focus: PhotoSpec["focus"]; move: PhotoSpec["move"];
-  t: number; duration: number; frame: number;
-}) {
+export function ArchivalImage({src, grade, focus, move, motion, atmosphere, t, duration, frame}:
+  Pick<PhotoSpec, "src" | "grade" | "focus" | "move" | "motion" | "atmosphere">
+  & {t: number; duration: number; frame: number}) {
   const {x, y, dx, scale, origin} = fullBleedMotion({focus, move}, t, duration);
   return <AbsoluteFill data-photo-full-bleed style={{overflow: "hidden", background: "#19120e"}}>
-    <PhotoImage src={src} style={{objectPosition: `${x * 100}% ${y * 100}%`, transformOrigin: origin,
-      transform: `translateX(${dx}%) scale(${scale})`,
-      filter: grade === "bw" ? "grayscale(1) contrast(1.09)" : "sepia(.19) saturate(1.06) contrast(1.09)"}} />
+    <AbsoluteFill style={{filter: grade === "bw" ? "grayscale(1) contrast(1.09)" : "sepia(.19) saturate(1.06) contrast(1.09)"}}>
+      <PhotoImage src={src} style={{objectPosition: `${x * 100}% ${y * 100}%`, transformOrigin: origin,
+        transform: `translateX(${dx}%) scale(${scale})`}} />
+      {motion === "parallax" && <Parallax src={src} x={x} y={y} move={move} t={t} duration={duration} />}
+    </AbsoluteFill>
     {grade === "warm" && <AbsoluteFill style={{mixBlendMode: "soft-light", opacity: 0.25,
       background: "linear-gradient(145deg, #ffd198, transparent 72%)"}} />}
     <AbsoluteFill style={{background: "radial-gradient(ellipse at 50% 44%, transparent 33%, #130d0860 75%, #100b08b8 100%)"}} />
     <PaperGrain opacity={0.065} position={`${frame * 53 % 192}px ${frame * 79 % 192}px`} />
+    {atmosphere && <AtmosphereLayer kind={atmosphere} t={t} />}
   </AbsoluteFill>;
 }
 
-export function ArchivalLabel({photo, theme, caption, opacity = 1, left, right}: {
+export function ArchivalLabel({photo, theme, caption, opacity = 1, left, right, media}: {
   photo: Pick<PhotoSpec, "author" | "licence" | "source">; theme: Theme; caption?: string; opacity?: number;
-  left: string; right: string;
+  left: string; right: string; media?: "Footage";
 }) {
   return <div style={{position: "absolute", left, right, display: "flex", justifyContent: "flex-start",
     bottom: `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`}}>
@@ -69,7 +76,7 @@ export function ArchivalLabel({photo, theme, caption, opacity = 1, left, right}:
       lineHeight: 1.25, overflowWrap: "anywhere", textShadow: "0 1px 3px #100b08"}}>
       <TextHalo inset="-70% -14%" />
       {caption && <div style={{opacity, fontSize: "2.4cqh", fontWeight: 600, marginBottom: "0.24cqh"}}>{caption}</div>}
-      <Credit photo={photo} />
+      <Credit photo={photo} media={media} />
     </div>
   </div>;
 }
@@ -138,6 +145,7 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
       transformOrigin: `${ox / STAGE.width * 100}% ${oy / STAGE.height * 100}%`,
       filter: photo.grade === "bw" ? "grayscale(1)" : undefined,
       transform: `translateX(${dx / STAGE.width * 100}%) scale(${scale})`}} />
+    {photo.atmosphere && <AtmosphereLayer kind={photo.atmosphere} t={t} />}
   </PhotoFrame>;
 }
 

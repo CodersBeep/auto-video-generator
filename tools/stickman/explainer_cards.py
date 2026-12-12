@@ -33,7 +33,7 @@ EVIDENCE_AT = {"wiki": 0.9, "search": 1.05, "headline": 0.7, "post": 0.55}
 EVIDENCE_SWEEP, EVIDENCE_REVEAL, SEARCH_ROW_IN, SEARCH_STAGGER = 0.65, 0.4, 0.24, 0.095
 
 PHOTO_LIKE = ("photo", "before_after", "split", "cutout")
-FULL_FRAME = ("document", "compare", "process", "cutaway", *PHOTO_LIKE, "wave", "board", "kinetic_title",
+FULL_FRAME = ("document", "compare", "process", "cutaway", *PHOTO_LIKE, "clip", "wave", "board", "kinetic_title",
               *DATA_ITEMS, *EVIDENCE_KINDS)
 KEYWORD_IN = 0.6
 # Keep in sync with tools/animator/src/spec/kinetic-title.ts.

@@ -140,6 +140,8 @@ def still_seconds(scene):
     length = float(scene.get("duration", 0))
     if photo := scene.get("photo"):
         return max(0.0, length - PHOTO_MOVE_MAX) if photo.get("style") == "framed" else 0.0
+    if clip := scene.get("clip"):
+        return max(0.0, length - clip.get("length", length))
     if scene.get("split") or scene.get("wave"):
         return 0.0
     if pair := scene.get("before_after"):
@@ -226,7 +228,7 @@ def moving(scene):
         return True
     if kind == "cutout":
         return scene[kind]["layout"] == "wall" or bool(scene[kind].get("icons"))
-    if kind in (*STEPPED, "chronology", "before_after", "split", "wave", "host", "kinetic_title", *EVIDENCE_KINDS):
+    if kind in (*STEPPED, "chronology", "clip", "before_after", "split", "wave", "host", "kinetic_title", *EVIDENCE_KINDS):
         return True
     if kind == "map":
         drawn = scene["map"]
@@ -391,7 +393,7 @@ def sheet(episode, out, *, base=None):
     # Topic photos start in the shared cache. Stage them in a scratch episode folder, preserving any other
     # relative images from the source episode.
     with tempfile.TemporaryDirectory(prefix="topic-sheet-") as scratch:
-        if any(commons.photos(scene) for scene in prepared["scenes"]):
+        if any(commons.photos(scene) or scene.get("clip") for scene in prepared["scenes"]):
             scratch = Path(scratch)
             for scene in prepared["scenes"]:
                 for picture in (scene.get("setpiece"), (scene.get("setting") or {}).get("image")):

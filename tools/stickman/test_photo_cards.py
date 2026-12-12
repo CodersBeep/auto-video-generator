@@ -84,3 +84,50 @@ def test_gate_limits_motion_credit_and_counts_the_cards_as_distinct_kinds():
     assert any("3 photos in a row" in issue for issue in quality_gate.gate({"scenes": [photo] * 3}))
     late = {**wipe, "duration": 14, "sequence": {"group": "w"}}
     assert any("nothing new" in issue for issue in quality_gate.gate({"scenes": [late]}))
+
+
+def test_compile_carries_authored_atmosphere_and_motion_into_media(monkeypatch):
+    def get(title):
+        return Path("a" * 64 + ".jpg"), commons.Credit(title, "Photographer", "CC BY 4.0",
+                                                       "https://creativecommons.org/licenses/by/4.0/",
+                                                       "https://commons.wikimedia.org/wiki/File:Temple.jpg")
+
+    monkeypatch.setattr(commons, "get", get)
+    monkeypatch.setattr(images, "search", lambda query: [])
+    raw = json.loads(EXAMPLE.read_text())
+    authored = next(beat for chapter in raw["chapters"] for beat in chapter["beats"]
+                    if beat["id"] == "courtyard-photo")
+    authored["atmosphere"] = "haze"
+    authored["show"].update(motion="parallax", atmosphere="heat", move="pan-left")
+    chapter = next(chapter for chapter in raw["chapters"] if chapter["role"] == "chapter")
+    chapter["beats"].append({"id": "footage", "say": "The cliff rises above the courtyard.",
+        "atmosphere": "rain", "show": {"type": "clip", "src": "images/clips/cliff.mp4", "title": "Cliff",
+            "author": "Archive", "licence": "CC BY 4.0", "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+            "file_url": "https://commons.wikimedia.org/wiki/File:Cliff.mp4"}})
+    problems, topic = compile_topic.schema_check(raw)
+    assert problems == []
+    episode, _ = compile_topic.compile_topic(topic)
+    by_id = {scene["id"]: scene for scene in episode["scenes"]}
+    photo = by_id["courtyard-photo"]["photo"]
+    assert (photo["motion"], photo["move"], photo["atmosphere"]) == ("parallax", "pan-left", "heat")
+    assert by_id["footage"]["clip"]["atmosphere"] == "rain"
+    assert "atmosphere" not in by_id["archive-wipe"]["before_after"]
+    description = compile_topic.youtube_copy(topic, episode)["description"]
+    assert "Footage\nCliff — Archive — CC BY 4.0" in description
+
+
+def test_stages_clip_and_measures_when_to_hold_its_last_frame(tmp_path):
+    import subprocess
+
+    clip = {"src": "images/clips/cliff.mp4", "title": "Clip", "author": "Archive", "licence": "CC0",
+            "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/"}
+    source = tmp_path / "topic"
+    path = source / clip["src"]
+    path.parent.mkdir(parents=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=64x36:d=1", str(path)], check=True)
+    scene = {"id": "footage", "duration": 4, "clip": clip}
+    out = tmp_path / "episode"
+    commons.stage_images({"scenes": [scene]}, out, source=source)
+    assert (out / clip["src"]).read_bytes() == path.read_bytes()
+    assert clip["length"] == 1
+    assert quality_gate.still_seconds(scene) == 3
