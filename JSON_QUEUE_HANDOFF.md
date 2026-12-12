@@ -9,7 +9,7 @@ existing scheduler** picks each job up, renders it with the normal engine and up
 
 - **Thumbnails are dropped entirely.**
 - **The Claude API is not called at render time.** That covers the script, director, vision and YouTube-packaging calls.
-- **The only paid call left is the narration voice:** Sarvam `shubh_en_narration_gentle` at pace 0.93, about ₹6–7 per 5-minute video.
+- **The only paid call left is the narration voice:** Google Cloud Text-to-Speech with a Chirp 3 HD voice.
 - **The work stays in Java for now**, not in a Python cron. This was the user's choice on 2026-12-08.
 
 ## Job file format (proposed; confirm with the user before freezing it)
@@ -67,16 +67,14 @@ existing scheduler** picks each job up, renders it with the normal engine and up
 - **Packaging and thumbnails:** `remotion_render.render_episode` ends by calling `youtube_packaging.write(...)` (line ~844).
   - That makes a Haiku call and thumbnail PNGs.
   - Remove the call, or skip it when the job supplies `youtube` metadata. `--no-thumbnails` exists but still asks for metadata.
-- **Voice engine:** `NARRATION_ENGINE` defaults to `gemini` in `narration.py`, and `.env` doesn't set it.
-  - The 2026-12-08 render needed `NARRATION_ENGINE=sarvam` in the environment.
-  - Make sarvam the configured engine for queue renders, in `.env` or the Java `ProcessBuilder` environment.
+- **Narration:** Set `GOOGLE_TTS_API_KEY` for the renderer. `GOOGLE_TTS_VOICE` selects the Chirp 3 HD voice.
   - Note that the TTS cache (`storage/cache/tts`) was deleted on 2026-12-07.
 
 ## Build order
 
 1. **Job format and checker.** A Python `tools/stickman/job_check.py`, or Java, that validates the header and runs `render.ts check`. Add tests.
 2. **Folder intake in Java.** A scheduled scan of `jobs/queued/` that validates each file and creates a `VideoJob` (job id from the file name, plus title, description, tags and `publishAt`), then moves the file to `rendering/`.
-3. **Render by episode.** `IllustratedVideoPipeline` passes `--episode <file>` instead of `--topic`, and sets `NARRATION_ENGINE=sarvam` in the environment. Fix the `.shots` gap. On success move the file to `done/`, on failure to `failed/` with the log.
+3. **Render by episode.** `IllustratedVideoPipeline` passes `--job <file>` to the renderer. Fix the `.shots` gap. On success move the file to `done/`, on failure to `failed/` with the log.
 4. **Upload at `publish_at`.** `findReadyWithoutUpload` additionally requires `publishAt <= now`. Upload as private, as today, unless the user says otherwise.
 5. **Remove** the `--topic` dispatch, the YouTube packaging call, thumbnails and the image-generator environment from the queue path.
 6. **Test run:**
@@ -87,7 +85,7 @@ existing scheduler** picks each job up, renders it with the normal engine and up
 
 ## Rules carried over (see memory)
 
-- **No paid model calls by Claude.** Sarvam narration in a test render spends the user's credits, so say so before running one.
+- **No paid model calls by Claude.** Google Cloud narration in a test render uses the project's quota, so say so before running one.
 - **No AI backgrounds, no image model.** Variety comes from the drawn library: rooms, `setting.view`, ornament.
 - **Commit only when asked.** Branch off `main` first.
 
@@ -116,7 +114,7 @@ existing scheduler** picks each job up, renders it with the normal engine and up
 - **Folders:** `service/pipeline/EpisodeJobFolders`.
   - `publish_at` is read from the file in `done/`, so the DB schema is unchanged.
 - **Render:** `IllustratedVideoPipeline` uses `--job` for `queue-*` jobs.
-  - It sets `NARRATION_ENGINE` from `app.job-queue.narration-engine`, which defaults to sarvam, and sets no image env.
+  - Queued renders use Google Cloud narration and omit the image provider environment.
   - On success the file moves to `done/`; on failure it moves to `failed/` with the render log.
 - **Scheduler:** it renders the oldest `queue-*` `PENDING` job and no longer renders `trend-*` jobs. It uploads privately once `publish_at` has passed.
 - **Trend intake:** it no longer calls `planTrendIdea`, a model call. It records the raw trend headline and description as `trend-*` topics to write jobs from.
@@ -142,10 +140,10 @@ A queue job can now be a **topic file**: what is said and what is shown, chapter
   - Stand-ins until stage 4: timeline → timeline infographic, compare → compare infographic, process → steps infographic, quote → the speaker in close-up. Maps are drawn by the region map component (stage 3, below).
   - Overlays (`stamp`, `number`) take `at_word`: the compiler estimates the time, and `remotion_render.fit_overlays` moves them onto the spoken word after the voice, lengthening the line's last shot if they need room. On the first scene they wait for the story title (3 seconds).
   - A beat's `hold` sets the silence after its line (`remotion_render.line_gap`); a chapter's last beat holds 1 second by default.
-- **Queue:** `episode_job.py check` and `load` take topic files beside version 1 jobs. `preview.py --job` compiles a topic, renders it, and writes `<out>.youtube.json` with the chapter list from the real chapter start times (listed only when YouTube would show it: three chapters or more, each at least 10 seconds). The topic's voice applies unless the environment names one (the Java app sets `NARRATION_ENGINE`).
+- **Queue:** `episode_job.py check` and `load` take topic files beside version 1 jobs. `preview.py --job` compiles a topic, renders it, and writes `<out>.youtube.json` with the chapter list from the real chapter start times (listed only when YouTube would show it: three chapters or more, each at least 10 seconds). The topic's `voice.pace` applies when `GOOGLE_TTS_RATE` is unset.
 - **Java:** `EpisodeJobFolders` reads the header and `publish_at` from `meta` for version 2. `IllustratedVideoPipeline` takes title, description and tags from `<out>.youtube.json` after a render, before moving the file to `done/`.
 - **Examples:** `tools/stickman/topics/moon-south-pole.json` (the plan's worked example), `dog-over-paradise.json` (the Yudhishthira myth as beats) and `broken-example.json` (fails with readable reasons).
-- **Not run yet:** a full queued → mp4 render of a topic, because the narration spends Sarvam credits. The Java tests were written but not run here (Maven could not fetch dependencies offline).
+- **Not run yet:** a full queued → mp4 render of a topic, because the narration uses Google Cloud quota. The Java tests were written but not run here (Maven could not fetch dependencies offline).
 
 ## Status 2026-12-12: quality gate and contact sheet, stage 7 of the upgrade plan
 
@@ -157,5 +155,5 @@ Every topic is checked for pacing and variety before it is queued, and a contact
   - the same kind of picture shows at most twice in a row (three maps running, or three medium character shots); chapter cards break a run;
   - every body chapter, and the legacy chapter, shows at least three kinds of picture. Documentary components, overlays and story shot kinds each count; in a myth (a topic with a `tradition`) wide, medium and close shots count too.
 - **Queue:** `episode_job.topic_problems` adds the gate's problems (prefixed `quality gate:`), so the Java intake moves a failing file to `failed/` with the reasons. No Java change.
-- **Safe areas and the contact sheet:** `tsx render.ts sheet <episode.json> <prefix>` renders one still per picture at its fullest moment, measures every line of text in the browser, and writes `<prefix>.sheet-N.png` (30 stills a page, each labelled with its time, beat, kind and chapter, with text outside the safe area outlined in red) and `<prefix>.sheet.json`. `quality_gate.py sheet <topic.json> <prefix>` runs it from a topic. `preview.py --job` makes the sheet before narration and stops if any text crosses the safe area, so no Sarvam credits are spent on a bad layout (`--no-sheet` skips it).
+- **Safe areas and the contact sheet:** `tsx render.ts sheet <episode.json> <prefix>` renders one still per picture at its fullest moment, measures every line of text in the browser, and writes `<prefix>.sheet-N.png` (30 stills a page, each labelled with its time, beat, kind and chapter, with text outside the safe area outlined in red) and `<prefix>.sheet.json`. `quality_gate.py sheet <topic.json> <prefix>` runs it from a topic. `preview.py --job` makes the sheet before narration and stops if any text crosses the safe area, so no narration requests are sent on a bad layout (`--no-sheet` skips it).
 - **Examples:** `tools/stickman/topics/great-arc.json` is a sample topic of about ten minutes (its facts need checking before it is published); `tools/stickman/fixtures/gate-bad-topic.json` breaks every rule on purpose. Tests: `test_quality_gate.py`, `tools/animator/tests/sheet.test.ts`.

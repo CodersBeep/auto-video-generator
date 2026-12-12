@@ -1,9 +1,9 @@
-"""Word timings for narration that comes without them (Gemini TTS), by forced alignment against the known script.
+"""Word timings for narration that comes without them (Google Cloud Text-to-Speech), by forced alignment against the known script.
 
 A small local Whisper model (mlx-whisper on Apple Silicon, or faster-whisper) listens to the take and returns the
 words it heard with times. Those words are matched onto the words of the script we sent (difflib, on normalised
 tokens); script words the model missed or misheard get times interpolated between their matched neighbours, so the
-result always has exactly one [start, end, word] per whitespace word of the script, the shape edge-tts gives.
+result always has exactly one [start, end, word] per whitespace word of the script.
 
 Whisper is optional: this module imports without it. Install once (free, local):
 

@@ -16,7 +16,7 @@ import java.util.Locale;
 /**
  * Char-weighted {@link SubtitleService}.
  *
- * <p>edge-tts gives us the spoken text and a measured audio length but no
+ * <p>The Java narration pipeline supplies the script and a measured audio length without
  * word-level timestamps, so cues are timed by their share of the total
  * character count — a good-enough proxy for speech pacing when the voice
  * speed is roughly constant. The text is first packed into cues of at most

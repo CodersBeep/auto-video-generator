@@ -19,7 +19,7 @@
   },
   "tradition": "Indian",
   "voice": {
-    "engine": "sarvam",
+    "engine": "google",
     "pace": 0.93
   },
   "cast": {

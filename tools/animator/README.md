@@ -1,7 +1,6 @@
 # Animator
 
-Renders staged `episode.json` files to video with [Remotion](https://remotion.dev/). It replaced the Java2D
-renderer that lived in `tools/stickman` (removed 2026-12-01); see [ANIMATION_ENGINE_PLAN.md](../../ANIMATION_ENGINE_PLAN.md).
+Renders staged `episode.json` files to video with [Remotion](https://remotion.dev/).
 
 ## Setup
 
@@ -23,8 +22,12 @@ python3 preview.py out.mp4 --episode ../animator/examples/pandora-jar.json
 Automatic episodes: the animator is `preview.py`'s default engine, so `--topic` and `--auto-topic` write the
 script, then `tools/stickman/director.py` stages it and the animator renders it. This is the command the Java app
 runs for each trend job. The staged episode is saved next to the video as `<name>.episode.json` and the vision
-check's scores as `<name>.vision.json`; `--plan-only` stops after staging. Narration uses `TTS_BINARY` from the
-repo `.env` (the same setting as the Java app), else `edge-tts` on PATH.
+check's scores as `<name>.vision.json`; `--plan-only` stops after staging. Set `GOOGLE_TTS_API_KEY` in the repo
+`.env` or environment. `GOOGLE_TTS_VOICE` and `GOOGLE_TTS_RATE` override the default voice and speaking rate.
+
+For local word alignment, install `mlx-whisper` on Apple Silicon or `faster-whisper` on other systems. Use the
+same Python interpreter as the renderer, or set `NARRATION_ALIGN_PYTHON` to the interpreter with Whisper installed.
+The first alignment downloads the Whisper model. The Docker image includes `faster-whisper`.
 
 ```sh
 python3 preview.py out.mp4 --topic "Pandora's box" --format story --shots 10

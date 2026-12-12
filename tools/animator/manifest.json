@@ -5153,10 +5153,7 @@
       "close"
     ],
     "voice_engines": [
-      "sarvam",
-      "gemini",
-      "magpie",
-      "edge"
+      "google"
     ],
     "grid_cells": 200
   },

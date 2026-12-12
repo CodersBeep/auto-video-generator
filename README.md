@@ -7,7 +7,7 @@ This Java 21 Spring Boot backend turns a supplied script and scene media into a 
 - Create a video job, upload a script, and upload local scene media. `POST /api/v1/video-jobs/compose` creates a job with supplied or generated narration.
 - Generate a narration script from a topic. Use the script-only route to review the result, or omit the script from compose to generate it before uploading scene media.
 - Start rendering with `POST /api/v1/pipeline/{jobId}/process` and check progress with `GET /api/v1/video-jobs/{jobId}`.
-- Split the script into scenes, generate narration with `edge-tts`, and render `final.mp4` with FFmpeg. The renderer supports subtitles, background music, and an opening hook.
+- Split the script into scenes, generate narration with Google Cloud Text-to-Speech, and render `final.mp4` with FFmpeg. The renderer supports subtitles, background music, and an opening hook.
 - Track pipeline stages and record failures. A successful render marks the job `READY_FOR_UPLOAD`.
 - Upload an existing render privately to a verified YouTube channel and persist the returned video ID. Verified with a live render from a supplied script and local scene images.
 
@@ -22,6 +22,10 @@ This Java 21 Spring Boot backend turns a supplied script and scene media into a 
 The Spring Boot app stores jobs and uploads in SQLite or MySQL and writes media to local storage. Trend intake creates a topic job. With automatic publishing enabled, the scheduler runs the bundled Python code-drawn animation renderer for trend jobs, saves the generated narration and MP4 on the persistent disk, then uploads the result privately to the configured channel. Manually prepared jobs continue through the Java pipeline after scene media are uploaded.
 
 The publishing worker claims an upload, uses the channel’s OAuth credentials, and saves the YouTube video ID. An uncertain upload requires reconciliation before retrying. The cleanup worker clears generated media after the configured retention period.
+
+## Configure narration
+
+Enable the Text-to-Speech API in Google Cloud and set `GOOGLE_TTS_API_KEY` in `.env`. Use `GOOGLE_TTS_VOICE` and `GOOGLE_TTS_RATE` to choose a Chirp 3 HD voice and speaking rate. Illustrated renders use Whisper for word timing. On local machines, set it up using the [animator README](tools/animator/README.md).
 
 ## Generate scripts from a topic
 
@@ -69,7 +73,7 @@ A failed or uncertain upload needs review before another transfer. Unclaimed job
 
 ## Render reliability
 
-One render runs at a time; others wait their turn. FFmpeg, ffprobe, Edge TTS and the Python renderer each run with a timeout that stops the whole process tree.
+One render runs at a time; others wait their turn. FFmpeg, ffprobe, Google Cloud narration and the Python renderer each run with a timeout that stops the whole process tree.
 
 A recovery worker runs every 10 minutes. A job left in progress with no update for `RECOVERY_STALE_AFTER` (default 2h, which must exceed `ILLUSTRATED_TIMEOUT`) is marked `FAILED`. This usually happens after a restart mid-render. A failed trend job returns to `PENDING` after `RECOVERY_TREND_RETRY_AFTER` (default 3h) while it is younger than `RECOVERY_TREND_RETRY_WINDOW` (default 12h). With the defaults, a trend gets at most four attempts, and each retry resumes from its saved shot plan. Set the window to `0` to stop retries, or `RECOVERY_ENABLED=false` to turn recovery off. Manually prepared jobs stay `FAILED` until you process them again.
 
@@ -90,14 +94,14 @@ The worker uses WAL mode, foreign key checks, and a single pooled connection. Re
 
 ## Ten-shot character animation test
 
-From the repository root, run the station shortcut story with Java 21, Python 3.9+, Edge TTS, FFmpeg and ffprobe on PATH.
+From the repository root, run the station shortcut story with Java 21, Python 3.9+, FFmpeg and ffprobe on PATH, and `GOOGLE_TTS_API_KEY` in `.env`.
 
 ```sh
 python3 -B tools/stickman/preview.py storage/temp/station-shortcut/final.mp4 \
   --scene-plan tools/stickman/station-shortcut.scenes.json
 ```
 
-The JSON file holds one narrated beat per shot. Edit the background, light, camera, focal prop, cast, acting or overlay to try another cut. An optional `extra_props` array places objects using normalized `x` and `y` coordinates and a `scale` multiplier. Edge TTS supplies the audio and caption timings. Java draws the frames, and FFmpeg ducks the synthesized music under speech and normalizes the final mix.
+The JSON file holds one narrated beat per shot. Edit the background, light, camera, focal prop, cast, acting or overlay to try another cut. An optional `extra_props` array places objects using normalized `x` and `y` coordinates and a `scale` multiplier. Google Cloud supplies the audio, and local alignment provides word timings. Java draws the frames, and FFmpeg ducks the synthesized music under speech and normalizes the final mix.
 
 For a new topic from the running app, use `--auto-topic --shots 10` in place of `--scene-plan …`. General character episodes save their editable scene records beside the shot list. Woodland episodes use their existing renderer.
 

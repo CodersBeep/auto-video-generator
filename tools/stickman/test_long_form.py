@@ -65,7 +65,6 @@ class LongFormTests(unittest.TestCase):
             output = Path(directory) / "myth.mp4"
             with (patch.object(sys, "argv", ["preview.py", str(output), "--topic", "A myth",
                                             "--plan-only", "--minutes", "9", *options]),
-                  patch.object(preview, "tts_binary", return_value="edge-tts"),
                   patch.object(ai_episode, "ANIMATOR_ENGINE", False),
                   patch.object(ai_episode, "provider_settings", return_value=SETTINGS),
                   patch.object(ai_episode, "complete", side_effect=model),

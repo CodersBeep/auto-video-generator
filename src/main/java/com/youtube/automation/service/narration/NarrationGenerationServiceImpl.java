@@ -1,5 +1,6 @@
 package com.youtube.automation.service.narration;
 
+import com.youtube.automation.config.properties.FfmpegProperties;
 import com.youtube.automation.config.properties.TtsProperties;
 import com.youtube.automation.constants.AppConstants;
 import com.youtube.automation.entity.GenerationSettings;
@@ -31,16 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@link NarrationGenerationService} backed by {@code edge-tts}.
- *
- * <p>edge-tts is a free Python CLI that exposes Microsoft Edge's neural
- * read-aloud voices over an unauthenticated WebSocket — no API key, but
- * needs to be installed locally ({@code pip install edge-tts}). This impl
- * shells out per scene via {@link ProcessBuilder}.</p>
- *
- * <p>Sequential — concurrency could be added but edge-tts's upstream
- * rate-limits would bite quickly, and the per-scene latency is dominated
- * by audio length (network is a small fraction). Keep it simple.</p>
+ * {@link NarrationGenerationService} backed by Google Cloud Text-to-Speech.
  *
  * <p>The body of the video is narrated as ONE continuous track
  * ({@value #BODY_NARRATION_FILE}) rather than per-scene clips, so the voice
@@ -59,6 +51,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
     private final SceneRepository sceneRepository;
     private final StorageService storageService;
     private final TtsProperties ttsProperties;
+    private final FfmpegProperties ffmpegProperties;
     private final FfmpegCommandBuilder ffmpegCommandBuilder;
     private final FfmpegCommandExecutor ffmpegCommandExecutor;
     private final FfprobeService ffprobeService;
@@ -142,7 +135,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
             for (int i = 0; i < allSentences.size(); i++) {
                 Path part = Files.createTempFile("tts-body-s" + i + "-", AppConstants.AUDIO_FILE_EXTENSION);
                 parts.add(part);
-                runEdgeTts(allSentences.get(i), voice, part, i);
+                runGoogleTts(allSentences.get(i), voice, part, i);
                 double audioDur = ffprobeService.decodedAudioDurationSeconds(part);
                 boolean isGlobalLast = i == allSentences.size() - 1;
                 slots[i] = audioDur + (isGlobalLast ? 0 : pause);
@@ -192,7 +185,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
         double pause = ttsProperties.sentencePauseSeconds();
         List<String> sentences = pause > 0 ? ScriptSplitter.splitSentences(text) : List.of();
         if (sentences.size() <= 1) {
-            runEdgeTts(text, voice, output, sceneNumber);
+            runGoogleTts(text, voice, output, sceneNumber);
             return;
         }
 
@@ -201,7 +194,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
             for (int i = 0; i < sentences.size(); i++) {
                 Path part = Files.createTempFile("tts-scene-" + sceneNumber + "-s" + i + "-", AppConstants.AUDIO_FILE_EXTENSION);
                 parts.add(part);
-                runEdgeTts(sentences.get(i), voice, part, sceneNumber);
+                runGoogleTts(sentences.get(i), voice, part, sceneNumber);
             }
             ffmpegCommandExecutor.execute(
                     ffmpegCommandBuilder.buildSentenceConcatCommand(parts, pause, output),
@@ -220,14 +213,12 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
         }
     }
 
-    private void runEdgeTts(String text, String voice, Path output, int sceneNumber) {
+    private void runGoogleTts(String text, String voice, Path output, int sceneNumber) {
         if (!StringUtils.hasText(text)) {
             throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
                     "Scene " + sceneNumber + " has empty script text");
         }
 
-        // edge-tts accepts inline --text but the script text can run long and
-        // contain quotes — feed via a temp file with --file to dodge shell-quoting issues.
         Path textFile;
         try {
             textFile = Files.createTempFile("tts-scene-" + sceneNumber + "-", ".txt");
@@ -238,28 +229,20 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
         }
 
         try {
-            List<String> command = new ArrayList<>(List.of(
-                    ttsProperties.binaryPath(),
+            List<String> command = List.of(
+                    ttsProperties.python(), ttsProperties.scriptPath(),
                     "--voice", voice,
                     "--file", textFile.toAbsolutePath().toString(),
-                    "--write-media", output.toAbsolutePath().toString()
-            ));
-            // Pass --rate/--pitch as single =-joined tokens: edge-tts uses argparse,
-            // which would otherwise read a leading-minus value (e.g. -10%) as a flag.
-            if (StringUtils.hasText(ttsProperties.rate())) {
-                command.add("--rate=" + ttsProperties.rate().trim());
-            }
-            if (StringUtils.hasText(ttsProperties.pitch())) {
-                command.add("--pitch=" + ttsProperties.pitch().trim());
-            }
+                    "--output", output.toAbsolutePath().toString(),
+                    "--ffmpeg", ffmpegProperties.binaryPath()
+            );
 
             ProcessRunner.Result result;
             try {
                 result = ProcessRunner.run(command, Duration.ofSeconds(ttsProperties.timeoutSeconds()), true);
             } catch (IOException e) {
                 throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
-                        "Failed to start TTS binary '" + ttsProperties.binaryPath()
-                                + "' — is it installed and on PATH? (`pip install edge-tts`)", e);
+                        "Failed to start the Google Cloud narration script", e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
@@ -290,8 +273,9 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
     }
 
     private String resolveVoice(GenerationSettings settings) {
-        if (settings != null && StringUtils.hasText(settings.getVoiceId())) {
-            return settings.getVoiceId();
+        if (settings != null && StringUtils.hasText(settings.getVoiceId())
+                && !settings.getVoiceId().endsWith("Neural")) {
+            return settings.getVoiceId().strip();
         }
         return ttsProperties.defaultVoice();
     }

@@ -14,17 +14,6 @@ HERE = Path(__file__).resolve().parent
 EXAMPLE = remotion_render.ANIMATOR / "examples" / "pandora-jar.json"
 
 
-def setUpModule():
-    """These tests mock edge-tts; the Gemini narrator has its own tests (test_gemini_tts)."""
-    global _engine
-    _engine = patch.dict(os.environ, {"NARRATION_ENGINE": "edge"})
-    _engine.start()
-
-
-def tearDownModule():
-    _engine.stop()
-
-
 def preview(*args, engine="remotion"):
     return subprocess.run([sys.executable, str(HERE / "preview.py"), *args], capture_output=True, text=True,
                           env={**os.environ, "ILLUSTRATED_ENGINE": engine})
@@ -38,8 +27,10 @@ class RemotionEngineTests(unittest.TestCase):
         episode = {"title": title, "format": "story", "scenes": [{"id": "opening", "duration": 3.0}]}
         remotion_render.packaging.package_story(episode, title, question)
 
-        def speak(binary, text, voice):
-            return [[0.1 + i * 0.1, 0.18 + i * 0.1, word] for i, word in enumerate(text.split())]
+        def narrate(items, work, ffmpeg, pace, finish, **options):
+            return {key: (work / f"voice-{key}.mp3",
+                          [[0.1 + i * 0.1, 0.18 + i * 0.1, word] for i, word in enumerate(text.split())])
+                    for key, text in items if text}
 
         class PictureReady(Exception):
             pass
@@ -48,10 +39,10 @@ class RemotionEngineTests(unittest.TestCase):
             work = Path(directory)
             source = work / "source.json"
             source.write_text(json.dumps(episode), encoding="utf-8")
-            args = SimpleNamespace(edge_tts="mock-tts", subtitles=True, ffprobe="ffprobe", ffmpeg="ffmpeg")
+            args = SimpleNamespace(subtitles=True, ffprobe="ffprobe", ffmpeg="ffmpeg")
             with (patch.object(remotion_render, "prepare", return_value=[]),
                   patch.object(remotion_render, "problems", return_value=[]),
-                  patch.object(remotion_render, "speak", side_effect=speak) as tts,
+                  patch.object(remotion_render.google_tts, "narrate_items", side_effect=narrate) as tts,
                   patch.object(remotion_render.subprocess, "check_output", side_effect=["1.2", "3.4"]),
                   patch.object(remotion_render.subprocess, "run") as ffmpeg,
                   patch.object(remotion_render, "animator", side_effect=PictureReady),
@@ -59,7 +50,7 @@ class RemotionEngineTests(unittest.TestCase):
                 remotion_render.render_episode(source, work, work / "output.mp4", args)
             rendered = json.loads((work / "episode.json").read_text(encoding="utf-8"))
 
-        self.assertCountEqual([question, cta], [call.args[1] for call in tts.call_args_list])
+        self.assertCountEqual([question, cta], [text for _, text in tts.call_args.args[0] if text])
         self.assertIn("apad=pad_dur=0.7", " ".join(ffmpeg.call_args.args[0]))
         self.assertEqual(2, len(rendered["scenes"]))
         end = rendered["scenes"][-1]
@@ -208,7 +199,11 @@ class SequenceTimingTests(unittest.TestCase):
         self.assertAlmostEqual(friend["stride"] / friend["duration"], 0.014, places=5)
 
 class SingleTakeLineTests(unittest.TestCase):
-    def render(self, scenes, speak, probe):
+    def test_an_aligned_shot_keeps_its_slice_duration(self):
+        scenes = [{"id": f"s2{i}", "duration": 4.0, "narration": text, "setting": {"id": "plain"},
+                   "sequence": {"id": f"s2{i}", "group": "s2"}}
+                  for i, text in enumerate(("The gods churned the sea.", "A mountain was the stick."))]
+
         class PictureReady(Exception):
             pass
 
@@ -216,58 +211,23 @@ class SingleTakeLineTests(unittest.TestCase):
             work = Path(directory)
             source = work / "source.json"
             source.write_text(json.dumps({"title": "T", "format": "story", "scenes": scenes}), encoding="utf-8")
-            args = SimpleNamespace(edge_tts="mock-tts", subtitles=False, ffprobe="ffprobe", ffmpeg="ffmpeg")
+            args = SimpleNamespace(subtitles=False, ffprobe="ffprobe", ffmpeg="ffmpeg")
+            aligned = {i: (work / f"voice-{i}.mp3",
+                           [[.1 + j * .3, .3 + j * .3, w.strip(".")] for j, w in enumerate(scene["narration"].split())])
+                       for i, scene in enumerate(scenes)}
             with (patch.object(remotion_render, "prepare", return_value=[]),
                   patch.object(remotion_render, "problems", return_value=[]),
-                  patch.object(remotion_render, "speak", side_effect=speak) as tts,
-                  patch.object(remotion_render.subprocess, "check_output", side_effect=probe),
-                  patch.object(remotion_render.subprocess, "run") as ffmpeg,
+                  patch.object(remotion_render.google_tts, "narrate_items", return_value=aligned) as tts,
+                  patch.object(remotion_render.subprocess, "check_output", side_effect=["2.7", "4.3"]),
+                  patch.object(remotion_render.subprocess, "run"),
                   patch.object(remotion_render, "animator", side_effect=PictureReady),
                   self.assertRaises(PictureReady)):
                 remotion_render.render_episode(source, work, work / "output.mp4", args)
-            return json.loads((work / "episode.json").read_text(encoding="utf-8")), tts, ffmpeg
-
-    @staticmethod
-    def shots(*texts):
-        return [{"id": f"s2{'ab'[i]}", "duration": 4.0, "narration": text, "setting": {"id": "plain"},
-                 "sequence": {"id": f"s2{'ab'[i]}", "group": "s2"}} for i, text in enumerate(texts)]
-
-    def test_a_line_split_into_shots_is_narrated_once_and_sliced_by_its_words(self):
-        texts = ["The gods churned the sea.", "A mountain was the stick."]
-
-        def speak(binary, text, voice, **options):
-            self.assertEqual(" ".join(texts), text)  # one request for the whole line
-            words, at = [], .1
-            for word in text.split():
-                words.append([round(at, 3), round(at + .3, 3), word.strip(".")])
-                at += .4 + (.6 if word.endswith(".") else 0)
-            return words
-
-        def probe(command, **options):
-            return {"voice-line-0.mp3": "7.0", "voice-0.mp3": "2.7", "voice-1.mp3": "4.3"}[Path(command[-1]).name]
-
-        rendered, tts, ffmpeg = self.render(self.shots(*texts), speak, probe)
-        self.assertEqual(1, tts.call_count)
+            rendered = json.loads((work / "episode.json").read_text(encoding="utf-8"))
+        tts.assert_called_once()
         first, second = rendered["scenes"]
-        # Slice boundary is in the silence between "sea." and "A": the first shot ends on its slice, not +0.45.
         self.assertAlmostEqual(2.7, first["duration"], delta=.05)
         self.assertEqual(["A", "mountain"], [w[2] for w in second["words"][:2]])
-        self.assertLess(second["words"][0][0], .5)
-        cuts = [call.args[0] for call in ffmpeg.call_args_list if "-ss" in call.args[0]]
-        self.assertEqual(2, len(cuts))
-
-    def test_a_take_that_cannot_be_split_falls_back_to_one_clip_per_shot(self):
-        texts = ["The gods churned the sea.", "A mountain was the stick."]
-        calls = []
-
-        def speak(binary, text, voice, **options):
-            calls.append(text)
-            return [[.1, .4, "unrelated"], [.5, .8, "words"]] if len(calls) == 1 else [
-                [.1 + i * .3, .3 + i * .3, w.strip(".")] for i, w in enumerate(text.split())]
-
-        rendered, _, _ = self.render(self.shots(*texts), speak, ["3.0", "3.0", "3.0"])
-        self.assertEqual([" ".join(texts), *texts], calls)
-        self.assertEqual(2, len(rendered["scenes"]))
 
 
 if __name__ == "__main__":

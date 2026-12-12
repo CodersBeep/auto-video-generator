@@ -9,14 +9,12 @@ import math
 import os
 import random
 import re
-import shutil
-import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import median
 import subprocess
 
 import packaging
+import google_tts
 import explainer_cards
 import narration
 import quality
@@ -27,14 +25,6 @@ import sound
 ANIMATOR = Path(os.environ.get("ANIMATOR_DIR", Path(__file__).resolve().parents[1] / "animator"))
 TAIL = 0.45  # seconds of picture after the last word of each scene
 MAX_GAP = 0.6
-VOICE = "en-US-AvaMultilingualNeural"  # fallback only; the narrator comes from narration.settings()
-
-
-def narrator():
-    import narration
-    return narration.settings()["NARRATION_VOICE"]
-RATE = narration.DEFAULTS["NARRATION_RATE"]  # the pacing numbers live in narration.settings()
-SPEAK = Path(__file__).resolve().parent / "speak.py"
 # Implicit animation times from the animator's timeline.ts and grapple.ts.
 ACTION_DURATION = {
     "reach": 0.6, "point-at": 0.4, "look-at": 0.3, "emote": 0.25, "open": 0.7, "close": 0.6,
@@ -52,34 +42,6 @@ EFFECT_DURATION = {
     "torch-smoke": 2, "boat-wake": 3, "burst": 0.35, "beam": 0.7, "shockwave": 1.15,
     "light-cone": 4, "radiant-burst": 3, "dark-entity": 5, "arch-inset": 5, "spreading-stain": 6, "silhouette-crowd": 6,
 }
-
-
-def tts_python(binary):
-    """The interpreter that owns the edge-tts command (its shebang), so speak.py can import edge_tts."""
-    path = shutil.which(binary) or binary
-    try:
-        with open(path, "rb") as script:
-            first = script.readline().decode("utf-8", "replace")
-    except OSError:
-        return sys.executable
-    if not first.startswith("#!") or "python" not in first:
-        return sys.executable
-    parts = first[2:].split()
-    return parts[1] if Path(parts[0]).name == "env" and len(parts) > 1 else parts[0]
-
-
-def speak(binary, text, voice, ffmpeg="ffmpeg", reveal_word=None, rate=RATE):
-    """Narrate with word timings: [[start, end, word]], or None when the edge-tts library cannot be run."""
-    timings = voice.with_suffix(".words.json")
-    try:
-        pacing = [ffmpeg, reveal_word] if reveal_word else [ffmpeg]
-        subprocess.run([tts_python(binary), str(SPEAK), narrator(), rate, text, str(voice), str(timings), *pacing],
-                       check=True, capture_output=True, timeout=180)
-        words = json.loads(timings.read_text(encoding="utf-8"))
-    except (OSError, subprocess.SubprocessError, ValueError) as error:
-        print(f"Word timings unavailable ({type(error).__name__}); narrating without them", flush=True)
-        return None
-    return words if words and voice.exists() and voice.stat().st_size else None
 
 
 def sentence_subtitles(words, text, path):
@@ -809,18 +771,6 @@ def render_episode(source, work, output, args):
     scenes = episode["scenes"]
 
     pace = narration.settings()
-    rate = pace["NARRATION_RATE"]
-
-    def reveal_for(scene, text):
-        if scene and (sound.reveal(scene) or scene.get("id") in headlines):
-            return (scene.get("key") or {}).get("word") or next(
-                (word for word in text.split() if re.search(r"\b(?:reveal|appear|transform|admit|unmask)\w*", word, re.I)),
-                text.split()[0])
-        return None
-
-    def delivery(reveal_word):
-        return {k: v for k, v in (("ffmpeg", args.ffmpeg), ("reveal_word", reveal_word), ("rate", rate))
-                if v != {"ffmpeg": "ffmpeg", "reveal_word": None, "rate": RATE}[k]}
 
     def finish(text, voice, words):
         """Subtitles and captions for one clip, from its word timings."""
@@ -829,46 +779,10 @@ def render_episode(source, work, output, args):
         if args.subtitles:
             caption_timeline(voice.with_suffix(".srt"), voice.with_suffix(".tsv"), text)
 
-    def narrate(text, voice, scene=None):
-        text = text.strip()
-        if not text:
-            return None
-        words = speak(args.edge_tts, text, voice, **delivery(reveal_for(scene, text)))
-        if words is None:
-            subtitles = ["--write-subtitles", str(voice.with_suffix(".srt"))] if args.subtitles else []
-            subprocess.run([args.edge_tts, "--voice", narrator(), f"--rate={rate}",
-                            "--text", text, "--write-media", str(voice), *subtitles], check=True)
-        finish(text, voice, words)
-        return voice, words
-
     def probe_length(voice):
         return float(subprocess.check_output(
             [args.ffprobe, "-v", "error", "-show_entries", "format=duration",
              "-of", "default=nw=1:nk=1", str(voice)], text=True))
-
-    def narrate_line(first, last):
-        """One take for a line whose shots are scenes first..last; each shot gets its slice of the take.
-
-        Returns {scene index: (voice, words)}, or None when the take cannot be split reliably (the shots are then
-        narrated one by one).
-        """
-        members = scenes[first:last + 1]
-        texts = [scene["narration"].strip() for scene in members]
-        reveal_word = next((w for scene, text in zip(members, texts) if (w := reveal_for(scene, text))), None)
-        take = work / f"voice-line-{first}.mp3"
-        words = speak(args.edge_tts, " ".join(texts), take, **delivery(reveal_word))
-        firsts = narration.first_words(texts, words) if words else None
-        if not firsts:
-            return None
-        cuts = narration.cut_times(words, firsts, probe_length(take))
-        paths = [work / f"voice-{index}.mp3" for index in range(first, last + 1)]
-        narration.slice_audio(args.ffmpeg, take, cuts, paths)
-        out = {}
-        for index, voice_path, text, shot_words in zip(range(first, last + 1), paths, texts,
-                                                       narration.slice_words(words, firsts, cuts)):
-            finish(text, voice_path, shot_words)
-            out[index] = (voice_path, shot_words)
-        return out
 
     end = scenes[-1]
     cta = (packaging.story_cta(episode.get("title"))
@@ -876,52 +790,14 @@ def render_episode(source, work, output, args):
            and (end.get("card") or {}).get("calm") and end.get("narration", "").strip() else None)
     headlines = {scenes[i]["id"] for i in sound.headline_turns(scenes)} if episode.get("format") == "story" else set()
     lines = [group for group in narration.line_groups(scenes) if not (cta and scenes[group[1]] is end)]
-    in_line = {index for first, last in lines for index in range(first, last + 1)}
     continuing = {index for first, last in lines for index in range(first, last)}  # all but a line's last shot
-    narrated = [None] * len(scenes)
-    gemini = {}  # scene index (or "cta") -> (voice, words): every line of the episode, in a few requests
-    if pace["NARRATION_ENGINE"] in ("gemini", "magpie", "sarvam", "google", "google-gemini"):
-        import gemini_tts
-        import magpie_tts
-        import sarvam_tts
-
-        wanted = [(index, scene.get("narration", "")) for index, scene in enumerate(scenes)] \
-            + ([("cta", cta)] if cta else [])
-        softened = {}
-        if pace["NARRATION_ENGINE"] in ("google", "google-gemini"):
-            import google_tts as engine
-        else:
-            engine = {"magpie": magpie_tts, "sarvam": sarvam_tts}.get(pace["NARRATION_ENGINE"], gemini_tts)
-        gemini = engine.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish, rewritten=softened)
-        # Lines Gemini's safety filter refused were narrated in gentler words: those words now replace the scene's
-        # narration, so subtitles, captions, word timings and the saved episode all match what is spoken.
-        for index, text in softened.items():
-            if index == "cta":
-                cta = text
-            else:
-                scenes[index]["narration"] = text
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        jobs = {index: pool.submit(narrate, scene.get("narration", ""), work / f"voice-{index}.mp3", scene)
-                for index, scene in enumerate(scenes) if index not in in_line and index not in gemini}
-        line_jobs = {group: pool.submit(narrate_line, *group) for group in lines
-                     if not all(index in gemini for index in range(group[0], group[1] + 1))}
-        cta_job = pool.submit(narrate, cta, work / "voice-cta.mp3") if cta and "cta" not in gemini else None
-        for index, job in jobs.items():
-            narrated[index] = job.result()
-        for (first, last), job in line_jobs.items():
-            done = job.result()
-            if done is None:
-                quality.warn(f"Line {scenes[first]['id']} to {scenes[last]['id']}: the one-take narration could not "
-                             "be split by words; narrating its shots one by one")
-                continuing -= set(range(first, last))
-                done = {index: narrate(scenes[index]["narration"], work / f"voice-{index}.mp3", scenes[index])
-                        for index in range(first, last + 1)}
-            for index, item in done.items():
-                narrated[index] = item
-        cta_audio = cta_job.result() if cta_job else gemini.get("cta")
-        for index, item in gemini.items():
-            if index != "cta":
-                narrated[index] = item
+    wanted = [(index, scene.get("narration", "")) for index, scene in enumerate(scenes)]
+    if cta:
+        wanted.append(("cta", cta))
+    clips = google_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish,
+                                    topic_rate=getattr(args, "topic_rate", google_tts.RATE))
+    narrated = [clips.get(index) for index in range(len(scenes))]
+    cta_audio = clips.get("cta")
     voices = [item[0] if item else None for item in narrated]
 
     fps = episode.get("fps", 24)

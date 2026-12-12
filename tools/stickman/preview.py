@@ -1,4 +1,4 @@
-"""Write, stage and render an animated episode: script planner, director, Edge TTS and the Remotion animator."""
+"""Write, stage and render an animated episode: script planner, director, Google Cloud Text-to-Speech and the Remotion animator."""
 
 import argparse
 import html
@@ -92,12 +92,6 @@ def save_checkpoint(path, data):
             temporary.unlink(missing_ok=True)
 
 
-def tts_binary():
-    """The edge-tts command: TTS_BINARY from the environment or the repo .env, else edge-tts on PATH."""
-    from ai_episode import local_settings
-    return os.environ.get("TTS_BINARY") or local_settings().get("TTS_BINARY") or "edge-tts"
-
-
 def save_vision_log(log, path):
     """Keep the vision check's scores beside the episode, so quality can be compared across runs."""
     if log:
@@ -108,8 +102,6 @@ def save_vision_log(log, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    # Same setting as the Java app's narration (TTS_BINARY in the environment or the repo .env).
-    parser.add_argument("--edge-tts", default=tts_binary())
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--subtitles", action=argparse.BooleanOptionalAction, default=True,
@@ -223,9 +215,7 @@ def main():
                     if sheet["problems"]:
                         parser.exit(1, "The contact sheet found text outside the safe area:\n"
                                     + "\n".join(f"- {problem}" for problem in sheet["problems"]) + "\n")
-                # The topic's voice, unless the environment already names one.
-                os.environ.setdefault("NARRATION_ENGINE", topic["voice"]["engine"])
-                os.environ.setdefault("SARVAM_PACE", str(topic["voice"]["pace"]))
+                args.topic_rate = topic["voice"]["pace"]
             with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
                 rendered = render_episode(staged, Path(directory), output, args)
             if topic:

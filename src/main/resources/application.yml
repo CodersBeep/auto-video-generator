@@ -134,19 +134,10 @@ app:
       thread-name-prefix: pipeline-
 
   tts:
-    binary-path: ${TTS_BINARY:edge-tts}
-    # Multilingual neural voices use a newer, more expressive model than the
-    # plain *Neural voices — noticeably less robotic/monotone for narration.
-    default-voice: ${TTS_DEFAULT_VOICE:en-US-AvaMultilingualNeural}
+    python: ${ILLUSTRATED_PYTHON:python3}
+    script-path: ./tools/stickman/google_tts.py
+    default-voice: ${GOOGLE_TTS_VOICE:en-IN-Chirp3-HD-Orus}
     timeout-seconds: ${TTS_TIMEOUT_SECONDS:120}
-    # Signed percentage; negative slows speech for a more natural pace.
-    # Blank/empty disables the flag (neural default speed).
-    rate: ${TTS_RATE:-3%}
-    # Signed Hz offset for pitch (e.g. +3Hz lifts the tone slightly so it reads
-    # warmer/less monotone). Blank/empty disables the flag (neural default).
-    pitch: ${TTS_PITCH:+2Hz}
-    # Silence between sentences within a scene so narration breathes.
-    # 0 disables it (one TTS call per scene); >0 synthesises per sentence.
     sentence-pause-seconds: ${TTS_SENTENCE_PAUSE_SECONDS:0.4}
 
   # Background music + sidechain ducking under the narration. The compressor
@@ -243,7 +234,6 @@ app:
     poll-delay: ${JOB_QUEUE_POLL_DELAY:1m}
     checker: ${JOB_QUEUE_CHECKER:./tools/stickman/episode_job.py}
     check-timeout: ${JOB_QUEUE_CHECK_TIMEOUT:3m}
-    narration-engine: ${JOB_QUEUE_NARRATION_ENGINE:sarvam}
 
   illustrated:
     python: ${ILLUSTRATED_PYTHON:python3}

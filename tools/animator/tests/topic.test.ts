@@ -23,12 +23,13 @@ test("the worked example and the myth pass, with defaults filled in", () => {
   for (const name of ["moon-south-pole.json", "dog-over-paradise.json"]) {
     const {topic, problems} = checkTopic(read(name));
     assert.deepEqual(problems, [], name);
-    assert.equal(topic!.voice.engine, "sarvam");
+    assert.equal(topic!.voice.engine, "google");
+    assert.equal(checkTopic({...read(name), voice: {engine: "sarvam"}}).topic!.voice.engine, "google");
   }
   const {topic} = checkTopic(minimal([{id: "b1", say: "A line.", show: {type: "story"}}]));
   assert.equal(topic!.theme, "myth-dark");
   assert.deepEqual(topic!.meta.youtube.tags, []);
-  assert.equal(topic!.voice.pace, 0.93);
+  assert.equal(topic!.voice.pace, 0.95);
 });
 
 test("a broken topic gets one readable line per problem, with its path", () => {

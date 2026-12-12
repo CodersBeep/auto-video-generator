@@ -39,6 +39,7 @@ storage/logs/*
 # Episode job queue (queued/rendering/done/failed)
 /jobs/
 storage/cache/
+/storage/assets/generated/
 storage/*.sqlite
 storage/*.sqlite-*
 !storage/jobs/.gitkeep

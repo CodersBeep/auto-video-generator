@@ -58,10 +58,6 @@ public class IllustratedVideoPipeline {
     private int shots;
     @Value("${app.illustrated.timeout:45m}")
     private Duration timeout;
-    /** The narration voice for queue jobs: the only paid call left in their render. */
-    @Value("${app.job-queue.narration-engine:sarvam}")
-    private String narrationEngine;
-
     @Async("pipelineTaskExecutor")
     public CompletableFuture<Void> render(String jobId) {
         gate.render(jobId, () -> states.claimIllustratedRender(jobId), () -> renderClaimed(jobId));
@@ -104,10 +100,7 @@ public class IllustratedVideoPipeline {
                     .directory(Path.of(".").toAbsolutePath().normalize().toFile())
                     .redirectErrorStream(true)
                     .redirectOutput(logFile.toFile());
-            if (queued) {
-                // No image model ("no AI backgrounds") and no model calls: only the narration voice is paid.
-                builder.environment().put("NARRATION_ENGINE", narrationEngine);
-            } else if (images.isEnabled()) {
+            if (!queued && images.isEnabled()) {
                 // The director plans backdrops and signature pictures and asks this app to generate them.
                 builder.environment().put("IMAGE_GENERATOR_URL",
                         "http://127.0.0.1:" + serverPort + contextPath + ImageBridgeController.PATH);

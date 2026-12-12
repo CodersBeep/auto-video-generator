@@ -92,7 +92,6 @@ class YouTubePackagingTests(unittest.TestCase):
 
     def test_preview_passes_thumbnail_switch_to_renderer(self):
         with (tempfile.TemporaryDirectory() as directory,
-              patch("preview.tts_binary", return_value="mock-tts"),
               patch.object(remotion_render, "render_episode") as render,
               patch.object(preview, "RUN_OUTPUT", None)):
             output = Path(directory) / "thor.mp4"
