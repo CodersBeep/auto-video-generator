@@ -576,6 +576,33 @@ def place_overlays(scenes, shots, overlays):
             spec["start"] = round(start, 2)
             scenes[target][kind] = spec
             make_room(scenes, target, start + spec["duration"])
+            if kind != "stamp":
+                widen_under(scenes, target, start + spec["duration"])
+
+
+CLOSE_SHOTS = ("detail", "close", "insert")
+CARD_TO_CARD = "fade-black"
+
+
+def widen_under(scenes, index, until):
+    """A name card or a number that runs on into the next shots of its line must not sit over a face filling the frame
+    (the Everest test showed "6 stations" across a detail of an eye): those shots open out to a medium of their person."""
+    elapsed = scenes[index]["duration"]
+    line = (scenes[index].get("sequence") or {}).get("group")
+    for scene in scenes[index + 1:]:
+        if elapsed >= until or not line or (scene.get("sequence") or {}).get("group") != line or not is_story(scene):
+            break
+        keys = scene.get("camera") or []
+        if keys and keys[0].get("shot") in CLOSE_SHOTS and keys[0].get("on"):
+            who = keys[0]["on"].split(".")[0]
+            if any(actor["id"] == who for actor in scene.get("actors", [])):
+                scene["camera"] = [{"t": 0, "shot": "medium", "on": who, "frame": [who], "follow": True,
+                                    **({"push": keys[0]["push"]} if keys[0].get("push") else {})}]
+                for actor in scene["actors"]:
+                    if actor["id"] == who:
+                        actor["scale"] = 1.15
+                scene["shot_kind"] = "character"
+        elapsed += scene["duration"]
 
 
 # --- The series opening and ending ---------------------------------------------------------------------------------
@@ -743,6 +770,9 @@ def compile_topic(topic, *, stage=True):
             scene["transition_in"] = beat.get("transition") or ("cut" if first else "dissolve")
             if after_card and scene["transition_in"] == "cut":
                 scene["transition_in"] = "dissolve"
+            if (not beat.get("transition") and scenes and full_frame(scenes[-1]) and full_frame(scene)
+                    and not scenes[-1].get("card")):
+                scene["transition_in"] = CARD_TO_CARD  # two papers dissolved together read as one jumble of text
             scene["hold"] = beat.get("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
             if beat.get("music"):
                 scene["music"] = beat["music"]

@@ -246,6 +246,29 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
  * Validates an episode and checks the library can draw everything in it.
  * Returns readable problems (for the planner's repair loop) instead of throwing.
  */
+const LOOK_COLOURS = ["colour", "accent", "hair_colour", "force_accent"] as const;
+
+/** Look colours that are neither a cloth colour of the episode's palette nor a hex colour. The renderer would quietly
+ *  draw them in clay, so an "ivory" coat came out red. */
+export function unknownColours(episode: EpisodeSpec): string[] {
+  const cloth = PALETTES[episode.palette]?.cloth ?? {};
+  const looks: [string, Record<string, unknown>][] = [
+    ...Object.entries(episode.cast).map(([id, look]) => [`cast ${id}`, look] as [string, Record<string, unknown>]),
+    ...episode.scenes.flatMap(scene => Object.entries(scene.looks ?? {})
+      .map(([id, look]) => [`scene ${scene.id}: look ${id}`, look] as [string, Record<string, unknown>])),
+  ];
+  const problems: string[] = [];
+  for (const [where, look] of looks) {
+    for (const key of LOOK_COLOURS) {
+      const value = look[key];
+      if (typeof value === "string" && !value.startsWith("#") && !Object.hasOwn(cloth, value)) {
+        problems.push(`${where}: ${key} ${value} is not a cloth colour; use one of ${Object.keys(cloth).join(", ")}, or a hex colour`);
+      }
+    }
+  }
+  return problems;
+}
+
 export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]} {
   const parsed = Episode.safeParse(raw);
   if (!parsed.success) {
@@ -254,6 +277,7 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   const episode = parsed.data;
   const problems: string[] = [];
   if (!PALETTES[episode.palette]) problems.push(`palette ${episode.palette} does not exist`);
+  else problems.push(...unknownColours(episode));
   let theme: Theme | undefined;
   try {
     theme = resolveTheme(episode.theme);

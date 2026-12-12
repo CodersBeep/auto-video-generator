@@ -11,7 +11,7 @@
     "queen": {"rig": "woman", "outfit": "dress", "colour": "purple", "accent": "gold", "headwear": "crown", "hair": "long", "skin": "tan"},
     "guard": {"rig": "large", "outfit": "armour", "colour": "bronze", "accent": "steel", "headwear": "helmet", "skin": "dark"},
     "chemist": {"rig": "man", "outfit": "coat", "colour": "white", "accent": "jade", "hair": "short", "hair_colour": "grey", "glasses": true, "skin": "light"},
-    "sailor": {"rig": "man", "outfit": "tunic", "colour": "deep", "accent": "bone", "hair": "curly", "beard": true, "skin": "tan"}
+    "sailor": {"rig": "man", "outfit": "tunic", "colour": "deep", "accent": "cream", "hair": "curly", "beard": true, "skin": "tan"}
   },
   "scenes": [
     {

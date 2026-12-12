@@ -155,6 +155,31 @@ class PlanTests(unittest.TestCase):
         self.assertEqual("place", plans[0]["type"])
 
 
+class EverestReviewTests(unittest.TestCase):
+    """Shots the Everest test render got wrong (2026-12-12)."""
+    CAST = {"sikdar": {"rig": "man"}, "surveyor": {"rig": "man"}, "waugh": {"rig": "man"}}
+
+    def scene(self, narration, who):
+        return {**parent(narration), "actors": [{"id": who, "at": {"x": 0.5}}],
+                "sequence": {"id": "x", "purpose": "x", "cast": [who]}}
+
+    def test_an_amount_in_feet_is_not_a_shot_of_feet(self):
+        self.assertIsNone(shotlist.part_of("It is often said two feet were added."))
+        self.assertIsNone(shotlist.part_of("The peak stood twenty nine thousand and two feet high."))
+        self.assertEqual("feet", shotlist.part_of("He washed his feet in the river."))
+
+    def test_by_hand_is_how_it_was_done_not_a_hand(self):
+        self.assertIsNone(shotlist.part_of("That was a person who did the calculations by hand."))
+        self.assertEqual("hand", shotlist.part_of("He raised his hand."))
+
+    def test_the_next_sentence_means_the_person_of_this_one_not_of_the_scene_before(self):
+        previous = ("character", ("surveyor",))
+        plans = shotlist.plan(self.scene("Sikdar joined the survey in 1831. He raised his hand.", "sikdar"),
+                              self.CAST, CATALOG, previous)
+        self.assertEqual("detail", plans[1]["type"])
+        self.assertEqual(("person", "sikdar"), plans[1]["subject"])
+
+
 class ExpandTests(unittest.TestCase):
     def episode(self, *scenes, story=True):
         return {"cast": CAST, "scenes": list(scenes), **({"format": "story"} if story else {})}

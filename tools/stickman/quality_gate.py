@@ -13,6 +13,8 @@ The rules (stage 7 of the upgrade plan), checked on the episode a topic compiles
   components, the text laid over pictures (stamp, number, name card) and the story shot kinds (character, object,
   detail, place, symbol) each count as one kind. A myth (a topic that names its tradition) is told in story shots, so
   there each size of story shot counts as well.
+- First part. A card built up on words (process, comparison, cutaway) shows its first part within
+  HEADING_MAX seconds: the Everest test opened a process card on its heading alone for 4 s.
 - Safe areas. All text stays inside the theme's safe area. That needs the real layout, so it is measured in the
   browser while the contact sheet renders (tools/animator render.ts sheet): the sheet check below.
 
@@ -38,6 +40,8 @@ BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
 CHAPTER_KINDS = 3    # kinds of picture a body chapter shows at least
+HEADING_MAX = 2.5    # seconds a step-by-step card may show only its heading before its first part appears
+STEPPED = ("process", "compare", "cutaway")  # cards that open on a heading and add parts on words (a timeline draws its line at once)
 BODY_ROLES = ("chapter", "legacy")
 DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway")
 OVERLAYS = ("stamp", "number", "person")
@@ -122,6 +126,15 @@ def still_seconds(scene):
     return max(b - a for a, b in zip(marks, marks[1:]))
 
 
+def first_part(scene):
+    """Seconds into a stepped card (see STEPPED) before its first part appears, or None for any other picture."""
+    kind = full_frame_kind(scene)
+    if kind not in STEPPED:
+        return None
+    times = [t for t in reveal_times(scene[kind]) if t >= 0]
+    return min(times) if times else None
+
+
 def is_card(scene):
     return bool(scene.get("card"))
 
@@ -177,6 +190,11 @@ def gate(episode):
             problems.append(f"beat {beat} lasts {seconds:.1f} s; a beat lasts at least {BEAT_MIN:g} s, so give it "
                             f"more to say or join it to the beat beside it")
         for scene in scenes:
+            first = first_part(scene)
+            if first is not None and first > HEADING_MAX + 0.005:
+                shot = f" (shot {scene['id']})" if scene["id"] != beat else ""
+                problems.append(f"beat {beat}{shot}: the {picture(scene)} shows only its heading for {first:.1f} s; "
+                                f"its first part comes within {HEADING_MAX:g} s, so time it to an earlier word")
             still = still_seconds(scene)
             if still > STILL_MAX + 0.005:
                 what = picture(scene)

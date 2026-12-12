@@ -351,7 +351,8 @@ def mentioned_at(piece, cast):
 
 def part_of(piece):
     """The body part a sentence is about ("eyes", "hand", "feet", "throat", "face"), or None."""
-    m = PART_WORDS.search(piece or "")
+    import counters
+    m = PART_WORDS.search(counters.without_measures(piece))  # "two feet were added" names no feet
     return PERSON_PARTS.get(m.lastgroup if m.lastgroup != "face" else "face", "face") if m else None
 
 
@@ -372,7 +373,8 @@ def derive(piece, cast, scene_ids, referent=None):
     thing = object_at(piece)
     first_person = next((verbs_at(piece, cid) for cid in people[:1]), 10 ** 6)
     part = part_of(piece)
-    if part and DETAIL_WORDS.search(piece) and not thing and (people or referent or scene_ids):
+    import counters
+    if part and DETAIL_WORDS.search(counters.without_measures(piece)) and not thing and (people or referent or scene_ids):
         who = (people[-1] if len(people) > 1 else people[0]) if people else (referent or scene_ids[0])
         return {"type": "detail", "subject": who, "part": part}
     if TIME_WORDS.search(piece) and not people and not thing:
@@ -743,9 +745,14 @@ def plan(scene, cast, catalog, previous=None, before="", tradition=""):
                  and not cast[a["id"]].get("creature")]
     context = scene.get("narration", "")
     referent = previous[1][0] if previous and previous[0] in ("character", "detail") and len(previous[1]) == 1 else None
-    plans = [resolve(given[i] if i < len(given) else {}, piece, cast, catalog, scene_ids, context,
-                     before if i == 0 else pieces[i - 1], referent)
-             for i, piece in enumerate(pieces)]
+    plans = []
+    for i, piece in enumerate(pieces):
+        plans.append(resolve(given[i] if i < len(given) else {}, piece, cast, catalog, scene_ids, context,
+                             before if i == 0 else pieces[i - 1], referent))
+        # "his hands" in the next sentence is the person of this one, not of the scene before.
+        subject = plans[-1].get("subject")
+        if plans[-1]["type"] in ("character", "detail") and subject and subject[0] == "person":
+            referent = subject[1]
     capable = capability(catalog)
     out = []
     for item in plans:
