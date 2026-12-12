@@ -195,10 +195,18 @@ def get(title):
 
 def photos(scene):
     """The photo records carried by a compiled scene, in display order."""
-    pair = scene.get("before_after") or {}
-    return tuple(photo for photo in (scene.get("photo"), pair.get("before"), pair.get("after"),
-                                     (scene.get("wiki") or {}).get("photo"),
-                                     (scene.get("post") or {}).get("portrait")) if photo)
+    if scene.get("photo"):
+        return (scene["photo"],)
+    if pair := scene.get("before_after"):
+        return pair["before"], pair["after"]
+    if board := scene.get("board"):
+        return tuple(item["photo"] for item in board["items"] if item["kind"] == "photo")
+    if cutout := scene.get("cutout"):
+        if cutout["layout"] == "wall":
+            return tuple(item["photo"] for item in cutout["items"])
+        return (cutout["photo"],)
+    extras = tuple(photo for photo in ((scene.get("wiki") or {}).get("photo"), (scene.get("post") or {}).get("portrait")) if photo)
+    return extras
 
 
 def stage_images(episode, folder, *, source=None):

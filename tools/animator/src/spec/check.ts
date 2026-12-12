@@ -1,4 +1,5 @@
 import {EVIDENCE_KINDS, evidenceReveal} from "./evidence";
+import {EVIDENCE_GAP, EVIDENCE_IN} from "./board-spec";
 import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engine/camera";
 import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
@@ -132,6 +133,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
     scene.cutaway && "a cutaway", scene.photo && "a photo", scene.before_after && "a before/after",
+    scene.board && "an evidence board", scene.cutout && "a photo cutout",
     scene.chart && "a chart", scene.facts && "a facts card", scene.host && "a host shot", scene.kinetic_title && "a kinetic title",
     ...EVIDENCE_KINDS.map(kind => scene[kind] && `a ${kind} card`),
     scene.person?.layout === "full" && "a full-frame person card", scene.number?.layout === "full" && "a full-frame number"]
@@ -140,6 +142,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
     : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
       : scene.photo ? "a photo" : scene.before_after ? "a before/after"
+      : scene.board ? "an evidence board" : scene.cutout ? "a photo cutout"
       : scene.chart ? "a chart" : scene.facts ? "a facts card" : scene.host ? "a host shot" : scene.kinetic_title ? "a kinetic title" : evidence && `a ${evidence} card`;
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
@@ -165,15 +168,24 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
       problems.push("a kinetic title cannot share a scene with a counter, insert, intro or name reveal");
     }
   }
-  const reveals = (what: string, items: {start: number}[]) => {
-    if (items[0].start > 2.505) problems.push(`${what} must show its first part within 2.5s`);
+  const reveals = (what: string, items: {start: number}[], gap = DATA_GAP, enter?: number, firstPart = true) => {
+    if (!items.length) return;
+    if (firstPart && items[0].start > 2.505) problems.push(`${what} must show its first part within 2.5s`);
     items.forEach((item, i) => {
-      if (i > 0 && item.start - items[i - 1].start < DATA_GAP - 0.005) {
-        problems.push(`${what} parts ${i} and ${i + 1} need at least ${DATA_GAP}s between starts`);
+      if (i > 0 && item.start - items[i - 1].start < gap - 0.005) {
+        problems.push(`${what} parts ${i} and ${i + 1} need at least ${gap}s between starts`);
       }
     });
-    late(what, dataDone(items));
+    late(what, enter === undefined ? dataDone(items) : items[items.length - 1].start + enter + READ_HOLD);
   };
+  if (scene.board) reveals("the evidence board", scene.board.items, EVIDENCE_GAP, EVIDENCE_IN);
+  if (scene.cutout?.layout === "wall") reveals("the photo wall", scene.cutout.items, EVIDENCE_GAP, EVIDENCE_IN);
+  if (scene.cutout?.layout === "subject") {
+    reveals("the cutout icons", scene.cutout.icons, EVIDENCE_GAP, EVIDENCE_IN, false);
+    for (const {icon} of scene.cutout.icons) {
+      if (!episode.icons[icon]) problems.push(`cutout icon ${icon} is not in the episode's icons`);
+    }
+  }
   if (scene.chart) {
     const {kind, series} = scene.chart;
     reveals("the chart", series);
@@ -495,6 +507,8 @@ export function manifest() {
       host: "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
       picture_cuts: "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
       photo: "scene.photo {src, title, author, licence, licence_url, file_url, caption?, heading?, move, focus, start}: full-frame Commons photo. The heading and caption fade in at start.",
+      board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
+      cutout: "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
       wiki: "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
       search: "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",

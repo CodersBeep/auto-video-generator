@@ -100,7 +100,7 @@ def spoken_subject(say, catalog):
 
 def is_story(scene):
     return bool(scene.get("setting")) and not scene.get("card") and not scene.get("graphic") and not any(
-        scene.get(key) for key in ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "host", "kinetic_title", *EVIDENCE_KINDS)) and not any(
+        scene.get(key) for key in ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "board", "cutout", "host", "kinetic_title", *EVIDENCE_KINDS)) and not any(
         (scene.get(key) or {}).get("layout") == "full" for key in ("number", "person"))
 
 

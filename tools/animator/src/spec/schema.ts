@@ -1,4 +1,6 @@
 import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle} from "./evidence";
+import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
+  cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
@@ -644,6 +646,30 @@ export const Post = z.object({...postFields, portrait: evidencePhoto.optional(),
 export type PhotoSpec = z.infer<typeof Photo>;
 export type BeforeAfterSpec = z.infer<typeof BeforeAfter>;
 
+const boardTiming = {start: z.number().nonnegative(), at_word: z.string().trim().min(1).max(32).optional()};
+const boardItem = {id: evidenceId, ...boardTiming};
+const BoardItem = z.discriminatedUnion("kind", [
+  z.object({...boardItem, kind: z.literal("photo"), ...boardPhotoFields, photo: z.object(commonsPhoto).strict()}).strict(),
+  z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
+  z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
+]);
+export const Board = z.object({...boardFields, items: z.array(BoardItem).min(1).max(6)}).strict()
+  .superRefine((board, ctx) => boardReferences(board, (message, path) => ctx.addIssue({code: "custom", message, path})));
+
+const Portrait = z.object({...cutoutFields, ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
+  layout: z.literal("subject"), photo: z.object(commonsPhoto).strict(),
+  icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...boardTiming}).strict()).max(6).default([]),
+}).strict();
+const Wall = z.object({...cutoutFields, layout: z.literal("wall"),
+  items: z.array(z.object({...evidencePhotoFields, ...boardTiming, photo: z.object(commonsPhoto).strict()}).strict()).min(3).max(6),
+}).strict();
+export const Cutout = z.discriminatedUnion("layout", [Portrait, Wall]).superRefine((cutout, ctx) => {
+  if (cutout.layout === "subject") eyeBarProblems(cutout, (message, path) => ctx.addIssue({code: "custom", message, path}));
+});
+
+export type BoardSpec = z.infer<typeof Board>;
+export type CutoutSpec = z.infer<typeof Cutout>;
+
 const compareSide = z.object({
   title: overlayCopy(4, 24),
   /** A line under the title ("before the crash", "after Article 370"). */
@@ -972,6 +998,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   headline: Headline.optional(),
   post: Post.optional(),
   kinetic_title: KineticTitle.optional(),
+  board: Board.optional(),
+  cutout: Cutout.optional(),
   /** Steps with arrows filling the frame. */
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */

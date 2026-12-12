@@ -322,3 +322,25 @@ Give a beat a `shows` array when its narration should carry across pictures. The
 Each authored picture needs at least 1.8 seconds. Long single-picture beats get reframed automatically. Timed cards keep their reveals running through the camera changes. The pacing report in `quality_gate.py check` gives the average and longest shot and flags any picture held over five seconds outside the cold open, cards, and host scenes.
 
 The complete example is in `tools/stickman/topics/fast-cuts-sample.json`.
+## Evidence boards and photo cutouts
+
+Use `show.type: "board"` for one to six pieces of evidence on a cork board. Give each item a unique lowercase `id`. The camera moves to each item in order.
+
+- A `photo` needs an exact Wikimedia Commons `file` title. It can take a `caption`, `tone` (`colour`, `bw`, or `sepia`), and `fastener` (`pin` or `tape`).
+- A `note` takes short `text` and an optional `source` URL. A `clipping` needs `text`, a verbatim `highlight`, and the original `source` URL. The clipping uses a generic bulletin masthead.
+- Set `strings` to pairs of item IDs. Each thread draws once both items have appeared. Give `circles` an item ID for an outline or `{"id": "date", "word": "1872"}` to circle text inside an item. Set `film: true` for perforated film edges.
+
+Use `show.type: "cutout"` with `colour` (`red`, `green`, `blue`, or `yellow`) and an optional `label`. The default `subject` layout takes a Commons `file` and up to six `icons` such as `{"icon": "camera", "at_word": "photograph"}`. An optional `eye_bar: true` needs `eyes: {x, y, w}`. Measure `x` from the left edge, `y` from the top to the bar’s centre, and `w` across the photo, all on a 0–1 scale. Set `layout: "wall"` and give three to six `items` with `file` and optional `caption` and `tone` for a polaroid gallery.
+
+Each board item, cutout icon, and wall photo takes `at_word` or `at`. Reveals keep their array order with at least 0.7 seconds between starts. Photos use the Commons cache and carry author and licence on screen and in the YouTube description.
+
+Check the sample and stage the Commons JPEGs beside the stills fixture from the repository root.
+
+```sh
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-case-board.json
+python3 tools/stickman/compile_topic.py compile tools/stickman/topics/iron-pillar-case-board.json tools/animator/tests/output/case-board/compiled.episode.json --no-stage
+cd tools/animator
+cp tests/fixtures/case-board.episode.json tests/output/case-board/
+npx tsx render.ts check tests/fixtures/case-board.episode.json
+npx tsx render.ts stills tests/output/case-board/case-board.episode.json tests/output/case-board evidence@1.05 evidence@2.1 evidence@5.7 pillar-cutout@4.4 pillar-wall@8.2
+```

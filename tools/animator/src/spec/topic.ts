@@ -1,4 +1,6 @@
 import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle} from "./evidence";
+import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
+  cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
@@ -317,6 +319,22 @@ export const FactsShow = z.object({
   items: z.array(z.union([factFields.text, z.object({...factFields, ...timing}).strict()])).min(3).max(5),
 }).strict();
 
+const boardItem = {id: evidenceId, ...timing};
+export const BoardShow = z.object({type: z.literal("board"), ...boardFields,
+  items: z.array(z.discriminatedUnion("kind", [
+    z.object({...boardItem, kind: z.literal("photo"), file: CommonsTitle, ...boardPhotoFields}).strict(),
+    z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
+    z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
+  ])).min(1).max(6),
+}).strict();
+
+export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
+  layout: z.enum(["subject", "wall"]).default("subject"), file: CommonsTitle.optional(),
+  ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
+  icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
+  items: z.array(z.object({file: CommonsTitle, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
+}).strict();
+
 export const TitleShow = z.object({type: z.literal("title"), ...titleFields, ...timing}).strict();
 
 export const HostShow = HostShot.extend({type: z.literal("host")});
@@ -330,7 +348,7 @@ const HeadlineShow = z.object({type: z.literal("headline"), ...headlineFields, .
 const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: CommonsTitle.optional(), ...timing}).strict();
 
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, HostShow, ChartShow, FactsShow,
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
   WikiShow, SearchShow, HeadlineShow, PostShow, TitleShow]);
 const CutShow = z.object({at_word: timing.at_word}).passthrough().transform((entry, ctx) => {
   const {at_word, ...picture} = entry;
@@ -404,6 +422,25 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
   if (beat.show?.type === "title" && beat.show.style === "count" && !isCountTitle(beat.show.text)) {
     issue("count titles need a number (for example 1806 or 1,234.5)", ["show", "text"]);
+  }
+  if (beat.show?.type === "board") {
+    boardReferences(beat.show, (message, path) => issue(message, ["show", ...path]));
+    beat.show.items.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
+  }
+  if (beat.show?.type === "cutout") {
+    const cutout = beat.show;
+    if (cutout.layout === "wall") {
+      if (!cutout.items) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
+      if (cutout.file || cutout.icons.length || cutout.eye_bar || cutout.eyes) {
+        issue("file, icons and the eye bar belong to the subject layout", ["show"]);
+      }
+    } else {
+      if (!cutout.file) issue("a cutout subject needs a Commons file", ["show", "file"]);
+      if (cutout.items) issue("items belong to the wall layout", ["show", "items"]);
+      eyeBarProblems(cutout, (message, path) => issue(message, ["show", ...path]));
+    }
+    cutout.items?.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
+    cutout.icons.forEach((over, i) => timed.push({over, path: ["show", "icons", i]}));
   }
   if (beat.show?.type === "document") {
     const doc = beat.show;
@@ -565,7 +602,7 @@ export const Topic = z.object({
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingBeat = chapter.beats[0];
     const openingShow = (openingBeat?.show ?? openingBeat?.shows?.[0])?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "host" || openingShow === "title" || (openingShow && evidenceKind(openingShow)))) {
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || (openingShow && evidenceKind(openingShow)))) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -654,6 +691,8 @@ export function topicManifest() {
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
     photo: "{file (exact Commons File: title), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
+    board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
+    cutout: "{colour, label?, layout: subject|wall}. Subject: file, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
     search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",

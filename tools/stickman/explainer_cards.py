@@ -32,23 +32,25 @@ EVIDENCE_KINDS = ("wiki", "search", "headline", "post")
 EVIDENCE_AT = {"wiki": 0.9, "search": 1.05, "headline": 0.7, "post": 0.55}
 EVIDENCE_SWEEP, EVIDENCE_REVEAL, SEARCH_ROW_IN, SEARCH_STAGGER = 0.65, 0.4, 0.24, 0.095
 
-FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", "kinetic_title", *DATA_ITEMS, *EVIDENCE_KINDS)
+FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", "board", "cutout", "kinetic_title", *DATA_ITEMS, *EVIDENCE_KINDS)
 # Keep in sync with tools/animator/src/spec/kinetic-title.ts.
 TITLE_ENTRANCE = {"glow": 0.7, "slam": 0.55, "type": 1.0, "count": 1.15}
+# documentary/Board.tsx and Cutout.tsx
+EVIDENCE_IN, EVIDENCE_GAP = 0.6, 0.7
 
 
 def _token(word):
     return re.sub(r"^[^\w]+|[^\w]+$", "", str(word).casefold())
 
 
-def spread(items, spoken, first, gap, word_time):
+def spread(items, spoken, first, gap, word_time, *, lead=0.1):
     """Seconds into the line at which each item arrives: on its `at_word` (via word_time), at its `at`, or, untimed,
     sharing the time between the timed items around it (or the rest of the spoken line) evenly. Items keep their order
     and stay at least `gap` apart, never before `first`."""
     fixed = []
     for item in items:
         found = word_time(item["at_word"]) if item.get("at_word") else None
-        fixed.append(max(0.0, found - 0.1) if found is not None else item.get("at"))
+        fixed.append(max(0.0, found - lead) if found is not None else item.get("at"))
     starts, last = [], None
     for index, at in enumerate(fixed):
         if at is None:
@@ -143,11 +145,19 @@ def title_settled(title):
     return title["start"] + TITLE_ENTRANCE[title.get("style", "glow")]
 
 
+def evidence_key(kind, card):
+    return "icons" if kind == "cutout" and card.get("layout", "subject") == "subject" else "items"
+
+
 def seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
     for kind in EVIDENCE_KINDS:
         if picture := scene.get(kind):
             return picture["start"] + evidence_reveal(kind, picture) + READ_HOLD
+    for key in ("board", "cutout"):
+        if card := scene.get(key):
+            entries = card.get(evidence_key(key, card), [])
+            return entries[-1]["start"] + EVIDENCE_IN + READ_HOLD if entries else 0.0
     for key, items in DATA_ITEMS.items():
         if scene.get(key):
             return scene[key][items][-1]["start"] + DATA_IN + READ_HOLD
@@ -204,6 +214,16 @@ def fit(scene):
         if picture and (at := hit(picture)) is not None:
             picture["start"] = round(max(0, at), 2)
             moved.append(f"{scene['id']} {key} on \"{picture['at_word']}\" at {picture['start']:.2f}s")
+    for key in ("board", "cutout"):
+        if card := scene.get(key):
+            entries = card.get(evidence_key(key, card), [])
+            earliest = 0.0
+            for i, item in enumerate(entries):
+                at = hit(item)
+                item["start"] = round(max(earliest, item["start"] if at is None else at), 2)
+                earliest = item["start"] + EVIDENCE_GAP
+                if at is not None:
+                    moved.append(f"{scene['id']} {key} reveal {i + 1} on \"{item['at_word']}\" at {item['start']:.2f}s")
     needed = seconds(scene)
     if needed > scene.get("duration", 0):
         scene["duration"] = round(needed, 3)

@@ -1,4 +1,6 @@
 import {HeadlineGraphic, PostGraphic, SearchGraphic, WikiGraphic} from "../documentary/Evidence";
+import {BoardGraphic} from "../documentary/Board";
+import {CutoutGraphic} from "../documentary/Cutout";
 import React, {useMemo} from "react";
 import {AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec} from "../spec/schema";
@@ -90,6 +92,9 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
   if (scene.headline) return <HeadlineGraphic card={scene.headline} theme={theme} t={t} duration={scene.duration} />;
   if (scene.post) return <PostGraphic card={scene.post} theme={theme} t={t} duration={scene.duration} />;
   if (scene.before_after) return <BeforeAfterGraphic pair={scene.before_after} theme={theme} t={t} />;
+  if (scene.board) return <BoardGraphic board={scene.board} theme={theme} t={t} duration={scene.duration}
+    width={width} height={height} />;
+  if (scene.cutout) return <CutoutGraphic cutout={scene.cutout} episode={episode} theme={theme} t={t} width={width} height={height} />;
   if (scene.chart) return <ChartGraphic chart={scene.chart} theme={theme} t={t} width={width} height={height} />;
   if (scene.facts) return <FactsGraphic facts={scene.facts} episode={episode} theme={theme} t={t} width={width} height={height} />;
   if (scene.kinetic_title) return <KineticTitleGraphic title={scene.kinetic_title} theme={theme} t={t} width={width} height={height} />;
@@ -338,7 +343,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         );
       })}
       {episode.format === "story" && episode.title && !episode.series &&
-        !episode.scenes[0].kinetic_title && episode.scenes[0].card?.style !== "dark" &&
+        !episode.scenes[0].kinetic_title && !episode.scenes[0].board && !episode.scenes[0].cutout && episode.scenes[0].card?.style !== "dark" &&
         <Sequence durationInFrames={Math.min(slots[0].frames, Math.round(3 * fps))} name="Opening title">
           <Headline tradition={episode.tradition} title={episode.title} opening elapsed={0} fadeOut={0.35}
             remaining={Math.min(slots[0].frames / fps, 3)} />
@@ -348,7 +353,8 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         const opening = episode.scenes[start];
         const heading = opening.sequence;
         const turn = headlineStart(episode.scenes, start, end);
-        const title = turn >= 0 && i >= turn && heading?.id !== firstSequence ? heading?.headline : undefined;
+        const title = !scene.board && !scene.cutout && turn >= 0 && i >= turn && heading?.id !== firstSequence
+          ? heading?.headline : undefined;
         const overlayBlocked = title || (i === 0 && episode.title) || episode.scenes[i - 1]?.card;
         const insert = overlayBlocked ? undefined : scene.insert;
         const intros = overlayBlocked ? [] : scene.intros ?? [];

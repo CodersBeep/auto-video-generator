@@ -480,6 +480,28 @@ def evidence_scene(beat, show, photos, articles):
     return plain_scene(beat, **{kind: picture})
 
 
+def board_scene(beat, show, resolved):
+    kind = show["type"]
+    key = cards.evidence_key(kind, show)
+    fields = ("strings", "circles", "film") if kind == "board" else ("layout", "colour", "label")
+    card = {field: show[field] for field in fields if field in show}
+    if kind == "cutout":
+        card.setdefault("layout", "subject")
+    if kind == "cutout" and key == "icons":
+        card.update({field: show[field] for field in ("eye_bar", "eyes") if field in show})
+        card["photo"] = resolve_photo(beat, show["file"], "file", resolved)
+    entries = show.get(key, [])
+    starts = cards.spread(entries, speech_seconds(beat["say"]), 0, cards.EVIDENCE_GAP,
+                          lambda word: word_time(beat["say"], word), lead=0)
+    card[key] = []
+    for i, (entry, start) in enumerate(zip(entries, starts)):
+        item = {field: value for field, value in entry.items() if field not in ("at", "file")}
+        if "file" in entry:
+            item["photo"] = resolve_photo(beat, entry["file"], f"{key}[{i}].file", resolved)
+        card[key].append({**item, "start": start})
+    return plain_scene(beat, **{kind: card})
+
+
 def read_span(say, text):
     """(start, seconds) of the estimated moment `say` speaks `text` word for word, or None when it doesn't."""
     wanted = [token(word) for word in str(text).split() if token(word)]
@@ -887,6 +909,8 @@ def compile_topic(topic, *, stage=True):
                 scene = evidence_scene(beat, show, resolved_photos, resolved_articles)
             elif kind == "title":
                 scene = title_scene(beat, show)
+            elif kind in ("board", "cutout"):
+                scene = board_scene(beat, show, resolved_photos)
             elif kind in cards.DATA_ITEMS:
                 scene = data_scene(beat, show)
             else:
