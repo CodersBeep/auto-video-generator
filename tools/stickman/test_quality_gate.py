@@ -1,0 +1,112 @@
+"""The stage 7 quality gate: pacing and variety rules on compiled topics (quality_gate.py)."""
+
+import json
+import unittest
+from pathlib import Path
+
+import episode_job
+import quality_gate
+
+HERE = Path(__file__).resolve().parent
+BAD = HERE / "fixtures" / "gate-bad-topic.json"
+
+
+def compiled(path):
+    episode, found = quality_gate.compiled(path)
+    assert not found, found
+    return episode
+
+
+def story(id, beat, size="medium", kind="character", duration=4.0, **fields):
+    return {"id": id, "duration": duration, "sequence": {"group": beat}, "shot_kind": kind,
+            "camera": [{"shot": size}], **fields}
+
+
+def episode(*scenes, roles=None, tradition=None):
+    chapter = {"id": "chapter-c1", "duration": 3.5, "card": {"chapter": True, "title": "One"}}
+    data = {"scenes": [chapter, *scenes], "topic": {"roles": roles or {"chapter-c1": "chapter"}}}
+    if tradition:
+        data["tradition"] = tradition
+    return data
+
+
+class RuleTest(unittest.TestCase):
+    def test_a_varied_chapter_passes(self):
+        scenes = [story("a", "a"), story("b", "b", size="wide", kind="place"),
+                  {"id": "m", "duration": 6.0, "sequence": {"group": "m"}, "map": {"pins": [{"start": 1.0}]}}]
+        self.assertEqual(quality_gate.gate(episode(*scenes)), [])
+
+    def test_short_beat(self):
+        found = quality_gate.gate(episode(story("a", "a", duration=2.0), story("b", "b", kind="place"),
+                                          story("c", "c", kind="detail")))
+        self.assertTrue(any("beat a lasts 2.0 s" in problem for problem in found), found)
+
+    def test_a_beat_split_into_shots_counts_whole(self):
+        # Two 2 s sentence shots of one beat make a 4 s beat.
+        found = quality_gate.gate(episode(story("a1", "a", duration=2.0), story("a2", "a", kind="place", duration=2.0),
+                                          story("c", "c", kind="detail")))
+        self.assertFalse(any("lasts" in problem for problem in found), found)
+
+    def test_a_still_picture_longer_than_eight_seconds(self):
+        found = quality_gate.gate(episode(story("a", "a", duration=9.0), story("b", "b", kind="place"),
+                                          story("c", "c", kind="detail")))
+        self.assertTrue(any("holds 9.0 s with nothing new" in problem for problem in found), found)
+
+    def test_an_overlay_breaks_up_a_long_story_shot(self):
+        stamp = {"start": 4.0, "duration": 3.0}
+        found = quality_gate.gate(episode(story("a", "a", duration=9.0, stamp=stamp), story("b", "b", kind="place"),
+                                          story("c", "c", kind="detail")))
+        self.assertFalse(any("nothing new" in problem for problem in found), found)
+
+    def test_three_of_the_same_picture_in_a_row(self):
+        found = quality_gate.gate(episode(story("a", "a"), story("b", "b"), story("c", "c"),
+                                          story("d", "d", kind="place"), story("e", "e", kind="detail")))
+        self.assertTrue(any("3 medium character shots in a row (a, b, c)" in problem for problem in found), found)
+
+    def test_a_card_breaks_a_run(self):
+        card = {"id": "chapter-c2", "duration": 3.5, "card": {"chapter": True, "title": "Two"}}
+        scenes = [story("a", "a"), story("b", "b"), story("x", "x", kind="place"), card, story("c", "c"),
+                  story("d", "d", kind="place"), story("e", "e", kind="detail")]
+        roles = {"chapter-c1": "chapter", "chapter-c2": "chapter"}
+        self.assertEqual([p for p in quality_gate.gate(episode(*scenes, roles=roles)) if "in a row" in p], [])
+
+    def test_variety_counts_kinds_per_body_chapter(self):
+        found = quality_gate.gate(episode(story("a", "a"), story("b", "b", size="wide")))
+        self.assertTrue(any("chapter \"One\" shows 1 kind of picture (character shot)" in p for p in found), found)
+
+    def test_a_myth_counts_shot_sizes(self):
+        scenes = [story("a", "a", size="wide"), story("b", "b"), story("c", "c", size="close")]
+        self.assertEqual(quality_gate.gate(episode(*scenes, tradition="Indian")), [])
+        self.assertTrue(quality_gate.gate(episode(*scenes)))
+
+    def test_the_cold_open_needs_no_variety(self):
+        scenes = [story("a", "a"), story("b", "b", size="wide")]
+        self.assertEqual(quality_gate.gate(episode(*scenes, roles={"chapter-c1": "cold_open"})), [])
+
+
+class TopicTest(unittest.TestCase):
+    def test_the_deliberately_bad_file_breaks_every_rule(self):
+        found = quality_gate.gate(compiled(BAD))
+        joined = "\n".join(found)
+        self.assertIn("beat short lasts", joined)
+        self.assertIn("beat long-number: the number holds", joined)
+        self.assertIn("3 maps in a row (map-1, map-2, map-3)", joined)
+        self.assertIn("chapter \"The same map three times\" shows 1 kind of picture (map)", joined)
+
+    def test_intake_turns_the_bad_file_away(self):
+        found, _ = episode_job.topic_problems(json.loads(BAD.read_text(encoding="utf-8")))
+        self.assertTrue(found)
+        self.assertTrue(all(problem.startswith("quality gate: ") for problem in found), found)
+
+    def test_the_shipped_topics_pass(self):
+        for name in ("moon-south-pole", "kashmir-1947", "dog-over-paradise", "great-arc"):
+            with self.subTest(topic=name):
+                self.assertEqual(quality_gate.gate(compiled(HERE / "topics" / f"{name}.json")), [])
+
+    def test_the_sample_topic_runs_about_ten_minutes(self):
+        scenes = compiled(HERE / "topics" / "great-arc.json")["scenes"]
+        self.assertGreater(sum(scene["duration"] for scene in scenes), 9 * 60)
+
+
+if __name__ == "__main__":
+    unittest.main()

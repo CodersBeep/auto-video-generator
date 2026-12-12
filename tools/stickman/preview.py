@@ -115,6 +115,9 @@ def main():
     parser.add_argument("--subtitles", action=argparse.BooleanOptionalAction, default=True,
                         help="draw timed narration captions (enabled by default)")
     parser.add_argument("--no-thumbnails", action="store_true", help="skip thumbnail PNGs and still write YouTube metadata")
+    parser.add_argument("--sheet", action=argparse.BooleanOptionalAction, default=True,
+                        help="for a topic --job: render the contact sheet first (<output>.sheet-N.png) and stop before "
+                             "narrating if any text falls outside the safe area")
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--topic", help="write, stage and render an episode about this topic")
     inputs.add_argument("--auto-topic", action="store_true", help="pick a matching trend from YouTube")
@@ -209,6 +212,17 @@ def main():
             if topic:
                 for note in job["notes"]:
                     print(f"Topic note: {note}", flush=True)
+                if args.sheet:
+                    import quality_gate
+
+                    # The quality gate's contact sheet, before anything is narrated: one still per picture, its text
+                    # measured against the safe area. Text outside it stops the job here, before narration is paid for.
+                    sheet = quality_gate.sheet(job["episode"], output, base=output.parent)
+                    for page in sheet["pages"]:
+                        print(f"Contact sheet: {page}", flush=True)
+                    if sheet["problems"]:
+                        parser.exit(1, "The contact sheet found text outside the safe area:\n"
+                                    + "\n".join(f"- {problem}" for problem in sheet["problems"]) + "\n")
                 # The topic's voice, unless the environment already names one.
                 os.environ.setdefault("NARRATION_ENGINE", topic["voice"]["engine"])
                 os.environ.setdefault("SARVAM_PACE", str(topic["voice"]["pace"]))

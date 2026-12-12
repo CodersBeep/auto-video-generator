@@ -1,0 +1,1015 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "great-arc",
+    "title": "The Men Who Measured India",
+    "series": "Science Stories",
+    "publish_at": "2027-02-07T18:30:00+05:30",
+    "youtube": {
+      "title": "The Men Who Measured India | The Great Arc and Peak XV",
+      "description": "Sample topic for the quality gate and contact sheet. Facts need checking before it is published. How a survey that crawled north from Chennai for forty years found the highest mountain on Earth.",
+      "tags": [
+        "Great Trigonometrical Survey",
+        "Mount Everest",
+        "Radhanath Sikdar",
+        "history",
+        "science"
+      ]
+    }
+  },
+  "voice": {
+    "engine": "sarvam",
+    "pace": 0.93
+  },
+  "cast": {
+    "lambton": {
+      "rig": "man",
+      "outfit": "coat",
+      "colour": "red",
+      "accent": "gold",
+      "headwear": "hat",
+      "hair": "short",
+      "skin": "light"
+    },
+    "everest": {
+      "rig": "man",
+      "outfit": "coat",
+      "colour": "navy",
+      "accent": "white",
+      "hair": "short",
+      "beard": true,
+      "skin": "light"
+    },
+    "sikdar": {
+      "rig": "man",
+      "outfit": "jacket",
+      "colour": "ivory",
+      "accent": "brown",
+      "hair": "short",
+      "skin": "brown",
+      "glasses": true
+    },
+    "porter": {
+      "rig": "man",
+      "outfit": "tunic",
+      "colour": "clay",
+      "headwear": "turban",
+      "hair": "short",
+      "skin": "brown"
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "title": "Peak XV",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "o1",
+          "say": "Dehradun, 1852. A clerk in a survey office runs his numbers one more time. He has already checked them twice.",
+          "show": {
+            "type": "story",
+            "place": "workshop",
+            "subject": "sikdar",
+            "shot": "medium",
+            "mood": "night"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "1852",
+              "place": "Survey office, Dehradun",
+              "at_word": "1852"
+            }
+          ],
+          "music": "low"
+        },
+        {
+          "id": "o2",
+          "say": "The mountain on his page has no name, only a number. And it is taller than any mountain anyone has ever measured.",
+          "show": {
+            "type": "story",
+            "place": "snowy-mountain-path",
+            "shot": "extreme-wide",
+            "time": "dawn"
+          }
+        },
+        {
+          "id": "o3",
+          "say": "His answer would be off by less than thirty metres from the one satellites give today.",
+          "show": {
+            "type": "number",
+            "value": "8,840 m",
+            "label": "Peak XV, as first worked out"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "role": "question",
+      "beats": [
+        {
+          "id": "q1",
+          "say": "So how do you measure a mountain you are not allowed to climb, from a hundred and fifty kilometres away, with nothing but brass, glass and arithmetic?",
+          "show": {
+            "type": "story",
+            "place": "plain",
+            "subject": "porter",
+            "shot": "wide",
+            "time": "day"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "c1",
+      "title": "A baseline at Madras",
+      "role": "chapter",
+      "emblem": "map",
+      "beats": [
+        {
+          "id": "c1b1",
+          "say": "In April 1802, an infantry officer named William Lambton stretched a steel chain across the plain near Madras.",
+          "show": {
+            "type": "story",
+            "place": "plain",
+            "subject": "lambton",
+            "cast": [
+              "porter"
+            ],
+            "shot": "wide",
+            "time": "dawn"
+          },
+          "over": [
+            {
+              "type": "person",
+              "name": "William Lambton",
+              "role": "Founder of the survey",
+              "years": "1756 to 1823",
+              "cast": "lambton",
+              "at_word": "lambton"
+            }
+          ]
+        },
+        {
+          "id": "c1b1a",
+          "say": "Lambton had fought in America before he came to India. He believed the true shape of the Earth could be measured here, and he talked the East India Company into paying for it.",
+          "show": {
+            "type": "story",
+            "place": "city",
+            "subject": "lambton",
+            "shot": "medium",
+            "time": "day"
+          }
+        },
+        {
+          "id": "c1b2",
+          "say": "He measured the same line, link by link, for weeks. It came to almost twelve kilometres.",
+          "show": {
+            "type": "number",
+            "value": "12 km",
+            "label": "Lambton's first baseline, measured by chain"
+          }
+        },
+        {
+          "id": "c1b3",
+          "say": "That one line was the ruler for everything that followed. From its two ends, Lambton sighted a third point, and drew a triangle.",
+          "show": {
+            "type": "process",
+            "steps": [
+              {
+                "text": "Measure one line",
+                "icon": "ruler",
+                "at_word": "line"
+              },
+              {
+                "text": "Sight a third point",
+                "icon": "telescope",
+                "at_word": "sighted"
+              },
+              {
+                "text": "Measure the angles",
+                "icon": "compass"
+              },
+              {
+                "text": "Work out the sides",
+                "icon": "calculator",
+                "at_word": "triangle"
+              }
+            ],
+            "heading": "How triangulation works"
+          }
+        },
+        {
+          "id": "c1b4",
+          "say": "Know one side and two angles, and the other sides follow. Each new side becomes the base of the next triangle.",
+          "show": {
+            "type": "story",
+            "place": "classroom",
+            "subject": "lambton",
+            "shot": "close",
+            "gesture": "point"
+          }
+        },
+        {
+          "id": "c1b4a",
+          "say": "It sounds simple. But an error of a single second of arc, carried through hundreds of triangles, could move a town on the map by hundreds of metres. So every angle was read again and again, and averaged.",
+          "show": {
+            "type": "story",
+            "place": "lab",
+            "subject": "lambton",
+            "cast": [
+              "porter"
+            ],
+            "shot": "wide"
+          }
+        },
+        {
+          "id": "c1b5",
+          "say": "Chain triangles together and you can walk a measurement across a whole country without ever stretching a chain again.",
+          "show": {
+            "type": "map",
+            "view": "country:India",
+            "pins": [
+              {
+                "label": "Chennai",
+                "place": "Chennai",
+                "at_word": "chain"
+              },
+              {
+                "label": "Bengaluru",
+                "place": "Bengaluru",
+                "at_word": "walk"
+              },
+              {
+                "label": "Hyderabad",
+                "place": "Hyderabad",
+                "at_word": "country"
+              }
+            ],
+            "routes": [
+              {
+                "from": "Chennai",
+                "to": "Bengaluru",
+                "style": "dashed",
+                "at_word": "measurement"
+              }
+            ]
+          }
+        },
+        {
+          "id": "c1b6",
+          "say": "The angles were taken with a great theodolite, a brass instrument that weighed about half a tonne.",
+          "show": {
+            "type": "story",
+            "place": "workshop",
+            "subject": "porter",
+            "cast": [
+              "lambton"
+            ],
+            "shot": "medium"
+          }
+        },
+        {
+          "id": "c1b7",
+          "say": "It took a dozen men to carry it. On one hill tower it swung into a wall and had to be rebuilt by hand.",
+          "show": {
+            "type": "story",
+            "place": "hill-road",
+            "subject": "porter",
+            "shot": "wide",
+            "time": "day"
+          },
+          "over": [
+            {
+              "type": "number",
+              "value": 12,
+              "label": "men to carry the great theodolite",
+              "at_word": "dozen"
+            }
+          ]
+        },
+        {
+          "id": "c1b7a",
+          "say": "By 1806 his triangles had crossed the peninsula to the west coast. India turned out to be narrower than the old maps showed.",
+          "show": {
+            "type": "map",
+            "view": "country:India",
+            "zoom_from": "previous",
+            "routes": [
+              {
+                "from": "Chennai",
+                "to": "Mangaluru",
+                "via": [
+                  "Bengaluru"
+                ],
+                "label": "Lambton's line",
+                "at_word": "triangles"
+              }
+            ],
+            "pins": [
+              {
+                "label": "Mangaluru",
+                "place": "Mangaluru",
+                "at_word": "coast"
+              }
+            ]
+          }
+        },
+        {
+          "id": "c1b8",
+          "say": "Lambton kept going for twenty years. He died in 1823 in central India, still in the field, still measuring.",
+          "show": {
+            "type": "timeline",
+            "events": [
+              {
+                "year": 1802,
+                "label": "Baseline near Madras",
+                "at_word": "years"
+              },
+              {
+                "year": 1806,
+                "label": "Line reaches the west coast"
+              },
+              {
+                "year": 1823,
+                "label": "Lambton dies at Hinganghat",
+                "at_word": "1823"
+              }
+            ],
+            "heading": "Lambton's survey"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "title": "The Great Arc",
+      "role": "chapter",
+      "emblem": "compass",
+      "beats": [
+        {
+          "id": "c2b1",
+          "say": "His assistant, George Everest, took over. He was precise, impatient, and often ill with fever.",
+          "show": {
+            "type": "story",
+            "place": "forest",
+            "subject": "everest",
+            "shot": "medium",
+            "time": "dusk"
+          },
+          "over": [
+            {
+              "type": "person",
+              "name": "George Everest",
+              "role": "Superintendent, then Surveyor General",
+              "years": "1790 to 1866",
+              "cast": "everest",
+              "at_word": "everest"
+            }
+          ]
+        },
+        {
+          "id": "c2b1a",
+          "say": "Everest was in his thirties when he took charge. He went home to England to recover, and came back with new instruments and a plan to finish the arc properly.",
+          "show": {
+            "type": "story",
+            "place": "city",
+            "subject": "everest",
+            "shot": "wide",
+            "time": "day"
+          }
+        },
+        {
+          "id": "c2b2",
+          "say": "Everest's task was the backbone of the survey: one long arc of triangles running due north up the middle of India.",
+          "show": {
+            "type": "map",
+            "view": "country:India",
+            "routes": [
+              {
+                "from": {
+                  "lat": 8.078,
+                  "lon": 77.541
+                },
+                "to": {
+                  "lat": 30.316,
+                  "lon": 78.032
+                },
+                "via": [
+                  "Hyderabad",
+                  "Nagpur"
+                ],
+                "label": "The Great Arc",
+                "at_word": "arc"
+              }
+            ],
+            "pins": [
+              {
+                "label": "Cape Comorin",
+                "lat": 8.078,
+                "lon": 77.541,
+                "at_word": "backbone"
+              },
+              {
+                "label": "Dehradun",
+                "lat": 30.316,
+                "lon": 78.032,
+                "at_word": "north"
+              }
+            ]
+          }
+        },
+        {
+          "id": "c2b2a",
+          "say": "Why go north at all? A long line from south to north shows how the Earth curves. Compare the distance on the ground with the change in the stars overhead, and you learn the planet's true shape.",
+          "show": {
+            "type": "story",
+            "place": "plain",
+            "subject": "everest",
+            "shot": "close",
+            "time": "night"
+          }
+        },
+        {
+          "id": "c2b3",
+          "say": "It ran about two thousand four hundred kilometres, from Cape Comorin to the Himalayas.",
+          "show": {
+            "type": "number",
+            "value": "2,400 km",
+            "label": "length of the Great Arc, south to north"
+          }
+        },
+        {
+          "id": "c2b4",
+          "say": "On the flat plains there were no hills to sight from. So the surveyors built towers of brick and stone, some ten metres high. Each one took months to raise.",
+          "show": {
+            "type": "story",
+            "place": "terraced-fields",
+            "subject": "porter",
+            "cast": [
+              "everest"
+            ],
+            "shot": "wide"
+          }
+        },
+        {
+          "id": "c2b5",
+          "say": "At night, men on distant towers burned blue lights. By day they flashed mirrors at the sun, so the theodolite could find them.",
+          "show": {
+            "type": "story",
+            "place": "plain",
+            "subject": "porter",
+            "shot": "close",
+            "time": "night",
+            "mood": "night"
+          }
+        },
+        {
+          "id": "c2b6",
+          "say": "Then came the forests. Malaria and tigers killed more of the survey's men than any battle of the time.",
+          "show": {
+            "type": "story",
+            "place": "forest-dark",
+            "subject": "porter",
+            "cast": [
+              "everest"
+            ],
+            "shot": "medium",
+            "mood": "night"
+          }
+        },
+        {
+          "id": "c2b6a",
+          "say": "Villagers sometimes took the towers and lights for spying, or for magic. Parties waited weeks for the haze to clear, so that a lamp sixty kilometres away could be seen at all.",
+          "show": {
+            "type": "story",
+            "place": "village",
+            "subject": "porter",
+            "shot": "medium",
+            "time": "dusk"
+          }
+        },
+        {
+          "id": "c2b7",
+          "say": "Everest changed the way the work was done. He compared the old methods with his own.",
+          "show": {
+            "type": "compare",
+            "left": {
+              "title": "Lambton's way",
+              "emblem": "chain"
+            },
+            "right": {
+              "title": "Everest's way",
+              "emblem": "telescope"
+            },
+            "rows": [
+              {
+                "label": "Baselines",
+                "left": "Steel chain on the ground",
+                "right": "Heated rods with fixed lengths",
+                "at_word": "changed"
+              },
+              {
+                "label": "Sighting",
+                "left": "Hilltops where found",
+                "right": "Towers built where needed",
+                "at_word": "work"
+              },
+              {
+                "label": "Signals",
+                "left": "Flags by day",
+                "right": "Lamps by night, mirrors by day",
+                "at_word": "own"
+              }
+            ],
+            "heading": "Two ways to measure"
+          }
+        },
+        {
+          "id": "c2b8",
+          "say": "The arc was finished in 1841. Its check baselines, far apart, agreed to within centimetres.",
+          "show": {
+            "type": "document",
+            "kind": "report",
+            "title": "Measurement of the Meridional Arc of India",
+            "meta": "George Everest, 1847",
+            "lines": [
+              "Section from Damargida to Kalianpur",
+              "Section from Kalianpur to the Himalayan foothills",
+              "Verification bases measured with compensation bars",
+              "Agreement between computed and measured lengths"
+            ],
+            "highlight": 3,
+            "stamp": "Completed 1841",
+            "at_word": "agreed"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "title": "The mountain called Peak XV",
+      "role": "chapter",
+      "emblem": "mountain",
+      "beats": [
+        {
+          "id": "c3b1",
+          "say": "The survey hired young men who were good at mathematics. They were called computers.",
+          "show": {
+            "type": "story",
+            "place": "lab",
+            "subject": "sikdar",
+            "shot": "medium"
+          }
+        },
+        {
+          "id": "c3b2",
+          "say": "One of the best was Radhanath Sikdar, from Calcutta, who joined in 1831 at nineteen.",
+          "show": {
+            "type": "person",
+            "name": "Radhanath Sikdar",
+            "role": "Chief computer of the survey",
+            "years": "1813 to 1870",
+            "cast": "sikdar"
+          }
+        },
+        {
+          "id": "c3b2a",
+          "say": "Sikdar had studied at Hindu College in Calcutta, and his teachers sent his name to Everest. Everest valued him so highly that he refused to let him move to another job.",
+          "show": {
+            "type": "story",
+            "place": "classroom",
+            "subject": "sikdar",
+            "cast": [
+              "everest"
+            ],
+            "shot": "medium"
+          }
+        },
+        {
+          "id": "c3b3",
+          "say": "Nepal was closed to outsiders. So in 1849, survey teams sighted the high peaks from six stations on the plains of Bihar.",
+          "show": {
+            "type": "map",
+            "view": [
+              80,
+              24,
+              90,
+              30.5
+            ],
+            "zoom_from": "country:India",
+            "regions": [
+              {
+                "name": "Nepal",
+                "label": "Closed to the survey",
+                "at_word": "nepal"
+              }
+            ],
+            "pins": [
+              {
+                "label": "Peak XV",
+                "lat": 27.988,
+                "lon": 86.925,
+                "at_word": "peaks"
+              },
+              {
+                "label": "Patna",
+                "place": "Patna",
+                "at_word": "bihar"
+              }
+            ]
+          }
+        },
+        {
+          "id": "c3b4",
+          "say": "The peaks were more than a hundred and fifty kilometres away. They were given Roman numerals instead of names.",
+          "show": {
+            "type": "story",
+            "place": "mountains",
+            "subject": "porter",
+            "shot": "extreme-wide",
+            "time": "day"
+          }
+        },
+        {
+          "id": "c3b4a",
+          "say": "From the plains, Peak XV did not even look like the highest. Nearer peaks seemed taller, the way a near hill can hide a far one. Only the numbers could tell them apart.",
+          "show": {
+            "type": "story",
+            "place": "mountains",
+            "subject": "porter",
+            "shot": "wide",
+            "time": "dusk"
+          }
+        },
+        {
+          "id": "c3b5",
+          "say": "Light bends as it passes through air, and the mountains themselves pull a plumb line sideways. Every observation had to be corrected for both.",
+          "show": {
+            "type": "process",
+            "steps": [
+              {
+                "text": "Six sightings from Bihar",
+                "icon": "telescope",
+                "at_word": "light"
+              },
+              {
+                "text": "Correct for bending light",
+                "icon": "sun",
+                "at_word": "air"
+              },
+              {
+                "text": "Correct for the pull",
+                "icon": "magnet",
+                "at_word": "plumb"
+              },
+              {
+                "text": "Average the heights",
+                "icon": "calculator",
+                "at_word": "corrected"
+              }
+            ],
+            "layout": "column",
+            "heading": "From sightings to a height"
+          }
+        },
+        {
+          "id": "c3b5a",
+          "say": "The readings were worked through by hand, in long columns of logarithms. A slip in a single digit would have spoiled the whole result, so each sum was done twice by different men.",
+          "show": {
+            "type": "story",
+            "place": "lab",
+            "subject": "sikdar",
+            "shot": "close",
+            "mood": "night"
+          }
+        },
+        {
+          "id": "c3b6",
+          "say": "The story told in the survey is that Sikdar walked into his chief's office and said he had found the highest mountain in the world.",
+          "show": {
+            "type": "story",
+            "place": "workshop",
+            "subject": "sikdar",
+            "shot": "close",
+            "gesture": "point"
+          }
+        },
+        {
+          "id": "c3b7",
+          "say": "The survey checked for four more years before it said so in public. Every station was worked out again, because a mistake here would be noticed by every scientist in Europe.",
+          "show": {
+            "type": "story",
+            "place": "classroom",
+            "subject": "sikdar",
+            "cast": [
+              "everest"
+            ],
+            "shot": "wide"
+          }
+        },
+        {
+          "id": "c3b8",
+          "say": "In 1856, Andrew Waugh announced it: twenty nine thousand and two feet.",
+          "show": {
+            "type": "document",
+            "kind": "letter",
+            "title": "On the height of Peak XV",
+            "meta": "Andrew Waugh, Surveyor General, 1856",
+            "lines": [
+              "Peak XV is higher than any yet measured",
+              "Mean height from six stations: 29,002 feet",
+              "It has no local name known to us",
+              "I propose to name it after my predecessor"
+            ],
+            "highlight": 1,
+            "stamp": "Announced 1856",
+            "at_word": "feet"
+          }
+        },
+        {
+          "id": "c3b9",
+          "say": "Nine years later it was named after George Everest, who had objected that a local name should be used.",
+          "show": {
+            "type": "timeline",
+            "events": [
+              {
+                "year": 1849,
+                "label": "Peaks sighted from Bihar",
+                "at_word": "years"
+              },
+              {
+                "year": 1852,
+                "label": "Sikdar's calculations"
+              },
+              {
+                "year": 1856,
+                "label": "Height announced"
+              },
+              {
+                "year": 1865,
+                "label": "Named Mount Everest",
+                "at_word": "named"
+              }
+            ],
+            "focus": 3,
+            "heading": "Naming Peak XV"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "title": "Spies with prayer beads",
+      "role": "chapter",
+      "emblem": "map",
+      "beats": [
+        {
+          "id": "c4b1",
+          "say": "Beyond the Himalayas lay Tibet, closed to the British. So the survey trained men from the mountains, and sent them across dressed as traders and pilgrims.",
+          "show": {
+            "type": "story",
+            "place": "snowfield-road",
+            "subject": "porter",
+            "shot": "wide",
+            "time": "day"
+          }
+        },
+        {
+          "id": "c4b2",
+          "say": "The most famous was Nain Singh, a schoolteacher from Kumaon.",
+          "show": {
+            "type": "person",
+            "name": "Nain Singh Rawat",
+            "role": "Explorer of Tibet for the survey",
+            "years": "1830 to 1882"
+          }
+        },
+        {
+          "id": "c4b3",
+          "say": "His rosary had a hundred beads, not the usual hundred and eight. Every hundredth step, he slipped one bead. A full turn meant ten thousand paces.",
+          "show": {
+            "type": "process",
+            "steps": [
+              {
+                "text": "Walk a fixed pace",
+                "icon": "footprints",
+                "at_word": "rosary"
+              },
+              {
+                "text": "Slip a bead every 100",
+                "icon": "beads",
+                "at_word": "slipped"
+              },
+              {
+                "text": "A full turn is 10,000",
+                "icon": "circle",
+                "at_word": "turn"
+              },
+              {
+                "text": "Notes in a prayer wheel",
+                "icon": "scroll"
+              }
+            ],
+            "layout": "cycle",
+            "heading": "Counting a country"
+          }
+        },
+        {
+          "id": "c4b4",
+          "say": "Two thousand of his paces made one mile.",
+          "show": {
+            "type": "number",
+            "value": 2000,
+            "label": "of Nain Singh's paces to one mile"
+          }
+        },
+        {
+          "id": "c4b5",
+          "say": "In 1865 and 1866 he walked from Kathmandu to Lhasa and back, and fixed the city's position more exactly than anyone before him.",
+          "show": {
+            "type": "map",
+            "view": [
+              82,
+              26,
+              93,
+              31.5
+            ],
+            "zoom_from": "country:India",
+            "routes": [
+              {
+                "from": "Kathmandu",
+                "to": "Lhasa",
+                "label": "Nain Singh's walk",
+                "at_word": "walked"
+              }
+            ],
+            "pins": [
+              {
+                "label": "Kathmandu",
+                "place": "Kathmandu",
+                "at_word": "kathmandu"
+              },
+              {
+                "label": "Lhasa",
+                "place": "Lhasa",
+                "at_word": "lhasa"
+              }
+            ]
+          }
+        },
+        {
+          "id": "c4b6",
+          "say": "He boiled water to read the height. Water boils at a lower temperature the higher you climb, so a thermometer hidden in his walking stick was his altimeter.",
+          "show": {
+            "type": "story",
+            "place": "snowy-mountain-path",
+            "subject": "porter",
+            "shot": "close",
+            "time": "dusk"
+          }
+        },
+        {
+          "id": "c4b7",
+          "say": "In 1877 the Royal Geographical Society gave him its gold medal, for some of the boldest walking ever done for a map.",
+          "show": {
+            "type": "story",
+            "place": "mountains",
+            "subject": "porter",
+            "shot": "extreme-wide",
+            "time": "dawn"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "1877",
+              "place": "Royal Geographical Society",
+              "at_word": "1877"
+            }
+          ],
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "legacy",
+      "title": "Measuring it again",
+      "role": "legacy",
+      "emblem": "mountain",
+      "beats": [
+        {
+          "id": "l1",
+          "say": "In 1955, the Survey of India measured the mountain again, from closer stations, and got eight thousand eight hundred and forty eight metres.",
+          "show": {
+            "type": "story",
+            "place": "mountain-summit",
+            "shot": "extreme-wide",
+            "time": "dawn"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "1955",
+              "place": "Survey of India",
+              "at_word": "1955"
+            }
+          ]
+        },
+        {
+          "id": "l2",
+          "say": "In 2020, Nepal and China announced a new figure together, using satellite signals read on the summit itself.",
+          "show": {
+            "type": "compare",
+            "left": {
+              "title": "1856",
+              "text": "29,002 feet",
+              "sub": "Sighted from Bihar"
+            },
+            "right": {
+              "title": "2020",
+              "text": "8,848.86 metres",
+              "sub": "Measured on the summit"
+            },
+            "heading": "Then and now"
+          }
+        },
+        {
+          "id": "l2a",
+          "say": "Each new figure differs by a few metres. Snow on the summit rises and falls, the rock under the Himalayas is still pushed north, and even the level of the sea is a matter of definition.",
+          "show": {
+            "type": "story",
+            "place": "snowy-mountain-path",
+            "subject": "porter",
+            "shot": "wide",
+            "time": "day"
+          }
+        },
+        {
+          "id": "l3",
+          "say": "In metres, the figure from 1856 was off by only about nine.",
+          "show": {
+            "type": "number",
+            "value": "9 m",
+            "label": "the gap between 1856 and 2020"
+          }
+        },
+        {
+          "id": "l4",
+          "say": "The towers of the Great Arc still stand in some villages. The office in Dehradun is still where India's maps are made.",
+          "show": {
+            "type": "story",
+            "place": "village",
+            "subject": "porter",
+            "shot": "wide",
+            "time": "dusk"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "Today",
+              "place": "Dehradun",
+              "at_word": "dehradun"
+            }
+          ]
+        },
+        {
+          "id": "l4a",
+          "say": "Radhanath Sikdar and the explorer Nain Singh appeared together on an Indian postage stamp in 2004. Most of the survey's chainmen and lamp carriers are not remembered by name at all.",
+          "show": {
+            "type": "story",
+            "place": "classroom",
+            "subject": "sikdar",
+            "shot": "close"
+          }
+        },
+        {
+          "id": "l5",
+          "say": "Every map on your phone sits on a grid that began with a steel chain on a plain near Madras. And the highest mountain on Earth carries the name of a man who never saw it.",
+          "show": {
+            "type": "story",
+            "place": "city",
+            "shot": "establishing",
+            "time": "night"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "bye",
+          "say": "What would you have named the mountain?"
+        }
+      ]
+    }
+  ]
+}

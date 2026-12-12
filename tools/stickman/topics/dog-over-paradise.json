@@ -325,12 +325,12 @@
             "cast": [
               "yudhishthira"
             ],
-            "shot": "medium"
+            "shot": "close"
           }
         },
         {
           "id": "bhima",
-          "say": "Bhima falls. Yudhishthira names his gluttony and his pride in his strength, then walks on without looking back.",
+          "say": "Bhima falls. Yudhishthira names his gluttony and his pride in his strength.",
           "show": {
             "type": "story",
             "subject": "bhima",
@@ -338,6 +338,18 @@
               "yudhishthira"
             ],
             "shot": "medium"
+          }
+        },
+        {
+          "id": "walk-on",
+          "say": "Then he walks on without looking back.",
+          "show": {
+            "type": "story",
+            "subject": "yudhishthira",
+            "cast": [
+              "dog"
+            ],
+            "shot": "wide"
           }
         }
       ]

@@ -146,3 +146,16 @@ A queue job can now be a **topic file**: what is said and what is shown, chapter
 - **Java:** `EpisodeJobFolders` reads the header and `publish_at` from `meta` for version 2. `IllustratedVideoPipeline` takes title, description and tags from `<out>.youtube.json` after a render, before moving the file to `done/`.
 - **Examples:** `tools/stickman/topics/moon-south-pole.json` (the plan's worked example), `dog-over-paradise.json` (the Yudhishthira myth as beats) and `broken-example.json` (fails with readable reasons).
 - **Not run yet:** a full queued → mp4 render of a topic, because the narration spends Sarvam credits. The Java tests were written but not run here (Maven could not fetch dependencies offline).
+
+## Status 2026-12-12: quality gate and contact sheet, stage 7 of the upgrade plan
+
+Every topic is checked for pacing and variety before it is queued, and a contact sheet is saved next to each render.
+
+- **Gate:** `tools/stickman/quality_gate.py`, run on the staged episode a topic compiles to. `check <topic.json>` prints the problems. The rules:
+  - every beat lasts at least 3 seconds;
+  - no picture sits more than 8 seconds with nothing new appearing in it (a stamp, number or name card over a story shot, or the next pin, step or row of a card, counts as new);
+  - the same kind of picture shows at most twice in a row (three maps running, or three medium character shots); chapter cards break a run;
+  - every body chapter, and the legacy chapter, shows at least three kinds of picture. Documentary components, overlays and story shot kinds each count; in a myth (a topic with a `tradition`) wide, medium and close shots count too.
+- **Queue:** `episode_job.topic_problems` adds the gate's problems (prefixed `quality gate:`), so the Java intake moves a failing file to `failed/` with the reasons. No Java change.
+- **Safe areas and the contact sheet:** `tsx render.ts sheet <episode.json> <prefix>` renders one still per picture at its fullest moment, measures every line of text in the browser, and writes `<prefix>.sheet-N.png` (30 stills a page, each labelled with its time, beat, kind and chapter, with text outside the safe area outlined in red) and `<prefix>.sheet.json`. `quality_gate.py sheet <topic.json> <prefix>` runs it from a topic. `preview.py --job` makes the sheet before narration and stops if any text crosses the safe area, so no Sarvam credits are spent on a bad layout (`--no-sheet` skips it).
+- **Examples:** `tools/stickman/topics/great-arc.json` is a sample topic of about ten minutes (its facts need checking before it is published); `tools/stickman/fixtures/gate-bad-topic.json` breaks every rule on purpose. Tests: `test_quality_gate.py`, `tools/animator/tests/sheet.test.ts`.
