@@ -550,6 +550,16 @@ export const Chapter = z.object({
 
 export const Topic = z.object({
   version: z.literal(2),
+  subject: z.string().trim().min(1).max(120).optional(),
+  facts: z.array(z.object({
+    id: z.string().trim().min(1).max(100),
+    claim: z.string().trim().min(1),
+    value: z.union([z.string().trim().min(1), z.number().finite()]),
+    source: z.string().trim().min(1),
+    quote: z.string().trim().min(1).optional(),
+    publisher: z.string().trim().min(1).max(60).optional(),
+    estimate: z.boolean().optional(),
+  }).strict()).optional(),
   meta: z.object({
     id,
     title: z.string().trim().min(1).max(100),
@@ -674,6 +684,9 @@ export function topicManifest() {
   return {
     version: 2,
     roles: ROLES,
+    ledger: "facts[] ({id, claim, value, source: HTTPS URL, quote?, publisher?, estimate?}). Source figures in say " +
+      "and screen copy against this ledger or the topic subject's Wikidata record. Qualify estimates in narration. " +
+      "Set subject to a Wikidata item id or name when it differs from the topic id.",
     series: "Every video opens the same way: the cold open (its `stamp` {date, place} lands on the first beat as the " +
       "voice says the date), the question, then the series card (the series and the title, with the voice saying " +
       "meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and " +

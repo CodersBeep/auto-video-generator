@@ -1,5 +1,32 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "published", "claim": "Andrew Waugh announced Peak XV’s survey height in March 1856", "value": "March 1856", "source": "https://en.wikipedia.org/wiki/Mount_Everest"},
+    {"id": "historic-height", "claim": "Survey height announced for Peak XV", "value": "29,002 ft", "source": "https://en.wikipedia.org/wiki/Mount_Everest"},
+    {"id": "metric-height", "claim": "Rounded metric equivalent of the survey height", "value": "8,840 m", "source": "https://en.wikipedia.org/wiki/Mount_Everest", "estimate": true},
+    {"id": "survey-start", "claim": "The Great Trigonometrical Survey began near Madras", "value": "10 April 1802", "source": "https://en.wikipedia.org/wiki/Great_Trigonometrical_Survey"},
+    {"id": "baseline", "claim": "Approximate length of Lambton’s Madras baseline", "value": "12 km", "source": "https://geospatialworld.net/news/remembering-a-master-cartographer-lambton/", "publisher": "Geospatial World", "estimate": true},
+    {"id": "length", "claim": "Approximate length of the Great Arc", "value": "2,400 km", "source": "https://en.wikipedia.org/wiki/George_Everest", "estimate": true},
+    {"id": "theodolite-mass", "claim": "Approximate weight of the heavy survey theodolite, described as more than 1,100 pounds", "value": "0.5 tonnes", "source": "https://publications.americanalpineclub.org/articles/12199007100/Sir-George-Everests-200th-Birthday", "publisher": "American Alpine Club", "estimate": true},
+    {"id": "succession", "claim": "Lambton died and George Everest succeeded him", "value": "1823", "source": "https://en.wikipedia.org/wiki/George_Everest"},
+    {"id": "appointment", "claim": "George Everest became Surveyor General of India", "value": "1830", "source": "https://en.wikipedia.org/wiki/George_Everest"},
+    {"id": "everest-lifespan", "claim": "Lifespan of George Everest", "value": "1790–1866", "source": "https://en.wikipedia.org/wiki/George_Everest"},
+    {"id": "sikdar-lifespan", "claim": "Lifespan of Radhanath Sikdar", "value": "1813–1870", "source": "https://en.wikipedia.org/wiki/Radhanath_Sikdar"},
+    {"id": "computer", "claim": "Sikdar joined the Survey as a computer", "value": "1831", "source": "https://en.wikipedia.org/wiki/Radhanath_Sikdar"},
+    {"id": "observations", "claim": "Period of survey observations from the plains south of Nepal", "value": "1849–1850", "source": "https://www.nature.com/articles/131010a0", "publisher": "Nature"},
+    {"id": "foothills", "claim": "The Survey began detailed Himalayan measurements in 1847", "value": "1847", "source": "https://en.wikipedia.org/wiki/Mount_Everest"},
+    {"id": "nicolson", "claim": "Year James Nicolson was sent to observe the peaks", "value": "1849", "source": "https://en.wikipedia.org/wiki/Mount_Everest"},
+    {"id": "stations", "claim": "Number of observation stations used to compute the early height", "value": "6", "source": "https://www.nature.com/articles/131010a0", "publisher": "Nature"},
+    {"id": "station-distance", "claim": "Most stations were at least 100 miles away, about 160 km", "value": "160 km", "source": "https://pahar.in/pahar/Books%20and%20Articles/Survey%20of%20India/1985%20Who%20Discovered%20Mount%20Everest%3F%20by%20Dickey%20s.pdf#page=4", "publisher": "Eos", "estimate": true},
+    {"id": "result", "claim": "Year Sikdar identified Everest as the highest peak", "value": "1852", "source": "https://en.wikipedia.org/wiki/Mount_Everest"},
+    {"id": "naming", "claim": "The Royal Geographical Society adopted the name Mount Everest", "value": "1865", "source": "https://www.rgs.org/media/ab1ohgbs/mountainsvolcanoesandearthquakeslesson1mounteverestfactsheetforteachers.pdf#page=1", "publisher": "Royal Geographical Society"},
+    {"id": "ascent", "claim": "First recorded ascent by Hillary and Tenzing", "value": "1953", "source": "https://www.rgs.org/media/ab1ohgbs/mountainsvolcanoesandearthquakeslesson1mounteverestfactsheetforteachers.pdf#page=1", "publisher": "Royal Geographical Society"},
+    {"id": "remeasured", "claim": "Nepal and China jointly announced a new height", "value": "2020", "source": "https://en.wikipedia.org/wiki/Mount_Everest"},
+    {"id": "new-height", "claim": "Height announced in the joint Nepal–China survey", "value": "8,848.86 m", "source": "https://en.wikipedia.org/wiki/Mount_Everest"},
+    {"id": "gap", "claim": "Rounded difference between the historical 8,840 m and modern 8,848.86 m figures", "value": "9 m", "source": "https://en.wikipedia.org/wiki/Mount_Everest", "estimate": true},
+    {"id": "rounded-anecdote", "claim": "Height before the reputed addition of two feet, per the account of Sikdar’s work", "value": "29,000 ft", "source": "https://en.wikipedia.org/wiki/Radhanath_Sikdar", "estimate": true},
+    {"id": "addition-anecdote", "claim": "Amount reputedly added to the rounded height", "value": "2 ft", "source": "https://en.wikipedia.org/wiki/Radhanath_Sikdar", "estimate": true}
+  ],
   "meta": {
     "id": "measuring-everest",
     "title": "How India Measured the Highest Mountain",
@@ -146,7 +173,7 @@
         },
         {
           "id": "triangles",
-          "say": "From that one line, the survey built triangles. Measure a baseline, sight a far point, measure the angles, then work out the distance with trigonometry.",
+          "say": "From that line, the survey built triangles. Measure a baseline, sight a far point, measure the angles, then work out the distance with trigonometry.",
           "show": {
             "type": "process",
             "heading": "How triangulation works",
@@ -207,7 +234,7 @@
         },
         {
           "id": "theodolite",
-          "say": "The great theodolite weighed about half a ton, and a team of men carried it from hill to hill. Lambton died in 1823, still working on the arc.",
+          "say": "The great theodolite weighed about half a tonne, and a team of men carried it from hill to hill. Lambton died in 1823, still working on the arc.",
           "show": {
             "type": "story",
             "about": "telescope",
@@ -238,7 +265,7 @@
       "beats": [
         {
           "id": "closed",
-          "say": "By the 1840s the survey reached the foothills. But Nepal was closed to foreigners, so the peaks had to be measured from India.",
+          "say": "In 1847 the survey reached the foothills. But Nepal was closed to foreigners, so the peaks had to be measured from India.",
           "show": {
             "type": "map",
             "view": [
@@ -268,7 +295,7 @@
         },
         {
           "id": "far-away",
-          "say": "From 1849 to 1851, James Nicolson sighted one distant summit from six stations. Most of them were more than a hundred and sixty kilometres away.",
+          "say": "From 1849 to 1850, James Nicolson sighted a distant summit from six stations. Most of them were more than roughly a hundred and sixty kilometres away.",
           "show": {
             "type": "story",
             "about": "mountain",
@@ -365,7 +392,7 @@
       "beats": [
         {
           "id": "two-feet",
-          "say": "The sums came to exactly twenty nine thousand feet. It is often said two feet were added, so the figure would not look like a guess.",
+          "say": "A later account puts the calculation at about twenty nine thousand feet. According to that account, around two feet were added, so it would not look like a guess.",
           "show": {
             "type": "story",
             "about": "notebook",
@@ -436,7 +463,7 @@
               },
               {
                 "year": 1953,
-                "label": "First ascent",
+                "label": "Hillary and Tenzing summit",
                 "emblem": "mountain",
                 "at_word": "1953"
               }

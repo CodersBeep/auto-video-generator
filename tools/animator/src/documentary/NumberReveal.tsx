@@ -4,7 +4,7 @@ import type {NumberRevealSpec} from "../spec/schema";
 import {ease} from "../engine/ease";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {counted, presence} from "../theme/motion";
-import {OverPicture, cardGround} from "./kit";
+import {SourceTag, OverPicture, cardGround} from "./kit";
 
 /**
  * One figure counted up with what it means: "93,000 soldiers surrendered". The figure counts from zero and settles,
@@ -100,6 +100,7 @@ export function NumberGraphic({number, theme, t, height, width}: {number: Number
     return <AbsoluteFill style={{background: cardGround(theme, "50% 45%", over),
       justifyContent: "center", alignItems: "center", padding: `${theme.spacing.safe_y * 100}% ${theme.spacing.safe_x * 100}%`}}>
       {block}
+      <SourceTag text={number.source_tag} theme={theme} height={height} opacity={entered} />
     </AbsoluteFill>;
   }
   return (
@@ -109,6 +110,7 @@ export function NumberGraphic({number, theme, t, height, width}: {number: Number
       <div style={{position: "absolute", right: `${theme.spacing.safe_x * 100}%`, top: "20%", maxWidth: "44%"}}>
         {block}
       </div>
+      <SourceTag text={number.source_tag} theme={theme} height={height} opacity={opacity} />
     </AbsoluteFill>
   );
 }

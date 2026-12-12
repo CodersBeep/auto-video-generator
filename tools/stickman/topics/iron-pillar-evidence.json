@@ -1,8 +1,13 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "height", "claim": "Total length including the buried portion, rounded", "value": "7.2 m", "source": "https://en.wikipedia.org/wiki/Iron_pillar_of_Delhi", "estimate": true},
+    {"id": "mass", "claim": "The pillar weighs more than six tonnes", "value": "6 tonnes", "source": "https://en.wikipedia.org/wiki/Iron_pillar_of_Delhi"},
+    {"id": "age", "claim": "Approximate age of the Iron Pillar", "value": "1,600 years", "source": "https://insa.ndl.gov.in/items/02e942a5-a31c-479e-bd27-6ccdeb4f2186/full", "estimate": true}
+  ],
   "meta": {
     "id": "iron-pillar-evidence",
-    "title": "The Iron Pillar in Four Sources",
+    "title": "The Iron Pillar in Archival Sources",
     "series": "History Stories",
     "series_line": false,
     "publish_at": "2027-02-21T18:30:00+05:30",
@@ -40,7 +45,7 @@
       "beats": [
         {
           "id": "today-photo",
-          "say": "Sixteen centuries later, it still stands in Delhi, and it has barely rusted.",
+          "say": "About sixteen hundred years on, it still stands in Delhi.",
           "show": {
             "type": "photo",
             "file": "File:Iron Pillar at Qutab.jpg",
@@ -66,11 +71,11 @@
         },
         {
           "id": "size",
-          "say": "It is seven point two metres tall, and it weighs more than six tonnes.",
+          "say": "It measures about seven point two metres including the buried base, and weighs more than six tonnes.",
           "show": {
             "type": "number",
             "value": "7.2 m",
-            "label": "tall, and more than six tonnes of iron"
+            "label": "in all, and more than six tonnes of iron"
           }
         }
       ]

@@ -1,14 +1,17 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "drabble-length", "claim": "A drabble is a short story told in exactly 100 words", "value": "100 words", "source": "https://sf-encyclopedia.com/entry/flash_fiction", "publisher": "The Encyclopedia of Science Fiction"}
+  ],
   "meta": {
     "id": "kinetic-titles",
-    "title": "From a Blank Page to a First Draft",
+    "title": "From a Blank Page to a Draft",
     "series": "Writing Workshop",
     "series_line": false,
     "chapter_style": "dark",
     "publish_at": "2027-02-21T18:30:00+05:30",
     "youtube": {
-      "title": "From a Blank Page to a First Draft",
+      "title": "From a Blank Page to a Draft",
       "description": "A short exercise for starting your first script."
     }
   },
@@ -19,34 +22,34 @@
       "beats": [
         {
           "id": "glow",
-          "say": "Your first draft starts with one idea you want someone else to understand.",
-          "show": {"type": "title", "text": "FIRST DRAFT", "sub": "Start with one clear idea", "at_word": "draft"}
+          "say": "Your draft starts with an idea you want someone else to understand.",
+          "show": {"type": "title", "text": "THE DRAFT", "sub": "Start with a clear idea", "at_word": "draft"}
         },
         {
           "id": "slam",
-          "say": "For step one, let's turn that single idea into a short script.",
-          "show": {"type": "title", "text": "STEP 1\nSCRIPTING", "style": "slam"}
+          "say": "Let's turn that single idea into a short script.",
+          "show": {"type": "title", "text": "START\nSCRIPTING", "style": "slam"}
         }
       ]
     },
     {
       "id": "start",
       "role": "chapter",
-      "title": "From a blank page to a first draft",
+      "title": "From a blank page to a draft",
       "beats": [
         {
           "id": "type",
-          "say": "Write the idea down as if you're explaining it to one person.",
+          "say": "Write the idea down as if you're explaining it to a friend.",
           "show": {"type": "title", "text": "WRITE", "sub": "Get the idea onto the page", "style": "type"}
         },
         {
           "id": "count",
-          "say": "For this exercise, set a target of about a hundred words for the whole draft.",
-          "show": {"type": "title", "text": "100", "sub": "Words for the first draft", "style": "count", "at_word": "hundred"}
+          "say": "Try writing a drabble. That is a story told in exactly a hundred words.",
+          "show": {"type": "title", "text": "100", "sub": "Words in a drabble", "style": "count", "at_word": "hundred"}
         },
         {
           "id": "steps",
-          "say": "Ask a question first. Then give an example that helps your reader find the answer.",
+          "say": "Open with a question. Then give an example that helps your reader find the answer.",
           "show": {
             "type": "process",
             "heading": "Build the draft",

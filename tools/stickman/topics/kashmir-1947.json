@@ -1,5 +1,17 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "treaty", "claim": "Treaty of Amritsar between Maharaja Gulab Singh and the British", "value": "1846", "source": "https://ignca.gov.in/Asi_data/63964.pdf#page=189", "publisher": "IGNCA"},
+    {"id": "accession", "claim": "Date on the signed Instrument of Accession", "value": "26 October 1947", "source": "https://researchbriefings.files.parliament.uk/documents/CBP-7356/RP04-028.pdf#page=46", "publisher": "UK Parliament"},
+    {"id": "hari-singh", "claim": "Lifespan of Maharaja Hari Singh", "value": "1895–1961", "source": "https://en.wikipedia.org/wiki/Hari_Singh"},
+    {"id": "nehru-lifespan", "claim": "Lifespan of Jawaharlal Nehru", "value": "1889–1964", "source": "https://www.pib.gov.in/newsite/erelcontent.aspx?lang=2&reg=48&relid=44825", "publisher": "Press Information Bureau"},
+    {"id": "nehru-office", "claim": "Nehru was the first Prime Minister of India", "value": "1", "source": "https://www.pib.gov.in/newsite/erelcontent.aspx?lang=2&reg=48&relid=44825", "publisher": "Press Information Bureau"},
+    {"id": "midnight-speech", "claim": "Date on which the Constituent Assembly began its midnight sitting", "value": "14 August 1947", "source": "https://nehruportal.nic.in/node/11", "publisher": "Nehru Memorial Museum & Library"},
+    {"id": "ceasefire", "claim": "The first Kashmir war ended with a UN-brokered ceasefire line", "value": "1949", "source": "https://time.com/7283794/india-pakistan-kashmir-tensions-timeline-history-conflict/", "publisher": "TIME"},
+    {"id": "simla", "claim": "The Simla Agreement established the Line of Control", "value": "1972", "source": "https://time.com/7283794/india-pakistan-kashmir-tensions-timeline-history-conflict/", "publisher": "TIME"},
+    {"id": "status-change", "claim": "Year in which India revoked Jammu and Kashmir’s special status", "value": "2019", "source": "https://time.com/5644356/india-kashmir-article-370/", "publisher": "TIME"},
+    {"id": "article", "claim": "Constitutional article underpinning Jammu and Kashmir’s special status", "value": "370", "source": "https://time.com/5644356/india-kashmir-article-370/", "publisher": "TIME"}
+  ],
   "meta": {
     "id": "kashmir-1947",
     "title": "How Kashmir Joined India",
@@ -18,17 +30,17 @@
   },
   "chapters": [
     {"id": "open", "role": "cold_open", "beats": [
-      {"id": "maharaja", "say": "In the autumn of 1947, one man still had to choose. Maharaja Hari Singh ruled Jammu and Kashmir from his palace in Srinagar.",
+      {"id": "maharaja", "say": "In the autumn of 1947, the Maharaja still had to choose. Maharaja Hari Singh ruled Jammu and Kashmir from his palace in Srinagar.",
        "show": {"type": "story", "about": "place", "place": "palace", "subject": "hari-singh", "shot": "medium", "mood": "dusk"},
        "over": [{"type": "person", "name": "Maharaja Hari Singh", "role": "Last ruler of Jammu and Kashmir", "years": "1895–1961", "cast": "hari-singh", "at_word": "Maharaja"}]}
     ]},
     {"id": "midnight", "title": "Midnight, 1947", "role": "chapter", "emblem": "clock", "beats": [
       {"id": "prime-minister", "say": "In Delhi, Jawaharlal Nehru was about to become India's first prime minister.",
        "show": {"type": "person", "name": "Jawaharlal Nehru", "role": "First Prime Minister of India", "years": "1889–1964", "cast": "nehru"}},
-      {"id": "tryst", "say": "On the night of 14 August he told the assembly: At the stroke of the midnight hour, when the world sleeps, India will awake to life and freedom.",
+      {"id": "tryst", "say": "On the night of 14 August 1947 he told the assembly: At the stroke of the midnight hour, when the world sleeps, India will awake to life and freedom.",
        "show": {"type": "quote", "text": "At the stroke of the midnight hour, when the world sleeps, India will awake to life and freedom.", "speaker": "nehru", "name": "Jawaharlal Nehru", "role": "Prime Minister", "year": 1947, "source": "Tryst with Destiny speech"}},
       {"id": "dates", "say": "Kashmir's story runs from the Treaty of Amritsar in 1846 to the accession of 1947, the ceasefire line of 1949, the Simla Agreement of 1972 and the change of 2019.",
-       "show": {"type": "timeline", "heading": "Kashmir in five dates", "focus": 1, "events": [
+       "show": {"type": "timeline", "heading": "Kashmir through the years", "focus": 1, "events": [
          {"year": 1846, "label": "Treaty of Amritsar", "emblem": "scroll", "at_word": "1846"},
          {"year": 1947, "label": "Instrument of Accession", "emblem": "pen", "at_word": "1947"},
          {"year": 1949, "label": "Karachi Agreement ceasefire line", "emblem": "dove", "at_word": "1949"},

@@ -1,12 +1,35 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "mission-one", "claim": "Chandrayaan-1 was launched in 2008", "value": "2008", "source": "https://www.isro.gov.in/Chandrayaan_1.html"},
+    {"id": "mission-two", "claim": "Chandrayaan-2 attempted a landing on 7 September 2019 Indian time", "value": "7 September 2019", "source": "https://www.nature.com/articles/nindia.2019.122", "publisher": "Nature India"},
+    {"id": "mission-three", "claim": "India’s third lunar mission was Chandrayaan-3", "value": "3", "source": "https://www.isro.gov.in/Chandrayaan3.html"},
+    {"id": "mission-two-number", "claim": "India’s second lunar mission was Chandrayaan-2", "value": "2", "source": "https://www.nature.com/articles/nindia.2019.122", "publisher": "Nature India"},
+    {"id": "mission-one-number", "claim": "India’s first lunar mission was Chandrayaan-1", "value": "1", "source": "https://www.isro.gov.in/Chandrayaan_1.html"},
+    {"id": "landing", "claim": "Chandrayaan-3 soft landing in Indian time", "value": "23 August 2023", "source": "https://www.isro.gov.in/Chandrayaan3.html"},
+    {"id": "launch", "claim": "Chandrayaan-3 launch date", "value": "14 July 2023", "source": "https://www.isro.gov.in/Chandrayaan3.html"},
+    {"id": "signal-loss", "claim": "Altitude at which ISRO initially reported loss of contact with Chandrayaan-2", "value": "2.1 km", "source": "https://www.nature.com/articles/nindia.2019.122", "publisher": "Nature India", "estimate": true},
+    {"id": "old-target", "claim": "Side length of the original landing target", "value": "500 m", "source": "https://indianexpress.com/article/explained/explained-sci-tech/chandrayaan-3-landing-moon-explained-8904598/", "publisher": "The Indian Express"},
+    {"id": "new-target-long", "claim": "Long dimension of the prime landing site", "value": "4 km", "source": "https://www.isro.gov.in/ISRO_EN/Chandrayaan3_Details.html"},
+    {"id": "new-target-short", "claim": "Short dimension of the prime landing site", "value": "2.4 km", "source": "https://www.isro.gov.in/ISRO_EN/Chandrayaan3_Details.html"},
+    {"id": "older-legs", "claim": "Earlier leg speed tolerance reported by ISRO’s chair", "value": "2 m/s", "source": "https://www.youtube.com/watch?v=5FmqKOwK1AM", "publisher": "The Economic Times"},
+    {"id": "stronger-legs", "claim": "Higher speed tolerance of redesigned legs, separate from nominal landing specification", "value": "3 m/s", "source": "https://indianexpress.com/article/explained/explained-sci-tech/chandrayaan-3-landing-moon-explained-8904598/", "publisher": "The Indian Express"},
+    {"id": "descent-start", "claim": "Approximate altitude at the start of powered descent", "value": "30 km", "source": "https://surveyofindia.gov.in/documents/circulars/document-69599-T-1200_merged.pdf#page=24", "publisher": "Survey of India", "estimate": true},
+    {"id": "rough-braking", "claim": "Approximate altitude at the end of rough braking", "value": "7.4 km", "source": "https://surveyofindia.gov.in/documents/circulars/document-69599-T-1200_merged.pdf#page=24", "publisher": "Survey of India", "estimate": true},
+    {"id": "attitude-hold", "claim": "Approximate altitude at the end of attitude hold", "value": "6.8 km", "source": "https://surveyofindia.gov.in/documents/circulars/document-69599-T-1200_merged.pdf#page=24", "publisher": "Survey of India", "estimate": true},
+    {"id": "hover", "claim": "Lower altitude of the terminal hovering or calibration stage", "value": "800 m", "source": "https://surveyofindia.gov.in/documents/circulars/document-69599-T-1200_merged.pdf#page=24", "publisher": "Survey of India", "estimate": true},
+    {"id": "engines", "claim": "Number of throttleable main engines", "value": "4", "source": "https://www.isro.gov.in/ISRO_EN/Chandrayaan3_Details.html"},
+    {"id": "latitude", "claim": "Rounded landing latitude south of the equator", "value": "69 degrees", "source": "https://www.isro.gov.in/ISRO_EN/Chandrayaan3_Details.html", "estimate": true},
+    {"id": "landing-order", "claim": "India was the fourth nation to soft land on the Moon", "value": "4", "source": "https://en.wikipedia.org/wiki/Chandrayaan-3"},
+    {"id": "polar-landing", "claim": "Chandrayaan-3 was the first soft landing near the lunar south pole", "value": "1", "source": "https://en.wikipedia.org/wiki/Chandrayaan-3"}
+  ],
   "meta": {
     "id": "moon-south-pole",
-    "title": "How India Landed Where No One Had",
+    "title": "How India Reached the Lunar South Pole",
     "series": "Science Stories",
     "publish_at": "2027-01-10T18:30:00+05:30",
     "youtube": {
-      "title": "How India Landed Where No One Had | Chandrayaan-3",
+      "title": "How India Reached the Lunar South Pole | Chandrayaan-3",
       "description": "Four years after a lander went silent above the Moon, Chandrayaan-3 touched down near the lunar south pole. This is how the crash became the plan.",
       "tags": [
         "Chandrayaan-3",
@@ -46,7 +69,7 @@
       "beats": [
         {
           "id": "b1",
-          "say": "23rd August 2023, a little before six in the evening. A control room in Bengaluru goes quiet.",
+          "say": "23rd August 2023, late in the afternoon. A control room in Bengaluru goes quiet.",
           "show": {
             "type": "story",
             "about": "monitor",
@@ -70,7 +93,7 @@
         },
         {
           "id": "b2",
-          "say": "Four years earlier, the last lander went silent just 2.1 kilometres above the surface.",
+          "say": "ISRO reported contact lost at about 2.1 kilometres on the previous mission.",
           "show": {
             "type": "number",
             "value": "2.1 km",
@@ -124,7 +147,7 @@
         },
         {
           "id": "c1b2",
-          "say": "The engineers replayed every second of the fall. Then they rebuilt the lander to survive their own mistakes.",
+          "say": "The engineers replayed the descent data. Then they rebuilt the lander to survive their own mistakes.",
           "show": {
             "type": "process",
             "steps": [
@@ -152,7 +175,7 @@
         },
         {
           "id": "c1b3",
-          "say": "The landing zone grew from half a kilometre across to four kilometres by two and a half. The legs were built to touch down at three metres a second, not two.",
+          "say": "The prime landing zone grew from five hundred metres across to four kilometres by two point four. The redesigned legs could withstand a touchdown at up to three metres a second.",
           "show": {
             "type": "compare",
             "left": {
@@ -167,7 +190,7 @@
               {
                 "label": "Landing zone",
                 "left": "500 m by 500 m",
-                "right": "4 km by 2.5 km",
+                "right": "4 km by 2.4 km",
                 "at_word": "grew"
               },
               {
@@ -184,7 +207,7 @@
     },
     {
       "id": "c2",
-      "title": "Twenty minutes of terror",
+      "title": "The descent to the Moon",
       "role": "chapter",
       "emblem": "rocket",
       "beats": [
@@ -209,7 +232,7 @@
         },
         {
           "id": "descent",
-          "say": "Forty days later, Vikram began its powered descent about 30 kilometres up. First rough braking, then a short attitude hold, then fine braking. In the last stretch it came almost straight down.",
+          "say": "On landing day, Vikram began its powered descent about 30 kilometres up. The sequence began with rough braking, then a short attitude hold, then fine braking. In the last stretch it came almost straight down.",
           "show": {
             "type": "process",
             "steps": [
@@ -288,7 +311,7 @@
         },
         {
           "id": "c2b2",
-          "say": "Vikram came down near 69 degrees south. Nobody in the room spoke until the legs touched.",
+          "say": "Vikram came down at roughly 69 degrees south. Nobody in the room spoke until the legs touched.",
           "show": {
             "type": "story",
             "about": "moon",
@@ -316,7 +339,7 @@
             "type": "map",
             "view": "country:India",
             "zoom_from": "world",
-            "heading": "Fourth to land, first at the pole"
+            "heading": "Fourth to land, first near the south pole"
           },
           "over": [
             {

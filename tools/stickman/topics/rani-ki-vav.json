@@ -1,5 +1,21 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "period", "claim": "The stepwell was built in the eleventh century", "value": "11th century", "source": "https://whc.unesco.org/en/list/922/"},
+    {"id": "levels", "claim": "Levels of stairs in the stepwell", "value": "7", "source": "https://whc.unesco.org/en/list/922/"},
+    {"id": "tank-level", "claim": "The fourth level leads to the tank", "value": "4", "source": "https://whc.unesco.org/en/list/922/"},
+    {"id": "tank-depth", "claim": "Depth of the tank reached from the fourth level", "value": "23 m", "source": "https://whc.unesco.org/en/list/922/"},
+    {"id": "length", "claim": "Approximate overall length of the stepwell", "value": "65 m", "source": "https://en.wikipedia.org/wiki/Rani_ki_Vav", "estimate": true},
+    {"id": "principal-figures", "claim": "More than 500 principal sculptures", "value": "500", "source": "https://whc.unesco.org/en/list/922/"},
+    {"id": "minor-figures", "claim": "More than a thousand minor sculptures", "value": "1,000", "source": "https://whc.unesco.org/en/list/922/"},
+    {"id": "rediscovery", "claim": "Cousens and Burgess recorded the stepwell in the 1890s", "value": "1890s", "source": "https://en.wikipedia.org/wiki/Rani_ki_Vav"},
+    {"id": "clearing", "claim": "Clearing began in the 1940s", "value": "1940s", "source": "https://en.wikipedia.org/wiki/Rani_ki_Vav"},
+    {"id": "restoration", "claim": "Archaeological Survey of India restoration period", "value": "1981–1987", "source": "https://en.wikipedia.org/wiki/Rani_ki_Vav"},
+    {"id": "restoration-start", "claim": "Start of the Archaeological Survey of India restoration", "value": "1981", "source": "https://en.wikipedia.org/wiki/Rani_ki_Vav"},
+    {"id": "inscription", "claim": "Stepwell inscribed on the World Heritage List", "value": "22 June 2014", "source": "https://www.pib.gov.in/newsite/erelcontent.aspx?lang=2&reg=48&relid=105789", "publisher": "Ministry of Culture"},
+    {"id": "banknote-year", "claim": "RBI announced the lavender Rani ki Vav note in 2018", "value": "2018", "source": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=44533", "publisher": "Reserve Bank of India"},
+    {"id": "banknote", "claim": "Denomination of the note showing the stepwell", "value": "₹100", "source": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=44533", "publisher": "Reserve Bank of India"}
+  ],
   "meta": {
     "id": "rani-ki-vav",
     "title": "The Queen's Stepwell That a River Buried",
@@ -7,7 +23,7 @@
     "publish_at": "2027-02-14T18:30:00+05:30",
     "youtube": {
       "title": "Rani ki Vav: The Queen's Stepwell That Was Buried for 700 Years",
-      "description": "Around 1063 a queen in Patan began a stepwell seven levels deep, carved with hundreds of gods. Then the Saraswati river buried it in silt. This is how Rani ki Vav was lost, found and dug out again.",
+      "description": "11th century a queen in Patan began a stepwell seven levels deep, carved with hundreds of gods. Then the Saraswati river buried it in silt. This is how Rani ki Vav was lost, found and dug out again.",
       "tags": [
         "Rani ki Vav",
         "stepwell",
@@ -52,13 +68,13 @@
       "id": "open",
       "role": "cold_open",
       "stamp": {
-        "date": "Around 1063",
+        "date": "11th century",
         "place": "Patan, Gujarat"
       },
       "beats": [
         {
           "id": "queen",
-          "say": "Patan, Gujarat, around 1063. Queen Udayamati begins a stepwell, remembered as a memorial to King Bhima.",
+          "say": "Patan, Gujarat, in the eleventh century. Queen Udayamati begins a stepwell, remembered as a memorial to King Bhima.",
           "show": {
             "type": "story",
             "about": "place",
@@ -164,11 +180,11 @@
         },
         {
           "id": "length",
-          "say": "From the first step to the well, it runs about sixty five metres.",
+          "say": "From the entrance to the well, it runs about sixty five metres.",
           "show": {
             "type": "number",
             "value": "65 m",
-            "label": "from the first step to the well"
+            "label": "from the entrance to the well"
           }
         },
         {
@@ -209,7 +225,7 @@
         },
         {
           "id": "vishnu",
-          "say": "Vishnu appears more than any other god. His ten avatars, the Dashavatara, are carved along the walls.",
+          "say": "Vishnu appears more than any other god. His avatars, the Dashavatara, are carved along the walls.",
           "show": {
             "type": "story",
             "about": "statue",
@@ -235,7 +251,7 @@
             },
             "rows": [
               {
-                "left": "Vishnu and his ten avatars",
+                "left": "Vishnu and his avatars",
                 "right": "Apsaras, celestial dancers",
                 "at_word": "apsaras"
               },
@@ -267,7 +283,7 @@
       "beats": [
         {
           "id": "flood",
-          "say": "In the thirteenth century, the Saraswati river changed its course. A flood filled the stepwell with silt and buried it.",
+          "say": "The Saraswati river changed its course. A flood filled the stepwell with silt and buried it.",
           "show": {
             "type": "story",
             "place": "riverbank",
@@ -365,7 +381,7 @@
         },
         {
           "id": "visitors",
-          "say": "Nearly a thousand years on, people still walk down its seven levels, though it no longer works as a well.",
+          "say": "Centuries later, people still walk down its seven levels, though it no longer works as a well.",
           "show": {
             "type": "story",
             "place": "stepwell",

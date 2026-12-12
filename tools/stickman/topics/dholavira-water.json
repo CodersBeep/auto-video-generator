@@ -1,0 +1,167 @@
+{
+  "version": 2,
+  "facts": [
+    {"id": "streams", "claim": "Two seasonal streams supplied Dholavira", "value": "2", "source": "https://whc.unesco.org/en/list/1645/"}
+  ],
+  "meta": {
+    "id": "dholavira-water",
+    "title": "How Dholavira Stored the Monsoon",
+    "series": "History Stories",
+    "publish_at": "2027-03-14T18:30:00+05:30",
+    "youtube": {
+      "title": "How an Ancient City Stored the Monsoon | Dholavira",
+      "description": "Dholavira's builders had two seasonal streams and a city that needed water after the rains. The reservoirs, dams and drains they left behind show how they planned for the dry months.\n\nSources\nhttps://whc.unesco.org/en/list/1645/\nhttps://whc.unesco.org/en/decisions/7954/\nhttps://whc.unesco.org/document/185385#page=4\nhttps://whc.unesco.org/document/184543#page=14\nhttps://whc.unesco.org/en/documents/181028",
+      "tags": ["Dholavira", "Harappan civilization", "Indus Valley", "Gujarat", "ancient engineering", "water harvesting"]
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "stairway",
+          "say": "These stone steps lead into a reservoir. When the water fell, you could walk farther down to reach it.",
+          "show": {
+            "type": "photo",
+            "file": "File:Water reservoir at Dholavira site.jpg",
+            "caption": "A stepped reservoir at Dholavira",
+            "move": "push-in"
+          }
+        },
+        {
+          "id": "dry-city",
+          "say": "The Harappans built it in a city without a river that flowed all year.",
+          "show": {
+            "type": "cutout",
+            "file": "File:Ruins in dholavira.jpg",
+            "label": "Dholavira, Gujarat",
+            "colour": "yellow"
+          },
+          "transition": "cut"
+        }
+      ]
+    },
+    {
+      "id": "question",
+      "role": "question",
+      "beats": [
+        {
+          "id": "after-the-rain",
+          "say": "How could the city keep that water after the streams dried up?",
+          "show": {"type": "host", "framing": "close", "gesture": "open", "at_word": "How"}
+        }
+      ]
+    },
+    {
+      "id": "island",
+      "role": "chapter",
+      "title": "A city between two streams",
+      "beats": [
+        {
+          "id": "locate",
+          "say": "Find Gujarat in western India. In the Great Rann of Kachchh, on Khadir Island, you'll find Dholavira.",
+          "show": {
+            "type": "map",
+            "view": [67.5, 21.1, 74.5, 26.2],
+            "zoom_from": "country:India",
+            "heading": "Khadir Island, Gujarat",
+            "pins": [{"label": "Dholavira", "lat": 23.8884, "lon": 70.2133, "at_word": "Dholavira"}]
+          }
+        },
+        {
+          "id": "two-streams",
+          "say": "Two seasonal streams flanked the city. Mansar ran north of it, Manhar south.",
+          "show": {
+            "type": "compare",
+            "heading": "Two seasonal streams",
+            "left": {"title": "Mansar", "text": "North of the city"},
+            "right": {"title": "Manhar", "text": "South of the city"}
+          }
+        },
+        {
+          "id": "turn",
+          "say": "The streams rose with the rains. The trick was to slow the flow.",
+          "show": {"type": "host", "framing": "angle", "gesture": "open", "at_word": "slow"}
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "role": "chapter",
+      "title": "From stream to reservoir",
+      "beats": [
+        {
+          "id": "water-path",
+          "say": "Dams held back some of the flow. Channels carried it toward the city, where reservoirs held it for later.",
+          "show": {
+            "type": "process",
+            "heading": "How Dholavira stored water",
+            "steps": [
+              {"text": "Dams hold back the flow", "icon": "stone"},
+              {"text": "Channels divert water", "icon": "droplet", "at_word": "Channels"},
+              {"text": "Reservoirs store it", "icon": "waves", "at_word": "reservoirs"}
+            ]
+          }
+        },
+        {
+          "id": "drains",
+          "say": "Stone drains carried rainwater through the citadel. You can still see them.",
+          "show": {
+            "type": "cutout",
+            "file": "File:Storm water drains with steps.jpg",
+            "label": "Storm-water drains",
+            "colour": "blue"
+          }
+        },
+        {
+          "id": "network",
+          "say": "The channels and tanks worked together as a system.",
+          "show": {
+            "type": "photo",
+            "file": "File:System of reservoirs and canals found at Dholavira.jpg",
+            "caption": "Channels and reservoirs at the site",
+            "move": "pull-out"
+          },
+          "transition": "cut"
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "role": "legacy",
+      "title": "The evidence in stone",
+      "beats": [
+        {
+          "id": "evidence-board",
+          "say": "Even with the water gone, the tanks and the well are still there. The stonework shows how much of the city was built around water.",
+          "show": {
+            "type": "board",
+            "film": true,
+            "items": [
+              {"id": "tanks", "kind": "photo", "file": "File:Water storage tanks at Dholavira Citadel.jpg", "caption": "Storage tanks", "at_word": "tanks"},
+              {"id": "well", "kind": "photo", "file": "File:Well at ancient Harappan city of Dholavira.jpg", "caption": "A well at the site", "at_word": "well"},
+              {"id": "record", "kind": "clipping", "text": "water harvesting, storm water drains", "highlight": "water harvesting", "source": "https://whc.unesco.org/en/decisions/7954/", "at_word": "stonework"}
+            ],
+            "strings": [["tanks", "record"], ["well", "record"]]
+          }
+        },
+        {
+          "id": "payoff",
+          "say": "What the builders could control was what happened after the rain fell. At Dholavira, that decision shaped the whole city.",
+          "shows": [
+            {"type": "host", "framing": "medium", "gesture": "open"},
+            {"type": "photo", "file": "File:Ruins in dholavira.jpg", "caption": "The remains of Dholavira", "move": "pull-out", "at_word": "At"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {"id": "close", "say": "Where does the rain that falls on your street end up?"}
+      ]
+    }
+  ]
+}

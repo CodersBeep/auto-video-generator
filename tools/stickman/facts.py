@@ -1,9 +1,12 @@
 """Gather documentary research from public Wikimedia APIs, with no narration or rendering."""
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
 import re
 import sys
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from html import unescape
@@ -35,7 +38,7 @@ def fetch(url):
         return json.loads(path.read_bytes())
     except (FileNotFoundError, ValueError):
         pass
-    with urlopen(Request(url, headers={"User-Agent": USER_AGENT}), timeout=20) as response:
+    with urlopen(Request(url, headers={"User-Agent": USER_AGENT}), timeout=5) as response:
         body = response.read()
     result = json.loads(body)
     if "error" in result:
@@ -287,9 +290,11 @@ ORDINALS.update({word[:-1] + "ieth": word for word in TENS})
 ORDINALS.update({word + "th": word for word in ("hundred", *SCALES)})
 NUMBER_WORDS = {*SMALL, *TENS, *SCALES, *ORDINALS, "hundred"}
 NUMBER_CONNECTORS = NUMBER_WORDS | {"and", "oh"}
+FRACTIONS = {"half": Decimal("0.5"), "quarter": Decimal("0.25")}
+MIXED_FRACTION = re.compile(r"^\s+and\s+(?:a\s+)?(half|quarter)\b", re.I)
 NUMBER_TOKEN = re.compile(r"(?<!\w)(?:(?<![\w\d])[-−+])?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)"
-                          r"(?:\.[0-9]+)?(?:st|nd|rd|th|s)?(?!\w)|[^\W\d_]+", re.IGNORECASE)
-ERA = re.compile(r"^\s*(BCE?|CE|AD)\b", re.IGNORECASE)
+                          r"(?:\.[0-9]+)?(?:(?:st|nd|rd|th|s)(?!\w))?(?![0-9])|[^\W\d_]+", re.IGNORECASE)
+ERA = re.compile(r"^\s*(B\.?C(?:\.?E)?|C\.?E|A\.?D)\.?(?!\w)", re.IGNORECASE)
 
 
 def word_number(words):
@@ -330,7 +335,7 @@ def word_number(words):
     return total + group if used and previous != "and" else None
 
 
-def spoken_numbers(line):
+def number_spans(line):
     tokens = list(NUMBER_TOKEN.finditer(line))
     index = 0
     while index < len(tokens):
@@ -347,6 +352,8 @@ def spoken_numbers(line):
                 number *= SCALES[tokens[index][0].lower()]
                 end = tokens[index].end()
                 index += 1
+        elif word in FRACTIONS:
+            number = FRACTIONS[word]
         elif word in NUMBER_WORDS or word in ("minus", "negative"):
             sign = -1 if word in ("minus", "negative") else 1
             words = [] if sign < 0 else [word]
@@ -387,12 +394,22 @@ def spoken_numbers(line):
                     index += len(fraction) + 1
         else:
             continue
+        if fraction := MIXED_FRACTION.match(line[end:]):
+            number += FRACTIONS[fraction[1].lower()].copy_sign(number)
+            end += fraction.end()
+            while index < len(tokens) and tokens[index].start() < end:
+                index += 1
         era = ERA.match(line[end:])
         if era:
             if era[1].upper().startswith("B"):
                 number = -abs(number)
             end += era.end()
-        yield line[first:end], None if decade else number, bool(era)
+        yield first, end, number, bool(era), decade
+
+
+def spoken_numbers(line):
+    for first, end, number, era, decade in number_spans(line):
+        yield line[first:end], None if decade else number, era
 
 
 def fact_numbers(sheet):
@@ -415,18 +432,347 @@ def fact_numbers(sheet):
 
 def topic_subject(topic):
     meta = topic["meta"]
+    if topic.get("subject"):
+        return topic["subject"]
     description = meta.get("youtube", {}).get("description", "")
-    _, *blocks = re.split(r"(?im)^\s*Sources:\s*$", description)
+    _, *blocks = re.split(r"(?im)^\s*Sources:?\s*$", description)
     sources = blocks[-1] if blocks else ""
     article = None
     for line in sources.splitlines():
-        url = urlsplit(line.strip().removeprefix("- "))
+        candidate = re.search(r"https://[^\s<>]+", line)
+        url = source_url(candidate[0]) if candidate else None
+        if url is None:
+            continue
         name = unquote(url.path.removeprefix("/wiki/"))
         if url.hostname == "www.wikidata.org" and QID.fullmatch(name):
             return name
         if url.hostname == "en.wikipedia.org" and url.path.startswith("/wiki/") and not article:
             article = name.replace("_", " ")
     return article or meta["id"].replace("-", " ")
+
+
+@dataclass(frozen=True)
+class Number:
+    value: Decimal | tuple
+    unit: str = ""
+
+
+@dataclass(frozen=True)
+class Occurrence:
+    number: Number
+    text: str
+    start: int
+    end: int
+
+
+UNITS = {
+    "percent": "%", "per cent": "%", "percentage points": "percentage point",
+    "metres": "m", "meters": "m", "metre": "m", "meter": "m",
+    "kilometres": "km", "kilometers": "km", "kilometre": "km", "kilometer": "km",
+    "centimetres": "cm", "centimeters": "cm", "centimetre": "cm", "centimeter": "cm",
+    "millimetres": "mm", "millimeters": "mm", "millimetre": "mm", "millimeter": "mm",
+    "feet": "ft", "foot": "ft", "inches": "inches", "inch": "inches",
+    "tonnes": "t", "tonne": "t", "tons": "ton", "ton": "ton",
+    "kilograms": "kg", "kilogram": "kg", "grams": "g", "gram": "g",
+    "words": "words", "word": "words", "arcseconds": "arcsec", "second of arc": "arcsec",
+    "hectares": "ha", "hectare": "ha", "square metres": "m²", "square meters": "m²",
+    "square kilometres": "km²", "square kilometers": "km²",
+    "miles": "mi", "mile": "mi", "degrees": "°", "degree": "°",
+    "years": "years", "year": "years", "decades": "decades", "decade": "decades",
+    "centuries": "centuries", "century": "century",
+    "days": "days", "day": "days", "months": "months", "month": "months",
+    "seconds": "s", "second": "s", "minutes": "min", "minute": "min",
+    "hours": "h", "hour": "h", "metres a second": "m/s", "meters a second": "m/s",
+    "metres per second": "m/s", "meters per second": "m/s",
+}
+UNIT_NAMES = {**UNITS, **{canonical: canonical for canonical in UNITS.values()}}
+UNIT = re.compile(r"^[\s-]*(?:an?\s+)?(" + "|".join(map(re.escape, sorted(UNIT_NAMES, key=len, reverse=True))) +
+                  r")(?![\w/²³])", re.IGNORECASE)
+MONTH_NAMES = "January February March April May June July August September October November December".split()
+MONTH_NAME = {name.lower(): i for i, names in enumerate(zip(MONTH_NAMES, MONTHS[1:]), 1) for name in names}
+MONTH = re.compile(r"\b(" + "|".join(MONTH_NAME) + r")\.?\b", re.IGNORECASE)
+ISO_DATE = re.compile(r"(?<!\w)(\d{4})-(\d\d)-(\d\d)(?!\w)")
+RANGE = re.compile(r"\s*(?:[-–—]|to|through)\s*(?:(?:about|around|roughly|estimated)\s+)?", re.I)
+BETWEEN = re.compile(r"\bbetween\s+(?:(?:about|around|roughly)\s+)?$", re.I)
+MAGNITUDE = re.compile(r"\b(thousand|million|billion|trillion)\b", re.I)
+HEDGE = re.compile(r"\b(?:about|around|roughly|estimated|approximately|circa|nearly|almost|approx\.?|c\.)\s+"
+                   r"(?:(?:the|an?|as|at|over|under|between|more|less|than|on|early|late)\s+){0,4}$", re.I)
+POST_HEDGE = re.compile(r"^\s*[,()]?\s*(?:or so\b|by (?:one|some) estimates?\b|approximately\b)", re.I)
+NUMBER_AS_PROSE = re.compile(r"^(?:one (?:of|another|day)|first(?: of all| they| we| you|,)|"
+                             r"second (?:of all| they| we| you|,))", re.I)
+
+
+def date_occurrences(line, tokens):
+    """Read whole dates, keeping the day and month tied to the year."""
+    for match in ISO_DATE.finditer(line):
+        year, month, day = map(int, match.groups())
+        if 1 <= month <= 12 and 1 <= day <= 31:
+            yield Occurrence(Number((year, month, day), "date"), match[0], *match.span())
+    for month in MONTH.finditer(line):
+        # The short month May is also a common verb.
+        prev = next((token for token in reversed(tokens) if token.end <= month.start()), None)
+        following = [token for token in tokens if token.start >= month.end()][:2]
+        first = following[0] if following and line[month.end():following[0].start].isspace() else None
+        day_first = (prev and 1 <= prev.number.value <= 31
+                     and re.fullmatch(r"[\s-]+(?:of\s+)?", line[prev.end:month.start()], re.I))
+        if day_first:
+            start, day, end = prev.start, prev.number.value, month.end()
+            year = None
+            if first and (abs(first.number.value) >= 100 or first.number.unit == "era"):
+                year, end = first.number.value, first.end
+        elif first and (abs(first.number.value) >= 100 or first.number.unit == "era"):
+            start, year, day, end = month.start(), first.number.value, 0, first.end
+        elif first and 1 <= first.number.value <= 31:
+            start, year, day, end = month.start(), None, first.number.value, first.end
+            if len(following) == 2 and re.fullmatch(r"\s*,?\s+", line[first.end:following[1].start]):
+                second = following[1]
+                if abs(second.number.value) >= 100 or second.number.unit == "era":
+                    year, end = second.number.value, second.end
+        else:
+            continue
+        yield Occurrence(Number((year, MONTH_NAME[month[1].lower()], day), "date"), line[start:end], start, end)
+
+
+def number_occurrences(line):
+    """Normalise displayed and spoken figures, keeping ranges, eras and dates intact."""
+    tokens = [Occurrence(Number(value, "decade" if decade else "era" if era else ""),
+                         line[start:end], start, end)
+              for start, end, value, era, decade in number_spans(line)]
+    dates = list(date_occurrences(line, tokens))
+    tokens = sorted(dates + [n for n in tokens if not any(d.start <= n.start < d.end for d in dates)],
+                    key=lambda n: n.start)
+    units = []
+    consumed = 0
+    for token in tokens:
+        if token.start < consumed:
+            continue
+        text = token.text.casefold()
+        unit = UNIT.match(line[token.end:])
+        if unit and token.number.unit == "" and (unit[1].lower() != "s" or not token.text.isalpha()):
+            end = token.end + unit.end()
+            consumed = end
+            token = Occurrence(Number(token.number.value, UNIT_NAMES[unit[1].lower()]),
+                               line[token.start:end], token.start, end)
+        elif not token.number.unit and (text in ("one", "first", "second") and
+                (NUMBER_AS_PROSE.match(line[token.start:]) or
+                 re.search(r"\b(?:this|that|the|each|every|any|which)\s+$", line[:token.start], re.I) and
+                 not re.match(r"\s+\w", line[token.end:]))):
+            continue
+        units.append(token)
+
+    index = 0
+    while index < len(units):
+        left = units[index]
+        index += 1
+        if index < len(units):
+            right = units[index]
+            connector = line[left.end:right.start]
+            between = BETWEEN.search(line[:left.start]) and connector.strip().lower() == "and"
+            a, b = left.number, right.number
+            if (between or RANGE.fullmatch(connector)) and (not a.unit or not b.unit or a.unit == b.unit):
+                # A trailing BCE applies to both endpoints unless the left supplies its own era.
+                av, bv = a.value, b.value
+                if b.unit == "era" and not a.unit and bv < 0:
+                    av = -abs(av)
+                if isinstance(av, Decimal) and abs(av) < 1000 and not a.unit and not MAGNITUDE.search(left.text):
+                    if magnitude := MAGNITUDE.search(right.text):
+                        av *= SCALES[magnitude[1].lower()]
+                if (isinstance(av, Decimal) and isinstance(bv, Decimal) and av >= 1000 and
+                        0 <= bv < 100 and len(str(bv)) == 2 and connector.strip() in ("-", "–", "—") and
+                        not (a.unit or b.unit)):
+                    bv += av // 100 * 100
+                    if bv < av:
+                        bv += 100
+                yield Occurrence(Number((av, bv), a.unit or b.unit), line[left.start:right.end],
+                                 left.start, right.end)
+                index += 1
+                continue
+        yield left
+
+
+def matching_numbers(number):
+    """A full date can also support its month and year."""
+    yield number
+    if number.unit == "date" and len(number.value) == 3:
+        year, month, day = number.value
+        if year is not None:
+            if day:
+                yield Number((year, month, 0), "date")
+                yield Number((None, month, day), "date")
+            yield Number(year, "era" if year < 0 else "")
+
+
+def same_number(written, sourced):
+    if written.value != sourced.value:
+        return False
+    # Unlabelled chart values and explicit CE can use the same underlying value.
+    if written.unit == sourced.unit or not written.unit and sourced.unit not in {"decade", "century", "era"}:
+        return True
+    if {written.unit, sourced.unit} == {"", "era"}:
+        values = written.value if isinstance(written.value, tuple) else (written.value,)
+        return all(value > 0 for value in values)
+    return False
+
+
+def hedged(line, occurrence):
+    return bool(HEDGE.search(line[:occurrence.start]) or POST_HEDGE.match(line[occurrence.end:]))
+
+
+PUBLISHERS = {"whc.unesco.org": "UNESCO", "asi.gov.in": "ASI", "asi.nic.in": "ASI",
+              "wikidata.org": "Wikidata", "wikipedia.org": "Wikipedia",
+              "commons.wikimedia.org": "Wikimedia Commons", "isro.gov.in": "ISRO"}
+
+
+def source_url(source):
+    """Validate a public HTTPS URL without a network request."""
+    if not re.match(r"^https://", source, re.I) or re.search(r"[\s\\<>\x00-\x1f\x7f]|%(?![\da-fA-F]{2})", source):
+        return None
+    try:
+        url = urlsplit(source)
+        host = url.hostname.encode("idna").decode("ascii") if url.hostname else ""
+        if (url.username is None and url.password is None and url.port != 0 and
+                re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])", host, re.I)):
+            return url
+    except (ValueError, UnicodeError):
+        pass
+    return None
+
+
+def publisher(fact):
+    host = source_url(fact["source"]).hostname.removeprefix("www.")
+    return fact.get("publisher") or next((name for domain, name in PUBLISHERS.items()
+                                          if host == domain or host.endswith("." + domain)), host)
+
+
+def ledger_sources(topic):
+    return {fact["source"]: publisher(fact) for fact in topic.get("facts", []) if source_url(fact["source"])}
+
+
+def ledger_index(topic):
+    return [(number, fact) for fact in topic.get("facts", []) if source_url(fact["source"])
+            for occurrence in number_occurrences(str(fact["value"])) for number in matching_numbers(occurrence.number)]
+
+
+# Text-bearing fields in the authored show, overlay and stamp schemas. Coordinates, timing,
+# asset names, URLs, icon ids and layout values do not appear as copy.
+COPY_FIELDS = set("text title sub caption heading label date place name role years year stamp meta "
+                  "left right outlet handle query headline dek likes replies".split())
+COPY_CONTAINERS = set("items series events steps edges parts rows pins routes regions before after left right "
+                      "lines suggestions".split())
+
+
+def screen_copy(spec):
+    kind = spec.get("type")
+    for key, value in spec.items():
+        if key in ("value", "of"):
+            # The chart unit is inherited by its points; the number card can write it separately.
+            unit = spec.get("unit", "") if key == "value" and isinstance(value, (int, float)) else ""
+            figure = format(Decimal(str(value)), "f") if isinstance(value, (int, float)) else value
+            yield key, f"{figure} {unit}".strip()
+        elif key in COPY_CONTAINERS and isinstance(value, (dict, list)):
+            items = value if isinstance(value, list) else [value]
+            for index, item in enumerate(items):
+                if isinstance(item, dict):
+                    if key == "series":
+                        item = {**item, "unit": spec.get("unit", "")}
+                    for field, text in screen_copy(item):
+                        yield f"{key}.{index}.{field}", text
+                elif (isinstance(item, str) and key in {"items", "steps", "lines", "suggestions"}
+                      and (key != "lines" or kind == "document")):
+                    yield f"{key}.{index}", item
+        elif (key in COPY_FIELDS or key == "source" and kind in {"quote", "chart"}) and (
+                isinstance(value, (str, int, float)) and (key != "place" or kind != "story")):
+            if isinstance(value, str) and value.startswith(("https://", "http://")):
+                continue
+            yield key, str(value)
+
+
+def ledger_matches(occurrence, index):
+    written = occurrence.number
+    exact = [fact for number, fact in index if written == number]
+    return exact or [fact for number, fact in index if same_number(written, number) or
+                     number.value == written.value and not number.unit and written.unit not in {"era", "decade", "century"}]
+
+
+def card_sources(card, index):
+    names = {}
+    for _, line in screen_copy(card):
+        for occurrence in number_occurrences(line):
+            for fact in ledger_matches(occurrence, index):
+                names[publisher(fact)] = None
+    return " · ".join(names)
+
+
+def authored_copy(topic):
+    for key in ("title", "series", "series_line"):
+        if isinstance(line := topic["meta"].get(key), str):
+            yield f"meta.{key}", line, key == "series_line"
+    for chapter in topic["chapters"]:
+        if chapter.get("title"):
+            yield f"chapter {chapter['id']} title", chapter["title"], False
+        for field, text in screen_copy(chapter.get("stamp", {})):
+            yield f"beat {chapter['beats'][0]['id']} stamp.{field}", text, False
+        for beat in chapter.get("beats", []):
+            label = f"beat {beat['id']}"
+            yield f"{label} say", beat["say"], True
+            for side, specs in (("show", beat.get("shows") or [beat.get("show") or {}]),
+                                ("over", beat.get("over", []))):
+                for index, spec in enumerate(specs):
+                    for field, text in screen_copy(spec):
+                        yield f"{label} {side}.{index}.{field}", text, False
+
+
+def wikidata_index(subject):
+    sheet = lookup(subject)
+    numbers = []
+    for prop, claims in sheet["facts"].items():
+        for claim in claims:
+            value = claim["value"]
+            dates = claim.get("start_time", []) if prop == "P1435" else [value] if prop in DATE_LABELS else []
+            for dated in dates:
+                for occurrence in number_occurrences(dated.get("date", "")):
+                    numbers.extend(matching_numbers(occurrence.number))
+            if prop in ("P2048", "P2046", "P2043") and not claim.get("applies_to_part"):
+                unit = value["unit"]
+                label = unit["label"].lower() if isinstance(unit, dict) else ""
+                numbers.append(Number(Decimal(value["amount"]), UNIT_NAMES.get(label, label)))
+    return numbers
+
+
+def topic_problems(topic):
+    """Check authored figures against the ledger and, when needed, the subject's Wikidata."""
+    problems, notes, pending = [], [], []
+    ids = set()
+    for fact in topic.get("facts", []):
+        label = f"fact {fact['id']}"
+        if fact["id"] in ids:
+            problems.append(f"{label}: duplicate ledger id")
+        ids.add(fact["id"])
+        if not source_url(fact["source"]):
+            problems.append(f"{label}: source must be a public HTTPS URL ({fact['source']!r})")
+        if not list(number_occurrences(str(fact["value"]))):
+            problems.append(f"{label}: value must contain a number")
+
+    index = ledger_index(topic)
+    for location, line, narration in authored_copy(topic):
+        for occurrence in number_occurrences(line):
+            candidates = ledger_matches(occurrence, index)
+            if not candidates:
+                pending.append((location, occurrence))
+            elif narration and all(fact.get("estimate") for fact in candidates) and not hedged(line, occurrence):
+                problems.append(f"{location}: {occurrence.text!r} is an estimate and needs a hedge (about, around, roughly, or estimated)")
+
+    if pending:
+        subject = topic_subject(topic)
+        try:
+            available = wikidata_index(subject)
+        except (OSError, ValueError, KeyError) as error:
+            notes.append(f"Warning: could not load Wikidata facts for {subject}: {error}")
+            available = []
+        for location, occurrence in pending:
+            if not any(same_number(occurrence.number, number) for number in available):
+                problems.append(f"{location}: unsourced number {occurrence.text!r}")
+    return problems, notes
 
 
 PROSE_NUMBERS = {"one", "first"}

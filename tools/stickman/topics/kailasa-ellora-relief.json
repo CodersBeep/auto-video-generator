@@ -1,5 +1,9 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "cave-count", "claim": "Count of the main caves at Ellora", "value": "34", "source": "https://asi.gov.in/pages/WorldHeritageElloraCaves"},
+    {"id": "cave-number", "claim": "Kailasa is Cave 16", "value": "16", "source": "https://asi.gov.in/pages/WorldHeritageElloraCaves"}
+  ],
   "meta": {
     "id": "kailasa-ellora-relief",
     "title": "Kailasa: A Temple Cut from Rock",
@@ -42,7 +46,7 @@
           "say": "Kailasa is Cave Sixteen. The builders carved a freestanding temple out of the rock of the hillside.",
           "show": {
             "type": "compare",
-            "heading": "Two ways to work with stone",
+            "heading": "Ways to work with stone",
             "left": {"title": "Built in blocks"},
             "right": {"title": "Cut from rock"},
             "rows": [{"left": "Assemble pieces", "right": "Excavate the hillside", "at": 1.2}]

@@ -1,5 +1,11 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "test-distance", "claim": "Distance for the quality gate fixture", "value": "42 km",
+     "source": "https://example.com/quality-gate"},
+    {"id": "test-maps", "claim": "Number of repeated maps in the fixture", "value": "3",
+     "source": "https://example.com/quality-gate"}
+  ],
   "meta": {
     "id": "gate-bad-topic",
     "title": "A Deliberately Bad Topic",
@@ -112,7 +118,7 @@
       "beats": [
         {
           "id": "bye",
-          "say": "Would the gate let this one through?"
+          "say": "Would the gate pass this topic?"
         }
       ]
     }

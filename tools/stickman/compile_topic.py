@@ -32,6 +32,7 @@ from pathlib import Path
 
 import commons
 import coverage
+import facts
 import wikipedia
 import explainer_cards as cards
 import activities
@@ -611,7 +612,7 @@ def full_frame(scene):
                                                             for key in ("number", "person"))
 
 
-def overlay(spec):
+def overlay(spec, ledger=()):
     """An episode overlay from a topic `over` entry, with the timing left for place_overlays."""
     kind = spec["type"]
     if kind == "stamp":
@@ -620,6 +621,8 @@ def overlay(spec):
         out = {**person_fields(spec), "layout": "over"}
     else:
         out = {**number_parts(spec), "layout": "over"}
+        if source := facts.card_sources(spec, ledger):
+            out["source_tag"] = source
     out["duration"] = spec.get("duration", OVERLAY_LENGTH[kind])
     if spec.get("at_word"):
         out["at_word"] = spec["at_word"]
@@ -841,6 +844,7 @@ def compile_topic(topic, *, stage=True):
     cast = copy.deepcopy(topic.get("cast") or {})
     tradition = topic.get("tradition")
     meta = topic["meta"]
+    ledger = facts.ledger_index(topic)
     dark_chapters = (meta.get("chapter_style") == "dark" or not tradition
                      or meta.get("series", "").casefold() == "history stories")
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
@@ -878,7 +882,7 @@ def compile_topic(topic, *, stage=True):
         for index, beat in enumerate(beats):
             beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
             if beat.get("shows") and beat.get("over"):
-                overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
+                overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
         for beat in expand_shows(beats, used):
             show = beat["show"]
             kind = show["type"]
@@ -916,6 +920,10 @@ def compile_topic(topic, *, stage=True):
                 scene = data_scene(beat, show)
             else:
                 scene = cutaway_scene(beat, show)
+            card_key = {"timeline": "chronology", "title": "kinetic_title"}.get(kind, kind)
+            if card_key in ("number", "chart", "facts", "chronology", "kinetic_title"):
+                if source := facts.card_sources(show, ledger):
+                    scene[card_key]["source_tag"] = source
             first = not scenes
             after_card = bool(scenes) and bool(scenes[-1].get("card"))
             scene["transition_in"] = beat.get("transition") or ("cut" if first or kind == "title" else "dissolve")
@@ -936,7 +944,7 @@ def compile_topic(topic, *, stage=True):
                 if beat["slice_seconds"] is not None:
                     scene["duration"] = beat["slice_seconds"]
             if beat.get("over"):
-                overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
+                overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
             beats_of[beat["id"]] = role
             shows[beat["id"]] = {**show, "say": beat["say"]}
             if beat.get("transition"):
@@ -1076,6 +1084,23 @@ def youtube_copy(topic, episode):
             if evidence := scene.get(kind):
                 attribution = f"{evidence[label]} — Wikipedia · CC BY-SA 4.0" if kind == "wiki" else evidence[label]
                 sources.setdefault(evidence["url"], f"{attribution} — {evidence['url']}")
+    ledger_sources = facts.ledger_sources(topic)
+    for url, publisher in ledger_sources.items():
+        sources.setdefault(url, f"{publisher} — {url}")
+    if ledger_sources:
+        # Reuse authored source sections and merge their URLs with generated credits.
+        heading = re.search(r"(?im)^Sources:?[^\S\n]*$", description)
+        if heading:
+            tail = description[heading.end():].lstrip("\n")
+            block, _, rest = tail.partition("\n\n")
+            for line in block.splitlines():
+                url = re.search(r"https://[^\s<>]+", line)
+                if url and facts.source_url(url[0]):
+                    attribution = line.strip() if line.strip().removeprefix("- ") != url[0] else None
+                    sources.setdefault(url[0], attribution or f"{facts.publisher({'source': url[0]})} — {url[0]}")
+                elif line.strip():
+                    sources.setdefault(line, line.strip())
+            description = "\n\n".join(part for part in (description[:heading.start()].rstrip(), rest) if part)
     if credits or sources:
         # Reserve space for the source URLs and photo attribution before truncating the supplied description.
         blocks = []
