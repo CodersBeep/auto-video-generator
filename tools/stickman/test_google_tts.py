@@ -10,72 +10,64 @@ import unittest
 from unittest import mock
 
 import google_tts
+import narration
 
 def http_error(code, message):
     return urllib.error.HTTPError("https://example.test", code, message, {}, io.BytesIO(message.encode()))
 
 
-def wav_bytes():
-    buffer = io.BytesIO()
-    with wave.open(buffer, "wb") as wav:
-        wav.setparams((1, 2, google_tts.SAMPLE_RATE, 0, "NONE", "not compressed"))
-        wav.writeframes(b"\x01\x00" * google_tts.SAMPLE_RATE)
-    return buffer.getvalue()
-
-
 class GoogleTTSTest(unittest.TestCase):
-    def setUp(self):
-        patcher = mock.patch.object(google_tts, "ROOT", google_tts.ROOT / "no-such-dir")
-        patcher.start()
-        self.addCleanup(patcher.stop)
+    @staticmethod
+    def cloud_headers():
+        return {"Authorization": "Bearer mock-token", "X-Goog-User-Project": "mock-project"}
 
-    def test_key_voice_and_rate_come_from_the_environment(self):
-        self.assertEqual("AIza1", google_tts.api_key({"GOOGLE_TTS_API_KEY": "'AIza1'"}))
-        self.assertEqual(google_tts.VOICE, google_tts.voice({}))
-        self.assertEqual("en-IN-Chirp3-HD-Charon", google_tts.voice({"GOOGLE_TTS_VOICE": "en-IN-Chirp3-HD-Charon"}))
-        self.assertEqual(0.9, google_tts.speed({"GOOGLE_TTS_RATE": "0.9"}))
-        self.assertEqual(google_tts.RATE, google_tts.speed({"GOOGLE_TTS_RATE": "fast"}))
-        self.assertEqual(google_tts.RATE, google_tts.speed({"GOOGLE_TTS_RATE": "9"}))
-
-    def test_request_sends_the_voice_and_returns_take_rate_pcm(self):
+    def test_cloud_request_matches_the_everest_voice_and_delivery(self):
         sent = []
+        expected_pcm = b"\x01\x00" * 24000
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as audio:
+            audio.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+            audio.writeframes(expected_pcm)
 
         def opener(request, timeout):
-            sent.append((request.headers, json.loads(request.data)))
-            return io.BytesIO(json.dumps({"audioContent": base64.b64encode(wav_bytes()).decode()}).encode())
-        pcm = google_tts.request_pcm("en-IN-Chirp3-HD-Orus", "Hello.", "AIzaK", opener=opener, rate=0.9)
-        headers, body = sent[0]
-        self.assertEqual("AIzaK", headers["X-goog-api-key"])
-        self.assertEqual({"languageCode": "en-IN", "name": "en-IN-Chirp3-HD-Orus"}, body["voice"])
-        self.assertEqual("Hello.", body["input"]["text"])
-        self.assertEqual(0.9, body["audioConfig"]["speakingRate"])
-        self.assertAlmostEqual(google_tts.SAMPLE_RATE * 2, len(pcm), delta=google_tts.SAMPLE_RATE * 0.02)
+            sent.append((request.full_url, request.headers, json.loads(request.data)))
+            return io.BytesIO(json.dumps({"audioContent": base64.b64encode(buffer.getvalue()).decode()}).encode())
 
-    def test_retries_server_errors_and_hides_the_key(self):
+        pcm = google_tts.request_pcm("Hello.", opener=opener, auth_headers=self.cloud_headers)
+        endpoint, headers, body = sent[0]
+        self.assertEqual("https://texttospeech.googleapis.com/v1/text:synthesize", endpoint)
+        self.assertEqual("Bearer mock-token", headers["Authorization"])
+        self.assertEqual("mock-project", headers["X-goog-user-project"])
+        self.assertEqual("Hello.", body["input"]["text"])
+        self.assertIn("documentary, unhurried and intimate", body["input"]["prompt"])
+        self.assertIn("gentle Indian English accent", body["input"]["prompt"])
+        self.assertEqual({"languageCode": "en-IN", "name": "Orus", "modelName": "gemini-3.1-flash-tts-preview"},
+                         body["voice"])
+        self.assertEqual(expected_pcm, pcm)
+
+    def test_retries_server_errors(self):
         calls = []
 
         def opener(request, timeout):
             calls.append(1)
-            raise http_error(503, "busy AIzaSecret")
-        with self.assertRaises(google_tts.GoogleTTSError) as caught:
-            google_tts.request_pcm("v-x-y", "Hi.", "AIzaSecret", opener=opener, sleep=lambda s: None)
+            raise http_error(503, "busy")
+        with self.assertRaises(google_tts.GoogleTTSError):
+            google_tts.request_pcm("Hi.", opener=opener, sleep=lambda seconds: None, auth_headers=self.cloud_headers)
         self.assertEqual(3, len(calls))
-        self.assertNotIn("AIzaSecret", str(caught.exception))
 
-    def test_quota_bad_requests_and_missing_key_stop_at_once(self):
+    def test_waits_once_on_quota(self):
+        sleeps = []
+
         def limited(request, timeout):
             raise http_error(429, "RESOURCE_EXHAUSTED")
         with self.assertRaises(google_tts.GoogleTTSQuotaError):
-            google_tts.request_pcm("v-x-y", "Hi.", "k", opener=limited, sleep=lambda s: None)
-        with self.assertRaises(google_tts.GoogleTTSError):
-            google_tts.request_pcm("v-x-y", "x" * (google_tts.MAX_BYTES + 1), "k")
-        with self.assertRaises(google_tts.GoogleTTSError):
-            google_tts.request_pcm("v-x-y", "Hi.", "")
+            google_tts.request_pcm("Hi.", opener=limited, sleep=sleeps.append, auth_headers=self.cloud_headers)
+        self.assertEqual([60], sleeps)
 
     def test_batches_respect_the_utf8_limit(self):
-        items = [(1, "é" * 1500), (2, "é" * 1500)]
+        items = [(1, "é" * 3500), (2, "é" * 3500)]
         self.assertEqual([[items[0]], [items[1]]], google_tts.chunk_items(items, 280))
-        text = " ".join(["नमस्ते"] * 400)
+        text = " ".join(["नमस्ते"] * 900)
         parts = list(google_tts.text_parts(text))
         self.assertGreater(len(parts), 1)
         self.assertEqual(text, " ".join(parts))
@@ -87,7 +79,7 @@ class GoogleTTSTest(unittest.TestCase):
               mock.patch.object(google_tts.align, "silences", return_value=[])):
             requester = mock.Mock(return_value=b"sample")
             aligner = mock.Mock(return_value=[[0.1, 0.4, "Hello."]])
-            args = ("Hello.", google_tts.VOICE, 0.9, "key", "ffmpeg", folder)
+            args = ("Hello.", "ffmpeg", folder)
             with mock.patch.object(google_tts.subprocess, "run"):
                 _, first = google_tts.take_for(*args, "first", aligner, requester)
                 _, second = google_tts.take_for(*args, "second", aligner, requester)
@@ -100,12 +92,28 @@ class GoogleTTSTest(unittest.TestCase):
             script = Path(folder) / "script.txt"
             output = Path(folder) / "narration.mp3"
             script.write_text("Hello.", encoding="utf-8")
-            arguments = ["google_tts.py", "--voice", google_tts.VOICE, "--file", str(script), "--output", str(output)]
+            arguments = ["google_tts.py", "--file", str(script), "--output", str(output)]
             with (mock.patch.object(sys, "argv", arguments),
                   mock.patch.object(google_tts, "request_pcm", return_value=b"\x01\x00" * google_tts.SAMPLE_RATE) as request):
                 google_tts.main()
             self.assertGreater(output.stat().st_size, 0)
-            self.assertEqual("Hello.", request.call_args.args[1])
+            self.assertEqual("Hello.", request.call_args.args[0])
+
+    def test_rejected_batch_retries_each_line_with_original_wording(self):
+        items = [(1, "First."), (2, "Second.")]
+        with TemporaryDirectory() as folder:
+            wav = Path(folder) / "voice.wav"
+            with (mock.patch.object(google_tts, "take_for", side_effect=[
+                      google_tts.NarrationBlocked("Rejected together"),
+                      (wav, [[0.1, 0.4, "First."]]),
+                      (wav, [[0.1, 0.4, "Second."]]),
+                  ]) as takes,
+                  mock.patch.object(google_tts.align, "silences", return_value=[]),
+                  mock.patch.object(google_tts, "squeeze_audio", side_effect=lambda _ffmpeg, _path, words, *_: words),
+                  mock.patch.object(google_tts.narration, "slice_audio")):
+                clips = google_tts.narrate_items(items, folder, "ffmpeg", narration.settings({}), probe=lambda *_: 1)
+        self.assertEqual(["First.\n\nSecond.", "First.", "Second."], [call.args[0] for call in takes.call_args_list])
+        self.assertEqual(["First.", "Second."], [words[0][2] for _, words in clips.values()])
 
 
 if __name__ == "__main__":

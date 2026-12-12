@@ -9,7 +9,7 @@ existing scheduler** picks each job up, renders it with the normal engine and up
 
 - **Thumbnails are dropped entirely.**
 - **The Claude API is not called at render time.** That covers the script, director, vision and YouTube-packaging calls.
-- **The only paid call left is the narration voice:** Google Cloud Text-to-Speech with a Chirp 3 HD voice.
+- **The only paid call left is the narration voice:** Google Cloud Gemini 3.1 Flash TTS with the Orus voice.
 - **The work stays in Java for now**, not in a Python cron. This was the user's choice on 2026-12-08.
 
 ## Job file format (proposed; confirm with the user before freezing it)
@@ -67,7 +67,7 @@ existing scheduler** picks each job up, renders it with the normal engine and up
 - **Packaging and thumbnails:** `remotion_render.render_episode` ends by calling `youtube_packaging.write(...)` (line ~844).
   - That makes a Haiku call and thumbnail PNGs.
   - Remove the call, or skip it when the job supplies `youtube` metadata. `--no-thumbnails` exists but still asks for metadata.
-- **Narration:** Set `GOOGLE_TTS_API_KEY` for the renderer. `GOOGLE_TTS_VOICE` selects the Chirp 3 HD voice.
+- **Narration:** Set `GOOGLE_CLOUD_PROJECT` and configure Google Application Default Credentials.
   - Note that the TTS cache (`storage/cache/tts`) was deleted on 2026-12-07.
 
 ## Build order
@@ -140,10 +140,10 @@ A queue job can now be a **topic file**: what is said and what is shown, chapter
   - Stand-ins until stage 4: timeline → timeline infographic, compare → compare infographic, process → steps infographic, quote → the speaker in close-up. Maps are drawn by the region map component (stage 3, below).
   - Overlays (`stamp`, `number`) take `at_word`: the compiler estimates the time, and `remotion_render.fit_overlays` moves them onto the spoken word after the voice, lengthening the line's last shot if they need room. On the first scene they wait for the story title (3 seconds).
   - A beat's `hold` sets the silence after its line (`remotion_render.line_gap`); a chapter's last beat holds 1 second by default.
-- **Queue:** `episode_job.py check` and `load` take topic files beside version 1 jobs. `preview.py --job` compiles a topic, renders it, and writes `<out>.youtube.json` with the chapter list from the real chapter start times (listed only when YouTube would show it: three chapters or more, each at least 10 seconds). The topic's `voice.pace` applies when `GOOGLE_TTS_RATE` is unset.
+- **Queue:** `episode_job.py check` and `load` take topic files beside version 1 jobs. `preview.py --job` compiles a topic, renders it, and writes `<out>.youtube.json` with the chapter list from the real chapter start times (listed only when YouTube would show it: three chapters or more, each at least 10 seconds).
 - **Java:** `EpisodeJobFolders` reads the header and `publish_at` from `meta` for version 2. `IllustratedVideoPipeline` takes title, description and tags from `<out>.youtube.json` after a render, before moving the file to `done/`.
 - **Examples:** `tools/stickman/topics/moon-south-pole.json` (the plan's worked example), `dog-over-paradise.json` (the Yudhishthira myth as beats) and `broken-example.json` (fails with readable reasons).
-- **Not run yet:** a full queued → mp4 render of a topic, because the narration uses Google Cloud quota. The Java tests were written but not run here (Maven could not fetch dependencies offline).
+- **Not run yet:** a full queued → mp4 render of a topic, because the narration uses the Cloud project's quota. The Java tests were written but not run here (Maven could not fetch dependencies offline).
 
 ## Status 2026-12-12: quality gate and contact sheet, stage 7 of the upgrade plan
 

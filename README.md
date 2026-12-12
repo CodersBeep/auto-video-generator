@@ -25,7 +25,7 @@ The publishing worker claims an upload, uses the channel’s OAuth credentials, 
 
 ## Configure narration
 
-Enable the Text-to-Speech API in Google Cloud and set `GOOGLE_TTS_API_KEY` in `.env`. Use `GOOGLE_TTS_VOICE` and `GOOGLE_TTS_RATE` to choose a Chirp 3 HD voice and speaking rate. Illustrated renders use Whisper for word timing. On local machines, set it up using the [animator README](tools/animator/README.md).
+Set `GOOGLE_CLOUD_PROJECT` in `.env` and configure Google Application Default Credentials. For local development, run `gcloud auth application-default login`. Narration uses Gemini 3.1 Flash TTS on Google Cloud with the Orus voice and the delivery prompt from the Everest episode. Illustrated renders use Whisper for word timing. On local machines, set it up using the [animator README](tools/animator/README.md).
 
 ## Generate scripts from a topic
 
@@ -94,7 +94,7 @@ The worker uses WAL mode, foreign key checks, and a single pooled connection. Re
 
 ## Ten-shot character animation test
 
-From the repository root, run the station shortcut story with Java 21, Python 3.9+, FFmpeg and ffprobe on PATH, and `GOOGLE_TTS_API_KEY` in `.env`.
+From the repository root, run the station shortcut story with Java 21, Python 3.9+, FFmpeg and ffprobe on PATH, and Google Cloud narration configured.
 
 ```sh
 python3 -B tools/stickman/preview.py storage/temp/station-shortcut/final.mp4 \

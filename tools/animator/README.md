@@ -22,8 +22,9 @@ python3 preview.py out.mp4 --episode ../animator/examples/pandora-jar.json
 Automatic episodes: the animator is `preview.py`'s default engine, so `--topic` and `--auto-topic` write the
 script, then `tools/stickman/director.py` stages it and the animator renders it. This is the command the Java app
 runs for each trend job. The staged episode is saved next to the video as `<name>.episode.json` and the vision
-check's scores as `<name>.vision.json`; `--plan-only` stops after staging. Set `GOOGLE_TTS_API_KEY` in the repo
-`.env` or environment. `GOOGLE_TTS_VOICE` and `GOOGLE_TTS_RATE` override the default voice and speaking rate.
+check's scores as `<name>.vision.json`; `--plan-only` stops after staging. Set `GOOGLE_CLOUD_PROJECT` in the repo
+`.env` or environment and configure Google Application Default Credentials. Google Cloud runs the Everest episode's
+Gemini 3.1 Flash TTS model, Orus voice, and delivery prompt.
 
 For local word alignment, install `mlx-whisper` on Apple Silicon or `faster-whisper` on other systems. Use the
 same Python interpreter as the renderer, or set `NARRATION_ALIGN_PYTHON` to the interpreter with Whisper installed.

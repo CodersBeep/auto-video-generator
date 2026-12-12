@@ -215,7 +215,6 @@ def main():
                     if sheet["problems"]:
                         parser.exit(1, "The contact sheet found text outside the safe area:\n"
                                     + "\n".join(f"- {problem}" for problem in sheet["problems"]) + "\n")
-                args.topic_rate = topic["voice"]["pace"]
             with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
                 rendered = render_episode(staged, Path(directory), output, args)
             if topic:

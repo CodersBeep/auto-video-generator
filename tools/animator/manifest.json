@@ -5153,7 +5153,7 @@
       "close"
     ],
     "voice_engines": [
-      "google"
+      "google-gemini"
     ],
     "grid_cells": 200
   },

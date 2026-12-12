@@ -1,7 +1,8 @@
-"""Google Cloud Chirp narration with cached takes and local word alignment."""
+"""Google Cloud Gemini narration with the Orus voice and the Everest delivery prompt."""
 import argparse
 import base64
 import hashlib
+import io
 import json
 import os
 import re
@@ -9,7 +10,9 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+import wave
 
+from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -20,11 +23,15 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "storage" / "cache" / "tts"
 SAMPLE_RATE = 24000
 
+MODEL = "gemini-3.1-flash-tts-preview"
 ENDPOINT = "https://texttospeech.googleapis.com/v1/text:synthesize"
-VOICE = "en-IN-Chirp3-HD-Orus"
-RATE = 0.95  # speaking rate, 0.25-2.0
-MAX_BYTES = 5000
-GOOGLE_CHUNK_WORDS = 280  # about 1,700 characters
+VOICE = "Orus"
+STYLE = ("Narrate this as a warm, deep-voiced Indian storyteller telling an ancient myth in a "
+         "documentary, unhurried and intimate, with natural pauses after sentences and a long "
+         "dramatic beat before reveals, with a gentle Indian English accent:")
+CHUNK_WORDS = 380
+MAX_BYTES = 4000
+MAX_WAIT = 60
 
 
 class GoogleTTSError(RuntimeError):
@@ -32,7 +39,11 @@ class GoogleTTSError(RuntimeError):
 
 
 class GoogleTTSQuotaError(GoogleTTSError):
-    """The project's quota or billing stopped the request (HTTP 429)."""
+    """The project's quota stopped the request."""
+
+
+class NarrationBlocked(GoogleTTSError):
+    """Gemini declined the submitted narration."""
 
 
 def _env(names, environ=None):
@@ -49,80 +60,125 @@ def _env(names, environ=None):
     return values
 
 
-def api_key(environ=None):
-    return _env(("GOOGLE_TTS_API_KEY",), environ).get("GOOGLE_TTS_API_KEY", "")
-
-
-def voice(environ=None):
-    return _env(("GOOGLE_TTS_VOICE",), environ).get("GOOGLE_TTS_VOICE") or VOICE
-
-
-def speed(environ=None, default=RATE):
-    """GOOGLE_TTS_RATE when it is a number from 0.5 to 2.0, else the supplied default."""
+@lru_cache(maxsize=1)
+def cloud_auth():
+    config = _env(("GOOGLE_CLOUD_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS"))
+    project = config.get("GOOGLE_CLOUD_PROJECT")
+    credentials_file = config.get("GOOGLE_APPLICATION_CREDENTIALS")
     try:
-        value = float(_env(("GOOGLE_TTS_RATE",), environ).get("GOOGLE_TTS_RATE", ""))
+        import google.auth
+        from google.auth.transport.requests import Request
+    except ImportError:
+        if not project:
+            raise GoogleTTSError("Set GOOGLE_CLOUD_PROJECT to the Cloud Text-to-Speech project") from None
+        try:
+            token = subprocess.run(
+                ["gcloud", "auth", "application-default", "print-access-token"],
+                check=True, capture_output=True, text=True, timeout=45,
+                env={**os.environ, "GOOGLE_APPLICATION_CREDENTIALS": credentials_file} if credentials_file else None,
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            raise GoogleTTSError("Cloud authentication failed. Configure Google Application Default Credentials.") from None
+        return lambda: {"Authorization": f"Bearer {token}", "X-Goog-User-Project": project}
+
+    from google.auth.exceptions import GoogleAuthError
+
+    scopes = ["https://www.googleapis.com/auth/cloud-platform"]
+    try:
+        if credentials_file:
+            credentials, detected_project = google.auth.load_credentials_from_file(credentials_file, scopes=scopes)
+        else:
+            credentials, detected_project = google.auth.default(scopes=scopes)
+    except (GoogleAuthError, OSError, ValueError):
+        raise GoogleTTSError("Cloud authentication failed. Configure Google Application Default Credentials.") from None
+    project = project or getattr(credentials, "quota_project_id", None) or detected_project
+    if not project:
+        raise GoogleTTSError("Set GOOGLE_CLOUD_PROJECT to the Cloud Text-to-Speech project")
+
+    def headers():
+        values = {}
+        try:
+            credentials.before_request(Request(), "POST", ENDPOINT, values)
+        except GoogleAuthError:
+            raise GoogleTTSError("Google Cloud credentials could not be refreshed") from None
+        values["x-goog-user-project"] = project
+        return values
+
+    return headers
+
+
+def request_body(text):
+    return {
+        "input": {"prompt": STYLE, "text": text},
+        "voice": {"languageCode": "en-IN", "name": VOICE, "modelName": MODEL},
+        "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": SAMPLE_RATE},
+    }
+
+
+def retry_seconds(headers, body):
+    """Seconds the server asks us to wait: Retry-After, else the retryDelay in the error details, else None."""
+    value = (headers or {}).get("Retry-After")
+    try:
+        if value:
+            return float(value)
     except ValueError:
-        return default
-    return value if 0.5 <= value <= 2.0 else default
+        pass
+    match = re.search(r'"retryDelay"\s*:\s*"([\d.]+)s"', body or "")
+    return float(match[1]) if match else None
 
 
-def language(name):
-    """en-IN-Chirp3-HD-Orus -> en-IN."""
-    return "-".join(name.split("-")[:2])
+def quota_message(body, delay):
+    try:
+        details = json.loads(body)["error"].get("details", [])
+    except (ValueError, KeyError, TypeError):
+        details = []
+    limits = sorted({violation["quotaId"] for detail in details for violation in detail.get("violations", [])
+                     if violation.get("quotaId")})
+    limit = f" ({', '.join(limits)})" if limits else ""
+    retry = f" Google suggested retrying after {delay:g} seconds." if delay is not None else ""
+    return f"Gemini narration quota reached{limit}.{retry} Cached audio is available for a retry."
 
 
-def request_body(name, text, rate=RATE):
-    return {"input": {"text": text}, "voice": {"languageCode": language(name), "name": name},
-            "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": SAMPLE_RATE, "speakingRate": rate}}
-
-
-def request_pcm(voice, text, key, *, ffmpeg="ffmpeg", sleep=time.sleep,
-                opener=urllib.request.urlopen, rate=RATE):
-    """Synthesize raw 16-bit mono PCM at SAMPLE_RATE."""
-    if not key:
-        raise GoogleTTSError("GOOGLE_TTS_API_KEY is not set (environment or the repo's .env)")
-    if len(text.encode("utf-8")) > MAX_BYTES:
-        raise GoogleTTSError(f"a Google take is limited to {MAX_BYTES} bytes")
-    payload = request_body(voice, text, rate)
-    body = json.dumps(payload).encode("utf-8")
-    problem = "no attempt"
-    headers = {"Content-Type": "application/json", "X-Goog-Api-Key": key}
+def request_pcm(text, *, sleep=time.sleep, opener=urllib.request.urlopen, auth_headers=None):
+    """Generate mono 24 kHz PCM with Gemini on Google Cloud Text-to-Speech."""
+    body = json.dumps(request_body(text)).encode("utf-8")
+    headers = auth_headers or cloud_auth()
+    waited = False
+    problem = "the response contained no audio"
     for attempt in range(3):
-        request = urllib.request.Request(ENDPOINT, data=body, method="POST", headers=headers)
+        request = urllib.request.Request(ENDPOINT, data=body, method="POST",
+                                         headers={"Content-Type": "application/json", **headers()})
         try:
             with opener(request, timeout=300) as response:
                 data = json.load(response)
-            audio = base64.b64decode(data.get("audioContent") or "")
-            if audio:
-                result = subprocess.run([ffmpeg, "-v", "error", "-i", "-", "-ac", "1",
-                                         "-ar", str(SAMPLE_RATE), "-f", "s16le", "-"],
-                                        input=audio, capture_output=True, check=True)
-                if result.stdout:
-                    return result.stdout
-            problem = "the response held no audio"
+            if data.get("audioContent"):
+                with wave.open(io.BytesIO(base64.b64decode(data["audioContent"])), "rb") as audio:
+                    if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (1, 2, SAMPLE_RATE):
+                        raise GoogleTTSError("Google Cloud returned an unexpected audio format")
+                    pcm = audio.readframes(audio.getnframes())
+                if pcm:
+                    return pcm
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", "replace")
-            detail = scrub(detail, key)[:300]
             if error.code == 429:
-                raise GoogleTTSQuotaError("Google TTS quota reached (HTTP 429); cached takes are kept") from None
+                delay = retry_seconds(error.headers, detail)
+                if waited or (delay is not None and delay > MAX_WAIT):
+                    raise GoogleTTSQuotaError(quota_message(detail, delay)) from None
+                waited = True
+                sleep(min(MAX_WAIT, delay if delay is not None else MAX_WAIT))
+                continue
+            if error.code == 400 and re.search(r"\b(?:blocked|safety)\b", detail, re.I):
+                raise NarrationBlocked("Google Cloud rejected this batch on content grounds") from None
             if error.code in (400, 401, 403, 404):
-                raise GoogleTTSError(f"Google TTS rejected the request (HTTP {error.code}): {detail}") from None
-            problem = f"HTTP {error.code}: {detail[:200]}"
-        except (ValueError, TypeError, AttributeError):
-            problem = "the response was not readable audio"
+                raise GoogleTTSError(f"Cloud Gemini rejected the request (HTTP {error.code}): {detail[:300]}") from None
+            problem = f"HTTP {error.code}"
+        except (ValueError, TypeError, EOFError, wave.Error):
+            problem = "the response was not readable WAV audio"
         except (urllib.error.URLError, OSError) as error:
-            problem = f"network error ({scrub(error, key)[:200]})"
+            problem = f"network error ({type(error).__name__})"
         if attempt < 2:
-            sleep(5 * 2 ** attempt)
-    raise GoogleTTSError(f"Google TTS failed: {problem}")
-
-
-def scrub(text, key):
-    """The text with the key (and anything shaped like a Google API key) removed."""
-    text = str(text)
-    if key:
-        text = text.replace(key, "***")
-    return re.sub(r"AIza[0-9A-Za-z_\-]{20,}", "***", text)
+            sleep(5 * (attempt + 1))
+    raise GoogleTTSError(f"Cloud Gemini TTS failed: {problem}")
 
 
 def cache_key(model, voice, style, text):
@@ -215,13 +271,20 @@ def write_cache(path, data):
         temporary_path.unlink(missing_ok=True)
 
 
-def take_for(text, voice_name, rate, key, ffmpeg, work, name, aligner=None, requester=None):
+def take_for(text, ffmpeg, work, name, aligner=None, requester=None):
     """(wav path, words) for one take of narration text, from the cache or one request. Words are unsqueezed."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    stem = CACHE / cache_key("google-chirp3-hd", voice_name, f"google rate {rate}", text)
+    stem = CACHE / cache_key("cloud:" + MODEL, VOICE, STYLE, text)
     pcm_path, words_path = stem.with_suffix(".pcm"), stem.with_suffix(".words.json")
     if not pcm_path.is_file():
-        pcm = synthesize(text, voice_name, rate, key, ffmpeg, requester)
+        blocked_path = stem.with_suffix(".blocked")
+        if blocked_path.is_file():
+            raise NarrationBlocked("Gemini rejected this batch in an earlier render")
+        try:
+            pcm = synthesize(text, requester)
+        except NarrationBlocked:
+            write_cache(blocked_path, b"blocked")
+            raise
         write_cache(pcm_path, pcm)
     wav = Path(work) / f"{name}.wav"
     # Level the takes alike (the loudness of each request varies); the voice is mixed again later.
@@ -240,9 +303,8 @@ def take_for(text, voice_name, rate, key, ffmpeg, work, name, aligner=None, requ
     return wav, words
 
 
-def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None, topic_rate=RATE):
+def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None):
     """Narrate each batch once and return its aligned MP3 clips by item key."""
-    key, voice_name, rate = api_key(), voice(), speed(default=topic_rate)
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     out = {}
@@ -268,11 +330,30 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
             if finish:
                 finish(t, path, shot_words)
 
-    chunks = chunk_items([(k, t.strip()) for k, t in items if t and t.strip()], GOOGLE_CHUNK_WORDS)
-    for number, chunk in enumerate(chunks):
+    number = 0
+
+    def render_chunk(chunk):
+        nonlocal number
+        number += 1
         text = "\n\n".join(t for _, t in chunk)
-        wav, words = take_for(text, voice_name, rate, key, ffmpeg, work, f"google-take-{number}", aligner, requester)
+        try:
+            wav, words = take_for(text, ffmpeg, work, f"google-take-{number}", aligner, requester)
+        except NarrationBlocked as error:
+            if len(chunk) == 1:
+                raise NarrationBlocked(f"Gemini rejected narration for item {chunk[0][0]}: {error}") from None
+            midpoint = len(chunk) // 2
+            render_chunk(chunk[:midpoint])
+            render_chunk(chunk[midpoint:])
+            return
         build(chunk, wav, words, number)
+
+    value = _env(("NARRATION_GEMINI_CHUNK_WORDS",)).get("NARRATION_GEMINI_CHUNK_WORDS", "")
+    try:
+        chunk_words = int(value)
+    except ValueError:
+        chunk_words = CHUNK_WORDS
+    for chunk in chunk_items([(k, t.strip()) for k, t in items if t and t.strip()], max(1, chunk_words)):
+        render_chunk(chunk)
     return out
 
 
@@ -285,7 +366,7 @@ def _probe(ffmpeg, path):
 
 
 def text_parts(text):
-    """Split long scripts at whitespace within Google's UTF-8 request limit."""
+    """Split long scripts at whitespace before the request gets too long."""
     while len(text.encode("utf-8")) > MAX_BYTES:
         prefix = text.encode("utf-8")[:MAX_BYTES].decode("utf-8", errors="ignore")
         boundary = max((i for i, char in enumerate(prefix) if char.isspace()), default=len(prefix)) or len(prefix)
@@ -295,14 +376,13 @@ def text_parts(text):
         yield text
 
 
-def synthesize(text, voice_name, rate, key, ffmpeg, requester=None):
+def synthesize(text, requester=None):
     request = requester or request_pcm
-    return b"".join(request(voice_name, part, key, ffmpeg=ffmpeg, rate=rate) for part in text_parts(text))
+    return b"".join(request(part) for part in text_parts(text))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--voice", default=voice())
     parser.add_argument("--file", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", default="ffmpeg")
@@ -311,7 +391,7 @@ def main():
     if not text:
         parser.error("narration text is empty")
     try:
-        pcm = synthesize(text, args.voice, speed(), api_key(), args.ffmpeg)
+        pcm = synthesize(text)
         subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "s16le", "-ar", str(SAMPLE_RATE),
                         "-ac", "1", "-i", "-", "-c:a", "libmp3lame", str(args.output)],
                        input=pcm, check=True)

@@ -3,7 +3,6 @@ package com.youtube.automation.service.narration;
 import com.youtube.automation.config.properties.FfmpegProperties;
 import com.youtube.automation.config.properties.TtsProperties;
 import com.youtube.automation.constants.AppConstants;
-import com.youtube.automation.entity.GenerationSettings;
 import com.youtube.automation.entity.Scene;
 import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.exception.ErrorCode;
@@ -32,7 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@link NarrationGenerationService} backed by Google Cloud Text-to-Speech.
+ * {@link NarrationGenerationService} backed by Google Cloud Gemini Text-to-Speech.
  *
  * <p>The body of the video is narrated as ONE continuous track
  * ({@value #BODY_NARRATION_FILE}) rather than per-scene clips, so the voice
@@ -70,7 +69,6 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
                     "No scenes to narrate for job " + jobId);
         }
 
-        String voice = resolveVoice(job.getSettings());
         Path audioDir = storageService.getAudioPath(jobId);
         storageService.clearDirectory(audioDir);
 
@@ -79,7 +77,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
             if (scene.getRole() == SceneRole.HOOK) {
                 // The hook is a discrete opening beat: its own short audio file.
                 Path output = audioDir.resolve("scene_" + scene.getSceneNumber() + AppConstants.AUDIO_FILE_EXTENSION);
-                synthesizeScene(scene.getScriptText(), voice, output, scene.getSceneNumber());
+                synthesizeScene(scene.getScriptText(), output, scene.getSceneNumber());
                 scene.setAudioPath(output.toString());
                 scene.setDurationSeconds(ffprobeService.decodedAudioDurationSeconds(output));
             } else {
@@ -87,9 +85,9 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
             }
         }
 
-        log.info("Narrating {} body scenes (+{} hook) for job {} with voice {} as one continuous track",
-                bodyScenes.size(), scenes.size() - bodyScenes.size(), jobId, voice);
-        synthesizeContinuousBody(bodyScenes, voice, audioDir);
+        log.info("Narrating {} body scenes (+{} hook) for job {} with Gemini Orus as one continuous track",
+                bodyScenes.size(), scenes.size() - bodyScenes.size(), jobId);
+        synthesizeContinuousBody(bodyScenes, audioDir);
         sceneRepository.saveAll(scenes);
     }
 
@@ -103,7 +101,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
      * visuals from these), and every body scene's {@code audioPath} points at
      * the shared track.
      */
-    private void synthesizeContinuousBody(List<Scene> bodyScenes, String voice, Path audioDir) {
+    private void synthesizeContinuousBody(List<Scene> bodyScenes, Path audioDir) {
         if (bodyScenes.isEmpty()) {
             return;
         }
@@ -135,7 +133,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
             for (int i = 0; i < allSentences.size(); i++) {
                 Path part = Files.createTempFile("tts-body-s" + i + "-", AppConstants.AUDIO_FILE_EXTENSION);
                 parts.add(part);
-                runGoogleTts(allSentences.get(i), voice, part, i);
+                runGoogleTts(allSentences.get(i), part, i);
                 double audioDur = ffprobeService.decodedAudioDurationSeconds(part);
                 boolean isGlobalLast = i == allSentences.size() - 1;
                 slots[i] = audioDur + (isGlobalLast ? 0 : pause);
@@ -177,7 +175,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
      * with silence between them so the delivery breathes; otherwise the whole
      * scene is a single TTS call (the cheap path).
      */
-    private void synthesizeScene(String text, String voice, Path output, int sceneNumber) {
+    private void synthesizeScene(String text, Path output, int sceneNumber) {
         if (!StringUtils.hasText(text)) {
             throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
                     "Scene " + sceneNumber + " has empty script text");
@@ -185,7 +183,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
         double pause = ttsProperties.sentencePauseSeconds();
         List<String> sentences = pause > 0 ? ScriptSplitter.splitSentences(text) : List.of();
         if (sentences.size() <= 1) {
-            runGoogleTts(text, voice, output, sceneNumber);
+            runGoogleTts(text, output, sceneNumber);
             return;
         }
 
@@ -194,7 +192,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
             for (int i = 0; i < sentences.size(); i++) {
                 Path part = Files.createTempFile("tts-scene-" + sceneNumber + "-s" + i + "-", AppConstants.AUDIO_FILE_EXTENSION);
                 parts.add(part);
-                runGoogleTts(sentences.get(i), voice, part, sceneNumber);
+                runGoogleTts(sentences.get(i), part, sceneNumber);
             }
             ffmpegCommandExecutor.execute(
                     ffmpegCommandBuilder.buildSentenceConcatCommand(parts, pause, output),
@@ -213,7 +211,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
         }
     }
 
-    private void runGoogleTts(String text, String voice, Path output, int sceneNumber) {
+    private void runGoogleTts(String text, Path output, int sceneNumber) {
         if (!StringUtils.hasText(text)) {
             throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
                     "Scene " + sceneNumber + " has empty script text");
@@ -231,7 +229,6 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
         try {
             List<String> command = List.of(
                     ttsProperties.python(), ttsProperties.scriptPath(),
-                    "--voice", voice,
                     "--file", textFile.toAbsolutePath().toString(),
                     "--output", output.toAbsolutePath().toString(),
                     "--ffmpeg", ffmpegProperties.binaryPath()
@@ -242,7 +239,7 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
                 result = ProcessRunner.run(command, Duration.ofSeconds(ttsProperties.timeoutSeconds()), true);
             } catch (IOException e) {
                 throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
-                        "Failed to start the Google Cloud narration script", e);
+                        "Failed to start the Google Cloud Gemini narration script", e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new PipelineException(ErrorCode.NARRATION_GENERATION_FAILED,
@@ -270,14 +267,6 @@ public class NarrationGenerationServiceImpl implements NarrationGenerationServic
                 // best-effort cleanup
             }
         }
-    }
-
-    private String resolveVoice(GenerationSettings settings) {
-        if (settings != null && StringUtils.hasText(settings.getVoiceId())
-                && !settings.getVoiceId().endsWith("Neural")) {
-            return settings.getVoiceId().strip();
-        }
-        return ttsProperties.defaultVoice();
     }
 
     private static long sizeOrZero(Path p) {

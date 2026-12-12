@@ -26,10 +26,10 @@ export const BEAT_TRANSITIONS = TRANSITIONS.filter(kind => kind !== "continue") 
   Exclude<(typeof TRANSITIONS)[number], "continue">[];
 /** Framings a story beat may ask for; object and detail shots are the sentence-shot pass's choice. */
 export const STORY_SHOTS = SHOTS.filter(shot => ["extreme-wide", "establishing", "wide", "medium", "close"].includes(shot));
-const VOICE_ENGINES = ["google"] as const;
-// Older queue files may still name a retired provider. They now use Google Cloud.
+const VOICE_ENGINES = ["google-gemini"] as const;
+// Older queue files may still name a retired provider. They now use Gemini Orus.
 const TopicVoiceEngine = z.enum(["google", "google-gemini", "sarvam", "gemini", "magpie", "edge"])
-  .default("google").transform(() => "google" as const);
+  .default("google-gemini").transform(() => "google-gemini" as const);
 
 export const SAY_SENTENCES = 3;
 export const SAY_WORDS = 60;
@@ -423,8 +423,8 @@ export const Topic = z.object({
   palette: z.string().default("aegean"),
   /** Myths name their tradition: it picks gods' looks, places and mood grades. */
   tradition: MythTradition.optional(),
-  voice: z.object({engine: TopicVoiceEngine, pace: z.number().min(0.5).max(1.5).default(0.95)})
-    .strict().default({engine: "google", pace: 0.95}),
+  voice: z.object({engine: TopicVoiceEngine, pace: z.number().min(0.5).max(1.5).default(0.93)})
+    .strict().default({engine: "google-gemini", pace: 0.93}),
   cast: z.record(id, Look).default({}),
   chapters: z.array(Chapter).min(1).max(14),
 }).strict().superRefine((topic, ctx) => {

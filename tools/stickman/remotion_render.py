@@ -794,8 +794,7 @@ def render_episode(source, work, output, args):
     wanted = [(index, scene.get("narration", "")) for index, scene in enumerate(scenes)]
     if cta:
         wanted.append(("cta", cta))
-    clips = google_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish,
-                                    topic_rate=getattr(args, "topic_rate", google_tts.RATE))
+    clips = google_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish)
     narrated = [clips.get(index) for index in range(len(scenes))]
     cta_audio = clips.get("cta")
     voices = [item[0] if item else None for item in narrated]

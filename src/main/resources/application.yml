@@ -136,7 +136,6 @@ app:
   tts:
     python: ${ILLUSTRATED_PYTHON:python3}
     script-path: ./tools/stickman/google_tts.py
-    default-voice: ${GOOGLE_TTS_VOICE:en-IN-Chirp3-HD-Orus}
     timeout-seconds: ${TTS_TIMEOUT_SECONDS:120}
     sentence-pause-seconds: ${TTS_SENTENCE_PAUSE_SECONDS:0.4}
 

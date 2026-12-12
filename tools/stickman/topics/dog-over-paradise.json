@@ -19,7 +19,7 @@
   },
   "tradition": "Indian",
   "voice": {
-    "engine": "google",
+    "engine": "google-gemini",
     "pace": 0.93
   },
   "cast": {
