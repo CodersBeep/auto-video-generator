@@ -222,7 +222,13 @@ python3 tools/stickman/compile_topic.py check tools/stickman/topics/kailasa-ello
 python3 tools/stickman/quality_gate.py sheet tools/stickman/topics/kailasa-ellora-photos.json storage/cache/photo-sheets/kailasa
 ```
 
-A `photo` takes an optional `caption` and `heading` of up to 8 words and 48 characters each. `focus` can be `center`, `left`, `right`, `top`, or `bottom`. `move` can be `push-in` (the default), `pull-out`, `pan-left`, or `pan-right`. Keep the beat at or below 10 seconds. `at_word` or `at` cues the heading and caption.
+A `photo` defaults to `"style": "full-bleed"` with a warm grade and one smooth move. Use `"style": "framed"` for the cream mat or `"grade": "bw"` for archival monochrome. A photo takes an optional `caption` and `heading` of up to 8 words and 48 characters each. `focus` accepts `center`, `left`, `right`, `top`, and `bottom`. `move` accepts `push-in` (the default), `pull-out`, `pan-left`, and `pan-right`. The documentary gate allows up to 6.5 seconds per photo. `at_word` or `at` cues the heading and caption.
+
+A `photo`, `cutout`, or `map` can also carry a timed gold keyword, for example `"keyword": {"text": "10 July 1856", "sub": "Austrian Empire", "at_word": "July", "place": "left"}`. Positions are `top`, `center`, `bottom`, `left`, and `right`. On a map, `"base": "paper"` gives the map parchment and timed red pins with typed labels.
+
+A `split` takes `left` and `right` objects, each with a Commons `file` or a Commons `search` query and an optional `keyword`. Set a one-word `heading` over the divider and choose its `colour` (`orange` or `blue`). A `wave` takes a `label`, an optional hex `colour`, and an optional `frequency` of 0.5 to 8 cycles across the frame.
+
+Set `"transition": "leak"` on the incoming beat for a 0.4-second film burn. Documentary shots default to a leak between consecutive photos, before/after cards, cutouts, or splits. The host always cuts at the spoken boundary.
 
 A `before_after` takes `before` and `after` objects, each with a `file` and a `label` of up to 3 words and 20 characters. It also takes an optional `heading` of up to 8 words and 48 characters. Use `at_word` or `at` to cue the wipe. It starts at 2 seconds by default.
 

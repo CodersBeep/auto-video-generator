@@ -27,7 +27,8 @@ export const BOUNDS_MARK = "TEXT_BOUNDS ";
 const STAGING = new Set(["timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line",
   "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions", "words",
   "key", "accent", "counter", "replay", "inset", "time"]);
-const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "board", "cutout", "host", "kinetic_title", ...EVIDENCE_KINDS] as const;
+const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after",
+  "split", "wave", "chart", "facts", "board", "cutout", "host", "kinetic_title", ...EVIDENCE_KINDS] as const;
 const OVERLAYS = ["stamp", "number", "person"] as const;
 
 type Scene = EpisodeSpec["scenes"][number];
@@ -132,8 +133,9 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
     if (scene.card?.chapter) chapter = scene.card.title ?? scene.id;
     const base = {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene)};
     if (scene.host) return [{...base, at: hostMoment(scene, episode.fps) ?? momentOf(scene)}];
-    const cuts = fullFrame(scene) ? (scene.picture_cuts ?? []).map(t => ({t, shot: "reframe"}))
-      : scene.card ? [] : (scene.camera ?? []).filter(key => key.ease === "cut" && key.t > 0 && key.t < scene.duration);
+    const cuts = scene.photo || scene.split || scene.wave || scene.card ? []
+      : fullFrame(scene) ? (scene.picture_cuts ?? []).map(t => ({t, shot: "reframe"}))
+      : (scene.camera ?? []).filter(key => key.ease === "cut" && key.t > 0 && key.t < scene.duration);
     const edges = [0, ...cuts.map(cut => cut.t), scene.duration];
     const moments = edges.slice(0, -1).map((start, i) => {
       const end = edges[i + 1];

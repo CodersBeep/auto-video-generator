@@ -139,7 +139,7 @@
         },
         {
           "id": "courtyard-photo",
-          "say": "From the courtyard, you can see the gap the workers cut between temple and cliff.",
+          "say": "The courtyard reveals the gap workers cut between the temple and the cliff.",
           "show": {
             "type": "photo",
             "file": "File:Ellora Caves, India, Kailasa Temple.jpg",

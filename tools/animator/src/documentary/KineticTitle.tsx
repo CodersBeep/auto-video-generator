@@ -60,7 +60,6 @@ export function KineticTitleGraphic({title, t, theme, width, height}: {
   const glow = style === "glow";
   const shine = count ? ease("out", (progress - 0.65) / 0.35) : entrance;
   const flash = slam && elapsed >= 0 ? 0.25 * (1 - ease("out", elapsed / 0.19)) : 0;
-  const shake = slam ? Math.sin(progress * 26) * (1 - progress) ** 3 * px(14) : 0;
   const scale = slam ? 1 + (1 - progress) ** 3 * 0.26 : glow ? 0.89 + 0.11 * entrance : 1;
   const opacity = elapsed < 0 ? 0 : glow ? entrance : slam ? ease("out", elapsed / 0.08) : 1;
   const safeWidth = width * (1 - 2 * theme.spacing.safe_x);
@@ -78,7 +77,7 @@ export function KineticTitleGraphic({title, t, theme, width, height}: {
     </AbsoluteFill>}
     <div style={{position: "relative", display: "flex", flexDirection: "column", alignItems: "center", opacity,
       transform: `translateY(${-px(32)}px)`}}>
-      <div style={{transform: `translateX(${shake}px) scale(${scale})`,
+      <div style={{transform: `scale(${scale})`,
         filter: glow && progress < 1 ? `blur(${px(5) * (1 - entrance)}px)` : undefined,
         color: "#fffaf4", textShadow: `0 2px ${px(7)}px #15112480, 0 0 ${px(24)}px ${tones.accent},
           0 0 ${px(78)}px ${tones.accent}`,

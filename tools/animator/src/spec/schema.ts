@@ -69,7 +69,7 @@ export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as cons
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
   "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave", "lightning-strike", "sun-disc", "motion-trail",
   "light-cone", "radiant-burst", "dark-entity", "arch-inset", "spreading-stain", "silhouette-crowd"] as const;
-export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe", "slide"] as const;
+export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe", "slide", "leak"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
 /** An actor or prop id, optionally with a part: "jar" or "jar.lid". */
@@ -438,7 +438,7 @@ const mapRing = z.array(lonLat).min(3);
 const mapLand = z.array(z.object({name: z.string(), focus: z.boolean().optional(), rings: z.array(mapRing)})).max(400);
 const mapTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
 const mapLabel = overlayCopy(5, 32);
-export const MapBase = z.enum(["flat", "relief"]);
+export const MapBase = z.enum(["flat", "relief", "paper"]);
 
 /**
  * A region map filling the frame (documentary/RegionMap.tsx), as built by tools/stickman/maps.py from a compact spec
@@ -583,8 +583,34 @@ export const DocumentReveal = z.object({
 export const MAX_COMPARE_ROWS = 5;
 export const COMMONS_FOCUS = ["center", "left", "right", "top", "bottom"] as const;
 export const PHOTO_MOVES = ["push-in", "pull-out", "pan-left", "pan-right"] as const;
+export const photoLook = {
+  style: z.enum(["full-bleed", "framed"]).default("full-bleed"),
+  grade: z.enum(["warm", "bw"]).default("warm"),
+};
+export const KEYWORD_IN = 0.6;
+export const keywordFields = {
+  text: overlayCopy(8, 48),
+  sub: overlayCopy(8, 48).optional(),
+  place: z.enum(["top", "center", "bottom", "left", "right"]).default("center"),
+};
+export const Keyword = z.object({...keywordFields, start: z.number().nonnegative().default(0),
+  at_word: z.string().trim().min(1).max(32).optional()}).strict();
+export type KeywordSpec = z.infer<typeof Keyword>;
+export const splitFields = {
+  heading: overlayCopy(1, 20).optional(),
+  colour: z.enum(["orange", "blue"]).default("orange"),
+};
+export const waveFields = {
+  label: overlayCopy(8, 48),
+  colour: z.string().regex(/^#[0-9a-f]{6}$/i).default("#59caff"),
+  frequency: z.number().min(0.5).max(8).default(2),
+};
+export const Wave = z.object(waveFields).strict();
+export type WaveSpec = z.infer<typeof Wave>;
 export const CommonsTitle = z.string().trim().max(260).regex(/^File:[^\[\]{}<>|#\r\n]+$/u,
   "use an exact Commons title beginning with File:");
+const freeLicence = /^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i;
+const freeLicenceMessage = "Use a Commons photo with a public domain, CC0, CC BY or CC BY-SA licence";
 
 const commonsPhoto = {
   src: z.string().regex(/^images\/commons\/[a-f0-9]{64}\.jpg$/),
@@ -597,6 +623,7 @@ const commonsPhoto = {
 
 export const Photo = z.object({
   ...commonsPhoto,
+  ...photoLook,
   caption: overlayCopy(8, 48).optional(),
   heading: overlayCopy(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
@@ -604,6 +631,11 @@ export const Photo = z.object({
   start: z.number().nonnegative().default(0),
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
+
+const SplitSide = z.object({...commonsPhoto, licence: commonsPhoto.licence.regex(freeLicence, freeLicenceMessage),
+  keyword: Keyword.optional()}).strict();
+export const Split = z.object({...splitFields, left: SplitSide, right: SplitSide}).strict();
+export type SplitSpec = z.infer<typeof Split>;
 
 const labelledPhoto = z.object({...commonsPhoto, label: overlayCopy(3, 20)}).strict();
 
@@ -618,8 +650,7 @@ export const BeforeAfter = z.object({
 const evidencePhoto = z.object({
   ...commonsPhoto,
   author: evidenceText(72),
-  licence: evidenceText(36).regex(/^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i,
-    "Use a Commons photo with a public domain, CC0, CC BY or CC BY-SA licence"),
+  licence: evidenceText(36).regex(freeLicence, freeLicenceMessage),
 }).strict();
 const evidenceTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
 
@@ -991,6 +1022,9 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** Two sides with matching facts filling the frame. */
   compare: Comparison.optional(),
   photo: Photo.optional(),
+  keyword: Keyword.optional(),
+  split: Split.optional(),
+  wave: Wave.optional(),
   before_after: BeforeAfter.optional(),
   host: HostShot.optional(),
   wiki: Wiki.optional(),

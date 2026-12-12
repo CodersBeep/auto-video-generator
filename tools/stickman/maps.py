@@ -15,7 +15,7 @@ the bundled gazetteer ("Srinagar", "Leh, India") or {"lat", "lon"}. A line follo
 control, a disputed border) or runs `through` places and points. Every element starts at `start` seconds, or on its
 `at_word` once the voice is recorded (remotion_render.fit_overlays).
 
-Set `base` to "relief" for the bundled Natural Earth terrain, or use the default flat shading.
+Set `base` to "relief" for Natural Earth terrain or "paper" for parchment. The default is flat shading.
 
 Geometry is Natural Earth 1:10m (public domain), rebuilt by build_assets.py. Countries are drawn as Natural Earth
 draws them, with de facto borders; disputed areas follow its default point of view.
@@ -435,8 +435,8 @@ def build(spec):
     if "camera" in spec:
         return spec  # already built
     base = spec.get("base", "flat")
-    if base not in ("flat", "relief"):
-        raise MapError("base must be flat or relief")
+    if base not in ("flat", "relief", "paper"):
+        raise MapError("base must be flat, relief or paper")
     prefer = []
     view, focus, _ = area(spec.get("view", "world"))
     if focus:
@@ -674,7 +674,8 @@ def last_moment(record):
     camera = record.get("camera") or {}
     end = camera.get("start", 0) + camera.get("duration", 0)
     for kind, entry in timed_elements(record):
-        end = max(end, entry["start"] + entry.get("duration", 0.6) + 1.2)
+        entrance = 0.82 if kind == "pins" and record.get("base") == "paper" else 0.6
+        end = max(end, entry["start"] + entry.get("duration", entrance) + 1.2)
     return end
 
 

@@ -5,7 +5,8 @@ import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
-  CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields} from "./schema";
+  CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
+  keywordFields, photoLook, splitFields, waveFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -147,6 +148,7 @@ export const ABOUT_NEEDED = "someone is on screen, so name what the picture show
 export const NumberShow = z.object({type: z.literal("number"), ...numberFields}).strict();
 
 const label = (words: number, length: number) => overlayCopy(words, length);
+const keyword = z.object({...keywordFields, ...timing}).strict().optional();
 
 /** A thing in plain words for a picture ("magnifier", "rocket", "treaty"); the closest library icon is drawn. */
 const icon = z.string().trim().min(1).max(32).optional();
@@ -170,6 +172,7 @@ const mapPoint = z.union([mapPlace, z.object({lat: z.number().min(-90).max(90), 
 export const MapShow = z.object({
   type: z.literal("map"),
   base: MapBase.optional(),
+  keyword,
   view: mapArea.default("world"),
   zoom_from: z.union([mapArea, z.literal("previous")]).optional(),
   /** Countries or states to shade: "Pakistan", "region:Punjab, India", or {name, label, at_word}. */
@@ -296,12 +299,21 @@ export const PersonShow = z.object({type: z.literal("person"), ...personFields})
 export const PhotoShow = z.object({
   type: z.literal("photo"),
   file: CommonsTitle,
+  ...photoLook,
+  keyword,
   caption: label(8, 48).optional(),
   heading: label(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
   move: z.enum(PHOTO_MOVES).default("push-in"),
   ...timing,
 }).strict();
+
+const splitSide = z.union([
+  z.object({file: CommonsTitle, keyword}).strict(),
+  z.object({search: z.string().trim().min(2).max(120), keyword}).strict(),
+]);
+export const SplitShow = z.object({type: z.literal("split"), ...splitFields, left: splitSide, right: splitSide}).strict();
+export const WaveShow = z.object({type: z.literal("wave"), ...waveFields}).strict();
 
 const photoSide = z.object({file: CommonsTitle, label: label(3, 20)}).strict();
 
@@ -335,6 +347,7 @@ export const BoardShow = z.object({type: z.literal("board"), ...boardFields,
 }).strict();
 
 export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
+  keyword,
   layout: z.enum(["subject", "wall"]).default("subject"), file: CommonsTitle.optional(),
   ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
   icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
@@ -355,7 +368,7 @@ const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: Com
 
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
   CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
-  WikiShow, SearchShow, HeadlineShow, PostShow, TitleShow]);
+  WikiShow, SearchShow, HeadlineShow, PostShow, TitleShow, SplitShow, WaveShow]);
 const CutShow = z.object({at_word: timing.at_word}).passthrough().transform((entry, ctx) => {
   const {at_word, ...picture} = entry;
   const parsed = Show.safeParse(picture);
@@ -426,6 +439,13 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
       ({over: typeof item === "string" ? {} : item, path: ["show", "items", index]})) : []),
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
+  if ("keyword" in beat.show && beat.show.keyword) timed.push({over: beat.show.keyword, path: ["show", "keyword"]});
+  if (beat.show.type === "split") {
+    for (const side of ["left", "right"] as const) {
+      const entry = beat.show[side].keyword;
+      if (entry) timed.push({over: entry, path: ["show", side, "keyword"]});
+    }
+  }
   if (beat.show?.type === "title" && beat.show.style === "count" && !isCountTitle(beat.show.text)) {
     issue("count titles need a number (for example 1806 or 1,234.5)", ["show", "text"]);
   }
@@ -608,7 +628,7 @@ export const Topic = z.object({
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingBeat = chapter.beats[0];
     const openingShow = (openingBeat?.show ?? openingBeat?.shows?.[0])?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || (openingShow && evidenceKind(openingShow)))) {
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || openingShow === "split" || openingShow === "wave" || (openingShow && evidenceKind(openingShow)))) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -683,7 +703,7 @@ export function topicManifest() {
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
     shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
-    map: "{view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
+    map: "{base? (flat|relief|paper), keyword?, view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
       "style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
     quote: "{text (up to 180 characters), speaker (a cast id or a name), name (shown; needed for a cast id), role, year, " +
@@ -696,9 +716,12 @@ export function topicManifest() {
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
-    photo: "{file (exact Commons File: title), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
+    photo: "{file (exact Commons File: title), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, keyword?, at_word or at}: photo with motion and credit. Timing cues the caption and heading.",
+    keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, cutout, map, or either side of a split.",
+    split: "{left, right ({file or search, keyword?}), heading?, colour? (orange|blue)}: two credited Commons photos with a glowing divider.",
+    wave: "{label, colour? (#RRGGBB), frequency? (0.5–8 cycles across the frame)}: a glowing sine wave.",
     board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
-    cutout: "{colour, label?, layout: subject|wall}. Subject: file, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
+    cutout: "{colour, label?, keyword?, layout: subject|wall}. Subject: file, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
     search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",
