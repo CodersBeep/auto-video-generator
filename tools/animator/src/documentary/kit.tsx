@@ -7,6 +7,10 @@ import {fontStack, px as scaled, type Theme} from "../theme/themes";
 
 /** Seconds a card's last words stay whole on screen to be read (check.ts READ_HOLD). */
 export const READ_HOLD = 1.2;
+/** Chart and facts reveal timing, in sync with explainer_cards.py. */
+export const DATA_IN = 0.6;
+export const DATA_GAP = 0.65;
+export const dataDone = (items: readonly {start: number}[]) => items[items.length - 1].start + DATA_IN + READ_HOLD;
 /** Height of the heading block, in pixels at 1080p, when a card has one. */
 export const HEADING_SPACE = 118;
 
@@ -50,14 +54,14 @@ export function Backdrop({theme, focus = "50% 50%", children}: {theme: Theme; fo
 }
 
 /** The card's heading, top left, with its accent rule drawing out under it. */
-export function Heading({text, theme, t, height, opacity = 1}: {text?: string; theme: Theme; t: number; height: number;
-  opacity?: number}) {
+export function Heading({text, theme, t, height, opacity = 1, size = 54}: {text?: string; theme: Theme; t: number;
+  height: number; opacity?: number; size?: number}) {
   if (!text) return null;
   const px = scaled(height);
   const shown = ease("out", (t - 0.2) / theme.motion.enter);
   return <div style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`, top: `${theme.spacing.safe_y * 100}%`,
     opacity: shown * opacity, transform: `translateY(${px(theme.motion.slide) * (1 - shown)}px)`}}>
-    <div style={{fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: px(54), letterSpacing: "0.08em",
+    <div style={{fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: px(size), letterSpacing: "0.08em",
       color: theme.palette.ink, textShadow: `0 2px 14px ${theme.palette.background_edge}`}}>{text}</div>
     <div style={{marginTop: px(theme.spacing.unit * 1.5), height: px(3),
       width: px(220) * ease("entrance", (t - 0.4) / 0.7), background: theme.palette.accent}} />

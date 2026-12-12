@@ -8,6 +8,7 @@ import {fileURLToPath} from "node:url";
 import {check} from "../src/spec/check";
 import {RegionMap} from "../src/spec/schema";
 import {cameraAt, placeLabel, viewOf} from "../src/documentary/RegionMap";
+import {reliefTiles} from "../src/documentary/MapRelief";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -30,6 +31,39 @@ test("the map examples build and pass the checker", () => {
   assert.equal(kashmir.pins.length, 3);
   assert.equal(kashmir.lines[0].style, "dashed");
   assert.ok(kashmir.camera.from && kashmir.detail);
+});
+
+test("the prepared map accepts an optional base", () => {
+  const {map} = scene(prepared(), "kashmir");
+  assert.equal(RegionMap.parse(map).base, undefined);
+  assert.equal(RegionMap.parse({...map, base: "flat"}).base, "flat");
+  assert.equal(RegionMap.parse({...map, base: "relief"}).base, "relief");
+  assert.deepEqual(RegionMap.safeParse({...map, base: "satellite"}).error?.issues[0].path, ["base"]);
+});
+
+test("Srinagar's pin and its Natural Earth tile pixel project together through the zoom", () => {
+  const map = RegionMap.parse(scene(prepared(), "kashmir").map);
+  const pin = map.pins.find(({label}) => label === "Srinagar")!;
+  const width = 1920, height = 1080;
+  const aspect = width / height;
+  const k = Math.cos(map.lat0 * Math.PI / 180);
+  // Srinagar (about 74.81° E, 34.10° N) is at global pixel (7644.3, 1677) at 30 px/degree.
+  const pixel = [444.3, 777]; // relative to column 8, row 1 of the 900 px tiles
+  for (const t of [0, 1.5, 3, 9.5]) {
+    const {cx, cy, w} = cameraAt(map, t, 10, aspect);
+    const scale = width / w;
+    const view = [(cx - w / 2) / k, -cy - w / aspect / 2, (cx + w / 2) / k, -cy + w / aspect / 2] as const;
+    const tile = reliefTiles([...view]).find(({file}) => file === "8-1.jpg")!;
+    const [west, south, east, north] = tile.bounds;
+    const rasterX = (west * k - cx) * scale + width / 2 + pixel[0] / 900 * (east - west) * k * scale;
+    const rasterY = (-north - cy) * scale + height / 2 + pixel[1] / 900 * (north - south) * scale;
+    const pinX = (pin.at[0] * k - cx) * scale + width / 2;
+    const pinY = (-pin.at[1] - cy) * scale + height / 2;
+    const pixelTolerance = scale / 30;
+    assert.ok(Math.hypot(rasterX - pinX, rasterY - pinY) < pixelTolerance);
+  }
+  assert.deepEqual(reliefTiles([70, 10, 80, 20]).map(({file}) => file), ["8-2.jpg"]);
+  assert.deepEqual(reliefTiles([174, 68, 196, 96]).map(({file}) => file), ["11-0.jpg"]);
 });
 
 test("the checker says when a map element comes in too late to be read", () => {

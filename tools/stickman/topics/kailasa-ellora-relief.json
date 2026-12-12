@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "kailasa-ellora-relief",
+    "title": "Kailasa: A Temple Cut from Rock",
+    "publish_at": "2027-02-21T18:30:00+05:30",
+    "youtube": {
+      "title": "Kailasa at Ellora: A Temple Cut from Rock",
+      "description": "Find the Ellora Caves on a terrain map of Maharashtra and see where the rock-cut Kailasa temple fits among the site's 34 caves.",
+      "tags": ["Ellora Caves", "Kailasa Temple", "Maharashtra", "rock-cut architecture", "Indian history"]
+    }
+  },
+  "chapters": [
+    {
+      "id": "location",
+      "title": "A temple in the cliff",
+      "role": "chapter",
+      "beats": [
+        {
+          "id": "ellora-map",
+          "say": "In the hills of western Maharashtra, Ellora lies inland from the coast of the Arabian Sea.",
+          "show": {
+            "type": "map",
+            "base": "relief",
+            "view": "region:Maharashtra",
+            "zoom_from": "country:India",
+            "heading": "The hills of western India",
+            "pins": [{"label": "Ellora Caves", "lon": 75.17917, "lat": 20.02639, "at_word": "Ellora"}]
+          }
+        },
+        {
+          "id": "caves",
+          "say": "Along the basalt cliff stand thirty-four excavated caves, including Buddhist, Brahmanical and Jain temples and monasteries.",
+          "show": {
+            "type": "number",
+            "value": 34,
+            "label": "caves cut into the basalt cliff"
+          }
+        },
+        {
+          "id": "kailasa",
+          "say": "Kailasa is Cave Sixteen. The builders carved a freestanding temple out of the rock of the hillside.",
+          "show": {
+            "type": "compare",
+            "heading": "Two ways to work with stone",
+            "left": {"title": "Built in blocks"},
+            "right": {"title": "Cut from rock"},
+            "rows": [{"left": "Assemble pieces", "right": "Excavate the hillside", "at": 1.2}]
+          }
+        }
+      ]
+    }
+  ]
+}

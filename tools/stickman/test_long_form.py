@@ -157,8 +157,10 @@ class LongFormTests(unittest.TestCase):
     def test_series_line_and_cta_default_to_a_neutral_placeholder(self):
         import packaging
         with patch.dict("os.environ", {}, clear=True), patch.object(packaging.Path, "is_file", return_value=False):
-            self.assertEqual("You're watching Myths Retold. Let's begin.", ai_episode.series_line())
+            self.assertEqual("You're watching History Stories. Let's begin.", ai_episode.series_line())
             self.assertNotIn("subscribe to", packaging.story_cta("A title"))
+            self.assertNotIn("myth", packaging.story_cta("A title").lower())
+            self.assertIn("myth", packaging.story_cta("A title", myth=True).lower())
         with patch.dict("os.environ", {"CHANNEL_NAME": "Test Channel"}):
             self.assertIn("subscribe to Test Channel and turn on the bell", packaging.story_cta("A title"))
 

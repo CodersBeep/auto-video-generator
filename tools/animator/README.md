@@ -167,8 +167,17 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
   "prefix", "style", "layout", "start", "duration"}`. `layout: "over"` puts it on the right of the picture;
   `"full"` makes it the scene's picture. `style: "grid"` fills one cell per unit (up to 200), out of `of` when set.
   Figures are grouped by the theme's `locale` (`en-IN` writes 3,84,400).
+- `map` on a scene, or `show: {"type": "map", ...}` on a version 2 topic beat, accepts `"base": "relief"` for
+  shaded terrain from Natural Earth. Omit `base` or use `"base": "flat"` for the default country shading.
+  The terrain follows the same camera for country and region names and for `[west, south, east, north]` boxes.
+  See [the Ellora topic](../stickman/topics/kailasa-ellora-relief.json).
 - `card.number` and `card.emblem` on a chapter card: the chapter's number, drawn large, and an icon from the
   library above the title. `tools/stickman/packaging.py` fills in the number.
+- `chart` on a scene fills the frame with a bar, line or rank chart. Give `kind`, `heading`, `source`, optional
+  `unit`, and `series` with two to eight `{label, value, start, highlight?, at_word?}` points.
+- `facts` on a scene fills the frame with three to five `items` under a `heading`. Each item has `text`,
+  `start` and optional `icon` and `at_word`. See the [topic guide](../../JSON_QUEUE_HANDOFF.md#chart-and-facts-beats)
+  for writing both cards in a version 2 topic.
 
 Examples: `pandora-jar.json` (phase 0 proof), `icarus-benchmark.json` (three Icarus shots rebuilt as data),
 `showcase.json` (night light, rain, flight, wipe and whip transitions, leaves, dust), `pandora-short.json`
@@ -201,3 +210,30 @@ npm run typecheck && npm test
 
 The frame test renders key frames and compares them with `tests/reference`. After an intended visual
 change, run `UPDATE_REFERENCES=1 npm test` and look at the new PNGs before committing them.
+
+## Commons photos in version 2 topics
+
+Use an exact Commons file title in a `photo` or `before_after` beat. Both types fill the frame and include attribution. Use `commons.py search` to find eligible titles, then `get` to cache the JPEG and its credit. The compiler fetches uncached titles automatically. It accepts public domain, CC0, CC BY, and CC BY-SA files.
+
+```sh
+python3 tools/stickman/commons.py search "Kailasa Ellora"
+python3 tools/stickman/commons.py get "File:Ellora Caves, India, Kailasa Temple.jpg"
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/kailasa-ellora-photos.json
+python3 tools/stickman/quality_gate.py sheet tools/stickman/topics/kailasa-ellora-photos.json storage/cache/photo-sheets/kailasa
+```
+
+A `photo` takes an optional `caption` and `heading` of up to 8 words and 48 characters each. `focus` can be `center`, `left`, `right`, `top`, or `bottom`. `move` can be `push-in` (the default), `pull-out`, `pan-left`, or `pan-right`. Keep the beat at or below 10 seconds. `at_word` or `at` cues the heading and caption.
+
+A `before_after` takes `before` and `after` objects, each with a `file` and a `label` of up to 3 words and 20 characters. It also takes an optional `heading` of up to 8 words and 48 characters. Use `at_word` or `at` to cue the wipe. It starts at 2 seconds by default.
+
+```json
+{
+  "type": "before_after",
+  "before": {"file": "File:Kailash temple,Ellora,1880 (1).jpg", "label": "1880"},
+  "after": {"file": "File:Ellora Caves, India, Kailasa Temple.jpg", "label": "Modern view"},
+  "heading": "Kailasa across time",
+  "at": 2
+}
+```
+
+The cache lives at `storage/cache/commons/`. The compile command copies assets alongside the staged episode under `images/commons/`. Keep that directory with the episode if you move it. The topic's generated YouTube description includes a deduplicated Photos credit block.

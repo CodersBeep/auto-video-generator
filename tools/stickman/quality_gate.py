@@ -45,6 +45,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from explainer_cards import PHOTO_MOVE_MAX, WIPE_SECONDS
+
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
@@ -54,11 +56,11 @@ HEADING_MAX = 2.5    # seconds a step-by-step card may show only its heading bef
 FACE_RUN_MAX = 4.0   # seconds one face may fill the frame in a row
 ANIMATED_PROPS = {"sundial", "clock", "globe", "flask", "campfire", "candle", "torch", "lamp", "lantern", "brazier",
                   "sacred-flame", "floating-lamps", "coin-stream", "storm-cloud", "lightning"}
-STEPPED = ("process", "compare", "cutaway")  # cards that open on a heading and add parts on words (a timeline draws its line at once)
+STEPPED = ("process", "compare", "cutaway", "chart", "facts")
 BODY_ROLES = ("chapter", "legacy")
-DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway")
+DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts")
 OVERLAYS = ("stamp", "number", "person")
-NAMES = {"chronology": "timeline", "person": "name card"}
+NAMES = {"chronology": "timeline", "person": "name card", "before_after": "before/after"}
 # Fields of a scene that are staging, not a component's reveals.
 STAGING = {"timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line", "narration",
            "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "lead", "backdrop", "inset",
@@ -131,6 +133,11 @@ def reveal_times(value, found=None):
 def still_seconds(scene):
     """The longest stretch in seconds with nothing new appearing in the scene's picture."""
     length = float(scene.get("duration", 0))
+    if scene.get("photo"):
+        return max(0.0, length - PHOTO_MOVE_MAX)
+    if pair := scene.get("before_after"):
+        start = min(length, pair["start"])
+        return max(start, length - start - WIPE_SECONDS)
     # A story shot is one picture for its whole length, unless a stamp, number or name card appears over it; a
     # documentary card changes each time one of its parts appears.
     fields = [item for key, item in scene.items() if key not in STAGING] if full_frame_kind(scene) else \
@@ -202,7 +209,7 @@ def moving(scene):
     kind = full_frame_kind(scene)
     if scene.get("number"):
         return True
-    if kind in ("process", "compare", "cutaway", "chronology"):
+    if kind in (*STEPPED, "chronology", "before_after"):
         return True
     if kind == "map":
         drawn = scene["map"]
@@ -254,6 +261,10 @@ def gate(episode):
                 shot = f" (shot {scene['id']})" if scene["id"] != beat else ""
                 problems.append(f"beat {beat}{shot}: the {picture(scene)} shows only its heading for {first:.1f} s; "
                                 f"its first part comes within {HEADING_MAX:g} s, so time it to an earlier word")
+            if scene.get("photo") and scene["duration"] > PHOTO_MOVE_MAX + 0.005:
+                problems.append(f"beat {beat}: the photo runs {scene['duration']:.1f} s; a photo move lasts "
+                                f"at most {PHOTO_MOVE_MAX:g} s, so shorten the line or split the beat")
+                continue
             still = still_seconds(scene)
             if still > STILL_MAX + 0.005:
                 what = picture(scene)
@@ -302,6 +313,7 @@ def sheet(episode, out, *, base=None):
     """Render the contact sheet for an episode: <out>.sheet-N.png pages and <out>.sheet.json. Returns the sheet record
     {"pages", "tiles", "problems"}: problems are text found outside the safe area. `base` is the folder the episode's
     pictures are named from (the folder of its file)."""
+    import commons
     import remotion_render
 
     prepared = copy.deepcopy(episode)
@@ -309,14 +321,31 @@ def sheet(episode, out, *, base=None):
     out = Path(out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     folder = Path(base).resolve() if base else out.parent
-    with tempfile.NamedTemporaryFile("w", suffix=".episode.json", dir=folder, delete=False, encoding="utf-8") as file:
-        json.dump(prepared, file, ensure_ascii=False)
-        path = Path(file.name)
-    try:
-        result = subprocess.run(["node", "--import", "tsx", "render.ts", "sheet", str(path), str(out)], cwd=ANIMATOR,
-                                capture_output=True, text=True)
-    finally:
-        path.unlink(missing_ok=True)
+    # Topic photos start in the shared cache. Stage them in a scratch episode folder, preserving any other
+    # relative images from the source episode.
+    with tempfile.TemporaryDirectory(prefix="topic-sheet-") as scratch:
+        if any(commons.photos(scene) for scene in prepared["scenes"]):
+            scratch = Path(scratch)
+            for scene in prepared["scenes"]:
+                for picture in (scene.get("setpiece"), (scene.get("setting") or {}).get("image")):
+                    if not picture:
+                        continue
+                    src = Path(picture["src"])
+                    source = folder / src
+                    target = scratch / src
+                    if not src.is_absolute() and ".." not in src.parts and source.is_file() and not target.exists():
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.symlink_to(source)
+            commons.stage_images(prepared, scratch, source=folder)
+            folder = scratch
+        with tempfile.NamedTemporaryFile("w", suffix=".episode.json", dir=folder, delete=False, encoding="utf-8") as file:
+            json.dump(prepared, file, ensure_ascii=False)
+            path = Path(file.name)
+        try:
+            result = subprocess.run(["node", "--import", "tsx", "render.ts", "sheet", str(path), str(out)], cwd=ANIMATOR,
+                                    capture_output=True, text=True)
+        finally:
+            path.unlink(missing_ok=True)
     record = out.with_name(out.name + ".sheet.json")
     if result.returncode != 0 or not record.is_file():
         raise RuntimeError(f"The contact sheet did not render: {(result.stderr or result.stdout).strip()[-800:]}")

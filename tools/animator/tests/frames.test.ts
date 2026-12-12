@@ -63,6 +63,7 @@ const CASES = [
   {episode: "documentary-series", scene: "end", at: 4, name: "doc-series-end"},
   {episode: "documentary-maps", scene: "india", at: 1.8, name: "doc-map-zoom"},
   {episode: "documentary-maps", scene: "kashmir", at: 9.5, name: "doc-map-kashmir"},
+  {episode: "documentary-maps", scene: "kashmir", at: 9.5, name: "doc-map-relief", relief: true},
   {episode: "documentary-maps", scene: "road-north", at: 6.5, name: "doc-map-route"},
   {episode: "documentary-people", scene: "maharajab", at: 2.5, name: "doc-person-over"},
   {episode: "documentary-people", scene: "prime-minister", at: 3, name: "doc-person-full"},
@@ -110,6 +111,19 @@ test("the checker names what it cannot draw", () => {
   assert.ok(problems.some((p) => p.includes("zeus")), problems.join("\n"));
 });
 
+test("the Ellora relief topic renders a contact sheet through the staged public folder", {timeout: 90_000}, () => {
+  mkdirSync(output, {recursive: true});
+  const stickman = path.join(root, "../stickman");
+  const topic = path.join(stickman, "topics", "kailasa-ellora-relief.json");
+  const prefix = path.join(output, "kailasa-ellora-relief");
+  const result = execFileSync("python3", [path.join(stickman, "quality_gate.py"), "sheet", topic, prefix],
+    {encoding: "utf-8", timeout: 80_000});
+  assert.deepEqual(JSON.parse(result).problems, []);
+  const {tiles, pages} = JSON.parse(readFileSync(`${prefix}.sheet.json`, "utf-8"));
+  assert.ok(tiles.some((tile: {scene: string; kind: string}) => tile.scene === "ellora-map" && tile.kind === "map"));
+  assert.ok(pages.length > 0 && pages.every((page: string) => existsSync(page)));
+});
+
 test("key frames match the references", {timeout: 300_000}, async () => {
   mkdirSync(output, {recursive: true});
   mkdirSync(references, {recursive: true});
@@ -118,6 +132,7 @@ test("key frames match the references", {timeout: 300_000}, async () => {
   for (const c of CASES) {
     const {episode} = check(load(c.episode));
     const index = episode!.scenes.findIndex((s) => s.id === c.scene);
+    if (c.relief) episode!.scenes[index].map!.base = "relief";
     const frame = sceneFrames(episode!)[index].from + Math.round(c.at * episode!.fps);
     const inputProps = {episode};
     const composition = await selectComposition({serveUrl, id: "Episode", inputProps});

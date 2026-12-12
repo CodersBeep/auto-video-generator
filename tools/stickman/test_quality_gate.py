@@ -36,6 +36,16 @@ class RuleTest(unittest.TestCase):
                   {"id": "m", "duration": 6.0, "sequence": {"group": "m"}, "map": {"pins": [{"start": 1.0}]}}]
         self.assertEqual(quality_gate.gate(episode(*scenes)), [])
 
+    def test_relief_keeps_map_pacing_and_variety_rules(self):
+        source = HERE / "topics" / "kailasa-ellora-relief.json"
+        staged = compiled(source)
+        scene = next(scene for scene in staged["scenes"] if scene.get("map"))
+        self.assertEqual(scene["map"]["base"], "relief")
+        self.assertEqual(quality_gate.gate(staged), [])
+        scene["map"] = {"base": "relief"}
+        scene["duration"] = 9
+        self.assertTrue(any("holds 9.0 s with nothing new" in problem for problem in quality_gate.gate(staged)))
+
     def test_short_beat(self):
         found = quality_gate.gate(episode(story("a", "a", duration=2.0), story("b", "b", kind="place"),
                                           story("c", "c", kind="detail")))
@@ -97,6 +107,23 @@ class RuleTest(unittest.TestCase):
         line = {"id": "t", "duration": 7.0, "sequence": {"group": "t"},
                 "chronology": {"heading": "Dates", "events": [{"year": 1, "start": 3.6}, {"year": 2, "start": 5.0}]}}
         self.assertFalse(any("heading" in p for p in quality_gate.gate(episode(line))))
+
+    def test_data_cards_count_separately_for_variety_and_time_their_parts(self):
+        chart = {"id": "a", "duration": 15.0, "sequence": {"group": "a"},
+                 "chart": {"series": [{"start": 2.5}, {"start": 10.5}]}}
+        facts = {"id": "b", "duration": 15.0, "sequence": {"group": "b"},
+                 "facts": {"items": [{"start": 2.5}, {"start": 5}, {"start": 11}]}}
+        scenes = (chart, facts, story("c", "c"))
+        self.assertEqual(quality_gate.gate(episode(*scenes)), [])
+        for kind, key, scene in (("chart", "series", chart), ("facts", "items", facts)):
+            with self.subTest(kind=kind):
+                self.assertEqual(quality_gate.picture(scene), kind)
+                scene[kind][key][0]["start"] = 3
+                scene[kind][key][-1]["start"] = 14
+                found = quality_gate.gate(episode(*scenes))
+                self.assertTrue(any(f"the {kind} shows only its heading" in p for p in found), found)
+                self.assertTrue(any(f"the {kind} holds" in p for p in found), found)
+                self.assertTrue(any(f"3 {kind}s in a row" in p for p in quality_gate.gate(episode(scene, scene, scene))))
 
 
 class TopicTest(unittest.TestCase):

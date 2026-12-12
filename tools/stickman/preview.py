@@ -196,6 +196,9 @@ def main():
         try:
             job = episode_job.load(args.job)
             staged = output.with_suffix(".episode.json")
+            import commons
+
+            commons.stage_images(job["episode"], staged.parent)
             staged.write_text(json.dumps(job["episode"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             # The narration, for the Java app's script record (the same shape as a planner's shot list).
             output.with_suffix(".shots").write_text(episode_job.shot_lines(job["episode"]), encoding="utf-8")

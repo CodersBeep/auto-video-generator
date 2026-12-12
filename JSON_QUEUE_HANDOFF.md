@@ -145,6 +145,24 @@ A queue job can now be a **topic file**: what is said and what is shown, chapter
 - **Examples:** `tools/stickman/topics/moon-south-pole.json` (the plan's worked example), `dog-over-paradise.json` (the Yudhishthira myth as beats) and `broken-example.json` (fails with readable reasons).
 - **Not run yet:** a full queued → mp4 render of a topic, because the narration uses the Cloud project's quota. The Java tests were written but not run here (Maven could not fetch dependencies offline).
 
+### Gather facts before drafting a topic
+
+Run from the repository root.
+
+```sh
+python3 tools/stickman/facts.py lookup "Rani ki Vav"
+python3 tools/stickman/facts.py summary "Rani ki Vav"
+python3 tools/stickman/facts.py topic-skeleton "Rani ki Vav" --id rani-ki-vav > /tmp/rani-draft.json
+python3 tools/stickman/facts.py check-topic /tmp/rani-draft.json
+(cd tools/animator && npx tsx render.ts topic-check /tmp/rani-draft.json)
+```
+
+`lookup` accepts a subject name or Wikidata QID. It reports claims by property ID with source links where available, date precision, and measurement units. `summary` gives the English Wikipedia lead and links to individual sections. Both use public Wikimedia APIs and cache successful responses by URL in `storage/cache/facts/`.
+
+`topic-skeleton` writes a version 2 draft with a `Sources:` block and TODO narration. It adds a pin when Wikidata has Earth coordinates and a timeline when it can place at least two dated events. Add any missing evidence, replace the TODOs and the placeholder `publish_at`, and run the full topic check before queueing.
+
+`check-topic` reports numbers in `say` lines that appear among the subject's dates or measurements, and flags the rest for review. A numerical match still needs a source that supports the narration's context and units. The command uses the draft's sources or topic ID to find the subject. Pass `--subject Q7293002` to override that choice. The check is advisory and exits zero.
+
 ## Status 2026-12-12: quality gate and contact sheet, stage 7 of the upgrade plan
 
 Every topic is checked for pacing and variety before it is queued, and a contact sheet is saved next to each render.
@@ -157,6 +175,29 @@ Every topic is checked for pacing and variety before it is queued, and a contact
 - **Queue:** `episode_job.topic_problems` adds the gate's problems (prefixed `quality gate:`), so the Java intake moves a failing file to `failed/` with the reasons. No Java change.
 - **Safe areas and the contact sheet:** `tsx render.ts sheet <episode.json> <prefix>` renders one still per picture at its fullest moment, measures every line of text in the browser, and writes `<prefix>.sheet-N.png` (30 stills a page, each labelled with its time, beat, kind and chapter, with text outside the safe area outlined in red) and `<prefix>.sheet.json`. `quality_gate.py sheet <topic.json> <prefix>` runs it from a topic. `preview.py --job` makes the sheet before narration and stops if any text crosses the safe area, so no narration requests are sent on a bad layout (`--no-sheet` skips it).
 - **Examples:** `tools/stickman/topics/great-arc.json` is a sample topic of about ten minutes (its facts need checking before it is published); `tools/stickman/fixtures/gate-bad-topic.json` breaks every rule on purpose. Tests: `test_quality_gate.py`, `tools/animator/tests/sheet.test.ts`.
+
+### Chart and facts beats
+
+- Set `show.type` to `chart` with `kind` set to `bar`, `line` or `rank`. A chart needs a `heading`
+  (8 words and 48 characters), a `source` (10 words and 60 characters) and 2–8 `series` points.
+  Each point needs a `label` (3 words and 20 characters) and a numeric `value`. Optional `unit`
+  (16 characters) describes the scale of the values, and `highlight: true` draws a point in gold.
+  Bars and lines follow series order. Ranks reveal in descending value order, so write narration cues in that order.
+- Set `show.type` to `facts` with a `heading` (8 words and 48 characters) and 3–5 `items`. Each
+  item is a short string or an object with `text` (10 words and 60 characters) and an optional library `icon`.
+  Items without an icon display a gold number.
+- For either card, use `at_word` to time an individual point or fact to a narration word, or `at` for seconds
+  into the beat. Untimed parts share the line. Leave out `over`. The first part must appear within 2.5 seconds,
+  with at most 8 seconds between changes.
+
+`tools/stickman/topics/kailasa-ellora-charts.json` shows both cards. The data helper can generate `series`
+and `source` from a free World Bank indicator or print Wikidata SELECT binding rows. It caches responses in
+`storage/cache/data/`. Choose 2–8 points for a chart and scale the values to match the stated unit.
+
+```sh
+python3 tools/stickman/data_sources.py worldbank IN SP.POP.TOTL 1960 2020 --every 10
+python3 tools/stickman/data_sources.py sparql query.rq
+```
 
 ## Status 2026-12-12: edited coverage (cutaways, camera moves, cuts)
 

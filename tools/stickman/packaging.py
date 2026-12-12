@@ -21,15 +21,22 @@ CHAPTER_LENGTH = 2.5
 HOOK_BEATS = 2
 CTA_PAUSE = 0.7
 CTA_HOLD = 0.9
-STORY_CTAS = (
+DOCUMENTARY_CTAS = (
+    "If you enjoyed this story, subscribe for more, and tell me in the comments what I should explore next.",
+    "For more stories like this one, subscribe, and leave the next topic you want in the comments.",
+    "Subscribe for more history, and let me know in the comments which story I should tell next.",
+    "Want another story like this? Subscribe, and tell me in the comments what you'd like to see next.",
+)
+MYTH_CTAS = (
     "For more forgotten myths, subscribe and tell me in the comments which story to tell next.",
     "If you enjoyed this myth, subscribe for more and leave your next story suggestion below.",
     "Subscribe for more myths, and let me know in the comments which tale I should tell next.",
     "Want another myth like this one? Subscribe and tell me in the comments what you'd like to hear next.",
 )
+STORY_CTAS = DOCUMENTARY_CTAS  # documentary is the channel's main genre (myths are a side series)
 
 
-DEFAULT_SERIES = "Myths Retold"
+DEFAULT_SERIES = "History Stories"
 
 
 def series_names():
@@ -49,13 +56,15 @@ def series_names():
     return values.get("SERIES_NAME") or DEFAULT_SERIES, values.get("CHANNEL_NAME") or ""
 
 
-def story_cta(title):
-    """Choose a repeatable closing line for a story title; it names the channel once one is configured."""
+def story_cta(title, myth=False):
+    """Choose a repeatable closing line for a story title; it names the channel once one is configured. Documentary
+    lines by default; myth lines when the episode retells a myth (it carries a tradition)."""
     channel = series_names()[1]
     if channel:
         return f"If you liked this one, subscribe to {channel} and turn on the bell."
+    lines = MYTH_CTAS if myth else DOCUMENTARY_CTAS
     digest = sha256(str(title or "").strip().casefold().encode("utf-8")).digest()
-    return STORY_CTAS[digest[0] % len(STORY_CTAS)]
+    return lines[digest[0] % len(lines)]
 
 
 def climax(scenes):

@@ -101,3 +101,12 @@ test("zoom_from previous and boxes are views a map can take", () => {
   const {problems} = checkTopic(minimal([{id: "b1", say: "x.", show: {type: "map", view: [80, 30, 72, 37]}}]));
   assert.ok(problems.length > 0);
 });
+
+test("map base accepts flat and relief and names the field for other values", () => {
+  const withBase = (base?: string) => minimal([{id: "b1", say: "India.", show: {type: "map", view: "country:India",
+    ...(base === undefined ? {} : {base})}}]);
+  for (const base of [undefined, "flat", "relief"]) {
+    assert.deepEqual(checkTopic(withBase(base)).problems, []);
+  }
+  assert.match(checkTopic(withBase("satellite")).problems.join("\n"), /chapters\.0\.beats\.0\.show\.base:/);
+});

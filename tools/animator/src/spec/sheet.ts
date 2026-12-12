@@ -7,6 +7,7 @@
  * The measuring itself runs in the browser (engine/TextBounds.tsx).
  */
 import type {EpisodeSpec} from "./schema";
+import {WIPE_SECONDS} from "../documentary/Photo";
 import type {Theme} from "../theme/themes";
 
 export const FRAME = {width: 1920, height: 1080};
@@ -22,7 +23,7 @@ export const BOUNDS_MARK = "TEXT_BOUNDS ";
 const STAGING = new Set(["timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line",
   "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions",
   "key", "accent", "counter", "replay", "inset", "time"]);
-const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway"] as const;
+const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts"] as const;
 const OVERLAYS = ["stamp", "number", "person"] as const;
 
 type Scene = EpisodeSpec["scenes"][number];
@@ -122,6 +123,14 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
   return episode.scenes.flatMap((scene, index) => {
     if (scene.card?.chapter) chapter = scene.card.title ?? scene.id;
     const base = {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene)};
+    if (scene.before_after) {
+      const start = scene.before_after.start;
+      return [
+        {...base, kind: "before_after, before", at: Math.max(0, start - 0.3)},
+        {...base, kind: "before_after, wipe", at: start + WIPE_SECONDS / 2},
+        {...base, kind: "before_after, after", at: momentOf(scene)},
+      ];
+    }
     const cut = fullFrame(scene) || scene.card ? undefined
       : (scene.camera ?? []).find(key => key.ease === "cut" && key.t > 0.5 && key.t < scene.duration - AFTER_CUT);
     if (!cut) return [{...base, at: momentOf(scene)}];

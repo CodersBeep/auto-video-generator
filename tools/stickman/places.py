@@ -267,4 +267,7 @@ def tour(episode, catalog, hold=TOUR_HOLD):
 def _next_view(state, current):
     """The least-shown view of the place other than the current one (the listed order breaks ties)."""
     views, uses = state["views"], state["uses"]
-    return min((view for view in views if view != current and view not in NAMED_ONLY), key=lambda view: (uses.get(view, 0), views.index(view)))
+    choices = [view for view in views if view != current and view not in NAMED_ONLY]
+    if not choices:
+        return current  # every other view is one the narration must name: stay where we are
+    return min(choices, key=lambda view: (uses.get(view, 0), views.index(view)))

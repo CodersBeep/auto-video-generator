@@ -1,0 +1,469 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "death-of-baldr",
+    "title": "The God Nothing Could Hurt",
+    "series": "Myths Retold",
+    "publish_at": "2027-01-24T18:30:00+05:30",
+    "youtube": {
+      "title": "The God Nothing Could Hurt | The Death of Baldr",
+      "description": "Every thing in the nine worlds swore never to harm Baldr, except one small sprig of mistletoe. The death of Baldr, from Snorri's Prose Edda.",
+      "tags": [
+        "Norse mythology",
+        "Baldr",
+        "Loki",
+        "Prose Edda",
+        "Asgard",
+        "myth"
+      ]
+    }
+  },
+  "tradition": "Norse",
+  "cast": {
+    "baldr": {
+      "rig": "man",
+      "preset": "baldr",
+      "name": "Baldr",
+      "role": "The shining son of Odin and Frigg"
+    },
+    "frigg": {
+      "rig": "woman",
+      "preset": "frigg",
+      "name": "Frigg",
+      "role": "Queen of Asgard, Baldr's mother"
+    },
+    "odin": {
+      "rig": "elder",
+      "preset": "odin",
+      "name": "Odin",
+      "role": "All-father, Baldr's father"
+    },
+    "loki": {
+      "rig": "slim",
+      "preset": "loki",
+      "name": "Loki",
+      "role": "The trickster of Asgard"
+    },
+    "hodr": {
+      "rig": "man",
+      "tradition": "norse",
+      "outfit": "tunic",
+      "colour": "grey",
+      "accent": "steel",
+      "hair": "long",
+      "hair_colour": "blonde",
+      "headwear": "hood",
+      "skin": "light",
+      "beard": true,
+      "name": "Hodr",
+      "role": "Baldr's blind brother"
+    },
+    "hermod": {
+      "rig": "man",
+      "preset": "viking",
+      "colour": "blue",
+      "name": "Hermod",
+      "role": "Hermod the Bold, son of Odin"
+    },
+    "hel": {
+      "rig": "woman",
+      "preset": "hel",
+      "name": "Hel",
+      "role": "Queen of the dead"
+    },
+    "thokk": {
+      "rig": "large",
+      "preset": "jotunn",
+      "colour": "grey",
+      "name": "Thokk",
+      "role": "A giantess in a cave"
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "stamp": {
+        "date": "Before Ragnarok",
+        "place": "Asgard",
+        "sub": "Prose Edda, Gylfaginning",
+        "style": "typewriter"
+      },
+      "beats": [
+        {
+          "id": "game-open",
+          "say": "The gods of Asgard had found a new game. They threw spears, stones and axes at the brightest of them, and laughed when nothing touched him.",
+          "show": {
+            "type": "story",
+            "about": "spear",
+            "place": "asgard",
+            "subject": "baldr",
+            "cast": [
+              "odin"
+            ],
+            "shot": "wide",
+            "mood": "day"
+          },
+          "music": "low"
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "role": "question",
+      "beats": [
+        {
+          "id": "why",
+          "say": "So how did one small sprig of mistletoe kill a god that nothing in the nine worlds could harm?",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "world-tree-grove",
+            "subject": "loki",
+            "shot": "close",
+            "mood": "dread"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "dream",
+      "role": "chapter",
+      "title": "A dream of death",
+      "emblem": "raven",
+      "beats": [
+        {
+          "id": "baldr-card",
+          "say": "Baldr, son of Odin and Frigg, was so fair that light shone from him.",
+          "show": {
+            "type": "person",
+            "name": "Baldr",
+            "role": "Son of Odin and Frigg",
+            "cast": "baldr"
+          }
+        },
+        {
+          "id": "dreams",
+          "say": "Then Baldr began to dream of his own death. Night after night, the same dark dream came back.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "norse-hall",
+            "room": "bedchamber",
+            "subject": "baldr",
+            "pose": "lie",
+            "shot": "medium",
+            "mood": "night"
+          }
+        },
+        {
+          "id": "oath",
+          "say": "So Frigg went out across the worlds. Fire and water, iron and stone, every beast and every sickness swore never to harm her son.",
+          "show": {
+            "type": "process",
+            "heading": "Frigg's oath",
+            "steps": [
+              {
+                "text": "Fire and water",
+                "icon": "fire"
+              },
+              {
+                "text": "Iron and stone",
+                "icon": "crossed-swords",
+                "at_word": "iron"
+              },
+              {
+                "text": "Every beast",
+                "icon": "wolf",
+                "at_word": "beast"
+              },
+              {
+                "text": "Every sickness",
+                "icon": "skull",
+                "at_word": "sickness"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sprig",
+          "say": "She passed by only one thing. West of Valhalla grew a sprig of mistletoe, too young, she thought, to swear.",
+          "show": {
+            "type": "story",
+            "about": "flower",
+            "place": "world-tree-grove",
+            "subject": "frigg",
+            "shot": "medium",
+            "mood": "dusk"
+          }
+        },
+        {
+          "id": "sport",
+          "say": "So the gods made a sport of it. Whatever they threw fell away, and Baldr stood laughing among them.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "asgard",
+            "subject": "baldr",
+            "cast": [
+              "odin",
+              "frigg"
+            ],
+            "gesture": "celebrate",
+            "shot": "establishing",
+            "mood": "day"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dart",
+      "role": "chapter",
+      "title": "Loki's dart",
+      "emblem": "herb",
+      "beats": [
+        {
+          "id": "loki-watch",
+          "say": "One god did not laugh. Loki watched the game, and it galled him.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "asgard",
+            "subject": "loki",
+            "pose": "arms-crossed",
+            "shot": "close",
+            "mood": "dusk"
+          }
+        },
+        {
+          "id": "disguise",
+          "say": "He came to Frigg dressed as an old woman, and asked if truly nothing could hurt Baldr. Frigg told him about the mistletoe.",
+          "show": {
+            "type": "story",
+            "about": "flower",
+            "place": "norse-hall",
+            "subject": "loki",
+            "cast": [
+              "frigg"
+            ],
+            "gesture": "talk-to",
+            "shot": "medium",
+            "mood": "night"
+          }
+        },
+        {
+          "id": "hodr",
+          "say": "At the edge of the circle stood Hodr, Baldr's brother, who was blind. He threw nothing, because he could see nothing.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "asgard",
+            "subject": "hodr",
+            "shot": "wide",
+            "mood": "day"
+          },
+          "over": [
+            {
+              "type": "person",
+              "name": "Hodr",
+              "role": "Baldr's blind brother",
+              "cast": "hodr",
+              "at_word": "hodr"
+            }
+          ]
+        },
+        {
+          "id": "loki-words",
+          "say": "Loki put the mistletoe in his hand and said: do as the others do. I will show you where he stands.",
+          "show": {
+            "type": "quote",
+            "text": "Do as the others do. I will show you where he stands.",
+            "speaker": "loki",
+            "name": "Loki",
+            "source": "Prose Edda, Gylfaginning"
+          }
+        },
+        {
+          "id": "throw",
+          "say": "Hodr threw. The dart went straight through Baldr, and he fell dead upon the ground.",
+          "show": {
+            "type": "story",
+            "about": "arrow",
+            "place": "asgard",
+            "subject": "hodr",
+            "cast": [
+              "baldr"
+            ],
+            "pose": "hurl",
+            "shot": "medium",
+            "mood": "dread"
+          },
+          "music": "silent"
+        },
+        {
+          "id": "silence",
+          "say": "The gods could not speak. It was, the Edda says, the worst thing that ever happened to gods and men.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "asgard",
+            "subject": "frigg",
+            "cast": [
+              "odin"
+            ],
+            "pose": "kneel",
+            "shot": "wide",
+            "mood": "dusk"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ride",
+      "role": "chapter",
+      "title": "The ride to Hel",
+      "emblem": "horse",
+      "beats": [
+        {
+          "id": "funeral",
+          "say": "They laid Baldr on his great ship, Hringhorni, and set it burning out to sea. His wife Nanna died of grief and lay beside him.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "sea-crossing",
+            "subject": "odin",
+            "cast": [
+              "frigg"
+            ],
+            "shot": "establishing",
+            "mood": "dusk"
+          },
+          "music": "low"
+        },
+        {
+          "id": "hermod",
+          "say": "Frigg asked who would ride to Hel and offer a ransom. Hermod the Bold took Odin's eight-legged horse, Sleipnir.",
+          "show": {
+            "type": "story",
+            "about": "sleipnir",
+            "place": "snowfield-road",
+            "subject": "hermod",
+            "shot": "wide",
+            "mood": "night"
+          }
+        },
+        {
+          "id": "road",
+          "say": "He rode nine nights through deep, dark valleys, crossed the bridge of gold, and leapt clean over the gate of Hel.",
+          "show": {
+            "type": "process",
+            "heading": "The road to Hel",
+            "steps": [
+              {
+                "text": "Nine nights of dark",
+                "icon": "moon"
+              },
+              {
+                "text": "The golden bridge",
+                "icon": "bridge",
+                "at_word": "bridge"
+              },
+              {
+                "text": "Over Hel's gate",
+                "icon": "door",
+                "at_word": "gate"
+              }
+            ]
+          }
+        },
+        {
+          "id": "terms",
+          "say": "Hel listened. If all things in the world, living and dead, weep for Baldr, she said, he may go home. If one refuses, he stays.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "underworld",
+            "subject": "hel",
+            "cast": [
+              "hermod"
+            ],
+            "shot": "medium",
+            "mood": "dread"
+          }
+        }
+      ]
+    },
+    {
+      "id": "weep",
+      "role": "legacy",
+      "title": "The one who would not weep",
+      "beats": [
+        {
+          "id": "all-weep",
+          "say": "Messengers went out, and everything wept: gods and men, stones and trees, even iron. You can still see it, the Edda says, when frost thaws.",
+          "show": {
+            "type": "story",
+            "place": "norse-pine-forest",
+            "shot": "extreme-wide",
+            "mood": "dawn"
+          }
+        },
+        {
+          "id": "thokk",
+          "say": "Then they found a giantess in a cave, who called herself Thokk. She said, let Hel keep what she has.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "cave",
+            "subject": "thokk",
+            "shot": "close",
+            "mood": "dread"
+          }
+        },
+        {
+          "id": "bound",
+          "say": "Thokk, they say, was Loki in disguise. So Baldr stayed with Hel, and Loki was caught and bound until the end of the world.",
+          "show": {
+            "type": "story",
+            "about": "chains",
+            "place": "cave",
+            "subject": "loki",
+            "shot": "medium",
+            "mood": "night"
+          }
+        },
+        {
+          "id": "return",
+          "say": "But the story does not end there. After Ragnarok, when a green world rises from the sea, Baldr comes home.",
+          "show": {
+            "type": "story",
+            "about": "place",
+            "place": "world-tree-grove",
+            "subject": "baldr",
+            "shot": "wide",
+            "mood": "dawn"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "After Ragnarok",
+              "place": "The new world",
+              "at_word": "ragnarok"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "close",
+          "say": "Who do you blame for Baldr's death? Loki, who made the dart, or Hodr, who threw it?"
+        }
+      ]
+    }
+  ]
+}

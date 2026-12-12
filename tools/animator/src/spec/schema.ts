@@ -425,13 +425,15 @@ const mapRing = z.array(lonLat).min(3);
 const mapLand = z.array(z.object({name: z.string(), focus: z.boolean().optional(), rings: z.array(mapRing)})).max(400);
 const mapTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
 const mapLabel = overlayCopy(5, 32);
+export const MapBase = z.enum(["flat", "relief"]);
 
 /**
  * A region map filling the frame (documentary/RegionMap.tsx), as built by tools/stickman/maps.py from a compact spec
- * ({view, zoom_from, regions, pins, routes, lines, heading}). The camera moves from `from` to `to` (boxes in degrees),
+ * ({view, base, zoom_from, regions, pins, routes, lines, heading}). The camera moves from `from` to `to` (boxes in degrees),
  * then pushes in slowly; regions shade, lines and routes draw themselves and pins drop, each at its `start`.
  */
 export const RegionMap = z.object({
+  base: MapBase.optional(),
   /** The latitude the map's projection is true at (x is scaled by its cosine). */
   lat0: z.number().min(-80).max(80),
   camera: z.object({from: mapBox.optional(), to: mapBox, start: seconds.default(0),
@@ -566,6 +568,43 @@ export const DocumentReveal = z.object({
 
 /** Most rows a comparison holds. */
 export const MAX_COMPARE_ROWS = 5;
+export const COMMONS_FOCUS = ["center", "left", "right", "top", "bottom"] as const;
+export const PHOTO_MOVES = ["push-in", "pull-out", "pan-left", "pan-right"] as const;
+export const CommonsTitle = z.string().trim().max(260).regex(/^File:[^\[\]{}<>|#\r\n]+$/u,
+  "use an exact Commons title beginning with File:");
+
+const commonsPhoto = {
+  src: z.string().regex(/^images\/commons\/[a-f0-9]{64}\.jpg$/),
+  title: CommonsTitle,
+  author: z.string().min(1),
+  licence: z.string().min(1),
+  licence_url: z.union([z.string().url(), z.literal("")]),
+  file_url: z.string().url(),
+};
+
+export const Photo = z.object({
+  ...commonsPhoto,
+  caption: overlayCopy(8, 48).optional(),
+  heading: overlayCopy(8, 48).optional(),
+  focus: z.enum(COMMONS_FOCUS).default("center"),
+  move: z.enum(PHOTO_MOVES).default("push-in"),
+  start: z.number().nonnegative().default(0),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict();
+
+const labelledPhoto = z.object({...commonsPhoto, label: overlayCopy(3, 20)}).strict();
+
+export const BeforeAfter = z.object({
+  before: labelledPhoto,
+  after: labelledPhoto,
+  heading: overlayCopy(8, 48).optional(),
+  start: z.number().nonnegative(),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict();
+
+export type PhotoSpec = z.infer<typeof Photo>;
+export type BeforeAfterSpec = z.infer<typeof BeforeAfter>;
+
 const compareSide = z.object({
   title: overlayCopy(4, 24),
   /** A line under the title ("before the crash", "after Article 370"). */
@@ -597,6 +636,34 @@ export const Comparison = z.object({
     }
   });
 });
+
+export const CHART_KINDS = ["bar", "line", "rank"] as const;
+export const chartFields = {
+  kind: z.enum(CHART_KINDS),
+  heading: overlayCopy(8, 48),
+  unit: z.string().trim().min(1).max(16).optional(),
+  source: overlayCopy(10, 60),
+};
+export const chartPointFields = {
+  label: overlayCopy(3, 20),
+  value: z.number().finite(),
+  highlight: z.boolean().optional(),
+};
+export const factFields = {
+  text: overlayCopy(10, 60),
+  icon: z.string().trim().min(1).max(32).optional(),
+};
+const revealTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
+
+export const Chart = z.object({
+  ...chartFields,
+  series: z.array(z.object({...chartPointFields, ...revealTiming}).strict()).min(2).max(8),
+}).strict();
+
+export const Facts = z.object({
+  heading: overlayCopy(8, 48),
+  items: z.array(z.object({...factFields, ...revealTiming}).strict()).min(3).max(5),
+}).strict();
 
 export const PROCESS_LAYOUTS = ["row", "column", "cycle"] as const;
 /** Most steps a process holds. */
@@ -833,10 +900,14 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   document: DocumentReveal.optional(),
   /** Two sides with matching facts filling the frame. */
   compare: Comparison.optional(),
+  photo: Photo.optional(),
+  before_after: BeforeAfter.optional(),
   /** Steps with arrows filling the frame. */
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */
   cutaway: Cutaway.optional(),
+  chart: Chart.optional(),
+  facts: Facts.optional(),
   /** Seconds of picture held after the line's last word (a topic beat's `hold`); preview.py adds it after the voice. */
   hold: z.number().min(0).max(3).optional(),
   /** The music bed from this scene on, from a topic beat: bed (as mixed), low (6 dB down), silent, swell (4 dB up). */
@@ -1025,5 +1096,7 @@ export type PersonSpec = z.infer<typeof Person>;
 export type ChronologySpec = z.infer<typeof Chronology>;
 export type DocumentSpec = z.infer<typeof DocumentReveal>;
 export type CompareSpec = z.infer<typeof Comparison>;
+export type ChartSpec = z.infer<typeof Chart>;
+export type FactsSpec = z.infer<typeof Facts>;
 export type ProcessSpec = z.infer<typeof Process>;
 export type CutawaySpec = z.infer<typeof Cutaway>;
