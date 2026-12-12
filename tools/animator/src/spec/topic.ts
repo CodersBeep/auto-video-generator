@@ -131,6 +131,12 @@ export const StoryShow = z.object({
    * for a whole line. Needed whenever someone is on screen (subject or cast).
    */
   about: z.string().trim().min(1).max(32).optional(),
+  /**
+   * Work the subject does for the whole line, so a person in the opening is never just standing there: "forge" puts
+   * them at an anvil, hammering, sparks flying, with a fire beside them. The picture stays on the work (wide, medium
+   * and a close look at the anvil) instead of cutting to `about`, which it makes unnecessary.
+   */
+  activity: z.enum(["forge"]).optional(),
 }).strict();
 
 /** The rule for a story beat with someone on screen, worded for the writer. */
@@ -647,7 +653,7 @@ export const Topic = z.object({
       for (const who of [show.subject, ...(show.cast ?? [])].filter(Boolean) as string[]) {
         if (!topic.cast[who]) issue(`${who} is not in the cast`, path);
       }
-      if ((show.subject || show.cast?.length) && !show.about) issue(ABOUT_NEEDED, [...path, "about"]);
+      if ((show.subject || show.cast?.length) && !show.about && !show.activity) issue(ABOUT_NEEDED, [...path, "about"]);
     }
   }));
 });

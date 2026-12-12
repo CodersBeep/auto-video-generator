@@ -59,7 +59,7 @@
           "say": "Around 400, smiths in Gupta India hammered out a single column of iron, more than seven metres tall.",
           "show": {
             "type": "story",
-            "about": "hammer",
+            "activity": "forge",
             "place": "village",
             "subject": "smith",
             "shot": "wide",

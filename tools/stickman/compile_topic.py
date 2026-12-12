@@ -34,6 +34,7 @@ import commons
 import coverage
 import wikipedia
 import explainer_cards as cards
+import activities
 import shot_pacing
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
@@ -985,6 +986,7 @@ def compile_topic(topic, *, stage=True):
         # The editor's pass, last: faces held only for a short look, cutaways to what each line is about, varied
         # framing, camera moves, cuts inside a place and L-cuts, cards over their place (coverage.py).
         coverage.edit(episode, shows, catalog, originals, kept=written_transitions)
+        activities.apply(episode, shows)
     # Cuts beside the host are picture cuts at the spoken boundary, including across chapter cards.
     previous = {}
     for scene in episode["scenes"]:
