@@ -15,6 +15,16 @@ The rules (stage 7 of the upgrade plan), checked on the episode a topic compiles
   there each size of story shot counts as well.
 - First part. A card built up on words (process, comparison, cutaway) shows its first part within
   HEADING_MAX seconds: the Everest test opened a process card on its heading alone for 4 s.
+- Faces. No one's face fills the frame for more than FACE_RUN_MAX seconds in a row (a close, detail or insert of
+  them, or a medium of them alone), counted across shots: a person talking over their own face for a whole line is
+  the flattest picture there is. The coverage pass (coverage.py) cuts to the beat's `about` after a short look, so
+  this catches what it could not fix.
+- Framing. Two story shots in a row never look the same: the same place, size and subject twice reads as a frozen
+  picture, not a cut.
+- Movement. Every body chapter has at least one moving picture: a number counting up, a process, comparison or
+  cutaway building on words, a map drawing or travelling, a timeline's cursor, a document's highlight, or a story
+  shot where something moves (a gesture, an effect, a prop that animates like the sundial's shadow). A camera
+  drifting over a still picture does not count.
 - Safe areas. All text stays inside the theme's safe area. That needs the real layout, so it is measured in the
   browser while the contact sheet renders (tools/animator render.ts sheet): the sheet check below.
 
@@ -41,6 +51,9 @@ STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
 CHAPTER_KINDS = 3    # kinds of picture a body chapter shows at least
 HEADING_MAX = 2.5    # seconds a step-by-step card may show only its heading before its first part appears
+FACE_RUN_MAX = 4.0   # seconds one face may fill the frame in a row
+ANIMATED_PROPS = {"sundial", "clock", "globe", "flask", "campfire", "candle", "torch", "lamp", "lantern", "brazier",
+                  "sacred-flame", "floating-lamps", "coin-stream", "storm-cloud", "lightning"}
 STEPPED = ("process", "compare", "cutaway")  # cards that open on a heading and add parts on words (a timeline draws its line at once)
 BODY_ROLES = ("chapter", "legacy")
 DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway")
@@ -48,7 +61,8 @@ OVERLAYS = ("stamp", "number", "person")
 NAMES = {"chronology": "timeline", "person": "name card"}
 # Fields of a scene that are staging, not a component's reveals.
 STAGING = {"timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line", "narration",
-           "music", "shot_kind", "transition_in", "id", "duration", "hold", "card"}
+           "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "lead", "backdrop", "inset",
+           "cutaway_at"}
 
 
 def name(kind):
@@ -121,7 +135,9 @@ def still_seconds(scene):
     # documentary card changes each time one of its parts appears.
     fields = [item for key, item in scene.items() if key not in STAGING] if full_frame_kind(scene) else \
         [scene[kind] for kind in overlays(scene)]
-    times = sorted({t for item in fields for t in reveal_times(item) if 0 < t < length})
+    cuts = [] if full_frame_kind(scene) else [float(key["t"]) for key in scene.get("camera") or []
+                                               if key.get("ease") == "cut" and number(key.get("t"))]
+    times = sorted({t for item in fields for t in reveal_times(item) if 0 < t < length} | {t for t in cuts if 0 < t < length})
     marks = [0.0, *times, length]
     return max(b - a for a, b in zip(marks, marks[1:]))
 
@@ -181,6 +197,49 @@ def kinds_shown(scenes, myth=False):
     return kinds
 
 
+def moving(scene):
+    """True when something in the picture moves on its own, not only the camera (see Movement above)."""
+    kind = full_frame_kind(scene)
+    if scene.get("number"):
+        return True
+    if kind in ("process", "compare", "cutaway", "chronology"):
+        return True
+    if kind == "map":
+        drawn = scene["map"]
+        return any(drawn.get(key) for key in ("pins", "routes", "regions", "lines", "zoom_from"))
+    if kind == "document":
+        return scene["document"].get("highlight") is not None
+    if kind:
+        return False
+    if any(cue.get("do") not in (None, "say") for cue in scene.get("timeline") or []):
+        return True
+    return any(prop.get("kind") in ANIMATED_PROPS for prop in scene.get("props") or [])
+
+
+def face_problems(episode):
+    import coverage
+
+    found = []
+    for who, seconds, ids in coverage.face_runs(episode["scenes"]):
+        if seconds > FACE_RUN_MAX + 0.005:
+            found.append(f"{who}'s face fills the frame for {seconds:.1f} s in a row ({', '.join(ids)}); a face holds "
+                         f"at most {FACE_RUN_MAX:g} s, so give the beat an about (what the picture shows while they "
+                         f"talk) or a wider shot")
+    return found
+
+
+def framing_problems(episode):
+    import coverage
+
+    found = []
+    scenes = episode["scenes"]
+    for before, scene in zip(scenes, scenes[1:]):
+        if coverage.is_story(before) and coverage.is_story(scene) and coverage.framing(before) == coverage.framing(scene):
+            found.append(f"shots {before['id']} and {scene['id']} look the same (same place, size and subject); "
+                         f"change the second one's shot or give its beat an about")
+    return found
+
+
 def gate(episode):
     """Problems with the episode's pacing and variety; [] when it passes. Each names the beat or chapter to change."""
     problems = []
@@ -215,8 +274,14 @@ def gate(episode):
             ids = ", ".join(s["id"] for s in run)
             problems.append(f"{REPEAT_MAX + 1} {picture(scene)}s in a row ({ids}); the same picture shows at most "
                             f"{REPEAT_MAX} times running, so change one of them")
+    problems += face_problems(episode)
+    problems += framing_problems(episode)
     myth = bool(episode.get("tradition"))
     for title, _, scenes in chapters(episode):
+        if scenes and not any(moving(scene) for scene in scenes):
+            problems.append(f"chapter \"{title}\" has nothing that moves on screen; a chapter shows at least one "
+                            f"moving picture, so add a number, a process or a map, or a story shot where something "
+                            f"moves")
         kinds = kinds_shown(scenes, myth)
         if len(kinds) < CHAPTER_KINDS:
             shown = ", ".join(sorted(kinds)) or "nothing"

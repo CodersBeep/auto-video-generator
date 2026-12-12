@@ -75,7 +75,8 @@ class RuleTest(unittest.TestCase):
         self.assertTrue(any("chapter \"One\" shows 1 kind of picture (character shot)" in p for p in found), found)
 
     def test_a_myth_counts_shot_sizes(self):
-        scenes = [story("a", "a", size="wide"), story("b", "b"), story("c", "c", size="close")]
+        scenes = [story("a", "a", size="wide"), story("b", "b", timeline=[{"t": 0.5, "do": "nod", "who": "x"}]),
+                  story("c", "c", size="close")]
         self.assertEqual(quality_gate.gate(episode(*scenes, tradition="Indian")), [])
         self.assertTrue(quality_gate.gate(episode(*scenes)))
 

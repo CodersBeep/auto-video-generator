@@ -49,6 +49,7 @@
           "say": "23rd August 2023, a little before six in the evening. A control room in Bengaluru goes quiet.",
           "show": {
             "type": "story",
+            "about": "monitor",
             "place": "mission control",
             "subject": "anika",
             "cast": [
@@ -105,6 +106,7 @@
           "say": "On 7 September 2019, Chandrayaan-2's lander began its final descent. Minutes later, the screens showed nothing.",
           "show": {
             "type": "story",
+            "about": "monitor",
             "place": "lab",
             "subject": "ravi",
             "shot": "close",
@@ -289,6 +291,7 @@
           "say": "Vikram came down near 69 degrees south. Nobody in the room spoke until the legs touched.",
           "show": {
             "type": "story",
+            "about": "moon",
             "place": "lab",
             "subject": "anika",
             "cast": [

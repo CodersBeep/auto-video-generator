@@ -30,6 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import coverage
 import explainer_cards as cards
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
@@ -711,10 +712,13 @@ def compile_topic(topic, *, stage=True):
     import mood as mood_grades
 
     catalog = director.manifest()
+    problems = coverage.about_problems(topic, catalog)
+    if problems:
+        raise ValueError("; ".join(problems))
     cast = copy.deepcopy(topic.get("cast") or {})
     tradition = topic.get("tradition")
     meta = topic["meta"]
-    notes, scenes, overlays, beats_of = [], [], {}, {}
+    notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
     held = None
     last_view = None
     number = 0
@@ -781,6 +785,9 @@ def compile_topic(topic, *, stage=True):
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
             beats_of[beat["id"]] = role
+            shows[beat["id"]] = {**show, "say": beat["say"]}
+            if beat.get("transition"):
+                written_transitions.add(beat["id"])
             scenes.append(scene)
     hand_offs(scenes)
     if not any((scene.get("card") or {}).get("series") for scene in scenes):
@@ -797,6 +804,7 @@ def compile_topic(topic, *, stage=True):
     timing = {scene["id"]: (scene.pop("hold", DEFAULT_HOLD), scene.pop("music", None)) for scene in scenes
               if scene["id"] in beats_of}
     shots = {beat_id: [beat_id] for beat_id in beats_of}
+    originals = {scene["id"]: copy.deepcopy(scene) for scene in scenes if scene["id"] in beats_of and is_story(scene)}
     if stage:
         shots.update(staging_passes(episode, director, mood_grades))
     else:
@@ -816,6 +824,10 @@ def compile_topic(topic, *, stage=True):
                 members[0]["music"] = music
     roles = {scene["id"]: roles[scene["id"]] for scene in episode["scenes"] if scene["id"] in roles}
     place_overlays(episode["scenes"], shots, overlays)
+    if stage:
+        # The editor's pass, last: faces held only for a short look, cutaways to what each line is about, varied
+        # framing, camera moves, cuts inside a place and L-cuts, cards over their place (coverage.py).
+        coverage.edit(episode, shows, catalog, originals, kept=written_transitions)
     episode["topic"] = {"id": meta["id"], "roles": roles}
     return episode, notes
 

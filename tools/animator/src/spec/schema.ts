@@ -323,6 +323,12 @@ export const CameraKey = z.object({
   fill: z.number().min(0.2).max(0.95).optional(),
   /** A slow continuous push-in over the key's span: the zoom grows by this fraction by the key's end (0.06 = 6%). */
   push: z.number().min(0).max(0.3).optional(),
+  /**
+   * Which way the key's slow move goes (needs `push` for its size): "in" (default) closes in, "out" starts that much
+   * closer and pulls back to the planned frame, "left" and "right" travel sideways across the set by that share of the
+   * view's width. The set's depth layers follow at their own rates, so a sideways move shows parallax.
+   */
+  move: z.enum(["in", "out", "left", "right"]).optional(),
 });
 
 /** A full-frame infographic, as built by tools/stickman/graphics.py (plus a heading). */
@@ -838,6 +844,16 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),
+  /**
+   * Seconds the picture comes in ahead of its line on a cut (an L-cut: the last words of the line before play over
+   * the new picture). The voice, captions and overlays keep their times; only the picture moves earlier.
+   */
+  lead: z.number().min(0).max(0.6).optional(),
+  /**
+   * A story scene drawn, blurred and darkened, behind a full-frame number, process or comparison, so the card sits in
+   * the place the story is in instead of on plain black.
+   */
+  backdrop: id.optional(),
   sequence: z.object({id, purpose: z.string(), cast: z.array(id), anchor: id.optional(),
     /** The narrated line a sentence shot was cut from (tools/stickman/shotlist.py); overlays may span its shots. */
     group: z.string().optional(),

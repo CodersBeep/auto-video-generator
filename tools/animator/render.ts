@@ -85,10 +85,10 @@ async function contactSheet(file: string, prefix: string) {
   const browser = await openBrowser("chrome", {chromiumOptions});
   const tiles: (SheetTile & {scene: string; at: number})[] = [];
   try {
-    for (const moment of moments) {
+    for (const [n, moment] of moments.entries()) {
       const frame = Math.min(slots[moment.index].from + Math.round(moment.at * episode.fps), comp.durationInFrames - 1);
       let boxes: TextBox[] | undefined;
-      const src = `tiles/${String(moment.index + 1).padStart(3, "0")}.png`;
+      const src = `tiles/${String(n + 1).padStart(3, "0")}.png`;
       await renderStill({serveUrl, composition: comp, inputProps, frame, chromiumOptions, puppeteerInstance: browser,
         output: path.join(stills, src), scale: TILE.width / comp.width,
         onBrowserLog: (log) => {
@@ -97,9 +97,9 @@ async function contactSheet(file: string, prefix: string) {
           if (found.frame === frame) boxes = found.boxes;
         }});
       const problems = boxes ? outsideSafeArea(boxes, area) : ["the text of this still could not be measured"];
-      tiles.push({src, number: moment.index + 1, clock: clock(frame / episode.fps), beat: moment.beat,
+      tiles.push({src, number: n + 1, clock: clock(frame / episode.fps), beat: moment.beat,
         chapter: moment.chapter, kind: moment.kind, problems, scene: moment.scene, at: moment.at});
-      console.log(`Still ${moment.index + 1} of ${moments.length}: ${moment.scene}@${moment.at}`);
+      console.log(`Still ${n + 1} of ${moments.length}: ${moment.scene}@${moment.at}`);
     }
   } finally {
     await browser.close({silent: true});

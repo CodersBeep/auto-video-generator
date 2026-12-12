@@ -525,6 +525,35 @@ export const LIBRARY: Record<string, PropShape> = {
     {[0, 1].map((i) => <path key={i} fill={p.jade} d={`M${-16 + ((t * 10 + i * 26) % 52) - 10} -56 q10 -6 14 4 q-4 10 -12 6 z`} />)}
     <path d="M-28 -46 A28 28 0 0 0 28 -46" stroke={gold(p)} strokeWidth={3} fill="none" transform="rotate(-20 0 -46)" />
   </g>, {eras: ["medieval", "modern"]}),
+  sundial: prop(150, "great stone sundial seen from the front: a tall gnomon wall over a curved marble scale, its shadow sweeping across the marks", ({p, t}) => {
+    const stone = mix(p.clay, p.bone, 0.35);
+    const marble = mix(p.bone, p.mist, 0.15);
+    const R = 104, cy = -120;
+    // The shadow's edge travels along the scale, a mark every two or three seconds, then starts its sweep again.
+    const sweep = (t * 7) % 140;
+    const angle = (200 + sweep) * Math.PI / 180;
+    const at = (deg: number) => ({x: R * Math.cos(deg * Math.PI / 180), y: cy - R * Math.sin(deg * Math.PI / 180)});
+    const edge = {x: R * Math.cos(angle), y: cy - R * Math.sin(angle)};
+    const start = at(200);
+    const large = sweep > 180 ? 1 : 0;
+    return <g>
+      <ellipse cy={2} rx={150} ry={10} fill={p.shadow} opacity={0.22} />
+      <rect x={-140} y={-18} width={280} height={18} fill={shade(p, stone, 0.25)} />
+      <path d={`M${-R} ${cy} A${R} ${R} 0 0 0 ${R} ${cy}`} fill="none" stroke={shade(p, stone, 0.15)} strokeWidth={30} />
+      <path d={`M${-R} ${cy} A${R} ${R} 0 0 0 ${R} ${cy}`} fill="none" stroke={marble} strokeWidth={16} />
+      {Array.from({length: 15}, (_, i) => {
+        const a = at(195 + i * 10);
+        const o = {x: (R + 9) * Math.cos((195 + i * 10) * Math.PI / 180), y: cy - (R + 9) * Math.sin((195 + i * 10) * Math.PI / 180)};
+        return <path key={i} d={`M${a.x} ${a.y} L${o.x} ${o.y}`} stroke={p.ink} strokeWidth={i % 3 === 0 ? 2.4 : 1.2} opacity={0.6} />;
+      })}
+      <path data-detail="sundial-shadow" d={`M${start.x} ${start.y} A${R} ${R} 0 ${large} 0 ${edge.x} ${edge.y}`}
+        fill="none" stroke={p.shadow} strokeWidth={16} opacity={0.55} />
+      <circle cx={edge.x} cy={edge.y} r={7} fill={p.honey} opacity={0.9} />
+      <path d={`M-9 -18 L-9 ${cy - 30} L9 ${cy - 30} L9 -18 Z`} fill={stone} />
+      <path d={`M3 -18 L3 ${cy - 30} L9 ${cy - 30} L9 -18 Z`} fill={shade(p, stone, 0.3)} />
+      {Array.from({length: 7}, (_, i) => <path key={i} d={`M-9 ${-30 - i * 18} H9`} stroke={shade(p, stone, 0.4)} strokeWidth={1.5} />)}
+    </g>;
+  }, {eras: OLD.concat(["modern"])}),
   telescope: prop(150, "telescope on a tripod", ({p}) => <g>
     <path d="M0 -90 L-40 0 M0 -90 L40 0 M0 -90 L0 0" stroke={wood(p)} strokeWidth={5} />
     <rect x={-60} y={-112} width={110} height={22} rx={8} fill={gold(p)} transform="rotate(-28 0 -100)" />

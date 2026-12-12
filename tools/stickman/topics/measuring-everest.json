@@ -81,6 +81,7 @@
           "say": "March 1856. In Dehra Dun, a letter is written that will change every map of the world.",
           "show": {
             "type": "story",
+            "about": "letter",
             "place": "workshop",
             "subject": "waugh",
             "shot": "medium",
@@ -128,6 +129,7 @@
           "say": "On 10 April 1802, William Lambton began measuring a straight line on the ground near Madras. It ran for about twelve kilometres.",
           "show": {
             "type": "story",
+            "about": "chains",
             "place": "plain",
             "subject": "lambton",
             "shot": "wide",
@@ -208,6 +210,7 @@
           "say": "The great theodolite weighed about half a ton, and a team of men carried it from hill to hill. Lambton died in 1823, still working on the arc.",
           "show": {
             "type": "story",
+            "about": "telescope",
             "place": "hill-road",
             "subject": "surveyor",
             "shot": "medium",
@@ -268,6 +271,7 @@
           "say": "From 1849 to 1851, James Nicolson sighted one distant summit from six stations. Most of them were more than a hundred and sixty kilometres away.",
           "show": {
             "type": "story",
+            "about": "mountain",
             "place": "snowy-mountain-path",
             "subject": "surveyor",
             "shot": "wide",
@@ -299,6 +303,7 @@
           "say": "He had joined the survey in 1831 as a computer. That was a person who did the calculations by hand.",
           "show": {
             "type": "story",
+            "about": "notebook",
             "place": "classroom",
             "subject": "sikdar",
             "shot": "medium",
@@ -342,6 +347,7 @@
           "say": "By 1852 the answer was clear. Peak XV was higher than Kangchenjunga, which everyone had thought was the tallest.",
           "show": {
             "type": "story",
+            "about": "mountain",
             "place": "classroom",
             "subject": "sikdar",
             "shot": "close",
@@ -362,6 +368,7 @@
           "say": "The sums came to exactly twenty nine thousand feet. It is often said two feet were added, so the figure would not look like a guess.",
           "show": {
             "type": "story",
+            "about": "notebook",
             "place": "workshop",
             "subject": "waugh",
             "cast": [

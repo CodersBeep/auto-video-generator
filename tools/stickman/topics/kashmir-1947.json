@@ -19,7 +19,7 @@
   "chapters": [
     {"id": "open", "role": "cold_open", "beats": [
       {"id": "maharaja", "say": "In the autumn of 1947, one man still had to choose. Maharaja Hari Singh ruled Jammu and Kashmir from his palace in Srinagar.",
-       "show": {"type": "story", "place": "palace", "subject": "hari-singh", "shot": "medium", "mood": "dusk"},
+       "show": {"type": "story", "about": "place", "place": "palace", "subject": "hari-singh", "shot": "medium", "mood": "dusk"},
        "over": [{"type": "person", "name": "Maharaja Hari Singh", "role": "Last ruler of Jammu and Kashmir", "years": "1895–1961", "cast": "hari-singh", "at_word": "Maharaja"}]}
     ]},
     {"id": "midnight", "title": "Midnight, 1947", "role": "chapter", "emblem": "clock", "beats": [
@@ -36,7 +36,7 @@
          {"year": 2019, "label": "Article 370 removed", "emblem": "open book", "at_word": "2019"}
        ]}},
       {"id": "accession", "say": "On 26 October 1947, the Maharaja signed the Instrument of Accession, and Kashmir joined India.",
-       "show": {"type": "story", "place": "palace", "subject": "hari-singh", "shot": "close", "mood": "night"}}
+       "show": {"type": "story", "about": "scroll", "place": "palace", "subject": "hari-singh", "shot": "close", "mood": "night"}}
     ]},
     {"id": "end", "role": "end", "beats": [{"id": "bye", "say": "Which date would you have picked to tell this story?"}]}
   ]
