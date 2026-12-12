@@ -1,0 +1,163 @@
+{
+  "openverse": {
+    "results": [
+      {
+        "id": "e88afe08-7b8f-4806-bc0e-93b379caa86c",
+        "title": "Ulun Temple at blue hour",
+        "foreign_landing_url": "https://www.flickr.com/photos/73064996@N08/7750197798",
+        "url": "https://live.staticflickr.com/8446/7750197798_5dbb044189.jpg",
+        "creator": "Jimmy McIntyre - Editor HDR One Magazine",
+        "license": "by-sa",
+        "license_version": "2.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+        "provider": "flickr",
+        "source": "flickr",
+        "tags": [
+          {
+            "name": "bali",
+            "accuracy": null,
+            "unstable__provider": "flickr"
+          },
+          {
+            "name": "hdr",
+            "accuracy": null,
+            "unstable__provider": "flickr"
+          },
+          {
+            "name": "hindu",
+            "accuracy": null,
+            "unstable__provider": "flickr"
+          },
+          {
+            "name": "temple",
+            "accuracy": null,
+            "unstable__provider": "flickr"
+          }
+        ],
+        "mature": false,
+        "height": 333,
+        "width": 500
+      }
+    ]
+  },
+  "met_search": {
+    "total": 489,
+    "objectIDs": [
+      45734
+    ]
+  },
+  "met_object": {
+    "objectID": 45734,
+    "isPublicDomain": true,
+    "primaryImage": "https://images.metmuseum.org/CRDImages/as/original/DP251139.jpg",
+    "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP251139.jpg",
+    "title": "Quail and Millet",
+    "artistDisplayName": "Kiyohara Yukinobu",
+    "objectURL": "https://www.metmuseum.org/art/collection/search/45734"
+  },
+  "artic": {
+    "data": [
+      {
+        "id": 27992,
+        "title": "A Sunday on La Grande Jatte — 1884",
+        "image_id": "2d484387-2509-5e8e-2c43-22f9981972eb",
+        "artist_title": "Georges Seurat",
+        "is_public_domain": true
+      }
+    ],
+    "config": {
+      "iiif_url": "https://www.artic.edu/iiif/2"
+    }
+  },
+  "loc_search": {
+    "results": [
+      {
+        "id": "http://www.loc.gov/item/2007680728/",
+        "title": "[John Morrill, Boston Beaneaters, baseball card portrait]",
+        "image_url": [
+          "https://tile.loc.gov/storage-services/service/pnp/bbc/0500/0550/0550f_150px.jpg#h=150&w=81",
+          "https://tile.loc.gov/storage-services/service/pnp/bbc/0500/0550/0550ft.gif#h=150&w=81",
+          "https://tile.loc.gov/storage-services/service/pnp/bbc/0500/0550/0550fr.jpg#h=640&w=346",
+          "https://tile.loc.gov/storage-services/service/pnp/bbc/0500/0550/0550fv.jpg#h=1024&w=554"
+        ]
+      }
+    ]
+  },
+  "loc_item": {
+    "item": {
+      "id": "http://www.loc.gov/item/2007680728/",
+      "title": "[John Morrill, Boston Beaneaters, baseball card portrait]",
+      "image_url": [
+        "https://tile.loc.gov/storage-services/service/pnp/bbc/0500/0550/0550f_150px.jpg#h=150&w=81",
+        "https://tile.loc.gov/storage-services/service/pnp/bbc/0500/0550/0550ft.gif#h=150&w=81",
+        "https://tile.loc.gov/storage-services/service/pnp/bbc/0500/0550/0550fr.jpg#h=640&w=346",
+        "https://tile.loc.gov/storage-services/service/pnp/bbc/0500/0550/0550fv.jpg#h=1024&w=554"
+      ],
+      "rights_advisory": "No known restrictions on publication.",
+      "rights_information": "No known restrictions on publication.",
+      "access_restricted": false
+    }
+  },
+  "smithsonian": {
+    "response": {
+      "rows": [
+        {
+          "id": "ld1-1643399756728-1643399787061-0",
+          "type": "edanmdm",
+          "url": "edanmdm:npg_NPG.85.158",
+          "title": "Charles Sherwood Stratton",
+          "content": {
+            "descriptiveNonRepeating": {
+              "record_link": "https://npg.si.edu/object/npg_NPG.85.158",
+              "online_media": {
+                "media": [
+                  {
+                    "id": "media:NPG-NPG_85_158",
+                    "type": "Images",
+                    "idsId": "NPG-NPG_85_158",
+                    "usage": {
+                      "access": "CC0"
+                    },
+                    "content": "https://ids.si.edu/ids/deliveryService?id=NPG-NPG_85_158",
+                    "resources": [
+                      {
+                        "label": "High-resolution JPEG",
+                        "url": "https://ids.si.edu/ids/download?id=NPG-NPG_85_158.jpg",
+                        "width": 2885,
+                        "height": 4000,
+                        "dimensions": "2885x4000"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "metadata_usage": {
+                "access": "CC0"
+              }
+            },
+            "freetext": {
+              "name": [
+                {
+                  "label": "Artist",
+                  "content": "F. F. Crugar"
+                },
+                {
+                  "label": "Copy after",
+                  "content": "Charles Baugniet, 27 Feb 1814 - 5 Jul 1886"
+                },
+                {
+                  "label": "Lithographer",
+                  "content": "James S. Baillie, active c. 1838 - 1855"
+                },
+                {
+                  "label": "Sitter",
+                  "content": "Charles Sherwood Stratton, 4 Jan 1838 - 15 Jul 1883"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

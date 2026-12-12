@@ -25,7 +25,20 @@ test("photo shows validate copy limits, timing, files, and per-beat overlays", (
   assert.equal(photo?.type === "photo" && photo.move, "push-in");
   assert.equal(photo?.type === "photo" && photo.focus, "center");
   assert.ok(Beat.safeParse({...beat, show: pairShow}).success);
+  const search = {type: "photo", search: "  Ellora temple  "};
+  const searched = Beat.parse({...beat, pictures: ["cliff", "basalt"], show: search});
+  assert.deepEqual(searched.pictures, ["cliff", "basalt"]);
+  assert.equal(searched.show?.type === "photo" && searched.show.search, "Ellora temple");
+  assert.ok(Beat.safeParse({...beat, shows: [search, {...search, at_word: "courtyard"}]}).success);
+  const cutout = {type: "cutout", search: "Portrait of the sculptor"};
+  assert.ok(Beat.safeParse({...beat, show: cutout}).success);
+  assert.ok(!Beat.safeParse({...beat, show: {...cutout, file}}).success);
+  assert.ok(!Beat.safeParse({...beat, show: {...cutout, layout: "wall"}}).success);
   const cases: [object, string][] = [
+    [{show: {...photoShow, search: "temple"}}, "show.file"],
+    [{show: {type: "photo"}}, "show.file"],
+    [{show: {...search, search: "  "}}, "show.search"],
+    [{show: search, pictures: [""]}, "pictures.0"],
     [{show: {...photoShow, file: "https://example.com/photo.jpg"}}, "show.file"],
     [{show: {...photoShow, caption: "one two three four five six seven eight nine"}}, "show.caption"],
     [{show: {...photoShow, heading: "X".repeat(49)}}, "show.heading"],
@@ -62,10 +75,14 @@ test("episode photo cards stage with relative images and missing files fail the 
   t.after(() => rmSync(folder, {recursive: true, force: true}));
   mkdirSync(path.join(folder, "images/commons"), {recursive: true});
   for (const picture of pictures) writeFileSync(path.join(folder, picture.src), "cached photo");
-  const episode = Episode.parse(input);
+  const otherSource = {...input.scenes[0].photo, title: "Archival temple print", source: "Library of Congress",
+    src: pictures[0].src.replace("/commons/", "/search/")};
+  mkdirSync(path.join(folder, "images/search"), {recursive: true});
+  writeFileSync(path.join(folder, otherSource.src), "cached photo");
+  const episode = Episode.parse({scenes: [{...input.scenes[0], photo: otherSource}, input.scenes[1]]});
   const staged = stageImages(episode, folder);
   t.after(() => rmSync(staged.publicDir, {recursive: true, force: true}));
-  for (const picture of pictures) assert.ok(existsSync(path.join(staged.publicDir, "episode-assets", picture.src)));
+  for (const picture of [...pictures, otherSource]) assert.ok(existsSync(path.join(staged.publicDir, "episode-assets", picture.src)));
   rmSync(path.join(folder, after.src));
   assert.throws(() => stageImages(episode, folder), /scene pair: Commons image .* is missing/);
   assert.deepEqual(check(input).problems, []);
@@ -91,12 +108,14 @@ test("documentary frames include photo credits and a moving wipe, and the sheet 
   };
   const episode = Episode.parse(input);
   const theme = resolveTheme(episode.theme);
-  const html = (i: number, time: number) => renderToStaticMarkup(createElement(Player, {
-    component: () => documentaryPicture(episode, episode.scenes[i], theme, time, episode.fps, 1920, 1080),
+  const html = (i: number, time: number, scene = episode.scenes[i]) => renderToStaticMarkup(createElement(Player, {
+    component: () => documentaryPicture(episode, scene, theme, time, episode.fps, 1920, 1080),
     compositionWidth: 1920, compositionHeight: 1080, durationInFrames: 168, fps: episode.fps, controls: false,
   }));
   assert.match(html(0, 3), /Temple and cliff/);
   assert.match(html(0, 3), /Photo: Archive 1, CC BY 4.0, Wikimedia Commons/);
+  const sourced = {...episode.scenes[0], photo: {...episode.scenes[0].photo!, source: "Library of Congress"}};
+  assert.match(html(0, 3, sourced), /Photo: Archive 1, CC BY 4.0, Library of Congress/);
   assert.doesNotMatch(html(1, 1), /data-photo-wipe/);
   assert.match(html(1, 2.6), /data-photo-wipe/);
   assert.doesNotMatch(html(1, 4), /data-photo-wipe/);

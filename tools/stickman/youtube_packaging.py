@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 
 import ai_episode
+import commons
 
 MIN_CHAPTER = 10
 SUBSCRIBE = "Subscribe for more animated myths."
@@ -94,6 +95,48 @@ def thumbnail_phrases(raw, titles=()):
     return phrases[:3]
 
 
+def attributed_description(episode, description, chapters=""):
+    """Reserve description space for every source and photo credit."""
+    credits, sources = {}, {}
+    for scene in episode["scenes"]:
+        for photo in commons.photos(scene):
+            credits.setdefault((photo.get("src"), photo["file_url"]), photo)
+        for kind, label in (("wiki", "title"), ("headline", "outlet"), ("post", "name")):
+            if evidence := scene.get(kind):
+                attribution = f"{evidence[label]} — Wikipedia · CC BY-SA 4.0" if kind == "wiki" else evidence[label]
+                sources.setdefault(evidence["url"], f"{attribution} — {evidence['url']}")
+    if credits or sources:
+        # Reserve space for the source URLs and photo attribution before truncating the supplied description.
+        blocks = []
+        if sources:
+            blocks.append("Sources\n" + "\n".join(sources.values()))
+
+        def credit_block(fields):
+            parts = list(blocks)
+            if credits:
+                parts.append("Photos\n" + "\n".join(" — ".join(photo[key] for key in fields)
+                                                   for photo in credits.values()))
+            return "\n\n".join(parts).replace("<", "‹").replace(">", "›")
+
+        fields = ("author", "licence", "file_url")
+        block = credit_block(("title", *fields))
+        if credits and len(block.encode("utf-8")) > 5000:
+            block = credit_block(fields)
+        room = 5000 - len(block.encode("utf-8"))
+        if room < 0:
+            label = "source and photo credits" if sources else "Photos credits block"
+            raise ValueError(f"YouTube description: the {label} exceeds 5000 bytes")
+        chapters_size = len(chapters.encode("utf-8")) + 2 if chapters else 0
+        if chapters_size > room:
+            chapters, chapters_size = "", 0
+        description = description.encode("utf-8")[:max(0, room - chapters_size - 2)]
+        description = description.decode("utf-8", errors="ignore").rstrip()
+        description = "\n\n".join(part for part in (description, chapters, block) if part)
+    elif chapters:
+        description = "\n\n".join(part for part in (description, chapters) if part)
+    return description[:5000]
+
+
 def metadata(episode, fallback_title):
     """Write all editorial copy in one tracked Haiku completion."""
     settings = ai_episode.claude_settings("claude-haiku-5-5")
@@ -137,7 +180,8 @@ def metadata(episode, fallback_title):
     if source:
         sections.append(f"Source text: {source}")
     sections.append(SUBSCRIBE)
-    return {"titles": titles, "description": "\n\n".join(sections), "chapters": markers,
+    description = attributed_description(episode, "\n\n".join(sections))
+    return {"titles": titles, "description": description, "chapters": markers,
             "source_text": source, "tags": tags, "thumbnail_words": [word.upper() for word in words]}
 
 

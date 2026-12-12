@@ -6,6 +6,7 @@ import commons
 import compile_topic
 import episode_job
 import explainer_cards
+import images
 import quality_gate
 
 EXAMPLE = Path(__file__).parent / "topics" / "kailasa-ellora-photos.json"
@@ -26,6 +27,7 @@ def test_compile_keeps_photo_scenes_whole_and_adds_each_credit_once(tmp_path, mo
                                     "https://commons.wikimedia.org/wiki/" + title.replace(" ", "_"))
 
     monkeypatch.setattr(commons, "get", get)
+    monkeypatch.setattr(images, "search", lambda query: [])
     problems, topic = compile_topic.schema_check(json.loads(EXAMPLE.read_text()))
     assert problems == []
     episode, _ = compile_topic.compile_topic(topic)
@@ -37,7 +39,8 @@ def test_compile_keeps_photo_scenes_whole_and_adds_each_credit_once(tmp_path, mo
     assert photo["photo"]["start"] == compile_topic.word_time(photo["narration"], "courtyard")
     assert pair["before_after"]["start"] == 2
     assert pair["before_after"]["after"]["src"] == photo["photo"]["src"]
-    assert quality_gate.gate(episode) == []
+    [warning] = quality_gate.gate(episode)
+    assert "courtyard-photo" in warning and "show a new picture within 6.5 s" in warning
     commons.stage_images(episode, tmp_path / "output")
     assert (tmp_path / "output" / photo["photo"]["src"]).read_bytes() == b"cached jpeg"
     topic["meta"]["youtube"]["description"] = "é" * 2499
@@ -76,6 +79,8 @@ def test_gate_limits_motion_credit_and_counts_the_cards_as_distinct_kinds():
     assert quality_gate.still_seconds(wipe) == 10 - 2 - explainer_cards.WIPE_SECONDS
     assert quality_gate.gate({"scenes": [photo]}) == []
     long = {**photo, "duration": 9}
+    assert any("show a new picture within 6.5 s" in issue for issue in quality_gate.gate({"scenes": [long]}))
+    long["photo"] = {"start": 4.5, "caption": "Temple and cliff"}
     assert any("show a new picture within 6.5 s" in issue for issue in quality_gate.gate({"scenes": [long]}))
     assert any("3 photos in a row" in issue for issue in quality_gate.gate({"scenes": [photo] * 3}))
     late = {**wipe, "duration": 14, "sequence": {"group": "w"}}

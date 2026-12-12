@@ -105,7 +105,7 @@ def test_optional_commons_photos_share_existing_credit_and_staging(wiki_cache, m
     assert calls.count(credit.title) == 1  # shared by the wiki photo and the post portrait, fetched once
     for kind, field in [("wiki", "photo"), ("post", "portrait")]:
         scene = next(scene for scene in episode["scenes"] if kind in scene)
-        assert scene[kind][field] == {"src": f"images/commons/{photo.name}", **asdict(credit)}
+        assert scene[kind][field] == {"src": f"images/commons/{photo.name}", **asdict(credit), "source": "Wikimedia Commons"}
     commons.stage_images(episode, tmp_path / "staged")
     assert (tmp_path / "staged" / f"images/commons/{photo.name}").read_bytes() == photo.read_bytes()
     description = compile_topic.youtube_copy(topic, episode)["description"]

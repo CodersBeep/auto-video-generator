@@ -63,6 +63,7 @@ def test_search_ranks_eligible_photos_and_gives_rejection_reasons():
         info = page["imageinfo"][0]
         info["width"], info["height"] = size
         info["extmetadata"]["LicenseShortName"]["value"] = licence
+        info["extmetadata"].pop("LicenseUrl", None)
         pages.append(page)
     with patch.object(commons, "urlopen", return_value=BytesIO(json.dumps({"query": {"pages": pages}}).encode())) as http:
         accepted, rejected = commons.search("Ellora Kailasa")

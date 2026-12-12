@@ -4,7 +4,7 @@ import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
 import {imageUrl} from "../world/image-place";
 import {EVIDENCE_REVEAL, EVIDENCE_SWEEP, SEARCH_ROW_IN, SEARCH_STAGGER, searchSuggestions, wikiExcerpt} from "../spec/evidence";
-import type {EpisodeSpec} from "../spec/schema";
+import {DEFAULT_PHOTO_SOURCE, type EpisodeSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 
 type Scene = EpisodeSpec["scenes"][number];
@@ -49,7 +49,9 @@ function Marker({text, highlight, progress, color}: {text: string; highlight: st
 }
 
 function PhotoCredit({photo}: {photo: NonNullable<Wiki["photo"]>}) {
-  return <div style={{...meta, fontSize: "calc(var(--evidence-unit) * 2.15)"}}>{photo.author} · {photo.licence} · Wikimedia Commons</div>;
+  return <div style={{...meta, fontSize: "calc(var(--evidence-unit) * 2.15)"}}>
+    {photo.author} · {photo.licence} · {photo.source ?? DEFAULT_PHOTO_SOURCE}
+  </div>;
 }
 
 export function WikiGraphic({card, t, ...frame}: {card: Wiki; t: number; theme: Theme; duration: number}) {

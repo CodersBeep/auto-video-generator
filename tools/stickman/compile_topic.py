@@ -24,6 +24,7 @@ import copy
 from dataclasses import asdict
 import difflib
 import json
+from math import ceil
 import re
 import subprocess
 import sys
@@ -32,6 +33,7 @@ from pathlib import Path
 
 import commons
 import coverage
+import images
 import wikipedia
 import explainer_cards as cards
 import activities
@@ -430,10 +432,14 @@ def resolve_photo(beat, file, field, resolved):
     try:
         if file not in resolved:
             image, credit = commons.get(file)
-            resolved[file] = {"src": f"images/commons/{image.name}", **asdict(credit)}
+            resolved[file] = {"src": f"images/commons/{image.name}", **asdict(credit), "source": images.WIKIMEDIA}
         return resolved[file]
     except commons.CommonsError as error:
         raise ValueError(f"beat {beat['id']} show.{field} ({file}): {error}") from error
+
+
+def show_photo(beat, show, resolved):
+    return show["_photo"] if "_photo" in show else resolve_photo(beat, show["file"], "file", resolved)
 
 
 def title_scene(beat, show):
@@ -447,7 +453,7 @@ def photo_scene(beat, show, resolved):
     kind = show["type"]
     picture = {key: show[key] for key in ("heading", "at_word") if key in show}
     if kind == "photo":
-        picture.update(resolve_photo(beat, show["file"], "file", resolved))
+        picture.update(show_photo(beat, show, resolved))
         picture.update({key: show[key] for key in ("caption", "focus", "move") if key in show})
         default_at = 0.0
     else:
@@ -490,7 +496,7 @@ def board_scene(beat, show, resolved):
         card.setdefault("layout", "subject")
     if kind == "cutout" and key == "icons":
         card.update({field: show[field] for field in ("eye_bar", "eyes") if field in show})
-        card["photo"] = resolve_photo(beat, show["file"], "file", resolved)
+        card["photo"] = show_photo(beat, show, resolved)
     entries = show.get(key, [])
     starts = cards.spread(entries, speech_seconds(beat["say"]), 0, cards.EVIDENCE_GAP,
                           lambda word: word_time(beat["say"], word), lead=0)
@@ -803,19 +809,159 @@ def estimate(scene):
 
 # --- The whole topic -----------------------------------------------------------------------------------------------
 
-def expand_shows(beats, used):
+PHOTO_MOVES = ("push-in", "pan-left", "pull-out", "pan-right")
+
+
+def named_picture_fields(show):
+    for field in ("file", "photo", "portrait"):
+        if show.get(field):
+            yield field, show[field]
+    for field in ("before", "after"):
+        if show.get(field, {}).get("file"):
+            yield f"{field}.file", show[field]["file"]
+    for index, entry in enumerate(show.get("items") or []):
+        if isinstance(entry, dict) and entry.get("file"):
+            yield f"items[{index}].file", entry["file"]
+
+
+class PhotoFinder:
+    """Track chosen pictures, including files authored later in the episode."""
+    def __init__(self, topic):
+        self.files, self.results, self.downloads = {}, {}, {}
+        self.seen, self.hashes = set(), []
+        shows = [(beat, index, show) for chapter in topic["chapters"] if chapter["role"] != "end"
+                 for beat in chapter["beats"] for index, show in enumerate(beat.get("shows") or [beat["show"]])]
+        self.named = [(beat, field, file) for beat, _, show in shows
+                      for field, file in named_picture_fields(show)]
+        self.authored = {}
+        for beat, index, show in shows:
+            if query := show.get("search"):
+                choice = self.pick(query)
+                if choice is None:
+                    raise ValueError(f"beat {beat['id']} show.search ({query}): no unused freely licensed picture found")
+                self.use(choice)
+                self.authored[beat["id"], index] = choice[0]
+
+    def use(self, choice):
+        _, keys, fingerprint = choice
+        self.seen.update(keys)
+        self.hashes.append(fingerprint)
+
+    def pick(self, query, pending=()):
+        for beat, field, file in self.named:
+            photo = resolve_photo(beat, file, field, self.files)
+            self.use((photo, images.photo_keys(photo["title"], photo["file_url"]),
+                      images.fingerprints(commons.CACHE / Path(photo["src"]).name)))
+        self.named = []
+        if query not in self.results:
+            self.results[query] = images.search(query)
+        for candidate in self.results[query]:
+            keys = images.candidate_keys(candidate)
+            if keys & self.seen or any(keys & item[1] for item in pending):
+                continue
+            if candidate.image_url not in self.downloads:
+                try:
+                    photo = images.get(candidate)
+                    fingerprint = images.fingerprints(images.CACHE / Path(photo["src"]).name)
+                    self.downloads[candidate.image_url] = fingerprint
+                except (OSError, ValueError):
+                    images.LOG.warning("Could not download a %s picture", candidate.source)
+                    self.downloads[candidate.image_url] = None
+                    continue
+            fingerprint = self.downloads[candidate.image_url]
+            if fingerprint is None:
+                continue
+            exact, visual = fingerprint
+            if any(exact == other_exact or (visual is not None and other_visual is not None
+                                           and bin(visual ^ other_visual).count("1") <= 3)
+                   for other_exact, other_visual in [*self.hashes, *(item[2] for item in pending)]):
+                continue
+            return images.record(candidate), keys, fingerprint
+        return None
+
+
+def fill_photo(beat, show, text, duration, spoken, finder, title):
+    """Add new photos to a long slot when there are enough usable pictures for a cut."""
+    from quality_gate import PICTURE_MAX
+
+    start = word_time(text, show["at_word"]) if show.get("at_word") else show.get("at")
+    readable = cards.photo_seconds({**show, "start": start or 0})
+    if max(duration, readable) <= PICTURE_MAX:
+        return [(show, text, duration, False)]
+    first_min = max(shot_pacing.MIN_SHOT, readable)
+    targets = range(max(2, ceil(duration / shot_pacing.TARGET_MAX)), 1, -1)
+    plans = {count: cuts for count in targets
+             if (cuts := shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min)) is not None}
+    if not plans or first_min > PICTURE_MAX:
+        return [(show, text, duration, False)]
+
+    subject = title.split(":", 1)[0].strip()
+    caption = show.get("caption") or show.get("heading")
+    fallback = f"{subject} {caption}" if caption and subject.casefold() not in caption.casefold() else caption
+    pool = list(dict.fromkeys(beat.get("pictures", [])))
+    choices, needed = [], max(plans) - 1
+    while pool and len(choices) < needed:
+        available = []
+        for query in pool:
+            if choice := finder.pick(query, choices):
+                choices.append(choice)
+                available.append(query)
+                if len(choices) == needed:
+                    break
+        pool = available
+    for query in filter(None, dict.fromkeys([fallback, show.get("search"), subject])):
+        while len(choices) < needed and (choice := finder.pick(query, choices)):
+            choices.append(choice)
+    count = next((count for count in plans if count <= len(choices) + 1), None)
+    if count is None:
+        return [(show, text, duration, False)]
+    pictures = [show]
+    phase = PHOTO_MOVES.index(show.get("move", "push-in"))
+    for index, choice in enumerate(choices[:count - 1], 1):
+        finder.use(choice)
+        pictures.append({"type": "photo", "_photo": choice[0], "_fill": True,
+                         "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
+    cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=PICTURE_MAX)
+    if cuts is None:
+        cuts = plans[count]
+    marks = [0, *cuts, len(spoken)]
+    times = [0.0, *(spoken[index][0] for index in cuts), duration]
+    script = text.split()
+    return [(picture, " ".join(script[a:b]), round(end - begin, 3), True)
+            for picture, a, b, begin, end in zip(pictures, marks, marks[1:], times, times[1:])]
+
+
+def expand_shows(beats, used, finder, title):
     for beat in beats:
-        if not beat.get("shows"):
+        authored = beat.get("shows")
+        if not authored and beat["show"]["type"] not in ("photo", "cutout"):
             yield beat
             continue
-        parts = shot_pacing.authored_parts(beat, speech_seconds(beat["say"]) + beat["hold"])
-        for index, (show, (text, duration)) in enumerate(zip(beat["shows"], parts)):
-            last = index == len(parts) - 1
+        duration = speech_seconds(beat["say"]) + beat["hold"]
+        parts = shot_pacing.authored_parts(beat, duration) if authored else [(beat["say"], duration)]
+        spoken = shot_pacing.word_starts({"narration": beat["say"]})
+        slots, offset = [], 0
+        for index, (show, (text, duration)) in enumerate(zip(authored or [beat["show"]], parts)):
+            picture = {key: value for key, value in show.items() if not authored or key != "at_word"}
+            if photo := finder.authored.get((beat["id"], index)):
+                picture["_photo"] = photo
+            end = offset + words(text)
+            if picture["type"] == "photo":
+                start = spoken[offset][0]
+                local = [(round(at - start, 3), word) for at, word in spoken[offset:end]]
+                slots.extend(fill_photo(beat, picture, text, duration, local, finder, title))
+            else:
+                slots.append((picture, text, duration, False))
+            offset = end
+        if not authored and len(slots) == 1:
+            yield {**beat, "show": slots[0][0]}
+            continue
+        for index, (picture, text, duration, filled) in enumerate(slots):
+            last = index == len(slots) - 1
             sid = beat["id"] if index == 0 else f"{beat['id']}-picture-{index + 1}"
             while index and sid in used:
                 sid += "x"
             used.add(sid)
-            picture = {key: value for key, value in show.items() if key != "at_word"}
             for entries in picture.values():
                 if isinstance(entries, list):
                     for item in entries:
@@ -826,7 +972,7 @@ def expand_shows(beats, used):
                    "over": [], "hold": beat["hold"] if last else 0.0,
                    "music": beat.get("music") if index == 0 else None,
                    "transition": "cut" if index else beat.get("transition"),
-                   "slice_seconds": None if last else duration, "picture_slot": True}
+                   "slice_seconds": None if last and not filled else duration, "picture_slot": True}
 
 
 def compile_topic(topic, *, stage=True):
@@ -844,7 +990,8 @@ def compile_topic(topic, *, stage=True):
     dark_chapters = (meta.get("chapter_style") == "dark" or not tradition
                      or meta.get("series", "").casefold() == "history stories")
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
-    resolved_photos, resolved_articles = {}, {}
+    finder, resolved_articles = PhotoFinder(topic), {}
+    resolved_photos = finder.files
     held = None
     last_view = None
     number = 0
@@ -877,9 +1024,9 @@ def compile_topic(topic, *, stage=True):
             beats[-1].setdefault("hold", LEGACY_END_HOLD)
         for index, beat in enumerate(beats):
             beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
-            if beat.get("shows") and beat.get("over"):
+            if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec) for spec in beat["over"]]
-        for beat in expand_shows(beats, used):
+        for beat in expand_shows(beats, used, finder, meta["title"]):
             show = beat["show"]
             kind = show["type"]
             if kind == "story":
@@ -989,10 +1136,19 @@ def compile_topic(topic, *, stage=True):
         activities.apply(episode, shows)
     # Cuts beside the host are picture cuts at the spoken boundary, including across chapter cards.
     previous = {}
-    for scene in episode["scenes"]:
+    scenes = episode["scenes"]
+    for index, scene in enumerate(scenes):
         if scene.get("host") or previous.get("host"):
             scene["transition_in"] = "cut"
             scene.pop("lead", None)
+        if scene.get("photo") and shows.get(scene["id"], {}).get("_fill"):
+            before = previous.get("photo", {}).get("move")
+            following = scenes[index + 1].get("photo", {}).get("move") if index + 1 < len(scenes) else None
+            move = scene["photo"]["move"]
+            if move in (before, following):
+                phase = PHOTO_MOVES.index(move)
+                scene["photo"]["move"] = next(candidate for candidate in PHOTO_MOVES[phase:] + PHOTO_MOVES[:phase]
+                                             if candidate not in (before, following))
         previous = scene
     episode["topic"] = {"id": meta["id"], "roles": roles}
     shot_pacing.pace(episode)
@@ -1062,41 +1218,14 @@ def chapter_list(episode, intro="Introduction"):
 
 def youtube_copy(topic, episode):
     """The topic's YouTube copy, with the chapter list appended to the description when YouTube would show it."""
+    from youtube_packaging import attributed_description
+
     youtube = dict(topic["meta"]["youtube"])
     intro = next((chapter.get("title") for chapter in topic["chapters"] if chapter["role"] == "cold_open"), None)
     lines = chapter_list(episode, intro or "Introduction")
     description = youtube.get("description", "").rstrip()
     chapters = "Chapters\n" + "\n".join(lines) if lines else ""
-    credits, sources = {}, {}
-    for scene in episode["scenes"]:
-        for photo in commons.photos(scene):
-            credits.setdefault(photo["file_url"], " — ".join(
-                photo[key] for key in ("title", "author", "licence", "file_url")))
-        for kind, label in (("wiki", "title"), ("headline", "outlet"), ("post", "name")):
-            if evidence := scene.get(kind):
-                attribution = f"{evidence[label]} — Wikipedia · CC BY-SA 4.0" if kind == "wiki" else evidence[label]
-                sources.setdefault(evidence["url"], f"{attribution} — {evidence['url']}")
-    if credits or sources:
-        # Reserve space for the source URLs and photo attribution before truncating the supplied description.
-        blocks = []
-        if sources:
-            blocks.append("Sources\n" + "\n".join(sources.values()))
-        if credits:
-            blocks.append("Photos\n" + "\n".join(credits.values()))
-        block = "\n\n".join(blocks).replace("<", "‹").replace(">", "›")
-        room = 5000 - len(block.encode("utf-8"))
-        if room < 0:
-            label = "source and photo credits" if sources else "Photos credits block"
-            raise ValueError(f"YouTube description: the {label} exceeds 5000 bytes")
-        chapters_size = len(chapters.encode("utf-8")) + 2 if chapters else 0
-        if chapters_size > room:
-            chapters, chapters_size = "", 0
-        description = description.encode("utf-8")[:max(0, room - chapters_size - 2)]
-        description = description.decode("utf-8", errors="ignore").rstrip()
-        description = "\n\n".join(part for part in (description, chapters, block) if part)
-    elif chapters:
-        description = "\n\n".join(part for part in (description, chapters) if part)
-    youtube["description"] = description[:5000]
+    youtube["description"] = attributed_description(episode, description, chapters)
     youtube.setdefault("tags", [])
     return youtube
 

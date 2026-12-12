@@ -265,6 +265,8 @@ def framing_problems(episode):
 def shot_lengths(scene):
     """Durations between successive cuts on the picture clock."""
     length = scene["duration"]
+    if scene.get("photo"):
+        return [length]
     cuts = set(scene.get("picture_cuts", []))
     if full_frame_kind(scene):
         # Each part that appears on a documentary card is something new on screen.
@@ -287,7 +289,7 @@ def gate(episode):
     problems = []
     roles = episode.get("topic", {}).get("roles", {})
     for scene in episode["scenes"]:
-        if exempt(scene, roles):
+        if exempt(scene, roles) and not scene.get("photo"):
             continue
         # Cards (maps, numbers, steps) answer to the still rule below; a photo shows a new picture in time.
         if full_frame_kind(scene) and not scene.get("photo"):
@@ -324,7 +326,19 @@ def gate(episode):
                 problems.append(f"beat {beat}{shot}: the {what} holds {still:.1f} s with nothing new; a picture "
                                 f"changes at least every {STILL_MAX:g} s, so {fix}")
     run = []
+    previous_group = None
+    group_photos = set()
     for scene in episode["scenes"]:
+        group = (scene.get("sequence") or {}).get("group") if scene.get("picture_slot") and scene.get("photo") else None
+        src = (scene.get("photo") or {}).get("src")
+        if group != previous_group:
+            group_photos.clear()
+        previous_group = group
+        if group and src:
+            follows_distinct_photo = group_photos and src not in group_photos
+            group_photos.add(src)
+            if follows_distinct_photo:
+                continue
         if is_card(scene):
             run = []
             continue

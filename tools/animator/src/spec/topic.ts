@@ -293,9 +293,12 @@ export const QuoteShow = z.object({
 /** A real person's name card filling the frame, beside their drawn portrait when they are in the cast. */
 export const PersonShow = z.object({type: z.literal("person"), ...personFields}).strict();
 
+const pictureQuery = z.string().trim().min(1).max(240);
+const pictureInput = {file: CommonsTitle.optional(), search: pictureQuery.optional()};
+
 export const PhotoShow = z.object({
   type: z.literal("photo"),
-  file: CommonsTitle,
+  ...pictureInput,
   caption: label(8, 48).optional(),
   heading: label(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
@@ -335,7 +338,7 @@ export const BoardShow = z.object({type: z.literal("board"), ...boardFields,
 }).strict();
 
 export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
-  layout: z.enum(["subject", "wall"]).default("subject"), file: CommonsTitle.optional(),
+  layout: z.enum(["subject", "wall"]).default("subject"), ...pictureInput,
   ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
   icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
   items: z.array(z.object({file: CommonsTitle, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
@@ -373,6 +376,7 @@ export const Beat = z.object({
   say: z.string().trim().min(1).max(600),
   show: Show.optional(),
   shows: z.array(CutShow).min(2).optional(),
+  pictures: z.array(pictureQuery).optional(),
   over: z.array(Over).max(3).default([]),
   transition: z.enum(BEAT_TRANSITIONS as [string, ...string[]]).optional(),
   /** Seconds of silence after the line (default 0.4; 1.0 at a chapter's end). */
@@ -433,15 +437,19 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     boardReferences(beat.show, (message, path) => issue(message, ["show", ...path]));
     beat.show.items.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
   }
+  if (beat.show?.type === "photo" || (beat.show?.type === "cutout" && beat.show.layout === "subject")) {
+    if (Boolean(beat.show.file) === Boolean(beat.show.search)) {
+      issue("give either a Commons file or an image search query", ["show", "file"]);
+    }
+  }
   if (beat.show?.type === "cutout") {
     const cutout = beat.show;
     if (cutout.layout === "wall") {
       if (!cutout.items) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
-      if (cutout.file || cutout.icons.length || cutout.eye_bar || cutout.eyes) {
-        issue("file, icons and the eye bar belong to the subject layout", ["show"]);
+      if (cutout.file || cutout.search || cutout.icons.length || cutout.eye_bar || cutout.eyes) {
+        issue("file, search, icons and the eye bar belong to the subject layout", ["show"]);
       }
     } else {
-      if (!cutout.file) issue("a cutout subject needs a Commons file", ["show", "file"]);
       if (cutout.items) issue("items belong to the wall layout", ["show", "items"]);
       eyeBarProblems(cutout, (message, path) => issue(message, ["show", ...path]));
     }
@@ -679,7 +687,7 @@ export function topicManifest() {
       "meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and " +
       "a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from " +
       "the series card on",
-    beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], over[] (stamp, number, person), transition, hold (seconds of " +
+    beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], pictures[] (extra image search queries), over[] (stamp, number, person), transition, hold (seconds of " +
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
     shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
@@ -696,9 +704,9 @@ export function topicManifest() {
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
-    photo: "{file (exact Commons File: title), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
+    photo: "{file (exact Commons File: title) or search (image query), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
     board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
-    cutout: "{colour, label?, layout: subject|wall}. Subject: file, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
+    cutout: "{colour, label?, layout: subject|wall}. Subject: file or search, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
     search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",

@@ -5,7 +5,7 @@ import {ease} from "../engine/ease";
 import {setpieceMotion} from "../engine/setpiece";
 import {STAGE} from "../engine/layout";
 import {imageUrl} from "../world/image-place";
-import type {BeforeAfterSpec, PhotoSpec} from "../spec/schema";
+import {DEFAULT_PHOTO_SOURCE, type BeforeAfterSpec, type PhotoSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 
 export const PHOTO_MOVE_MAX = 10;
@@ -27,8 +27,8 @@ function PhotoImage({src, style}: {src: string; style?: React.CSSProperties}) {
     style={{width: "100%", height: "100%", objectFit: "cover", ...style}} />;
 }
 
-function Credit({photo, label}: {photo: Pick<PhotoSpec, "author" | "licence">; label?: string}) {
-  return <div>{label && `${label} · `}Photo: {photo.author}, {photo.licence}, Wikimedia Commons</div>;
+function Credit({photo, label}: {photo: Pick<PhotoSpec, "author" | "licence" | "source">; label?: string}) {
+  return <div>{label && `${label} · `}Photo: {photo.author}, {photo.licence}, {photo.source ?? DEFAULT_PHOTO_SOURCE}</div>;
 }
 
 /**

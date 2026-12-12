@@ -33,7 +33,8 @@ def word_starts(scene):
     return spoken
 
 
-def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0):
+def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
+               first_min=MIN_SHOT, max_span=float("inf")):
     """Return indices of words that start subsequent shots. Authored anchors must fit in order."""
     offsets = [0.0, *(time for time, _ in spoken[1:]), length]
     final = len(offsets) - 1
@@ -50,7 +51,8 @@ def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0)
             for end in candidates:
                 for start, (cost, chain) in states.items():
                     span = offsets[end] - offsets[start]
-                    if end <= start or span < MIN_SHOT - 1e-9:
+                    minimum = first_min if step == 1 else MIN_SHOT
+                    if end <= start or span < minimum - 1e-9 or span > max_span + 1e-9:
                         continue
                     score = cost + 0.32 * (span - ideal) ** 2 + 2.4 * max(0, span - TARGET_MAX) ** 2
                     if end < final:

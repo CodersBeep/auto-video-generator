@@ -69,6 +69,8 @@ test("renders cues, credits, marks and the optional bar at independent scene tim
   assert.ok(subject.cutout?.layout === "subject");
   const bar = {...subject, cutout: {...subject.cutout, eye_bar: true, eyes: cutout.eyes}};
   assert.match(markup(1, 4, bar), /data-eye-bar="true".*left:30%;top:40%;width:40%/);
+  const sourced = {...subject, cutout: {...subject.cutout, photo: {...subject.cutout.photo, source: "Art Institute of Chicago"}}};
+  assert.match(markup(1, 4, sourced), /Art Institute of Chicago/);
   assert.doesNotMatch(markup(2, 1), /Parth.rkt/);
   const wallMarkup = markup(2, 8.5);
   const titleWidth = /top:[\d.]+px;left:[\d.]+px;width:([\d.]+)px"><div style="text-align:center[^>]*><span>Three views of the pillar/.exec(wallMarkup);

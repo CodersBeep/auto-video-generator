@@ -4,7 +4,7 @@
  * The episode JSON names pictures relative to its own folder ("images/ab12.png"). Chrome cannot read that folder,
  * so before bundling, render.ts calls `stageImages`: every picture that exists is copied into a temporary public
  * folder under `episode-assets/<src>` (bundle({publicDir}) serves it, and the components load it with
- * staticFile). Missing backdrops and set pieces fall back to the library setting. Missing Commons photos stop staging
+ * staticFile). Missing backdrops and set pieces fall back to the library setting. Missing documentary photos stop staging
  * because the scene and its attribution depend on the image.
  */
 import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync} from "node:fs";
@@ -48,7 +48,10 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         ...(scene.post?.portrait ? [scene.post.portrait] : []),
       ];
       for (const photo of photos) {
-        if (photo && !usable(photo.src, scene.id, true)) throw new Error(`scene ${scene.id}: Commons image ${photo.src} is missing`);
+        if (photo && !usable(photo.src, scene.id, true)) {
+          const kind = photo.src.startsWith("images/commons/") ? "Commons image" : "photo";
+          throw new Error(`scene ${scene.id}: ${kind} ${photo.src} is missing`);
+        }
       }
       const keepImage = !scene.setting.image || usable(scene.setting.image.src, scene.id);
       const keepPiece = !scene.setpiece || usable(scene.setpiece.src, scene.id);

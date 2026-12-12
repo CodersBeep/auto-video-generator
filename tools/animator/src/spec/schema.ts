@@ -586,17 +586,20 @@ export const PHOTO_MOVES = ["push-in", "pull-out", "pan-left", "pan-right"] as c
 export const CommonsTitle = z.string().trim().max(260).regex(/^File:[^\[\]{}<>|#\r\n]+$/u,
   "use an exact Commons title beginning with File:");
 
-const commonsPhoto = {
-  src: z.string().regex(/^images\/commons\/[a-f0-9]{64}\.jpg$/),
-  title: CommonsTitle,
+const photoFields = {
+  src: z.string().regex(/^images\/(?:commons|search)\/[a-f0-9]{64}\.jpg$/),
+  title: z.string().trim().min(1),
   author: z.string().min(1),
   licence: z.string().min(1),
   licence_url: z.union([z.string().url(), z.literal("")]),
   file_url: z.string().url(),
+  source: z.string().trim().min(1).optional(),
 };
 
+export const DEFAULT_PHOTO_SOURCE = "Wikimedia Commons";
+
 export const Photo = z.object({
-  ...commonsPhoto,
+  ...photoFields,
   caption: overlayCopy(8, 48).optional(),
   heading: overlayCopy(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
@@ -605,7 +608,7 @@ export const Photo = z.object({
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
 
-const labelledPhoto = z.object({...commonsPhoto, label: overlayCopy(3, 20)}).strict();
+const labelledPhoto = z.object({...photoFields, label: overlayCopy(3, 20)}).strict();
 
 export const BeforeAfter = z.object({
   before: labelledPhoto,
@@ -616,7 +619,7 @@ export const BeforeAfter = z.object({
 }).strict();
 
 const evidencePhoto = z.object({
-  ...commonsPhoto,
+  ...photoFields,
   author: evidenceText(72),
   licence: evidenceText(36).regex(/^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i,
     "Use a Commons photo with a public domain, CC0, CC BY or CC BY-SA licence"),
@@ -649,7 +652,7 @@ export type BeforeAfterSpec = z.infer<typeof BeforeAfter>;
 const boardTiming = {start: z.number().nonnegative(), at_word: z.string().trim().min(1).max(32).optional()};
 const boardItem = {id: evidenceId, ...boardTiming};
 const BoardItem = z.discriminatedUnion("kind", [
-  z.object({...boardItem, kind: z.literal("photo"), ...boardPhotoFields, photo: z.object(commonsPhoto).strict()}).strict(),
+  z.object({...boardItem, kind: z.literal("photo"), ...boardPhotoFields, photo: z.object(photoFields).strict()}).strict(),
   z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
   z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
 ]);
@@ -657,11 +660,11 @@ export const Board = z.object({...boardFields, items: z.array(BoardItem).min(1).
   .superRefine((board, ctx) => boardReferences(board, (message, path) => ctx.addIssue({code: "custom", message, path})));
 
 const Portrait = z.object({...cutoutFields, ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
-  layout: z.literal("subject"), photo: z.object(commonsPhoto).strict(),
+  layout: z.literal("subject"), photo: z.object(photoFields).strict(),
   icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...boardTiming}).strict()).max(6).default([]),
 }).strict();
 const Wall = z.object({...cutoutFields, layout: z.literal("wall"),
-  items: z.array(z.object({...evidencePhotoFields, ...boardTiming, photo: z.object(commonsPhoto).strict()}).strict()).min(3).max(6),
+  items: z.array(z.object({...evidencePhotoFields, ...boardTiming, photo: z.object(photoFields).strict()}).strict()).min(3).max(6),
 }).strict();
 export const Cutout = z.discriminatedUnion("layout", [Portrait, Wall]).superRefine((cutout, ctx) => {
   if (cutout.layout === "subject") eyeBarProblems(cutout, (message, path) => ctx.addIssue({code: "custom", message, path}));
