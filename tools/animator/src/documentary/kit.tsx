@@ -1,0 +1,44 @@
+/** Pieces the stage 6 full-frame cards share: the themed backdrop, the heading top left and the reading hold. */
+import React from "react";
+import {AbsoluteFill} from "remotion";
+import {CAPTION_ZONE} from "../engine/Captions";
+import {ease} from "../engine/ease";
+import {fontStack, px as scaled, type Theme} from "../theme/themes";
+
+/** Seconds a card's last words stay whole on screen to be read (check.ts READ_HOLD). */
+export const READ_HOLD = 1.2;
+/** Height of the heading block, in pixels at 1080p, when a card has one. */
+export const HEADING_SPACE = 118;
+
+/** The area a full-frame card draws in, in pixels at 1080p: inside the safe margins, above the captions. */
+export function cardArea(theme: Theme, frameWidth = 1920, heading = false) {
+  const left = frameWidth * theme.spacing.safe_x;
+  const top = 1080 * theme.spacing.safe_y + (heading ? HEADING_SPACE : 0);
+  const bottom = 1080 * (1 - CAPTION_ZONE) - 24;
+  return {left, right: frameWidth - left, top, bottom, width: frameWidth - 2 * left, height: bottom - top};
+}
+
+export function Backdrop({theme, focus = "50% 50%", children}: {theme: Theme; focus?: string; children: React.ReactNode}) {
+  const c = theme.palette;
+  return <AbsoluteFill style={{background: `radial-gradient(ellipse at ${focus}, ${c.background} 0%, ${c.background_edge} 120%)`,
+    overflow: "hidden"}}>{children}</AbsoluteFill>;
+}
+
+/** The card's heading, top left, with its accent rule drawing out under it. */
+export function Heading({text, theme, t, height, opacity = 1}: {text?: string; theme: Theme; t: number; height: number;
+  opacity?: number}) {
+  if (!text) return null;
+  const px = scaled(height);
+  const shown = ease("out", (t - 0.2) / theme.motion.enter);
+  return <div style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`, top: `${theme.spacing.safe_y * 100}%`,
+    opacity: shown * opacity, transform: `translateY(${px(theme.motion.slide) * (1 - shown)}px)`}}>
+    <div style={{fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: px(54), letterSpacing: "0.08em",
+      color: theme.palette.ink, textShadow: `0 2px 14px ${theme.palette.background_edge}`}}>{text}</div>
+    <div style={{marginTop: px(theme.spacing.unit * 1.5), height: px(3),
+      width: px(220) * ease("entrance", (t - 0.4) / 0.7), background: theme.palette.accent}} />
+  </div>;
+}
+
+/** 0..1 as `t` passes from `from` over `length` seconds, eased. */
+export const arrive = (t: number, from: number, length: number, curve: Parameters<typeof ease>[0] = "out") =>
+  ease(curve, Math.min(1, Math.max(0, (t - from) / Math.max(0.001, length))));

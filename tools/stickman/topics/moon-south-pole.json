@@ -128,7 +128,8 @@
             "steps": [
               {
                 "text": "Replay the fall",
-                "icon": "film"
+                "icon": "film",
+                "at_word": "replayed"
               },
               {
                 "text": "Find the fault",
@@ -140,7 +141,8 @@
               },
               {
                 "text": "Stronger legs",
-                "icon": "gear"
+                "icon": "gear",
+                "at_word": "rebuilt"
               }
             ],
             "heading": "What changed"
@@ -148,18 +150,32 @@
         },
         {
           "id": "c1b3",
-          "say": "The new landing zone grew from half a kilometre across to four kilometres by two and a half.",
+          "say": "The landing zone grew from half a kilometre across to four kilometres by two and a half. The legs were built to touch down at three metres a second, not two.",
           "show": {
             "type": "compare",
             "left": {
               "title": "2019",
-              "text": "500 m by 500 m"
+              "sub": "Chandrayaan-2"
             },
             "right": {
               "title": "2023",
-              "text": "4 km by 2.5 km"
+              "sub": "Chandrayaan-3"
             },
-            "heading": "The landing zone"
+            "rows": [
+              {
+                "label": "Landing zone",
+                "left": "500 m by 500 m",
+                "right": "4 km by 2.5 km",
+                "at_word": "grew"
+              },
+              {
+                "label": "Safe touchdown",
+                "left": "Up to 2 m/s",
+                "right": "Up to 3 m/s",
+                "at_word": "legs"
+              }
+            ],
+            "heading": "What the crash changed"
           }
         }
       ]
@@ -190,8 +206,87 @@
           ]
         },
         {
+          "id": "descent",
+          "say": "Forty days later, Vikram began its powered descent about 30 kilometres up. First rough braking, then a short attitude hold, then fine braking. In the last stretch it came almost straight down.",
+          "show": {
+            "type": "process",
+            "steps": [
+              {
+                "text": "Rough braking",
+                "at_word": "rough"
+              },
+              {
+                "text": "Attitude hold",
+                "at_word": "attitude"
+              },
+              {
+                "text": "Fine braking",
+                "at_word": "fine"
+              },
+              {
+                "text": "Vertical descent",
+                "at_word": "straight"
+              }
+            ],
+            "edges": [
+              {
+                "from": 1,
+                "to": 2,
+                "label": "7.4 km up"
+              },
+              {
+                "from": 2,
+                "to": 3,
+                "label": "6.8 km up"
+              },
+              {
+                "from": 3,
+                "to": 4,
+                "label": "800 m up"
+              }
+            ],
+            "heading": "The powered descent"
+          }
+        },
+        {
+          "id": "vikram",
+          "say": "Inside the lander sat the Pragyan rover. Four throttleable engines, a laser velocimeter, hazard cameras and stronger legs were there to bring it down safely.",
+          "show": {
+            "type": "cutaway",
+            "subject": "lander",
+            "parts": [
+              {
+                "part": "rover",
+                "label": "Pragyan rover",
+                "at_word": "pragyan"
+              },
+              {
+                "part": "engines",
+                "label": "Four throttleable engines",
+                "at_word": "engines"
+              },
+              {
+                "part": "velocimeter",
+                "label": "Laser Doppler velocimeter",
+                "at_word": "velocimeter"
+              },
+              {
+                "part": "cameras",
+                "label": "Hazard-avoidance cameras",
+                "at_word": "hazard"
+              },
+              {
+                "part": "legs",
+                "label": "Stronger landing legs",
+                "at_word": "legs"
+              }
+            ],
+            "heading": "Inside Vikram"
+          }
+        },
+        {
           "id": "c2b2",
-          "say": "Forty days later, the Vikram lander came down near 69 degrees south. Nobody in the room spoke until the legs touched.",
+          "say": "Vikram came down near 69 degrees south. Nobody in the room spoke until the legs touched.",
           "show": {
             "type": "story",
             "place": "lab",

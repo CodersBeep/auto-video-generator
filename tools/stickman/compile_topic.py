@@ -30,6 +30,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import explainer_cards as cards
+
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 WORDS_PER_SECOND = 146 / 60  # the narration's measured pace (143-149 words a minute)
 SENTENCE_PAUSE = 0.7         # narration.DEFAULTS["NARRATION_SENTENCE_PAUSE"]
@@ -45,7 +47,7 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 # go back to the focus event, and to zoom into a story shot at the end.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
-FULL_FRAME = ("map", "quote", "chronology")
+FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway")
 SERIES_CARD = 3.6            # the series card holds at least this long (longer while the series line is spoken)
 LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
 END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
@@ -311,20 +313,84 @@ def map_scene(beat, show, previous, notes):
             "map_seconds": round(maps.last_moment(built), 2)}
 
 
-def graphic_scene(beat, show, notes):
-    """A beat drawn with one of the existing infographics."""
-    kind = show["type"]
-    if kind == "timeline":
-        graphic = {"type": "timeline", "data": "; ".join(f"{event['year']} = {event['label']}" for event in show["events"])}
-    elif kind == "compare":
-        graphic = {"type": "compare", "data": "; ".join(f"{side['title']} = {side['text']}"
-                                                         for side in (show["left"], show["right"]))}
-    else:
-        steps = [step if isinstance(step, dict) else {"text": step} for step in show["steps"]]
-        graphic = {"type": "steps", "data": "; ".join(f"{step['text']} = {step['icon']}" if step.get("icon")
-                                                     else step["text"] for step in steps)}
-    graphic["heading"] = str(show.get("heading", ""))[:40]
-    return {"id": beat["id"], "narration": beat["say"], "graphic": graphic}
+def document_scene(beat, show):
+    """A full-frame paper (documentary/Document.tsx): it slides in, the highlighted line is marked as the voice says
+    `at_word` (or at `at` seconds), and the stamp lands after it."""
+    document = {key: show[key] for key in ("kind", "title", "meta", "lines", "highlight", "stamp") if show.get(key)
+                is not None}
+    document["start"] = cards.DOCUMENT_LEAD
+    if show.get("highlight") is not None:
+        found = word_time(beat["say"], show["at_word"]) if show.get("at_word") else None
+        at = found - 0.1 if found is not None else show.get("at")
+        if at is not None:
+            document["highlight_at"] = round(max(at, document["start"] + cards.PAPER_IN), 2)
+        if show.get("at_word"):
+            document["at_word"] = show["at_word"]
+    return plain_scene(beat, document=document)
+
+
+def compare_scene(beat, show):
+    """Two sides with matching facts (documentary/Compare.tsx). A side's lone `text` becomes the one row."""
+    sides = {}
+    for key in ("left", "right"):
+        side = show[key]
+        sides[key] = {name: side[name] for name in ("title", "sub", "emblem") if side.get(name)}
+    rows = show.get("rows") or [{"left": show["left"]["text"], "right": show["right"]["text"]}]
+    starts = cards.spread(rows, speech_seconds(beat["say"]), cards.COMPARE_LEAD + cards.TITLES_IN, cards.ROW_GAP,
+                          lambda word: word_time(beat["say"], word))
+    out = []
+    for row, start in zip(rows, starts):
+        item = {key: row[key] for key in ("label", "left", "right") if row.get(key)}
+        item["start"] = start
+        if row.get("at_word"):
+            item["at_word"] = row["at_word"]
+        out.append(item)
+    compare = {**sides, "rows": out, "start": cards.COMPARE_LEAD}
+    if show.get("heading"):
+        compare["heading"] = show["heading"]
+    return plain_scene(beat, compare=compare)
+
+
+def process_scene(beat, show):
+    """Steps with arrows (documentary/Process.tsx). Steps are numbered s1, s2 ... unless they carry an `id`; edges may
+    name steps by id or by number from 1."""
+    steps = [step if isinstance(step, dict) else {"text": step} for step in show["steps"]]
+    ids = [step.get("id") or f"s{index + 1}" for index, step in enumerate(steps)]
+    starts = cards.spread(steps, speech_seconds(beat["say"]), 0.4, cards.STEP_GAP, lambda word: word_time(beat["say"], word))
+    out = []
+    for step, step_id, start in zip(steps, ids, starts):
+        item = {"id": step_id, "text": step["text"], "start": start}
+        for key in ("icon", "at_word"):
+            if step.get(key):
+                item[key] = step[key]
+        out.append(item)
+    process = {"steps": out, "layout": show.get("layout", "row")}
+    if show.get("edges"):
+        ref = lambda value: ids[value - 1] if isinstance(value, int) else value
+        process["edges"] = [{"from": ref(edge["from"]), "to": ref(edge["to"]),
+                             **({"label": edge["label"]} if edge.get("label") else {})} for edge in show["edges"]]
+    if show.get("heading"):
+        process["heading"] = show["heading"]
+    return plain_scene(beat, process=process)
+
+
+def cutaway_scene(beat, show):
+    """A labelled cross-section drawn by code (documentary/Cutaway.tsx), each part labelled as the voice names it."""
+    parts = [part if isinstance(part, dict) else {"part": part} for part in show["parts"]]
+    reveal = show.get("reveal", "one-by-one")
+    starts = cards.spread(parts, speech_seconds(beat["say"]), cards.first_part({"reveal": reveal}), cards.PART_GAP,
+                          lambda word: word_time(beat["say"], word))
+    out = []
+    for part, start in zip(parts, starts):
+        item = {"part": part["part"], "start": start}
+        for key in ("label", "at_word"):
+            if part.get(key):
+                item[key] = part[key]
+        out.append(item)
+    cutaway = {"subject": show["subject"], "parts": out, "reveal": reveal}
+    if show.get("heading"):
+        cutaway["heading"] = show["heading"]
+    return plain_scene(beat, cutaway=cutaway)
 
 
 def number_scene(beat, show):
@@ -603,6 +669,7 @@ def estimate(scene):
         seconds = max(seconds, quote_seconds(scene["quote"]))
     if scene.get("chronology"):
         seconds = max(seconds, chronology_seconds(scene["chronology"]))
+    seconds = max(seconds, cards.seconds(scene))
     person = scene.get("person")
     if person and person.get("layout") == "full":
         seconds = max(seconds, person["start"] + 1.5 + READ_HOLD)
@@ -663,8 +730,14 @@ def compile_topic(topic, *, stage=True):
             elif kind == "map":
                 scene = map_scene(beat, show, last_view, notes)
                 last_view = scene["map"]["view"]
+            elif kind == "document":
+                scene = document_scene(beat, show)
+            elif kind == "compare":
+                scene = compare_scene(beat, show)
+            elif kind == "process":
+                scene = process_scene(beat, show)
             else:
-                scene = graphic_scene(beat, show, notes)
+                scene = cutaway_scene(beat, show)
             first = not scenes
             after_card = bool(scenes) and bool(scenes[-1].get("card"))
             scene["transition_in"] = beat.get("transition") or ("cut" if first else "dissolve")

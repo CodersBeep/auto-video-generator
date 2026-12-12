@@ -17,6 +17,7 @@ from statistics import median
 import subprocess
 
 import packaging
+import explainer_cards
 import narration
 import quality
 import patterns
@@ -224,7 +225,7 @@ def line_gap(scene, pace):
 
 
 OVERLAYS = ("stamp", "number", "person")
-FULL_FRAME = ("card", "graphic", "replay", "map", "quote", "chronology")
+FULL_FRAME = ("card", "graphic", "replay", "map", "quote", "chronology", "document", "compare", "process", "cutaway")
 READ_HOLD = 1.2  # seconds a card's words stay whole on screen to be read (check.ts)
 # The timeline's travelling cursor (documentary/Timeline.tsx): move, read, return to the focus, hand off.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
@@ -275,6 +276,7 @@ def fit_overlays(scenes, title=False):
         moved += fit_map(scene)
         moved += fit_quote(scene)
         moved += fit_chronology(scene)
+        moved += explainer_cards.fit(scene)
     return moved
 
 
@@ -502,6 +504,19 @@ def prepare(episode):
                 used.add(name)
             else:
                 found.append(f"{where}: no icon looks like {wanted!r} for the {event.get('year')} event; name a common object")
+        icon_fields = [(step, "icon", f"process step {step.get('id')}") for step in (scene.get("process") or {}).get("steps", [])]
+        icon_fields += [(scene["compare"][key], "emblem", f"comparison's {key} side") for key in ("left", "right")
+                        if isinstance(scene.get("compare"), dict)]
+        for holder, field, what in icon_fields:
+            wanted = holder.get(field)
+            if not wanted:
+                continue
+            name = wanted if icons.exists(wanted) else icons.resolve(wanted)
+            if name:
+                holder[field] = name
+                used.add(name)
+            else:
+                found.append(f"{where}: no icon looks like {wanted!r} for the {what}; name a common object")
         for prop in scene.get("props", []):
             if prop.get("kind") != "icon":
                 continue

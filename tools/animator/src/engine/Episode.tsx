@@ -20,10 +20,14 @@ import {QuoteGraphic} from "../documentary/QuoteCard";
 import {PersonCard, PersonGraphic} from "../documentary/PersonCard";
 import {TimelineGraphic} from "../documentary/Timeline";
 import {CornerLogo, SeriesCard} from "../documentary/Series";
+import {DocumentGraphic} from "../documentary/Document";
+import {CompareGraphic} from "../documentary/Compare";
+import {ProcessGraphic} from "../documentary/Process";
+import {CutawayGraphic} from "../documentary/Cutaway";
 
 /**
- * The documentary picture that fills a scene, if it has one: a region map, a quote card, a timeline, a full-frame
- * person card or number. `t` is seconds into the scene. Stamps, numbers and name cards can still sit over a map.
+ * The documentary picture that fills a scene, if it has one: a region map, a quote card, a timeline, a document, a
+ * comparison, a process, a cutaway, a full-frame person card or number. `t` is seconds into the scene. Stamps, numbers and name cards can still sit over a map.
  */
 export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["scenes"][number], theme: Theme, t: number,
   fps: number, width: number, height: number): React.ReactNode {
@@ -33,6 +37,12 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.chronology) return <TimelineGraphic chronology={scene.chronology} episode={episode} theme={theme} t={t}
     duration={scene.duration} width={width} height={height} />;
+  if (scene.document) return <DocumentGraphic document={scene.document} theme={theme} t={t} width={width} height={height} />;
+  if (scene.compare) return <CompareGraphic compare={scene.compare} episode={episode} theme={theme} t={t} width={width}
+    height={height} />;
+  if (scene.process) return <ProcessGraphic process={scene.process} episode={episode} theme={theme} t={t} width={width}
+    height={height} />;
+  if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
   if (scene.person?.layout === "full") return <PersonGraphic person={scene.person} episode={episode} theme={theme} t={t}
     fps={fps} width={width} height={height} />;
   if (scene.number?.layout === "full") return <NumberGraphic number={scene.number} theme={theme}
@@ -143,7 +153,7 @@ function Shot({episode, scene, context, nextScene, nextContext, theme}: {
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
     subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} theme={theme}
     series={episode.series} />;
-  // A map, quote card, timeline or full-frame person card or number is the scene's whole picture.
+  // A map, quote card, timeline, document, comparison, process, cutaway or full-frame person card or number is the scene's whole picture.
   const picture = documentaryPicture(episode, scene, theme, frame / fps, fps, width, height);
   if (picture) return picture;
   const source = scene.replay && episode.scenes.find((s) => s.id === scene.replay!.scene);

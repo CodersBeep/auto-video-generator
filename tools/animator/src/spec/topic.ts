@@ -1,5 +1,7 @@
 import {z} from "zod";
-import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy} from "./schema";
+import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
+  MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS} from "./schema";
+import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {DEFAULT_THEME} from "../theme/themes";
 
@@ -183,19 +185,65 @@ export const TimelineShow = z.object({
   heading: label(8, 48).optional(),
 }).strict();
 
-/** Two sides with matching facts (the compare infographic). */
-const side = z.object({title: label(3, 18), text: label(8, 40)}).strict();
+/**
+ * A paper (documentary/Document.tsx): a treaty, a book, a newspaper, an order. It slides in; the view leans in on the
+ * `highlight` line (counted from 0) as the voice says `at_word` (or `at` seconds in); the `stamp` lands after it.
+ */
+export const DocumentShow = z.object({
+  type: z.literal("document"),
+  kind: z.enum(DOCUMENT_KINDS),
+  title: label(10, 60),
+  /** A newspaper's masthead, an order's reference and date, a book's running head, a treaty's date and place. */
+  meta: label(8, 48).optional(),
+  lines: z.array(label(20, 120)).min(1).max(MAX_DOCUMENT_LINES),
+  highlight: z.number().int().min(0).max(MAX_DOCUMENT_LINES - 1).optional(),
+  stamp: label(3, 18).optional(),
+  heading: label(8, 48).optional(),
+  ...timing,
+}).strict();
+
+/** A side of a comparison: its title, a line under it (`sub`), an icon above it, and its one fact when there are no rows. */
+const side = z.object({title: label(3, 24), text: label(8, 44).optional(), sub: label(8, 48).optional(), emblem: icon})
+  .strict();
+/**
+ * Two sides with matching facts (documentary/Compare.tsx): then and now, India and Pakistan. Give `rows` (a fact for
+ * each side, with an optional label between them, each arriving on its `at_word` or `at`), or one `text` per side.
+ */
 export const CompareShow = z.object({
   type: z.literal("compare"),
   left: side,
   right: side,
+  rows: z.array(z.object({label: label(4, 28).optional(), left: label(8, 44), right: label(8, 44), ...timing}).strict())
+    .min(1).max(MAX_COMPARE_ROWS).optional(),
   heading: label(8, 48).optional(),
 }).strict();
 
-/** Steps in order (the steps infographic, 2 to 4 steps): "Find the failure", or {text, icon}. */
+/** A step's id for edges: its own `id`, or its number counted from 1. */
+const stepRef = z.union([id, z.number().int().min(1).max(MAX_STEPS)]);
+/**
+ * Steps with arrows (documentary/Process.tsx), 2 to 6: "Rough braking", or {text, icon, id, at_word or at}. Left out,
+ * `edges` join each step to the next; give them to branch (two arrows out of one step) or, with layout cycle, to loop.
+ */
 export const ProcessShow = z.object({
   type: z.literal("process"),
-  steps: z.array(z.union([label(4, 22), z.object({text: label(4, 22), icon}).strict()])).min(2).max(4),
+  steps: z.array(z.union([label(5, 32), z.object({text: label(5, 32), icon, id: id.optional(), ...timing}).strict()]))
+    .min(2).max(MAX_STEPS),
+  edges: z.array(z.object({from: stepRef, to: stepRef, label: label(3, 20).optional()}).strict()).max(10).optional(),
+  layout: z.enum(PROCESS_LAYOUTS).optional(),
+  heading: label(8, 48).optional(),
+}).strict();
+
+/**
+ * A labelled cross-section of a subject drawn by code (documentary/Cutaway.tsx): its parts, each labelled on its
+ * `at_word` or `at`. `one-by-one` (the default) opens it at once; `top-down` sweeps a cut down it, parts top to bottom.
+ */
+export const CutawayShow = z.object({
+  type: z.literal("cutaway"),
+  subject: z.enum(CUTAWAY_SUBJECT_NAMES),
+  parts: z.array(z.union([z.string().trim().min(1).max(32),
+    z.object({part: z.string().trim().min(1).max(32), label: label(5, 32).optional(), ...timing}).strict()]))
+    .min(1).max(MAX_PARTS),
+  reveal: z.enum(CUTAWAY_REVEALS).optional(),
   heading: label(8, 48).optional(),
 }).strict();
 
@@ -218,8 +266,8 @@ export const QuoteShow = z.object({
 /** A real person's name card filling the frame, beside their drawn portrait when they are in the cast. */
 export const PersonShow = z.object({type: z.literal("person"), ...personFields}).strict();
 
-export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, CompareShow,
-  ProcessShow, QuoteShow, PersonShow]);
+export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow]);
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -245,7 +293,62 @@ export const Beat = z.object({
         over: (typeof entry === "string" ? {} : entry) as {at_word?: string; at?: number},
         path: ["show", kind, index]}))) : []),
     ...(beat.show?.type === "timeline" ? beat.show.events.map((event: {at_word?: string; at?: number},
-      index: number) => ({over: event, path: ["show", "events", index]})) : [])];
+      index: number) => ({over: event, path: ["show", "events", index]})) : []),
+    ...(beat.show?.type === "document" ? [{over: beat.show as {at_word?: string; at?: number}, path: ["show"]}] : []),
+    ...(beat.show?.type === "compare" ? (beat.show.rows ?? []).map((row, index) =>
+      ({over: row, path: ["show", "rows", index]})) : []),
+    ...(beat.show?.type === "process" ? beat.show.steps.map((step, index) =>
+      ({over: (typeof step === "string" ? {} : step) as {at_word?: string; at?: number}, path: ["show", "steps", index]})) : []),
+    ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
+      ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
+  if (beat.show?.type === "document") {
+    const doc = beat.show;
+    if (doc.highlight !== undefined && doc.highlight >= doc.lines.length) {
+      issue("highlight names a line the document does not have (lines count from 0)", ["show", "highlight"]);
+    }
+    if ((doc.at_word !== undefined || doc.at !== undefined) && doc.highlight === undefined) {
+      issue("at_word or at times the highlight; give highlight too", ["show"]);
+    }
+  }
+  if (beat.show?.type === "compare") {
+    const compare = beat.show;
+    if (compare.rows && (compare.left.text || compare.right.text)) {
+      issue("give the facts as rows, or as each side's text, not both (a line under a title is sub)", ["show"]);
+    }
+    if (!compare.rows && !(compare.left.text && compare.right.text)) {
+      issue("a comparison needs rows, or a text on each side", ["show"]);
+    }
+  }
+  if (beat.show?.type === "process") {
+    const process = beat.show;
+    const ids = process.steps.map((step, i) => typeof step === "string" || !step.id ? `s${i + 1}` : step.id);
+    if (new Set(ids).size !== ids.length) issue("step ids must be unique", ["show", "steps"]);
+    (process.edges ?? []).forEach((edge, i) => {
+      const at = (ref: string | number) => typeof ref === "number" ? ref - 1 : ids.indexOf(ref);
+      for (const end of ["from", "to"] as const) {
+        const index = at(edge[end]);
+        if (index < 0 || index >= ids.length) issue(`edge ${end} ${edge[end]} is not a step`, ["show", "edges", i, end]);
+      }
+      if (at(edge.from) === at(edge.to)) issue("an edge joins two different steps", ["show", "edges", i]);
+      if ((process.layout ?? "row") !== "cycle" && at(edge.to) <= at(edge.from)) {
+        issue("in a row or column every arrow points to a later step; use layout cycle for a loop", ["show", "edges", i]);
+      }
+    });
+  }
+  if (beat.show?.type === "cutaway") {
+    const cutaway = beat.show;
+    const subject = CUTAWAY_SUBJECTS[cutaway.subject];
+    const known = subject.parts.map(part => part.id);
+    const named = cutaway.parts.map(part => typeof part === "string" ? part : part.part);
+    named.forEach((part, i) => {
+      if (!known.includes(part)) issue(`${cutaway.subject} has no part ${part}; it has ${known.join(", ")}`, ["show", "parts", i]);
+    });
+    if (new Set(named).size !== named.length) issue("each part is labelled once", ["show", "parts"]);
+    if (cutaway.reveal === "top-down" && named.every(part => known.includes(part))) {
+      const order = topDown(subject).filter(part => named.includes(part));
+      if (order.join() !== named.join()) issue(`a top-down cut reaches the parts in the order ${order.join(", ")}`, ["show", "parts"]);
+    }
+  }
   if (beat.show?.type === "timeline" && beat.show.focus !== undefined && beat.show.focus >= beat.show.events.length) {
     issue("focus names an event the timeline does not have", ["show", "focus"]);
   }
@@ -415,10 +518,18 @@ export function topicManifest() {
       "over (with at_word or at, duration) it sits lower left over a story shot of them, never in a beat with a stamp",
     timeline: "{events[] ({year, label (up to 44 characters), emblem, at_word or at}), span [first, last], focus, heading}: " +
       "2-8 events on a long axis with a travelling cursor; numeric years place events by date",
-    stand_ins: {
-      compare: "the compare infographic, until stage 6",
-      process: "the steps infographic (2-4 steps), until stage 6",
-    },
+    document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +
+      "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
+      "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
+    compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +
+      "two sides with matching facts face each other across a centre rule; give rows, or one text per side",
+    process: "{steps[] (2-6; text up to 32 characters, or {text, icon, id, at_word or at}), edges[] ({from, to, label}: " +
+      "step ids or numbers from 1; left out, each step leads to the next), layout (row|column|cycle), heading}: steps " +
+      "whose arrows draw in as each arrives; two edges out of a step branch, a cycle loops back",
+    cutaway: "{subject (" + CUTAWAY_SUBJECT_NAMES.join("|") + "), parts[] (part names, or {part, label, at_word or at}; " +
+      "1-6), reveal (one-by-one|top-down), heading}: a cross-section drawn by code, each part labelled as the voice " +
+      "names it; parts per subject: " + Object.values(CUTAWAY_SUBJECTS).map(subject =>
+        `${subject.id} (${subject.parts.map(part => part.id).join(", ")})`).join("; "),
     story_shots: STORY_SHOTS,
     voice_engines: VOICE_ENGINES,
     grid_cells: MAX_GRID_CELLS,
