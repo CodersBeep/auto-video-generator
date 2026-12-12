@@ -9,6 +9,8 @@ import {DEFAULT_PHOTO_SOURCE, type BeforeAfterSpec, type ClipSpec, type PhotoSpe
 import type {Theme} from "../theme/themes";
 import {PaperGrain} from "../style/texture";
 import {TextHalo} from "./CinematicType";
+import {AtmosphereLayer} from "./Atmosphere";
+import {Parallax} from "./Parallax";
 
 export const PHOTO_MOVE_MAX = 10;
 export const PHOTO_TEXT_IN = 0.45;
@@ -44,20 +46,22 @@ export function fullBleedMotion(photo: Pick<PhotoSpec, "focus" | "move">, t: num
   return {x, y, dx, scale, origin: pan ? "50% 50%" : `${x * 100}% ${y * 100}%`};
 }
 
-export function ArchivalImage({src, grade, focus, move, t, duration, frame}: {
-  src: string; grade: PhotoSpec["grade"]; focus: PhotoSpec["focus"]; move: PhotoSpec["move"];
-  t: number; duration: number; frame: number;
-}) {
+export function ArchivalImage({src, grade, focus, move, motion, atmosphere, t, duration, frame}:
+  Pick<PhotoSpec, "src" | "grade" | "focus" | "move" | "motion" | "atmosphere">
+  & {t: number; duration: number; frame: number}) {
   const {x, y, dx, scale, origin} = fullBleedMotion({focus, move}, t, duration);
   return <AbsoluteFill data-photo-full-bleed style={{overflow: "hidden", background: "#19120e"}}>
-    <PhotoImage src={src} style={{objectPosition: `${x * 100}% ${y * 100}%`, transformOrigin: origin,
-      transform: `translateX(${dx}%) scale(${scale})`,
-      filter: archivalFilter(grade)}} />
+    <AbsoluteFill style={{filter: archivalFilter(grade)}}>
+      <PhotoImage src={src} style={{objectPosition: `${x * 100}% ${y * 100}%`, transformOrigin: origin,
+        transform: `translateX(${dx}%) scale(${scale})`}} />
+      {motion === "parallax" && <Parallax src={src} x={x} y={y} move={move} t={t} duration={duration} />}
+    </AbsoluteFill>
+    {atmosphere && <AtmosphereLayer kind={atmosphere} t={t} />}
     <ArchivalFinish grade={grade} frame={frame} />
   </AbsoluteFill>;
 }
 
-function archivalFilter(grade: PhotoSpec["grade"]) {
+export function archivalFilter(grade: PhotoSpec["grade"]) {
   return grade === "bw" ? "grayscale(1) contrast(1.09)" : "sepia(.19) saturate(1.06) contrast(1.09)";
 }
 
@@ -100,6 +104,7 @@ export function ClipGraphic({clip, t, fps, theme}: {clip: ClipSpec; t: number; f
       <OffthreadVideo muted src={imageUrl(clip.src)}
         style={{width: "100%", height: "100%", objectFit: "cover", filter: archivalFilter(clip.grade)}} />
     </Freeze>
+    {clip.atmosphere && <AtmosphereLayer kind={clip.atmosphere} t={t} />}
     <ArchivalFinish grade={clip.grade} frame={frame} />
     <ArchivalLabel photo={clip} kind="Video" theme={theme} caption={clip.caption}
       opacity={ease("out", t / PHOTO_TEXT_IN)} left={safe} right={safe} />
@@ -170,6 +175,7 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
       transformOrigin: `${ox / STAGE.width * 100}% ${oy / STAGE.height * 100}%`,
       filter: photo.grade === "bw" ? "grayscale(1)" : undefined,
       transform: `translateX(${dx / STAGE.width * 100}%) scale(${scale})`}} />
+    {photo.atmosphere && <AtmosphereLayer kind={photo.atmosphere} t={t} />}
   </PhotoFrame>;
 }
 

@@ -253,10 +253,13 @@ def photos(scene):
 
 
 def stage_images(episode, folder, *, source=None):
-    """Copy cached JPEGs beside an episode for the animator's relative image staging."""
+    """Stage documentary media beside an episode and prepare offline photo depth."""
+    import depth
     import images
 
+    depths = {}
     for scene in episode["scenes"]:
+        # Clips are staged by clips.stage.
         for photo in photos(scene):
             src = photo["src"]
             match = IMAGE_PATH.fullmatch(src) or images.IMAGE_PATH.fullmatch(src)
@@ -264,15 +267,19 @@ def stage_images(episode, folder, *, source=None):
                 raise CommonsError(f"beat {scene['id']}: invalid photo path {src}")
             cache = CACHE if src.startswith("images/commons/") else images.CACHE
             target = Path(folder) / src
-            if target.is_file() and target.stat().st_size:
-                continue
-            try:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                local = Path(source) / src if source else target
-                original = local if local.is_file() and local.stat().st_size else cache / match[1]
-                _atomic_write(target, original.read_bytes())
-            except OSError as error:
-                raise CommonsError(f"beat {scene['id']}: cannot stage {photo['title']}: {error}") from error
+            if not target.is_file() or not target.stat().st_size:
+                try:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    local = Path(source) / src if source else target
+                    original = local if local.is_file() and local.stat().st_size else cache / match[1]
+                    _atomic_write(target, original.read_bytes())
+                except OSError as error:
+                    raise CommonsError(f"beat {scene['id']}: cannot stage {photo['title']}: {error}") from error
+            if photo is scene.get("photo") and photo.get("style") != "framed" and photo.get("motion") != "flat":
+                if target not in depths:
+                    depths[target] = depth.stage(target)
+                if depths[target]:
+                    photo["motion"] = "parallax"
 
 
 def main():

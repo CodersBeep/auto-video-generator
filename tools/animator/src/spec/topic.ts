@@ -6,7 +6,7 @@ import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
   CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
-  keywordFields, photoLook, clipGrade, clipLicence, clipSource, splitFields, waveFields} from "./schema";
+  Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, splitFields, waveFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -308,9 +308,10 @@ export const PhotoShow = z.object({
   heading: label(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
   move: z.enum(PHOTO_MOVES).default("push-in"),
+  motion: PhotoMotion.optional(),
+  atmosphere: Atmosphere.optional(),
   ...timing,
 }).strict();
-
 const archiveId = z.string().trim().min(1).max(200).regex(/^[\w.-]+$/);
 export const ClipShow = z.object({
   type: z.literal("clip"),
@@ -325,6 +326,7 @@ export const ClipShow = z.object({
   start: z.number().finite().nonnegative().optional(),
   grade: clipGrade,
   caption: label(8, 48).optional(),
+  atmosphere: Atmosphere.optional(),
   keyword,
 }).strict();
 
@@ -407,6 +409,7 @@ export const Beat = z.object({
   show: Show.optional(),
   shows: z.array(CutShow).min(2).optional(),
   pictures: z.array(pictureQuery).optional(),
+  atmosphere: Atmosphere.optional(),
   over: z.array(Over).max(3).default([]),
   transition: z.enum(BEAT_TRANSITIONS as [string, ...string[]]).optional(),
   /** Seconds of silence after the line (default 0.4; 1.0 at a chapter's end). */
@@ -422,6 +425,9 @@ export const Beat = z.object({
   const spoken = new Set(tokens(beat.say));
   const pictures = beat.shows?.map((show, index) => ({show, path: ["shows", index]}))
     ?? (beat.show ? [{show: beat.show, path: ["show"]}] : []);
+  if (beat.atmosphere && !pictures.some(({show}) => show.type === "photo" || show.type === "clip")) {
+    issue("atmosphere needs a photo or clip show", ["atmosphere"]);
+  }
   for (const {show, path} of pictures) {
     if (beat.shows && "at_word" in show && show.at_word) {
       if (path[1] === 0 && tokens(beat.say)[0] !== tokens(show.at_word)[0]) {
@@ -752,7 +758,7 @@ export function topicManifest() {
       "meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and " +
       "a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from " +
       "the series card on",
-    beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], pictures[] (extra image search queries), over[] (stamp, number, person), transition, hold (seconds of " +
+    beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], pictures[] (extra image search queries), atmosphere? (dust|haze|heat|clouds|rain for photos and clips), over[] (stamp, number, person), transition, hold (seconds of " +
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
     shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
@@ -769,8 +775,8 @@ export function topicManifest() {
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
-    photo: "{file (exact Commons File: title) or search (image query), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, keyword?, at_word or at}: photo with motion and credit. Timing cues the caption and heading.",
-    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (video query), or local (clips/name.mp4 with author, licence and source URL); start? (seconds into the source), caption?, keyword?, grade? (warm|bw)}: credited, silent full-bleed video.",
+    photo: "{file (exact Commons File: title) or search (image query), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, at_word or at}: credited photo. Full-bleed photos use parallax when depth is available.",
+    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (video query), or local (clips/name.mp4 with author, licence and source URL); start? (seconds into the source), caption?, keyword?, grade? (warm|bw), atmosphere?}: credited, silent full-bleed video.",
     keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",
     split: "{left, right ({file or search, keyword?}), heading?, colour? (orange|blue)}: two credited photos with a glowing divider.",
     wave: "{label, colour? (#RRGGBB), frequency? (0.5–8 cycles across the frame)}: a glowing sine wave.",

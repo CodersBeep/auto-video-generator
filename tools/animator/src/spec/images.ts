@@ -27,7 +27,8 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
     if (!staged.has(src)) {
       const from = path.resolve(folder, src);
       const inside = path.relative(path.resolve(folder), from);
-      const ok = !inside.startsWith("..") && !path.isAbsolute(inside) && existsSync(from) && statSync(from).isFile();
+      const ok = !inside.startsWith("..") && !path.isAbsolute(inside) && existsSync(from) && statSync(from).isFile()
+        && statSync(from).size > 0;
       if (ok) {
         const to = path.join(publicDir, IMAGE_ROOT, src);
         mkdirSync(path.dirname(to), {recursive: true});
@@ -57,12 +58,17 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
       if (scene.clip && !usable(scene.clip.src, scene.id, true)) {
         throw new Error(`scene ${scene.id}: clip ${scene.clip.src} is missing`);
       }
+      let photo = scene.photo;
+      if (photo && photo.style === "full-bleed" && photo.motion !== "flat") {
+        const hasDepth = usable(`${photo.src}.depth.png`, scene.id, true);
+        photo = {...photo, motion: hasDepth ? "parallax" : "flat"};
+      }
       const keepImage = !scene.setting.image || usable(scene.setting.image.src, scene.id);
       const keepPiece = !scene.setpiece || usable(scene.setpiece.src, scene.id);
-      if (keepImage && keepPiece) return scene;
+      if (keepImage && keepPiece) return photo === scene.photo ? scene : {...scene, photo};
       const {image: _image, ...setting} = scene.setting;
       const {setpiece: _setpiece, ...rest} = scene;
-      return {...rest, setting: keepImage ? scene.setting : setting,
+      return {...rest, photo, setting: keepImage ? scene.setting : setting,
         ...(keepPiece ? {setpiece: scene.setpiece} : {})} as typeof scene;
     });
     return {episode: {...episode, scenes}, publicDir};

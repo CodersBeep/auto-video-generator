@@ -199,7 +199,7 @@ def main():
             import commons
             import clips
 
-            commons.stage_images(job["episode"], staged.parent)
+            commons.stage_images(job["episode"], staged.parent, source=args.job.parent)
             clips.stage(job["episode"], staged.parent, source=args.job.parent)
             staged.write_text(json.dumps(job["episode"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             # The narration, for the Java app's script record (the same shape as a planner's shot list).

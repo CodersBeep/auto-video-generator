@@ -456,7 +456,7 @@ def photo_scene(beat, show, resolved):
     picture = {key: show[key] for key in ("heading", "at_word") if key in show}
     if kind == "photo":
         picture.update(show_photo(beat, show, resolved))
-        picture.update({key: show[key] for key in ("caption", "focus", "move", "style", "grade") if key in show})
+        picture.update({key: show[key] for key in ("caption", "focus", "move", "style", "grade", "motion") if key in show})
         default_at = 0.0
     else:
         for side in ("before", "after"):
@@ -483,7 +483,7 @@ def clip_scene(beat, show, folder):
             clip = clips.prepare(clips.named(key, value), start=start)
     except (OSError, ValueError) as error:
         raise ValueError(f"beat {beat['id']} show.{key} ({value}): {error}") from error
-    clip.update({key: show[key] for key in ("grade", "caption") if key in show})
+    clip.update({key: show[key] for key in ("grade", "caption", "atmosphere") if key in show})
     return plain_scene(beat, clip=clip)
 
 
@@ -973,7 +973,8 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
     phase = PHOTO_MOVES.index(show.get("move", "push-in"))
     for index, choice in enumerate(choices[:count - 1], 1):
         finder.use(choice)
-        pictures.append({"type": "photo", "_photo": choice[0], "_fill": True,
+        look = {key: show[key] for key in ("motion", "atmosphere") if key in show}
+        pictures.append({**look, "type": "photo", "_photo": choice[0], "_fill": True,
                          "_clip_queries": [*beat.get("pictures", []), show.get("search"), caption],
                          "style": "full-bleed", "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
     cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=PICTURE_MAX)
@@ -1030,6 +1031,7 @@ def expand_shows(beats, used, finder, title):
                    "show": picture,
                    "over": [], "hold": beat["hold"] if last else 0.0,
                    "music": beat.get("music") if index == 0 else None,
+                   "atmosphere": beat.get("atmosphere"),
                    "transition": beat.get("transition") if index == 0 else None,
                    "slice_seconds": None if last and not filled else duration, "picture_slot": True}
 
@@ -1169,6 +1171,8 @@ def compile_topic(topic, *, stage=True, folder=None):
                 scene = data_scene(beat, show)
             else:
                 scene = cutaway_scene(beat, show)
+            if kind in ("photo", "clip") and (atmosphere := show.get("atmosphere") or beat.get("atmosphere")):
+                scene[kind]["atmosphere"] = atmosphere
             if keyword := show.get("keyword"):
                 scene["keyword"] = keyword_card(beat, keyword, ledger)
             card_key = {"timeline": "chronology", "title": "kinetic_title"}.get(kind, kind)
@@ -1377,7 +1381,7 @@ def main(argv=None):
         return 1
     try:
         episode, notes = compile_topic(topic, stage=not args.no_stage, folder=args.topic.parent)
-        commons.stage_images(episode, args.episode.parent)
+        commons.stage_images(episode, args.episode.parent, source=args.topic.parent)
         clips.stage(episode, args.episode.parent)
     except ValueError as error:
         print(error, file=sys.stderr)

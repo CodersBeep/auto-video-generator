@@ -7,10 +7,11 @@ import path from "node:path";
 import {createElement, type ReactElement} from "react";
 import {test} from "node:test";
 import {photoMotion} from "../src/documentary/Photo";
+import {coverCrop, parallaxMotion} from "../src/documentary/Parallax";
 import {documentaryPicture} from "../src/engine/Episode";
 import {check} from "../src/spec/check";
 import {stageImages} from "../src/spec/images";
-import {Episode} from "../src/spec/schema";
+import {Atmosphere, Episode, Photo} from "../src/spec/schema";
 import {sheetMoments} from "../src/spec/sheet";
 import {Beat} from "../src/spec/topic";
 import {resolveTheme} from "../src/theme/themes";
@@ -102,6 +103,60 @@ test("photo camera moves ease toward focus and stop by ten seconds", () => {
   }
 });
 
+test("parallax increases motion with depth while keeping scale below six percent", () => {
+  const push = (t: number) => parallaxMotion("push-in", t, 6);
+  assert.ok(push(0).nearScale < push(3).nearScale && push(3).nearScale < push(6).nearScale);
+  assert.ok(push(6).nearScale > push(6).farScale && push(6).nearScale <= 1.06);
+  assert.deepEqual(push(0), parallaxMotion("pull-out", 6, 6));
+  assert.deepEqual(push(6), parallaxMotion("pull-out", 0, 6));
+  assert.deepEqual(push(6), push(12));
+  for (const move of ["pan-left", "pan-right"] as const) {
+    const {farPan, nearPan, nearScale} = parallaxMotion(move, 6, 6);
+    assert.ok(Math.abs(farPan) < Math.abs(nearPan));
+    assert.equal(Math.sign(nearPan), move === "pan-left" ? -1 : 1);
+    assert.ok(Math.abs(nearPan) <= (nearScale - 1) / 2);
+    assert.ok(Math.abs(parallaxMotion(move, 3, 6).nearPan) < 1e-6);
+  }
+  assert.deepEqual(coverCrop(2, 1), [0.5, 1]);
+  assert.deepEqual(coverCrop(1, 2), [1, 0.5]);
+});
+
+test("staging selects parallax for a full-bleed photo with a sidecar and otherwise falls back", t => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), "photo-depth-"));
+  t.after(() => rmSync(folder, {recursive: true, force: true}));
+  mkdirSync(path.join(folder, "images/commons"), {recursive: true});
+  writeFileSync(path.join(folder, pictures[0].src), "photo");
+  writeFileSync(path.join(folder, pictures[1].src), "photo");
+  const depth = pictures[0].src + ".depth.png";
+  writeFileSync(path.join(folder, depth), "depth");
+  const episode = Episode.parse({scenes: [
+    {id: "auto", duration: 5, photo: pictures[0]},
+    {id: "framed", duration: 5, photo: {...pictures[0], style: "framed"}},
+    {id: "flat", duration: 5, photo: {...pictures[0], motion: "flat"}},
+    {id: "no-depth", duration: 5, photo: {...pictures[1], motion: "parallax"}},
+  ]});
+  const staged = stageImages(episode, folder);
+  t.after(() => rmSync(staged.publicDir, {recursive: true, force: true}));
+  assert.deepEqual(staged.episode.scenes.map(scene => scene.photo?.motion), ["parallax", undefined, "flat", "flat"]);
+  for (const asset of [depth]) assert.ok(existsSync(path.join(staged.publicDir, "episode-assets", asset)));
+});
+
+test("photo and clip schemas accept only known atmosphere and motion options", () => {
+  for (const atmosphere of Atmosphere.options) {
+    const parsed = Beat.parse({...beat, atmosphere, show: {...photoShow, motion: "parallax"}});
+    assert.equal(parsed.atmosphere, atmosphere);
+    assert.equal(parsed.show?.type === "photo" && parsed.show.motion, "parallax");
+    assert.equal(Photo.parse({...pictures[0], atmosphere}).atmosphere, atmosphere);
+  }
+  assert.ok(!Photo.safeParse({...pictures[0], motion: "wobble"}).success);
+  assert.ok(!Beat.safeParse({...beat, show: {...photoShow, atmosphere: "fog"}}).success);
+  const clip = {type: "clip", local: "clips/archive.mp4", author: "Archive", licence: "CC BY 4.0",
+    source: "https://archive.org/details/example", atmosphere: "haze"};
+  assert.ok(Beat.safeParse({...beat, show: clip, atmosphere: "rain"}).success);
+  assert.ok(!Beat.safeParse({...beat, show: {...clip, licence: "CC BY-NC 4.0"}}).success);
+  assert.ok(!Beat.safeParse({...beat, show: {...clip, local: "../clip.mp4"}}).success);
+});
+
 test("documentary frames include photo credits and a moving wipe, and the sheet samples all three phases", () => {
   const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
     renderToStaticMarkup: (node: ReactElement) => string;
@@ -116,6 +171,19 @@ test("documentary frames include photo credits and a moving wipe, and the sheet 
   assert.match(html(0, 3), /Photo: Archive 1, CC BY 4.0, Wikimedia Commons/);
   const sourced = {...episode.scenes[0], photo: {...episode.scenes[0].photo!, source: "Library of Congress"}};
   assert.match(html(0, 3, sourced), /Photo: Archive 1, CC BY 4.0, Library of Congress/);
+  for (const atmosphere of Atmosphere.options) {
+    const scene = {...sourced, photo: {...sourced.photo, atmosphere, motion: "parallax" as const}};
+    const frame = html(0, 3, scene);
+    assert.match(frame, /data-photo-parallax/);
+    assert.match(frame, new RegExp(`data-atmosphere="${atmosphere}"`));
+    assert.ok(frame.indexOf(`data-atmosphere="${atmosphere}"`) < frame.indexOf("Temple and cliff"));
+    assert.equal(frame, html(0, 3, scene));
+    assert.notEqual(frame, html(0, 4, scene));
+  }
+  const clip = Episode.parse({scenes: [{id: "clip", duration: 5, clip: {...pictures[0],
+    src: `clips/prepared/${"c".repeat(64)}.mp4`, source: "Internet Archive", media_seconds: 5, grade: "warm",
+    atmosphere: "rain"}}]}).scenes[0];
+  assert.match(html(0, 3, clip), /data-atmosphere="rain".*Video: Archive 1/s);
   assert.doesNotMatch(html(1, 1), /data-photo-wipe/);
   assert.match(html(1, 2.6), /data-photo-wipe/);
   assert.doesNotMatch(html(1, 4), /data-photo-wipe/);

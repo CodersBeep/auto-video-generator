@@ -84,3 +84,27 @@ def test_gate_limits_motion_credit_and_counts_the_cards_as_distinct_kinds():
     assert any("3 photos in a row" in issue for issue in quality_gate.gate({"scenes": [photo] * 3}))
     late = {**wipe, "duration": 14, "sequence": {"group": "w"}}
     assert any("nothing new" in issue for issue in quality_gate.gate({"scenes": [late]}))
+
+
+def test_compile_carries_authored_atmosphere_and_motion_into_media(monkeypatch):
+    def get(title):
+        return Path("a" * 64 + ".jpg"), commons.Credit(title, "Photographer", "CC BY 4.0",
+                                                       "https://creativecommons.org/licenses/by/4.0/",
+                                                       "https://commons.wikimedia.org/wiki/File:Temple.jpg")
+
+    monkeypatch.setattr(commons, "get", get)
+    monkeypatch.setattr(images, "search", lambda query: [])
+    raw = json.loads(EXAMPLE.read_text())
+    authored = next(beat for chapter in raw["chapters"] for beat in chapter["beats"]
+                    if beat["id"] == "courtyard-photo")
+    authored["atmosphere"] = "haze"
+    authored["show"].update(motion="parallax", atmosphere="heat", move="pan-left")
+    problems, topic = compile_topic.schema_check(raw)
+    assert problems == []
+    episode, _ = compile_topic.compile_topic(topic)
+    by_id = {scene["id"]: scene for scene in episode["scenes"]}
+    photo = by_id["courtyard-photo"]["photo"]
+    assert (photo["motion"], photo["move"], photo["atmosphere"]) == ("parallax", "pan-left", "heat")
+    assert "atmosphere" not in by_id["archive-wipe"]["before_after"]
+
+

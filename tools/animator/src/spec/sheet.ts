@@ -133,7 +133,7 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
     if (scene.card?.chapter) chapter = scene.card.title ?? scene.id;
     const base = {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene)};
     if (scene.host) return [{...base, at: hostMoment(scene, episode.fps) ?? momentOf(scene)}];
-    const cuts = scene.photo || scene.split || scene.wave || scene.card ? []
+    const cuts = scene.photo || scene.clip || scene.split || scene.wave || scene.card ? []
       : fullFrame(scene) ? (scene.picture_cuts ?? []).map(t => ({t, shot: "reframe"}))
       : (scene.camera ?? []).filter(key => key.ease === "cut" && key.t > 0 && key.t < scene.duration);
     const edges = [0, ...cuts.map(cut => cut.t), scene.duration];

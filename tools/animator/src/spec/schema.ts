@@ -588,6 +588,9 @@ export const DocumentReveal = z.object({
 export const MAX_COMPARE_ROWS = 5;
 export const COMMONS_FOCUS = ["center", "left", "right", "top", "bottom"] as const;
 export const PHOTO_MOVES = ["push-in", "pull-out", "pan-left", "pan-right"] as const;
+export const PhotoMotion = z.enum(["flat", "parallax"]);
+export const Atmosphere = z.enum(["dust", "haze", "heat", "clouds", "rain"]);
+export type AtmosphereKind = z.infer<typeof Atmosphere>;
 export const photoLook = {
   style: z.enum(["full-bleed", "framed"]).default("full-bleed"),
   grade: z.enum(["warm", "bw"]).default("warm"),
@@ -617,14 +620,17 @@ export const CommonsTitle = z.string().trim().max(260).regex(/^File:[^\[\]{}<>|#
 const freeLicence = /^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i;
 const freeLicenceMessage = "Use a photo with a public domain, CC0, CC BY or CC BY-SA licence";
 
-const photoFields = {
-  src: z.string().regex(/^images\/(?:commons|search)\/[a-f0-9]{64}\.jpg$/),
+const mediaCredit = {
   title: z.string().trim().min(1),
   author: z.string().min(1),
   licence: z.string().min(1),
   licence_url: z.union([z.string().url(), z.literal("")]),
   file_url: z.string().url(),
   source: z.string().trim().min(1).optional(),
+};
+const photoFields = {
+  ...mediaCredit,
+  src: z.string().regex(/^images\/(?:commons|search)\/[a-f0-9]{64}\.jpg$/),
 };
 
 export const DEFAULT_PHOTO_SOURCE = "Wikimedia Commons";
@@ -641,6 +647,7 @@ export const Clip = z.object({
   media_seconds: z.number().min(3).max(8),
   grade: clipGrade,
   caption: overlayCopy(8, 48).optional(),
+  atmosphere: Atmosphere.optional(),
 }).strict();
 export type ClipSpec = z.infer<typeof Clip>;
 
@@ -651,6 +658,8 @@ export const Photo = z.object({
   heading: overlayCopy(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
   move: z.enum(PHOTO_MOVES).default("push-in"),
+  motion: PhotoMotion.optional(),
+  atmosphere: Atmosphere.optional(),
   start: z.number().nonnegative().default(0),
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
