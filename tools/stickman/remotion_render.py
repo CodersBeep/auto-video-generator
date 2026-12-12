@@ -13,7 +13,7 @@ from pathlib import Path
 from statistics import median
 import subprocess
 
-import packaging
+import episode_packaging
 import google_tts
 import explainer_cards
 import narration
@@ -180,7 +180,7 @@ def line_gap(scene, pace):
     if scene.get("hold") is not None:
         return float(scene["hold"])
     text = scene.get("narration", "").lower()
-    names = [name.lower() for name in packaging.series_names() if name]
+    names = [name.lower() for name in episode_packaging.series_names() if name]
     named = any(name in text for name in names) or "let's begin" in text
     return max(TAIL if not named else 0.0, pace["NARRATION_SERIES_GAP" if named else "NARRATION_LINE_GAP"])
 
@@ -689,8 +689,8 @@ def render_episode(source, work, output, args):
     from preview import caption_timeline  # imported here: preview imports this module lazily
 
     episode = json.loads(Path(source).read_text(encoding="utf-8"))
-    packaging.silence_story_titles(episode)
-    packaging.drop_name_labels(episode)
+    episode_packaging.silence_story_titles(episode)
+    episode_packaging.drop_name_labels(episode)
     from explainers import refit
 
     refit(episode["scenes"])
@@ -706,7 +706,7 @@ def render_episode(source, work, output, args):
     def validate_staging(path):
         def validate():
             found = prepare(episode)
-            path.write_text(json.dumps(packaging.without_headlines(episode), ensure_ascii=False), encoding="utf-8")
+            path.write_text(json.dumps(episode_packaging.without_headlines(episode), ensure_ascii=False), encoding="utf-8")
             return found + problems(path)
 
         found = validate()
@@ -792,7 +792,7 @@ def render_episode(source, work, output, args):
              "-of", "default=nw=1:nk=1", str(voice)], text=True))
 
     end = scenes[-1]
-    cta = (packaging.story_cta(episode.get("title"), myth=bool(episode.get("tradition")))
+    cta = (episode_packaging.story_cta(episode.get("title"), myth=bool(episode.get("tradition")))
            if episode.get("format") == "story" and end.get("id") == "end"
            and (end.get("card") or {}).get("calm") and end.get("narration", "").strip() else None)
     headlines = {scenes[i]["id"] for i in sound.headline_turns(scenes)} if episode.get("format") == "story" else set()
@@ -822,11 +822,11 @@ def render_episode(source, work, output, args):
         if scene is end and cta_audio:
             cta_voice, cta_words = cta_audio
             # Match the caption offset to the padded question's audio length.
-            offset = audio_length + packaging.CTA_PAUSE
+            offset = audio_length + episode_packaging.CTA_PAUSE
             cta_length = probe_length(cta_voice)
             combined = work / "voice-end.wav"
             subprocess.run([args.ffmpeg, "-v", "error", "-y", "-i", str(voice), "-i", str(cta_voice),
-                            "-filter_complex", f"[0:a]apad=pad_dur={packaging.CTA_PAUSE}[question];"
+                            "-filter_complex", f"[0:a]apad=pad_dur={episode_packaging.CTA_PAUSE}[question];"
                             "[question][1:a]concat=n=2:v=0:a=1[out]",
                             "-map", "[out]", "-c:a", "pcm_s16le", str(combined)], check=True)
             voices[index] = combined
@@ -835,7 +835,7 @@ def render_episode(source, work, output, args):
             # The question is shown once, while it is spoken; the call to subscribe gets its own end card.
             end["card"]["end_at"] = round(offset, 3)
             end["card"]["subscribe_at"] = offset + cta_length
-            end["duration"] = max(packaging.END_LENGTH, end["card"]["subscribe_at"] + packaging.CTA_HOLD)
+            end["duration"] = max(episode_packaging.END_LENGTH, end["card"]["subscribe_at"] + episode_packaging.CTA_HOLD)
             end["captions"] = []
             if args.subtitles:
                 pages = word_captions(cta_words, cta) if cta_words else captions(cta_voice.with_suffix(".tsv"))
@@ -877,7 +877,7 @@ def render_episode(source, work, output, args):
             fit_duration(scene, spoken, audio_length=audio_length, fps=fps, max_gap=max_gap,
                          travel_shift=travel_shift, held_next=held_next, tail=line_gap(scene, pace))
         if scene.get("card", {}).get("calm"):
-            scene["duration"] = max(scene["duration"], packaging.END_LENGTH)
+            scene["duration"] = max(scene["duration"], episode_packaging.END_LENGTH)
         if scene.get("card", {}).get("series"):
             scene["duration"] = max(scene["duration"], SERIES_CARD)  # the mark, the series and the title can be read
         if words:
@@ -903,7 +903,7 @@ def render_episode(source, work, output, args):
     if episode.get("format") != "story" and os.environ.get("PACKAGING", "1") != "0":
         # A cold open on the climax and a bright end card; both are silent under the music bed.
         by_id = {scene["id"]: voice for scene, voice in zip(scenes, voices)}
-        added = packaging.package(scenes, getattr(args, "title", None) or episode.get("title"))
+        added = episode_packaging.package(scenes, getattr(args, "title", None) or episode.get("title"))
         voices = [by_id.get(scene["id"]) for scene in scenes]
         print(f"Packaged the episode: {', '.join(added)}", flush=True)
     refit(scenes)
@@ -919,8 +919,8 @@ def render_episode(source, work, output, args):
     if revealed:
         print("Name reveals: " + ", ".join(revealed), flush=True)
     marker = episode.setdefault("packaging", {})
-    if (not marker.get("climax") and (moment := packaging.climax(scenes))
-            and packaging.DRAMA.get(moment["key"].get("pattern"), 0) >= 3):
+    if (not marker.get("climax") and (moment := episode_packaging.climax(scenes))
+            and episode_packaging.DRAMA.get(moment["key"].get("pattern"), 0) >= 3):
         marker["climax"] = moment["id"]
     staged = work / "episode.json"
     # The animator resolves media relative to the copy of the episode in the work folder.
@@ -932,7 +932,7 @@ def render_episode(source, work, output, args):
     if recover:
         validate_staging(staged)
     else:
-        staged.write_text(json.dumps(packaging.without_headlines(episode), ensure_ascii=False), encoding="utf-8")
+        staged.write_text(json.dumps(episode_packaging.without_headlines(episode), ensure_ascii=False), encoding="utf-8")
 
     picture = work / "picture.mp4"
     animator("video", staged, picture)

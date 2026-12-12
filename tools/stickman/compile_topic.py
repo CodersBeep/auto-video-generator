@@ -761,9 +761,9 @@ def widen_under(scenes, index, until):
 def series_identity(meta):
     """{name, channel} for the series card, the end card and the corner mark: the topic's series, else SERIES_NAME
     when it is set (never the placeholder), and CHANNEL_NAME."""
-    import packaging
+    import episode_packaging
 
-    series, channel = packaging.series_names()
+    series, channel = episode_packaging.series_names()
     name = meta.get("series") or (series if explicit_series() else "")
     return {key: value for key, value in (("name", name), ("channel", channel)) if value}
 
@@ -771,11 +771,11 @@ def series_identity(meta):
 def explicit_series():
     """True when SERIES_NAME is set by the environment or the project's .env (not the built-in placeholder)."""
     import os
-    import packaging
+    import episode_packaging
 
     if os.environ.get("SERIES_NAME"):
         return True
-    path = Path(packaging.__file__).resolve().parents[2] / ".env"
+    path = Path(episode_packaging.__file__).resolve().parents[2] / ".env"
     return path.is_file() and any(line.split("=", 1)[0].strip() == "SERIES_NAME" and line.split("=", 1)[1].strip()
                                   for line in path.read_text(encoding="utf-8").splitlines() if "=" in line)
 

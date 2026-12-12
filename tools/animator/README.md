@@ -172,7 +172,7 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
   The terrain follows the same camera for country and region names and for `[west, south, east, north]` boxes.
   See [the Ellora topic](../stickman/topics/kailasa-ellora-relief.json).
 - `card.number` and `card.emblem` on a chapter card: the chapter's number, drawn large, and an icon from the
-  library above the title. `tools/stickman/packaging.py` fills in the number.
+  library above the title. `tools/stickman/episode_packaging.py` fills in the number.
 - `chart` on a scene fills the frame with a bar, line or rank chart. Give `kind`, `heading`, `source`, optional
   `unit`, and `series` with two to eight `{label, value, start, highlight?, at_word?}` points.
 - `facts` on a scene fills the frame with three to five `items` under a `heading`. Each item has `text`,

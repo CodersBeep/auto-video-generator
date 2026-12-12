@@ -1245,7 +1245,7 @@ def plan_world(settings, topic, rows, cast, era, catalog, *, story_format=True, 
     options = dict(story_format=story_format, require_presence=require_presence)
     if not story_format or (not chapter_starts and len(rows) <= WORLD_LINES_PER_REQUEST):
         return plan_world_batch(settings, topic, rows, cast, era, catalog, **options)
-    from packaging import HOOK_BEATS
+    from episode_packaging import HOOK_BEATS
 
     boundaries = sorted({0, len(rows), *(i for i in chapter_starts if HOOK_BEATS < i < len(rows))})
     places = {name for name, spec in catalog["settings"].items() if era in spec["eras"] and name != "plain"}
@@ -3766,8 +3766,8 @@ def finish_myth_staging(episode, world=None, tradition=None):
     myth_actions.stage(episode["scenes"], episode["cast"], manifest()["props"])
     explainers.schedule(episode["scenes"], episode["cast"], tradition or episode.get("tradition"), world or {})
     if episode.get("format") == "story":
-        import packaging
-        packaging.drop_name_labels(episode)  # stories carry no name cards, so they must not hold a scene's staging
+        import episode_packaging
+        episode_packaging.drop_name_labels(episode)  # stories carry no name cards, so they must not hold a scene's staging
         shot_pass(episode)
         narrated_places(episode)
         flat_places(episode)
