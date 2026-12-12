@@ -1,0 +1,79 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "iron-pillar-evidence",
+    "title": "The Iron Pillar in Four Sources",
+    "series": "History Stories",
+    "series_line": false,
+    "publish_at": "2027-02-21T18:30:00+05:30",
+    "youtube": {
+      "title": "Why Delhi's Iron Pillar Resists Rust",
+      "description": "An encyclopedia entry, a search query, a newspaper story and a public post trace Delhi’s iron pillar and its reputation.",
+      "tags": [
+        "Iron Pillar of Delhi",
+        "Qutb complex",
+        "metallurgy"
+      ]
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "wiki-entry",
+          "say": "The pillar’s metals have a rust-resistant composition.",
+          "show": {
+            "type": "wiki",
+            "article": "Iron pillar of Delhi",
+            "highlight": "have a rust-resistant composition",
+            "at_word": "metals"
+          }
+        }
+      ]
+    },
+    {
+      "id": "coverage",
+      "role": "chapter",
+      "title": "The public record",
+      "beats": [
+        {
+          "id": "today-photo",
+          "say": "Sixteen centuries later, it still stands in Delhi, and it has barely rusted.",
+          "show": {
+            "type": "photo",
+            "file": "File:Iron Pillar at Qutab.jpg",
+            "caption": "The pillar today, in Delhi",
+            "move": "push-in",
+            "focus": "right"
+          }
+        },
+        {
+          "id": "find-reporting",
+          "say": "Search for the Delhi iron pillar.",
+          "hold": 0.6,
+          "show": {
+            "type": "search",
+            "query": "Delhi iron pillar rust",
+            "suggestions": [
+              "Delhi iron pillar location",
+              "Delhi iron pillar history",
+              "Delhi iron pillar metallurgy"
+            ],
+            "at_word": "Delhi"
+          }
+        },
+        {
+          "id": "size",
+          "say": "It is seven point two metres tall, and it weighs more than six tonnes.",
+          "show": {
+            "type": "number",
+            "value": "7.2 m",
+            "label": "tall, and more than six tonnes of iron"
+          }
+        }
+      ]
+    }
+  ]
+}

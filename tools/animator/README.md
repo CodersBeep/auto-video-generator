@@ -272,3 +272,23 @@ npx tsx render.ts check tests/fixtures/host-desk.episode.json
 npx tsx render.ts stills tests/fixtures/host-desk.episode.json tests/output/host \
   medium-open@1.12 close-pause@0.72 close-pause@1.2 angle-count@1.23
 ```
+
+## Evidence cards in version 2 topics
+
+[The Iron Pillar sample](../stickman/topics/iron-pillar-evidence.json) uses all four cards. Set `at_word` to one word from the beat's `say`, or set `at` in seconds. The compiler estimates the cue and the narration pass adjusts it to the spoken word. The cue starts a highlight or quote reveal. On a search card it finishes typing and starts the suggestion rows.
+
+| `show.type` | Fields |
+| --- | --- |
+| `wiki` | `article` (up to 72 characters), `lang` (defaults to `en`), `highlight` (an exact substring of the intro, up to 90 characters), optional `photo` (exact Commons `File:` title) |
+| `search` | `query` (48 characters), optional `suggestions` (3–4 rows, 68 characters each). When omitted, the card shows three illustrative suggestions derived from the query. |
+| `headline` | `outlet` (36), `date` (26), `headline` (105), required source `url`, optional `dek` (120), exact `highlight` (60), and `style` (`print` by default, or `web`) |
+| `post` | `name` (42), `date` (26), `text` (200), required source `url`, optional `handle` (36), Commons `portrait`, `replies` and `likes` |
+
+Use the original published wording for headlines and post quotes. The compiler fetches plain Wikipedia intros through the Action API, caches API responses under `storage/cache/wikipedia/`, and embeds the intro in the episode. The render shows an excerpt around the exact highlight and credits Wikipedia. The generated YouTube description lists the Wikipedia, headline and post URLs, plus credits for any Commons photos. Rendering the episode uses the embedded text and the staged image files.
+
+```sh
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-evidence.json
+cd tools/animator
+npx tsx render.ts check tests/fixtures/evidence-cards.json
+npx tsx render.ts stills tests/fixtures/evidence-cards.json tests/output/evidence-cards wiki-entry@2.5 find-reporting@2.5 news-clipping@2.5 news-web@2.5 public-post@2.5
+```

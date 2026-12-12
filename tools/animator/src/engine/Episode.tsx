@@ -1,3 +1,4 @@
+import {HeadlineGraphic, PostGraphic, SearchGraphic, WikiGraphic} from "../documentary/Evidence";
 import React, {useMemo} from "react";
 import {AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec} from "../spec/schema";
@@ -50,6 +51,10 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
   if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.wiki) return <WikiGraphic card={scene.wiki} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.search) return <SearchGraphic card={scene.search} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.headline) return <HeadlineGraphic card={scene.headline} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.post) return <PostGraphic card={scene.post} theme={theme} t={t} duration={scene.duration} />;
   if (scene.before_after) return <BeforeAfterGraphic pair={scene.before_after} theme={theme} t={t} />;
   if (scene.chart) return <ChartGraphic chart={scene.chart} theme={theme} t={t} width={width} height={height} />;
   if (scene.facts) return <FactsGraphic facts={scene.facts} episode={episode} theme={theme} t={t} width={width} height={height} />;

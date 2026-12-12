@@ -1,3 +1,4 @@
+import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle} from "./evidence";
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
 import {LIGHTS, MOODS} from "../world/mood";
@@ -602,6 +603,34 @@ export const BeforeAfter = z.object({
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
 
+const evidencePhoto = z.object({
+  ...commonsPhoto,
+  author: evidenceText(72),
+  licence: evidenceText(36).regex(/^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i,
+    "Use a Commons photo with a public domain, CC0, CC BY or CC BY-SA licence"),
+}).strict();
+const evidenceTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
+
+export const Wiki = z.object({
+  title: wikiTitle,
+  intro: z.string().min(1),
+  highlight: wikiHighlight,
+  url: wikiSource,
+  photo: evidencePhoto.optional(),
+  ...evidenceTiming,
+}).strict().refine(wiki => wiki.intro.includes(wiki.highlight), {
+  path: ["highlight"], message: "Use an exact substring of the Wikipedia intro",
+});
+
+export const Search = z.object({...searchFields, ...evidenceTiming}).strict();
+
+export const Headline = z.object({...headlineFields, ...evidenceTiming}).strict().refine(
+  news => news.highlight === undefined || news.headline.includes(news.highlight),
+  {path: ["highlight"], message: "Use an exact substring of the headline"},
+);
+
+export const Post = z.object({...postFields, portrait: evidencePhoto.optional(), ...evidenceTiming}).strict();
+
 export type PhotoSpec = z.infer<typeof Photo>;
 export type BeforeAfterSpec = z.infer<typeof BeforeAfter>;
 
@@ -925,6 +954,10 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   photo: Photo.optional(),
   before_after: BeforeAfter.optional(),
   host: HostShot.optional(),
+  wiki: Wiki.optional(),
+  search: Search.optional(),
+  headline: Headline.optional(),
+  post: Post.optional(),
   /** Steps with arrows filling the frame. */
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */

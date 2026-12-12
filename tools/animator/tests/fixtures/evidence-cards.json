@@ -1,0 +1,74 @@
+{
+  "title": "Evidence cards",
+  "scenes": [
+    {
+      "id": "wiki-entry",
+      "duration": 4,
+      "wiki": {
+        "highlight": "have a rust-resistant composition",
+        "title": "Iron pillar of Delhi",
+        "intro": "The iron pillar of Delhi is a metal structure 7.21 metres (23 feet 8 inches) high with a 41-centimetre (16 in) diameter that was constructed by Chandragupta II (reigned c. 375–415 CE), and now stands in the Qutb complex at Mehrauli in Delhi, India. \nThe metals used in its construction have a rust-resistant composition. The pillar weighs more than six tonnes and is thought to have been erected elsewhere, possibly outside the Udayagiri Caves, and moved to its present location by Anangpal Tomar in the 11th century.",
+        "url": "https://en.wikipedia.org/wiki/Iron_pillar_of_Delhi",
+        "start": 0.82
+      },
+      "narration": ""
+    },
+    {
+      "id": "find-reporting",
+      "duration": 4,
+      "search": {
+        "query": "Delhi iron pillar rust",
+        "suggestions": [
+          "Delhi iron pillar location",
+          "Delhi iron pillar history",
+          "Delhi iron pillar metallurgy"
+        ],
+        "start": 1.23
+      },
+      "narration": ""
+    },
+    {
+      "id": "news-clipping",
+      "duration": 4,
+      "headline": {
+        "outlet": "Example Daily",
+        "date": "18 January 2004",
+        "headline": "Why hasn't this iron pillar rusted?",
+        "dek": "A made-up headline for tests; real topics must quote a real, sourced headline.",
+        "highlight": "iron pillar rusted",
+        "url": "https://example.com/news/iron-pillar",
+        "style": "print",
+        "start": 0.82
+      },
+      "narration": ""
+    },
+    {
+      "id": "news-web",
+      "duration": 4,
+      "headline": {
+        "outlet": "Example Daily",
+        "date": "18 January 2004",
+        "headline": "Why hasn't this iron pillar rusted?",
+        "dek": "A made-up headline for tests; real topics must quote a real, sourced headline.",
+        "highlight": "iron pillar rusted",
+        "url": "https://example.com/news/iron-pillar",
+        "style": "web",
+        "start": 0.82
+      },
+      "narration": ""
+    },
+    {
+      "id": "public-post",
+      "duration": 4,
+      "post": {
+        "name": "Example Author",
+        "handle": "@example",
+        "date": "21 July 2024",
+        "text": "A made-up post for tests; real topics must quote a real, sourced post.",
+        "url": "https://example.com/posts/1",
+        "start": 0.41
+      },
+      "narration": ""
+    }
+  ]
+}

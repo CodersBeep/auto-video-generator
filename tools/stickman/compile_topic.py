@@ -33,6 +33,7 @@ from pathlib import Path
 
 import commons
 import coverage
+import wikipedia
 import explainer_cards as cards
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
@@ -50,7 +51,7 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 # go back to the focus event, and to zoom into a story shot at the end.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
-FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "host")
+FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "host", *cards.EVIDENCE_KINDS)
 SERIES_CARD = 3.6            # the series card holds at least this long (longer while the series line is spoken)
 LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
 END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
@@ -424,29 +425,51 @@ def plain_scene(beat, **picture):
             "timeline": [], "camera": [{"t": 0, "shot": "wide"}], **picture}
 
 
-def photo_scene(beat, show, resolved):
-    def resolve(file, field):
-        try:
-            if file not in resolved:
-                image, credit = commons.get(file)
-                resolved[file] = {"src": f"images/commons/{image.name}", **asdict(credit)}
-            return resolved[file]
-        except commons.CommonsError as error:
-            raise ValueError(f"beat {beat['id']} show.{field} ({file}): {error}") from error
+def resolve_photo(beat, file, field, resolved):
+    try:
+        if file not in resolved:
+            image, credit = commons.get(file)
+            resolved[file] = {"src": f"images/commons/{image.name}", **asdict(credit)}
+        return resolved[file]
+    except commons.CommonsError as error:
+        raise ValueError(f"beat {beat['id']} show.{field} ({file}): {error}") from error
 
+
+def photo_scene(beat, show, resolved):
     kind = show["type"]
     picture = {key: show[key] for key in ("heading", "at_word") if key in show}
     if kind == "photo":
-        picture.update(resolve(show["file"], "file"))
+        picture.update(resolve_photo(beat, show["file"], "file", resolved))
         picture.update({key: show[key] for key in ("caption", "focus", "move") if key in show})
         default_at = 0.0
     else:
         for side in ("before", "after"):
             entry = show[side]
-            picture[side] = {**resolve(entry["file"], f"{side}.file"), "label": entry["label"]}
+            picture[side] = {**resolve_photo(beat, entry["file"], f"{side}.file", resolved), "label": entry["label"]}
         default_at = cards.WIPE_AT
     at = word_time(beat["say"], show["at_word"]) if "at_word" in show else show.get("at")
     picture["start"] = default_at if at is None else at
+    return plain_scene(beat, **{kind: picture})
+
+
+def evidence_scene(beat, show, photos, articles):
+    kind = show["type"]
+    picture = {key: value for key, value in show.items() if key not in ("type", "at", "article", "lang")}
+    if kind == "wiki":
+        key = show["article"], show.get("lang", "en")
+        try:
+            if key not in articles:
+                articles[key] = wikipedia.get(*key)
+        except ValueError as error:
+            raise ValueError(f"beat {beat['id']} show.article ({key[0]}): {error}") from error
+        picture.update(articles[key])
+        if show["highlight"] not in picture["intro"]:
+            raise ValueError(f"beat {beat['id']} show.highlight must be an exact substring of the Wikipedia intro for {picture['title']}")
+    for field in ("photo", "portrait"):
+        if field in picture:
+            picture[field] = resolve_photo(beat, picture[field], field, photos)
+    at = word_time(beat["say"], show["at_word"]) if "at_word" in show else show.get("at")
+    picture["start"] = cards.EVIDENCE_AT[kind] if at is None else at
     return plain_scene(beat, **{kind: picture})
 
 
@@ -763,7 +786,7 @@ def compile_topic(topic, *, stage=True):
     tradition = topic.get("tradition")
     meta = topic["meta"]
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
-    resolved_photos = {}
+    resolved_photos, resolved_articles = {}, {}
     held = None
     last_view = None
     number = 0
@@ -816,6 +839,8 @@ def compile_topic(topic, *, stage=True):
                 scene = plain_scene(beat, host={key: value for key, value in show.items() if key != "type"})
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
+            elif kind in cards.EVIDENCE_KINDS:
+                scene = evidence_scene(beat, show, resolved_photos, resolved_articles)
             elif kind in cards.DATA_ITEMS:
                 scene = data_scene(beat, show)
             else:
@@ -960,17 +985,27 @@ def youtube_copy(topic, episode):
     lines = chapter_list(episode, intro or "Introduction")
     description = youtube.get("description", "").rstrip()
     chapters = "Chapters\n" + "\n".join(lines) if lines else ""
-    credits = {}
+    credits, sources = {}, {}
     for scene in episode["scenes"]:
         for photo in commons.photos(scene):
             credits.setdefault(photo["file_url"], " — ".join(
                 photo[key] for key in ("title", "author", "licence", "file_url")))
-    if credits:
-        # Reserve space for every attribution, even when the supplied description is already at the limit.
-        block = "Photos\n" + "\n".join(credits.values()).replace("<", "‹").replace(">", "›")
+        for kind, label in (("wiki", "title"), ("headline", "outlet"), ("post", "name")):
+            if evidence := scene.get(kind):
+                attribution = f"{evidence[label]} — Wikipedia · CC BY-SA 4.0" if kind == "wiki" else evidence[label]
+                sources.setdefault(evidence["url"], f"{attribution} — {evidence['url']}")
+    if credits or sources:
+        # Reserve space for the source URLs and photo attribution before truncating the supplied description.
+        blocks = []
+        if sources:
+            blocks.append("Sources\n" + "\n".join(sources.values()))
+        if credits:
+            blocks.append("Photos\n" + "\n".join(credits.values()))
+        block = "\n\n".join(blocks).replace("<", "‹").replace(">", "›")
         room = 5000 - len(block.encode("utf-8"))
         if room < 0:
-            raise ValueError("YouTube description: the Photos credits block exceeds 5000 bytes")
+            label = "source and photo credits" if sources else "Photos credits block"
+            raise ValueError(f"YouTube description: the {label} exceeds 5000 bytes")
         chapters_size = len(chapters.encode("utf-8")) + 2 if chapters else 0
         if chapters_size > room:
             chapters, chapters_size = "", 0

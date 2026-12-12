@@ -186,7 +186,7 @@ def line_gap(scene, pace):
 
 
 OVERLAYS = ("stamp", "number", "person")
-FULL_FRAME = ("card", "graphic", "replay", "map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "host")
+FULL_FRAME = ("card", "graphic", "replay", "map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "host", *explainer_cards.EVIDENCE_KINDS)
 READ_HOLD = 1.2  # seconds a card's words stay whole on screen to be read (check.ts)
 # The timeline's travelling cursor (documentary/Timeline.tsx): move, read, return to the focus, hand off.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
