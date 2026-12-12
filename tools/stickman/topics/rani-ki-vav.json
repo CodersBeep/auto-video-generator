@@ -1,0 +1,386 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "rani-ki-vav",
+    "title": "The Queen's Stepwell That a River Buried",
+    "series": "History Stories",
+    "publish_at": "2027-02-14T18:30:00+05:30",
+    "youtube": {
+      "title": "Rani ki Vav: The Queen's Stepwell That Was Buried for 700 Years",
+      "description": "Around 1063 a queen in Patan began a stepwell seven levels deep, carved with hundreds of gods. Then the Saraswati river buried it in silt. This is how Rani ki Vav was lost, found and dug out again.",
+      "tags": [
+        "Rani ki Vav",
+        "stepwell",
+        "Patan",
+        "Gujarat history",
+        "UNESCO World Heritage"
+      ]
+    }
+  },
+  "voice": {
+    "engine": "gemini",
+    "pace": 0.93
+  },
+  "cast": {
+    "udayamati": {
+      "rig": "woman",
+      "outfit": "sari",
+      "colour": "red",
+      "accent": "gold",
+      "hair": "long",
+      "headwear": "crown",
+      "skin": "medium",
+      "tradition": "indian"
+    },
+    "cousens": {
+      "rig": "man",
+      "outfit": "coat",
+      "colour": "brown",
+      "accent": "cream",
+      "hair": "short",
+      "headwear": "hat",
+      "skin": "light",
+      "tradition": "plain"
+    },
+    "vishnu": {
+      "rig": "man",
+      "preset": "vishnu"
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "stamp": {
+        "date": "Around 1063",
+        "place": "Patan, Gujarat"
+      },
+      "beats": [
+        {
+          "id": "queen",
+          "say": "Patan, Gujarat, around 1063. Queen Udayamati begins a stepwell, remembered as a memorial to King Bhima.",
+          "show": {
+            "type": "story",
+            "place": "indian-palace",
+            "subject": "udayamati",
+            "shot": "medium",
+            "mood": "dusk"
+          },
+          "music": "low"
+        },
+        {
+          "id": "levels",
+          "say": "It will go seven levels down into the ground, and every wall will be carved.",
+          "show": {
+            "type": "number",
+            "value": 7,
+            "label": "levels of steps, down to the water"
+          }
+        }
+      ]
+    },
+    {
+      "id": "why",
+      "role": "question",
+      "beats": [
+        {
+          "id": "question",
+          "say": "So how did a stepwell this grand vanish for centuries, and how did it come back?",
+          "show": {
+            "type": "story",
+            "place": "stepwell",
+            "shot": "extreme-wide",
+            "mood": "dusk"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "temple",
+      "title": "An upside-down temple",
+      "role": "chapter",
+      "emblem": "water",
+      "beats": [
+        {
+          "id": "capital",
+          "say": "Patan was the capital of the Chaulukya kings, on the banks of the Saraswati river in north Gujarat.",
+          "show": {
+            "type": "map",
+            "view": "region:Gujarat",
+            "zoom_from": "country:India",
+            "heading": "Patan, on the Saraswati",
+            "pins": [
+              {
+                "label": "Patan",
+                "lat": 23.859,
+                "lon": 72.102,
+                "at_word": "capital"
+              }
+            ]
+          }
+        },
+        {
+          "id": "water",
+          "say": "Here the rain comes in a few monsoon months. A stepwell let people walk down to the water, even in the dry months.",
+          "show": {
+            "type": "story",
+            "place": "village",
+            "shot": "wide",
+            "mood": "day"
+          }
+        },
+        {
+          "id": "plan",
+          "say": "You enter from the east and walk down seven levels of steps. The fourth level reaches a tank twenty three metres down, and the well shaft waits at the western end.",
+          "show": {
+            "type": "process",
+            "heading": "Walking down Rani ki Vav",
+            "layout": "column",
+            "steps": [
+              {
+                "text": "Enter from the east",
+                "icon": "door",
+                "at_word": "east"
+              },
+              {
+                "text": "Seven levels of steps",
+                "icon": "down-arrow",
+                "at_word": "seven"
+              },
+              {
+                "text": "A tank 23 m down",
+                "icon": "water",
+                "at_word": "tank"
+              },
+              {
+                "text": "The well shaft",
+                "icon": "bucket",
+                "at_word": "shaft"
+              }
+            ]
+          }
+        },
+        {
+          "id": "length",
+          "say": "From the first step to the well, it runs about sixty five metres.",
+          "show": {
+            "type": "number",
+            "value": "65 m",
+            "label": "from the first step to the well"
+          }
+        },
+        {
+          "id": "inverted",
+          "say": "It is often described as an upside-down temple. Instead of climbing up to the gods, you walk down to them, towards the water.",
+          "show": {
+            "type": "story",
+            "place": "stepwell",
+            "shot": "wide",
+            "mood": "sacred"
+          }
+        }
+      ]
+    },
+    {
+      "id": "carvings",
+      "title": "Gods in the walls",
+      "role": "chapter",
+      "emblem": "lotus",
+      "beats": [
+        {
+          "id": "count",
+          "say": "The walls hold more than five hundred main sculptures, and over a thousand smaller ones.",
+          "show": {
+            "type": "story",
+            "place": "stepwell",
+            "shot": "establishing",
+            "mood": "day"
+          },
+          "over": [
+            {
+              "type": "number",
+              "value": "500+",
+              "label": "main sculptures, and over 1,000 smaller ones",
+              "at_word": "five"
+            }
+          ]
+        },
+        {
+          "id": "vishnu",
+          "say": "Vishnu appears more than any other god. His ten avatars, the Dashavatara, are carved along the walls.",
+          "show": {
+            "type": "story",
+            "place": "stepwell",
+            "subject": "vishnu",
+            "shot": "medium",
+            "mood": "sacred"
+          }
+        },
+        {
+          "id": "people",
+          "say": "Between the gods stand apsaras, the celestial dancers of the old stories. There are scenes of women's daily life, and of a mother's love.",
+          "show": {
+            "type": "compare",
+            "heading": "Who is carved on the walls",
+            "left": {
+              "title": "Gods",
+              "emblem": "lotus"
+            },
+            "right": {
+              "title": "People",
+              "emblem": "mirror"
+            },
+            "rows": [
+              {
+                "left": "Vishnu and his ten avatars",
+                "right": "Apsaras, celestial dancers",
+                "at_word": "apsaras"
+              },
+              {
+                "left": "Many other Hindu gods",
+                "right": "Women's daily life",
+                "at_word": "daily"
+              }
+            ]
+          }
+        },
+        {
+          "id": "patola",
+          "say": "Some carvings copy the patterns of Patola silk, the double ikat cloth that Patan is still known for.",
+          "show": {
+            "type": "story",
+            "place": "market",
+            "shot": "wide",
+            "mood": "day"
+          }
+        }
+      ]
+    },
+    {
+      "id": "buried",
+      "title": "Buried by the river",
+      "role": "chapter",
+      "emblem": "wave",
+      "beats": [
+        {
+          "id": "flood",
+          "say": "In the thirteenth century, the Saraswati river changed its course. A flood filled the stepwell with silt and buried it.",
+          "show": {
+            "type": "story",
+            "place": "riverbank",
+            "shot": "wide",
+            "mood": "dread"
+          }
+        },
+        {
+          "id": "found",
+          "say": "In the 1890s, the archaeologists Henry Cousens and James Burgess found a great pit here. Only the well shaft and a few pillars showed above the ground.",
+          "show": {
+            "type": "story",
+            "place": "plain",
+            "subject": "cousens",
+            "shot": "wide",
+            "mood": "day"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "1890s",
+              "place": "Patan",
+              "at_word": "1890s"
+            }
+          ]
+        },
+        {
+          "id": "dig",
+          "say": "Digging began in the 1940s. Between 1981 and 1987, the Archaeological Survey of India cleared and restored it.",
+          "show": {
+            "type": "timeline",
+            "heading": "Bringing it back",
+            "events": [
+              {
+                "year": "1940s",
+                "label": "Digging begins",
+                "emblem": "pick",
+                "at_word": "1940s"
+              },
+              {
+                "year": 1981,
+                "label": "Restored, 1981 to 1987",
+                "at_word": "1981"
+              }
+            ]
+          }
+        },
+        {
+          "id": "statue",
+          "say": "During the excavation, a figure of Queen Udayamati herself was found in the stepwell.",
+          "show": {
+            "type": "story",
+            "place": "stepwell",
+            "subject": "udayamati",
+            "shot": "close",
+            "mood": "sacred"
+          }
+        }
+      ]
+    },
+    {
+      "id": "today",
+      "title": "A queen on a banknote",
+      "role": "legacy",
+      "emblem": "coin",
+      "beats": [
+        {
+          "id": "unesco",
+          "say": "In 2014, Rani ki Vav became a UNESCO World Heritage Site.",
+          "show": {
+            "type": "story",
+            "place": "stepwell",
+            "shot": "extreme-wide",
+            "mood": "day"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "22 June 2014",
+              "place": "World Heritage Site",
+              "at_word": "2014"
+            }
+          ]
+        },
+        {
+          "id": "note",
+          "say": "Since 2018, it has been on the back of India's lavender hundred rupee note.",
+          "show": {
+            "type": "number",
+            "value": "₹100",
+            "label": "the note with Rani ki Vav on the back"
+          }
+        },
+        {
+          "id": "visitors",
+          "say": "Nearly a thousand years on, people still walk down its seven levels, though it no longer works as a well.",
+          "show": {
+            "type": "story",
+            "place": "stepwell",
+            "shot": "wide",
+            "mood": "dusk"
+          },
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "role": "end",
+      "beats": [
+        {
+          "id": "ask",
+          "say": "Which forgotten place should we dig up next? Tell us in the comments."
+        }
+      ]
+    }
+  ]
+}
