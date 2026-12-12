@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 import compile_topic
+import explainer_cards as cards
 import episode_job
 import remotion_render
 
@@ -86,8 +87,22 @@ class CompileTest(unittest.TestCase):
         # Long enough for the zoom from the world to land and the map to be read.
         self.assertGreaterEqual(scene["duration"], 4.0)
         self.assertFalse(any("map component" in note for note in self.notes))
-        self.assertEqual(self.scenes["c1b2"]["graphic"]["type"], "steps")
-        self.assertEqual(self.scenes["c1b3"]["graphic"]["data"], "2019 = 500 m by 500 m; 2023 = 4 km by 2.5 km")
+        self.assertNotIn("graphic", self.scenes["c1b2"])
+        self.assertEqual([step["text"] for step in self.scenes["c1b2"]["process"]["steps"]][0], "Replay the fall")
+        rows = self.scenes["c1b3"]["compare"]["rows"]
+        self.assertEqual((rows[0]["left"], rows[0]["right"]), ("500 m by 500 m", "4 km by 2.5 km"))
+
+    def test_the_landing_is_a_process_and_the_lander_a_cutaway(self):
+        descent = self.scenes["descent"]["process"]
+        self.assertEqual([step["id"] for step in descent["steps"]], ["s1", "s2", "s3", "s4"])
+        self.assertEqual(descent["edges"][0], {"from": "s1", "to": "s2", "label": "7.4 km up"})
+        starts = [step["start"] for step in descent["steps"]]
+        self.assertTrue(all(b - a >= cards.STEP_GAP - 0.005 for a, b in zip(starts, starts[1:])))
+        vikram = self.scenes["vikram"]
+        self.assertEqual(vikram["cutaway"]["subject"], "lander")
+        self.assertEqual(vikram["cutaway"]["parts"][0]["label"], "Pragyan rover")
+        self.assertGreaterEqual(vikram["duration"], cards.cutaway_seconds(vikram["cutaway"]))
+        self.assertNotIn("actors", {key for key, value in vikram.items() if value})
 
     def test_a_chapters_last_beat_holds_longer_and_music_starts_on_the_first_shot(self):
         self.assertEqual(self.scenes["c1b3"]["hold"], compile_topic.CHAPTER_END_HOLD)
@@ -320,3 +335,34 @@ class SeriesOpeningAndEndingTest(unittest.TestCase):
     def test_both_topics_draw(self):
         self.assertEqual(compile_topic.drawing_problems(self.moon), [])
         self.assertEqual(compile_topic.drawing_problems(self.dog), [])
+
+
+class ExplainerCardsTest(unittest.TestCase):
+    """Stage 6: timing for the document, compare, process and cutaway cards."""
+
+    def test_untimed_items_share_the_line_between_timed_ones(self):
+        word_time = {"a": 5.0, "b": 9.0}.get
+        starts = cards.spread([{}, {}, {"at_word": "a"}, {}, {"at_word": "b"}, {}], 14, 0.4, 0.55, word_time)
+        self.assertEqual(starts[0], 0.4)
+        self.assertEqual((starts[2], starts[4]), (4.9, 8.9))
+        self.assertTrue(all(b - a >= 0.55 for a, b in zip(starts, starts[1:])))
+
+    def test_fit_moves_items_onto_their_words_and_holds_the_scene(self):
+        scene = {"id": "x", "duration": 3.0, "words": [(1.0, 1.3, "first"), (4.0, 4.3, "Engines,")],
+                 "cutaway": {"subject": "lander", "parts": [{"part": "rover", "start": 1.2, "at_word": "first"},
+                                                             {"part": "engines", "start": 2.0, "at_word": "engines"}]}}
+        moved = cards.fit(scene)
+        self.assertAlmostEqual(scene["cutaway"]["parts"][0]["start"], cards.first_part({}))
+        self.assertEqual(scene["cutaway"]["parts"][1]["start"], 3.9)
+        self.assertEqual(len(moved), 2)
+        self.assertEqual(scene["duration"], round(cards.cutaway_seconds(scene["cutaway"]), 3))
+
+    def test_a_document_highlight_lands_on_its_word_and_the_stamp_follows(self):
+        scene = {"id": "d", "duration": 2.0, "words": [(3.0, 3.4, "accede")],
+                 "document": {"kind": "treaty", "title": "T", "lines": ["a"], "highlight": 0, "stamp": "Accepted",
+                              "start": 0.3, "at_word": "accede"}}
+        cards.fit(scene)
+        self.assertEqual(scene["document"]["highlight_at"], 2.9)
+        self.assertEqual(scene["document"]["stamp_at"], round(2.9 + cards.SWEEP + 0.5, 2))
+        self.assertGreaterEqual(scene["duration"], cards.document_seconds(scene["document"]))
+

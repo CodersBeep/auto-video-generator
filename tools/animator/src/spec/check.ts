@@ -22,6 +22,11 @@ import {stampTimes} from "../documentary/Stamp";
 import {quoteShown} from "../documentary/QuoteCard";
 import {personTimes} from "../documentary/PersonCard";
 import {chronologyDone, overlappingLabels, timelineLayout, TRAVEL} from "../documentary/Timeline";
+import {documentDone, documentLayout} from "../documentary/Document";
+import {compareDone, compareLayout} from "../documentary/Compare";
+import {processDone, processOverlaps} from "../documentary/Process";
+import {cutawayDone, cutawayLayout} from "../documentary/Cutaway";
+import {CUTAWAY_SUBJECTS} from "../documentary/cutaway-subjects";
 import {topicManifest} from "./topic";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
@@ -114,14 +119,68 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     if (scene.map) problems.push("a number reveal cannot share a scene with a map; give the figure its own beat");
   }
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
+    scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
+    scene.cutaway && "a cutaway",
     scene.person?.layout === "full" && "a full-frame person card", scene.number?.layout === "full" && "a full-frame number"]
     .filter(Boolean);
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
-  if ((scene.quote || scene.chronology) && (scene.graphic || scene.replay || scene.card)) {
-    problems.push(`${scene.quote ? "a quote card" : "a timeline"} is the scene's picture; drop the graphic, replay or card`);
+  const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
+    : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway" : undefined;
+  if (card && (scene.graphic || scene.replay || scene.card)) {
+    problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
   }
-  if ((scene.quote || scene.chronology) && (scene.stamp || scene.number || scene.person)) {
-    problems.push(`nothing goes over ${scene.quote ? "a quote card" : "a timeline"}; give the stamp, number or name card its own beat`);
+  if (card && (scene.stamp || scene.number || scene.person)) {
+    problems.push(`nothing goes over ${card}; give the stamp, number or name card its own beat`);
+  }
+  const late = (what: string, done: number) => {
+    if (done > scene.duration + 0.05) problems.push(`${what} needs ${done.toFixed(1)}s to come in and be read; the scene ends at ${scene.duration}s`);
+  };
+  if (scene.document) {
+    const {document} = scene;
+    late("the document", documentDone(document));
+    if (!documentLayout(document, theme).fits) problems.push("the document's lines do not fit the paper even at the smallest size; cut lines or shorten them");
+  }
+  if (scene.compare) {
+    const {compare} = scene;
+    for (const side of [compare.left, compare.right]) {
+      if (side.emblem && !episode.icons[side.emblem]) problems.push(`comparison emblem ${side.emblem} is not in the episode's icons`);
+    }
+    compare.rows.forEach((row, i) => {
+      if (i > 0 && row.start - compare.rows[i - 1].start < 0.6 - 0.005) {
+        problems.push(`comparison rows ${i} and ${i + 1} arrive ${(row.start - compare.rows[i - 1].start).toFixed(1)}s apart; give each at least 0.6s`);
+      }
+    });
+    late("the comparison", compareDone(compare));
+    if (!compareLayout(compare, theme).fits) problems.push("the comparison's rows do not fit above the captions; drop a row or the subtitles");
+  }
+  if (scene.process) {
+    const {process} = scene;
+    for (const step of process.steps) {
+      if (step.icon && !episode.icons[step.icon]) problems.push(`process icon ${step.icon} is not in the episode's icons`);
+    }
+    process.steps.forEach((step, i) => {
+      if (i > 0 && step.start - process.steps[i - 1].start < 0.55 - 0.005) {
+        problems.push(`process steps ${process.steps[i - 1].id} and ${step.id} arrive ${(step.start - process.steps[i - 1].start).toFixed(1)}s apart; give each at least 0.55s`);
+      }
+    });
+    late("the process", processDone(process));
+    const {overlaps, outside, cramped} = processOverlaps(process, theme);
+    for (const [a, b] of overlaps) problems.push(`the process steps ${a} and ${b} overlap`);
+    if (outside.length) problems.push(`the process steps ${outside.join(", ")} run off the card; use fewer steps or another layout`);
+    if (cramped.length) problems.push(`the process steps ${cramped.join(", ")} are too small to read; use fewer steps or another layout`);
+  }
+  if (scene.cutaway) {
+    const {cutaway} = scene;
+    cutaway.parts.forEach((part, i) => {
+      if (i > 0 && part.start - cutaway.parts[i - 1].start < 0.6 - 0.005) {
+        problems.push(`cutaway parts ${cutaway.parts[i - 1].part} and ${part.part} are labelled ${(part.start - cutaway.parts[i - 1].start).toFixed(1)}s apart; give each at least 0.6s`);
+      }
+    });
+    late("the cutaway", cutawayDone(cutaway));
+    const {labels, area} = cutawayLayout(cutaway, theme);
+    for (const label of labels) {
+      if (label.y < area.top || label.y > area.bottom) problems.push(`the cutaway label for ${label.part} runs off the card; label fewer parts`);
+    }
   }
   if (scene.quote) {
     const {quote} = scene;
@@ -355,6 +414,10 @@ export function manifest() {
       chapter: "card {title, chapter: true, number?, emblem?}: a chapter card over the chapter's blurred first picture; number draws large above the title, emblem is an icon name from the episode's icons.",
       quote: "scene.quote {text, speaker, portrait?, role?, year?, source?, start, reveal, read}: a named person's words filling the frame, their drawn portrait (a cast id) in a gold medallion beside them. A quote the voice reads (read: true) appears word by word from start over reveal seconds, and the captions step aside. text up to 180 characters (30 words), speaker 48, source 60. Nothing goes over it.",
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
+      document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
+      compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",
+      process: "scene.process {steps[] ({id, text, icon?, start}), edges? ({from, to, label?}), layout: row|column|cycle, heading?}: steps with arrows filling the frame: a landing sequence, how a law is passed. Left out, edges join each step to the next (and a cycle back to the first); two edges out of a step branch, and the steps after it stack side by side. Each step's arrows draw in at its start (at least 0.55 s apart), then its card pops in with its number and icon. 2 to 6 steps, text up to 32 characters. Nothing goes over it.",
+      cutaway: `scene.cutaway {subject, parts[] ({part, label?, start}), reveal: one-by-one|top-down, heading?}: a labelled cross-section filling the frame, drawn by code. one-by-one opens the shell at once and lights each part in turn as its label draws out; top-down sweeps a cut down the subject, labelling each part as the cut reaches it (parts must come top to bottom). Parts at least 0.6 s apart, 1 to 6 labelled. Subjects: ${Object.values(CUTAWAY_SUBJECTS).map(s => `${s.id} (${s.description}; parts ${s.parts.map(p => p.id).join(", ")})`).join("; ")}. Nothing goes over it.`,
       chronology: "scene.chronology {events[] ({year, label, emblem?, start}), span?, focus?, heading?, hand_off}: a timeline filling the frame, events on a long axis with a cursor that travels to each at its start (at least 0.9 s apart). Events sit by their year when every year reads as a number, evenly otherwise; labels alternate above and below the axis and never overlap. focus is the event the cursor rests on; hand_off pushes in on it as the scene ends. 2 to 8 events, labels up to 44 characters.",
     },
     topic: topicManifest(),

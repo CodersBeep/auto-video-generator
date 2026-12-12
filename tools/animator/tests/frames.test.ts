@@ -70,6 +70,15 @@ const CASES = [
   {episode: "documentary-people", scene: "tryst", at: 12, name: "doc-quote"},
   {episode: "documentary-people", scene: "dates", at: 13.8, name: "doc-timeline"},
   {episode: "documentary-people", scene: "dates", at: 16.2, name: "doc-timeline-focus"},
+  {episode: "documentary-explainers", scene: "accession", at: 6.5, name: "doc-document-treaty"},
+  {episode: "documentary-explainers", scene: "front-page", at: 4, name: "doc-document-newspaper"},
+  {episode: "documentary-explainers", scene: "two-landers", at: 7, name: "doc-compare"},
+  {episode: "documentary-explainers", scene: "a-law", at: 7, name: "doc-process-branch"},
+  {episode: "documentary-explainers", scene: "water", at: 7, name: "doc-process-cycle"},
+  {episode: "documentary-explainers", scene: "descent", at: 7, name: "doc-process-column"},
+  {episode: "documentary-explainers", scene: "lander", at: 5, name: "doc-cutaway-lander"},
+  {episode: "documentary-explainers", scene: "earth", at: 3.6, name: "doc-cutaway-earth"},
+  {episode: "documentary-explainers", scene: "temple", at: 8, name: "doc-cutaway-temple"},
 ];
 
 /** Episodes with graphics, maps or icons go through the Python prepare step, as preview.py does. */
@@ -77,7 +86,9 @@ function load(name: string): unknown {
   const source = path.join(root, "examples", `${name}.json`);
   const raw = JSON.parse(readFileSync(source, "utf-8"));
   const needsPython = raw.scenes.some((s: {graphic?: unknown; map?: unknown; chronology?: unknown; props?: {kind: string}[];
-    card?: {emblem?: string}}) => s.graphic || s.map || s.chronology || s.props?.some((p) => p.kind === "icon") || s.card?.emblem);
+    card?: {emblem?: string}; process?: {steps: {icon?: string}[]}; compare?: {left: {emblem?: string}; right: {emblem?: string}}}) =>
+    s.graphic || s.map || s.chronology || s.props?.some((p) => p.kind === "icon") || s.card?.emblem
+    || s.process?.steps.some((step) => step.icon) || s.compare?.left.emblem || s.compare?.right.emblem);
   if (!needsPython) return raw;
   mkdirSync(output, {recursive: true});
   const prepared = path.join(output, `${name}.prepared.json`);

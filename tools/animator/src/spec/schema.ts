@@ -3,6 +3,7 @@ import {z} from "zod";
 import {LIGHTS, MOODS} from "../world/mood";
 import {PRESET_NAMES, expandPreset} from "../rigs/presets";
 import {DEFAULT_THEME} from "../theme/themes";
+import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 
 /**
  * episode.json: the contract between the Python planner and this renderer.
@@ -520,6 +521,163 @@ export const Chronology = z.object({
   });
 });
 
+/** Kinds of paper a document reveal draws. */
+export const DOCUMENT_KINDS = ["treaty", "book", "newspaper", "order", "letter", "report"] as const;
+/** Most lines a document shows. */
+export const MAX_DOCUMENT_LINES = 6;
+
+/**
+ * A paper slides in (documentary/Document.tsx): a treaty, a book page, a newspaper, an order, a letter or a report,
+ * with its title and up to six lines. At `highlight_at` the view leans in on one line (`highlight`, counted from 0)
+ * and a highlighter sweeps across it while the rest dim; a rubber `stamp` ("SIGNED", "TOP SECRET") lands after.
+ * The lines are the writer's words: a drawn stand-in for the real paper, so quote it faithfully.
+ */
+export const DocumentReveal = z.object({
+  kind: z.enum(DOCUMENT_KINDS),
+  title: overlayCopy(10, 60),
+  /** A small line by the title: the date, who issued it, a page number. */
+  meta: overlayCopy(10, 60).optional(),
+  lines: z.array(overlayCopy(20, 120)).min(1).max(MAX_DOCUMENT_LINES),
+  highlight: z.number().int().min(0).max(MAX_DOCUMENT_LINES - 1).optional(),
+  stamp: overlayCopy(3, 18).optional(),
+  /** When the paper arrives, the highlight sweeps and the stamp lands (seconds into the scene). */
+  start: seconds.default(0),
+  highlight_at: seconds.optional(),
+  stamp_at: seconds.optional(),
+  /** The narration word the highlight lands on (remotion_render.fit_overlays moves highlight_at onto it). */
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict().superRefine((doc, ctx) => {
+  if (doc.highlight !== undefined && doc.highlight >= doc.lines.length) {
+    ctx.addIssue({code: "custom", message: "highlight names a line the document does not have", path: ["highlight"]});
+  }
+  if (doc.highlight_at !== undefined && doc.highlight === undefined) {
+    ctx.addIssue({code: "custom", message: "highlight_at needs a line to highlight", path: ["highlight_at"]});
+  }
+  if (doc.stamp_at !== undefined && !doc.stamp) {
+    ctx.addIssue({code: "custom", message: "stamp_at needs the stamp's words", path: ["stamp_at"]});
+  }
+});
+
+/** Most rows a comparison holds. */
+export const MAX_COMPARE_ROWS = 5;
+const compareSide = z.object({
+  title: overlayCopy(4, 24),
+  /** A line under the title ("before the crash", "after Article 370"). */
+  sub: overlayCopy(8, 48).optional(),
+  /** An icon name from the episode's `icons`, drawn above the title. */
+  emblem: z.string().min(1).max(48).optional(),
+}).strict();
+
+/**
+ * Two sides with matching facts (documentary/Compare.tsx): then and now, India and Pakistan. The titles come in at
+ * `start`; each row (an optional label in the middle, a fact on each side) slides in from its side at its own start.
+ */
+export const Comparison = z.object({
+  left: compareSide,
+  right: compareSide,
+  rows: z.array(z.object({
+    label: overlayCopy(4, 28).optional(),
+    left: overlayCopy(8, 44),
+    right: overlayCopy(8, 44),
+    start: seconds,
+    at_word: z.string().trim().min(1).max(32).optional(),
+  }).strict()).min(1).max(MAX_COMPARE_ROWS),
+  heading: overlayCopy(8, 48).optional(),
+  start: seconds.default(0),
+}).strict().superRefine((compare, ctx) => {
+  compare.rows.forEach((row, i) => {
+    if (i > 0 && row.start < compare.rows[i - 1].start) {
+      ctx.addIssue({code: "custom", message: "rows arrive in order, top to bottom", path: ["rows", i, "start"]});
+    }
+  });
+});
+
+export const PROCESS_LAYOUTS = ["row", "column", "cycle"] as const;
+/** Most steps a process holds. */
+export const MAX_STEPS = 6;
+
+/**
+ * Steps with arrows (documentary/Process.tsx): a landing sequence, how a law is passed. Steps sit in a `row`, a
+ * `column` or around a `cycle`; `edges` join them (left out, each step leads to the next, and a cycle closes back
+ * on the first). A step with two edges out branches: the steps after it stack side by side. Each step arrives at
+ * its `start`, its arrows drawing in from the steps before it.
+ */
+export const Process = z.object({
+  steps: z.array(z.object({
+    id,
+    text: overlayCopy(5, 32),
+    /** An icon name from the episode's `icons`, drawn above the step. */
+    icon: z.string().min(1).max(48).optional(),
+    start: seconds,
+    at_word: z.string().trim().min(1).max(32).optional(),
+  }).strict()).min(2).max(MAX_STEPS),
+  edges: z.array(z.object({from: id, to: id, label: overlayCopy(3, 20).optional()}).strict()).max(10).optional(),
+  layout: z.enum(PROCESS_LAYOUTS).default("row"),
+  heading: overlayCopy(8, 48).optional(),
+}).strict().superRefine((process, ctx) => {
+  const ids = process.steps.map(step => step.id);
+  if (new Set(ids).size !== ids.length) ctx.addIssue({code: "custom", message: "step ids must be unique", path: ["steps"]});
+  process.steps.forEach((step, i) => {
+    if (i > 0 && step.start < process.steps[i - 1].start) {
+      ctx.addIssue({code: "custom", message: "steps arrive in order", path: ["steps", i, "start"]});
+    }
+  });
+  (process.edges ?? []).forEach((edge, i) => {
+    for (const end of ["from", "to"] as const) {
+      if (!ids.includes(edge[end])) ctx.addIssue({code: "custom", message: `edge ${end} ${edge[end]} is not a step`,
+        path: ["edges", i, end]});
+    }
+    if (edge.from === edge.to) ctx.addIssue({code: "custom", message: "an edge joins two different steps", path: ["edges", i]});
+    if (process.layout !== "cycle" && ids.indexOf(edge.to) <= ids.indexOf(edge.from)) {
+      ctx.addIssue({code: "custom", message: "in a row or column every arrow points to a later step; use layout cycle " +
+        "for a loop", path: ["edges", i]});
+    }
+  });
+});
+
+export const CUTAWAY_REVEALS = ["one-by-one", "top-down"] as const;
+/** Most parts a cutaway labels. */
+export const MAX_PARTS = 6;
+
+/**
+ * A labelled cross-section (documentary/Cutaway.tsx) of a code-drawn `subject` (documentary/cutaway-subjects.ts):
+ * a lander, a rocket, the Earth, the ground, a temple. `one-by-one` opens the cut at once and lights each part in
+ * turn as its label draws out; `top-down` sweeps the cut down the subject, each part labelled as the cut reaches it.
+ */
+export const Cutaway = z.object({
+  subject: z.enum(CUTAWAY_SUBJECT_NAMES),
+  parts: z.array(z.object({
+    part: z.string().min(1).max(32),
+    /** The label shown; left out, the part's own name. */
+    label: overlayCopy(5, 32).optional(),
+    start: seconds,
+    at_word: z.string().trim().min(1).max(32).optional(),
+  }).strict()).min(1).max(MAX_PARTS),
+  reveal: z.enum(CUTAWAY_REVEALS).default("one-by-one"),
+  heading: overlayCopy(8, 48).optional(),
+}).strict().superRefine((cutaway, ctx) => {
+  const subject = CUTAWAY_SUBJECTS[cutaway.subject];
+  const known = subject.parts.map(part => part.id);
+  const named = cutaway.parts.map(part => part.part);
+  if (new Set(named).size !== named.length) ctx.addIssue({code: "custom", message: "each part is labelled once", path: ["parts"]});
+  cutaway.parts.forEach((part, i) => {
+    if (!known.includes(part.part)) {
+      ctx.addIssue({code: "custom", message: `${cutaway.subject} has no part ${part.part}; it has ${known.join(", ")}`,
+        path: ["parts", i, "part"]});
+    }
+    if (i > 0 && part.start < cutaway.parts[i - 1].start) {
+      ctx.addIssue({code: "custom", message: "parts are labelled in order", path: ["parts", i, "start"]});
+    }
+  });
+  if (cutaway.reveal === "top-down" && named.every(part => known.includes(part))) {
+    const order = topDown(subject).filter(part => named.includes(part));
+    if (order.join() !== named.join()) {
+      ctx.addIssue({code: "custom", message: `a top-down cut reaches the parts in the order ${order.join(", ")}`,
+        path: ["parts"]});
+    }
+  }
+});
+
 /** A shot with no arrow named gets its own hidden arrow prop, so every shot has something in flight. */
 function arrowsForShots(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || !Array.isArray((raw as {timeline?: unknown}).timeline)) return raw;
@@ -665,6 +823,14 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   person: Person.optional(),
   /** A timeline filling the frame: the scene's whole picture (the `timeline` field is the scene's action cues). */
   chronology: Chronology.optional(),
+  /** A document reveal filling the frame: the scene's whole picture. */
+  document: DocumentReveal.optional(),
+  /** Two sides with matching facts filling the frame. */
+  compare: Comparison.optional(),
+  /** Steps with arrows filling the frame. */
+  process: Process.optional(),
+  /** A labelled cross-section filling the frame. */
+  cutaway: Cutaway.optional(),
   /** Seconds of picture held after the line's last word (a topic beat's `hold`); preview.py adds it after the voice. */
   hold: z.number().min(0).max(3).optional(),
   /** The music bed from this scene on, from a topic beat: bed (as mixed), low (6 dB down), silent, swell (4 dB up). */
@@ -842,4 +1008,8 @@ export type RegionMapSpec = z.infer<typeof RegionMap>;
 export type QuoteSpec = z.infer<typeof Quote>;
 export type PersonSpec = z.infer<typeof Person>;
 export type ChronologySpec = z.infer<typeof Chronology>;
+export type DocumentSpec = z.infer<typeof DocumentReveal>;
+export type CompareSpec = z.infer<typeof Comparison>;
+export type ProcessSpec = z.infer<typeof Process>;
+export type CutawaySpec = z.infer<typeof Cutaway>;
 export type ThemeOverridesSpec = z.infer<typeof ThemeOverrides>;

@@ -1,0 +1,527 @@
+{
+  "version": 1,
+  "fps": 24,
+  "palette": "aegean",
+  "theme": "myth-dark",
+  "format": "story",
+  "title": "Explainer cards",
+  "cast": {},
+  "scenes": [
+    {
+      "id": "accession",
+      "narration": "On the twenty-sixth of October 1947, the Maharaja signed the Instrument of Accession. One line carried the decision.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "document": {
+        "kind": "treaty",
+        "title": "Instrument of Accession",
+        "meta": "Jammu and Kashmir, October 1947",
+        "lines": [
+          "Whereas the Indian Independence Act, 1947, provides that there shall be set up an independent Dominion known as India,",
+          "Now, therefore, I, Ruler of Jammu and Kashmir State, do hereby execute this my Instrument of Accession and",
+          "1. I hereby declare that I accede to the Dominion of India.",
+          "Given under my hand this 26th day of October, 1947."
+        ],
+        "highlight": 2,
+        "stamp": "Accepted",
+        "start": 0.3,
+        "highlight_at": 2.4
+      },
+      "transition_in": "cut",
+      "duration": 8.5
+    },
+    {
+      "id": "front-page",
+      "narration": "The next morning the news was on every front page.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "document": {
+        "kind": "newspaper",
+        "title": "Lander touches down",
+        "meta": "The Morning Ledger · Sample edition",
+        "lines": [
+          "A lander came to rest near the Moon's south pole after a twenty-minute powered descent.",
+          "Engineers in the control room watched the last hundred metres in silence.",
+          "The rover inside is expected to roll out within hours."
+        ],
+        "highlight": 0,
+        "start": 0.3
+      },
+      "transition_in": "dissolve",
+      "duration": 6
+    },
+    {
+      "id": "two-landers",
+      "narration": "Chandrayaan-2 and Chandrayaan-3 carried different landers. Three changes made the difference.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "compare": {
+        "left": {
+          "title": "2019",
+          "sub": "Chandrayaan-2",
+          "emblem": "moon"
+        },
+        "right": {
+          "title": "2023",
+          "sub": "Chandrayaan-3",
+          "emblem": "rocket"
+        },
+        "rows": [
+          {
+            "label": "Engines",
+            "left": "Five throttleable engines",
+            "right": "Four throttleable engines",
+            "start": 1.2
+          },
+          {
+            "label": "Landing zone",
+            "left": "500 m by 500 m",
+            "right": "4 km by 2.5 km",
+            "start": 2.6
+          },
+          {
+            "label": "In orbit",
+            "left": "Its own orbiter",
+            "right": "A propulsion module",
+            "start": 4.0
+          }
+        ],
+        "heading": "Two landers",
+        "start": 0.3
+      },
+      "transition_in": "dissolve",
+      "duration": 9
+    },
+    {
+      "id": "a-law",
+      "narration": "A bill passes both houses, or a joint sitting settles a deadlock, before the President signs it.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "process": {
+        "steps": [
+          {
+            "id": "bill",
+            "text": "Bill introduced",
+            "icon": "scroll",
+            "start": 0.4
+          },
+          {
+            "id": "lok",
+            "text": "Lok Sabha passes it",
+            "start": 1.4
+          },
+          {
+            "id": "rajya",
+            "text": "Rajya Sabha passes it",
+            "start": 2.4
+          },
+          {
+            "id": "joint",
+            "text": "Joint sitting on a deadlock",
+            "start": 3.4
+          },
+          {
+            "id": "assent",
+            "text": "President's assent",
+            "icon": "pen",
+            "start": 4.6
+          }
+        ],
+        "edges": [
+          {
+            "from": "bill",
+            "to": "lok"
+          },
+          {
+            "from": "lok",
+            "to": "rajya"
+          },
+          {
+            "from": "lok",
+            "to": "joint",
+            "label": "deadlock"
+          },
+          {
+            "from": "rajya",
+            "to": "assent"
+          },
+          {
+            "from": "joint",
+            "to": "assent"
+          }
+        ],
+        "layout": "row",
+        "heading": "How a bill becomes law"
+      },
+      "transition_in": "dissolve",
+      "duration": 9.5
+    },
+    {
+      "id": "water",
+      "narration": "Water rises as vapour, gathers into clouds, falls as rain and runs back to the sea.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "process": {
+        "steps": [
+          {
+            "id": "evaporation",
+            "text": "Evaporation",
+            "icon": "sun",
+            "start": 0.6
+          },
+          {
+            "id": "condensation",
+            "text": "Condensation",
+            "icon": "cloud",
+            "start": 1.6
+          },
+          {
+            "id": "precipitation",
+            "text": "Precipitation",
+            "icon": "umbrella",
+            "start": 2.6
+          },
+          {
+            "id": "collection",
+            "text": "Collection",
+            "icon": "water wave",
+            "start": 3.6
+          }
+        ],
+        "layout": "cycle",
+        "heading": "The water cycle"
+      },
+      "transition_in": "dissolve",
+      "duration": 8.5
+    },
+    {
+      "id": "descent",
+      "narration": "Rough braking, a short attitude hold, fine braking, then the vertical descent.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "process": {
+        "steps": [
+          {
+            "id": "rough",
+            "text": "Rough braking",
+            "start": 0.4
+          },
+          {
+            "id": "hold",
+            "text": "Attitude hold",
+            "start": 1.6
+          },
+          {
+            "id": "fine",
+            "text": "Fine braking",
+            "start": 2.8
+          },
+          {
+            "id": "vertical",
+            "text": "Vertical descent",
+            "start": 4.0
+          }
+        ],
+        "edges": [
+          {
+            "from": "rough",
+            "to": "hold",
+            "label": "7.4 km up"
+          },
+          {
+            "from": "hold",
+            "to": "fine",
+            "label": "6.8 km up"
+          },
+          {
+            "from": "fine",
+            "to": "vertical",
+            "label": "800 m up"
+          }
+        ],
+        "layout": "column",
+        "heading": "The powered descent"
+      },
+      "transition_in": "dissolve",
+      "duration": 9
+    },
+    {
+      "id": "lander",
+      "narration": "Inside sat the rover. Below it, four engines, a laser velocimeter, hazard cameras and stronger legs.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "cutaway": {
+        "subject": "lander",
+        "reveal": "one-by-one",
+        "heading": "Inside Vikram",
+        "parts": [
+          {
+            "part": "rover",
+            "label": "Pragyan rover",
+            "start": 1.3
+          },
+          {
+            "part": "engines",
+            "label": "Four throttleable engines",
+            "start": 2.4
+          },
+          {
+            "part": "velocimeter",
+            "label": "Laser Doppler velocimeter",
+            "start": 3.4
+          },
+          {
+            "part": "cameras",
+            "label": "Hazard-avoidance cameras",
+            "start": 4.4
+          },
+          {
+            "part": "legs",
+            "label": "Stronger landing legs",
+            "start": 5.4
+          }
+        ]
+      },
+      "transition_in": "dissolve",
+      "duration": 9
+    },
+    {
+      "id": "earth",
+      "narration": "Under the crust lies the mantle, then the liquid outer core and the solid inner core.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "cutaway": {
+        "subject": "earth",
+        "reveal": "top-down",
+        "heading": "Inside the Earth",
+        "parts": [
+          {
+            "part": "crust",
+            "start": 1.0
+          },
+          {
+            "part": "mantle",
+            "start": 2.0
+          },
+          {
+            "part": "outer-core",
+            "start": 3.2
+          },
+          {
+            "part": "inner-core",
+            "start": 4.4
+          }
+        ]
+      },
+      "transition_in": "dissolve",
+      "duration": 8
+    },
+    {
+      "id": "temple",
+      "narration": "A Nagara temple rises from its platform. The tower stands over the sanctum, with the pillared hall in front.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "cutaway": {
+        "subject": "temple",
+        "reveal": "one-by-one",
+        "heading": "A Nagara temple",
+        "parts": [
+          {
+            "part": "kalasha",
+            "start": 1.3
+          },
+          {
+            "part": "shikhara",
+            "start": 2.4
+          },
+          {
+            "part": "garbhagriha",
+            "start": 3.5
+          },
+          {
+            "part": "mandapa",
+            "start": 4.6
+          },
+          {
+            "part": "plinth",
+            "start": 5.7
+          }
+        ]
+      },
+      "transition_in": "dissolve",
+      "duration": 9
+    },
+    {
+      "id": "rocket",
+      "narration": "A launch rocket, top to bottom: the payload, the upper stage, the core stage and its boosters.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "cutaway": {
+        "subject": "rocket",
+        "reveal": "top-down",
+        "heading": "Inside a launch rocket",
+        "parts": [
+          {
+            "part": "payload",
+            "start": 1.0
+          },
+          {
+            "part": "upper-stage",
+            "start": 2.0
+          },
+          {
+            "part": "core-stage",
+            "start": 3.0
+          },
+          {
+            "part": "boosters",
+            "start": 4.0
+          }
+        ]
+      },
+      "transition_in": "dissolve",
+      "duration": 8
+    },
+    {
+      "id": "ground",
+      "narration": "Dig down and you pass the topsoil, the subsoil, the groundwater and finally the bedrock.",
+      "setting": {
+        "id": "plain"
+      },
+      "actors": [],
+      "props": [],
+      "timeline": [],
+      "camera": [
+        {
+          "t": 0,
+          "shot": "wide"
+        }
+      ],
+      "cutaway": {
+        "subject": "ground",
+        "reveal": "top-down",
+        "heading": "Under our feet",
+        "parts": [
+          {
+            "part": "topsoil",
+            "start": 1.0
+          },
+          {
+            "part": "subsoil",
+            "start": 2.0
+          },
+          {
+            "part": "groundwater",
+            "start": 3.0
+          },
+          {
+            "part": "bedrock",
+            "start": 4.0
+          }
+        ]
+      },
+      "transition_in": "dissolve",
+      "duration": 8
+    }
+  ]
+}

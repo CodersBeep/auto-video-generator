@@ -1,0 +1,161 @@
+"""Timing for the stage 6 full-frame cards: document, compare, process and cutaway (tools/animator/src/documentary).
+
+The compiler (compile_topic.py) places each item on its estimated word and sizes the beat from these numbers; after
+the voice, remotion_render.fit_overlays moves items with an `at_word` onto the real word timings (fit) and holds the
+scene until the card has been read. The constants mirror the components; keep them in step.
+"""
+import math
+import re
+
+READ_HOLD = 1.2              # seconds the card's last words stay whole on screen (check.ts READ_HOLD)
+# documentary/Document.tsx
+PAPER_IN, SWEEP, STAMP_LAND = 0.9, 0.7, 0.35
+DOCUMENT_LEAD = 0.3          # the paper starts coming in this far into the beat
+# documentary/Compare.tsx
+TITLES_IN, ROW_IN = 0.6, 0.5
+COMPARE_LEAD = 0.3
+ROW_GAP = 0.6                # rows at least this far apart (check.ts)
+# documentary/Process.tsx
+ARROW, POP = 0.45, 0.35
+STEP_GAP = 0.55              # steps at least this far apart (check.ts)
+# documentary/Cutaway.tsx
+LEADER, OPEN, OPEN_AT, SWEEP_OUT = 0.5, 0.8, 0.4, 0.8
+PART_GAP = 0.6               # parts at least this far apart (check.ts)
+FULL_FRAME = ("document", "compare", "process", "cutaway")
+
+
+def _token(word):
+    return re.sub(r"^[^\w]+|[^\w]+$", "", str(word).casefold())
+
+
+def spread(items, spoken, first, gap, word_time):
+    """Seconds into the line at which each item arrives: on its `at_word` (via word_time), at its `at`, or, untimed,
+    sharing the time between the timed items around it (or the rest of the spoken line) evenly. Items keep their order
+    and stay at least `gap` apart, never before `first`."""
+    fixed = []
+    for item in items:
+        found = word_time(item["at_word"]) if item.get("at_word") else None
+        fixed.append(max(0.0, found - 0.1) if found is not None else item.get("at"))
+    starts, last = [], None
+    for index, at in enumerate(fixed):
+        if at is None:
+            ahead = next(((j, t) for j, t in enumerate(fixed[index + 1:], index + 1) if t is not None), None)
+            begin = first if last is None else last
+            if ahead:
+                # Untimed items share the stretch up to the next timed one; the first may sit right at `first`.
+                count = ahead[0] - index + (0 if last is None else 1)
+                at = begin + (ahead[1] - begin) / max(1, count) * (0 if last is None else 1)
+            else:
+                # The rest share the line up to a second before it ends, so the last is read while the voice runs.
+                end = max(spoken - 1.0, begin)
+                at = begin + (0 if last is None else max(gap, (end - begin) / (len(items) - index)))
+        at = max(at, first) if last is None else max(at, last + gap)
+        starts.append(math.ceil(at * 100 - 1e-6) / 100)
+        last = starts[-1]
+    return starts
+
+
+def first_part(cutaway):
+    """The earliest a cutaway's first label may come: once a one-by-one shell has opened, or as a top-down cut starts."""
+    return OPEN_AT + OPEN if cutaway.get("reveal", "one-by-one") == "one-by-one" else 0.9
+
+
+# --- When each card has been read ----------------------------------------------------------------------------------
+
+def document_times(doc):
+    """(highlight, stamp, done) in seconds into the scene, as documentary/Document.tsx documentTimes."""
+    arrived = doc["start"] + PAPER_IN
+    highlight = None if doc.get("highlight") is None else doc.get("highlight_at", arrived + 0.6)
+    stamp = None
+    if doc.get("stamp"):
+        stamp = doc.get("stamp_at", highlight + SWEEP + 0.5 if highlight is not None else arrived + 0.8)
+    done = max(arrived, highlight + SWEEP if highlight is not None else 0.0,
+               stamp + STAMP_LAND if stamp is not None else 0.0) + READ_HOLD
+    return highlight, stamp, done
+
+
+def document_seconds(doc):
+    return document_times(doc)[2]
+
+
+def compare_seconds(compare):
+    return max(compare.get("start", 0.0) + TITLES_IN, compare["rows"][-1]["start"] + ROW_IN) + READ_HOLD
+
+
+def process_edges(process):
+    if process.get("edges"):
+        return process["edges"]
+    ids = [step["id"] for step in process["steps"]]
+    chain = [{"from": a, "to": b} for a, b in zip(ids, ids[1:])]
+    return chain + [{"from": ids[-1], "to": ids[0]}] if process.get("layout") == "cycle" else chain
+
+
+def process_seconds(process):
+    index = {step["id"]: i for i, step in enumerate(process["steps"])}
+    edges = process_edges(process)
+    pops = [step["start"] + (ARROW if any(e["to"] == step["id"] and index[e["from"]] < i for e in edges) else 0.0)
+            for i, step in enumerate(process["steps"])]
+    ends = [pop + POP for pop in pops]
+    for edge in edges:
+        a, b = index[edge["from"]], index[edge["to"]]
+        ends.append((process["steps"][b]["start"] if a < b else pops[a] + POP) + ARROW)
+    return max(ends) + READ_HOLD
+
+
+def cutaway_open(cutaway):
+    return max(0.0, min(OPEN_AT, cutaway["parts"][0]["start"] - OPEN))
+
+
+def cutaway_seconds(cutaway):
+    last = cutaway["parts"][-1]["start"]
+    opened = cutaway_open(cutaway) + OPEN if cutaway.get("reveal", "one-by-one") == "one-by-one" else last + SWEEP_OUT
+    return max(last + LEADER + 0.3, opened) + READ_HOLD
+
+
+def seconds(scene):
+    """When the scene's card has been read, or 0 when it has none of these cards."""
+    for key, done in (("document", document_seconds), ("compare", compare_seconds), ("process", process_seconds),
+                      ("cutaway", cutaway_seconds)):
+        if scene.get(key):
+            return done(scene[key])
+    return 0.0
+
+
+# --- After the voice -------------------------------------------------------------------------------------------------
+
+def fit(scene):
+    """Moves each item with an `at_word` onto the moment its word is spoken (in `scene["words"]`), keeps items in
+    order and apart, and holds the scene until the card has been read. Returns what moved, for the log."""
+    words = scene.get("words") or []
+
+    def hit(item):
+        wanted = _token(item.get("at_word", ""))
+        return next((start for start, _, word in words if _token(word) == wanted), None) if wanted else None
+
+    moved = []
+    doc = scene.get("document")
+    if isinstance(doc, dict) and doc.get("at_word") and doc.get("highlight") is not None:
+        at = hit(doc)
+        if at is not None:
+            doc["highlight_at"] = round(max(at - 0.1, doc["start"] + PAPER_IN), 2)
+            if doc.get("stamp"):
+                doc["stamp_at"] = round(doc["highlight_at"] + SWEEP + 0.5, 2)
+            moved.append(f"{scene['id']} document highlight on \"{doc['at_word']}\" at {doc['highlight_at']:.2f}s")
+    for key, items, gap in (("compare", "rows", ROW_GAP), ("process", "steps", STEP_GAP), ("cutaway", "parts", PART_GAP)):
+        card = scene.get(key)
+        if not isinstance(card, dict):
+            continue
+        floor = {"compare": card.get("start", 0.0) + TITLES_IN, "process": 0.3, "cutaway": first_part(card)}[key]
+        last = None
+        for i, item in enumerate(card[items]):
+            at = hit(item)
+            if at is not None:
+                item["start"] = round(max(at - 0.1, floor), 2)
+                moved.append(f"{scene['id']} {key} {items[:-1]} {i + 1} on \"{item['at_word']}\" at {item['start']:.2f}s")
+            if last is not None and item["start"] < last + gap:
+                item["start"] = round(last + gap, 2)
+            last = item["start"]
+    needed = seconds(scene)
+    if needed > scene.get("duration", 0):
+        scene["duration"] = round(needed, 3)
+    return moved
