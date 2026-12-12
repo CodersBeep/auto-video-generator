@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "kinetic-titles",
+    "title": "From a Blank Page to a First Draft",
+    "series": "Writing Workshop",
+    "series_line": false,
+    "chapter_style": "dark",
+    "publish_at": "2027-02-21T18:30:00+05:30",
+    "youtube": {
+      "title": "From a Blank Page to a First Draft",
+      "description": "A short exercise for starting your first script."
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "glow",
+          "say": "Your first draft starts with one idea you want someone else to understand.",
+          "show": {"type": "title", "text": "FIRST DRAFT", "sub": "Start with one clear idea", "at_word": "draft"}
+        },
+        {
+          "id": "slam",
+          "say": "For step one, let's turn that single idea into a short script.",
+          "show": {"type": "title", "text": "STEP 1\nSCRIPTING", "style": "slam"}
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "role": "chapter",
+      "title": "From a blank page to a first draft",
+      "beats": [
+        {
+          "id": "type",
+          "say": "Write the idea down as if you're explaining it to one person.",
+          "show": {"type": "title", "text": "WRITE", "sub": "Get the idea onto the page", "style": "type"}
+        },
+        {
+          "id": "count",
+          "say": "For this exercise, set a target of about a hundred words for the whole draft.",
+          "show": {"type": "title", "text": "100", "sub": "Words for the first draft", "style": "count", "at_word": "hundred"}
+        },
+        {
+          "id": "steps",
+          "say": "Ask a question first. Then give an example that helps your reader find the answer.",
+          "show": {
+            "type": "process",
+            "heading": "Build the draft",
+            "steps": ["Ask a question", {"text": "Give an example", "at_word": "example"}]
+          }
+        },
+        {
+          "id": "checklist",
+          "say": "Read your version aloud and listen for any line you have to say twice to make sense of it.",
+          "show": {
+            "type": "facts",
+            "heading": "Read the draft aloud",
+            "items": ["Mark a confusing line", "Try a shorter sentence", "Read it again"]
+          }
+        }
+      ]
+    }
+  ]
+}

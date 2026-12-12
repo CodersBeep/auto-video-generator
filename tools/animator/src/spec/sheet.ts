@@ -8,6 +8,7 @@
  */
 import type {EpisodeSpec} from "./schema";
 import {WIPE_SECONDS} from "../documentary/Photo";
+import {TITLE_ENTRANCE} from "./kinetic-title";
 import type {Theme} from "../theme/themes";
 
 export const FRAME = {width: 1920, height: 1080};
@@ -23,7 +24,7 @@ export const BOUNDS_MARK = "TEXT_BOUNDS ";
 const STAGING = new Set(["timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line",
   "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions",
   "key", "accent", "counter", "replay", "inset", "time"]);
-const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts"] as const;
+const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "kinetic_title"] as const;
 const OVERLAYS = ["stamp", "number", "person"] as const;
 
 type Scene = EpisodeSpec["scenes"][number];
@@ -92,6 +93,10 @@ export function momentOf(scene: Scene): number {
   const last = Math.max(0, length - 0.35);
   if (scene.card?.chapter || scene.card?.series) return Math.min(last, length * 0.7);
   if (scene.card) return Math.min(last, length * 0.8);
+  if (scene.kinetic_title) {
+    const {start, style} = scene.kinetic_title;
+    return Math.min(last, start + TITLE_ENTRANCE[style] + SETTLE);
+  }
   const loose = scene as unknown as Loose;
   const parts = fullFrame(scene)
     ? Object.entries(loose).filter(([key]) => !STAGING.has(key)).map(([, item]) => item)
@@ -129,6 +134,13 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
         {...base, kind: "before_after, before", at: Math.max(0, start - 0.3)},
         {...base, kind: "before_after, wipe", at: start + WIPE_SECONDS / 2},
         {...base, kind: "before_after, after", at: momentOf(scene)},
+      ];
+    }
+    if (scene.kinetic_title) {
+      const {style, start} = scene.kinetic_title;
+      return [
+        {...base, kind: `title, ${style} entrance`, at: start + TITLE_ENTRANCE[style] * (style === "slam" ? 0.22 : 0.5)},
+        {...base, kind: `title, ${style} settled`, at: momentOf(scene)},
       ];
     }
     const cut = fullFrame(scene) || scene.card ? undefined

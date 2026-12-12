@@ -45,7 +45,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from explainer_cards import PHOTO_MOVE_MAX, WIPE_SECONDS
+from explainer_cards import FULL_FRAME, PHOTO_MOVE_MAX, WIPE_SECONDS, title_settled
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
@@ -58,9 +58,9 @@ ANIMATED_PROPS = {"sundial", "clock", "globe", "flask", "campfire", "candle", "t
                   "sacred-flame", "floating-lamps", "coin-stream", "storm-cloud", "lightning"}
 STEPPED = ("process", "compare", "cutaway", "chart", "facts")
 BODY_ROLES = ("chapter", "legacy")
-DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts")
+DOCUMENTARY = ("map", "quote", "chronology", *FULL_FRAME)
 OVERLAYS = ("stamp", "number", "person")
-NAMES = {"chronology": "timeline", "person": "name card", "before_after": "before/after"}
+NAMES = {"chronology": "timeline", "person": "name card", "before_after": "before/after", "kinetic_title": "title"}
 # Fields of a scene that are staging, not a component's reveals.
 STAGING = {"timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line", "narration",
            "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "lead", "backdrop", "inset",
@@ -138,6 +138,8 @@ def still_seconds(scene):
     if pair := scene.get("before_after"):
         start = min(length, pair["start"])
         return max(start, length - start - WIPE_SECONDS)
+    if title := scene.get("kinetic_title"):
+        return max(min(length, title["start"]), length - title_settled(title))
     # A story shot is one picture for its whole length, unless a stamp, number or name card appears over it; a
     # documentary card changes each time one of its parts appears.
     fields = [item for key, item in scene.items() if key not in STAGING] if full_frame_kind(scene) else \
@@ -209,7 +211,7 @@ def moving(scene):
     kind = full_frame_kind(scene)
     if scene.get("number"):
         return True
-    if kind in (*STEPPED, "chronology", "before_after"):
+    if kind in (*STEPPED, "chronology", "before_after", "kinetic_title"):
         return True
     if kind == "map":
         drawn = scene["map"]

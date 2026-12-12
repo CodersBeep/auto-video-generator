@@ -1,5 +1,6 @@
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
+import {isCountTitle, titleFields} from "./kinetic-title";
 import {LIGHTS, MOODS} from "../world/mood";
 import {PRESET_NAMES, expandPreset} from "../rigs/presets";
 import {DEFAULT_THEME} from "../theme/themes";
@@ -74,6 +75,15 @@ export const overlayCopy = (words: number, length: number) => z.string().trim().
   .refine(text => /[\p{L}\p{N}]/u.test(text) && text.split(/\s+/).length <= words);
 
 const seconds = z.number().min(0).max(600);
+
+export const KineticTitle = z.object({
+  ...titleFields,
+  start: seconds.default(0),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict().refine(title => title.style !== "count" || isCountTitle(title.text),
+  {path: ["text"], message: "count titles need a number (for example 1806 or 1,234.5)"});
+
+export type KineticTitleSpec = z.infer<typeof KineticTitle>;
 
 /** A point in the frame: 0,0 is the top left, 1,1 the bottom right. */
 export const Point = z.object({x: z.number().min(-0.5).max(1.5), y: z.number().min(-0.5).max(1.5)});
@@ -877,6 +887,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** A cold open: replays another scene's frames from `from` seconds, pushing in to `push` zoom. */
   replay: z.object({scene: id, from: z.number().min(0), push: z.number().min(1).max(2).default(1.25)}).optional(),
   card: z.object({title: z.string().default(""), calm: z.boolean().optional(), chapter: z.literal(true).optional(),
+    style: z.literal("dark").optional(),
     /** A chapter card's number, drawn large above the title ("01"). */
     number: z.number().int().min(1).max(99).optional(),
     /** A chapter card's emblem: an icon name from the episode's `icons`, drawn above the number. */
@@ -902,6 +913,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   compare: Comparison.optional(),
   photo: Photo.optional(),
   before_after: BeforeAfter.optional(),
+  kinetic_title: KineticTitle.optional(),
   /** Steps with arrows filling the frame. */
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */
