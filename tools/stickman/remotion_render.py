@@ -232,7 +232,10 @@ def fit_overlays(scenes, title=False):
             last = line_end(scenes, index)
             room = sum(scenes[i]["duration"] for i in range(index, last + 1))
             needed = spec.get("start", 0) + spec.get("duration", 0) + 0.05
-            if needed > room:
+            if needed > room and scene.get("picture_slot") and spec.get("duration"):
+                # A slice of a line cut to the next picture: the cut ends the overlay, it never moves the cut.
+                spec["duration"] = round(max(0.5, room - spec.get("start", 0) - 0.05), 2)
+            elif needed > room:
                 scenes[last]["duration"] = round(scenes[last]["duration"] + needed - room, 3)
         moved += fit_map(scene)
         moved += fit_quote(scene)
