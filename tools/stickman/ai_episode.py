@@ -495,8 +495,8 @@ def chapter_goal(minutes):
 
 def series_line():
     """The spoken series line that ends the cold open. Names come from SERIES_NAME and CHANNEL_NAME."""
-    import packaging
-    series, channel = packaging.series_names()
+    import episode_packaging
+    series, channel = episode_packaging.series_names()
     if channel:
         return f"You're watching {series} on {channel}. Let's begin."
     return f"You're watching {series}. Let's begin."
@@ -563,7 +563,7 @@ STORY_SOURCE = ("When the myth has a canonical text, name the text naturally in 
 def check_story_voice(beats, *, opening=True, long_form=False):
     if opening and beats and GENERIC_STORY_OPENER.search(beats[0][1]):
         raise ReviewRejected("Rewrite line 1 to replace the generic opener. " + STORY_HOOK, [1], "voice")
-    from packaging import SPOKEN_TITLE
+    from episode_packaging import SPOKEN_TITLE
     title_beats = [number for number, (_, line) in enumerate(beats, 1) if SPOKEN_TITLE.search(line)]
     if title_beats:
         raise ReviewRejected("Replace spoken title announcements with a drawable story beat. Packaging shows the title.",

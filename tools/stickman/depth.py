@@ -5,6 +5,7 @@ import hashlib
 from math import exp
 from pathlib import Path
 import subprocess
+import sys
 from typing import Callable, Sequence
 
 from commons import _atomic_write
@@ -62,6 +63,12 @@ def heuristic(data):
 HEURISTIC = Backend("heuristic-v1", heuristic)
 
 
+def _fallback(reason, error):
+    detail = " ".join(str(error).splitlines())
+    print(f"Depth warning: falling back to {HEURISTIC.key}: {reason} ({detail})", file=sys.stderr)
+    return HEURISTIC
+
+
 @lru_cache(maxsize=1)
 def preferred_backend():
     """Load Depth Anything V2 Small only when its libraries and snapshot are local."""
@@ -72,15 +79,19 @@ def preferred_backend():
         import torch
         from transformers import AutoImageProcessor, AutoModelForDepthEstimation
         from io import BytesIO
-    except (ImportError, OSError, RuntimeError):
-        return HEURISTIC
+    except ImportError as error:
+        return _fallback("required library unavailable", error)
+    except (OSError, RuntimeError, ValueError) as error:
+        return _fallback("library load error", error)
 
     try:
         root = snapshot_download(MODEL, local_files_only=True)
         processor = AutoImageProcessor.from_pretrained(root, local_files_only=True, use_fast=False)
         model = AutoModelForDepthEstimation.from_pretrained(root, local_files_only=True, use_safetensors=True).eval()
-    except (LocalEntryNotFoundError, OSError, RuntimeError, ValueError):
-        return HEURISTIC
+    except LocalEntryNotFoundError as error:
+        return _fallback(f"missing local snapshot for {MODEL}", error)
+    except (ImportError, OSError, RuntimeError, ValueError) as error:
+        return _fallback(f"model load error for {MODEL}", error)
 
     def estimate(data):
         with Image.open(BytesIO(data)) as photo, torch.inference_mode():

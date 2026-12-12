@@ -1,5 +1,6 @@
 """Offline depth and sidecar staging."""
 import subprocess
+import sys
 
 import commons
 import depth
@@ -27,6 +28,23 @@ def test_heuristic_distinguishes_ground_and_textured_foreground(tmp_path):
     assert all(0 <= value <= 255 for value in values)
     assert at(80, 140) > at(80, 20)
     assert at(80, 100) > at(28, 100) + 10
+
+
+def test_missing_depth_library_warns_once_on_stderr(monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "huggingface_hub", None)
+    depth.preferred_backend.cache_clear()
+    try:
+        assert depth.preferred_backend() is depth.HEURISTIC
+        assert depth.preferred_backend() is depth.HEURISTIC
+    finally:
+        depth.preferred_backend.cache_clear()
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert len(captured.err.splitlines()) == 1
+    assert "heuristic-v1" in captured.err
+    assert "required library unavailable" in captured.err
+    assert "huggingface_hub" in captured.err
 
 
 def test_depth_cache_is_shared_and_keys_invalidate_on_backend_or_image_change(tmp_path, monkeypatch):
