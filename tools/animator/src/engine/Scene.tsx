@@ -299,8 +299,9 @@ export function SceneFrame({episode, scene, offset = 0, showTitles = true, conte
   const vibrance = mood && !scene.graphic ? GRADES[mood].vibrance : 1;
   return (
     <AbsoluteFill style={vibrance !== 1 ? {filter: `saturate(${vibrance})`} : undefined}>
+      {/* data-layer marks the story world, whose signs and labels move with the camera (engine/TextBounds.tsx). */}
       <svg viewBox={`0 0 ${STAGE.width} ${STAGE.height}`} width="100%" height="100%"
-        preserveAspectRatio="xMidYMid slice">
+        preserveAspectRatio="xMidYMid slice" data-layer={scene.graphic ? undefined : "world"}>
         {/* Rim light: a pale edge on the side facing the light, so people stay readable against a dark set. */}
         <defs>
           {tradition && !scene.graphic && <PatternDefs tradition={tradition} scope={scope} swatches={swatches} architecture={!outdoors && tradition !== "other"} />}

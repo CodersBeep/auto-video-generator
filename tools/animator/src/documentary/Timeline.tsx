@@ -14,6 +14,18 @@ import {palette} from "../world/palette";
  */
 export const MIN_GAP = 330;
 export const LABEL_WIDTH = 2 * MIN_GAP - 50;
+/**
+ * Pixels over which a label panned towards the edge fades out. It is fully shown while its words sit LABEL_FADE - LABEL_SPILL
+ * inside the safe margin and gone once they would cross it by LABEL_SPILL, so by the time any word crosses the margin the
+ * label is about a third visible at most.
+ */
+const LABEL_FADE = 60;
+const LABEL_SPILL = 20;
+
+/** About half the width of an event's label (its year or its words, whichever is wider), in pixels at 1080p. */
+export function labelHalfWidth(event: {year: string | number; label: string}): number {
+  return Math.min(LABEL_WIDTH - 40, Math.max(String(event.year).length * 36, event.label.length * 15)) / 2;
+}
 /** The longest axis drawn, in widths of the visible stretch; past it, close events are pushed apart instead. */
 const MAX_STRETCH = 3.2;
 /** Seconds the cursor takes from one event to the next. */
@@ -217,9 +229,9 @@ export function TimelineGraphic({chronology, episode, theme, t, duration, width,
           if (text <= 0) return null;
           const above = layout.side[i] === "above";
           const current = cursorEvent(chronology, t) === i;
-          // A label panned towards the frame's edge fades before any of its words are cut off.
-          const edge = Math.min(toX(layout.x[i]), width - toX(layout.x[i]));
-          const inFrame = Math.max(0, Math.min(1, (edge - px(110)) / px(LABEL_WIDTH / 2 - 110)));
+          // A label panned towards the frame's edge has faded out before its words reach the safe margin.
+          const edge = Math.min(toX(layout.x[i]), width - toX(layout.x[i])) - width * theme.spacing.safe_x;
+          const inFrame = Math.max(0, Math.min(1, (edge - px(labelHalfWidth(event) - LABEL_SPILL)) / px(LABEL_FADE)));
           const emblem = event.emblem && episode.icons[event.emblem];
           const icon = emblem && <svg viewBox="-60 -124 120 128" width={px(84)} height={px(90)}
             style={{margin: above ? `0 0 ${px(6)}px` : `${px(10)}px 0 0`}}>

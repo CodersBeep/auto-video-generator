@@ -1,0 +1,282 @@
+"""The quality gate: pacing and variety rules a compiled topic must meet before it is queued, and the contact sheet.
+
+The rules (stage 7 of the upgrade plan), checked on the episode a topic compiles to:
+
+- Beat length. No beat is shorter than BEAT_MIN seconds (it would flash by), and no picture sits on screen longer than
+  STILL_MAX seconds with nothing new appearing in it. A story shot counts whole unless a stamp, number or name card
+  appears over it; a map, timeline, quote, document, comparison, process or cutaway counts the longest stretch
+  between the parts it reveals on words, so a long card that keeps adding steps passes and one that has said
+  everything and lingers does not.
+- Repeats. The same kind of picture never shows more than REPEAT_MAX times in a row: three maps running, or three
+  story shots of the same kind and size (three medium character shots). Chapter, series and end cards break a run.
+- Variety. Every body chapter (and the legacy chapter) shows at least CHAPTER_KINDS kinds of picture: documentary
+  components, the text laid over pictures (stamp, number, name card) and the story shot kinds (character, object,
+  detail, place, symbol) each count as one kind. A myth (a topic that names its tradition) is told in story shots, so
+  there each size of story shot counts as well.
+- Safe areas. All text stays inside the theme's safe area. That needs the real layout, so it is measured in the
+  browser while the contact sheet renders (tools/animator render.ts sheet): the sheet check below.
+
+Times come from the episode as given: estimated from word counts at intake (compile_topic.estimate), or fitted to the
+voice after narration. episode_job.topic_problems runs gate() on every topic file, so a file that breaks a rule goes to
+jobs/failed/ with the reasons. preview.py --job renders the contact sheet (one still per picture, with the beat it
+belongs to) before it narrates, so text outside the safe area stops the job before any narration is paid for.
+
+    python3 quality_gate.py check <topic.json>                      print {"problems": [...]}, exit 1 if any
+    python3 quality_gate.py sheet <topic.json|episode.json> <out>   write <out>.sheet-N.png and <out>.sheet.json
+"""
+
+import argparse
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
+BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
+STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
+REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
+CHAPTER_KINDS = 3    # kinds of picture a body chapter shows at least
+BODY_ROLES = ("chapter", "legacy")
+DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway")
+OVERLAYS = ("stamp", "number", "person")
+NAMES = {"chronology": "timeline", "person": "name card"}
+# Fields of a scene that are staging, not a component's reveals.
+STAGING = {"timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line", "narration",
+           "music", "shot_kind", "transition_in", "id", "duration", "hold", "card"}
+
+
+def name(kind):
+    return NAMES.get(kind, kind)
+
+
+def full_frame_kind(scene):
+    """The documentary component that is the scene's whole picture, or None for a story shot or a card."""
+    for kind in DOCUMENTARY:
+        if scene.get(kind):
+            return kind
+    for kind in ("number", "person"):
+        if (scene.get(kind) or {}).get("layout") == "full":
+            return kind
+    if scene.get("graphic"):
+        return f"graphic {scene['graphic'].get('type', '')}".strip()
+    return None
+
+
+def story_kind(scene):
+    """(shot kind, shot size) of a story shot: ("character", "medium")."""
+    camera = scene.get("camera") or [{}]
+    return scene.get("shot_kind") or "story", camera[0].get("shot") or "medium"
+
+
+def picture(scene):
+    """What the viewer sees, for the repeat rule: "map", or "story medium character"."""
+    kind = full_frame_kind(scene)
+    if kind:
+        return name(kind)
+    shot_kind, size = story_kind(scene)
+    if shot_kind in ("story", size):
+        return f"{size} shot"
+    return f"{size} {shot_kind} shot"
+
+
+def overlays(scene):
+    """The text laid over a picture: a stamp over a story shot or a map, a number or name card over a story shot."""
+    return [kind for kind in OVERLAYS if scene.get(kind) and (kind == "stamp" or scene[kind].get("layout") != "full")]
+
+
+def number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def reveal_times(value, found=None):
+    """Every "start" or "at" (seconds into the scene) inside a component's fields. Text that is read out as it
+    appears (a quote's "reveal" seconds) keeps changing the picture, so it adds a moment every second it runs."""
+    found = [] if found is None else found
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("start", "at") and number(item):
+                found.append(float(item))
+            elif key not in ("reveal",):
+                reveal_times(item, found)
+        if number(value.get("start")) and number(value.get("reveal")):
+            steps = int(value["reveal"])
+            found.extend(float(value["start"]) + step + 1 for step in range(steps))
+            found.append(float(value["start"]) + float(value["reveal"]))
+    elif isinstance(value, list):
+        for item in value:
+            reveal_times(item, found)
+    return found
+
+
+def still_seconds(scene):
+    """The longest stretch in seconds with nothing new appearing in the scene's picture."""
+    length = float(scene.get("duration", 0))
+    # A story shot is one picture for its whole length, unless a stamp, number or name card appears over it; a
+    # documentary card changes each time one of its parts appears.
+    fields = [item for key, item in scene.items() if key not in STAGING] if full_frame_kind(scene) else \
+        [scene[kind] for kind in overlays(scene)]
+    times = sorted({t for item in fields for t in reveal_times(item) if 0 < t < length})
+    marks = [0.0, *times, length]
+    return max(b - a for a, b in zip(marks, marks[1:]))
+
+
+def is_card(scene):
+    return bool(scene.get("card"))
+
+
+def beats(episode):
+    """[(beat id, [scenes])] in order, for the scenes that belong to a topic beat (cards belong to none)."""
+    out = []
+    for scene in episode["scenes"]:
+        group = (scene.get("sequence") or {}).get("group")
+        if not group or is_card(scene):
+            continue
+        if out and out[-1][0] == group:
+            out[-1][1].append(scene)
+        else:
+            out.append((group, [scene]))
+    return out
+
+
+def chapters(episode):
+    """[(title, role, [scenes])] for the body chapters, each from its chapter card to the next card that ends it."""
+    roles = (episode.get("topic") or {}).get("roles", {})
+    out, current = [], None
+    for scene in episode["scenes"]:
+        card = scene.get("card") or {}
+        if card.get("chapter"):
+            current = (card.get("title", scene["id"]), roles.get(scene["id"], "chapter"), [])
+            out.append(current)
+        elif card.get("series") or scene["id"] == "end":
+            current = None
+        elif current is not None and not is_card(scene):
+            current[2].append(scene)
+    return [chapter for chapter in out if chapter[1] in BODY_ROLES]
+
+
+def kinds_shown(scenes, myth=False):
+    """The kinds of picture a run of scenes shows, for the variety rule. A myth is told in story shots (the channel's
+    myth videos carry almost no text), so there each size of story shot counts too: a wide, a medium and a close
+    shot of the same god are three pictures; elsewhere they are one kind, a character shot."""
+    kinds = set()
+    for scene in scenes:
+        kind = full_frame_kind(scene)
+        kinds.add(name(kind) if kind else picture(scene) if myth else f"{story_kind(scene)[0]} shot")
+        kinds.update(name(kind) for kind in overlays(scene))
+    return kinds
+
+
+def gate(episode):
+    """Problems with the episode's pacing and variety; [] when it passes. Each names the beat or chapter to change."""
+    problems = []
+    for beat, scenes in beats(episode):
+        seconds = sum(float(scene.get("duration", 0)) for scene in scenes)
+        if seconds < BEAT_MIN - 0.005:
+            problems.append(f"beat {beat} lasts {seconds:.1f} s; a beat lasts at least {BEAT_MIN:g} s, so give it "
+                            f"more to say or join it to the beat beside it")
+        for scene in scenes:
+            still = still_seconds(scene)
+            if still > STILL_MAX + 0.005:
+                what = picture(scene)
+                fix = ("split its line into two beats" if not full_frame_kind(scene)
+                       else "reveal its parts on later words, or shorten its line")
+                shot = f" (shot {scene['id']})" if scene["id"] != beat else ""
+                problems.append(f"beat {beat}{shot}: the {what} holds {still:.1f} s with nothing new; a picture "
+                                f"changes at least every {STILL_MAX:g} s, so {fix}")
+    run = []
+    for scene in episode["scenes"]:
+        if is_card(scene):
+            run = []
+            continue
+        if run and picture(run[-1]) != picture(scene):
+            run = []
+        run.append(scene)
+        if len(run) == REPEAT_MAX + 1:
+            ids = ", ".join(s["id"] for s in run)
+            problems.append(f"{REPEAT_MAX + 1} {picture(scene)}s in a row ({ids}); the same picture shows at most "
+                            f"{REPEAT_MAX} times running, so change one of them")
+    myth = bool(episode.get("tradition"))
+    for title, _, scenes in chapters(episode):
+        kinds = kinds_shown(scenes, myth)
+        if len(kinds) < CHAPTER_KINDS:
+            shown = ", ".join(sorted(kinds)) or "nothing"
+            if myth:
+                advice = "vary the shots: wide, medium and close, or a place or detail"
+            elif any(not full_frame_kind(scene) for scene in scenes):
+                advice = "add a map, a number or a stamp beside its story shots"
+            else:
+                advice = "add a story shot, or a different kind of card"
+            problems.append(f"chapter \"{title}\" shows {len(kinds)} kind{'s' if len(kinds) != 1 else ''} of picture "
+                            f"({shown}); a chapter shows at least {CHAPTER_KINDS}, so {advice}")
+    return problems
+
+
+# --- The contact sheet ---------------------------------------------------------------------------------------------
+
+def sheet(episode, out, *, base=None):
+    """Render the contact sheet for an episode: <out>.sheet-N.png pages and <out>.sheet.json. Returns the sheet record
+    {"pages", "tiles", "problems"}: problems are text found outside the safe area. `base` is the folder the episode's
+    pictures are named from (the folder of its file)."""
+    import remotion_render
+
+    prepared = copy.deepcopy(episode)
+    remotion_render.prepare(prepared)
+    out = Path(out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    folder = Path(base).resolve() if base else out.parent
+    with tempfile.NamedTemporaryFile("w", suffix=".episode.json", dir=folder, delete=False, encoding="utf-8") as file:
+        json.dump(prepared, file, ensure_ascii=False)
+        path = Path(file.name)
+    try:
+        result = subprocess.run(["node", "--import", "tsx", "render.ts", "sheet", str(path), str(out)], cwd=ANIMATOR,
+                                capture_output=True, text=True)
+    finally:
+        path.unlink(missing_ok=True)
+    record = out.with_name(out.name + ".sheet.json")
+    if result.returncode != 0 or not record.is_file():
+        raise RuntimeError(f"The contact sheet did not render: {(result.stderr or result.stdout).strip()[-800:]}")
+    return json.loads(record.read_text(encoding="utf-8"))
+
+
+def compiled(path):
+    """(episode, problems) for a topic file (compiled with staging) or a staged episode file."""
+    import compile_topic
+
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if data.get("version") != 2:
+        return data, []
+    found, topic = compile_topic.schema_check(data)
+    if found:
+        return None, found
+    episode, _ = compile_topic.compile_topic(topic)
+    return episode, []
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    checking = commands.add_parser("check", help="run the pacing and variety rules on a topic or episode file")
+    checking.add_argument("file", type=Path)
+    sheeting = commands.add_parser("sheet", help="render the contact sheet and measure text against the safe area")
+    sheeting.add_argument("file", type=Path)
+    sheeting.add_argument("out", type=Path, help="output prefix: writes <out>.sheet-1.png ... and <out>.sheet.json")
+    args = parser.parse_args(argv)
+    try:
+        episode, found = compiled(args.file)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        episode, found = None, [f"Cannot read {args.file}: {error}"]
+    if episode is not None:
+        found = gate(episode)
+    if args.command == "sheet" and episode is not None:
+        record = sheet(episode, args.out, base=args.file.parent)
+        found += record["problems"]
+        for page in record["pages"]:
+            print(page, file=sys.stderr)
+    print(json.dumps({"problems": found}, indent=2, ensure_ascii=False))
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -314,7 +314,15 @@
             "view": "country:India",
             "zoom_from": "world",
             "heading": "Fourth to land, first at the pole"
-          }
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "23 August 2023",
+              "place": "Near the lunar south pole",
+              "at_word": "first"
+            }
+          ]
         },
         {
           "id": "c3b2",

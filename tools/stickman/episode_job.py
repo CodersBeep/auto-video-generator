@@ -134,7 +134,8 @@ def topic_header(topic):
 
 
 def topic_problems(topic, draw=True):
-    """(problems, notes) for a topic file: its schema, its YouTube copy, then the episode it compiles to."""
+    """(problems, notes) for a topic file: its schema, its YouTube copy, then the episode it compiles to (its drawing
+    and the quality gate's pacing and variety rules, quality_gate.py)."""
     import compile_topic
 
     found, parsed = compile_topic.schema_check(topic)
@@ -147,7 +148,11 @@ def topic_problems(topic, draw=True):
     except ValueError as error:
         return [str(error)], []
     if draw:
+        import quality_gate
+
         found = [f"compiled episode: {problem}" for problem in compile_topic.drawing_problems(episode)]
+        # Pacing and variety (stage 7): beat lengths, repeats and kinds of picture per chapter, on the staged shots.
+        found += [f"quality gate: {problem}" for problem in quality_gate.gate(episode)]
     return found, notes
 
 

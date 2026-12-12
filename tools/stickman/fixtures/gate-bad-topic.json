@@ -1,0 +1,119 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "gate-bad-topic",
+    "title": "A Deliberately Bad Topic",
+    "series": "Science Stories",
+    "publish_at": "2027-03-01T18:30:00+05:30",
+    "youtube": {
+      "title": "A deliberately bad topic for the quality gate",
+      "description": "Breaks every pacing and variety rule on purpose. The quality gate must turn it away.",
+      "tags": [
+        "test"
+      ]
+    }
+  },
+  "voice": {
+    "engine": "sarvam",
+    "pace": 0.93
+  },
+  "cast": {
+    "ravi": {
+      "rig": "man",
+      "outfit": "jacket",
+      "colour": "denim",
+      "hair": "short",
+      "skin": "brown"
+    }
+  },
+  "chapters": [
+    {
+      "id": "c1",
+      "title": "Too short and too long",
+      "role": "chapter",
+      "beats": [
+        {
+          "id": "short",
+          "say": "Yes.",
+          "show": {
+            "type": "story",
+            "place": "lab",
+            "subject": "ravi",
+            "shot": "wide"
+          }
+        },
+        {
+          "id": "long-number",
+          "say": "That figure took the team a whole year to work out, checking each reading by hand, then checking it again, before anyone believed it.",
+          "show": {
+            "type": "number",
+            "value": "42 km",
+            "label": "the figure the team worked out"
+          }
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "title": "The same map three times",
+      "role": "chapter",
+      "beats": [
+        {
+          "id": "map-1",
+          "say": "The team started out from Chennai on a hot morning in May.",
+          "show": {
+            "type": "map",
+            "view": "country:India",
+            "pins": [
+              {
+                "label": "Chennai",
+                "place": "Chennai",
+                "at_word": "chennai"
+              }
+            ]
+          }
+        },
+        {
+          "id": "map-2",
+          "say": "A week later the team had reached Bengaluru on the plateau.",
+          "show": {
+            "type": "map",
+            "view": "country:India",
+            "pins": [
+              {
+                "label": "Bengaluru",
+                "place": "Bengaluru",
+                "at_word": "bengaluru"
+              }
+            ]
+          }
+        },
+        {
+          "id": "map-3",
+          "say": "By the end of the month the team was camped outside Hyderabad.",
+          "show": {
+            "type": "map",
+            "view": "country:India",
+            "pins": [
+              {
+                "label": "Hyderabad",
+                "place": "Hyderabad",
+                "at_word": "hyderabad"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "bye",
+          "say": "Would the gate let this one through?"
+        }
+      ]
+    }
+  ]
+}
