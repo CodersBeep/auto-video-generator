@@ -51,6 +51,7 @@ from shot_pacing import exempt
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
 SHOT_MAX = 5.0      # maximum hold between picture cuts in an ordinary beat
+PICTURE_MAX = 6.5   # a documentary picture holds one smooth move at most this long before a new picture or part
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
 CHAPTER_KINDS = 3    # kinds of picture a body chapter shows at least
@@ -265,7 +266,10 @@ def shot_lengths(scene):
     """Durations between successive cuts on the picture clock."""
     length = scene["duration"]
     cuts = set(scene.get("picture_cuts", []))
-    if not full_frame_kind(scene):
+    if full_frame_kind(scene):
+        # Each part that appears on a documentary card is something new on screen.
+        cuts.update(t for key, item in scene.items() if key not in STAGING for t in reveal_times(item))
+    else:
         cuts.update(key.get("t", 0) for key in scene.get("camera", []) if key.get("ease") == "cut")
     marks = [0.0, *(t for t in sorted(cuts) if 0 < t < length), length]
     return [end - start for start, end in zip(marks, marks[1:])]
@@ -285,8 +289,15 @@ def gate(episode):
     for scene in episode["scenes"]:
         if exempt(scene, roles):
             continue
+        # Cards (maps, numbers, steps) answer to the still rule below; a photo shows a new picture in time.
+        if full_frame_kind(scene) and not scene.get("photo"):
+            continue
+        limit = PICTURE_MAX if scene.get("photo") else SHOT_MAX
         for length in shot_lengths(scene):
-            if length > SHOT_MAX + 0.005:
+            if scene.get("photo") and length > limit + 0.005:
+                problems.append(f"shot {scene['id']}: the {picture(scene)} holds {length:.1f} s with one move; "
+                                f"show a new picture within {PICTURE_MAX:g} s (add a show with at_word, or split the line)")
+            elif length > limit + 0.005:
                 problems.append(f"shot {scene['id']}: the {picture(scene)} holds {length:.1f} s between cuts; "
                                 f"hold each picture for at most {SHOT_MAX:g} s")
     for beat, scenes in beats(episode):

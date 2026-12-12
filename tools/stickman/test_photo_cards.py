@@ -69,14 +69,14 @@ def test_fit_moves_the_wipe_to_speech_and_keeps_time_for_reading():
 
 
 def test_gate_limits_motion_credit_and_counts_the_cards_as_distinct_kinds():
-    # Compiled photos carry reframe cuts (shot_pacing), so no single hold passes the 5 s gate.
-    photo = {"id": "p", "duration": 10, "sequence": {"group": "p"}, "photo": {"start": 0}, "picture_cuts": [3.4, 6.8]}
+    # A photo keeps one smooth move; past the hold limit the gate asks for a new picture.
+    photo = {"id": "p", "duration": 6, "sequence": {"group": "p"}, "photo": {"start": 0}}
     wipe = {"id": "w", "duration": 10, "before_after": {"start": 2, "before": {}, "after": {}}}
     assert quality_gate.kinds_shown([photo, wipe]) == {"photo", "before/after"}
     assert quality_gate.still_seconds(wipe) == 10 - 2 - explainer_cards.WIPE_SECONDS
     assert quality_gate.gate({"scenes": [photo]}) == []
-    uncut = {key: value for key, value in photo.items() if key != "picture_cuts"}
-    assert any("at most 5 s" in issue for issue in quality_gate.gate({"scenes": [uncut]}))
+    long = {**photo, "duration": 9}
+    assert any("show a new picture within 6.5 s" in issue for issue in quality_gate.gate({"scenes": [long]}))
     assert any("3 photos in a row" in issue for issue in quality_gate.gate({"scenes": [photo] * 3}))
     late = {**wipe, "duration": 14, "sequence": {"group": "w"}}
     assert any("nothing new" in issue for issue in quality_gate.gate({"scenes": [late]}))

@@ -151,19 +151,9 @@ def pace(episode):
         if camera:
             scene["camera"] = camera
         spoken = word_starts(scene)
-        kind = picture_kind(scene)
-        if kind:
-            cues = reveals(scene, kind)
-            # A scheduled reveal can also change the framing after the final word has finished.
-            if spoken:
-                from compile_topic import speech_seconds
-                timing = scene.get("words")
-                end = speech_seconds(scene.get("narration", "")) if not timing else (
-                    timing[-1].get("end", length) if isinstance(timing[-1], dict) else timing[-1][1])
-                spoken += [(cue, "") for cue in sorted(set(cues)) if end <= cue < length and cue > spoken[-1][0]]
-            chosen = boundaries(spoken, length, reveals=cues, phase=index)
-            if chosen:
-                scene["picture_cuts"] = [spoken[i][0] for i in chosen]
+        if picture_kind(scene):
+            # A documentary picture keeps one smooth camera move for its whole length. Re-cropping the same picture
+            # every few seconds reads as a shaky jump cut; pacing comes from a new picture instead (see quality_gate).
             continue
         if not camera or scene.get("graphic") or scene.get("replay"):
             continue
