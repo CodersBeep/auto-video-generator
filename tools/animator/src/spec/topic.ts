@@ -5,7 +5,8 @@ import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
-  CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields} from "./schema";
+  CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
+  Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, splitFields, waveFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -147,6 +148,7 @@ export const ABOUT_NEEDED = "someone is on screen, so name what the picture show
 export const NumberShow = z.object({type: z.literal("number"), ...numberFields}).strict();
 
 const label = (words: number, length: number) => overlayCopy(words, length);
+const keyword = z.object({...keywordFields, ...timing}).strict().optional();
 
 /** A thing in plain words for a picture ("magnifier", "rocket", "treaty"); the closest library icon is drawn. */
 const icon = z.string().trim().min(1).max(32).optional();
@@ -170,6 +172,7 @@ const mapPoint = z.union([mapPlace, z.object({lat: z.number().min(-90).max(90), 
 export const MapShow = z.object({
   type: z.literal("map"),
   base: MapBase.optional(),
+  keyword,
   view: mapArea.default("world"),
   zoom_from: z.union([mapArea, z.literal("previous")]).optional(),
   /** Countries or states to shade: "Pakistan", "region:Punjab, India", or {name, label, at_word}. */
@@ -293,15 +296,46 @@ export const QuoteShow = z.object({
 /** A real person's name card filling the frame, beside their drawn portrait when they are in the cast. */
 export const PersonShow = z.object({type: z.literal("person"), ...personFields}).strict();
 
+const pictureQuery = z.string().trim().min(1).max(240);
+const pictureInput = {file: CommonsTitle.optional(), search: pictureQuery.optional()};
+
 export const PhotoShow = z.object({
   type: z.literal("photo"),
-  file: CommonsTitle,
+  ...pictureInput,
+  ...photoLook,
+  keyword,
   caption: label(8, 48).optional(),
   heading: label(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
   move: z.enum(PHOTO_MOVES).default("push-in"),
+  motion: PhotoMotion.optional(),
+  atmosphere: Atmosphere.optional(),
   ...timing,
 }).strict();
+const archiveId = z.string().trim().min(1).max(200).regex(/^[\w.-]+$/);
+export const ClipShow = z.object({
+  type: z.literal("clip"),
+  file: CommonsTitle.optional(),
+  ia: archiveId.optional(),
+  nasa: z.string().trim().min(1).max(240).regex(/^[^\x00-\x1f\x7f/\\]+$/u).optional(),
+  search: pictureQuery.optional(),
+  local: z.string().trim().max(260).regex(/^clips\/(?:[\p{L}\p{N}_ -][\p{L}\p{N}_ .-]*\/)*[\p{L}\p{N}_ -][\p{L}\p{N}_ .-]*\.mp4$/iu).optional(),
+  author: z.string().trim().min(1).max(200).optional(),
+  licence: clipLicence.optional(),
+  source: clipSource.optional(),
+  start: z.number().finite().nonnegative().optional(),
+  grade: clipGrade,
+  caption: label(8, 48).optional(),
+  atmosphere: Atmosphere.optional(),
+  keyword,
+}).strict();
+
+const splitSide = z.union([
+  z.object({file: CommonsTitle, keyword}).strict(),
+  z.object({search: pictureQuery, keyword}).strict(),
+]);
+export const SplitShow = z.object({type: z.literal("split"), ...splitFields, left: splitSide, right: splitSide}).strict();
+export const WaveShow = z.object({type: z.literal("wave"), ...waveFields}).strict();
 
 const photoSide = z.object({file: CommonsTitle, label: label(3, 20)}).strict();
 
@@ -335,7 +369,8 @@ export const BoardShow = z.object({type: z.literal("board"), ...boardFields,
 }).strict();
 
 export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
-  layout: z.enum(["subject", "wall"]).default("subject"), file: CommonsTitle.optional(),
+  keyword,
+  layout: z.enum(["subject", "wall"]).default("subject"), ...pictureInput,
   ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
   icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
   items: z.array(z.object({file: CommonsTitle, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
@@ -354,8 +389,8 @@ const HeadlineShow = z.object({type: z.literal("headline"), ...headlineFields, .
 const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: CommonsTitle.optional(), ...timing}).strict();
 
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
-  WikiShow, SearchShow, HeadlineShow, PostShow, TitleShow]);
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, ClipShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
+  WikiShow, SearchShow, HeadlineShow, PostShow, TitleShow, SplitShow, WaveShow]);
 const CutShow = z.object({at_word: timing.at_word}).passthrough().transform((entry, ctx) => {
   const {at_word, ...picture} = entry;
   const parsed = Show.safeParse(picture);
@@ -373,6 +408,8 @@ export const Beat = z.object({
   say: z.string().trim().min(1).max(600),
   show: Show.optional(),
   shows: z.array(CutShow).min(2).optional(),
+  pictures: z.array(pictureQuery).optional(),
+  atmosphere: Atmosphere.optional(),
   over: z.array(Over).max(3).default([]),
   transition: z.enum(BEAT_TRANSITIONS as [string, ...string[]]).optional(),
   /** Seconds of silence after the line (default 0.4; 1.0 at a chapter's end). */
@@ -388,6 +425,9 @@ export const Beat = z.object({
   const spoken = new Set(tokens(beat.say));
   const pictures = beat.shows?.map((show, index) => ({show, path: ["shows", index]}))
     ?? (beat.show ? [{show: beat.show, path: ["show"]}] : []);
+  if (beat.atmosphere && !pictures.some(({show}) => show.type === "photo" || show.type === "clip")) {
+    issue("atmosphere needs a photo or clip show", ["atmosphere"]);
+  }
   for (const {show, path} of pictures) {
     if (beat.shows && "at_word" in show && show.at_word) {
       if (path[1] === 0 && tokens(beat.say)[0] !== tokens(show.at_word)[0]) {
@@ -426,6 +466,13 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
       ({over: typeof item === "string" ? {} : item, path: ["show", "items", index]})) : []),
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
+  if ("keyword" in beat.show && beat.show.keyword) timed.push({over: beat.show.keyword, path: ["show", "keyword"]});
+  if (beat.show.type === "split") {
+    for (const side of ["left", "right"] as const) {
+      const entry = beat.show[side].keyword;
+      if (entry) timed.push({over: entry, path: ["show", side, "keyword"]});
+    }
+  }
   if (beat.show?.type === "title" && beat.show.style === "count" && !isCountTitle(beat.show.text)) {
     issue("count titles need a number (for example 1806 or 1,234.5)", ["show", "text"]);
   }
@@ -433,15 +480,34 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     boardReferences(beat.show, (message, path) => issue(message, ["show", ...path]));
     beat.show.items.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
   }
+  if (beat.show?.type === "photo" || (beat.show?.type === "cutout" && beat.show.layout === "subject")) {
+    if (Boolean(beat.show.file) === Boolean(beat.show.search)) {
+      issue("give either a Commons file or an image search query", ["show", "file"]);
+    }
+  }
+  if (beat.show?.type === "clip") {
+    const {file, ia, nasa, search, local, author, licence, source} = beat.show;
+    if ([file, ia, nasa, search, local].filter(Boolean).length !== 1) {
+      issue("give one of file, ia, nasa, search or local for a clip", ["show", "type"]);
+    }
+    if (local && !(author && licence && source)) {
+      issue("give the author, licence and source URL for the local clip", ["show", "local"]);
+    }
+    if (!local && (author || licence || source)) {
+      issue("author, licence and source can be supplied for local clips", ["show", "author"]);
+    }
+  }
   if (beat.show?.type === "cutout") {
     const cutout = beat.show;
+    if (cutout.label && cutout.keyword?.place === "top") {
+      issue("a top keyword overlaps the cutout label; move the keyword or remove the label", ["show", "keyword", "place"]);
+    }
     if (cutout.layout === "wall") {
       if (!cutout.items) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
-      if (cutout.file || cutout.icons.length || cutout.eye_bar || cutout.eyes) {
-        issue("file, icons and the eye bar belong to the subject layout", ["show"]);
+      if (cutout.file || cutout.search || cutout.icons.length || cutout.eye_bar || cutout.eyes) {
+        issue("file, search, icons and the eye bar belong to the subject layout", ["show"]);
       }
     } else {
-      if (!cutout.file) issue("a cutout subject needs a Commons file", ["show", "file"]);
       if (cutout.items) issue("items belong to the wall layout", ["show", "items"]);
       eyeBarProblems(cutout, (message, path) => issue(message, ["show", ...path]));
     }
@@ -550,6 +616,16 @@ export const Chapter = z.object({
 
 export const Topic = z.object({
   version: z.literal(2),
+  subject: z.string().trim().min(1).max(120).optional(),
+  facts: z.array(z.object({
+    id: z.string().trim().min(1).max(100),
+    claim: z.string().trim().min(1),
+    value: z.union([z.string().trim().min(1), z.number().finite()]),
+    source: z.string().trim().min(1),
+    quote: z.string().trim().min(1).optional(),
+    publisher: z.string().trim().min(1).max(60).optional(),
+    estimate: z.boolean().optional(),
+  }).strict()).optional(),
   meta: z.object({
     id,
     title: z.string().trim().min(1).max(100),
@@ -608,7 +684,7 @@ export const Topic = z.object({
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingBeat = chapter.beats[0];
     const openingShow = (openingBeat?.show ?? openingBeat?.shows?.[0])?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || (openingShow && evidenceKind(openingShow)))) {
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "clip" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || openingShow === "split" || openingShow === "wave" || (openingShow && evidenceKind(openingShow)))) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -674,16 +750,19 @@ export function topicManifest() {
   return {
     version: 2,
     roles: ROLES,
+    ledger: "facts[] ({id, claim, value, source: HTTPS URL, quote?, publisher?, estimate?}). Source figures in say " +
+      "and screen copy against this ledger or the topic subject's Wikidata record. Qualify estimates in narration. " +
+      "Set subject to a Wikidata item id or name when it differs from the topic id.",
     series: "Every video opens the same way: the cold open (its `stamp` {date, place} lands on the first beat as the " +
       "voice says the date), the question, then the series card (the series and the title, with the voice saying " +
       "meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and " +
       "a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from " +
       "the series card on",
-    beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], over[] (stamp, number, person), transition, hold (seconds of " +
+    beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], pictures[] (extra image search queries), atmosphere? (dust|haze|heat|clouds|rain for photos and clips), over[] (stamp, number, person), transition, hold (seconds of " +
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
     shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
-    map: "{view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
+    map: "{base? (flat|relief|paper), keyword?, view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
       "style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
     quote: "{text (up to 180 characters), speaker (a cast id or a name), name (shown; needed for a cast id), role, year, " +
@@ -696,9 +775,13 @@ export function topicManifest() {
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
-    photo: "{file (exact Commons File: title), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
+    photo: "{file (exact Commons File: title) or search (image query), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, at_word or at}: credited photo. Full-bleed photos use parallax when depth is available.",
+    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (video query), or local (clips/name.mp4 with author, licence and source URL); start? (seconds into the source), caption?, keyword?, grade? (warm|bw), atmosphere?}: credited, silent full-bleed video.",
+    keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",
+    split: "{left, right ({file or search, keyword?}), heading?, colour? (orange|blue)}: two credited photos with a glowing divider.",
+    wave: "{label, colour? (#RRGGBB), frequency? (0.5–8 cycles across the frame)}: a glowing sine wave.",
     board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
-    cutout: "{colour, label?, layout: subject|wall}. Subject: file, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
+    cutout: "{colour, label?, keyword?, layout: subject|wall}. Subject: file or search, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
     search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",

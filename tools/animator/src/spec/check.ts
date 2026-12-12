@@ -5,7 +5,7 @@ import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
 import {Recipe, RECIPE_OPTIONS} from "../world/recipe";
 import {ACTOR_VIEWS, AIRBORNE_POSES, Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, FRONT_HEADS, HAIR, HEADS, HEADWEAR, HUMAN_RIGS, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
-  TRANSITIONS} from "./schema";
+  KEYWORD_IN, TRANSITIONS} from "./schema";
 
 /** Every action name, read from the schema so the list never drifts. */
 const ACTIONS = Action.options.flatMap((o) => {
@@ -132,7 +132,8 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const evidence = EVIDENCE_KINDS.find(kind => scene[kind]);
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
-    scene.cutaway && "a cutaway", scene.photo && "a photo", scene.before_after && "a before/after",
+    scene.cutaway && "a cutaway", scene.photo && "a photo", scene.clip && "a clip", scene.before_after && "a before/after",
+    scene.split && "a split screen", scene.wave && "a wave",
     scene.board && "an evidence board", scene.cutout && "a photo cutout",
     scene.chart && "a chart", scene.facts && "a facts card", scene.host && "a host shot", scene.kinetic_title && "a kinetic title",
     ...EVIDENCE_KINDS.map(kind => scene[kind] && `a ${kind} card`),
@@ -141,7 +142,8 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
     : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
-      : scene.photo ? "a photo" : scene.before_after ? "a before/after"
+      : scene.photo ? "a photo" : scene.clip ? "a clip" : scene.before_after ? "a before/after"
+      : scene.split ? "a split screen" : scene.wave ? "a wave"
       : scene.board ? "an evidence board" : scene.cutout ? "a photo cutout"
       : scene.chart ? "a chart" : scene.facts ? "a facts card" : scene.host ? "a host shot" : scene.kinetic_title ? "a kinetic title" : evidence && `a ${evidence} card`;
   if (card && (scene.graphic || scene.replay || scene.card)) {
@@ -156,7 +158,12 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (scene.photo && (scene.photo.caption || scene.photo.heading)) {
     late("the photo text", scene.photo.start + PHOTO_TEXT_IN + READ_HOLD);
   }
+  if (scene.clip?.caption) late("the clip caption", PHOTO_TEXT_IN + READ_HOLD);
   if (scene.before_after) late("the before/after", scene.before_after.start + WIPE_SECONDS + READ_HOLD);
+  if (scene.keyword && !(scene.photo || scene.clip || scene.cutout || scene.map)) problems.push("a keyword goes over a photo, clip, cutout or map");
+  for (const entry of [scene.keyword, scene.split?.left.keyword, scene.split?.right.keyword]) {
+    if (entry) late("the keyword", entry.start + KEYWORD_IN + READ_HOLD);
+  }
   if (evidence) {
     const entry = scene[evidence]!;
     late(`the ${evidence} card`, entry.start + evidenceReveal(evidence, entry) + READ_HOLD);
@@ -294,7 +301,8 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     if (camera > scene.duration) problems.push(`the map's zoom runs ${camera.toFixed(1)}s, past the scene's ${scene.duration}s`);
     const elements: [string, {start: number; duration?: number}][] = [
       ...map.regions.map(entry => [`region ${entry.name}`, entry] as [string, typeof entry]),
-      ...map.pins.map(entry => [`pin ${entry.label}`, entry] as [string, typeof entry]),
+      ...map.pins.map((entry): [string, {start: number; duration?: number}] =>
+        [`pin ${entry.label}`, {...entry, duration: map.base === "paper" ? 0.22 + KEYWORD_IN : undefined}]),
       ...map.routes.map((entry, i) => [`route ${entry.label ?? i + 1}`, entry] as [string, typeof entry]),
       ...map.lines.map((entry, i) => [`line ${entry.label ?? i + 1}`, entry] as [string, typeof entry]),
     ];
@@ -499,14 +507,18 @@ export function manifest() {
     overlays: {
       stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil, start, duration 2.5-10 (default 4.5)}: a date and place typed on lower left, clear of the captions. date up to 32 characters, place 48, sub 60. Not on card scenes, not while a name reveal shows.",
       number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
-      map: "scene.map: a region map filling the frame, written {view, zoom_from?, regions[], pins[], routes[], lines[], heading?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines before the render. Stamps can sit over it; a number cannot.",
+      map: "scene.map: a region map filling the frame, written {base?, view, zoom_from?, regions[], pins[], routes[], lines[], heading?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines. Use base paper for parchment.",
       chapter: "card {title, chapter: true, number?, emblem?, style?: dark}: the default chapter card appears over the chapter's blurred first picture with a large number and optional icon. Dark cards show the chapter's order above the title on a gradient.",
       quote: "scene.quote {text, speaker, portrait?, role?, year?, source?, start, reveal, read}: a named person's words filling the frame, their drawn portrait (a cast id) in a gold medallion beside them. A quote the voice reads (read: true) appears word by word from start over reveal seconds, and the captions step aside. text up to 180 characters (30 words), speaker 48, source 60. Nothing goes over it.",
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
       host: "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
       picture_cuts: "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
-      photo: "scene.photo {src, title, author, licence, licence_url, file_url, caption?, heading?, move, focus, start}: full-frame Commons photo. The heading and caption fade in at start.",
+      photo: "scene.photo {src, title, author, licence, licence_url, file_url, style, grade, caption?, heading?, move, motion?, atmosphere?, focus, start}: full-bleed or framed photo. The heading and caption fade in at start. An adjacent .depth.png enables parallax on full-bleed photos.",
+      clip: "scene.clip {src, title, author, licence, licence_url, file_url, source, media_seconds, grade, caption?, atmosphere?}: silent full-bleed archival footage.",
+      keyword: "scene.keyword {text, sub?, place, start}: gold serif text typed over a photo, clip, cutout or map.",
+      split: "scene.split {left, right (photo source and credit plus optional keyword), heading?, colour}: two photos with a glowing divider.",
+      wave: "scene.wave {label, colour, frequency}: a glowing sine wave with travelling lights.",
       board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
       cutout: "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",

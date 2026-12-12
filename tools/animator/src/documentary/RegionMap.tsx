@@ -5,6 +5,9 @@ import {ease} from "../engine/ease";
 import {mix} from "../world/palette";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {MapRelief} from "./MapRelief";
+import {GoldText} from "./Keyword";
+import {PaperGrain} from "../style/texture";
+import {CAPTION_ZONE} from "../engine/Captions";
 
 /**
  * A region map filling the frame, drawn from the Natural Earth outlines that tools/stickman/maps.py cut for the scene.
@@ -115,7 +118,9 @@ const textWidth = (text: string, size: number, spacing = 0) => [...text].length 
 export function MapGraphic({map, theme, t, duration, width, height, framing}: {map: RegionMapSpec; theme: Theme; t: number;
   duration: number; width: number; height: number; framing?: {shot: number; progress: number}}) {
   const px = scaled(height);
-  const {palette: c} = theme;
+  const paper = map.base === "paper";
+  const c = paper ? {...theme.palette, background: "#e6cda1", background_edge: "#67452e", muted: "#65462e",
+    ink: "#422719", accent: "#934732", action: "#aa4030", highlight: "#bd3427", pool: "#f3dfb9ee"} : theme.palette;
   const k = Math.cos(map.lat0 * Math.PI / 180);
   const aspect = width / height;
   const view = cameraAt(map, t, duration, aspect);
@@ -146,9 +151,9 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
 
   const sea = c.background;
   const relief = map.base === "relief";
-  const landFill = mix(c.background, c.muted, 0.17);
-  const focusFill = mix(c.background, c.accent, 0.3);
-  const coast = mix(c.background, c.muted, 0.5);
+  const landFill = mix(c.background, c.muted, paper ? 0.36 : 0.17);
+  const focusFill = mix(c.background, c.accent, paper ? 0.48 : 0.3);
+  const coast = mix(c.background, c.muted, paper ? 0.82 : 0.5);
   const id = `map-${React.useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const transform = `translate(${width / 2} ${height / 2}) scale(${scale}) translate(${-view.cx} ${-view.cy})`;
 
@@ -188,8 +193,10 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
 
   const labelSize = px(30);
   const pillSize = px(32);
-  const frameRect: Rect = {x: width * theme.spacing.safe_x * 0.6, y: height * theme.spacing.safe_y * 0.6,
-    w: width * (1 - theme.spacing.safe_x * 1.2), h: height * (1 - theme.spacing.safe_y * 1.2)};
+  const safeX = theme.spacing.safe_x * (paper ? 1 : 0.6);
+  const safeY = theme.spacing.safe_y * (paper ? 1 : 0.6);
+  const frameRect: Rect = {x: width * safeX, y: height * safeY, w: width * (1 - safeX * 2),
+    h: height * (1 - safeY - (paper ? Math.max(safeY, CAPTION_ZONE) : safeY))};
   const taken: Rect[] = [];
   const pill = (key: string, text: string, at: [number, number], tone: string, shown: number, placed?: Rect) => {
     const w = textWidth(text, pillSize) + px(30), h = pillSize * 1.5;
@@ -280,10 +287,10 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
     const drop = ease("out", local / 0.45);
     const bounce = local < 0.45 ? 0 : Math.sin(Math.min(1, (local - 0.45) / 0.3) * Math.PI) * px(8);
     const lift = px(70) * (1 - drop) + bounce;
-    const pulse = clamp01((local - 0.35) / 1.1);
+    const pulse = clamp01((local - 0.35) / (paper ? 0.75 : 1.1));
     marks.push(<g key={`pin-${i}`}>
       <ellipse cx={x} cy={y} rx={px(14) * drop} ry={px(5) * drop} fill="rgba(0,0,0,0.5)" />
-      {pulse > 0 && pulse < 1 && <circle cx={x} cy={y} r={px(10) + px(48) * ease("out", pulse)} fill="none"
+      {pulse > 0 && pulse < 1 && <circle cx={x} cy={y} r={px(10) + px(paper ? 30 : 48) * ease("out", pulse)} fill="none"
         stroke={c.highlight} strokeWidth={px(3)} opacity={1 - pulse} />}
       <g transform={`translate(${x} ${y - lift})`} opacity={clamp01(local / 0.15)}>
         <path d={`M 0 0 C ${-head * 0.35} ${-head * 1.1} ${-head} ${-head * 1.5} ${-head} ${-head * 2.2}
@@ -292,15 +299,31 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
         <circle cx={0} cy={-head * 2.2} r={head * 0.42} fill={c.background_edge} />
       </g>
     </g>);
-    const w = textWidth(pin.label, pillSize) + px(30), h = pillSize * 1.5;
+    if (paper && (x < 0 || x > width || y < 0 || y > height)) return;
+    if (paper && local < 0.22) return;
+    const size = paper ? px(45) : pillSize;
+    const w = Math.min(frameRect.w, textWidth(pin.label, size, paper ? 0.07 : 0) + px(30));
+    const h = size * 1.5;
     const spot = placeLabel([x, y - head * 1.3], [w, h], px(26), frameRect, taken);
-    overlays.push(pill(`pin-label-${i}`, pin.label, [x, y], c.highlight, ease("out", (local - 0.35) / 0.45), spot));
+    if (paper) {
+      spot.x = Math.max(frameRect.x, Math.min(spot.x, frameRect.x + frameRect.w - w));
+      spot.y = Math.max(frameRect.y, Math.min(spot.y, frameRect.y + frameRect.h - h));
+      taken.push(spot);
+      overlays.push(<div key={`pin-label-${i}`} style={{position: "absolute", left: spot.x, top: spot.y, width: w,
+        height: h, display: "flex", alignItems: "center", justifyContent: "center",
+        background: "radial-gradient(ellipse, #382317c9 12%, #38231700 74%)"}}>
+        <GoldText text={pin.label} elapsed={local - 0.22} theme={theme} size={size} width={w - px(12)} />
+      </div>);
+    } else {
+      overlays.push(pill(`pin-label-${i}`, pin.label, [x, y], c.highlight, ease("out", (local - 0.35) / 0.45), spot));
+    }
   });
 
   const heading = map.heading;
   const headingIn = ease("out", (t - 0.2) / theme.motion.enter);
   return (
-    <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, ${sea} 0%, ${c.background_edge} 125%)`,
+    <AbsoluteFill data-paper-map={paper || undefined} style={{background: paper ? "#e6cda1" :
+      `radial-gradient(ellipse at 50% 45%, ${sea} 0%, ${c.background_edge} 125%)`,
       overflow: "hidden"}}>
       <svg width={width} height={height} style={{position: "absolute", inset: 0}}>
         <defs>
@@ -312,9 +335,9 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
             </mask>
           </>}
         </defs>
-        <g stroke={c.muted} strokeOpacity={0.08} strokeWidth={px(1.5)} fill="none">
+        {!paper && <g stroke={c.muted} strokeOpacity={0.08} strokeWidth={px(1.5)} fill="none">
           {graticule.map((d, i) => <path key={i} d={d} />)}
-        </g>
+        </g>}
         <g transform={transform}>
           {clipRect && coarseInside < 1 ? <>
             <g mask={`url(#${id}-out)`}>{countryLand(shapes.land)}</g>
@@ -324,8 +347,17 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
           {shapes.states && <path d={shapes.states} fill="none" stroke={c.muted} strokeOpacity={0.38 * near}
             strokeWidth={px(1.1)} strokeDasharray={`${px(4)} ${px(4)}`} vectorEffect="non-scaling-stroke" />}
         </g>
-        {!relief && marks}
+        {paper && <g stroke={c.muted} strokeOpacity={0.18} strokeWidth={px(1.5)} strokeDasharray="5 6" fill="none">
+          {graticule.map((d, i) => <path key={i} d={d} />)}
+        </g>}
+        {!relief && !paper && marks}
       </svg>
+      {paper && <>
+        <AbsoluteFill style={{background: "radial-gradient(ellipse at 30% 32%, #ffeac577, transparent 68%), " +
+          "radial-gradient(ellipse at center, transparent 37%, #81401d88 100%)", mixBlendMode: "multiply"}} />
+        <PaperGrain opacity={0.22} />
+        <svg width={width} height={height} style={{position: "absolute", inset: 0}}>{marks}</svg>
+      </>}
       {relief && <MapRelief bounds={[west, south, east, north]} toScreen={toScreen} />}
       {/* The hillshade washes out whatever lies under it, so on relief maps the borders are drawn again above it,
           lighter and heavier: country outlines solid, state lines dashed. */}
@@ -341,10 +373,13 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
       {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>{marks}</svg>}
       {map.labels.map((label, i) => {
         const [x, y] = toScreen(label.at as LonLat);
+        const half = textWidth(label.text, labelSize, 0.3) / 2;
+        if (paper && (x - half < frameRect.x || x + half > frameRect.x + frameRect.w ||
+            y - labelSize < frameRect.y || y + labelSize > frameRect.y + frameRect.h)) return null;
         return <div key={`country-${i}`} style={{position: "absolute", left: x, top: y, transform: "translate(-50%, -50%)",
           fontFamily: fontStack(theme, "display"), fontWeight: 600, fontSize: labelSize, letterSpacing: "0.22em",
           textTransform: "uppercase", whiteSpace: "nowrap", color: c.muted, opacity: 0.8 * near,
-          textShadow: `0 2px 10px ${c.background_edge}`}}>{label.text}</div>;
+          textShadow: paper ? "0 1px 4px #f3dfb9" : `0 2px 10px ${c.background_edge}`}}>{label.text}</div>;
       })}
       {overlays}
       {heading && <div style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`,

@@ -6,6 +6,7 @@ import commons
 import compile_topic
 import episode_job
 import explainer_cards
+import images
 import quality_gate
 
 EXAMPLE = Path(__file__).parent / "topics" / "kailasa-ellora-photos.json"
@@ -26,6 +27,7 @@ def test_compile_keeps_photo_scenes_whole_and_adds_each_credit_once(tmp_path, mo
                                     "https://commons.wikimedia.org/wiki/" + title.replace(" ", "_"))
 
     monkeypatch.setattr(commons, "get", get)
+    monkeypatch.setattr(images, "search", lambda query: [])
     problems, topic = compile_topic.schema_check(json.loads(EXAMPLE.read_text()))
     assert problems == []
     episode, _ = compile_topic.compile_topic(topic)
@@ -69,14 +71,40 @@ def test_fit_moves_the_wipe_to_speech_and_keeps_time_for_reading():
 
 
 def test_gate_limits_motion_credit_and_counts_the_cards_as_distinct_kinds():
-    # Compiled photos carry reframe cuts (shot_pacing), so no single hold passes the 5 s gate.
-    photo = {"id": "p", "duration": 10, "sequence": {"group": "p"}, "photo": {"start": 0}, "picture_cuts": [3.4, 6.8]}
+    # A photo keeps one smooth move; past the hold limit the gate asks for a new picture.
+    photo = {"id": "p", "duration": 6, "sequence": {"group": "p"}, "photo": {"start": 0}}
     wipe = {"id": "w", "duration": 10, "before_after": {"start": 2, "before": {}, "after": {}}}
     assert quality_gate.kinds_shown([photo, wipe]) == {"photo", "before/after"}
     assert quality_gate.still_seconds(wipe) == 10 - 2 - explainer_cards.WIPE_SECONDS
     assert quality_gate.gate({"scenes": [photo]}) == []
-    uncut = {key: value for key, value in photo.items() if key != "picture_cuts"}
-    assert any("at most 5 s" in issue for issue in quality_gate.gate({"scenes": [uncut]}))
+    long = {**photo, "duration": 9, "picture_cuts": [4], "keyword": {"start": 5}}
+    assert any("show a new picture within 6.5 s" in issue for issue in quality_gate.gate({"scenes": [long]}))
+    long["photo"] = {"start": 4.5, "caption": "Temple and cliff"}
+    assert any("show a new picture within 6.5 s" in issue for issue in quality_gate.gate({"scenes": [long]}))
     assert any("3 photos in a row" in issue for issue in quality_gate.gate({"scenes": [photo] * 3}))
     late = {**wipe, "duration": 14, "sequence": {"group": "w"}}
     assert any("nothing new" in issue for issue in quality_gate.gate({"scenes": [late]}))
+
+
+def test_compile_carries_authored_atmosphere_and_motion_into_media(monkeypatch):
+    def get(title):
+        return Path("a" * 64 + ".jpg"), commons.Credit(title, "Photographer", "CC BY 4.0",
+                                                       "https://creativecommons.org/licenses/by/4.0/",
+                                                       "https://commons.wikimedia.org/wiki/File:Temple.jpg")
+
+    monkeypatch.setattr(commons, "get", get)
+    monkeypatch.setattr(images, "search", lambda query: [])
+    raw = json.loads(EXAMPLE.read_text())
+    authored = next(beat for chapter in raw["chapters"] for beat in chapter["beats"]
+                    if beat["id"] == "courtyard-photo")
+    authored["atmosphere"] = "haze"
+    authored["show"].update(motion="parallax", atmosphere="heat", move="pan-left")
+    problems, topic = compile_topic.schema_check(raw)
+    assert problems == []
+    episode, _ = compile_topic.compile_topic(topic)
+    by_id = {scene["id"]: scene for scene in episode["scenes"]}
+    photo = by_id["courtyard-photo"]["photo"]
+    assert (photo["motion"], photo["move"], photo["atmosphere"]) == ("parallax", "pan-left", "heat")
+    assert "atmosphere" not in by_id["archive-wipe"]["before_after"]
+
+

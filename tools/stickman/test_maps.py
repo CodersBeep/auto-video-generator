@@ -54,6 +54,18 @@ class BuildTest(unittest.TestCase):
         for pin in self.record["pins"]:
             self.assertTrue(inside_box(pin["at"], camera["to"]), pin)
 
+    def test_an_explicit_site_view_keeps_nearby_pins_apart(self):
+        view = [70.207, 23.883, 70.221, 23.893]
+        record = maps.build({"view": view, "pins": [
+            {"label": "North stream", "lat": 23.891, "lon": 70.212},
+            {"label": "South stream", "lat": 23.8855, "lon": 70.216},
+        ]})
+        west, south, east, north = record["camera"]["to"]
+        self.assertLess(east - west, 0.02)
+        self.assertLess(north - south, 0.015)
+        for pin in record["pins"]:
+            self.assertTrue(inside_box(pin["at"], record["camera"]["to"]), pin)
+
     def test_elements_come_in_one_after_another_after_the_zoom(self):
         starts = [entry["start"] for _, entry in maps.timed_elements(self.record)]
         settle = self.record["camera"]["start"] + self.record["camera"]["duration"]
@@ -93,20 +105,20 @@ class BuildTest(unittest.TestCase):
     def test_a_built_map_is_left_as_it_is(self):
         self.assertIs(maps.build(self.record), self.record)
 
-    def test_base_survives_compile_and_prepare_without_changing_geometry_or_timing(self):
+    def test_base_survives_compile_and_prepare_with_the_same_geometry_and_pin_starts(self):
         beat = {"id": "terrain", "say": "Srinagar lies in the Kashmir Valley."}
         show = {"type": "map", "view": [73, 32, 77, 36], "zoom_from": "country:India",
                 "pins": [{"label": "Srinagar", "at_word": "Srinagar"}]}
         defaults = compile_topic.map_scene(beat, show, None, [])
         self.assertNotIn("base", defaults["map"])
-        for base in ("flat", "relief"):
+        for base in ("flat", "relief", "paper"):
             scene = compile_topic.map_scene(beat, {**show, "base": base}, None, [])
             self.assertEqual(scene["map"]["base"], base)
-            self.assertEqual(scene["map_seconds"], defaults["map_seconds"])
+            self.assertAlmostEqual(scene["map_seconds"], defaults["map_seconds"] + (0.22 if base == "paper" else 0))
             remotion_render.prepare({"scenes": [scene]})
             self.assertEqual(scene["map"].pop("base"), base)
             self.assertEqual(scene["map"], maps.build(defaults["map"]))
-        with self.assertRaisesRegex(ValueError, r"beat terrain: map: base must be flat or relief"):
+        with self.assertRaisesRegex(ValueError, r"beat terrain: map: base must be flat, relief or paper"):
             compile_topic.map_scene(beat, {**show, "base": "satellite"}, None, [])
 
 

@@ -63,6 +63,7 @@ def test_search_ranks_eligible_photos_and_gives_rejection_reasons():
         info = page["imageinfo"][0]
         info["width"], info["height"] = size
         info["extmetadata"]["LicenseShortName"]["value"] = licence
+        info["extmetadata"].pop("LicenseUrl", None)
         pages.append(page)
     with patch.object(commons, "urlopen", return_value=BytesIO(json.dumps({"query": {"pages": pages}}).encode())) as http:
         accepted, rejected = commons.search("Ellora Kailasa")
@@ -71,6 +72,26 @@ def test_search_ranks_eligible_photos_and_gives_rejection_reasons():
     request = parse_qs(urlsplit(http.call_args.args[0].full_url).query)
     assert request["gsrsearch"] == ["Ellora Kailasa"]
     assert request["gsrnamespace"] == ["6"]
+
+
+def test_split_photo_search_caches_only_successful_queries_and_rejects_flagged_images(tmp_path, monkeypatch):
+    monkeypatch.setattr(commons, "CACHE", tmp_path)
+    photo = deepcopy(PAGE)
+    photo["imageinfo"][0]["mediatype"] = "BITMAP"
+    generated = deepcopy(photo)
+    generated["title"] = "File:AI-generated temple.jpg"
+    illustration = deepcopy(photo)
+    illustration["title"] = "File:Illustration.svg"
+    illustration["imageinfo"][0]["mediatype"] = "DRAWING"
+    response = json.dumps({"query": {"pages": [photo, generated, illustration]}}).encode()
+    with patch.object(commons, "urlopen", return_value=BytesIO(response)) as http:
+        accepted, rejected = commons.search("Ellora", photos_only=True)
+    assert [item.credit.title for item in accepted] == [TITLE]
+    assert ["AI-generated images" in text for text in rejected] == [True, False]
+    assert "expected a bitmap photo" in rejected[1]
+    assert http.call_args.args[0].get_header("User-agent") == commons.USER_AGENT
+    with patch.object(commons, "urlopen", side_effect=AssertionError("called the network")):
+        assert commons.search("Ellora", photos_only=True) == (accepted, rejected)
 
 
 

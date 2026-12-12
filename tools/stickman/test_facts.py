@@ -190,3 +190,116 @@ def test_unavailable_wikidata_item_is_a_cli_error(recorded_http, monkeypatch, ca
     monkeypatch.setattr(facts, "fetch", lambda url: {"search": []})
     assert facts.main(["lookup", "Missing subject"]) == 1
     assert "subject: no Wikidata item" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("written", "spoken"), [
+    ("1,600", "about sixteen hundred"),
+    ("812–813 CE", "around eight hundred twelve to eight hundred thirteen"),
+    ("150–200 tonnes", "between one hundred fifty and two hundred tonnes"),
+    ("3000–1500 BCE", "three thousand to fifteen hundred B.C.E."),
+    ("2.1 km", "roughly two point one kilometres"),
+    ("2.5 km", "around two and a half kilometres"),
+    ("1,200,000–1,500,000", "1.2 to 1.5 million"),
+    ("12.5%", "estimated twelve point five percent"),
+    ("2023-08-23", "23rd August 2023"),
+    ("August 23, 2023", "the twenty-third of August twenty twenty-three"),
+    ("1849–50", "1849 through 1850"),
+])
+def test_ledger_normalises_complete_figures(written, spoken):
+    (a,) = facts.number_occurrences(written)
+    (b,) = facts.number_occurrences(spoken)
+    assert facts.same_number(b.number, a.number)
+
+
+def fact(value, *, estimate=False, source="https://whc.unesco.org/en/list/1645/", name="example"):
+    return {"id": name, "claim": "A figure for this example", "value": value, "source": source, "estimate": estimate}
+
+
+def workshop():
+    return json.loads((Path(__file__).with_name("topics") / "kinetic-titles.json").read_bytes())
+
+
+def test_cli_check_names_the_beat_screen_copy_and_invalid_source(monkeypatch, tmp_path, capsys):
+    topic = workshop()
+    topic["facts"].extend([fact("99", source="http://example.org/"), fact("1000", name="bad-host", source="https://bogus")])
+    beat = topic["chapters"][0]["beats"][0]
+    beat["say"] += " There are 99 revisions."
+    beat["show"]["sub"] = "12 examples"
+    def offline(_):
+        raise OSError("offline")
+
+    monkeypatch.setattr(facts, "wikidata_index", offline)
+    path = tmp_path / "workshop.json"
+    path.write_text(json.dumps(topic))
+    assert compile_topic.main(["check", str(path)]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert any("fact example" in line and "HTTPS URL" in line for line in result["problems"])
+    assert any("fact bad-host" in line and "HTTPS URL" in line for line in result["problems"])
+    assert "beat glow say: unsourced number '99'" in result["problems"]
+    assert "beat glow show.0.sub: unsourced number '12'" in result["problems"]
+    assert result["notes"][0].startswith("Warning: could not load Wikidata facts")
+
+
+def test_estimate_requires_a_hedge_on_its_own_figure(monkeypatch):
+    topic = workshop()
+    topic["facts"].extend([fact("1,600 years", estimate=True), fact("3%", name="share")])
+    beat = topic["chapters"][0]["beats"][0]
+    beat["say"] = "About three percent of the stones date to sixteen hundred years ago."
+    beat["show"]["sub"] = "1,600 years"
+    problems, _ = facts.topic_problems(topic)
+    assert len(problems) == 1 and "'sixteen hundred years' is an estimate" in problems[0]
+    beat["say"] = "Three percent of the stones date to roughly sixteen hundred years ago."
+    assert facts.topic_problems(topic) == ([], [])
+
+    monkeypatch.setattr(facts, "wikidata_index", lambda _: [])
+    beat["say"] = "Three percent of the stones span roughly sixteen hundred metres."
+    assert facts.topic_problems(topic)[0] == ["beat glow say: unsourced number 'sixteen hundred metres'"]
+
+
+def test_check_uses_cached_wikidata_when_offline(recorded_http, monkeypatch):
+    topic = workshop()
+    topic["subject"] = "Rani ki Vav"
+    beat = topic["chapters"][0]["beats"][0]
+    beat["say"] = "The site was inscribed in twenty fourteen."
+    beat["show"].pop("at_word")
+
+    def checked():
+        return compile_topic.check(topic)
+
+    assert checked()[0] == []
+    assert recorded_http
+
+    def offline(*args, **kwargs):
+        raise OSError("offline")
+
+    monkeypatch.setattr(facts, "urlopen", offline)
+    problems, notes = checked()
+    assert problems == []
+    assert not any("Wikidata" in note for note in notes)
+
+
+def test_source_tags_survive_compilation_and_description_deduplicates_urls():
+    topic = workshop()
+    source = "https://whc.unesco.org/en/list/1645/"
+    topic["facts"] += [fact("1600 years"), fact("2021", name="listed"), fact("2020", name="reviewed")]
+    topic["meta"]["youtube"]["description"] += "\n\nSources:\n" + source
+    topic["chapters"][0]["beats"][0]["show"]["sub"] = "1,600 years later"
+    chapter = topic["chapters"][1]
+    chapter["beats"][1]["show"] = {"type": "number", "value": "1,600 years", "label": "since it was built"}
+    chapter["beats"][2]["show"] = {"type": "chart", "kind": "bar", "heading": "Years elapsed",
+                                    "unit": "years", "source": "Original chart attribution",
+                                    "series": [{"label": "Before", "value": 1600}, {"label": "After", "value": 1600}]}
+    chapter["beats"][3]["show"]["items"][0] = "The site was inscribed in 2021"
+    chapter["beats"].append({"id": "timeline", "say": "Here is the record of the site's recognition.",
+                             "show": {"type": "timeline", "events": [
+                                 {"year": 2020, "label": "Reviewed"}, {"year": 2021, "label": "Listed"}]}})
+    problems, parsed = compile_topic.schema_check(topic)
+    assert problems == []
+    episode, _ = compile_topic.compile_topic(parsed, stage=False)
+    assert compile_topic.drawing_problems(episode) == []
+    for kind in ("kinetic_title", "number", "chart", "facts", "chronology"):
+        assert any(scene.get(kind, {}).get("source_tag") == "UNESCO" for scene in episode["scenes"]), kind
+    description = compile_topic.youtube_copy(parsed, episode)["description"]
+    assert "Sources\n" in description
+    assert f"UNESCO — {source}" in description
+    assert description.count(source) == 1

@@ -155,14 +155,14 @@ class LongFormTests(unittest.TestCase):
         self.assertEqual(8, len(metadata["chapters"]))
 
     def test_series_line_and_cta_default_to_a_neutral_placeholder(self):
-        import packaging
-        with patch.dict("os.environ", {}, clear=True), patch.object(packaging.Path, "is_file", return_value=False):
+        import episode_packaging
+        with patch.dict("os.environ", {}, clear=True), patch.object(episode_packaging.Path, "is_file", return_value=False):
             self.assertEqual("You're watching History Stories. Let's begin.", ai_episode.series_line())
-            self.assertNotIn("subscribe to", packaging.story_cta("A title"))
-            self.assertNotIn("myth", packaging.story_cta("A title").lower())
-            self.assertIn("myth", packaging.story_cta("A title", myth=True).lower())
+            self.assertNotIn("subscribe to", episode_packaging.story_cta("A title"))
+            self.assertNotIn("myth", episode_packaging.story_cta("A title").lower())
+            self.assertIn("myth", episode_packaging.story_cta("A title", myth=True).lower())
         with patch.dict("os.environ", {"CHANNEL_NAME": "Test Channel"}):
-            self.assertIn("subscribe to Test Channel and turn on the bell", packaging.story_cta("A title"))
+            self.assertIn("subscribe to Test Channel and turn on the bell", episode_packaging.story_cta("A title"))
 
     def test_chapter_plan_accepts_up_to_ten_chapters_and_checks_hook_beats(self):
         chapters = [{"name": f"Part {i}", "beats": 8} for i in range(10)]
@@ -174,10 +174,10 @@ class LongFormTests(unittest.TestCase):
                                       ai_episode.chapter_goal(30)))
 
     def test_chapter_cards_follow_a_longer_cold_open(self):
-        import packaging
+        import episode_packaging
         chapters = [{"name": "A", "beats": 10}, {"name": "B", "beats": 10}]
-        self.assertEqual({2: "1. A", 10: "2. B"}, packaging.chapter_starts(chapters))
-        self.assertEqual({7: "1. A", 10: "2. B"}, packaging.chapter_starts(chapters, 7))
+        self.assertEqual({2: "1. A", 10: "2. B"}, episode_packaging.chapter_starts(chapters))
+        self.assertEqual({7: "1. A", 10: "2. B"}, episode_packaging.chapter_starts(chapters, 7))
 
     def test_short_outline_and_review_omit_long_form_rules(self):
         lines = outline()[:7] + [outline()[-1]]

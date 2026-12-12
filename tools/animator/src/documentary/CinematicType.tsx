@@ -43,3 +43,8 @@ export function FittedText({copy, font, size, width, height, wrap = false, tabul
       visibility: scale ? undefined : "hidden"}}>{children ?? copy}</div>
   </>;
 }
+
+export function TextHalo({inset = "-35% -18%"}: {inset?: string}) {
+  return <div aria-hidden style={{position: "absolute", inset, zIndex: -1, pointerEvents: "none",
+    background: "radial-gradient(ellipse, #100b08aa 12%, #100b0866 42%, transparent 73%)"}} />;
+}

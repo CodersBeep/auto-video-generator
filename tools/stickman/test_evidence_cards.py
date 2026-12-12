@@ -22,6 +22,12 @@ def sample_topic():
     """The sample topic plus a headline and a post beat. Their outlet, author and URLs are made up for the test:
     real topics must quote real, sourced headlines and posts."""
     topic = json.loads(EXAMPLE.read_text())
+    topic["facts"] += [
+        {"id": "fixture-headline", "claim": "Test headline date", "value": "18 January 2004",
+         "source": "https://example.com/news/iron-pillar"},
+        {"id": "fixture-post", "claim": "Test post date", "value": "21 July 2024",
+         "source": "https://example.com/posts/1"},
+    ]
     topic["chapters"][1]["beats"] += [
         {"id": "news-clipping", "say": "A newspaper asked why it resisted corrosion.", "show": {
             "type": "headline", "outlet": "Example Daily", "date": "18 January 2004",
@@ -105,7 +111,7 @@ def test_optional_commons_photos_share_existing_credit_and_staging(wiki_cache, m
     assert calls.count(credit.title) == 1  # shared by the wiki photo and the post portrait, fetched once
     for kind, field in [("wiki", "photo"), ("post", "portrait")]:
         scene = next(scene for scene in episode["scenes"] if kind in scene)
-        assert scene[kind][field] == {"src": f"images/commons/{photo.name}", **asdict(credit)}
+        assert scene[kind][field] == {"src": f"images/commons/{photo.name}", **asdict(credit), "source": "Wikimedia Commons"}
     commons.stage_images(episode, tmp_path / "staged")
     assert (tmp_path / "staged" / f"images/commons/{photo.name}").read_bytes() == photo.read_bytes()
     description = compile_topic.youtube_copy(topic, episode)["description"]

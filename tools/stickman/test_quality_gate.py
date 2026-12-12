@@ -143,7 +143,7 @@ class TopicTest(unittest.TestCase):
         found = quality_gate.gate(compiled(BAD))
         joined = "\n".join(found)
         self.assertIn("beat short lasts", joined)
-        self.assertNotIn("long-number", joined)
+        self.assertIn("long-number", joined)
         self.assertIn("3 maps in a row (map-1, map-2, map-3)", joined)
         self.assertIn("chapter \"The same map three times\" shows 1 kind of picture (map)", joined)
 

@@ -1,6 +1,6 @@
 import React, {useId} from "react";
 import {Img} from "remotion";
-import type {BoardSpec} from "../spec/schema";
+import {DEFAULT_PHOTO_SOURCE, type BoardSpec} from "../spec/schema";
 import {imageUrl} from "../world/image-place";
 
 type PhotoItem = Extract<BoardSpec["items"][number], {kind: "photo"}>;
@@ -49,7 +49,7 @@ export function Paper({seed, colour = "#fff0ce"}: {seed: string; colour?: string
 
 export function EvidenceCredit({photo, size = 21}: {photo: PhotoItem["photo"]; size?: number}) {
   return <div style={{font: `600 ${size}px/1.12 Arial, sans-serif`, color: INK, overflowWrap: "anywhere"}}>
-    {photo.author} · {photo.licence} · Wikimedia Commons
+    {photo.author} · {photo.licence} · {photo.source ?? DEFAULT_PHOTO_SOURCE}
   </div>;
 }
 

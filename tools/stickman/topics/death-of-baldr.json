@@ -1,5 +1,11 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "mistletoe", "claim": "In the Edda, mistletoe alone was left out of the oath", "value": "1", "source": "https://en.wikisource.org/wiki/The_Prose_Edda_%281916_translation_by_Arthur_Gilchrist_Brodeur%29/Gylfaginning", "publisher": "Prose Edda"},
+    {"id": "worlds", "claim": "The Edda refers to nine worlds", "value": "9", "source": "https://en.wikisource.org/wiki/The_Prose_Edda_%281916_translation_by_Arthur_Gilchrist_Brodeur%29/Gylfaginning", "publisher": "Prose Edda"},
+    {"id": "ride", "claim": "Hermódr rides for nine nights", "value": "9", "source": "https://en.wikisource.org/wiki/The_Prose_Edda_%281916_translation_by_Arthur_Gilchrist_Brodeur%29/Gylfaginning", "publisher": "Prose Edda"},
+    {"id": "legs", "claim": "Sleipnir has eight legs", "value": "8", "source": "https://en.wikisource.org/wiki/The_Prose_Edda_%281916_translation_by_Arthur_Gilchrist_Brodeur%29/Gylfaginning", "publisher": "Prose Edda"}
+  ],
   "meta": {
     "id": "death-of-baldr",
     "title": "The God Nothing Could Hurt",

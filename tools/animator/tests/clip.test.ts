@@ -1,0 +1,78 @@
+import {Player} from "@remotion/player";
+import assert from "node:assert/strict";
+import {existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
+import {createRequire} from "node:module";
+import os from "node:os";
+import path from "node:path";
+import {createElement, type ReactElement} from "react";
+import {test} from "node:test";
+import {clipFrame} from "../src/documentary/Photo";
+import {documentaryPicture} from "../src/engine/Episode";
+import {check} from "../src/spec/check";
+import {stageImages} from "../src/spec/images";
+import {Episode} from "../src/spec/schema";
+import {sheetMoments} from "../src/spec/sheet";
+import {Beat} from "../src/spec/topic";
+import {resolveTheme} from "../src/theme/themes";
+
+const source = "https://archive.org/details/footage";
+const beat = {id: "footage", say: "The old archive shows the river rising."};
+const local = {type: "clip", local: "clips/river.mp4", author: "Jane Doe", licence: "CC BY 4.0", source};
+const clip = {
+  src: `clips/prepared/${"a".repeat(64)}.mp4`, title: "River rising", author: local.author, licence: local.licence,
+  licence_url: "https://creativecommons.org/licenses/by/4.0/", file_url: source, source: "Internet Archive",
+  caption: "The river rising", grade: "bw", media_seconds: 3.1,
+};
+const input = {scenes: [{id: "clip", duration: 6, clip, keyword: {text: "River archive", start: 1}}]};
+
+test("clip shows validate sources, local credits and the source start time", () => {
+  assert.ok(Beat.safeParse({...beat, show: local}).success);
+  assert.ok(Beat.safeParse({...beat, shows: [{type: "clip", file: "File:River.webm"},
+    {type: "clip", nasa: "Artemis I – Launch", at_word: "river", start: 0}]}).success);
+  for (const show of [
+    {type: "clip"},
+    {...local, ia: "another-source"},
+    {...local, local: "clips/../river.mp4"},
+    {...local, author: undefined},
+    {...local, licence: "CC BY-NC 4.0"},
+    {...local, licence: "CC BY-ND 4.0"},
+    {...local, source: "file:///river.mp4"},
+    {...local, start: -0.2},
+  ]) {
+    assert.ok(!Beat.safeParse({...beat, show}).success, JSON.stringify(show));
+  }
+});
+
+test("the episode stages required clips and the sheet labels them", t => {
+  const episode = Episode.parse(input);
+  assert.deepEqual(check(input).problems, []);
+  assert.match(check({scenes: [{...input.scenes[0], duration: 1}]}).problems.join(), /clip caption.*needs/);
+  assert.deepEqual(sheetMoments(episode).map(moment => moment.kind), ["clip"]);
+  const folder = mkdtempSync(path.join(os.tmpdir(), "clip-test-"));
+  t.after(() => rmSync(folder, {recursive: true, force: true}));
+  assert.throws(() => stageImages(episode, folder), /scene clip: clip .* is missing/);
+  mkdirSync(path.join(folder, "clips/prepared"), {recursive: true});
+  writeFileSync(path.join(folder, clip.src), "cached clip");
+  const staged = stageImages(episode, folder);
+  t.after(() => rmSync(staged.publicDir, {recursive: true, force: true}));
+  assert.ok(existsSync(path.join(staged.publicDir, "episode-assets", clip.src)));
+});
+
+test("the muted archival player carries its grade, caption and credit and holds the last frame", () => {
+  const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
+    renderToStaticMarkup: (node: ReactElement) => string;
+  };
+  const episode = Episode.parse(input);
+  const markup = renderToStaticMarkup(createElement(Player, {
+    component: () => documentaryPicture(episode, episode.scenes[0], resolveTheme(episode.theme), 1, episode.fps, 1920, 1080),
+    compositionWidth: 1920, compositionHeight: 1080, durationInFrames: 144, fps: episode.fps, controls: false,
+  }));
+  assert.match(markup, /data-clip-full-bleed/);
+  assert.match(markup, /<video[^>]+muted/);
+  assert.match(markup, /grayscale\(1\)/);
+  assert.match(markup, /The river rising/);
+  assert.match(markup, /Video: Jane Doe, CC BY 4\.0, Internet Archive/);
+  assert.equal(clipFrame(10, 24, 3.1), 10);
+  assert.equal(clipFrame(100, 24, 3.1), 74);
+  assert.equal(clipFrame(90, 30, 3), 89);
+});

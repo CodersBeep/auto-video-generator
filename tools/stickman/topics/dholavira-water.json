@@ -1,0 +1,639 @@
+{
+  "version": 2,
+  "facts": [
+    {
+      "id": "setting",
+      "claim": "The Harappan city stood on arid Khadir Island in the Great Rann of Kachchh, Gujarat",
+      "value": "23.8884",
+      "source": "https://whc.unesco.org/en/list/1645/"
+    },
+    {
+      "id": "period",
+      "claim": "Approximate start of occupation",
+      "value": "3000 BCE",
+      "source": "https://whc.unesco.org/en/list/1645/",
+      "estimate": true
+    },
+    {
+      "id": "streams",
+      "claim": "The seasonal streams supplying Dholavira were Mansar to the north and Manhar to the south; both were monsoon channels",
+      "value": "2",
+      "source": "https://whc.unesco.org/document/184543#page=13"
+    },
+    {
+      "id": "stream-outlet",
+      "claim": "The Mansar and Manhar meet before flowing into the Great Rann of Kachchh",
+      "value": "1 outlet",
+      "source": "https://ignca.gov.in/Asi_data/78558.pdf#page=84"
+    },
+    {
+      "id": "city-plan",
+      "claim": "The walled Harappan city had a fortified Castle, Bailey, Middle Town, and Lower Town",
+      "value": "4",
+      "source": "https://whc.unesco.org/en/decisions/7954/"
+    },
+    {
+      "id": "dams",
+      "claim": "The report identifies five check dam sites on the seasonal streams, which diverted water to reservoirs",
+      "value": "5",
+      "source": "https://whc.unesco.org/document/185385#page=44"
+    },
+    {
+      "id": "reservoirs",
+      "claim": "Reservoirs lay east and south of the citadel, including five to the south which were partly rock-cut and partly built",
+      "value": "5",
+      "source": "https://whc.unesco.org/document/185385#page=44"
+    },
+    {
+      "id": "east-length",
+      "claim": "The report measures the East Reservoir at 73.50 metres north to south, rounded in narration",
+      "value": "74 m",
+      "source": "https://whc.unesco.org/document/185385#page=44",
+      "estimate": true
+    },
+    {
+      "id": "east-steps",
+      "claim": "The East Reservoir had flights of steps in three corners, plus a small rock-cut well",
+      "value": "3",
+      "source": "https://whc.unesco.org/document/185385#page=44"
+    },
+    {
+      "id": "drains",
+      "claim": "Stepped and paved storm drains in the citadel fed a main drain that delivered runoff to a reservoir in the Bailey",
+      "value": "1",
+      "source": "https://whc.unesco.org/document/184543#page=13"
+    },
+    {
+      "id": "evidence",
+      "claim": "The site plan marks a well and two tanks in the Castle",
+      "value": "2",
+      "source": "https://whc.unesco.org/document/189006#page=1"
+    },
+    {
+      "id": "signboard",
+      "claim": "Ten large gypsum signs from a wooden board were found at the north gate of the Castle",
+      "value": "10",
+      "source": "https://whc.unesco.org/document/185385#page=45"
+    },
+    {
+      "id": "seal",
+      "claim": "The Met holds a Mature Harappan seal fragment with an Indus inscription",
+      "value": "2600–1900 BCE",
+      "source": "https://www.metmuseum.org/art/collection/search/324064",
+      "estimate": true
+    },
+    {
+      "id": "beads",
+      "claim": "The site plan marks bead workshops in Middle Town, the Bailey, and the Castle",
+      "value": "3",
+      "source": "https://whc.unesco.org/document/189006#page=1"
+    },
+    {
+      "id": "game-board",
+      "claim": "A game board is attributed to Harappan Dholavira",
+      "value": "1",
+      "source": "https://commons.wikimedia.org/wiki/File:Dholavira_-_Games_Board_from_the_Harappan_civilization.jpg"
+    },
+    {
+      "id": "pottery",
+      "claim": "The report describes pottery among the grave goods and seven earthen hemispherical structures in the cemetery",
+      "value": "7",
+      "source": "https://whc.unesco.org/document/184543#page=13"
+    },
+    {
+      "id": "inscription",
+      "claim": "UNESCO inscribed Dholavira on the World Heritage List",
+      "value": "2021",
+      "source": "https://whc.unesco.org/en/list/1645/"
+    }
+  ],
+  "meta": {
+    "id": "dholavira-water",
+    "title": "How Dholavira Stored the Monsoon",
+    "series": "History Stories",
+    "publish_at": "2027-03-14T18:30:00+05:30",
+    "youtube": {
+      "title": "How an Ancient City Stored the Monsoon | Dholavira",
+      "description": "Two seasonal streams ran past Dholavira. The Harappan city captured their monsoon flow and collected rain that fell inside its walls. Follow the water from the streams and dams to the stone reservoirs, and see what archaeologists found in the citadel.\n\nSources\nhttps://whc.unesco.org/en/list/1645/\nhttps://whc.unesco.org/en/decisions/7954/\nhttps://whc.unesco.org/document/185385#page=44\nhttps://whc.unesco.org/document/184543#page=13\nhttps://whc.unesco.org/en/documents/181028\nhttps://whc.unesco.org/document/189006#page=1\nhttps://whc.unesco.org/document/185385#page=45\nhttps://www.metmuseum.org/art/collection/search/324064\nhttps://ignca.gov.in/Asi_data/78558.pdf#page=84",
+      "tags": [
+        "Dholavira",
+        "Harappan civilization",
+        "Indus Valley",
+        "Gujarat",
+        "ancient engineering",
+        "water harvesting"
+      ]
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "stairway",
+          "say": "These stone steps descend into a dry reservoir. They gave access as the water level fell.",
+          "pictures": [
+            "Dholavira stepped reservoir at Dholavira site"
+          ],
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Water reservoir at Dholavira site.jpg",
+              "move": "push-in",
+              "caption": "Stepped reservoir at Dholavira"
+            },
+            {
+              "type": "photo",
+              "file": "File:The site of Dholavira, an Indus Valley Civilisation city, in Khadirbet in Bhachau Taluka of Kutch District, in the state of Gujarat in western India,.jpg",
+              "move": "pan-left",
+              "at_word": "They",
+              "caption": "Steps down into the reservoir"
+            }
+          ]
+        },
+        {
+          "id": "dry-city",
+          "say": "Dholavira was a city built around seasonal water. No year-round river flowed past the city.",
+          "transition": "leak",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Ruins in dholavira.jpg",
+              "keyword": {
+                "text": "Dholavira",
+                "at_word": "Dholavira",
+                "place": "top"
+              },
+              "caption": "Dholavira, Gujarat",
+              "move": "push-in"
+            },
+            {
+              "type": "photo",
+              "file": "File:Perfectly polished (16062373283).jpg",
+              "move": "pull-out",
+              "at_word": "No",
+              "caption": "The Harappan ruins on Khadir Island"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "question",
+      "role": "question",
+      "beats": [
+        {
+          "id": "after-the-rain",
+          "say": "How could the city keep that water after the streams dried up?",
+          "show": {
+            "type": "host",
+            "framing": "close",
+            "gesture": "open",
+            "at_word": "How"
+          }
+        }
+      ]
+    },
+    {
+      "id": "island",
+      "role": "chapter",
+      "title": "A city between two streams",
+      "beats": [
+        {
+          "id": "locate",
+          "say": "Dholavira sits on Khadir Island in western India. Salt flats surround it in the Great Rann.",
+          "shows": [
+            {
+              "type": "map",
+              "base": "paper",
+              "view": [
+                67.5,
+                21.1,
+                74.5,
+                26.2
+              ],
+              "zoom_from": "country:India",
+              "pins": [
+                {
+                  "label": "Dholavira",
+                  "lat": 23.8884,
+                  "lon": 70.2133,
+                  "at_word": "Dholavira"
+                }
+              ],
+              "keyword": {
+                "text": "Khadir Island",
+                "at_word": "Khadir",
+                "place": "top"
+              }
+            },
+            {
+              "type": "photo",
+              "file": "File:White salt desert at Rann of Kutch.jpg",
+              "move": "pan-right",
+              "at_word": "Salt",
+              "caption": "Great Rann of Kachchh"
+            }
+          ]
+        },
+        {
+          "id": "harappan-city",
+          "say": "Around three thousand BCE, people lived here. The city had a citadel with fortified gates.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Housing unit (16680964671).jpg",
+              "keyword": {
+                "text": "Around 3000 BCE",
+                "at_word": "three",
+                "place": "top"
+              },
+              "caption": "Early settlement",
+              "move": "pull-out"
+            },
+            {
+              "type": "photo",
+              "file": "File:Dholavira East Gate.jpg",
+              "move": "push-in",
+              "at_word": "The",
+              "caption": "East Gate of the citadel"
+            }
+          ]
+        },
+        {
+          "id": "fortifications",
+          "say": "Stone walls divided the city into different quarters. They fortified the citadel inside the city.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Dholavira-1.jpg",
+              "caption": "Fortifications at Dholavira",
+              "move": "pan-right"
+            },
+            {
+              "type": "photo",
+              "file": "File:Dholavira gujarat.jpg",
+              "move": "pull-out",
+              "at_word": "They",
+              "caption": "The ruins of Dholavira"
+            }
+          ]
+        },
+        {
+          "id": "two-streams",
+          "say": "Mansar ran north and Manhar ran south. Both carried monsoon runoff into the Great Rann.",
+          "shows": [
+            {
+              "type": "map",
+              "base": "paper",
+              "heading": "Seasonal streams · Site plan",
+              "view": [
+                70.207,
+                23.883,
+                70.221,
+                23.893
+              ],
+              "pins": [
+                {
+                  "label": "Dholavira",
+                  "lat": 23.8884,
+                  "lon": 70.2133,
+                  "at": 0
+                },
+                {
+                  "label": "Mansar",
+                  "lat": 23.891,
+                  "lon": 70.212,
+                  "at_word": "Mansar"
+                },
+                {
+                  "label": "Manhar",
+                  "lat": 23.8855,
+                  "lon": 70.216,
+                  "at_word": "Manhar"
+                }
+              ]
+            },
+            {
+              "type": "photo",
+              "file": "File:Flamingos at Dholavira.jpg",
+              "move": "pull-out",
+              "at_word": "Both",
+              "caption": "Wetlands near Dholavira, Great Rann of Kachchh"
+            }
+          ]
+        },
+        {
+          "id": "turn",
+          "say": "The streams rose with the rains. The trick was to slow the flow.",
+          "show": {
+            "type": "host",
+            "framing": "angle",
+            "gesture": "open",
+            "at_word": "slow"
+          }
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "role": "chapter",
+      "title": "From stream to reservoir",
+      "beats": [
+        {
+          "id": "water-path",
+          "say": "Dams, channels, and reservoirs captured the monsoon flow. Stone basins held water after the rains.",
+          "transition": "leak",
+          "pictures": [
+            "Dholavira system of reservoirs and canals"
+          ],
+          "shows": [
+            {
+              "type": "process",
+              "steps": [
+                {
+                  "text": "Check dams divert flow",
+                  "icon": "brick",
+                  "at_word": "Dams"
+                },
+                {
+                  "text": "Channels carry water",
+                  "icon": "right-arrow",
+                  "at_word": "channels"
+                },
+                {
+                  "text": "Reservoirs store it",
+                  "icon": "droplet",
+                  "at_word": "reservoirs"
+                }
+              ]
+            },
+            {
+              "type": "photo",
+              "file": "File:System of reservoirs and canals found at Dholavira.jpg",
+              "move": "pull-out",
+              "at_word": "Stone",
+              "caption": "Reservoirs and channels at Dholavira"
+            }
+          ]
+        },
+        {
+          "id": "east-reservoir",
+          "say": "The East Reservoir lay beside the citadel wall. About seventy-four metres long, it had corner stairways.",
+          "pictures": [
+            "Dholavira East Reservoir steps"
+          ],
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:DHOLAVIRA SITE (24).jpg",
+              "caption": "East Reservoir",
+              "move": "push-in"
+            },
+            {
+              "type": "photo",
+              "file": "File:The Biggest Kund.JPG",
+              "move": "pull-out",
+              "at_word": "About",
+              "keyword": {
+                "text": "About 74 metres",
+                "at_word": "seventy-four",
+                "place": "top"
+              }
+            }
+          ]
+        },
+        {
+          "id": "south-reservoirs",
+          "say": "Other reservoirs lay south of the citadel. Builders carved bedrock and raised stone walls.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Dholavira archaeological site.jpg",
+              "move": "pan-left",
+              "caption": "Reservoir masonry at Dholavira"
+            },
+            {
+              "type": "photo",
+              "file": "File:Dholavira.jpg",
+              "at_word": "Builders",
+              "caption": "Stone reservoir wall",
+              "move": "pan-right"
+            }
+          ]
+        },
+        {
+          "id": "rainfall",
+          "say": "The storage system gathered more than stream water. Rain falling inside the citadel entered stone drains.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:One of the many tanks, which formed a part of the Rainwater harvesting system at Dholavira.jpg",
+              "move": "pull-out",
+              "caption": "Rainwater harvesting tank at Dholavira"
+            },
+            {
+              "type": "photo",
+              "file": "File:Manholes at Dholavira water management network.jpg",
+              "move": "push-in",
+              "at_word": "Rain",
+              "caption": "Openings into the citadel drains"
+            }
+          ]
+        },
+        {
+          "id": "drains",
+          "say": "These passages carried water beneath the streets. Stepped stone drains fed a main channel. This channel emptied into a reservoir.",
+          "pictures": [
+            "Dholavira citadel stepped storm water drains"
+          ],
+          "hold": 0.4,
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Mound of the dead (16681357562).jpg",
+              "move": "pan-right",
+              "caption": "Inside Dholavira’s walls"
+            },
+            {
+              "type": "cutout",
+              "file": "File:Storm water drains with steps.jpg",
+              "colour": "red",
+              "at_word": "Stepped",
+              "keyword": {
+                "text": "Storm drains",
+                "at_word": "drains",
+                "place": "top"
+              }
+            },
+            {
+              "type": "photo",
+              "file": "File:Small storm water drain paved flooring.jpg",
+              "move": "push-in",
+              "at_word": "This",
+              "caption": "Paved storm-water drain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "role": "legacy",
+      "title": "The evidence in stone",
+      "beats": [
+        {
+          "id": "evidence-board",
+          "say": "Tanks, a well, and drains survive here.",
+          "show": {
+            "type": "board",
+            "film": true,
+            "items": [
+              {
+                "id": "tanks",
+                "kind": "photo",
+                "file": "File:Water storage tanks at Dholavira Citadel.jpg",
+                "caption": "Storage tanks",
+                "at_word": "Tanks"
+              },
+              {
+                "id": "well",
+                "kind": "photo",
+                "file": "File:Well at ancient Harappan city of Dholavira.jpg",
+                "caption": "Citadel well",
+                "at_word": "well"
+              },
+              {
+                "id": "record",
+                "kind": "clipping",
+                "text": "water harvesting, storm water drains",
+                "highlight": "water harvesting",
+                "source": "https://whc.unesco.org/en/decisions/7954/",
+                "at_word": "drains"
+              }
+            ],
+            "strings": [
+              [
+                "tanks",
+                "record"
+              ],
+              [
+                "well",
+                "record"
+              ]
+            ]
+          }
+        },
+        {
+          "id": "writing",
+          "say": "Ten gypsum signs lay by the north gate. On seals, Harappan writing appears in miniature.",
+          "shows": [
+            {
+              "type": "photo",
+              "search": "Dholavira Signs - Aksharam Museum Kottayam",
+              "move": "pull-out",
+              "caption": "Dholavira signboard · Museum reconstruction",
+              "keyword": {
+                "text": "10 gypsum signs",
+                "at_word": "Ten",
+                "place": "top"
+              }
+            },
+            {
+              "type": "photo",
+              "search": "Stamp seal fragment: unicorn and incense-burner",
+              "move": "push-in",
+              "at_word": "On",
+              "caption": "Indus stamp seal fragment · The Met"
+            }
+          ]
+        },
+        {
+          "id": "artefacts",
+          "say": "Artisans at Dholavira made beads in several workshops. A game board and clay vessels also survive.",
+          "shows": [
+            {
+              "type": "cutout",
+              "file": "File:Necklace, 2600-2000 BCE, Dholavira, Indus Valley civilisation, National Museum Delhi.jpg",
+              "label": "Necklace from Dholavira",
+              "colour": "blue"
+            },
+            {
+              "type": "split",
+              "at_word": "A",
+              "colour": "orange",
+              "left": {
+                "file": "File:Dholavira - Games Board from the Harappan civilization.jpg",
+                "keyword": {
+                  "text": "Game board",
+                  "at_word": "game",
+                  "place": "bottom"
+                }
+              },
+              "right": {
+                "file": "File:Earthen vessels from Harappan civilization site, dholavira.jpg",
+                "keyword": {
+                  "text": "Clay vessels",
+                  "at_word": "clay",
+                  "place": "bottom"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "world-heritage",
+          "say": "Twenty twenty-one brought UNESCO World Heritage status. Its reservoirs still line the citadel walls.",
+          "transition": "leak",
+          "shows": [
+            {
+              "type": "title",
+              "text": "World Heritage",
+              "sub": "Dholavira · 2021",
+              "style": "type",
+              "colour": "#ffd78a",
+              "at_word": "twenty"
+            },
+            {
+              "type": "photo",
+              "file": "File:Dholavira archaeological site 1.jpg",
+              "move": "pull-out",
+              "at_word": "Its",
+              "caption": "Stone remains above the reservoirs"
+            }
+          ]
+        },
+        {
+          "id": "payoff",
+          "say": "What the builders could control was what happened after the rain fell. At Dholavira, that decision shaped the whole city.",
+          "hold": 0.5,
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "photo",
+              "file": "File:Dholavira1.JPG",
+              "move": "pull-out",
+              "at_word": "At",
+              "caption": "The remains of Dholavira"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "close",
+          "say": "Where does the rain that falls on your street end up?"
+        }
+      ]
+    }
+  ]
+}

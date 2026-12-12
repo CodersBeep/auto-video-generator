@@ -1,10 +1,11 @@
+import {SourceTag} from "./kit";
 import React from "react";
 import {AbsoluteFill} from "remotion";
 import {ease} from "../engine/ease";
 import type {KineticTitleSpec} from "../spec/schema";
 import {TITLE_ENTRANCE} from "../spec/kinetic-title";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
-import {CinematicGround, FittedText, type CardTones} from "./CinematicType";
+import {CinematicGround, FittedText, TextHalo, type CardTones} from "./CinematicType";
 
 const TONES: Record<KineticTitleSpec["style"], CardTones> = {
   glow: {edge: "#152754", mid: "#385f9d", light: "#6099cb", accent: "#9eeaff"},
@@ -60,7 +61,6 @@ export function KineticTitleGraphic({title, t, theme, width, height}: {
   const glow = style === "glow";
   const shine = count ? ease("out", (progress - 0.65) / 0.35) : entrance;
   const flash = slam && elapsed >= 0 ? 0.25 * (1 - ease("out", elapsed / 0.19)) : 0;
-  const shake = slam ? Math.sin(progress * 26) * (1 - progress) ** 3 * px(14) : 0;
   const scale = slam ? 1 + (1 - progress) ** 3 * 0.26 : glow ? 0.89 + 0.11 * entrance : 1;
   const opacity = elapsed < 0 ? 0 : glow ? entrance : slam ? ease("out", elapsed / 0.08) : 1;
   const safeWidth = width * (1 - 2 * theme.spacing.safe_x);
@@ -76,11 +76,12 @@ export function KineticTitleGraphic({title, t, theme, width, height}: {
         background: `linear-gradient(90deg, transparent, ${tones.accent}99 70%, transparent)`,
       }} />)}
     </AbsoluteFill>}
-    <div style={{position: "relative", display: "flex", flexDirection: "column", alignItems: "center", opacity,
+    <div style={{position: "relative", isolation: "isolate", display: "flex", flexDirection: "column", alignItems: "center", opacity,
       transform: `translateY(${-px(32)}px)`}}>
-      <div style={{transform: `translateX(${shake}px) scale(${scale})`,
+      <TextHalo />
+      <div style={{transform: `scale(${scale})`,
         filter: glow && progress < 1 ? `blur(${px(5) * (1 - entrance)}px)` : undefined,
-        color: "#fffaf4", textShadow: `0 2px ${px(7)}px #15112480, 0 0 ${px(24)}px ${tones.accent},
+        color: "#fffaf4", textShadow: `0 1px ${px(4)}px #100b08, 0 2px ${px(7)}px #151124e0, 0 0 ${px(24)}px ${tones.accent},
           0 0 ${px(78)}px ${tones.accent}`,
         opacity: count ? 0.82 + 0.18 * shine : 1}}>
         <FittedText copy={text} font={font} size={px(count ? 420 : 340)} width={safeWidth * (slam ? 0.77 : 0.91)}
@@ -89,11 +90,12 @@ export function KineticTitleGraphic({title, t, theme, width, height}: {
             : count ? titleCount(text, ease("out", progress)) : text}
         </FittedText>
       </div>
-      {sub && <div style={{marginTop: px(30), color: "#fff8eb", textShadow: "0 2px 8px #151124",
+      {sub && <div style={{marginTop: px(30), color: "#fff8eb", textShadow: "0 1px 3px #100b08, 0 2px 8px #151124",
         opacity: ease("out", (progress - 0.45) / 0.55)}}>
         <FittedText copy={sub} font={fontStack(theme, "text")} size={px(64)} width={safeWidth * 0.92} height={px(82)} />
       </div>}
     </div>
+    <SourceTag text={title.source_tag} theme={theme} height={height} opacity={opacity} />
     {flash > 0 && <AbsoluteFill aria-hidden style={{background: "#fff3db", opacity: flash}} />}
   </AbsoluteFill>;
 }

@@ -32,7 +32,10 @@ EVIDENCE_KINDS = ("wiki", "search", "headline", "post")
 EVIDENCE_AT = {"wiki": 0.9, "search": 1.05, "headline": 0.7, "post": 0.55}
 EVIDENCE_SWEEP, EVIDENCE_REVEAL, SEARCH_ROW_IN, SEARCH_STAGGER = 0.65, 0.4, 0.24, 0.095
 
-FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", "board", "cutout", "kinetic_title", *DATA_ITEMS, *EVIDENCE_KINDS)
+PHOTO_LIKE = ("photo", "clip", "before_after", "split", "cutout")
+FULL_FRAME = ("document", "compare", "process", "cutaway", *PHOTO_LIKE, "wave", "board", "kinetic_title",
+              *DATA_ITEMS, *EVIDENCE_KINDS)
+KEYWORD_IN = 0.6
 # Keep in sync with tools/animator/src/spec/kinetic-title.ts.
 TITLE_ENTRANCE = {"glow": 0.7, "slam": 0.55, "type": 1.0, "count": 1.15}
 # documentary/Board.tsx and Cutout.tsx
@@ -128,7 +131,7 @@ def cutaway_seconds(cutaway):
 
 
 def photo_seconds(photo):
-    return photo["start"] + PHOTO_TEXT_IN + READ_HOLD if photo.get("caption") or photo.get("heading") else 0.0
+    return photo.get("start", 0) + PHOTO_TEXT_IN + READ_HOLD if photo.get("caption") or photo.get("heading") else 0.0
 
 
 def before_after_seconds(pair):
@@ -149,7 +152,26 @@ def evidence_key(kind, card):
     return "icons" if kind == "cutout" and card.get("layout", "subject") == "subject" else "items"
 
 
+def photo_like(scene):
+    return any(scene.get(key) for key in PHOTO_LIKE)
+
+
+def keywords(scene):
+    if keyword := scene.get("keyword"):
+        yield "keyword", keyword
+    if split := scene.get("split"):
+        for side in ("left", "right"):
+            if keyword := split[side].get("keyword"):
+                yield f"split {side} keyword", keyword
+
+
 def seconds(scene):
+    """Room for the card and its keywords to be read."""
+    keyword_end = max((entry["start"] + KEYWORD_IN + READ_HOLD for _, entry in keywords(scene)), default=0.0)
+    return max(card_seconds(scene), keyword_end)
+
+
+def card_seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
     for kind in EVIDENCE_KINDS:
         if picture := scene.get(kind):
@@ -164,7 +186,8 @@ def seconds(scene):
     if title := scene.get("kinetic_title"):
         return title_settled(title) + READ_HOLD
     for key, done in (("document", document_seconds), ("compare", compare_seconds), ("process", process_seconds),
-                      ("cutaway", cutaway_seconds), ("photo", photo_seconds), ("before_after", before_after_seconds)):
+                      ("cutaway", cutaway_seconds), ("photo", photo_seconds), ("clip", photo_seconds),
+                      ("before_after", before_after_seconds)):
         if scene.get(key):
             return done(scene[key])
     return 0.0
@@ -214,6 +237,10 @@ def fit(scene):
         if picture and (at := hit(picture)) is not None:
             picture["start"] = round(max(0, at), 2)
             moved.append(f"{scene['id']} {key} on \"{picture['at_word']}\" at {picture['start']:.2f}s")
+    for key, keyword in keywords(scene):
+        if (at := hit(keyword)) is not None:
+            keyword["start"] = round(max(0, at), 2)
+            moved.append(f"{scene['id']} {key} on \"{keyword['at_word']}\" at {keyword['start']:.2f}s")
     for key in ("board", "cutout"):
         if card := scene.get(key):
             entries = card.get(evidence_key(key, card), [])

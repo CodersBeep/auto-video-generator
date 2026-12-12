@@ -1,5 +1,14 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "height", "claim": "Total length including the buried portion, rounded", "value": "7.2 m", "source": "https://en.wikipedia.org/wiki/Iron_pillar_of_Delhi", "estimate": true},
+    {"id": "mass", "claim": "The pillar weighs more than six tonnes", "value": "6 tonnes", "source": "https://en.wikipedia.org/wiki/Iron_pillar_of_Delhi"},
+    {"id": "age", "claim": "Approximate age of the Iron Pillar", "value": "1,600 years", "source": "https://insa.ndl.gov.in/items/02e942a5-a31c-479e-bd27-6ccdeb4f2186/full", "estimate": true},
+    {"id": "archive", "claim": "Henry Hardy Cole’s published photograph of the pillar", "value": "1872", "source": "https://commons.wikimedia.org/wiki/File:1872_photograph_of_the_Hindu_Iron_Pillar,_from_the_Qutb_complex_west,_colonnade_of_the_Quwwat-ul-Islam_Mosque_in_the_background.jpg"},
+    {"id": "forging", "claim": "Approximate date the pillar was forged", "value": "400 CE", "source": "https://home.iitk.ac.in/~bala/journalpaper/journal/journalpaper_8.pdf#page=2", "estimate": true},
+    {"id": "research", "claim": "Balasubramaniam published his corrosion research", "value": "2001", "source": "https://insa.ndl.gov.in/items/02e942a5-a31c-479e-bd27-6ccdeb4f2186/full"},
+    {"id": "heritage", "claim": "Qutb Minar and its Monuments inscribed on the World Heritage List", "value": "1993", "source": "https://whc.unesco.org/en/list/233/"}
+  ],
   "meta": {
     "id": "iron-pillar-delhi",
     "title": "The Pillar That Will Not Rust",
@@ -57,7 +66,7 @@
       "beats": [
         {
           "id": "forged",
-          "say": "Around 400, smiths in Gupta India hammered out a single column of iron, more than seven metres tall.",
+          "say": "Around 400, smiths in Gupta India hammered out a column of iron.",
           "show": {
             "type": "story",
             "about": "hammer",
@@ -70,7 +79,7 @@
         },
         {
           "id": "today-photo",
-          "say": "Sixteen centuries later, it still stands in Delhi, and it has barely rusted.",
+          "say": "About sixteen hundred years later, it still stands in Delhi, and it has barely rusted.",
           "show": {
             "type": "photo",
             "file": "File:Iron Pillar at Qutab.jpg",
@@ -87,11 +96,11 @@
       "beats": [
         {
           "id": "why",
-          "say": "Iron left out in the rain turns to rust within years. So why hasn't this one?",
+          "say": "Rain rusts iron. Why has this pillar held up?",
           "show": {
             "type": "photo",
             "file": "File:Iron Pillar, Qutub Complex, Delhi.jpg",
-            "caption": "Seven metres of iron, out in the weather",
+            "caption": "An iron pillar out in the weather",
             "move": "push-in"
           },
           "hold": 1.0
@@ -130,16 +139,16 @@
         },
         {
           "id": "size",
-          "say": "It is seven point two metres tall, and it weighs more than six tonnes.",
+          "say": "It measures about seven point two metres including the buried base, and weighs more than six tonnes.",
           "show": {
             "type": "number",
             "value": "7.2 m",
-            "label": "tall, and more than six tonnes of iron"
+            "label": "in all, and more than six tonnes of iron"
           }
         },
         {
           "id": "chandra",
-          "say": "Its inscription praises a king named Chandra, most likely Chandragupta the Second of the Gupta dynasty.",
+          "say": "Its inscription praises a king named Chandra, most likely Chandragupta II of the Gupta dynasty.",
           "show": {
             "type": "story",
             "about": "place",
@@ -153,7 +162,6 @@
               "type": "person",
               "name": "Chandragupta II",
               "role": "Gupta emperor",
-              "years": "c. 375–415",
               "cast": "king",
               "at_word": "chandragupta"
             }
@@ -161,7 +169,7 @@
         },
         {
           "id": "painting",
-          "say": "Centuries later it stood in a mosque courtyard in Delhi, as this old painting shows.",
+          "say": "This old painting shows it in a mosque courtyard.",
           "show": {
             "type": "photo",
             "file": "File:The Mosque of Delhi and the Iron Pillar.jpg",
@@ -179,7 +187,7 @@
       "beats": [
         {
           "id": "recipe",
-          "say": "Three things set this iron apart. It is rich in phosphorus, it has almost no sulphur, and it was hammered, not cast.",
+          "say": "The clues are in the iron itself. It is rich in phosphorus, it has almost no sulphur, and it was hammered, not cast.",
           "show": {
             "type": "facts",
             "heading": "What makes this iron different",
@@ -227,7 +235,7 @@
         },
         {
           "id": "scientist",
-          "say": "In the early two thousands, metallurgist R. Balasubramaniam of IIT Kanpur worked out how that layer forms.",
+          "say": "In 2001, metallurgist R. Balasubramaniam of IIT Kanpur worked out how that layer forms.",
           "show": {
             "type": "person",
             "name": "R. Balasubramaniam",
@@ -255,7 +263,7 @@
       "beats": [
         {
           "id": "fence",
-          "say": "Visitors once hugged it, backs to the iron, for luck. In 1997 a fence went up around it.",
+          "say": "Visitors once hugged it, backs to the iron, for luck. A fence now keeps visitors back.",
           "show": {
             "type": "before_after",
             "heading": "Then and now",
@@ -276,7 +284,7 @@
           "show": {
             "type": "timeline",
             "heading": "The Iron Pillar",
-            "focus": 2,
+            "focus": 1,
             "events": [
               {
                 "year": 400,
@@ -289,19 +297,13 @@
                 "label": "World Heritage Site",
                 "emblem": "globe",
                 "at_word": "1993"
-              },
-              {
-                "year": 2026,
-                "label": "Still standing",
-                "emblem": "shield",
-                "at_word": "stands"
               }
             ]
           }
         },
         {
           "id": "monsoons",
-          "say": "Sixteen hundred years of monsoons, and the iron is still there.",
+          "say": "It still stands after about sixteen hundred years.",
           "show": {
             "type": "photo",
             "file": "File:Iron Pillar Delhi.jpg",
@@ -318,7 +320,7 @@
       "beats": [
         {
           "id": "close",
-          "say": "If you could build one thing to last sixteen hundred years, what would it be?"
+          "say": "If you could build something to last about sixteen hundred years, what would it be?"
         }
       ]
     }

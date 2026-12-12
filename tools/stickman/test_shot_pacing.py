@@ -54,22 +54,14 @@ class ShotPacingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least 1.8 seconds"):
             shot_pacing.authored_parts(beat, 5.5)
 
-    def test_auto_reframes_on_aligned_words_with_varied_shot_lengths(self):
-        starts = [0, 0.25, 0.55, 0.93, 1.38, 1.9, 2.45, 2.8, 3.41, 3.83, 4.31, 4.97,
-                  5.27, 5.67, 6.2, 6.72, 7.07, 7.54, 8.02, 8.33, 8.77, 9.12, 9.45]
-        spoken = "The first part ends here. Then another begins, followed by a third part when the next detail comes into view right here.".split()
-        scene = {"id": "facts", "duration": 10, "words": [{"t": t, "text": w} for t, w in zip(starts, spoken)],
+    def test_documentary_pictures_keep_one_move_and_count_parts_as_new(self):
+        scene = {"id": "facts", "duration": 10, "picture_cuts": [3.41, 6.2],
                  "facts": {"items": [{"start": 3.4}, {"start": 6.2}]}}
-        episode = {"scenes": [scene]}
         facts = copy.deepcopy(scene["facts"])
-        shot_pacing.pace(episode)
+        shot_pacing.pace({"scenes": [scene]})
         self.assertEqual(scene["facts"], facts)
-        self.assertEqual(scene["picture_cuts"], [3.41, 6.2])
-        spans = quality_gate.shot_lengths(scene)
-        self.assertTrue(all(1.8 <= span <= 4 for span in spans), spans)
-        self.assertEqual(len(set(round(span, 2) for span in spans)), len(spans))
-        shot_pacing.pace(episode)
-        self.assertEqual(scene["picture_cuts"], [3.41, 6.2])
+        self.assertNotIn("picture_cuts", scene)
+        self.assertEqual([round(span, 2) for span in quality_gate.shot_lengths(scene)], [3.4, 2.8, 3.8])
 
     def test_story_camera_changes_without_restarting_the_staging(self):
         scene = {"id": "story", "narration": "Workers started at the top. They kept cutting downward until the temple stood free.",

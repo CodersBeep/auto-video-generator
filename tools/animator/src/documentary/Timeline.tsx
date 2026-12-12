@@ -1,3 +1,4 @@
+import {SourceTag} from "./kit";
 import React from "react";
 import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
 import type {ChronologySpec, EpisodeSpec} from "../spec/schema";
@@ -259,6 +260,7 @@ export function TimelineGraphic({chronology, episode, theme, t, duration, width,
         <div style={{marginTop: px(theme.spacing.unit * 1.5), height: px(3), width: px(220) * ease("entrance", (t - 0.4) / 0.7),
           background: c.accent}} />
       </div>}
+      <SourceTag text={chronology.source_tag} theme={theme} height={height} />
       {/* Keep the captions' band clear: nothing of the timeline reaches below this line. */}
       <div data-caption-floor={height * (1 - CAPTION_ZONE)} />
     </AbsoluteFill>

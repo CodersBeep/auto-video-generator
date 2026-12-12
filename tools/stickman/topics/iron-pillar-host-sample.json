@@ -1,5 +1,9 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "height", "claim": "Total length including the buried portion, rounded", "value": "7.2 m", "source": "https://en.wikipedia.org/wiki/Iron_pillar_of_Delhi", "estimate": true},
+    {"id": "mass", "claim": "The pillar weighs more than six tonnes", "value": "6 tonnes", "source": "https://en.wikipedia.org/wiki/Iron_pillar_of_Delhi"}
+  ],
   "meta": {
     "id": "iron-pillar-host-sample",
     "title": "Why the Iron Pillar Still Stands",
@@ -24,7 +28,7 @@
         },
         {
           "id": "pillar-height",
-          "say": "The pillar is seven point two metres tall, and it weighs more than six tonnes.",
+          "say": "The pillar measures about seven point two metres in all, and weighs more than six tonnes.",
           "show": {"type": "number", "value": "7.2 m", "label": "Height of Delhi’s Iron Pillar"}
         },
         {
@@ -47,8 +51,8 @@
         },
         {
           "id": "back-at-desk",
-          "say": "Two details stand out: the size of the pillar and its thin protective layer.",
-          "show": {"type": "host", "framing": "angle", "gesture": "count", "at_word": "Two"}
+          "say": "Look at the size of the pillar and its thin protective layer.",
+          "show": {"type": "host", "framing": "angle", "gesture": "count", "at_word": "Look"}
         }
       ]
     }

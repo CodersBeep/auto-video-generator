@@ -28,7 +28,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-import packaging
+import episode_packaging
 import quality
 import ai_episode
 import remotion_render
@@ -297,7 +297,7 @@ def stills(episode, folder, only=None):
         return {}
     source = folder / "vision-episode.json"
     # What the renderer draws: stories carry no headline boxes, so the reviewer must not see (and fail) one.
-    source.write_text(json.dumps(packaging.without_headlines(prepared), ensure_ascii=False), encoding="utf-8")
+    source.write_text(json.dumps(episode_packaging.without_headlines(prepared), ensure_ascii=False), encoding="utf-8")
     wanted = {}
     previous = previous_frames(prepared)
     fps = prepared.get("fps", 24)

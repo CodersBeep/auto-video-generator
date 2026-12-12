@@ -33,7 +33,8 @@ def word_starts(scene):
     return spoken
 
 
-def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0):
+def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
+               first_min=MIN_SHOT, max_span=float("inf")):
     """Return indices of words that start subsequent shots. Authored anchors must fit in order."""
     offsets = [0.0, *(time for time, _ in spoken[1:]), length]
     final = len(offsets) - 1
@@ -50,7 +51,8 @@ def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0)
             for end in candidates:
                 for start, (cost, chain) in states.items():
                     span = offsets[end] - offsets[start]
-                    if end <= start or span < MIN_SHOT - 1e-9:
+                    minimum = first_min if step == 1 else MIN_SHOT
+                    if end <= start or span < minimum - 1e-9 or span > max_span + 1e-9:
                         continue
                     score = cost + 0.32 * (span - ideal) ** 2 + 2.4 * max(0, span - TARGET_MAX) ** 2
                     if end < final:
@@ -151,19 +153,9 @@ def pace(episode):
         if camera:
             scene["camera"] = camera
         spoken = word_starts(scene)
-        kind = picture_kind(scene)
-        if kind:
-            cues = reveals(scene, kind)
-            # A scheduled reveal can also change the framing after the final word has finished.
-            if spoken:
-                from compile_topic import speech_seconds
-                timing = scene.get("words")
-                end = speech_seconds(scene.get("narration", "")) if not timing else (
-                    timing[-1].get("end", length) if isinstance(timing[-1], dict) else timing[-1][1])
-                spoken += [(cue, "") for cue in sorted(set(cues)) if end <= cue < length and cue > spoken[-1][0]]
-            chosen = boundaries(spoken, length, reveals=cues, phase=index)
-            if chosen:
-                scene["picture_cuts"] = [spoken[i][0] for i in chosen]
+        if picture_kind(scene):
+            # A documentary picture keeps one smooth camera move for its whole length. Re-cropping the same picture
+            # every few seconds reads as a shaky jump cut; pacing comes from a new picture instead (see quality_gate).
             continue
         if not camera or scene.get("graphic") or scene.get("replay"):
             continue

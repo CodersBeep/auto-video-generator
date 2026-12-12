@@ -51,6 +51,7 @@ from shot_pacing import exempt
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
 SHOT_MAX = 5.0      # maximum hold between picture cuts in an ordinary beat
+PICTURE_MAX = 6.5   # a documentary picture holds one smooth move at most this long before a new picture or part
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
 CHAPTER_KINDS = 3    # kinds of picture a body chapter shows at least
@@ -137,8 +138,12 @@ def reveal_times(value, found=None):
 def still_seconds(scene):
     """The longest stretch in seconds with nothing new appearing in the scene's picture."""
     length = float(scene.get("duration", 0))
-    if scene.get("photo"):
-        return max(0.0, max(shot_lengths(scene)) - PHOTO_MOVE_MAX)
+    if photo := scene.get("photo"):
+        return max(0.0, length - PHOTO_MOVE_MAX) if photo.get("style") == "framed" else 0.0
+    if clip := scene.get("clip"):
+        return max(0.0, length - clip["media_seconds"])
+    if scene.get("split") or scene.get("wave"):
+        return 0.0
     if pair := scene.get("before_after"):
         start = min(length, pair["start"])
         times = [0.0, start, min(length, start + WIPE_SECONDS), length, *scene.get("picture_cuts", [])]
@@ -219,11 +224,11 @@ def kinds_shown(scenes, myth=False):
 def moving(scene):
     """True when something in the picture moves on its own, not only the camera (see Movement above)."""
     kind = full_frame_kind(scene)
-    if scene.get("number"):
+    if scene.get("number") or scene.get("keyword"):
         return True
     if kind == "cutout":
         return scene[kind]["layout"] == "wall" or bool(scene[kind].get("icons"))
-    if kind in (*STEPPED, "chronology", "before_after", "host", "kinetic_title", *EVIDENCE_KINDS):
+    if kind in (*STEPPED, "chronology", "clip", "before_after", "split", "wave", "host", "kinetic_title", *EVIDENCE_KINDS):
         return True
     if kind == "map":
         drawn = scene["map"]
@@ -264,8 +269,13 @@ def framing_problems(episode):
 def shot_lengths(scene):
     """Durations between successive cuts on the picture clock."""
     length = scene["duration"]
+    if any(scene.get(key) for key in ("photo", "clip", "split", "wave")):
+        return [length]
     cuts = set(scene.get("picture_cuts", []))
-    if not full_frame_kind(scene):
+    if full_frame_kind(scene):
+        # Each part that appears on a documentary card is something new on screen.
+        cuts.update(t for key, item in scene.items() if key not in STAGING for t in reveal_times(item))
+    else:
         cuts.update(key.get("t", 0) for key in scene.get("camera", []) if key.get("ease") == "cut")
     marks = [0.0, *(t for t in sorted(cuts) if 0 < t < length), length]
     return [end - start for start, end in zip(marks, marks[1:])]
@@ -283,10 +293,19 @@ def gate(episode):
     problems = []
     roles = episode.get("topic", {}).get("roles", {})
     for scene in episode["scenes"]:
-        if exempt(scene, roles):
+        archival = scene.get("photo") or scene.get("clip") or scene.get("split")
+        if exempt(scene, roles) and not archival:
             continue
+        # Cards with timed reveals answer to the still rule below.
+        if full_frame_kind(scene) and not archival:
+            continue
+        limit = PICTURE_MAX if archival else SHOT_MAX
         for length in shot_lengths(scene):
-            if length > SHOT_MAX + 0.005:
+            if archival and length > limit + 0.005:
+                move = "" if scene.get("clip") else " with one move"
+                problems.append(f"shot {scene['id']}: the {picture(scene)} holds {length:.1f} s{move}; "
+                                f"show a new picture within {PICTURE_MAX:g} s (add a show with at_word, or split the line)")
+            elif length > limit + 0.005:
                 problems.append(f"shot {scene['id']}: the {picture(scene)} holds {length:.1f} s between cuts; "
                                 f"hold each picture for at most {SHOT_MAX:g} s")
     for beat, scenes in beats(episode):
@@ -300,7 +319,7 @@ def gate(episode):
                 shot = f" (shot {scene['id']})" if scene["id"] != beat else ""
                 problems.append(f"beat {beat}{shot}: the {picture(scene)} shows only its heading for {first:.1f} s; "
                                 f"its first part comes within {HEADING_MAX:g} s, so time it to an earlier word")
-            if scene.get("photo") and max(shot_lengths(scene)) > PHOTO_MOVE_MAX + 0.005:
+            if (scene.get("photo") or {}).get("style") == "framed" and scene["duration"] > PHOTO_MOVE_MAX + 0.005:
                 problems.append(f"beat {beat}: the photo runs {scene['duration']:.1f} s; a photo move lasts "
                                 f"at most {PHOTO_MOVE_MAX:g} s, so shorten the line or split the beat")
                 continue
@@ -313,7 +332,19 @@ def gate(episode):
                 problems.append(f"beat {beat}{shot}: the {what} holds {still:.1f} s with nothing new; a picture "
                                 f"changes at least every {STILL_MAX:g} s, so {fix}")
     run = []
+    previous_group = None
+    group_photos = set()
     for scene in episode["scenes"]:
+        group = (scene.get("sequence") or {}).get("group") if scene.get("picture_slot") and scene.get("photo") else None
+        src = (scene.get("photo") or {}).get("src")
+        if group != previous_group:
+            group_photos.clear()
+        previous_group = group
+        if group and src:
+            follows_distinct_photo = group_photos and src not in group_photos
+            group_photos.add(src)
+            if follows_distinct_photo:
+                continue
         if is_card(scene):
             run = []
             continue
@@ -352,6 +383,7 @@ def sheet(episode, out, *, base=None):
     """Render the contact sheet for an episode: <out>.sheet-N.png pages and <out>.sheet.json. Returns the sheet record
     {"pages", "tiles", "problems"}: problems are text found outside the safe area. `base` is the folder the episode's
     pictures are named from (the folder of its file)."""
+    import clips
     import commons
     import remotion_render
 
@@ -363,7 +395,7 @@ def sheet(episode, out, *, base=None):
     # Topic photos start in the shared cache. Stage them in a scratch episode folder, preserving any other
     # relative images from the source episode.
     with tempfile.TemporaryDirectory(prefix="topic-sheet-") as scratch:
-        if any(commons.photos(scene) for scene in prepared["scenes"]):
+        if any(commons.photos(scene) or scene.get("clip") for scene in prepared["scenes"]):
             scratch = Path(scratch)
             for scene in prepared["scenes"]:
                 for picture in (scene.get("setpiece"), (scene.get("setting") or {}).get("image")):
@@ -376,6 +408,7 @@ def sheet(episode, out, *, base=None):
                         target.parent.mkdir(parents=True, exist_ok=True)
                         target.symlink_to(source)
             commons.stage_images(prepared, scratch, source=folder)
+            clips.stage(prepared, scratch, source=folder)
             folder = scratch
         with tempfile.NamedTemporaryFile("w", suffix=".episode.json", dir=folder, delete=False, encoding="utf-8") as file:
             json.dump(prepared, file, ensure_ascii=False)
@@ -401,7 +434,7 @@ def compiled(path):
     found, topic = compile_topic.schema_check(data)
     if found:
         return None, found
-    episode, _ = compile_topic.compile_topic(topic)
+    episode, _ = compile_topic.compile_topic(topic, folder=Path(path).parent)
     return episode, []
 
 

@@ -4,7 +4,7 @@
  * The episode JSON names pictures relative to its own folder ("images/ab12.png"). Chrome cannot read that folder,
  * so before bundling, render.ts calls `stageImages`: every picture that exists is copied into a temporary public
  * folder under `episode-assets/<src>` (bundle({publicDir}) serves it, and the components load it with
- * staticFile). Missing backdrops and set pieces fall back to the library setting. Missing Commons photos stop staging
+ * staticFile). Missing backdrops and set pieces fall back to the library setting. Missing documentary photos stop staging
  * because the scene and its attribution depend on the image.
  */
 import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync} from "node:fs";
@@ -27,7 +27,8 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
     if (!staged.has(src)) {
       const from = path.resolve(folder, src);
       const inside = path.relative(path.resolve(folder), from);
-      const ok = !inside.startsWith("..") && !path.isAbsolute(inside) && existsSync(from) && statSync(from).isFile();
+      const ok = !inside.startsWith("..") && !path.isAbsolute(inside) && existsSync(from) && statSync(from).isFile()
+        && statSync(from).size > 0;
       if (ok) {
         const to = path.join(publicDir, IMAGE_ROOT, src);
         mkdirSync(path.dirname(to), {recursive: true});
@@ -42,20 +43,32 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
       const photos = [
         ...(scene.photo ? [scene.photo] : []),
         ...(scene.before_after ? [scene.before_after.before, scene.before_after.after] : []),
+        ...(scene.split ? [scene.split.left, scene.split.right] : []),
         ...(scene.board?.items.flatMap(item => item.kind === "photo" ? [item.photo] : []) ?? []),
         ...(scene.cutout?.layout === "subject" ? [scene.cutout.photo] : scene.cutout?.items.map(item => item.photo) ?? []),
         ...(scene.wiki?.photo ? [scene.wiki.photo] : []),
         ...(scene.post?.portrait ? [scene.post.portrait] : []),
       ];
       for (const photo of photos) {
-        if (photo && !usable(photo.src, scene.id, true)) throw new Error(`scene ${scene.id}: Commons image ${photo.src} is missing`);
+        if (photo && !usable(photo.src, scene.id, true)) {
+          const kind = photo.src.startsWith("images/commons/") ? "Commons image" : "photo";
+          throw new Error(`scene ${scene.id}: ${kind} ${photo.src} is missing`);
+        }
+      }
+      if (scene.clip && !usable(scene.clip.src, scene.id, true)) {
+        throw new Error(`scene ${scene.id}: clip ${scene.clip.src} is missing`);
+      }
+      let photo = scene.photo;
+      if (photo && photo.style === "full-bleed" && photo.motion !== "flat") {
+        const hasDepth = usable(`${photo.src}.depth.png`, scene.id, true);
+        photo = {...photo, motion: hasDepth ? "parallax" : "flat"};
       }
       const keepImage = !scene.setting.image || usable(scene.setting.image.src, scene.id);
       const keepPiece = !scene.setpiece || usable(scene.setpiece.src, scene.id);
-      if (keepImage && keepPiece) return scene;
+      if (keepImage && keepPiece) return photo === scene.photo ? scene : {...scene, photo};
       const {image: _image, ...setting} = scene.setting;
       const {setpiece: _setpiece, ...rest} = scene;
-      return {...rest, setting: keepImage ? scene.setting : setting,
+      return {...rest, photo, setting: keepImage ? scene.setting : setting,
         ...(keepPiece ? {setpiece: scene.setpiece} : {})} as typeof scene;
     });
     return {episode: {...episode, scenes}, publicDir};

@@ -168,14 +168,14 @@ def main():
         if is_story and len(saved_director.get("scenes", [])) > len(scene_beats):
             direct_options.pop("saved")
         if chapters:
-            from packaging import chapter_starts
+            from episode_packaging import chapter_starts
 
             direct_options["chapter_starts"] = tuple(chapter_starts(chapters, hook_beats))
         episode = direct(topic, scene_beats, pack, vision_log=vision_log, **direct_options)
         if not episode.get("title"):
             episode["title"] = direct_options.get("title") or topic
         if is_story:
-            from packaging import package_story
+            from episode_packaging import package_story
 
             package_story(episode, direct_options.get("title") or topic, None if preview else beats[-1][1],
                           chapters=chapters, hook_beats=hook_beats)
@@ -197,8 +197,10 @@ def main():
             job = episode_job.load(args.job)
             staged = output.with_suffix(".episode.json")
             import commons
+            import clips
 
-            commons.stage_images(job["episode"], staged.parent)
+            commons.stage_images(job["episode"], staged.parent, source=args.job.parent)
+            clips.stage(job["episode"], staged.parent, source=args.job.parent)
             staged.write_text(json.dumps(job["episode"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             # The narration, for the Java app's script record (the same shape as a planner's shot list).
             output.with_suffix(".shots").write_text(episode_job.shot_lines(job["episode"]), encoding="utf-8")

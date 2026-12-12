@@ -69,7 +69,7 @@ export const PATHS = ["line", "arc", "fall", "drift", "bounce", "curve"] as cons
 export const EFFECTS = ["smoke", "sparkle", "dust", "feathers", "drips", "splash", "glow", "rays", "rain", "leaves",
   "sparks", "bubbles", "embers", "stone-chips", "torch-smoke", "boat-wake", "burst", "beam", "shockwave", "lightning-strike", "sun-disc", "motion-trail",
   "light-cone", "radiant-burst", "dark-entity", "arch-inset", "spreading-stain", "silhouette-crowd"] as const;
-export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe", "slide"] as const;
+export const TRANSITIONS = ["cut", "continue", "dissolve", "double-exposure", "fade-black", "fade-white", "whip", "wipe", "slide", "leak"] as const;
 
 const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as pandora or jar");
 /** An actor or prop id, optionally with a part: "jar" or "jar.lid". */
@@ -77,9 +77,12 @@ const target = z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/);
 export const overlayCopy = (words: number, length: number) => z.string().trim().min(1).max(length)
   .refine(text => /[\p{L}\p{N}]/u.test(text) && text.split(/\s+/).length <= words);
 
+const sourceTag = z.string().trim().min(1).optional();
+
 const seconds = z.number().min(0).max(600);
 
 export const KineticTitle = z.object({
+  source_tag: sourceTag,
   ...titleFields,
   start: seconds.default(0),
   at_word: z.string().trim().min(1).max(32).optional(),
@@ -404,6 +407,7 @@ export const MAX_GRID_CELLS = 200;
  * when given ("4 of 10"), so it suits small counts only.
  */
 export const NumberReveal = z.object({
+  source_tag: sourceTag,
   value: z.number().finite().min(0).max(1e12),
   /** Decimal places shown while counting and at rest. */
   decimals: z.number().int().min(0).max(2).default(0),
@@ -438,7 +442,7 @@ const mapRing = z.array(lonLat).min(3);
 const mapLand = z.array(z.object({name: z.string(), focus: z.boolean().optional(), rings: z.array(mapRing)})).max(400);
 const mapTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
 const mapLabel = overlayCopy(5, 32);
-export const MapBase = z.enum(["flat", "relief"]);
+export const MapBase = z.enum(["flat", "relief", "paper"]);
 
 /**
  * A region map filling the frame (documentary/RegionMap.tsx), as built by tools/stickman/maps.py from a compact spec
@@ -516,6 +520,7 @@ export const MAX_EVENTS = 8;
  * (the last by default). `hand_off` pushes in on that event as the scene ends, into the story shot after it.
  */
 export const Chronology = z.object({
+  source_tag: sourceTag,
   events: z.array(z.object({
     year: yearText,
     label: overlayCopy(7, 44),
@@ -583,29 +588,88 @@ export const DocumentReveal = z.object({
 export const MAX_COMPARE_ROWS = 5;
 export const COMMONS_FOCUS = ["center", "left", "right", "top", "bottom"] as const;
 export const PHOTO_MOVES = ["push-in", "pull-out", "pan-left", "pan-right"] as const;
+export const PhotoMotion = z.enum(["flat", "parallax"]);
+export const Atmosphere = z.enum(["dust", "haze", "heat", "clouds", "rain"]);
+export type AtmosphereKind = z.infer<typeof Atmosphere>;
+export const photoLook = {
+  style: z.enum(["full-bleed", "framed"]).default("full-bleed"),
+  grade: z.enum(["warm", "bw"]).default("warm"),
+};
+export const KEYWORD_IN = 0.6;
+export const keywordFields = {
+  text: overlayCopy(8, 48),
+  sub: overlayCopy(8, 48).optional(),
+  place: z.enum(["top", "center", "bottom", "left", "right"]).default("center"),
+};
+export const Keyword = z.object({...keywordFields, source_tag: sourceTag, start: z.number().nonnegative().default(0),
+  at_word: z.string().trim().min(1).max(32).optional()}).strict();
+export type KeywordSpec = z.infer<typeof Keyword>;
+export const splitFields = {
+  heading: overlayCopy(1, 20).optional(),
+  colour: z.enum(["orange", "blue"]).default("orange"),
+};
+export const waveFields = {
+  label: overlayCopy(8, 48),
+  colour: z.string().regex(/^#[0-9a-f]{6}$/i).default("#59caff"),
+  frequency: z.number().min(0.5).max(8).default(2),
+};
+export const Wave = z.object({...waveFields, source_tag: sourceTag}).strict();
+export type WaveSpec = z.infer<typeof Wave>;
 export const CommonsTitle = z.string().trim().max(260).regex(/^File:[^\[\]{}<>|#\r\n]+$/u,
   "use an exact Commons title beginning with File:");
+const freeLicence = /^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i;
+const freeLicenceMessage = "Use a photo with a public domain, CC0, CC BY or CC BY-SA licence";
 
-const commonsPhoto = {
-  src: z.string().regex(/^images\/commons\/[a-f0-9]{64}\.jpg$/),
-  title: CommonsTitle,
+const mediaCredit = {
+  title: z.string().trim().min(1),
   author: z.string().min(1),
   licence: z.string().min(1),
   licence_url: z.union([z.string().url(), z.literal("")]),
   file_url: z.string().url(),
+  source: z.string().trim().min(1).optional(),
+};
+const photoFields = {
+  ...mediaCredit,
+  src: z.string().regex(/^images\/(?:commons|search)\/[a-f0-9]{64}\.jpg$/),
 };
 
+export const DEFAULT_PHOTO_SOURCE = "Wikimedia Commons";
+export const clipLicence = z.string().trim().regex(freeLicence,
+  "Use a clip with a public domain, CC0, CC BY or CC BY-SA licence");
+export const clipSource = z.string().trim().url().regex(/^https?:\/\//i, "give the clip's HTTP source URL");
+export const clipGrade = photoLook.grade;
+export const Clip = z.object({
+  ...photoFields,
+  src: z.string().regex(/^clips\/prepared\/[a-f0-9]{64}\.mp4$/),
+  licence: clipLicence,
+  file_url: clipSource,
+  source: z.string().trim().min(1),
+  media_seconds: z.number().min(3).max(8),
+  grade: clipGrade,
+  caption: overlayCopy(8, 48).optional(),
+  atmosphere: Atmosphere.optional(),
+}).strict();
+export type ClipSpec = z.infer<typeof Clip>;
+
 export const Photo = z.object({
-  ...commonsPhoto,
+  ...photoFields,
+  ...photoLook,
   caption: overlayCopy(8, 48).optional(),
   heading: overlayCopy(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
   move: z.enum(PHOTO_MOVES).default("push-in"),
+  motion: PhotoMotion.optional(),
+  atmosphere: Atmosphere.optional(),
   start: z.number().nonnegative().default(0),
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
 
-const labelledPhoto = z.object({...commonsPhoto, label: overlayCopy(3, 20)}).strict();
+const SplitSide = z.object({...photoFields, licence: photoFields.licence.regex(freeLicence, freeLicenceMessage),
+  keyword: Keyword.optional()}).strict();
+export const Split = z.object({...splitFields, source_tag: sourceTag, left: SplitSide, right: SplitSide}).strict();
+export type SplitSpec = z.infer<typeof Split>;
+
+const labelledPhoto = z.object({...photoFields, label: overlayCopy(3, 20)}).strict();
 
 export const BeforeAfter = z.object({
   before: labelledPhoto,
@@ -616,10 +680,9 @@ export const BeforeAfter = z.object({
 }).strict();
 
 const evidencePhoto = z.object({
-  ...commonsPhoto,
+  ...photoFields,
   author: evidenceText(72),
-  licence: evidenceText(36).regex(/^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i,
-    "Use a Commons photo with a public domain, CC0, CC BY or CC BY-SA licence"),
+  licence: evidenceText(36).regex(freeLicence, freeLicenceMessage),
 }).strict();
 const evidenceTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
 
@@ -649,7 +712,7 @@ export type BeforeAfterSpec = z.infer<typeof BeforeAfter>;
 const boardTiming = {start: z.number().nonnegative(), at_word: z.string().trim().min(1).max(32).optional()};
 const boardItem = {id: evidenceId, ...boardTiming};
 const BoardItem = z.discriminatedUnion("kind", [
-  z.object({...boardItem, kind: z.literal("photo"), ...boardPhotoFields, photo: z.object(commonsPhoto).strict()}).strict(),
+  z.object({...boardItem, kind: z.literal("photo"), ...boardPhotoFields, photo: z.object(photoFields).strict()}).strict(),
   z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
   z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
 ]);
@@ -657,11 +720,11 @@ export const Board = z.object({...boardFields, items: z.array(BoardItem).min(1).
   .superRefine((board, ctx) => boardReferences(board, (message, path) => ctx.addIssue({code: "custom", message, path})));
 
 const Portrait = z.object({...cutoutFields, ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
-  layout: z.literal("subject"), photo: z.object(commonsPhoto).strict(),
+  layout: z.literal("subject"), photo: z.object(photoFields).strict(),
   icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...boardTiming}).strict()).max(6).default([]),
 }).strict();
 const Wall = z.object({...cutoutFields, layout: z.literal("wall"),
-  items: z.array(z.object({...evidencePhotoFields, ...boardTiming, photo: z.object(commonsPhoto).strict()}).strict()).min(3).max(6),
+  items: z.array(z.object({...evidencePhotoFields, ...boardTiming, photo: z.object(photoFields).strict()}).strict()).min(3).max(6),
 }).strict();
 export const Cutout = z.discriminatedUnion("layout", [Portrait, Wall]).superRefine((cutout, ctx) => {
   if (cutout.layout === "subject") eyeBarProblems(cutout, (message, path) => ctx.addIssue({code: "custom", message, path}));
@@ -721,11 +784,13 @@ export const factFields = {
 const revealTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
 
 export const Chart = z.object({
+  source_tag: sourceTag,
   ...chartFields,
   series: z.array(z.object({...chartPointFields, ...revealTiming}).strict()).min(2).max(8),
 }).strict();
 
 export const Facts = z.object({
+  source_tag: sourceTag,
   heading: overlayCopy(8, 48),
   items: z.array(z.object({...factFields, ...revealTiming}).strict()).min(3).max(5),
 }).strict();
@@ -991,6 +1056,10 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** Two sides with matching facts filling the frame. */
   compare: Comparison.optional(),
   photo: Photo.optional(),
+  clip: Clip.optional(),
+  keyword: Keyword.optional(),
+  split: Split.optional(),
+  wave: Wave.optional(),
   before_after: BeforeAfter.optional(),
   host: HostShot.optional(),
   wiki: Wiki.optional(),

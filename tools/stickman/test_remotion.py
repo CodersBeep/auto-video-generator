@@ -23,9 +23,9 @@ class RemotionEngineTests(unittest.TestCase):
     def test_story_closing_card_holds_question_through_spoken_cta(self):
         question = "What would you have done?"
         title = "Pandora's Jar"
-        cta = remotion_render.packaging.story_cta(title)
+        cta = remotion_render.episode_packaging.story_cta(title)
         episode = {"title": title, "format": "story", "scenes": [{"id": "opening", "duration": 3.0}]}
-        remotion_render.packaging.package_story(episode, title, question)
+        remotion_render.episode_packaging.package_story(episode, title, question)
 
         def narrate(items, work, ffmpeg, pace, finish, **options):
             return {key: (work / f"voice-{key}.mp3",

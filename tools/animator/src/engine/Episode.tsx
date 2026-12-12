@@ -27,12 +27,15 @@ import {DocumentGraphic} from "../documentary/Document";
 import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
 import {CutawayGraphic} from "../documentary/Cutaway";
-import {BeforeAfterGraphic, PhotoGraphic} from "../documentary/Photo";
+import {BeforeAfterGraphic, ClipGraphic, PhotoGraphic} from "../documentary/Photo";
 import {ChartGraphic} from "../documentary/Chart";
 import {FactsGraphic} from "../documentary/Facts";
 import {HostDesk} from "../host/HostDesk";
 import {KineticTitleGraphic} from "../documentary/KineticTitle";
 import {OverPicture} from "../documentary/kit";
+import {KeywordOverlay} from "../documentary/Keyword";
+import {SplitGraphic} from "../documentary/Split";
+import {WaveGraphic} from "../documentary/Wave";
 
 function pictureFraming(scene: EpisodeSpec["scenes"][number], t: number) {
   const cuts = scene.picture_cuts ?? [];
@@ -43,10 +46,10 @@ function pictureFraming(scene: EpisodeSpec["scenes"][number], t: number) {
 }
 
 function pictureScale(scene: EpisodeSpec["scenes"][number], t: number): number {
-  const {shot, progress} = pictureFraming(scene, t);
-  if (scene.photo || scene.map || !shot) return 1;
-  // A cut has to change the picture clearly: a 3% punch reads as a glitch, so alternate full and a 14% punch-in.
-  return shot % 2 ? 1.14 + 0.02 * progress : 1 + 0.012 * progress;
+  const {shot} = pictureFraming(scene, t);
+  if (scene.photo || scene.clip || scene.map || scene.split || scene.wave || !shot) return 1;
+  // Older staged episodes may still carry picture cuts. Treat them as one slow push, never a jump between crops.
+  return 1 + 0.03 * ease("inOut", t / Math.max(0.1, scene.duration));
 }
 
 function DocumentaryPunch({picture, scene, t}: {
@@ -72,9 +75,8 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     theme = {...theme, spacing: {...theme.spacing,
       safe_x: 0.5 - (0.5 - safe_x) / scale, safe_y: 0.5 - (0.5 - safe_y) / scale}};
   }
-  const framing = pictureFraming(scene, t);
   if (scene.map) return <MapGraphic map={scene.map} theme={theme} t={t} duration={scene.duration} width={width}
-    height={height} framing={framing} />;
+    height={height} />;
   if (scene.quote) return <QuoteGraphic quote={scene.quote} episode={episode} theme={theme} t={t} fps={fps} width={width}
     height={height} />;
   if (scene.chronology) return <TimelineGraphic chronology={scene.chronology} episode={episode} theme={theme} t={t}
@@ -85,8 +87,11 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
   if (scene.process) return <ProcessGraphic process={scene.process} episode={episode} theme={theme} t={t} width={width}
     height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
-  if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration}
-    framing={scene.picture_cuts?.length ? framing : undefined} />;
+  if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} frame={Math.round(t * fps)} />;
+  if (scene.clip) return <ClipGraphic clip={scene.clip} theme={theme} t={t} fps={fps} />;
+  if (scene.split) return <SplitGraphic split={scene.split} theme={theme} t={t} duration={scene.duration}
+    frame={Math.round(t * fps)} width={width} height={height} />;
+  if (scene.wave) return <WaveGraphic wave={scene.wave} theme={theme} t={t} width={width} height={height} />;
   if (scene.wiki) return <WikiGraphic card={scene.wiki} theme={theme} t={t} duration={scene.duration} />;
   if (scene.search) return <SearchGraphic card={scene.search} theme={theme} t={t} duration={scene.duration} />;
   if (scene.headline) return <HeadlineGraphic card={scene.headline} theme={theme} t={t} duration={scene.duration} />;
@@ -121,8 +126,8 @@ export function totalFrames(episode: EpisodeSpec): number {
 
 /** Seconds each transition takes. Overlapping ones run over the end of the outgoing scene. */
 const LENGTH: Record<string, number> = {cut: 0, continue: 0, dissolve: 0.5, "fade-black": 0.35, "fade-white": 0.3, whip: 0.35,
-  wipe: 0.5, slide: 0.7, "double-exposure": 1.5};
-const OVERLAPS = new Set(["dissolve", "double-exposure", "whip", "wipe", "slide"]);
+  wipe: 0.5, slide: 0.7, "double-exposure": 1.5, leak: 0.4};
+const OVERLAPS = new Set(["dissolve", "double-exposure", "whip", "wipe", "slide", "leak"]);
 /** A story's dissolves are slow, like the reference's chains of pictures 4 to 7 s long. */
 const SLOW_DISSOLVE = 0.85;
 
@@ -138,6 +143,14 @@ export function overprint(p: number): number {
 
 type Edge = {kind: string; frames: number};
 
+function LightLeak({progress}: {progress: number}) {
+  const bloom = Math.sin(Math.PI * progress);
+  const centre = 7 + 39 * progress;
+  return <AbsoluteFill aria-hidden data-light-leak style={{pointerEvents: "none", mixBlendMode: "screen", opacity: bloom ** 1.4,
+    background: `radial-gradient(ellipse at ${centre}% 10%, #fff1cc 0%, #ffb151db 21%, #ed561564 46%, transparent 76%), ` +
+      "linear-gradient(107deg, #fa48009c, #ff712536 52%, transparent 87%)"}} />;
+}
+
 /**
  * Applies a scene's incoming and outgoing transition. Every scene starts exactly when its narration starts:
  * overlapping transitions draw the new scene over an extra tail of the old one, so the picture never drifts
@@ -151,6 +164,7 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
   if (enter.frames > 0 && frame < enter.frames) {
     const p = ease("inOut", frame / enter.frames);
     switch (enter.kind) {
+      case "leak":
       case "dissolve": style.opacity = p; break;
       // A slow overprint: the incoming picture rises over the outgoing one, which lingers underneath, so the two
       // are both visible for most of the 1.5 s (Shiva dissolving into Shiva).
@@ -179,10 +193,13 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
     }
   }
   return (
-    <AbsoluteFill style={style}>
-      {children}
-      {veil && <AbsoluteFill style={{background: veil.colour, opacity: veil.opacity}} />}
-    </AbsoluteFill>
+    <>
+      <AbsoluteFill style={style}>
+        {children}
+        {veil && <AbsoluteFill style={{background: veil.colour, opacity: veil.opacity}} />}
+      </AbsoluteFill>
+      {enter.kind === "leak" && enter.frames > 0 && frame < enter.frames && <LightLeak progress={frame / enter.frames} />}
+    </>
   );
 }
 
@@ -214,8 +231,13 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
     subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} theme={theme}
     series={episode.series} />;
   // A map, quote card, timeline, document, comparison, process, cutaway or full-frame person card or number is the scene's whole picture.
-  const documentary = documentaryPicture(episode, scene, theme, frame / fps, fps, width, height);
-  const picture = documentary && <DocumentaryPunch picture={documentary} scene={scene} t={frame / fps} />;
+  const t = frame / fps;
+  const documentary = documentaryPicture(episode, scene, theme, t, fps, width, height);
+  const picture = documentary && <>
+    <DocumentaryPunch picture={documentary} scene={scene} t={t} />
+    {scene.keyword && <KeywordOverlay keyword={scene.keyword} t={t} duration={scene.duration}
+      theme={theme} width={width} height={height} />}
+  </>;
   if (picture && ground && overPicture(scene)) return (
     <AbsoluteFill>
       <BackdropPicture episode={episode} scene={ground} context={groundContext} fps={fps} />

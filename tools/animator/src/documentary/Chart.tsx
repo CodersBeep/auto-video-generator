@@ -1,7 +1,7 @@
 import React from "react";
 import type {ChartSpec} from "../spec/schema";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
-import {arrive, Backdrop, cardArea, DATA_IN, Heading} from "./kit";
+import {SourceTag, arrive, Backdrop, cardArea, DATA_IN, Heading} from "./kit";
 
 const numbers = new Intl.NumberFormat("en-US", {maximumFractionDigits: 3});
 function valueText(value: number) {
@@ -111,8 +111,9 @@ export function ChartGraphic({chart, theme, t, width, height}: {chart: ChartSpec
           fontSize: px(Math.min(36, column / 4.6, column * 0.92 / (point.label.length * 0.6)))}}>{point.label}</div>
       </React.Fragment>;
     })}
-    <div style={{...type, position: "absolute", left: px(area.left), width: px(area.width),
-      bottom: height - px(area.bottom), borderTop: `1px solid ${c.accent}`, paddingTop: px(8),
-      color: c.muted, fontSize: px(26), overflowWrap: "anywhere"}}>Source: {chart.source}</div>
+    {chart.source_tag ? <SourceTag text={chart.source_tag} theme={theme} height={height} />
+      : <div style={{...type, position: "absolute", left: px(area.left), width: px(area.width),
+        bottom: height - px(area.bottom), borderTop: `1px solid ${c.accent}`, paddingTop: px(8),
+        color: c.muted, fontSize: px(26), overflowWrap: "anywhere"}}>Source: {chart.source}</div>}
   </Backdrop>;
 }

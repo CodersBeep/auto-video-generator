@@ -1,5 +1,8 @@
 {
   "version": 2,
+  "facts": [
+    {"id": "archive", "claim": "Henry Hardy Cole’s published photograph of the pillar", "value": "1872", "source": "https://commons.wikimedia.org/wiki/File:1872_photograph_of_the_Hindu_Iron_Pillar,_from_the_Qutb_complex_west,_colonnade_of_the_Quwwat-ul-Islam_Mosque_in_the_background.jpg"}
+  ],
   "meta": {
     "id": "iron-pillar-case-board",
     "title": "Photographs of the Iron Pillar",
@@ -92,12 +95,12 @@
         },
         {
           "id": "pillar-wall",
-          "say": "Look at the pillar from three angles. Modern photographs show the shaft from below and the courtyard around it.",
+          "say": "Look at the pillar from different angles. Modern photographs show the shaft from below and the courtyard around it.",
           "show": {
             "type": "cutout",
             "layout": "wall",
             "colour": "blue",
-            "label": "Three views of the pillar",
+            "label": "Views of the Iron Pillar",
             "items": [
               {"file": "File:Iron Pillar at Qutab.jpg", "at_word": "look"},
               {"file": "File:Iron Pillar, Qutub Complex, Delhi.jpg", "at_word": "photographs"},

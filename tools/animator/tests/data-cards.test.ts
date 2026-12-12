@@ -106,3 +106,22 @@ test("documentary pictures reveal chart marks and facts in order and settle for 
   assert.deepEqual(sheetMoments(episode).map(moment => [moment.kind, moment.at]),
     [["chart", 4 + SETTLE], ["chart", 4 + SETTLE], ["chart", 4 + SETTLE], ["facts", 4 + SETTLE]]);
 });
+
+test("documentary cards draw ledger attribution above the subtitle band", () => {
+  const theme = resolveTheme("myth-dark");
+  const source_tag = "UNESCO";
+  const episode = Episode.parse({scenes: [
+    {...staged, id: "chart-credit", chart: {...stagedChart, source_tag}},
+    {...staged, id: "facts-credit", facts: {...stagedFacts, source_tag}},
+    {...staged, id: "number-credit", number: {value: 1600, label: "Years later", layout: "full", start: 0, source_tag}},
+    {...staged, id: "timeline-credit", chronology: {events: [{year: "400", label: "Made", start: 0.5},
+      {year: "1993", label: "Listed", start: 2}], source_tag}},
+    {...staged, id: "title-credit", kinetic_title: {text: "1,600", style: "count", source_tag}},
+  ]});
+  for (const scene of episode.scenes) {
+    const markup = renderToStaticMarkup(documentaryPicture(episode, scene, theme, 3, 24, 1920, 1080));
+    assert.match(markup, /Source: UNESCO/);
+    assert.doesNotMatch(markup, /Source: Example source/);
+    assert.match(markup, /right:[\d.]+%;bottom:[\d.]+%/);
+  }
+});

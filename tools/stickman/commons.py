@@ -19,6 +19,7 @@ CACHE = Path(__file__).resolve().parents[2] / "storage" / "cache" / "commons"
 IMAGE_PATH = re.compile(r"images/commons/([a-f0-9]{64}\.jpg)")
 CC_LICENCE = r"CC BY(?:-SA)? (\d+(?:\.\d+)*)(?: ((?!NC\b|ND\b)[A-Z]{2,3}|International|Unported|Generic))?"
 FREE_LICENCE = re.compile(rf"(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|{CC_LICENCE})", re.I)
+GENERATED = re.compile(r"\b(?:ai[- _]?generated|generative[- _]ai|midjourney|dall[- _·]?e|stable diffusion)\b", re.I)
 
 
 class CommonsError(ValueError):
@@ -70,16 +71,32 @@ def _read(url):
         raise CommonsError(f"Wikimedia request failed: {error}") from error
 
 
-def _query(**params):
+def _query(*, read=None, photos_only=False, **params):
+    fields = "url|extmetadata|size|mediatype" if photos_only else "url|extmetadata|size"
     url = API + "?" + urlencode(dict(action="query", format="json", formatversion=2, prop="imageinfo",
-                                     iiprop="url|extmetadata|size", iiurlwidth=1920, **params))
-    response = _read(url)
+                                     iiprop=fields, iiurlwidth=1920, **params))
+    cached = CACHE / "search" / (hashlib.sha256(url.encode()).hexdigest() + ".json")
+    response = None
+    if photos_only:
+        try:
+            response = cached.read_bytes()
+        except FileNotFoundError:
+            pass
+    fetched = response is None
+    if fetched:
+        response = (read or _read)(url)
     try:
         data = json.loads(response)
     except (ValueError, UnicodeError) as error:
         raise CommonsError("Wikimedia returned invalid JSON") from error
     if "error" in data:
         raise CommonsError(data["error"].get("info", "Wikimedia API error"))
+    if photos_only and fetched:
+        try:
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            _atomic_write(cached, response)
+        except OSError as error:
+            raise CommonsError(f"cannot write the Commons search cache: {error}") from error
     return data.get("query", {}).get("pages", [])
 
 
@@ -94,8 +111,10 @@ def _candidate(page):
         return plain(metadata.get(name, {}).get("value", ""))
 
     licence = field("LicenseShortName")
-    if not FREE_LICENCE.fullmatch(licence):
+    if not allowed_licence(licence, field("LicenseUrl")):
         raise CommonsError(f"{title}: licence {licence or 'unknown'} is not allowed")
+    if any(GENERATED.search(text) for text in (title, field("Categories"), field("ImageDescription"), field("Credit"))):
+        raise CommonsError(f"{title}: AI-generated images are not allowed")
     thumbnail = urlsplit(info.get("thumburl") or info.get("url", ""))
     if thumbnail.scheme != "https" or thumbnail.hostname not in ("upload.wikimedia.org", "thumb.wikimedia.org"):
         raise CommonsError(f"{title}: Wikimedia did not supply a usable thumbnail")
@@ -126,12 +145,34 @@ def _licence_url(licence):
     return f"https://creativecommons.org/licenses/{kind}/{version}/{port}"
 
 
-def search(query):
+def allowed_licence(name, url=""):
+    """Reject unknown labels and contradictory Creative Commons URLs."""
+    if not isinstance(name, str) or not FREE_LICENCE.fullmatch(name):
+        return False
+    if not url:
+        return True
+    expected = urlsplit(_licence_url(name))
+    actual = urlsplit(url)
+    if (actual.hostname or "").removeprefix("www.") != "creativecommons.org":
+        return expected.hostname != "creativecommons.org"
+    parts = actual.path.lower().strip("/").split("/")
+    if expected.hostname != "creativecommons.org":
+        return parts[:3] in (["publicdomain", "mark", "1.0"], ["publicdomain", "zero", "1.0"])
+    return parts[:3] == expected.path.strip("/").split("/")[:3]
+
+
+def search(query, *, photos_only=False):
     """Return allowed candidates in preferred order and reasons for discarded results."""
     accepted, rejected = [], []
-    for page in _query(generator="search", gsrsearch=query, gsrnamespace=6, gsrlimit=20, gsrwhat="text"):
+    if photos_only:
+        query += ' -incategory:"AI-generated images"'
+    for page in _query(photos_only=photos_only, generator="search", gsrsearch=query, gsrnamespace=6, gsrlimit=20,
+                       gsrwhat="text"):
         try:
-            accepted.append(_candidate(page))
+            candidate = _candidate(page)
+            if photos_only and page["imageinfo"][0].get("mediatype") != "BITMAP":
+                raise CommonsError(f"{candidate.credit.title}: expected a bitmap photo")
+            accepted.append(candidate)
         except CommonsError as error:
             rejected.append(str(error))
     accepted.sort(key=lambda item: (item.width < 1280, item.width < item.height))
@@ -172,7 +213,7 @@ def get(title):
     try:
         if image.stat().st_size:
             credit = Credit(**json.loads(metadata.read_text(encoding="utf-8")))
-            if FREE_LICENCE.fullmatch(credit.licence):
+            if allowed_licence(credit.licence, credit.licence_url):
                 if not credit.licence_url:
                     credit = Credit(credit.title, credit.author, credit.licence, _licence_url(credit.licence), credit.file_url)
                     _atomic_write(metadata, json.dumps(asdict(credit), ensure_ascii=False, indent=2).encode("utf-8"))
@@ -199,6 +240,8 @@ def photos(scene):
         return (scene["photo"],)
     if pair := scene.get("before_after"):
         return pair["before"], pair["after"]
+    if split := scene.get("split"):
+        return split["left"], split["right"]
     if board := scene.get("board"):
         return tuple(item["photo"] for item in board["items"] if item["kind"] == "photo")
     if cutout := scene.get("cutout"):
@@ -210,23 +253,33 @@ def photos(scene):
 
 
 def stage_images(episode, folder, *, source=None):
-    """Copy cached JPEGs beside an episode for the animator's relative image staging."""
+    """Stage documentary media beside an episode and prepare offline photo depth."""
+    import depth
+    import images
+
+    depths = {}
     for scene in episode["scenes"]:
+        # Clips are staged by clips.stage.
         for photo in photos(scene):
             src = photo["src"]
-            match = IMAGE_PATH.fullmatch(src)
+            match = IMAGE_PATH.fullmatch(src) or images.IMAGE_PATH.fullmatch(src)
             if not match:
-                raise CommonsError(f"beat {scene['id']}: invalid Commons image path {src}")
+                raise CommonsError(f"beat {scene['id']}: invalid photo path {src}")
+            cache = CACHE if src.startswith("images/commons/") else images.CACHE
             target = Path(folder) / src
-            if target.is_file() and target.stat().st_size:
-                continue
-            try:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                local = Path(source) / src if source else target
-                original = local if local.is_file() and local.stat().st_size else CACHE / match[1]
-                _atomic_write(target, original.read_bytes())
-            except OSError as error:
-                raise CommonsError(f"beat {scene['id']}: cannot stage {photo['title']}: {error}") from error
+            if not target.is_file() or not target.stat().st_size:
+                try:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    local = Path(source) / src if source else target
+                    original = local if local.is_file() and local.stat().st_size else cache / match[1]
+                    _atomic_write(target, original.read_bytes())
+                except OSError as error:
+                    raise CommonsError(f"beat {scene['id']}: cannot stage {photo['title']}: {error}") from error
+            if photo is scene.get("photo") and photo.get("style") != "framed" and photo.get("motion") != "flat":
+                if target not in depths:
+                    depths[target] = depth.stage(target)
+                if depths[target]:
+                    photo["motion"] = "parallax"
 
 
 def main():

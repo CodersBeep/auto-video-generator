@@ -3,8 +3,11 @@
 import json
 import math
 from pathlib import Path
+import re
 
 import ai_episode
+import commons
+import facts
 
 MIN_CHAPTER = 10
 SUBSCRIBE = "Subscribe for more animated myths."
@@ -94,6 +97,66 @@ def thumbnail_phrases(raw, titles=()):
     return phrases[:3]
 
 
+def attributed_description(episode, description, chapters="", ledger_sources=None):
+    """Reserve description space for every source and picture credit."""
+    credits, footage, sources = {}, {}, {}
+    for scene in episode["scenes"]:
+        for photo in commons.photos(scene):
+            credits.setdefault((photo.get("src"), photo["file_url"]), photo)
+        if clip := scene.get("clip"):
+            footage.setdefault((clip["file_url"], clip["author"], clip["licence"]), clip)
+        for kind, label in (("wiki", "title"), ("headline", "outlet"), ("post", "name")):
+            if evidence := scene.get(kind):
+                attribution = f"{evidence[label]} — Wikipedia · CC BY-SA 4.0" if kind == "wiki" else evidence[label]
+                sources.setdefault(evidence["url"], f"{attribution} — {evidence['url']}")
+    if ledger_sources:
+        for url, publisher in ledger_sources.items():
+            sources.setdefault(url, f"{publisher} — {url}")
+        heading = re.search(r"(?im)^Sources:?[^\S\n]*$", description)
+        if heading:
+            tail = description[heading.end():].lstrip("\n")
+            block, _, rest = tail.partition("\n\n")
+            for line in block.splitlines():
+                url = re.search(r"https://[^\s<>]+", line)
+                if url and facts.source_url(url[0]):
+                    publisher = facts.publisher({"source": url[0]})
+                    attribution = line.strip().removeprefix("- ")
+                    sources.setdefault(url[0], f"{publisher} — {url[0]}" if attribution == url[0] else attribution)
+                elif line.strip():
+                    sources.setdefault(line, line.strip())
+            description = "\n\n".join(part for part in (description[:heading.start()].rstrip(), rest) if part)
+    if credits or footage or sources:
+        blocks = []
+        if sources:
+            blocks.append("Sources\n" + "\n".join(sources.values()))
+
+        def credit_block(fields):
+            parts = list(blocks)
+            for heading, group in (("Photos", credits), ("Video clips", footage)):
+                if group:
+                    parts.append(heading + "\n" + "\n".join(" — ".join(item[key] for key in fields)
+                                                           for item in group.values()))
+            return "\n\n".join(parts).replace("<", "‹").replace(">", "›")
+
+        fields = ("author", "licence", "file_url")
+        block = credit_block(("title", *fields))
+        if (credits or footage) and len(block.encode("utf-8")) > 5000:
+            block = credit_block(fields)
+        room = 5000 - len(block.encode("utf-8"))
+        if room < 0:
+            label = "source and picture credits" if footage else "source and photo credits" if sources else "Photos credits block"
+            raise ValueError(f"YouTube description: the {label} exceeds 5000 bytes")
+        chapters_size = len(chapters.encode("utf-8")) + 2 if chapters else 0
+        if chapters_size > room:
+            chapters, chapters_size = "", 0
+        description = description.encode("utf-8")[:max(0, room - chapters_size - 2)]
+        description = description.decode("utf-8", errors="ignore").rstrip()
+        description = "\n\n".join(part for part in (description, chapters, block) if part)
+    elif chapters:
+        description = "\n\n".join(part for part in (description, chapters) if part)
+    return description[:5000]
+
+
 def metadata(episode, fallback_title):
     """Write all editorial copy in one tracked Haiku completion."""
     settings = ai_episode.claude_settings("claude-haiku-5-5")
@@ -137,7 +200,8 @@ def metadata(episode, fallback_title):
     if source:
         sections.append(f"Source text: {source}")
     sections.append(SUBSCRIBE)
-    return {"titles": titles, "description": "\n\n".join(sections), "chapters": markers,
+    description = attributed_description(episode, "\n\n".join(sections))
+    return {"titles": titles, "description": description, "chapters": markers,
             "source_text": source, "tags": tags, "thumbnail_words": [word.upper() for word in words]}
 
 

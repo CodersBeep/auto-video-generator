@@ -6,7 +6,7 @@ import ai_episode
 import director
 import explainers
 import myth_actions
-import packaging
+import episode_packaging
 import packs
 
 
@@ -86,8 +86,10 @@ class MythActionTests(unittest.TestCase):
                           shot("s3", f"Our story is called {title}."),
                           shot("s4", "A traveler arrives."), shot("s5", "The traveler sits.")]
                 episode = {"scenes": copy.deepcopy(scenes)}
-                packaging.package_story(episode, title, None, chapters=[{"name": "The arrival", "beats": 4},
-                                                                          {"name": "The wait", "beats": 1}])
+                episode_packaging.package_story(
+                    episode, title, None,
+                    chapters=[{"name": "The arrival", "beats": 4}, {"name": "The wait", "beats": 1}],
+                )
                 cards = [s for s in episode["scenes"] if s.get("card")]
                 self.assertEqual([("", 2.5, "dissolve")] * 2,
                                  [(s["narration"], s["duration"], s["transition_in"]) for s in cards])
