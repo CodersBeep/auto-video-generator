@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "fps": 24,
+  "scenes": [
+    {
+      "id": "medium-open",
+      "duration": 4,
+      "host": {"gesture": "open", "at_word": "answer"},
+      "words": [{"t": 0.35, "end": 0.55, "text": "The"}, {"t": 1, "end": 1.55, "text": "answer"},
+        {"t": 1.66, "end": 1.81, "text": "is"}, {"t": 1.89, "end": 2.14, "text": "close."}],
+      "captions": [{"start": 0.35, "end": 2.38, "lines": ["The answer is close."]}]
+    },
+    {
+      "id": "close-pause",
+      "duration": 4,
+      "host": {"framing": "close", "gesture": "none"},
+      "words": [[0.5, 0.9, "Look"], [1.52, 1.9, "closer."]],
+      "captions": [{"start": 0.5, "end": 2.15, "lines": ["Look closer."]}]
+    },
+    {
+      "id": "angle-count",
+      "duration": 4,
+      "host": {"framing": "angle", "gesture": "count", "at_word": "two"},
+      "words": [{"t": 1, "end": 1.42, "text": "Two"}, {"t": 1.47, "end": 1.94, "text": "details."}],
+      "captions": [{"start": 1, "end": 2.15, "lines": ["Two details."]}]
+    }
+  ]
+}

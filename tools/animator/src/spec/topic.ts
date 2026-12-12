@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
-  CommonsTitle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields} from "./schema";
+  CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -315,8 +315,10 @@ export const FactsShow = z.object({
   items: z.array(z.union([factFields.text, z.object({...factFields, ...timing}).strict()])).min(3).max(5),
 }).strict();
 
+export const HostShow = HostShot.extend({type: z.literal("host")});
+
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, ChartShow, FactsShow]);
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, HostShow, ChartShow, FactsShow]);
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -344,7 +346,7 @@ export const Beat = z.object({
         path: ["show", kind, index]}))) : []),
     ...(beat.show?.type === "timeline" ? beat.show.events.map((event: {at_word?: string; at?: number},
       index: number) => ({over: event, path: ["show", "events", index]})) : []),
-    ...((beat.show?.type === "document" || beat.show?.type === "photo" || beat.show?.type === "before_after")
+    ...((beat.show?.type === "document" || beat.show?.type === "photo" || beat.show?.type === "before_after" || beat.show?.type === "host")
       ? [{over: beat.show, path: ["show"]}] : []),
     ...(beat.show?.type === "compare" ? (beat.show.rows ?? []).map((row, index) =>
       ({over: row, path: ["show", "rows", index]})) : []),
@@ -460,6 +462,7 @@ export const Topic = z.object({
     title: z.string().trim().min(1).max(100),
     /** The series named on the series card and the end card ("History Stories"). */
     series: z.string().trim().min(1).max(60).optional(),
+    host: HostLook.optional(),
     /** What the voice says on the series card. Left out: "You're watching <series>." (with the channel when
      * CHANNEL_NAME is set); false keeps the card silent. */
     series_line: z.union([z.string().trim().min(8).max(120), z.literal(false)]).optional(),
@@ -482,12 +485,14 @@ export const Topic = z.object({
   const issue = (message: string, path: (string | number)[]) => ctx.addIssue({code: "custom", message, path});
   const cloth = PALETTES[topic.palette]?.cloth;
   if (!cloth) issue(`palette ${topic.palette} does not exist`, ["palette"]);
-  for (const [who, look] of Object.entries(topic.cast)) {
+  const looks = Object.entries(topic.cast).map(([who, look]) => ({path: ["cast", who], look}));
+  if (topic.meta.host) looks.push({path: ["meta", "host"], look: topic.meta.host});
+  for (const {path, look} of looks) {
     for (const key of ["colour", "accent", "hair_colour", "force_accent"] as const) {
       const value = (look as Record<string, unknown>)[key];
       if (cloth && typeof value === "string" && !value.startsWith("#") && !Object.hasOwn(cloth, value)) {
         issue(`${value} is not a cloth colour (it would be drawn in clay); use one of ${Object.keys(cloth).join(", ")}, or a hex colour`,
-          ["cast", who, key]);
+          [...path, key]);
       }
     }
   }
@@ -508,7 +513,7 @@ export const Topic = z.object({
     if (chapter.emblem && role !== "chapter" && role !== "legacy") issue("only chapter and legacy cards take an emblem", [...path, "emblem"]);
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingShow = chapter.beats[0]?.show?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after")) {
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "host")) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -591,6 +596,7 @@ export function topicManifest() {
     document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
+    host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
     photo: "{file (exact Commons File: title), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +

@@ -27,6 +27,7 @@ import {CutawayGraphic} from "../documentary/Cutaway";
 import {BeforeAfterGraphic, PhotoGraphic} from "../documentary/Photo";
 import {ChartGraphic} from "../documentary/Chart";
 import {FactsGraphic} from "../documentary/Facts";
+import {HostDesk} from "../host/HostDesk";
 import {OverPicture} from "../documentary/kit";
 
 /**
@@ -36,6 +37,7 @@ import {OverPicture} from "../documentary/kit";
 export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["scenes"][number], theme: Theme, t: number,
   fps: number, width: number, height: number): React.ReactNode {
   if (scene.replay) return null;
+  if (scene.host) return <HostDesk episode={episode} scene={scene} t={t} />;
   if (scene.map) return <MapGraphic map={scene.map} theme={theme} t={t} duration={scene.duration} width={width} height={height} />;
   if (scene.quote) return <QuoteGraphic quote={scene.quote} episode={episode} theme={theme} t={t} fps={fps} width={width}
     height={height} />;

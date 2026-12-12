@@ -237,3 +237,38 @@ A `before_after` takes `before` and `after` objects, each with a `file` and a `l
 ```
 
 The cache lives at `storage/cache/commons/`. The compile command copies assets alongside the staged episode under `images/commons/`. Keep that directory with the episode if you move it. The topic's generated YouTube description includes a deduplicated Photos credit block.
+
+## Desk host in version 2 topics
+
+Use a `host` show to cut to the same presenter between documentary cards.
+The default presenter is the front-facing man in a red tee with cream trim.
+Set `meta.host` once to use a different front-view human cast look.
+
+```json
+{
+  "id": "back-at-desk",
+  "say": "Two details stand out.",
+  "show": {"type": "host", "framing": "angle", "gesture": "count", "at_word": "Two"}
+}
+```
+
+Framing defaults to `medium`. Use `close` for a head-and-chest shot or
+`angle` for an off-centre view of the same set. Choose `open`, `point`,
+`count`, `shrug`, or `none`, or omit the gesture for gentle open-hand
+emphasis on stressed words. Use `at_word` to cue a specific gesture.
+The compiler uses plain cuts into and out of the host, and the usual captions
+can play over the desk shot.
+
+The host's mouth follows the narration pipeline's word intervals even when
+captions are disabled. A hand-authored episode can provide scene `words` as
+`{t, text, end?}` objects with scene-relative seconds. Caption word timings
+are also supported. The contact sheet samples a frame with the mouth open when
+the scene has suitable timed words.
+
+```sh
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-host-sample.json
+cd tools/animator
+npx tsx render.ts check tests/fixtures/host-desk.episode.json
+npx tsx render.ts stills tests/fixtures/host-desk.episode.json tests/output/host \
+  medium-open@1.12 close-pause@0.72 close-pause@1.2 angle-count@1.23
+```
