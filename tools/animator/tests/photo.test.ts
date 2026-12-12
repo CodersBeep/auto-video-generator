@@ -121,6 +121,27 @@ test("parallax increases motion with depth while keeping scale below six percent
   assert.deepEqual(coverCrop(1, 2), [1, 0.5]);
 });
 
+test("both six-second pans still sample inside the photo at all frame edges", () => {
+  for (const move of ["pan-left", "pan-right"] as const) {
+    const {farPan, nearPan, farScale, nearScale} = parallaxMotion(move, 6, 6);
+    // Both motion extremes bound the shader's inverse samples for every depth between them.
+    for (const [pan, scale] of [[farPan, farScale], [nearPan, nearScale]]) {
+      for (const aspect of [1, 16 / 9, 2.5]) {
+        const [cropX, cropY] = coverCrop(aspect, 16 / 9);
+        for (const edge of [0, 1]) {
+          const u = 0.5 + (edge - 0.5 - pan) / scale;
+          const v = 0.5 + (edge - 0.5) / scale;
+          for (const focus of [0, 0.5, 1]) {
+            const x = focus + (u - focus) * cropX;
+            const y = focus + (v - focus) * cropY;
+            assert.ok(x > 0 && x < 1 && y > 0 && y < 1, `${move} sampled (${x}, ${y})`);
+          }
+        }
+      }
+    }
+  }
+});
+
 test("staging selects parallax for a full-bleed photo with a sidecar and otherwise falls back", t => {
   const folder = mkdtempSync(path.join(os.tmpdir(), "photo-depth-"));
   t.after(() => rmSync(folder, {recursive: true, force: true}));
@@ -169,6 +190,7 @@ test("documentary frames include photo credits and a moving wipe, and the sheet 
   }));
   assert.match(html(0, 3), /Temple and cliff/);
   assert.match(html(0, 3), /Photo: Archive 1, CC BY 4.0, Wikimedia Commons/);
+  assert.match(html(0, 3), /data-atmosphere="dust"[^>]*><svg[^>]*style="opacity:0\.[0-4]/);
   const sourced = {...episode.scenes[0], photo: {...episode.scenes[0].photo!, source: "Library of Congress"}};
   assert.match(html(0, 3, sourced), /Photo: Archive 1, CC BY 4.0, Library of Congress/);
   for (const atmosphere of Atmosphere.options) {

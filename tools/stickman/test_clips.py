@@ -147,13 +147,51 @@ def test_nasa_checks_search_and_embedded_copyright(recorded, monkeypatch):
 def test_relevance_requires_specific_terms(recorded):
     candidate = clips.named("file", COMMONS_FILE)
     assert clips.relevance("Bhatsa Monsoon", candidate) >= clips.THRESHOLD
-    assert clips.relevance("overflow", candidate) >= clips.THRESHOLD
+    assert clips.relevance("overflow", candidate) == 0
+    assert clips.relevance("Bhatsa Dam", replace(candidate, title="Bhatsa flood")) == 0
     assert clips.relevance("Moon south pole", replace(candidate, title="Moon from above")) < clips.THRESHOLD
     assert clips.relevance("monsoon India", replace(candidate, tags="")) < clips.THRESHOLD
     assert clips.relevance("aerial archival video footage", candidate) == 0
     assert clips.relevance("dam", replace(candidate, title="damaged", description="", tags="")) == 0
     launch = replace(candidate, title="Artemis II Liftoff", description="After Artemis I liftoff.", tags="")
     assert clips.relevance("Artemis I liftoff", launch) == 0
+
+
+@pytest.mark.parametrize(("query", "title", "description", "tags", "author", "passes"), [
+    ("Kutch", "Southern Link Project in Gujarat - video by Megha Engineering.webm",
+     "Southern Link Project in Kutch, Gujarat", "Kutch", "Megha Engineering and Infrastructures Ltd", False),
+    ("Qutub Minar", "Nina Grosup, or Rani Tara Devi of Kapurthala",
+     "An account of the events at Delhi's Qutub Minar", "Kapurthala Qutub Minar Jagatjit Singh Nina Grosup", "", False),
+    ("Moon south pole", "World Leader Lunar Scientist and Cosmologist Fang Ruida on Space Age - Moon Revolution, "
+     "Planetary Revolution - Battle for the Moon - Moon Immigrant Moon Transformation "
+     "(Alice 2021v.2.2 English French Russian version ________(Alice/Bers)_____",
+     "The Moon's South Pole", "Space moon", "Alice Bers.", False),
+    ("Kutch", "Kutch Water Project - video by Megha Engineering", "", "", "Megha Engineering", False),
+    ("Kutch", "Kutch Tourism Promo", "", "", "", False),
+    ("Qutub Minar", "Nina Grosup: Qutub Minar", "", "", "", False),
+    ("Qutub Minar", "Qutub Minar: Biography of Nina Grosup", "", "", "", False),
+    ("Moon south pole", "Cosmologist Fang Ruida on the Moon's South Pole", "", "moon south pole", "", False),
+    ("monsoon India", "Periyar river in Monsoon 2025 at Abhayaranyam Kaprikkadu Ecotourism VID 20250618 124639697.webm",
+     "", "Periyar River|Images from Wiki Loves Earth 2025 in India", "Ranjith Siji", True),
+    ("monsoon India", "Bhatsa Dam in Monsoon Part 1.webm", "", "Spillways in India|Bhatsa Dam", "Feroze Ahmad 2", True),
+    ("monsoon India", "Bhatsa Dam in Monsoon Part 2.webm", "", "Spillways in India|Bhatsa Dam", "Feroze Ahmad 2", True),
+    ("Moon south pole", "Tour of NASA Moon Rover South Pole Landing Site", "", "viper moon south pole", "NASA", True),
+    ("Moon south pole", "NASA Selects Landing Site for First Robotic Moon Rover",
+     "", "viper nobile crater south pole moon", "NASA", True),
+    ("Moon south pole", "NASA is sending a rover to hunt for water on the Moon",
+     "", "viper rover moon lunar south pole", "NASA", True),
+])
+def test_search_smoke_titles(recorded, monkeypatch, query, title, description, tags, author, passes):
+    candidate = replace(clips.named("file", COMMONS_FILE), title=title, description=description, tags=tags, author=author)
+    monkeypatch.setattr(clips, "search_rows", lambda source, *_: [(title, lambda: candidate, ())] if
+                        source == candidate.source else [])
+    assert clips.search(query) == ([candidate] if passes else [])
+
+
+@pytest.mark.parametrize("label", ["Talk", "Lecture", "Speech", "Interview", "News Programme"])
+def test_archive_rejects_spoken_programmes(label):
+    with pytest.raises(clips.ClipError, match="interview, lecture or similar"):
+        clips.reject_content(f"Qutub Minar {label}")
 
 
 def test_clean_segment_respects_slate_black_intervals_and_authored_start():
@@ -214,7 +252,7 @@ def test_compile_clip_inputs_and_credits(recorded, tmp_path, monkeypatch, input_
         sample.parent.mkdir()
         sample.touch()
         show.update(author="Camera operator", licence="CC BY 4.0", source="https://example.org/video")
-    beat = {"id": "footage", "say": "The temple walls stand just above the valley below.", "show": show}
+    beat = {"id": "footage", "say": "The temple walls stand above Bhatsa Dam, overlooking the valley below.", "show": show}
     topic = normalize(topic_with(beat))
     episode, _ = compile_topic.compile_topic(topic, stage=False, folder=tmp_path)
     scene = next(scene for scene in episode["scenes"] if scene["id"] == "footage")
@@ -238,7 +276,8 @@ def credit(candidate):
 
 def test_autofill_spacing_and_query_anchors(recorded, monkeypatch):
     wiki = clips.named("file", COMMONS_FILE)
-    broll = [replace(wiki, file_url=f"https://example.org/{index}") for index in range(8)]
+    unrelated = replace(wiki, title="Monsoon over Kerala", description="Water flows at Bhatsa Dam.", tags="")
+    broll = [unrelated, *(replace(wiki, file_url=f"https://example.org/{index}") for index in range(8))]
     queries = []
 
     def search(query):
@@ -256,6 +295,7 @@ def test_autofill_spacing_and_query_anchors(recorded, monkeypatch):
     assert [i for i, scene in enumerate(scenes) if "clip" in scene] == [2, 5, 8]
     assert queries == ["Bhatsa Dam"]
     assert len({scene["clip"]["file_url"] for scene in scenes if scene.get("clip")}) == 3
+    assert scenes[5]["clip"]["title"] == wiki.title
     assert scenes[5]["clip"]["grade"] == "bw"
 
 

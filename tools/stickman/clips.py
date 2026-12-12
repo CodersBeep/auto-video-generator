@@ -35,8 +35,19 @@ LOG = logging.getLogger(__name__)
 AI = re.compile(r"\b(?:a\.?i\.?[\s_-]+(?:generated|created|made|video)|"
                 r"(?:generated|created|made)[\s_-]+(?:by|with|using)[\s_-]+a\.?i\b|"
                 r"synthetic[\s_-]+media|text[\s_-]+to[\s_-]+video)\b", re.I)
-TALK = re.compile(r"\b(?:lectures?|webinars?|podcasts?|panel discussion|talking[- ]head|"
-                  r"(?:press|news) (?:conference|briefing)|keynote address|interviews?|speeches|symposium)\b", re.I)
+TALK = re.compile(r"\b(?:lectures?|talks?|webinars?|podcasts?|panel discussion|talking[- ]head|"
+                  r"(?:press|news) (?:conference|briefing|program(?:me)?s?|bulletins?|broadcasts?|reports?)|"
+                  r"newscasts?|keynote address|interviews?|speech(?:es)?|symposium)\b", re.I)
+PROMO = re.compile(r"\b(?:promos?|promotional|adverts?|advertisements?|corporate)\b", re.I)
+COMPANY = re.compile(r"\b(?:engineering|construction|industries|infrastructure|corporation|company|"
+                     r"limited|ltd|inc|llc|gmbh|pvt)\b", re.I)
+BIOGRAPHY = re.compile(r"\b(?:biograph\w*|personal profile|life (?:and times )?of)\b", re.I)
+PERSON_ROLE = re.compile(r"\b(?i:scientist|cosmologist|professor|president|minister|dr\.?|"
+                         r"mr\.?|mrs\.?|ms\.?|sir|rani|raja) (?:[A-Z][\w'’-]* ){1,3}[A-Z][\w'’-]*")
+NAME_WORD = re.compile(r"[A-Z][a-z]+(?:[-'’][A-Z]?[a-z]+)*")
+PLACE_WORDS = set("abbey base bay bridge canyon castle cathedral city coast dam desert falls fort glacier "
+                  "harbor harbour hill island lake minar moon mosque mountain museum palace park pass pole "
+                  "river road sea site street temple tower valley village volcano".split())
 ILLUSTRATION = re.compile(r"\b(?:animations?|simulations?|visualizations?|visualisations?|artist(?:'s|’s)? "
                           r"(?:concept|impression)|cgi|gameplay|video games?|animated)\b", re.I)
 PRODUCED = re.compile(r"\b(?:this week (?:at |@)NASA|official (?:nasa )?trailer|anniversary discussion)\b", re.I)
@@ -150,37 +161,58 @@ def reject_content(title, description="", tags="", *, archive=True):
 
 
 def terms(text):
+    return set(term_words(text))
+
+
+def term_words(text):
     text = unicodedata.normalize("NFKD", text.casefold())
     text = "".join(char for char in text if not unicodedata.combining(char))
-    return {word for word in re.findall(r"[^\W\d_]+", text) if len(word) >= 3 and word not in GENERIC}
+    return [word for word in re.findall(r"[^\W\d_]+", text) if len(word) >= 3 and word not in GENERIC]
 
 
 def numbered_subjects(text):
     return {(word, ROMAN.get(number, number)) for word, number in NUMBERED.findall(text.casefold())}
 
 
+def profile(query, title, tags):
+    """Identify titles led by a person other than the requested subject."""
+    head = re.split(r"[,;:|]|\s+[–—-]\s+|\s+of\s+", title, maxsplit=1)[0]
+    words = head.split()
+    name = PERSON_ROLE.search(head)
+    if name:
+        return not terms(query) <= terms(name[0])
+    if 2 <= len(words) <= 3 and all(NAME_WORD.fullmatch(word) for word in words):
+        if not terms(head) & PLACE_WORDS and not terms(head) <= terms(query):
+            return True
+    return bool(BIOGRAPHY.search(f"{title} {tags}") and
+                (terms(query) & PLACE_WORDS or len(terms(query)) == 1))
+
+
 def relevance(query, candidate):
-    """Score specific query words in title, description or tags, with exact word boundaries."""
-    wanted = terms(query)
-    if not wanted:
+    """Require the subject in the title and use tags for supporting query terms."""
+    query_words = term_words(query)
+    wanted = set(query_words)
+    if not query_words:
         return 0.0
-    title = terms(candidate.title)
-    description = " ".join(candidate.description.split()[:60])
-    lead = terms(description)
+    label = re.sub(r"\.(?:webm|ogv|ogg|mp4)$", "", candidate.title, flags=re.I)
+    title_words = term_words(label)
+    title = set(title_words)
     tagged = terms(candidate.tags)
-    matched = wanted & (title | lead | tagged)
-    if len(matched) < min(3, len(wanted)):
+    if query_words[0] not in title or not wanted <= (title | tagged):
         return 0.0
-    if len(wanted) > 1 and not wanted & title and not wanted <= lead:
+    if len(query_words) == 2 and query_words[1] in PLACE_WORDS:
+        if tuple(query_words) not in zip(title_words, title_words[1:]):
+            return 0.0
+    if profile(query, label, candidate.tags):
         return 0.0
     # Distinguish numbered subjects such as Artemis I and Artemis II.
     title_ids = numbered_subjects(candidate.title)
-    other_ids = numbered_subjects(f"{description} {candidate.tags}")
+    other_ids = numbered_subjects(candidate.tags)
     for word, number in ((word, number) for word, number in numbered_subjects(query) if word in wanted):
         matches = {pair for pair in title_ids if pair[0] == word}
         if (word, number) not in (matches or other_ids):
             return 0.0
-    return (len(wanted & title) + 0.9 * len(matched - title)) / len(wanted)
+    return (len(wanted & title) + 0.9 * len(wanted - title)) / len(wanted)
 
 
 def cc_licence(url):
@@ -354,6 +386,10 @@ def search_sources(query, *, errors=None):
             title, parse, args = row
             try:
                 candidate = parse(*args)
+                if PROMO.search(f"{candidate.title} {candidate.tags}") or (
+                        "project" in terms(candidate.title) and
+                        (COMPANY.search(candidate.author) or COMPANY.search(candidate.title))):
+                    raise ClipError("metadata identifies corporate or promotional footage")
                 if candidate.size > MAX_DOWNLOAD:
                     raise ClipError("download too large")
                 if candidate.duration and candidate.duration * 0.9 < MIN_SEGMENT:

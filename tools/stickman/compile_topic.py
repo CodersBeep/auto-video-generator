@@ -476,7 +476,7 @@ def clip_scene(beat, show, folder):
             candidate, path = clips.local_candidate(show, folder)
             clip = clips.prepare(candidate, start=start, local=path)
         elif key == "search":
-            clip = pick_clip(clips.search(value), set(), start=start)
+            clip = pick_clip(clips.search(value), set(), clips.terms(beat["say"]), start=start)
             if clip is None:
                 raise clips.ClipError("no relevant, freely licensed clip could be prepared")
         else:
@@ -1036,9 +1036,9 @@ def expand_shows(beats, used, finder, title):
                    "slice_seconds": None if last and not filled else duration, "picture_slot": True}
 
 
-def pick_clip(candidates, used, *, start=None):
+def pick_clip(candidates, used, spoken, *, start=None):
     for candidate in candidates:
-        if candidate.file_url in used:
+        if candidate.file_url in used or not spoken & clips.terms(f"{candidate.title} {candidate.tags}"):
             continue
         try:
             return clips.prepare(candidate, start=start)
@@ -1068,7 +1068,7 @@ def fill_clips(scenes, shows, title):
                 continue
             if query not in searches:
                 searches[query] = clips.search(query)
-            if clip := pick_clip(searches[query], used):
+            if clip := pick_clip(searches[query], used, spoken):
                 clip["grade"] = scene.pop("photo").get("grade", "warm")
                 scene["clip"] = clip
                 used.add(clip["file_url"])

@@ -56,7 +56,7 @@ export function ArchivalImage({src, grade, focus, move, motion, atmosphere, t, d
         transform: `translateX(${dx}%) scale(${scale})`}} />
       {motion === "parallax" && <Parallax src={src} x={x} y={y} move={move} t={t} duration={duration} />}
     </AbsoluteFill>
-    {atmosphere && <AtmosphereLayer kind={atmosphere} t={t} />}
+    <AtmosphereLayer kind={atmosphere} t={t} />
     <ArchivalFinish grade={grade} frame={frame} />
   </AbsoluteFill>;
 }
