@@ -1,0 +1,401 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "jaipur-sundial",
+    "title": "How Jaipur’s Giant Sundial Tells Time",
+    "series": "History Stories",
+    "publish_at": "2026-12-12T12:00:00+05:30",
+    "youtube": {
+      "title": "How Jaipur’s Giant Sundial Tells Time | Jantar Mantar",
+      "description": "At Jaipur’s Jantar Mantar, a massive stone sundial turns a moving shadow into a reading of local solar time. See how its ramp, marble scales, and Earth’s rotation work together.\n\nSources:\nUNESCO World Heritage Centre: https://whc.unesco.org/en/list/1338/\nRajasthan Tourism: https://www.tourism.rajasthan.gov.in/jantar-mantar.html\nSamrat Yantra technical guide: https://www.jantarmantar.org/learn/observatories/instruments/samrat/index.html\n\nPhotograph of the Samrat Yantra by Mustang Joe (CC0), via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Vrihat_Samrat_Yantra,_Jantar_Mantar,_Jaipur_(54358376655).jpg",
+      "tags": [
+        "Jantar Mantar",
+        "Samrat Yantra",
+        "Jaipur",
+        "astronomy",
+        "sundial",
+        "history of India"
+      ]
+    }
+  },
+  "voice": {
+    "engine": "google-gemini",
+    "pace": 0.93
+  },
+  "cast": {
+    "jaisingh": {
+      "rig": "man",
+      "outfit": "robe",
+      "colour": "saffron",
+      "accent": "gold",
+      "skin": "brown",
+      "hair": "short",
+      "headwear": "turban",
+      "beard": true,
+      "tradition": "plain"
+    },
+    "observer": {
+      "rig": "man",
+      "outfit": "tunic",
+      "colour": "teal",
+      "accent": "cream",
+      "skin": "brown",
+      "hair": "short",
+      "headwear": "turban",
+      "tradition": "plain"
+    },
+    "visitor": {
+      "rig": "woman",
+      "outfit": "casual",
+      "colour": "plum",
+      "accent": "cream",
+      "skin": "medium",
+      "hair": "short",
+      "tradition": "plain"
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "stamp": {
+        "date": "18th century",
+        "place": "Jaipur, Rajasthan"
+      },
+      "beats": [
+        {
+          "id": "stone",
+          "say": "In eighteenth-century Jaipur, a long stone ramp rises above an open courtyard.",
+          "show": {
+            "type": "story",
+            "place": "indian-palace",
+            "shot": "wide",
+            "mood": "dawn"
+          },
+          "music": "low"
+        },
+        {
+          "id": "edge",
+          "say": "At its foot, a shadow crosses a line on a marble scale. A moment later, it moves again.",
+          "show": {
+            "type": "story",
+            "place": "indian-palace",
+            "shot": "close",
+            "subject": "observer",
+            "pose": "kneel",
+            "time": "day"
+          }
+        }
+      ]
+    },
+    {
+      "id": "why",
+      "role": "question",
+      "beats": [
+        {
+          "id": "question",
+          "say": "How can a shadow tell you what time it is, and why might your watch disagree?",
+          "show": {
+            "type": "story",
+            "place": "indian-palace",
+            "shot": "extreme-wide",
+            "time": "day"
+          },
+          "hold": 0.8
+        }
+      ]
+    },
+    {
+      "id": "observatory",
+      "role": "chapter",
+      "title": "An observatory built in stone",
+      "emblem": "compass",
+      "beats": [
+        {
+          "id": "where",
+          "say": "In Jaipur, Maharaja Sawai Jai Singh the Second built an observatory now called Jantar Mantar.",
+          "show": {
+            "type": "map",
+            "view": "region:Rajasthan",
+            "zoom_from": "country:India",
+            "heading": "Jaipur, Rajasthan",
+            "pins": [
+              {
+                "label": "Jantar Mantar",
+                "lat": 26.92472,
+                "lon": 75.825,
+                "at_word": "Jaipur"
+              }
+            ]
+          }
+        },
+        {
+          "id": "builder",
+          "say": "Jai Singh gave his astronomers instruments they could walk around, climb, and read with the naked eye.",
+          "show": {
+            "type": "story",
+            "place": "indian-palace",
+            "shot": "medium",
+            "subject": "jaisingh",
+            "time": "day",
+            "pose": "stand"
+          },
+          "over": [
+            {
+              "type": "person",
+              "name": "Sawai Jai Singh II",
+              "role": "Founder of the observatory",
+              "cast": "jaisingh",
+              "at_word": "Singh"
+            }
+          ]
+        },
+        {
+          "id": "nineteen",
+          "say": "Nineteen instruments survive at the site. Some track the positions of objects in the sky.",
+          "show": {
+            "type": "number",
+            "value": 19,
+            "label": "instruments at Jantar Mantar"
+          }
+        },
+        {
+          "id": "samrat",
+          "say": "The great Samrat Yantra stands out because its central ramp casts the shadow.",
+          "show": {
+            "type": "story",
+            "place": "indian-palace",
+            "shot": "wide",
+            "time": "day"
+          }
+        }
+      ]
+    },
+    {
+      "id": "geometry",
+      "role": "chapter",
+      "title": "How the shadow becomes a reading",
+      "emblem": "sun",
+      "beats": [
+        {
+          "id": "ramp",
+          "say": "The ramp climbs roughly twenty seven metres, giving the astronomer a long, finely marked scale.",
+          "show": {
+            "type": "number",
+            "value": "27 m",
+            "label": "Approximate height of the sundial"
+          }
+        },
+        {
+          "id": "axis",
+          "say": "Its sloping edge points toward the north celestial pole, lining up with the axis on which Earth spins.",
+          "show": {
+            "type": "process",
+            "heading": "Geometry of the sundial",
+            "steps": [
+              {
+                "text": "Find celestial north",
+                "icon": "compass",
+                "at_word": "edge"
+              },
+              {
+                "text": "Align the sloping edge",
+                "icon": "triangle",
+                "at_word": "pole"
+              },
+              {
+                "text": "Follow Earth’s rotation",
+                "icon": "earth",
+                "at_word": "spins"
+              }
+            ]
+          }
+        },
+        {
+          "id": "quadrants",
+          "say": "Before noon, the shadow crosses the west scale. After noon, it reaches the east scale.",
+          "show": {
+            "type": "compare",
+            "heading": "Two scales for one day",
+            "left": {
+              "title": "Before noon",
+              "emblem": "sun"
+            },
+            "right": {
+              "title": "After noon",
+              "emblem": "clock"
+            },
+            "rows": [
+              {
+                "label": "Shadow",
+                "left": "On the west scale",
+                "right": "On the east scale",
+                "at_word": "west"
+              }
+            ]
+          }
+        },
+        {
+          "id": "read",
+          "say": "As Earth turns, the edge of the shadow moves. Read its position against the lines to get the time.",
+          "show": {
+            "type": "story",
+            "place": "indian-palace",
+            "shot": "close",
+            "subject": "observer",
+            "pose": "point",
+            "time": "day"
+          }
+        },
+        {
+          "id": "marks",
+          "say": "The finest marks are two seconds apart, though the shadow’s fuzzy edge makes them hard to read.",
+          "show": {
+            "type": "number",
+            "value": "2 s",
+            "label": "Spacing of the finest time marks"
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-clocks",
+      "role": "chapter",
+      "title": "Why your watch can disagree",
+      "emblem": "clock",
+      "beats": [
+        {
+          "id": "noon",
+          "say": "At solar noon the Sun is at its highest point for the day. That moment depends on where you stand.",
+          "show": {
+            "type": "story",
+            "place": "sky",
+            "shot": "wide",
+            "time": "day",
+            "mood": "day"
+          }
+        },
+        {
+          "id": "compare",
+          "say": "The dial tells Jaipur’s solar time. Your watch follows Indian Standard Time, shared across the country.",
+          "show": {
+            "type": "compare",
+            "heading": "Two ways to tell time",
+            "left": {
+              "title": "The sundial",
+              "emblem": "sun"
+            },
+            "right": {
+              "title": "The watch",
+              "emblem": "clock"
+            },
+            "rows": [
+              {
+                "label": "What it reads",
+                "left": "Jaipur’s solar time",
+                "right": "Indian Standard Time",
+                "at_word": "dial"
+              }
+            ]
+          }
+        },
+        {
+          "id": "adjust",
+          "say": "To compare them, adjust for Jaipur’s longitude and for the way apparent solar time varies through the year.",
+          "show": {
+            "type": "process",
+            "heading": "From sundial to standard time",
+            "steps": [
+              {
+                "text": "Read the local dial",
+                "icon": "sun",
+                "at_word": "compare"
+              },
+              {
+                "text": "Account for longitude",
+                "icon": "compass",
+                "at_word": "longitude"
+              },
+              {
+                "text": "Correct for the date",
+                "icon": "calendar",
+                "at_word": "year"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "today",
+      "role": "legacy",
+      "title": "The shadow still moves",
+      "emblem": "hourglass",
+      "beats": [
+        {
+          "id": "heritage",
+          "say": "The observatory took shape in the eighteenth century. In 2010, it became a UNESCO World Heritage Site.",
+          "show": {
+            "type": "timeline",
+            "heading": "From observatory to landmark",
+            "focus": 1,
+            "events": [
+              {
+                "year": 1728,
+                "label": "Some instruments already in place",
+                "emblem": "compass",
+                "at_word": "observatory"
+              },
+              {
+                "year": 2010,
+                "label": "World Heritage inscription",
+                "emblem": "globe",
+                "at_word": "2010"
+              }
+            ]
+          }
+        },
+        {
+          "id": "visit",
+          "say": "Today you can stand by the Samrat Yantra and watch the edge creep across the scale.",
+          "show": {
+            "type": "story",
+            "place": "indian-palace",
+            "shot": "medium",
+            "subject": "visitor",
+            "pose": "listen",
+            "time": "day"
+          },
+          "over": [
+            {
+              "type": "stamp",
+              "date": "Today",
+              "place": "Jantar Mantar, Jaipur",
+              "at_word": "Today"
+            }
+          ]
+        },
+        {
+          "id": "lesson",
+          "say": "The stone makes the turning of Earth slow enough to see.",
+          "show": {
+            "type": "story",
+            "place": "indian-palace",
+            "shot": "wide",
+            "time": "dusk"
+          }
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "close",
+          "say": "How long would you watch that shadow before you noticed it move?"
+        }
+      ]
+    }
+  ]
+}
