@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
-  MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS} from "./schema";
+  MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -158,6 +158,7 @@ const mapPoint = z.union([mapPlace, z.object({lat: z.number().min(-90).max(90), 
  */
 export const MapShow = z.object({
   type: z.literal("map"),
+  base: MapBase.optional(),
   view: mapArea.default("world"),
   zoom_from: z.union([mapArea, z.literal("previous")]).optional(),
   /** Countries or states to shade: "Pakistan", "region:Punjab, India", or {name, label, at_word}. */

@@ -167,6 +167,10 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
   "prefix", "style", "layout", "start", "duration"}`. `layout: "over"` puts it on the right of the picture;
   `"full"` makes it the scene's picture. `style: "grid"` fills one cell per unit (up to 200), out of `of` when set.
   Figures are grouped by the theme's `locale` (`en-IN` writes 3,84,400).
+- `map` on a scene, or `show: {"type": "map", ...}` on a version 2 topic beat, accepts `"base": "relief"` for
+  shaded terrain from Natural Earth. Omit `base` or use `"base": "flat"` for the default country shading.
+  The terrain follows the same camera for country and region names and for `[west, south, east, north]` boxes.
+  See [the Ellora topic](../stickman/topics/kailasa-ellora-relief.json).
 - `card.number` and `card.emblem` on a chapter card: the chapter's number, drawn large, and an icon from the
   library above the title. `tools/stickman/packaging.py` fills in the number.
 

@@ -93,6 +93,22 @@ class BuildTest(unittest.TestCase):
     def test_a_built_map_is_left_as_it_is(self):
         self.assertIs(maps.build(self.record), self.record)
 
+    def test_base_survives_compile_and_prepare_without_changing_geometry_or_timing(self):
+        beat = {"id": "terrain", "say": "Srinagar lies in the Kashmir Valley."}
+        show = {"type": "map", "view": [73, 32, 77, 36], "zoom_from": "country:India",
+                "pins": [{"label": "Srinagar", "at_word": "Srinagar"}]}
+        defaults = compile_topic.map_scene(beat, show, None, [])
+        self.assertNotIn("base", defaults["map"])
+        for base in ("flat", "relief"):
+            scene = compile_topic.map_scene(beat, {**show, "base": base}, None, [])
+            self.assertEqual(scene["map"]["base"], base)
+            self.assertEqual(scene["map_seconds"], defaults["map_seconds"])
+            remotion_render.prepare({"scenes": [scene]})
+            self.assertEqual(scene["map"].pop("base"), base)
+            self.assertEqual(scene["map"], maps.build(defaults["map"]))
+        with self.assertRaisesRegex(ValueError, r"beat terrain: map: base must be flat or relief"):
+            compile_topic.map_scene(beat, {**show, "base": "satellite"}, None, [])
+
 
 class TimingTest(unittest.TestCase):
     def test_elements_move_onto_their_spoken_word_and_the_scene_holds_for_them(self):

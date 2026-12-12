@@ -305,6 +305,8 @@ def map_scene(beat, show, previous, notes):
     if show.get("heading"):
         spec["heading"] = show["heading"]
     spec = {key: value for key, value in spec.items() if value not in ([], None, "")}
+    if "base" in show:
+        spec["base"] = show["base"]
     try:
         built = maps.build(spec)
     except maps.MapError as error:

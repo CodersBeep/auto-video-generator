@@ -4,6 +4,7 @@ import type {RegionMapSpec} from "../spec/schema";
 import {ease} from "../engine/ease";
 import {mix} from "../world/palette";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
+import {MapRelief} from "./MapRelief";
 
 /**
  * A region map filling the frame, drawn from the Natural Earth outlines that tools/stickman/maps.py cut for the scene.
@@ -131,6 +132,7 @@ export function MapGraphic({map, theme, t, duration, width, height}: {map: Regio
   }), [map, k]);
 
   const sea = c.background;
+  const relief = map.base === "relief";
   const landFill = mix(c.background, c.muted, 0.17);
   const focusFill = mix(c.background, c.accent, 0.3);
   const coast = mix(c.background, c.muted, 0.5);
@@ -166,7 +168,8 @@ export function MapGraphic({map, theme, t, duration, width, height}: {map: Regio
 
   const countryLand = (layer: {focus: boolean; d: string}[]) => <>
     {layer.map((country, i) => <path key={i} d={country.d} fill={country.focus ? focusFill : landFill}
-      stroke={coast} strokeWidth={px(country.focus ? 1.8 : 1.2)} vectorEffect="non-scaling-stroke"
+      stroke={coast}
+      strokeWidth={px(country.focus ? 1.8 : 1.2)} vectorEffect="non-scaling-stroke"
       strokeLinejoin="round" />)}
   </>;
 
@@ -308,8 +311,10 @@ export function MapGraphic({map, theme, t, duration, width, height}: {map: Regio
           {shapes.states && <path d={shapes.states} fill="none" stroke={c.muted} strokeOpacity={0.38 * near}
             strokeWidth={px(1.1)} strokeDasharray={`${px(4)} ${px(4)}`} vectorEffect="non-scaling-stroke" />}
         </g>
-        {marks}
+        {!relief && marks}
       </svg>
+      {relief && <MapRelief bounds={[west, south, east, north]} toScreen={toScreen} />}
+      {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>{marks}</svg>}
       {map.labels.map((label, i) => {
         const [x, y] = toScreen(label.at as LonLat);
         return <div key={`country-${i}`} style={{position: "absolute", left: x, top: y, transform: "translate(-50%, -50%)",

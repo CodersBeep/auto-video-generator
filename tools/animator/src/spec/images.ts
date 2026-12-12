@@ -7,15 +7,21 @@
  * staticFile). A picture that is missing or unreadable is dropped from the episode with a warning, so the scene
  * falls back to the library setting (setting.id) instead of crashing the render.
  */
-import {copyFileSync, existsSync, mkdirSync, mkdtempSync, statSync} from "node:fs";
+import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, statSync} from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {RELIEF_DIR} from "../documentary/MapRelief";
 import type {EpisodeSpec} from "./schema";
 import {IMAGE_ROOT} from "./images-root";
 
 export function stageImages(episode: EpisodeSpec, folder: string, warn: (message: string) => void = console.warn):
   {episode: EpisodeSpec; publicDir: string} {
   const publicDir = mkdtempSync(path.join(os.tmpdir(), "animator-public-"));
+  if (episode.scenes.some(scene => scene.map?.base === "relief")) {
+    const source = fileURLToPath(new URL(`../../public/${RELIEF_DIR}/`, import.meta.url));
+    cpSync(source, path.join(publicDir, RELIEF_DIR), {recursive: true, filter: file => !file.endsWith(".md")});
+  }
   const staged = new Map<string, boolean>();
   const usable = (src: string, scene: string) => {
     if (!staged.has(src)) {

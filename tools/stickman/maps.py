@@ -15,6 +15,8 @@ the bundled gazetteer ("Srinagar", "Leh, India") or {"lat", "lon"}. A line follo
 control, a disputed border) or runs `through` places and points. Every element starts at `start` seconds, or on its
 `at_word` once the voice is recorded (remotion_render.fit_overlays).
 
+Set `base` to "relief" for the bundled Natural Earth terrain, or use the default flat shading.
+
 Geometry is Natural Earth 1:10m (public domain), rebuilt by build_assets.py. Countries are drawn as Natural Earth
 draws them, with de facto borders; disputed areas follow its default point of view.
 """
@@ -432,6 +434,9 @@ def build(spec):
     """The render record RegionMap.tsx draws, from a compact map spec (see the module docstring)."""
     if "camera" in spec:
         return spec  # already built
+    base = spec.get("base", "flat")
+    if base not in ("flat", "relief"):
+        raise MapError("base must be flat or relief")
     prefer = []
     view, focus, _ = area(spec.get("view", "world"))
     if focus:
@@ -516,6 +521,8 @@ def build(spec):
         return out
 
     record = {"lat0": round(lat0, 3), "camera": camera}
+    if "base" in spec:
+        record["base"] = base
     if start and coarse_tol > fine_tol * 2.5:
         detail_box = grow(fitted(to, lat0), 0.3)
         record["land"] = land(coarse_tol, seen_box)

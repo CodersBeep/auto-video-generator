@@ -102,3 +102,8 @@ id from `GEMINI_IMAGE_MODEL`). They are cached under `<storage>/assets/generated
 `manifest.jsonl` there records file, model, prompt, kind and date for every new image. Generated
 images are subject to the provider's terms: Black Forest Labs' terms and Cloudflare's terms for Workers AI (FLUX.2 klein), or Google's terms for the Gemini API and its generated-content policy; check them
 before publishing. Optional style references go in `assets/style-refs/` (own or CC0 images only).
+
+## Map relief
+
+The documentary map uses Natural Earth I with Shaded Relief and Water in relief mode. The JPEGs are
+public domain and bundled with the animator. [Raster source and licence](../../animator/public/map-relief/README.md)

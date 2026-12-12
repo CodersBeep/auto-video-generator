@@ -36,6 +36,16 @@ class RuleTest(unittest.TestCase):
                   {"id": "m", "duration": 6.0, "sequence": {"group": "m"}, "map": {"pins": [{"start": 1.0}]}}]
         self.assertEqual(quality_gate.gate(episode(*scenes)), [])
 
+    def test_relief_keeps_map_pacing_and_variety_rules(self):
+        source = HERE / "topics" / "kailasa-ellora-relief.json"
+        staged = compiled(source)
+        scene = next(scene for scene in staged["scenes"] if scene.get("map"))
+        self.assertEqual(scene["map"]["base"], "relief")
+        self.assertEqual(quality_gate.gate(staged), [])
+        scene["map"] = {"base": "relief"}
+        scene["duration"] = 9
+        self.assertTrue(any("holds 9.0 s with nothing new" in problem for problem in quality_gate.gate(staged)))
+
     def test_short_beat(self):
         found = quality_gate.gate(episode(story("a", "a", duration=2.0), story("b", "b", kind="place"),
                                           story("c", "c", kind="detail")))

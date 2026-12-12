@@ -425,13 +425,15 @@ const mapRing = z.array(lonLat).min(3);
 const mapLand = z.array(z.object({name: z.string(), focus: z.boolean().optional(), rings: z.array(mapRing)})).max(400);
 const mapTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
 const mapLabel = overlayCopy(5, 32);
+export const MapBase = z.enum(["flat", "relief"]);
 
 /**
  * A region map filling the frame (documentary/RegionMap.tsx), as built by tools/stickman/maps.py from a compact spec
- * ({view, zoom_from, regions, pins, routes, lines, heading}). The camera moves from `from` to `to` (boxes in degrees),
+ * ({view, base, zoom_from, regions, pins, routes, lines, heading}). The camera moves from `from` to `to` (boxes in degrees),
  * then pushes in slowly; regions shade, lines and routes draw themselves and pins drop, each at its `start`.
  */
 export const RegionMap = z.object({
+  base: MapBase.optional(),
   /** The latitude the map's projection is true at (x is scaled by its cosine). */
   lat0: z.number().min(-80).max(80),
   camera: z.object({from: mapBox.optional(), to: mapBox, start: seconds.default(0),
