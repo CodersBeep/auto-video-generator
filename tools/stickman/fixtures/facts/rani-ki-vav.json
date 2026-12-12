@@ -1,0 +1,671 @@
+{
+  "https://www.wikidata.org/w/api.php?action=wbsearchentities&search=Rani+ki+Vav&language=en&format=json&limit=5": {
+    "searchinfo": {
+      "search": "Rani ki Vav"
+    },
+    "search": [
+      {
+        "id": "Q7293002",
+        "title": "Q7293002",
+        "pageid": 7198158,
+        "concepturi": "http://www.wikidata.org/entity/Q7293002",
+        "repository": "wikidata",
+        "url": "//www.wikidata.org/wiki/Q7293002",
+        "display": {
+          "label": {
+            "value": "Rani ki Vav",
+            "language": "en"
+          },
+          "description": {
+            "value": "stepwell in Patan, Gujarat built during the reign of the Chaulukya king Bhima",
+            "language": "en"
+          }
+        },
+        "label": "Rani ki Vav",
+        "description": "stepwell in Patan, Gujarat built during the reign of the Chaulukya king Bhima",
+        "match": {
+          "type": "label",
+          "language": "en",
+          "text": "Rani ki Vav"
+        }
+      }
+    ],
+    "success": 1
+  },
+  "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q7293002&props=labels%7Cdescriptions%7Cclaims%7Csitelinks&languages=en&sitefilter=enwiki&format=json": {
+    "entities": {
+      "Q7293002": {
+        "type": "item",
+        "id": "Q7293002",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "Rani ki Vav"
+          }
+        },
+        "descriptions": {
+          "en": {
+            "language": "en",
+            "value": "stepwell in Patan, Gujarat built during the reign of the Chaulukya king Bhima"
+          }
+        },
+        "claims": {
+          "P373": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P373",
+                "hash": "4137130f97e4b540ab130e2d2269a71e2720297d",
+                "datavalue": {
+                  "value": "Rani ki vav",
+                  "type": "string"
+                },
+                "datatype": "string"
+              },
+              "type": "statement",
+              "id": "q7293002$91730931-8E1C-45F4-AB14-1DD41708483F",
+              "rank": "normal"
+            }
+          ],
+          "P625": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P625",
+                "hash": "cb18b2754b84aeaaf766de46838d47737f0a329d",
+                "datavalue": {
+                  "value": {
+                    "latitude": 23.85892,
+                    "longitude": 72.10162,
+                    "altitude": null,
+                    "precision": 2.77777777778e-06,
+                    "globe": "http://www.wikidata.org/entity/Q2"
+                  },
+                  "type": "globecoordinate"
+                },
+                "datatype": "globe-coordinate"
+              },
+              "type": "statement",
+              "id": "Q7293002$BAB650E5-67A5-40EE-B528-44200C3FCB73",
+              "rank": "normal",
+              "references": [
+                {
+                  "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+                  "snaks": {
+                    "P143": [
+                      {
+                        "snaktype": "value",
+                        "property": "P143",
+                        "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+                        "datavalue": {
+                          "value": {
+                            "entity-type": "item",
+                            "numeric-id": 328,
+                            "id": "Q328"
+                          },
+                          "type": "wikibase-entityid"
+                        },
+                        "datatype": "wikibase-item"
+                      }
+                    ]
+                  },
+                  "snaks-order": [
+                    "P143"
+                  ]
+                }
+              ]
+            }
+          ],
+          "P1435": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P1435",
+                "hash": "d22546e8bf86b97293821ea8757787befdf35ca8",
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 9259,
+                    "id": "Q9259"
+                  },
+                  "type": "wikibase-entityid"
+                },
+                "datatype": "wikibase-item"
+              },
+              "type": "statement",
+              "qualifiers": {
+                "P580": [
+                  {
+                    "snaktype": "value",
+                    "property": "P580",
+                    "hash": "1d5eb5ae57af6ac6ad9ec401a185921abf95a85b",
+                    "datavalue": {
+                      "value": {
+                        "time": "+2014-01-01T00:00:00Z",
+                        "timezone": 0,
+                        "before": 0,
+                        "after": 0,
+                        "precision": 9,
+                        "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+                      },
+                      "type": "time"
+                    },
+                    "datatype": "time"
+                  }
+                ],
+                "P1448": [
+                  {
+                    "snaktype": "value",
+                    "property": "P1448",
+                    "hash": "c8a4583d8dd6303292ab53fd9ae27691d938af46",
+                    "datavalue": {
+                      "value": {
+                        "text": "Rani-ki-Vav (the Queen’s Stepwell) at Patan, Gujarat",
+                        "language": "en"
+                      },
+                      "type": "monolingualtext"
+                    },
+                    "datatype": "monolingualtext"
+                  },
+                  {
+                    "snaktype": "value",
+                    "property": "P1448",
+                    "hash": "9787aed689ef69e6f77daf4c3024df4f083c4457",
+                    "datavalue": {
+                      "value": {
+                        "text": "Rani-ki-Vav (le puits à degrés de la Reine) à Patan, Gujerat",
+                        "language": "fr"
+                      },
+                      "type": "monolingualtext"
+                    },
+                    "datatype": "monolingualtext"
+                  },
+                  {
+                    "snaktype": "value",
+                    "property": "P1448",
+                    "hash": "1b24f6e09954e118e487116e2954c7165859f5c1",
+                    "datavalue": {
+                      "value": {
+                        "text": "ラニ・キ・ヴァヴ グジャラート・パタンの女王の階段井戸",
+                        "language": "ja"
+                      },
+                      "type": "monolingualtext"
+                    },
+                    "datatype": "monolingualtext"
+                  },
+                  {
+                    "snaktype": "value",
+                    "property": "P1448",
+                    "hash": "721429fa6f1ef24824b4a781933462c9891de765",
+                    "datavalue": {
+                      "value": {
+                        "text": "Rani-ki-Vav (de ‘stepwell van de koningin’) in Patan, Gujarat",
+                        "language": "nl"
+                      },
+                      "type": "monolingualtext"
+                    },
+                    "datatype": "monolingualtext"
+                  }
+                ],
+                "P2614": [
+                  {
+                    "snaktype": "value",
+                    "property": "P2614",
+                    "hash": "cca146090b7a87b2e81b66969cbbf7232532c767",
+                    "datavalue": {
+                      "value": {
+                        "entity-type": "item",
+                        "numeric-id": 23038972,
+                        "id": "Q23038972"
+                      },
+                      "type": "wikibase-entityid"
+                    },
+                    "datatype": "wikibase-item"
+                  },
+                  {
+                    "snaktype": "value",
+                    "property": "P2614",
+                    "hash": "16b5f6994a5a2a152170b737b59af7d93b88c8fe",
+                    "datavalue": {
+                      "value": {
+                        "entity-type": "item",
+                        "numeric-id": 23038978,
+                        "id": "Q23038978"
+                      },
+                      "type": "wikibase-entityid"
+                    },
+                    "datatype": "wikibase-item"
+                  }
+                ]
+              },
+              "qualifiers-order": [
+                "P580",
+                "P1448",
+                "P2614"
+              ],
+              "id": "Q7293002$EFF7D545-2ACF-423F-8767-AAADC715D723",
+              "rank": "normal"
+            },
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P1435",
+                "hash": "3aec915730bba827c097d59e38b7a2866c1ce25d",
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 17047513,
+                    "id": "Q17047513"
+                  },
+                  "type": "wikibase-entityid"
+                },
+                "datatype": "wikibase-item"
+              },
+              "type": "statement",
+              "id": "Q7293002$e6c9bd73-44de-cec1-57aa-3846f86f349e",
+              "rank": "normal"
+            },
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P1435",
+                "hash": "6cc0d3f1e81238719b6592a4c2e464beffbb6d22",
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 116259371,
+                    "id": "Q116259371"
+                  },
+                  "type": "wikibase-entityid"
+                },
+                "datatype": "wikibase-item"
+              },
+              "type": "statement",
+              "id": "Q7293002$CEF21713-04DD-4D19-980E-8876D05CA334",
+              "rank": "normal",
+              "references": [
+                {
+                  "hash": "8ec1d0e274e6ac0aa0489d3b62b9d6fc409f6bd4",
+                  "snaks": {
+                    "P854": [
+                      {
+                        "snaktype": "value",
+                        "property": "P854",
+                        "hash": "6b66bddde664da8a6c099d15646ddb71caea40af",
+                        "datavalue": {
+                          "value": "https://indiawris.gov.in/wris/#/jalitihaas",
+                          "type": "string"
+                        },
+                        "datatype": "url"
+                      }
+                    ]
+                  },
+                  "snaks-order": [
+                    "P854"
+                  ]
+                }
+              ]
+            }
+          ],
+          "P17": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P17",
+                "hash": "18fb076bdc1c07e578546d1670ba193b768531ac",
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 668,
+                    "id": "Q668"
+                  },
+                  "type": "wikibase-entityid"
+                },
+                "datatype": "wikibase-item"
+              },
+              "type": "statement",
+              "id": "Q7293002$6009f48b-4a27-6c80-b4e0-9a8f4fdc9ba7",
+              "rank": "normal"
+            }
+          ],
+          "P18": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P18",
+                "hash": "7572bd69900429b46b8ebadb75dd0301027d37f2",
+                "datavalue": {
+                  "value": "Rani ki vav 02.jpg",
+                  "type": "string"
+                },
+                "datatype": "commonsMedia"
+              },
+              "type": "statement",
+              "id": "Q7293002$F7C7457E-191B-4660-BA16-67852621B127",
+              "rank": "normal"
+            }
+          ],
+          "P131": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P131",
+                "hash": "5ad6bd996b2f2233f9c1294ec71c48bd3f225bd1",
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 25565113,
+                    "id": "Q25565113"
+                  },
+                  "type": "wikibase-entityid"
+                },
+                "datatype": "wikibase-item"
+              },
+              "type": "statement",
+              "id": "Q7293002$143d3440-48fd-6cba-f769-5d27cc5e4e54",
+              "rank": "normal"
+            }
+          ],
+          "P2046": [
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P2046",
+                "hash": "c86474e3a7e1007b838b261d67708421c1eba88a",
+                "datavalue": {
+                  "value": {
+                    "amount": "+4.68",
+                    "unit": "http://www.wikidata.org/entity/Q35852"
+                  },
+                  "type": "quantity"
+                },
+                "datatype": "quantity"
+              },
+              "type": "statement",
+              "qualifiers": {
+                "P518": [
+                  {
+                    "snaktype": "value",
+                    "property": "P518",
+                    "hash": "a36e619e9e9474ed2f06d6b204a36f8a919a58a9",
+                    "datavalue": {
+                      "value": {
+                        "entity-type": "item",
+                        "numeric-id": 9259,
+                        "id": "Q9259"
+                      },
+                      "type": "wikibase-entityid"
+                    },
+                    "datatype": "wikibase-item"
+                  }
+                ]
+              },
+              "qualifiers-order": [
+                "P518"
+              ],
+              "id": "Q7293002$E5FCBFAA-A0DC-422F-962D-1C37AD42E915",
+              "rank": "normal"
+            },
+            {
+              "mainsnak": {
+                "snaktype": "value",
+                "property": "P2046",
+                "hash": "1413ad07fcfe9f439fa511a2cb2391c1a2c9e72c",
+                "datavalue": {
+                  "value": {
+                    "amount": "+125.44",
+                    "unit": "http://www.wikidata.org/entity/Q35852"
+                  },
+                  "type": "quantity"
+                },
+                "datatype": "quantity"
+              },
+              "type": "statement",
+              "qualifiers": {
+                "P518": [
+                  {
+                    "snaktype": "value",
+                    "property": "P518",
+                    "hash": "5fcb1f5c115fa5c6b5f2942b01877eb305f49399",
+                    "datavalue": {
+                      "value": {
+                        "entity-type": "item",
+                        "numeric-id": 64364418,
+                        "id": "Q64364418"
+                      },
+                      "type": "wikibase-entityid"
+                    },
+                    "datatype": "wikibase-item"
+                  }
+                ]
+              },
+              "qualifiers-order": [
+                "P518"
+              ],
+              "id": "Q7293002$BD46F230-0DB5-4E39-9EF4-AB953A585D85",
+              "rank": "normal"
+            }
+          ]
+        },
+        "sitelinks": {
+          "enwiki": {
+            "site": "enwiki",
+            "title": "Rani ki Vav",
+            "badges": []
+          }
+        }
+      }
+    },
+    "success": 1
+  },
+  "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q116259371%7CQ17047513%7CQ25565113%7CQ35852%7CQ64364418%7CQ668%7CQ9259&props=labels&languages=en&format=json": {
+    "entities": {
+      "Q116259371": {
+        "type": "item",
+        "id": "Q116259371",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "Water Heritage Site"
+          }
+        }
+      },
+      "Q17047513": {
+        "type": "item",
+        "id": "Q17047513",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "Monument of National Importance"
+          }
+        }
+      },
+      "Q25565113": {
+        "type": "item",
+        "id": "Q25565113",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "Patan Taluka"
+          }
+        }
+      },
+      "Q35852": {
+        "type": "item",
+        "id": "Q35852",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "hectare"
+          }
+        }
+      },
+      "Q64364418": {
+        "type": "item",
+        "id": "Q64364418",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "UNESCO World Heritage Site buffer zone"
+          }
+        }
+      },
+      "Q668": {
+        "type": "item",
+        "id": "Q668",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "India"
+          }
+        }
+      },
+      "Q9259": {
+        "type": "item",
+        "id": "Q9259",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "World Heritage Site"
+          }
+        }
+      }
+    },
+    "success": 1
+  },
+  "https://en.wikipedia.org/api/rest_v1/page/summary/Rani_ki_Vav": {
+    "title": "Rani ki Vav",
+    "content_urls": {
+      "desktop": {
+        "page": "https://en.wikipedia.org/wiki/Rani_ki_Vav",
+        "revisions": "https://en.wikipedia.org/wiki/Rani_ki_Vav?action=history",
+        "edit": "https://en.wikipedia.org/wiki/Rani_ki_Vav?action=edit",
+        "talk": "https://en.wikipedia.org/wiki/Talk:Rani_ki_Vav"
+      },
+      "mobile": {
+        "page": "https://en.wikipedia.org/wiki/Rani_ki_Vav",
+        "revisions": "https://en.wikipedia.org/wiki/Special:History/Rani_ki_Vav",
+        "edit": "https://en.wikipedia.org/wiki/Rani_ki_Vav?action=edit",
+        "talk": "https://en.wikipedia.org/wiki/Talk:Rani_ki_Vav"
+      }
+    },
+    "extract": "Rani ki Vav is a stepwell situated in the town of Patan in Gujarat, India."
+  },
+  "https://en.wikipedia.org/w/api.php?action=parse&page=Rani+ki+Vav&prop=sections&redirects=1&format=json&formatversion=2": {
+    "warnings": {
+      "main": {
+        "warnings": "Subscribe to the mediawiki-api-announce mailing list at <https://lists.wikimedia.org/postorius/lists/mediawiki-api-announce.lists.wikimedia.org/> for notice of API deprecations and breaking changes. Use [[Special:ApiFeatureUsage]] to see usage of deprecated features by your application."
+      },
+      "parse": {
+        "warnings": "\"prop=sections\" has been deprecated. Please use \"prop=tocdata\" instead."
+      }
+    },
+    "parse": {
+      "title": "Rani ki Vav",
+      "pageid": 17834167,
+      "redirects": [],
+      "sections": [
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "History",
+          "number": "1",
+          "index": "1",
+          "fromtitle": "Rani_ki_Vav",
+          "byteoffset": 1752,
+          "anchor": "History",
+          "linkAnchor": "History"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "Architecture",
+          "number": "2",
+          "index": "2",
+          "fromtitle": "Rani_ki_Vav",
+          "byteoffset": 6952,
+          "anchor": "Architecture",
+          "linkAnchor": "Architecture"
+        },
+        {
+          "toclevel": 2,
+          "level": "3",
+          "line": "Sculptures",
+          "number": "2.1",
+          "index": "3",
+          "fromtitle": "Rani_ki_Vav",
+          "byteoffset": 11005,
+          "anchor": "Sculptures",
+          "linkAnchor": "Sculptures"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "Conservation",
+          "number": "3",
+          "index": "4",
+          "fromtitle": "Rani_ki_Vav",
+          "byteoffset": 16467,
+          "anchor": "Conservation",
+          "linkAnchor": "Conservation"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "Depiction",
+          "number": "4",
+          "index": "5",
+          "fromtitle": "Rani_ki_Vav",
+          "byteoffset": 17471,
+          "anchor": "Depiction",
+          "linkAnchor": "Depiction"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "See also",
+          "number": "5",
+          "index": "6",
+          "fromtitle": "Rani_ki_Vav",
+          "byteoffset": 18020,
+          "anchor": "See_also",
+          "linkAnchor": "See_also"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "References",
+          "number": "6",
+          "index": "7",
+          "fromtitle": "Rani_ki_Vav",
+          "byteoffset": 18081,
+          "anchor": "References",
+          "linkAnchor": "References"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "Further reading",
+          "number": "7",
+          "index": "8",
+          "fromtitle": "Rani_ki_Vav",
+          "byteoffset": 18111,
+          "anchor": "Further_reading",
+          "linkAnchor": "Further_reading"
+        },
+        {
+          "toclevel": 1,
+          "level": "2",
+          "line": "External links",
+          "number": "8",
+          "index": "9",
+          "fromtitle": "Rani_ki_Vav",
+          "byteoffset": 18393,
+          "anchor": "External_links",
+          "linkAnchor": "External_links"
+        }
+      ],
+      "showtoc": true
+    }
+  }
+}
