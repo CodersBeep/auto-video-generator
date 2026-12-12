@@ -31,24 +31,38 @@ function Credit({photo, label}: {photo: Pick<PhotoSpec, "author" | "licence">; l
   return <div>{label && `${label} · `}Photo: {photo.author}, {photo.licence}, Wikimedia Commons</div>;
 }
 
-function PhotoFrame({theme, heading, footer, children}: {
-  theme: Theme; heading?: React.ReactNode; footer: React.ReactNode; children: React.ReactNode;
+/**
+ * The photo sits in a frame rather than filling the screen: a cream mat with a soft shadow, inset inside the safe
+ * area between the heading and the caption, over a blurred, brightened copy of the same picture. Reframing moves
+ * (push, pan, crop) happen inside the frame.
+ */
+function PhotoFrame({theme, backdrop, heading, footer, children}: {
+  theme: Theme; backdrop: string; heading?: React.ReactNode; footer: React.ReactNode; children: React.ReactNode;
 }) {
   const x = `${theme.spacing.safe_x * 100}%`;
   const y = `${theme.spacing.safe_y * 100}%`;
+  const footerBottom = Math.max(CAPTION_ZONE, theme.spacing.safe_y) * 100;
   return <AbsoluteFill style={{background: theme.palette.background, color: theme.palette.ink, overflow: "hidden",
     containerType: "size"}}>
-    {children}
-    <AbsoluteFill style={{background: "linear-gradient(180deg, #100b1ce6, transparent 29%, transparent 56%, #100b1cf5)"}} />
-    <div style={{position: "absolute", top: y, left: x, right: x, textAlign: "center", fontFamily: theme.fonts.display,
-      fontSize: "4cqh", fontWeight: 700, textShadow: "0 2px 5px #100b1c"}}>
-      {heading}
+    <AbsoluteFill style={{transform: "scale(1.18)", filter: "blur(26px) brightness(1.08) saturate(1.25)"}}>
+      <PhotoImage src={backdrop} />
+    </AbsoluteFill>
+    <AbsoluteFill style={{background: "radial-gradient(ellipse at 50% 45%, #100b1c33, #100b1caa 85%)"}} />
+    <div data-photo-frame style={{position: "absolute", left: `calc(${x} + 1cqw)`, right: `calc(${x} + 1cqw)`,
+      top: `calc(${y} + ${heading ? 7 : 1}cqh)`, bottom: `${footerBottom}%`, display: "flex", flexDirection: "column",
+      background: "#f6efe2", padding: "1.1cqh 1.1cqh 0.9cqh", boxShadow: "0 2.2cqh 5cqh #0b0716aa, 0 0 0 0.12cqh #00000033"}}>
+      <div style={{position: "relative", flex: 1, minHeight: 0, overflow: "hidden", background: "#1d1622"}}>
+        {children}
+      </div>
+      {/* The caption and credit are a label on the mat, in ink on cream. */}
+      <div style={{paddingTop: "0.8cqh", fontFamily: theme.fonts.text, color: "#2a2230", fontSize: "2.1cqh",
+        lineHeight: 1.2, overflowWrap: "anywhere"}}>
+        {footer}
+      </div>
     </div>
-    <div style={{position: "absolute", bottom: `${Math.max(CAPTION_ZONE, theme.spacing.safe_y) * 100}%`,
-      left: x, right: x, fontFamily: theme.fonts.text, color: theme.palette.ink, fontSize: "2.25cqh",
-      lineHeight: 1.2, overflowWrap: "anywhere", textShadow: "0 2px 4px #100b1c"}}>
-      <div style={{width: "5cqw", height: "0.24cqh", background: theme.palette.accent, marginBottom: "0.8cqh"}} />
-      {footer}
+    <div style={{position: "absolute", top: y, left: x, right: x, textAlign: "center", fontFamily: theme.fonts.display,
+      fontSize: "4cqh", fontWeight: 700, textShadow: "0 2px 6px #100b1c"}}>
+      {heading}
     </div>
   </AbsoluteFill>;
 }
@@ -64,9 +78,9 @@ export function PhotoGraphic({photo, duration, t, theme, framing}: {
   // Each reframe is a clearly different crop: a tight push on the subject, then a wide-ish pan from the other side.
   const crop = shot % 3 === 1 ? 1.45 : shot % 3 === 2 ? 1.25 : 1;
   const opacity = ease("out", (t - photo.start) / PHOTO_TEXT_IN);
-  return <PhotoFrame theme={theme} heading={photo.heading && <div style={{opacity}}>{photo.heading}</div>}
+  return <PhotoFrame theme={theme} backdrop={photo.src} heading={photo.heading && <div style={{opacity}}>{photo.heading}</div>}
     footer={<>
-      {photo.caption && <div style={{opacity, fontSize: "3.7cqh", marginBottom: "0.45cqh"}}>{photo.caption}</div>}
+      {photo.caption && <div style={{opacity, fontSize: "3.3cqh", fontWeight: 600, marginBottom: "0.3cqh"}}>{photo.caption}</div>}
       <Credit photo={photo} />
     </>}>
     <PhotoImage src={photo.src} style={{objectPosition: `${x * 100}% ${y * 100}%`,
@@ -80,7 +94,7 @@ export function BeforeAfterGraphic({pair, t, theme}: {pair: BeforeAfterSpec; t: 
   const edge = `${(1 - progress) * 100}%`;
   const labelStyle: React.CSSProperties = {position: "absolute", top: pair.heading ? "5.8cqh" : 0, fontSize: "2.85cqh",
     borderTop: `0.2cqh solid ${theme.palette.accent}`, background: theme.palette.background, padding: "0.55cqh 1cqw"};
-  return <PhotoFrame theme={theme} heading={<>
+  return <PhotoFrame theme={theme} backdrop={pair.after.src} heading={<>
     {pair.heading}
     <div style={{...labelStyle, left: 0}}>{pair.before.label}</div>
     <div style={{...labelStyle, right: 0, opacity: ease("out", (t - pair.start) / PHOTO_TEXT_IN)}}>{pair.after.label}</div>

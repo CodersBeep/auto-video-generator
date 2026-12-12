@@ -327,6 +327,17 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
         {!relief && marks}
       </svg>
       {relief && <MapRelief bounds={[west, south, east, north]} toScreen={toScreen} />}
+      {/* The hillshade washes out whatever lies under it, so on relief maps the borders are drawn again above it,
+          lighter and heavier: country outlines solid, state lines dashed. */}
+      {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>
+        <g transform={transform} fill="none" strokeLinejoin="round">
+          {(shapes.detail && detail > 0.5 ? shapes.detail : shapes.land).map((country, i) => <path key={i} d={country.d}
+            stroke={mix(c.muted, "#ffffff", 0.35)} strokeOpacity={country.focus ? 0.95 : 0.75}
+            strokeWidth={px(country.focus ? 3 : 2.2)} vectorEffect="non-scaling-stroke" />)}
+          {shapes.states && <path d={shapes.states} stroke={mix(c.muted, "#ffffff", 0.25)} strokeOpacity={0.8 * near}
+            strokeWidth={px(1.8)} strokeDasharray={`${px(6)} ${px(5)}`} vectorEffect="non-scaling-stroke" />}
+        </g>
+      </svg>}
       {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>{marks}</svg>}
       {map.labels.map((label, i) => {
         const [x, y] = toScreen(label.at as LonLat);
