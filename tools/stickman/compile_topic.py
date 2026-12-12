@@ -50,7 +50,7 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 # go back to the focus event, and to zoom into a story shot at the end.
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
-FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts")
+FULL_FRAME = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "board", "cutout", "chart", "facts")
 SERIES_CARD = 3.6            # the series card holds at least this long (longer while the series line is spoken)
 LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
 END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
@@ -424,30 +424,53 @@ def plain_scene(beat, **picture):
             "timeline": [], "camera": [{"t": 0, "shot": "wide"}], **picture}
 
 
-def photo_scene(beat, show, resolved):
-    def resolve(file, field):
-        try:
-            if file not in resolved:
-                image, credit = commons.get(file)
-                resolved[file] = {"src": f"images/commons/{image.name}", **asdict(credit)}
-            return resolved[file]
-        except commons.CommonsError as error:
-            raise ValueError(f"beat {beat['id']} show.{field} ({file}): {error}") from error
+def resolve_photo(beat, file, field, resolved):
+    try:
+        if file not in resolved:
+            image, credit = commons.get(file)
+            resolved[file] = {"src": f"images/commons/{image.name}", **asdict(credit)}
+        return resolved[file]
+    except commons.CommonsError as error:
+        raise ValueError(f"beat {beat['id']} show.{field} ({file}): {error}") from error
 
+
+def photo_scene(beat, show, resolved):
     kind = show["type"]
     picture = {key: show[key] for key in ("heading", "at_word") if key in show}
     if kind == "photo":
-        picture.update(resolve(show["file"], "file"))
+        picture.update(resolve_photo(beat, show["file"], "file", resolved))
         picture.update({key: show[key] for key in ("caption", "focus", "move") if key in show})
         default_at = 0.0
     else:
         for side in ("before", "after"):
             entry = show[side]
-            picture[side] = {**resolve(entry["file"], f"{side}.file"), "label": entry["label"]}
+            picture[side] = {**resolve_photo(beat, entry["file"], f"{side}.file", resolved), "label": entry["label"]}
         default_at = cards.WIPE_AT
     at = word_time(beat["say"], show["at_word"]) if "at_word" in show else show.get("at")
     picture["start"] = default_at if at is None else at
     return plain_scene(beat, **{kind: picture})
+
+
+def evidence_scene(beat, show, resolved):
+    kind = show["type"]
+    key = cards.evidence_key(kind, show)
+    fields = ("strings", "circles", "film") if kind == "board" else ("layout", "colour", "label")
+    card = {field: show[field] for field in fields if field in show}
+    if kind == "cutout":
+        card.setdefault("layout", "subject")
+    if kind == "cutout" and key == "icons":
+        card.update({field: show[field] for field in ("eye_bar", "eyes") if field in show})
+        card["photo"] = resolve_photo(beat, show["file"], "file", resolved)
+    entries = show.get(key, [])
+    starts = cards.spread(entries, speech_seconds(beat["say"]), 0, cards.EVIDENCE_GAP,
+                          lambda word: word_time(beat["say"], word), lead=0)
+    card[key] = []
+    for i, (entry, start) in enumerate(zip(entries, starts)):
+        item = {field: value for field, value in entry.items() if field not in ("at", "file")}
+        if "file" in entry:
+            item["photo"] = resolve_photo(beat, entry["file"], f"{key}[{i}].file", resolved)
+        card[key].append({**item, "start": start})
+    return plain_scene(beat, **{kind: card})
 
 
 def read_span(say, text):
@@ -814,6 +837,8 @@ def compile_topic(topic, *, stage=True):
                 scene = process_scene(beat, show)
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
+            elif kind in ("board", "cutout"):
+                scene = evidence_scene(beat, show, resolved_photos)
             elif kind in cards.DATA_ITEMS:
                 scene = data_scene(beat, show)
             else:

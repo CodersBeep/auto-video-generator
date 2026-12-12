@@ -1,3 +1,4 @@
+import {EVIDENCE_IN} from "./board-spec";
 /**
  * The contact sheet (stage 7 quality gate): one still per picture of an episode, taken when the picture shows the
  * most, and the text measured in each still against the theme's safe area. render.ts sheet renders it; the Python
@@ -23,7 +24,7 @@ export const BOUNDS_MARK = "TEXT_BOUNDS ";
 const STAGING = new Set(["timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line",
   "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions",
   "key", "accent", "counter", "replay", "inset", "time"]);
-const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts"] as const;
+const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "board", "cutout", "chart", "facts"] as const;
 const OVERLAYS = ["stamp", "number", "person"] as const;
 
 type Scene = EpisodeSpec["scenes"][number];
@@ -130,6 +131,11 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
         {...base, kind: "before_after, wipe", at: start + WIPE_SECONDS / 2},
         {...base, kind: "before_after, after", at: momentOf(scene)},
       ];
+    }
+    const evidence = scene.board?.items ?? (scene.cutout?.layout === "wall" ? scene.cutout.items : scene.cutout?.icons);
+    if (evidence?.length) {
+      return evidence.map(({start}, i) => ({...base, kind: `${base.kind}, reveal ${i + 1}`,
+        at: Math.min(momentOf(scene), Math.round((start + EVIDENCE_IN) * 100) / 100)}));
     }
     const cut = fullFrame(scene) || scene.card ? undefined
       : (scene.camera ?? []).find(key => key.ease === "cut" && key.t > 0.5 && key.t < scene.duration - AFTER_CUT);

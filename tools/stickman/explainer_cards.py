@@ -27,21 +27,23 @@ WIPE_AT = 2.0
 # documentary/Chart.tsx and Facts.tsx
 DATA_LEAD, DATA_GAP, DATA_IN = 0.4, 0.65, 0.6
 DATA_ITEMS = {"chart": "series", "facts": "items"}
-FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", *DATA_ITEMS)
+# documentary/Board.tsx and Cutout.tsx
+EVIDENCE_IN, EVIDENCE_GAP = 0.6, 0.7
+FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", "board", "cutout", *DATA_ITEMS)
 
 
 def _token(word):
     return re.sub(r"^[^\w]+|[^\w]+$", "", str(word).casefold())
 
 
-def spread(items, spoken, first, gap, word_time):
+def spread(items, spoken, first, gap, word_time, *, lead=0.1):
     """Seconds into the line at which each item arrives: on its `at_word` (via word_time), at its `at`, or, untimed,
     sharing the time between the timed items around it (or the rest of the spoken line) evenly. Items keep their order
     and stay at least `gap` apart, never before `first`."""
     fixed = []
     for item in items:
         found = word_time(item["at_word"]) if item.get("at_word") else None
-        fixed.append(max(0.0, found - 0.1) if found is not None else item.get("at"))
+        fixed.append(max(0.0, found - lead) if found is not None else item.get("at"))
     starts, last = [], None
     for index, at in enumerate(fixed):
         if at is None:
@@ -126,8 +128,16 @@ def before_after_seconds(pair):
     return pair["start"] + WIPE_SECONDS + READ_HOLD
 
 
+def evidence_key(kind, card):
+    return "icons" if kind == "cutout" and card.get("layout", "subject") == "subject" else "items"
+
+
 def seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
+    for key in ("board", "cutout"):
+        if card := scene.get(key):
+            entries = card.get(evidence_key(key, card), [])
+            return entries[-1]["start"] + EVIDENCE_IN + READ_HOLD if entries else 0.0
     for key, items in DATA_ITEMS.items():
         if scene.get(key):
             return scene[key][items][-1]["start"] + DATA_IN + READ_HOLD
@@ -143,11 +153,12 @@ def seconds(scene):
 def fit(scene):
     """Moves each item with an `at_word` onto the moment its word is spoken (in `scene["words"]`), keeps items in
     order and apart, and holds the scene until the card has been read. Returns what moved, for the log."""
-    words = scene.get("words") or []
+    words = [(word["t"], word["text"]) if isinstance(word, dict) else (word[0], word[2])
+             for word in scene.get("words") or []]
 
     def hit(item):
         wanted = _token(item.get("at_word", ""))
-        return next((start for start, _, word in words if _token(word) == wanted), None) if wanted else None
+        return next((start for start, word in words if _token(word) == wanted), None) if wanted else None
 
     moved = []
     doc = scene.get("document")
@@ -181,6 +192,16 @@ def fit(scene):
         if picture and (at := hit(picture)) is not None:
             picture["start"] = round(max(0, at), 2)
             moved.append(f"{scene['id']} {key} on \"{picture['at_word']}\" at {picture['start']:.2f}s")
+    for key in ("board", "cutout"):
+        if card := scene.get(key):
+            entries = card.get(evidence_key(key, card), [])
+            earliest = 0.0
+            for i, item in enumerate(entries):
+                at = hit(item)
+                item["start"] = round(max(earliest, item["start"] if at is None else at), 2)
+                earliest = item["start"] + EVIDENCE_GAP
+                if at is not None:
+                    moved.append(f"{scene['id']} {key} reveal {i + 1} on \"{item['at_word']}\" at {item['start']:.2f}s")
     needed = seconds(scene)
     if needed > scene.get("duration", 0):
         scene["duration"] = round(needed, 3)

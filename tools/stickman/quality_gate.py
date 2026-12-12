@@ -56,9 +56,9 @@ HEADING_MAX = 2.5    # seconds a step-by-step card may show only its heading bef
 FACE_RUN_MAX = 4.0   # seconds one face may fill the frame in a row
 ANIMATED_PROPS = {"sundial", "clock", "globe", "flask", "campfire", "candle", "torch", "lamp", "lantern", "brazier",
                   "sacred-flame", "floating-lamps", "coin-stream", "storm-cloud", "lightning"}
-STEPPED = ("process", "compare", "cutaway", "chart", "facts")
+STEPPED = ("process", "compare", "cutaway", "chart", "facts", "board", "cutout")
 BODY_ROLES = ("chapter", "legacy")
-DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts")
+DOCUMENTARY = ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "board", "cutout", "chart", "facts")
 OVERLAYS = ("stamp", "number", "person")
 NAMES = {"chronology": "timeline", "person": "name card", "before_after": "before/after"}
 # Fields of a scene that are staging, not a component's reveals.
@@ -152,7 +152,7 @@ def still_seconds(scene):
 def first_part(scene):
     """Seconds into a stepped card (see STEPPED) before its first part appears, or None for any other picture."""
     kind = full_frame_kind(scene)
-    if kind not in STEPPED:
+    if kind not in STEPPED or (kind == "cutout" and scene[kind]["layout"] == "subject"):
         return None
     times = [t for t in reveal_times(scene[kind]) if t >= 0]
     return min(times) if times else None
@@ -209,6 +209,8 @@ def moving(scene):
     kind = full_frame_kind(scene)
     if scene.get("number"):
         return True
+    if kind == "cutout":
+        return scene[kind]["layout"] == "wall" or bool(scene[kind].get("icons"))
     if kind in (*STEPPED, "chronology", "before_after"):
         return True
     if kind == "map":

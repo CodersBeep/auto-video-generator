@@ -1,3 +1,4 @@
+import {EVIDENCE_GAP, EVIDENCE_IN} from "./board-spec";
 import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engine/camera";
 import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
@@ -127,6 +128,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
     scene.cutaway && "a cutaway", scene.photo && "a photo", scene.before_after && "a before/after",
+    scene.board && "an evidence board", scene.cutout && "a photo cutout",
     scene.chart && "a chart", scene.facts && "a facts card",
     scene.person?.layout === "full" && "a full-frame person card", scene.number?.layout === "full" && "a full-frame number"]
     .filter(Boolean);
@@ -134,6 +136,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
     : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
       : scene.photo ? "a photo" : scene.before_after ? "a before/after"
+      : scene.board ? "an evidence board" : scene.cutout ? "a photo cutout"
       : scene.chart ? "a chart" : scene.facts ? "a facts card" : undefined;
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
@@ -148,15 +151,24 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     late("the photo text", scene.photo.start + PHOTO_TEXT_IN + READ_HOLD);
   }
   if (scene.before_after) late("the before/after", scene.before_after.start + WIPE_SECONDS + READ_HOLD);
-  const reveals = (what: string, items: {start: number}[]) => {
-    if (items[0].start > 2.505) problems.push(`${what} must show its first part within 2.5s`);
+  const reveals = (what: string, items: {start: number}[], gap = DATA_GAP, enter?: number, firstPart = true) => {
+    if (!items.length) return;
+    if (firstPart && items[0].start > 2.505) problems.push(`${what} must show its first part within 2.5s`);
     items.forEach((item, i) => {
-      if (i > 0 && item.start - items[i - 1].start < DATA_GAP - 0.005) {
-        problems.push(`${what} parts ${i} and ${i + 1} need at least ${DATA_GAP}s between starts`);
+      if (i > 0 && item.start - items[i - 1].start < gap - 0.005) {
+        problems.push(`${what} parts ${i} and ${i + 1} need at least ${gap}s between starts`);
       }
     });
-    late(what, dataDone(items));
+    late(what, enter === undefined ? dataDone(items) : items[items.length - 1].start + enter + READ_HOLD);
   };
+  if (scene.board) reveals("the evidence board", scene.board.items, EVIDENCE_GAP, EVIDENCE_IN);
+  if (scene.cutout?.layout === "wall") reveals("the photo wall", scene.cutout.items, EVIDENCE_GAP, EVIDENCE_IN);
+  if (scene.cutout?.layout === "subject") {
+    reveals("the cutout icons", scene.cutout.icons, EVIDENCE_GAP, EVIDENCE_IN, false);
+    for (const {icon} of scene.cutout.icons) {
+      if (!episode.icons[icon]) problems.push(`cutout icon ${icon} is not in the episode's icons`);
+    }
+  }
   if (scene.chart) {
     const {kind, series} = scene.chart;
     reveals("the chart", series);
@@ -475,6 +487,8 @@ export function manifest() {
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
       photo: "scene.photo {src, title, author, licence, licence_url, file_url, caption?, heading?, move, focus, start}: full-frame Commons photo. The heading and caption fade in at start.",
+      board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
+      cutout: "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
       compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",
       chart: "scene.chart {kind: bar|line|rank, heading, unit?, source, series[] ({label, value, highlight?, start, at_word?})}: 2 to 8 points with starts at least 0.65 s apart. Rank values are in descending order.",

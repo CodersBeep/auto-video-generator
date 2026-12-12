@@ -1,0 +1,111 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "iron-pillar-case-board",
+    "title": "Photographs of the Iron Pillar",
+    "series": "History Stories",
+    "publish_at": "2027-02-07T18:30:00+05:30",
+    "youtube": {
+      "title": "Photographs of the Iron Pillar of Delhi",
+      "description": "A short visual study of the Iron Pillar at the Qutb Complex. The archival photograph is from Henry Hardy Cole's 1872 publication.",
+      "tags": ["Iron Pillar of Delhi", "Qutb Complex", "Delhi"]
+    }
+  },
+  "chapters": [
+    {
+      "id": "archive",
+      "role": "chapter",
+      "title": "From the archive",
+      "beats": [
+        {
+          "id": "where",
+          "say": "The pillar stands in the Qutb complex at Mehrauli, in the south of Delhi.",
+          "show": {
+            "type": "map",
+            "base": "relief",
+            "view": [
+              74.5,
+              26.8,
+              79.9,
+              30.4
+            ],
+            "zoom_from": "country:India",
+            "heading": "Mehrauli, Delhi",
+            "pins": [
+              {
+                "label": "Iron Pillar",
+                "lat": 28.5247,
+                "lon": 77.1851,
+                "at_word": "mehrauli"
+              }
+            ]
+          }
+        },
+        {
+          "id": "evidence",
+          "say": "This photograph was published in eighteen seventy-two. The colonnade behind the pillar belongs to the Quwwat-ul-Islam Mosque.",
+          "show": {
+            "type": "board",
+            "film": true,
+            "items": [
+              {
+                "id": "archive-print",
+                "kind": "photo",
+                "file": "File:1872 photograph of the Hindu Iron Pillar, from the Qutb complex west, colonnade of the Quwwat-ul-Islam Mosque in the background.jpg",
+                "caption": "The pillar and colonnade",
+                "tone": "sepia",
+                "at_word": "photograph"
+              },
+              {
+                "id": "date",
+                "kind": "note",
+                "text": "Published in 1872",
+                "source": "https://commons.wikimedia.org/wiki/File:1872_photograph_of_the_Hindu_Iron_Pillar,_from_the_Qutb_complex_west,_colonnade_of_the_Quwwat-ul-Islam_Mosque_in_the_background.jpg",
+                "at_word": "published"
+              },
+              {
+                "id": "site",
+                "kind": "clipping",
+                "text": "Qutb Minar and its Monuments, Delhi",
+                "highlight": "its Monuments",
+                "source": "https://whc.unesco.org/en/list/233/",
+                "at_word": "colonnade"
+              }
+            ],
+            "strings": [["archive-print", "date"], ["date", "site"]],
+            "circles": ["archive-print", {"id": "date", "word": "1872"}]
+          }
+        },
+        {
+          "id": "pillar-cutout",
+          "say": "Today the iron pillar still stands in the mosque courtyard, inside Delhi's Qutb Complex.",
+          "show": {
+            "type": "cutout",
+            "colour": "yellow",
+            "file": "File:Iron Pillar at Qutab.jpg",
+            "label": "The Iron Pillar",
+            "icons": [
+              {"icon": "camera", "at_word": "iron"},
+              {"icon": "map-pin", "at_word": "mosque"}
+            ]
+          }
+        },
+        {
+          "id": "pillar-wall",
+          "say": "Look at the pillar from three angles. Modern photographs show the shaft from below and the courtyard around it.",
+          "show": {
+            "type": "cutout",
+            "layout": "wall",
+            "colour": "blue",
+            "label": "Three views of the pillar",
+            "items": [
+              {"file": "File:Iron Pillar at Qutab.jpg", "at_word": "look"},
+              {"file": "File:Iron Pillar, Qutub Complex, Delhi.jpg", "at_word": "photographs"},
+              {"file": "File:Iron Pillar Delhi.jpg", "at_word": "courtyard"}
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
+  cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
 import {LIGHTS, MOODS} from "../world/mood";
@@ -605,6 +607,30 @@ export const BeforeAfter = z.object({
 export type PhotoSpec = z.infer<typeof Photo>;
 export type BeforeAfterSpec = z.infer<typeof BeforeAfter>;
 
+const evidenceTiming = {start: z.number().nonnegative(), at_word: z.string().trim().min(1).max(32).optional()};
+const boardItem = {id: evidenceId, ...evidenceTiming};
+const BoardItem = z.discriminatedUnion("kind", [
+  z.object({...boardItem, kind: z.literal("photo"), ...boardPhotoFields, photo: z.object(commonsPhoto).strict()}).strict(),
+  z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
+  z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
+]);
+export const Board = z.object({...boardFields, items: z.array(BoardItem).min(1).max(6)}).strict()
+  .superRefine((board, ctx) => boardReferences(board, (message, path) => ctx.addIssue({code: "custom", message, path})));
+
+const Portrait = z.object({...cutoutFields, ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
+  layout: z.literal("subject"), photo: z.object(commonsPhoto).strict(),
+  icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...evidenceTiming}).strict()).max(6).default([]),
+}).strict();
+const Wall = z.object({...cutoutFields, layout: z.literal("wall"),
+  items: z.array(z.object({...evidencePhotoFields, ...evidenceTiming, photo: z.object(commonsPhoto).strict()}).strict()).min(3).max(6),
+}).strict();
+export const Cutout = z.discriminatedUnion("layout", [Portrait, Wall]).superRefine((cutout, ctx) => {
+  if (cutout.layout === "subject") eyeBarProblems(cutout, (message, path) => ctx.addIssue({code: "custom", message, path}));
+});
+
+export type BoardSpec = z.infer<typeof Board>;
+export type CutoutSpec = z.infer<typeof Cutout>;
+
 const compareSide = z.object({
   title: overlayCopy(4, 24),
   /** A line under the title ("before the crash", "after Article 370"). */
@@ -902,6 +928,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   compare: Comparison.optional(),
   photo: Photo.optional(),
   before_after: BeforeAfter.optional(),
+  board: Board.optional(),
+  cutout: Cutout.optional(),
   /** Steps with arrows filling the frame. */
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */

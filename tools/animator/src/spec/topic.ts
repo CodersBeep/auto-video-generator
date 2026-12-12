@@ -1,3 +1,5 @@
+import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
+  cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {z} from "zod";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
@@ -315,8 +317,24 @@ export const FactsShow = z.object({
   items: z.array(z.union([factFields.text, z.object({...factFields, ...timing}).strict()])).min(3).max(5),
 }).strict();
 
+const boardItem = {id: evidenceId, ...timing};
+export const BoardShow = z.object({type: z.literal("board"), ...boardFields,
+  items: z.array(z.discriminatedUnion("kind", [
+    z.object({...boardItem, kind: z.literal("photo"), file: CommonsTitle, ...boardPhotoFields}).strict(),
+    z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
+    z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
+  ])).min(1).max(6),
+}).strict();
+
+export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
+  layout: z.enum(["subject", "wall"]).default("subject"), file: CommonsTitle.optional(),
+  ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
+  icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
+  items: z.array(z.object({file: CommonsTitle, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
+}).strict();
+
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, ChartShow, FactsShow]);
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, BoardShow, CutoutShow, ChartShow, FactsShow]);
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -356,6 +374,25 @@ export const Beat = z.object({
       ({over: typeof item === "string" ? {} : item, path: ["show", "items", index]})) : []),
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
+  if (beat.show?.type === "board") {
+    boardReferences(beat.show, (message, path) => issue(message, ["show", ...path]));
+    beat.show.items.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
+  }
+  if (beat.show?.type === "cutout") {
+    const cutout = beat.show;
+    if (cutout.layout === "wall") {
+      if (!cutout.items) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
+      if (cutout.file || cutout.icons.length || cutout.eye_bar || cutout.eyes) {
+        issue("file, icons and the eye bar belong to the subject layout", ["show"]);
+      }
+    } else {
+      if (!cutout.file) issue("a cutout subject needs a Commons file", ["show", "file"]);
+      if (cutout.items) issue("items belong to the wall layout", ["show", "items"]);
+      eyeBarProblems(cutout, (message, path) => issue(message, ["show", ...path]));
+    }
+    cutout.items?.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
+    cutout.icons.forEach((over, i) => timed.push({over, path: ["show", "icons", i]}));
+  }
   if (beat.show?.type === "document") {
     const doc = beat.show;
     if (doc.highlight !== undefined && doc.highlight >= doc.lines.length) {
@@ -508,7 +545,7 @@ export const Topic = z.object({
     if (chapter.emblem && role !== "chapter" && role !== "legacy") issue("only chapter and legacy cards take an emblem", [...path, "emblem"]);
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingShow = chapter.beats[0]?.show?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after")) {
+    if (chapter.stamp && openingShow && ["photo", "before_after", "board", "cutout"].includes(openingShow)) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -592,6 +629,8 @@ export function topicManifest() {
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     photo: "{file (exact Commons File: title), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
+    board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
+    cutout: "{colour, label?, layout: subject|wall}. Subject: file, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +
       "two sides with matching facts face each other across a centre rule; give rows, or one text per side",

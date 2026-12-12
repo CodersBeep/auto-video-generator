@@ -199,6 +199,12 @@ def photos(scene):
         return (scene["photo"],)
     if pair := scene.get("before_after"):
         return pair["before"], pair["after"]
+    if board := scene.get("board"):
+        return tuple(item["photo"] for item in board["items"] if item["kind"] == "photo")
+    if cutout := scene.get("cutout"):
+        if cutout["layout"] == "wall":
+            return tuple(item["photo"] for item in cutout["items"])
+        return (cutout["photo"],)
     return ()
 
 
