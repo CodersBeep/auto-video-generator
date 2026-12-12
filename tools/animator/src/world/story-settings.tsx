@@ -1,5 +1,5 @@
 import React from "react";
-import {Dust, Ground, Layer, Ridge, Sky, Tree, type SettingProps} from "./kit";
+import {Dust, Ground, Layer, Ridge, Tree, type SettingProps} from "./kit";
 import {mix} from "./palette";
 import {GodRays, GroundDetail, Haze, Motes, NearFrame, OutdoorVignette, SkyScene, SunGlitter, WaterSparkle, skyLight, sunHeight} from "./outdoor-light";
 import type {Setting} from "./settings";

@@ -68,8 +68,6 @@ public interface VideoJobRepository extends JpaRepository<VideoJob, Long> {
     List<VideoJob> findReadyWithoutUpload(@Param("status") VideoStatus status,
                                           @Param("channelId") String channelId, Pageable pageable);
 
-    boolean existsByJobId(String jobId);
-
     /** Jobs in any of {@code statuses} whose row has not changed since {@code cutoff}. */
     List<VideoJob> findByStatusInAndUpdatedAtBefore(Collection<VideoStatus> statuses, Instant cutoff);
 

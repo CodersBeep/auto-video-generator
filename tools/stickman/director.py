@@ -2468,7 +2468,6 @@ def _normalise(raw, sid, narration, duration, hint, cast, era, catalog):
 
 
 SURFACES = {"pedestal", "table", "chest", "crate", "barrel", "rock", "cart", "well", "bed"}
-PEOPLE_FIRST = ("walk-to", "run-to", "talk-to", "give", "reach", "point-at", "pick-up", "carry")
 
 
 def prop_height(prop, catalog):

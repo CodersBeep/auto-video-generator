@@ -34,7 +34,6 @@ def narrator():
     import narration
     return narration.settings()["NARRATION_VOICE"]
 RATE = narration.DEFAULTS["NARRATION_RATE"]  # the pacing numbers live in narration.settings()
-CHAPTER_RATE = RATE
 SPEAK = Path(__file__).resolve().parent / "speak.py"
 # Implicit animation times from the animator's timeline.ts and grapple.ts.
 ACTION_DURATION = {

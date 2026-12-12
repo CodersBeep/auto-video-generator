@@ -273,15 +273,6 @@ def detect(texts, kinds=PLANNABLE, fallback=None):
     return fallback or get(DEFAULT_PACK)
 
 
-def scene_props():
-    """Every prop a hand-written or generated storyboard scene may use."""
-    return tuple(dict.fromkeys(prop for pack in of_kind("cast") for prop in pack.props)) + ("none",)
-
-
-def scene_backgrounds():
-    return tuple(dict.fromkeys(name for pack in of_kind("cast") for name in pack.backgrounds))
-
-
 def shots(kind):
     return {shot: spec for pack in of_kind(kind) for shot, spec in pack.shots.items()}
 

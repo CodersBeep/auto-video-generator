@@ -23,7 +23,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
-import java.util.List;
 
 /**
  * Draws backdrops and set pieces with Google's Gemini image model through the Interactions API

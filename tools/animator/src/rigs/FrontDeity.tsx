@@ -120,31 +120,6 @@ export function Prabha({centre, radius, gold, p}: {centre: Point; radius: number
   </g>;
 }
 
-/** Shesha's many-headed hood behind the god, drawn in the figure's frame around the head position. */
-export function SheshaHood({head, count = 7, p}: {head: Point; count?: number; p: Palette}) {
-  const snake = green(p), dark = mix(snake, p.shadow, 0.42), lit = mix(snake, "#baf0c6", 0.28);
-  const gold = cloth(p, "gold");
-  const arc = Array.from({length: count}, (_, i) => {
-    const f = count === 1 ? 0 : i / (count - 1) - 0.5;
-    const a = f * 2.45;
-    return {x: Math.sin(a) * 96, y: -Math.cos(a) * 78 + 38 - Math.abs(f) * 4, r: 27 - Math.abs(f) * 8, f};
-  });
-  const order = [...arc].sort((a, b) => Math.abs(b.f) - Math.abs(a.f));
-  return <g data-detail="shesha" transform={`translate(${head.x} ${head.y})`}>
-    <path d={`M-92 70 C-110 -10 -70 -64 0 -64 C70 -64 110 -10 92 70Z`} fill={dark} />
-    {order.map((h, i) => <g key={i} transform={`translate(${h.x} ${h.y})`} data-hood-head={i}>
-      <circle r={h.r + 2.6} fill={dark} />
-      <circle r={h.r} fill={snake} {...outline(snake, 2)} />
-      <path d={`M${-h.r * 0.7} ${-h.r * 0.2} A${h.r * 0.8} ${h.r * 0.8} 0 0 1 ${h.r * 0.2} ${-h.r * 0.75}`}
-        fill="none" stroke={lit} strokeWidth={3} strokeLinecap="round" opacity={0.75} />
-      {[-1, 1].map(s => <ellipse key={s} cx={s * h.r * 0.32} cy={-h.r * 0.1} rx={h.r * 0.14} ry={h.r * 0.2} fill={cloth(p, "yellow")}
-        stroke={p.ink} strokeWidth={0.8} />)}
-      <path d={`M${-h.r * 0.4} ${h.r * 0.3} Q0 ${h.r * 0.55} ${h.r * 0.4} ${h.r * 0.3}`} stroke={dark} strokeWidth={1.6} fill="none" />
-    </g>)}
-    <circle cx={0} cy={-62} r={4.4} fill={gold} stroke={shade(gold)} strokeWidth={1} />
-  </g>;
-}
-
 /** Coils of Shesha at the god's feet. `front` draws the near arcs that pass over the feet. */
 export function SheshaCoils({p, front}: {p: Palette; front?: boolean}) {
   const snake = green(p), dark = mix(snake, p.shadow, 0.42), lit = mix(snake, "#baf0c6", 0.25);

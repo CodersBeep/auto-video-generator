@@ -45,7 +45,6 @@ VISIBLE_STATE = re.compile(r"\s+(?:(?:is|are|was|were)\s+(?:already\s+)?)?"
                            r"(?:glow(?:s|ed|ing)?|shin(?:es?|ing)|shone|gleam(?:s|ed|ing)?|"
                            r"spark(?:le[sd]?|ling)|lit|broken|shattered|held|opened|poured|given|eaten|bare|empty)\b")
 MOVED = {"pick-up", "hold-up", "give", "throw", "drop", "put-down", "push", "eat", "drink", "strike"}
-SIZES = ("establishing", "wide", "medium", "close", "insert")
 # What a cut goes to after each shot size: never the same size on the same subject (a jump cut).
 NEXT_SIZE = {"establishing": "medium", "wide": "close", "medium": "close", "close": "medium", "insert": "medium"}
 REACTIONS = {"emote", "recoil", "cower", "shrug", "nod", "celebrate", "look-at", "think", "stagger"}

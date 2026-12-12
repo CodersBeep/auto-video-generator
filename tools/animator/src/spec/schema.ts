@@ -998,7 +998,6 @@ export function hasFrontView(look: LookSpec | undefined): boolean {
     (FRONT_HEADS as readonly string[]).includes(look.head) && look.extra_arms <= 6;
 }
 export type PropSpec = z.infer<typeof Prop>;
-export type ActorSpec = z.infer<typeof Actor>;
 export type PlaceSpec = z.infer<typeof Place>;
 export type DestinationSpec = z.infer<typeof Destination>;
 export type GraphicSpec = z.infer<typeof Graphic>;
@@ -1012,4 +1011,3 @@ export type DocumentSpec = z.infer<typeof DocumentReveal>;
 export type CompareSpec = z.infer<typeof Comparison>;
 export type ProcessSpec = z.infer<typeof Process>;
 export type CutawaySpec = z.infer<typeof Cutaway>;
-export type ThemeOverridesSpec = z.infer<typeof ThemeOverrides>;

@@ -1,5 +1,4 @@
 import React from "react";
-import {useCurrentFrame, useVideoConfig} from "remotion";
 import type {CutawaySpec} from "../spec/schema";
 import {ease} from "../engine/ease";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
@@ -107,12 +106,6 @@ const draw = (shapes: Shape[], key: string) => shapes.map((shape, i) => shape.w
   ? <path key={`${key}${i}`} d={shape.d} fill="none" stroke={MATERIALS[shape.m] ?? "#888"} strokeWidth={shape.w}
     strokeLinecap="round" strokeLinejoin="round" opacity={shape.o ?? 1} />
   : <path key={`${key}${i}`} d={shape.d} fill={MATERIALS[shape.m] ?? "#888"} opacity={shape.o ?? 1} />);
-
-export function CutawayCard({cutaway, theme}: {cutaway: CutawaySpec; theme: Theme}) {
-  const frame = useCurrentFrame();
-  const {fps, width, height} = useVideoConfig();
-  return <CutawayGraphic cutaway={cutaway} theme={theme} t={frame / fps} width={width} height={height} />;
-}
 
 /**
  * The subject, drawn from flat shapes, opens to show what is inside. One by one: the shell fades open at the start,

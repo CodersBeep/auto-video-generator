@@ -472,13 +472,3 @@ export function RecipeView({recipe, ...props}: SettingProps & {recipe: RecipeSpe
     case "hall": return <Hall r={r} {...props} />;
   }
 }
-
-/** Recipes for places the library draws by hand, to compare the kit against them (plan step 1). */
-export const KIT_TRIALS: Record<string, RecipeSpec> = {
-  "norse-hall": Recipe.parse({structure: "hall", material: "timber", light: "warm", fire: "hearth",
-    decor: ["shields", "dragon-posts", "smoke-hole"]}),
-  "giant-hall": Recipe.parse({structure: "hall", material: "stone", scale: "giant", light: "cold", fire: "pit",
-    view: "snow", decor: ["antlers", "skull", "icicles"]}),
-  "indian-palace": Recipe.parse({structure: "palace", material: "sandstone", light: "warm", view: "garden",
-    decor: ["lamps", "garlands", "jali"]}),
-};

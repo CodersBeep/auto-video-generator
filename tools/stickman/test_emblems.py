@@ -3,7 +3,6 @@ import unittest
 import director
 import emblems
 import gods
-import shotlist
 
 CATALOG = director.manifest()
 

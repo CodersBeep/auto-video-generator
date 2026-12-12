@@ -2,8 +2,6 @@ package com.youtube.automation.service.pipeline;
 
 import com.youtube.automation.entity.VideoJob;
 import com.youtube.automation.exception.ResourceNotFoundException;
-import com.youtube.automation.exception.BusinessException;
-import com.youtube.automation.exception.ErrorCode;
 import com.youtube.automation.model.VideoStatus;
 import com.youtube.automation.model.UploadStatus;
 import com.youtube.automation.repository.VideoJobRepository;
@@ -127,15 +125,6 @@ public class PipelineJobStateService {
         VideoJob job = findOrThrow(jobId);
         log.debug("Job {} status: {} -> {}", jobId, job.getStatus(), status);
         job.setStatus(status);
-    }
-
-    @Transactional
-    public void markSceneMediaPrepared(String jobId) {
-        VideoJob job = videoJobRepository.lockByJobId(jobId)
-                .orElseThrow(() -> ResourceNotFoundException.of("VideoJob", jobId));
-        if (job.getStatus() == VideoStatus.SCRIPT_COMPLETED) {
-            job.setStatus(VideoStatus.IMAGES_COMPLETED);
-        }
     }
 
     @Transactional

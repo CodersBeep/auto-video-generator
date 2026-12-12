@@ -1,5 +1,5 @@
 import React from "react";
-import {Clouds, Dust, Ground, Layer, Ridge, Sky, Tree, type SettingProps} from "./kit";
+import {Clouds, Dust, Ground, Layer, Ridge, Tree, type SettingProps} from "./kit";
 import {mix} from "./palette";
 import {HorizonSky, snowColours} from "./myth-terrain";
 import {Glow, Vignette} from "./lighting";

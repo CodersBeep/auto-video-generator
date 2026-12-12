@@ -33,7 +33,6 @@ import emblems
 import shotkinds
 
 TYPES = ("character", "object", "detail", "place", "symbol", "diagram", "inset", "lineup")
-INTERNAL_TYPES = TYPES + ("team",)  # `team` is built by code from the sentence, never asked of the model
 FRAMES = ("wide", "medium", "close")
 SYMBOLS = ("light-cone", "radiant-burst", "dark-entity", "arch-inset", "spreading-stain")
 BACKDROP_SYMBOLS = {"dark-entity", "arch-inset"}  # full-frame, no actors, on the cosmic void

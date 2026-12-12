@@ -1,8 +1,6 @@
 import {SceneryRanges, SceneryRocks} from "./scenery";
 import React from "react";
-import {random} from "remotion";
 import {Layer, type SettingProps} from "./kit";
-import {Glints, Reflect} from "./lighting";
 import {mix} from "./palette";
 import {Boulder, GodRays, GroundDetail, Haze, Motes, NearFrame, OutdoorVignette, SkyScene, SunGlitter, WaterSparkle, skyLight,
   sunHeight} from "./outdoor-light";
