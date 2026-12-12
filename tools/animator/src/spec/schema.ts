@@ -637,6 +637,34 @@ export const Comparison = z.object({
   });
 });
 
+export const CHART_KINDS = ["bar", "line", "rank"] as const;
+export const chartFields = {
+  kind: z.enum(CHART_KINDS),
+  heading: overlayCopy(8, 48),
+  unit: z.string().trim().min(1).max(16).optional(),
+  source: overlayCopy(10, 60),
+};
+export const chartPointFields = {
+  label: overlayCopy(3, 20),
+  value: z.number().finite(),
+  highlight: z.boolean().optional(),
+};
+export const factFields = {
+  text: overlayCopy(10, 60),
+  icon: z.string().trim().min(1).max(32).optional(),
+};
+const revealTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
+
+export const Chart = z.object({
+  ...chartFields,
+  series: z.array(z.object({...chartPointFields, ...revealTiming}).strict()).min(2).max(8),
+}).strict();
+
+export const Facts = z.object({
+  heading: overlayCopy(8, 48),
+  items: z.array(z.object({...factFields, ...revealTiming}).strict()).min(3).max(5),
+}).strict();
+
 export const PROCESS_LAYOUTS = ["row", "column", "cycle"] as const;
 /** Most steps a process holds. */
 export const MAX_STEPS = 6;
@@ -878,6 +906,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */
   cutaway: Cutaway.optional(),
+  chart: Chart.optional(),
+  facts: Facts.optional(),
   /** Seconds of picture held after the line's last word (a topic beat's `hold`); preview.py adds it after the voice. */
   hold: z.number().min(0).max(3).optional(),
   /** The music bed from this scene on, from a topic beat: bed (as mixed), low (6 dB down), silent, swell (4 dB up). */
@@ -1066,5 +1096,7 @@ export type PersonSpec = z.infer<typeof Person>;
 export type ChronologySpec = z.infer<typeof Chronology>;
 export type DocumentSpec = z.infer<typeof DocumentReveal>;
 export type CompareSpec = z.infer<typeof Comparison>;
+export type ChartSpec = z.infer<typeof Chart>;
+export type FactsSpec = z.infer<typeof Facts>;
 export type ProcessSpec = z.infer<typeof Process>;
 export type CutawaySpec = z.infer<typeof Cutaway>;

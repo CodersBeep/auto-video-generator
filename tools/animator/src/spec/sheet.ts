@@ -23,7 +23,7 @@ export const BOUNDS_MARK = "TEXT_BOUNDS ";
 const STAGING = new Set(["timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line",
   "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions",
   "key", "accent", "counter", "replay", "inset", "time"]);
-const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after"] as const;
+const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts"] as const;
 const OVERLAYS = ["stamp", "number", "person"] as const;
 
 type Scene = EpisodeSpec["scenes"][number];

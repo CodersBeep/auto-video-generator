@@ -1,4 +1,4 @@
-"""Timing for the stage 6 full-frame cards: document, compare, process and cutaway (tools/animator/src/documentary).
+"""Timing for full-frame cards in tools/animator/src/documentary.
 
 The compiler (compile_topic.py) places each item on its estimated word and sizes the beat from these numbers; after
 the voice, remotion_render.fit_overlays moves items with an `at_word` onto the real word timings (fit) and holds the
@@ -24,7 +24,10 @@ PART_GAP = 0.6               # parts at least this far apart (check.ts)
 # documentary/Photo.tsx
 PHOTO_MOVE_MAX, PHOTO_TEXT_IN, WIPE_SECONDS = 10.0, 0.45, 1.2
 WIPE_AT = 2.0
-FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after")
+# documentary/Chart.tsx and Facts.tsx
+DATA_LEAD, DATA_GAP, DATA_IN = 0.4, 0.65, 0.6
+DATA_ITEMS = {"chart": "series", "facts": "items"}
+FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", *DATA_ITEMS)
 
 
 def _token(word):
@@ -125,6 +128,9 @@ def before_after_seconds(pair):
 
 def seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
+    for key, items in DATA_ITEMS.items():
+        if scene.get(key):
+            return scene[key][items][-1]["start"] + DATA_IN + READ_HOLD
     for key, done in (("document", document_seconds), ("compare", compare_seconds), ("process", process_seconds),
                       ("cutaway", cutaway_seconds), ("photo", photo_seconds), ("before_after", before_after_seconds)):
         if scene.get(key):
@@ -152,17 +158,21 @@ def fit(scene):
             if doc.get("stamp"):
                 doc["stamp_at"] = round(doc["highlight_at"] + SWEEP + 0.5, 2)
             moved.append(f"{scene['id']} document highlight on \"{doc['at_word']}\" at {doc['highlight_at']:.2f}s")
-    for key, items, gap in (("compare", "rows", ROW_GAP), ("process", "steps", STEP_GAP), ("cutaway", "parts", PART_GAP)):
+    stepped = [("compare", "rows", ROW_GAP), ("process", "steps", STEP_GAP), ("cutaway", "parts", PART_GAP),
+               *((key, items, DATA_GAP) for key, items in DATA_ITEMS.items())]
+    for key, items, gap in stepped:
         card = scene.get(key)
         if not isinstance(card, dict):
             continue
-        floor = {"compare": card.get("start", 0.0) + TITLES_IN, "process": 0.3, "cutaway": first_part(card)}[key]
+        floor = {"compare": card.get("start", 0.0) + TITLES_IN, "process": 0.3, "cutaway": first_part(card)}.get(
+            key, DATA_LEAD)
         last = None
         for i, item in enumerate(card[items]):
             at = hit(item)
             if at is not None:
                 item["start"] = round(max(at - 0.1, floor), 2)
-                moved.append(f"{scene['id']} {key} {items[:-1]} {i + 1} on \"{item['at_word']}\" at {item['start']:.2f}s")
+                part = "point" if key == "chart" else items[:-1]
+                moved.append(f"{scene['id']} {key} {part} {i + 1} on \"{item['at_word']}\" at {item['start']:.2f}s")
             if last is not None and item["start"] < last + gap:
                 item["start"] = round(last + gap, 2)
             last = item["start"]

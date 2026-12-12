@@ -158,6 +158,29 @@ Every topic is checked for pacing and variety before it is queued, and a contact
 - **Safe areas and the contact sheet:** `tsx render.ts sheet <episode.json> <prefix>` renders one still per picture at its fullest moment, measures every line of text in the browser, and writes `<prefix>.sheet-N.png` (30 stills a page, each labelled with its time, beat, kind and chapter, with text outside the safe area outlined in red) and `<prefix>.sheet.json`. `quality_gate.py sheet <topic.json> <prefix>` runs it from a topic. `preview.py --job` makes the sheet before narration and stops if any text crosses the safe area, so no narration requests are sent on a bad layout (`--no-sheet` skips it).
 - **Examples:** `tools/stickman/topics/great-arc.json` is a sample topic of about ten minutes (its facts need checking before it is published); `tools/stickman/fixtures/gate-bad-topic.json` breaks every rule on purpose. Tests: `test_quality_gate.py`, `tools/animator/tests/sheet.test.ts`.
 
+### Chart and facts beats
+
+- Set `show.type` to `chart` with `kind` set to `bar`, `line` or `rank`. A chart needs a `heading`
+  (8 words and 48 characters), a `source` (10 words and 60 characters) and 2–8 `series` points.
+  Each point needs a `label` (3 words and 20 characters) and a numeric `value`. Optional `unit`
+  (16 characters) describes the scale of the values, and `highlight: true` draws a point in gold.
+  Bars and lines follow series order. Ranks reveal in descending value order, so write narration cues in that order.
+- Set `show.type` to `facts` with a `heading` (8 words and 48 characters) and 3–5 `items`. Each
+  item is a short string or an object with `text` (10 words and 60 characters) and an optional library `icon`.
+  Items without an icon display a gold number.
+- For either card, use `at_word` to time an individual point or fact to a narration word, or `at` for seconds
+  into the beat. Untimed parts share the line. Leave out `over`. The first part must appear within 2.5 seconds,
+  with at most 8 seconds between changes.
+
+`tools/stickman/topics/kailasa-ellora-charts.json` shows both cards. The data helper can generate `series`
+and `source` from a free World Bank indicator or print Wikidata SELECT binding rows. It caches responses in
+`storage/cache/data/`. Choose 2–8 points for a chart and scale the values to match the stated unit.
+
+```sh
+python3 tools/stickman/data_sources.py worldbank IN SP.POP.TOTL 1960 2020 --every 10
+python3 tools/stickman/data_sources.py sparql query.rq
+```
+
 ## Status 2026-12-12: edited coverage (cutaways, camera moves, cuts)
 
 A topic's story shots are now edited after staging, so a talking person is not held on screen for a whole line.

@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
-  CommonsTitle, COMMONS_FOCUS, PHOTO_MOVES} from "./schema";
+  CommonsTitle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -303,8 +303,20 @@ export const BeforeAfterShow = z.object({
   ...timing,
 }).strict();
 
+export const ChartShow = z.object({
+  type: z.literal("chart"),
+  ...chartFields,
+  series: z.array(z.object({...chartPointFields, ...timing}).strict()).min(2).max(8),
+}).strict();
+
+export const FactsShow = z.object({
+  type: z.literal("facts"),
+  heading: label(8, 48),
+  items: z.array(z.union([factFields.text, z.object({...factFields, ...timing}).strict()])).min(3).max(5),
+}).strict();
+
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow]);
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, ChartShow, FactsShow]);
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -324,7 +336,8 @@ export const Beat = z.object({
   const words = beat.say.split(/\s+/).length;
   if (words > SAY_WORDS) issue(`say has ${words} words; a beat holds at most ${SAY_WORDS}`, ["say"]);
   const spoken = new Set(tokens(beat.say));
-  const timed = [...beat.over.map((over, index) => ({over, path: ["over", index]})),
+  const timed: {over: {at_word?: string; at?: number}; path: (string | number)[]}[] = [
+    ...beat.over.map((over, index) => ({over, path: ["over", index]})),
     ...(beat.show?.type === "map" ? (["regions", "pins", "routes", "lines"] as const).flatMap(kind =>
       ((beat.show as z.infer<typeof MapShow>)[kind] ?? []).map((entry, index) => ({
         over: (typeof entry === "string" ? {} : entry) as {at_word?: string; at?: number},
@@ -337,6 +350,10 @@ export const Beat = z.object({
       ({over: row, path: ["show", "rows", index]})) : []),
     ...(beat.show?.type === "process" ? beat.show.steps.map((step, index) =>
       ({over: (typeof step === "string" ? {} : step) as {at_word?: string; at?: number}, path: ["show", "steps", index]})) : []),
+    ...(beat.show?.type === "chart" ? beat.show.series.map((point, index) =>
+      ({over: point, path: ["show", "series", index]})) : []),
+    ...(beat.show?.type === "facts" ? beat.show.items.map((item, index) =>
+      ({over: typeof item === "string" ? {} : item, path: ["show", "items", index]})) : []),
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
   if (beat.show?.type === "document") {
@@ -578,6 +595,10 @@ export function topicManifest() {
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +
       "two sides with matching facts face each other across a centre rule; give rows, or one text per side",
+    chart: "{kind (bar|line|rank), heading, unit?, source, series[] (2-8 {label, value, highlight?, at_word or at})}: " +
+      "vertical bars or a line follow input order; horizontal ranks reveal in descending value order",
+    facts: "{heading, items[] (3-5; text up to 60 characters, or {text, icon?, at_word or at})}: " +
+      "each item ticks in with an icon or gold number",
     process: "{steps[] (2-6; text up to 32 characters, or {text, icon, id, at_word or at}), edges[] ({from, to, label}: " +
       "step ids or numbers from 1; left out, each step leads to the next), layout (row|column|cycle), heading}: steps " +
       "whose arrows draw in as each arrives; two edges out of a step branch, a cycle loops back",
