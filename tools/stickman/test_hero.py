@@ -145,6 +145,12 @@ class CrowdTests(unittest.TestCase):
         self.assertEqual(hero.ARMY_ROW, len(scene["actors"]))
         self.assertEqual("extreme-wide", scene["camera"][0]["shot"])
 
+    def test_a_height_in_thousands_of_feet_is_no_army(self):
+        scene = make("The sums came to exactly twenty nine thousand feet.", [("indra", {}), ("god", {})])
+        self.assertFalse(hero.crowd(scene, CAST, can_front, CATALOG))
+        scene = make("Thousands of gods gathered on the shore.", [("indra", {}), ("god", {})])
+        self.assertTrue(hero.crowd(scene, episode(scene)["cast"], can_front, CATALOG))
+
     def test_a_line_without_army_words_keeps_its_cast(self):
         scene = make("A monkey sat on the sandy shore.", [("indra", {}), ("god", {})])
         self.assertFalse(hero.crowd(scene, CAST, can_front, CATALOG))

@@ -3,6 +3,7 @@ import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
+import {PALETTES} from "../world/palette";
 import {DEFAULT_THEME} from "../theme/themes";
 
 /**
@@ -425,6 +426,17 @@ export const Topic = z.object({
   chapters: z.array(Chapter).min(1).max(14),
 }).strict().superRefine((topic, ctx) => {
   const issue = (message: string, path: (string | number)[]) => ctx.addIssue({code: "custom", message, path});
+  const cloth = PALETTES[topic.palette]?.cloth;
+  if (!cloth) issue(`palette ${topic.palette} does not exist`, ["palette"]);
+  for (const [who, look] of Object.entries(topic.cast)) {
+    for (const key of ["colour", "accent", "hair_colour", "force_accent"] as const) {
+      const value = (look as Record<string, unknown>)[key];
+      if (cloth && typeof value === "string" && !value.startsWith("#") && !Object.hasOwn(cloth, value)) {
+        issue(`${value} is not a cloth colour (it would be drawn in clay); use one of ${Object.keys(cloth).join(", ")}, or a hex colour`,
+          ["cast", who, key]);
+      }
+    }
+  }
   const roles = topic.chapters.map(chapter => chapter.role);
   if (!roles.includes("chapter")) issue("a topic needs at least one chapter with role chapter", ["chapters"]);
   const firstBody = roles.findIndex(role => role === "chapter" || role === "legacy");

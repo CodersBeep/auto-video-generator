@@ -84,6 +84,20 @@ class RuleTest(unittest.TestCase):
         self.assertEqual(quality_gate.gate(episode(*scenes, roles={"chapter-c1": "cold_open"})), [])
 
 
+    def test_a_process_card_that_opens_on_its_heading_alone(self):
+        late = {"id": "p", "duration": 7.0, "sequence": {"group": "p"},
+                "process": {"heading": "How", "steps": [{"id": "a", "start": 4.7}, {"id": "b", "start": 5.6}]}}
+        found = quality_gate.gate(episode(late))
+        self.assertTrue(any("only its heading for 4.7 s" in p for p in found), found)
+        late["process"]["steps"][0]["start"] = 1.2
+        self.assertFalse(any("heading" in p for p in quality_gate.gate(episode(late))))
+
+    def test_a_timeline_may_draw_its_line_before_the_first_date(self):
+        line = {"id": "t", "duration": 7.0, "sequence": {"group": "t"},
+                "chronology": {"heading": "Dates", "events": [{"year": 1, "start": 3.6}, {"year": 2, "start": 5.0}]}}
+        self.assertFalse(any("heading" in p for p in quality_gate.gate(episode(line))))
+
+
 class TopicTest(unittest.TestCase):
     def test_the_deliberately_bad_file_breaks_every_rule(self):
         found = quality_gate.gate(compiled(BAD))

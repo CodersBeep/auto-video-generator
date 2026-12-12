@@ -34,7 +34,7 @@
     "everest": {
       "rig": "man",
       "outfit": "coat",
-      "colour": "navy",
+      "colour": "night",
       "accent": "white",
       "hair": "short",
       "beard": true,
@@ -43,7 +43,7 @@
     "sikdar": {
       "rig": "man",
       "outfit": "jacket",
-      "colour": "ivory",
+      "colour": "cream",
       "accent": "brown",
       "hair": "short",
       "skin": "brown",

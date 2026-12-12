@@ -92,7 +92,7 @@ const LookShape = z.object({
   preset: z.enum(PRESET_NAMES).optional(),
   name: z.string().min(1).max(48).optional(),
   role: z.string().min(1).max(60).optional(),
-  tradition: z.enum(["indian", "greek", "norse"]).optional(),
+  tradition: z.enum(["indian", "greek", "norse", "plain"]).optional(),
   extra_arms: z.number().int().min(0).max(6).default(0),
   /** Body size relative to the rig: gods are drawn larger than life. */
   stature: z.number().min(0.8).max(1.5).default(1),

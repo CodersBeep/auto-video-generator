@@ -13,7 +13,7 @@
   },
   "theme": "myth-dark",
   "cast": {
-    "hari-singh": {"rig": "man", "outfit": "coat", "colour": "ivory", "accent": "gold", "headwear": "turban", "beard": true, "hair": "short", "skin": "brown"},
+    "hari-singh": {"rig": "man", "outfit": "coat", "colour": "cream", "accent": "gold", "headwear": "turban", "beard": true, "hair": "short", "skin": "brown"},
     "nehru": {"rig": "man", "outfit": "coat", "colour": "white", "accent": "white", "headwear": "cap", "hair": "short", "skin": "brown"}
   },
   "chapters": [

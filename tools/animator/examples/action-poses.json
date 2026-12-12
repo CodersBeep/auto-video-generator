@@ -6,7 +6,7 @@
   "cast": {
     "hero": {"rig": "man", "outfit": "tunic", "colour": "saffron", "accent": "honey", "skin": "tan", "head": "monkey", "attachments": ["tail"], "headwear": "mukut"},
     "boy": {"rig": "child", "outfit": "tunic", "colour": "saffron", "accent": "honey", "skin": "tan", "head": "monkey", "attachments": ["tail"]},
-    "indra": {"rig": "large", "outfit": "armour", "colour": "royal", "accent": "gold", "skin": "tan", "headwear": "crown"},
+    "indra": {"rig": "large", "outfit": "armour", "colour": "blue", "accent": "gold", "skin": "tan", "headwear": "crown"},
     "sage": {"rig": "elder", "outfit": "robe", "colour": "cream", "accent": "deep", "hair": "bald", "beard": true, "skin": "tan"}
   },
   "scenes": [

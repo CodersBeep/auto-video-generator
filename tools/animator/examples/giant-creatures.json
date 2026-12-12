@@ -4,8 +4,8 @@
   "palette": "aegean",
   "tradition": "Norse",
   "cast": {
-    "odin": {"rig": "elder", "outfit": "robe", "colour": "royal", "accent": "gold", "skin": "tan", "hair": "bald", "beard": true},
-    "hrym": {"rig": "large", "outfit": "tunic", "colour": "ash", "accent": "steel", "skin": "blue", "beard": true}
+    "odin": {"rig": "elder", "outfit": "robe", "colour": "blue", "accent": "gold", "skin": "tan", "hair": "bald", "beard": true},
+    "hrym": {"rig": "large", "outfit": "tunic", "colour": "grey", "accent": "steel", "skin": "blue", "beard": true}
   },
   "scenes": [
     {

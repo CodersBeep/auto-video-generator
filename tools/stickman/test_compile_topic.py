@@ -366,3 +366,28 @@ class ExplainerCardsTest(unittest.TestCase):
         self.assertEqual(scene["document"]["stamp_at"], round(2.9 + cards.SWEEP + 0.5, 2))
         self.assertGreaterEqual(scene["duration"], cards.document_seconds(scene["document"]))
 
+
+
+class OverlayFramingTest(unittest.TestCase):
+    """The Everest test render showed a "6 stations" number running on over the next shot, a detail of a face."""
+
+    def shot(self, sid, camera, duration=3.0):
+        return {"id": sid, "narration": "x", "duration": duration, "sequence": {"id": "far", "group": "far"},
+                "actors": [{"id": "surveyor", "at": {"x": 0.5}, "scale": 1.4}], "camera": camera}
+
+    def test_a_number_running_on_opens_the_next_close_shot_out_to_a_medium(self):
+        scenes = [self.shot("fa", [{"t": 0, "shot": "wide", "on": "surveyor"}]),
+                  self.shot("fb", [{"t": 0, "shot": "detail", "on": "surveyor.face", "push": 0.06}])]
+        overlays = {"far": [("number", {"value": 6, "label": "stations", "layout": "over", "duration": 5.0,
+                                        "at_word": "x"}, None)]}
+        compile_topic.place_overlays(scenes, {"far": ["fa", "fb"]}, overlays)
+        self.assertEqual("medium", scenes[1]["camera"][0]["shot"])
+        self.assertEqual("surveyor", scenes[1]["camera"][0]["on"])
+        self.assertEqual(1.15, scenes[1]["actors"][0]["scale"])
+
+    def test_a_close_shot_after_the_overlay_ends_keeps_its_framing(self):
+        scenes = [self.shot("fa", [{"t": 0, "shot": "wide", "on": "surveyor"}], duration=8.0),
+                  self.shot("fb", [{"t": 0, "shot": "detail", "on": "surveyor.face"}])]
+        overlays = {"far": [("number", {"value": 6, "label": "stations", "layout": "over", "duration": 3.0}, None)]}
+        compile_topic.place_overlays(scenes, {"far": ["fa", "fb"]}, overlays)
+        self.assertEqual("detail", scenes[1]["camera"][0]["shot"])

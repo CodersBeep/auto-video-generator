@@ -27,7 +27,8 @@
       "outfit": "coat",
       "colour": "white",
       "hair": "short",
-      "skin": "brown"
+      "skin": "brown",
+      "tradition": "plain"
     },
     "everest": {
       "rig": "man",
@@ -36,22 +37,34 @@
       "accent": "gold",
       "hair": "short",
       "beard": true,
-      "skin": "light"
+      "skin": "light",
+      "tradition": "plain"
     },
     "waugh": {
       "rig": "man",
       "outfit": "jacket",
       "colour": "denim",
       "hair": "short",
-      "skin": "light"
+      "skin": "light",
+      "tradition": "plain"
     },
     "surveyor": {
       "rig": "man",
       "outfit": "jacket",
-      "colour": "ivory",
+      "colour": "cream",
       "headwear": "turban",
       "hair": "short",
-      "skin": "brown"
+      "skin": "brown",
+      "tradition": "plain"
+    },
+    "lambton": {
+      "rig": "man",
+      "outfit": "coat",
+      "colour": "red",
+      "accent": "gold",
+      "hair": "short",
+      "skin": "light",
+      "tradition": "plain"
     }
   },
   "chapters": [
@@ -96,7 +109,7 @@
           "say": "So how do you measure a mountain you are not even allowed to walk up to?",
           "show": {
             "type": "story",
-            "place": "mountains",
+            "place": "snowy-mountain-path",
             "shot": "extreme-wide",
             "mood": "dawn"
           },
@@ -116,7 +129,7 @@
           "show": {
             "type": "story",
             "place": "plain",
-            "subject": "surveyor",
+            "subject": "lambton",
             "shot": "wide",
             "mood": "day"
           },
@@ -139,7 +152,7 @@
               {
                 "text": "Measure a baseline",
                 "icon": "ruler",
-                "at_word": "baseline"
+                "at_word": "line"
               },
               {
                 "text": "Sight a far point",
@@ -390,31 +403,23 @@
         },
         {
           "id": "dates",
-          "say": "George Everest himself objected. The name became official in 1865, and the first climbers reached the top in 1953.",
+          "say": "The survey had begun in 1802 and announced the height in 1856. Despite George Everest's objection, the name became official in 1865, and climbers reached the top in 1953.",
           "show": {
             "type": "timeline",
             "heading": "From a line to a name",
-            "focus": 4,
+            "focus": 2,
             "events": [
               {
                 "year": 1802,
                 "label": "Survey begins at Madras",
-                "emblem": "ruler"
-              },
-              {
-                "year": 1830,
-                "label": "Everest becomes Surveyor General",
-                "emblem": "compass"
-              },
-              {
-                "year": 1852,
-                "label": "Peak XV found highest",
-                "emblem": "pen"
+                "emblem": "ruler",
+                "at_word": "1802"
               },
               {
                 "year": 1856,
                 "label": "29,002 feet announced",
-                "emblem": "scroll"
+                "emblem": "scroll",
+                "at_word": "1856"
               },
               {
                 "year": 1865,
@@ -481,7 +486,7 @@
               {
                 "part": "crust",
                 "label": "The crust, where plates collide",
-                "at_word": "crust"
+                "at_word": "moving"
               },
               {
                 "part": "mantle",
@@ -496,7 +501,7 @@
           "say": "The peak carries the name of a man who never saw it. The sums that found it were done by a mathematician in Calcutta.",
           "show": {
             "type": "story",
-            "place": "mountains",
+            "place": "snowy-mountain-path",
             "shot": "wide",
             "mood": "dusk"
           }

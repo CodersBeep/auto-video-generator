@@ -24,6 +24,7 @@ import copy
 import re
 
 import casting
+import counters
 
 MOVING = {"walk-to", "run-to", "move", "climb", "push", "descend", "ascend", "orbit", "mount", "fall-down", "throw"}
 FIGHTING = {"strike", "stagger", "knock-back", "grapple", "recoil"}
@@ -216,7 +217,7 @@ def plural_group(scene, cast):
         base = re.sub(r"-\d+$", "", cid).replace("-", " ")
         if re.search(rf"\b{re.escape(base)}(?:s|es)\b", line, re.I):
             out.append(cid)
-    if not out and ARMY_WORDS.search(line):
+    if not out and ARMY_WORDS.search(counters.without_measures(line)):
         # "a monkey army": the unnamed figure the plan staged for the host stands for all of it.
         out = [a["id"] for a in scene["actors"] if not a.get("hidden") and not (
             cast.get(a["id"], {}).get("name") or cast.get(a["id"], {}).get("major")
@@ -263,7 +264,7 @@ def crowd(scene, cast, can_front, catalog):
     """A plural generic group becomes a row of identical figures, in a wide shot. True when the scene was changed."""
     groups = plural_group(scene, cast)[:2]
     line = scene.get("narration", "")
-    army = bool(ARMY_WORDS.search(line))
+    army = bool(ARMY_WORDS.search(counters.without_measures(line)))  # "29,000 feet" is no host
     together = bool(TOGETHER_WORDS.search(line))
     # An army line is about the multitude, whoever leads it; a line of people pulling a rope is about the row.
     named = named_lead(scene, cast) if not (army or together) else []

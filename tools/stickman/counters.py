@@ -22,6 +22,25 @@ SERIAL_ACTION = re.compile(r"\b(?:captur\w*|binds?|bound|chain\w*|collect\w*|gat
                            r"deliver\w*|claim\w*|seiz\w*|arriv\w*|vanish\w*|shatter\w*)\b")
 
 
+# A spoken amount with its unit: "twenty nine thousand and two feet", "29,002 ft", "a hundred and sixty kilometres".
+# Its words ("thousand", "feet") are a measure, not a crowd or a body part.
+_SPOKEN = (r"(?:\d[\d,.]*|a|an|and|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
+           r"fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|"
+           r"ninety|hundred|thousand|million|billion|half)")
+MEASURE_UNITS = (r"(?:feet|foot|ft|inch(?:es)?|yards?|miles?|metres?|meters?|kilomet(?:re|er)s?|km|centimet(?:re|er)s?|"
+                 r"cm|millimet(?:re|er)s?|mm|tons?|tonnes?|kilos?|kilograms?|kg|grams?|pounds?|lbs?|litres?|liters?|"
+                 r"rupees?|dollars?|degrees?|acres?|hectares?|years?|days?|hours?|minutes?|seconds?)")
+MEASURE = re.compile(rf"\b{_SPOKEN}(?:[\s-]+{_SPOKEN})*[\s-]+{MEASURE_UNITS}\b", re.I)
+# "by hand": the way a thing was done, not a hand to film.
+MANNER = re.compile(r"\b(?:by|in|at|on the one|on the other|first|second)[\s-]+hand\b", re.I)
+
+
+def without_measures(text):
+    """The text with spoken amounts and their units, and "by hand", blanked out (same length, so positions hold)."""
+    blank = lambda m: " " * len(m.group(0))
+    return MANNER.sub(blank, MEASURE.sub(blank, text or ""))
+
+
 def _number(word):
     return int(word) if word.isdigit() else CARDINAL[word]
 
