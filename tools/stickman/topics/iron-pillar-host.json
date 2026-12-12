@@ -178,26 +178,11 @@
         {
           "id": "size",
           "say": "It is seven point two metres tall, and it weighs more than six tonnes.",
-          "shows": [
-            {
-              "type": "number",
-              "value": "7.2 m",
-              "label": "tall, and more than six tonnes of iron"
-            },
-            {
-              "type": "cutout",
-              "colour": "yellow",
-              "file": "File:Iron Pillar Delhi.jpg",
-              "label": "Six tonnes of iron",
-              "icons": [
-                {
-                  "icon": "hammer",
-                  "at_word": "tonnes"
-                }
-              ],
-              "at_word": "six"
-            }
-          ]
+          "show": {
+            "type": "number",
+            "value": "7.2 m",
+            "label": "tall, and more than six tonnes of iron"
+          }
         },
         {
           "id": "chandra",
