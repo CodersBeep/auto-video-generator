@@ -78,7 +78,7 @@
         },
         {
           "id": "height",
-          "say": "It gives the height of a mountain that no one had ever climbed: twenty nine thousand and two feet.",
+          "say": "It gives the height of a mountain nobody had climbed: twenty nine thousand and two feet.",
           "show": {
             "type": "number",
             "value": "29,002 ft",
@@ -360,7 +360,7 @@
         },
         {
           "id": "letter-card",
-          "say": "In March 1856, Andrew Waugh sent the result to London. His letter gave the height and proposed a name.",
+          "say": "In March 1856, Andrew Waugh wrote to London with the height, and a name.",
           "show": {
             "type": "document",
             "kind": "letter",
