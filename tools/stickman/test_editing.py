@@ -240,3 +240,14 @@ class SequenceEditingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_host_shots_are_cut_to_and_from():
+    import editing as module
+    episode = {"format": "story", "scenes": [
+        {"id": "a", "setting": {"id": "village"}},
+        {"id": "b", "host": {"framing": "medium"}, "transition_in": "dissolve", "lead": 0.4},
+        {"id": "c", "setting": {"id": "village"}, "transition_in": "dissolve"}]}
+    module.transitions(episode)
+    assert [s.get("transition_in") for s in episode["scenes"][1:]] == ["cut", "cut"]
+    assert "lead" not in episode["scenes"][1]
