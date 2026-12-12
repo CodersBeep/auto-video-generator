@@ -138,8 +138,10 @@ def reveal_times(value, found=None):
 def still_seconds(scene):
     """The longest stretch in seconds with nothing new appearing in the scene's picture."""
     length = float(scene.get("duration", 0))
-    if scene.get("photo"):
-        return max(0.0, max(shot_lengths(scene)) - PHOTO_MOVE_MAX)
+    if photo := scene.get("photo"):
+        return max(0.0, length - PHOTO_MOVE_MAX) if photo.get("style") == "framed" else 0.0
+    if scene.get("split") or scene.get("wave"):
+        return 0.0
     if pair := scene.get("before_after"):
         start = min(length, pair["start"])
         times = [0.0, start, min(length, start + WIPE_SECONDS), length, *scene.get("picture_cuts", [])]
@@ -220,11 +222,11 @@ def kinds_shown(scenes, myth=False):
 def moving(scene):
     """True when something in the picture moves on its own, not only the camera (see Movement above)."""
     kind = full_frame_kind(scene)
-    if scene.get("number"):
+    if scene.get("number") or scene.get("keyword"):
         return True
     if kind == "cutout":
         return scene[kind]["layout"] == "wall" or bool(scene[kind].get("icons"))
-    if kind in (*STEPPED, "chronology", "before_after", "host", "kinetic_title", *EVIDENCE_KINDS):
+    if kind in (*STEPPED, "chronology", "before_after", "split", "wave", "host", "kinetic_title", *EVIDENCE_KINDS):
         return True
     if kind == "map":
         drawn = scene["map"]
@@ -265,7 +267,7 @@ def framing_problems(episode):
 def shot_lengths(scene):
     """Durations between successive cuts on the picture clock."""
     length = scene["duration"]
-    if scene.get("photo"):
+    if scene.get("photo") or scene.get("split") or scene.get("wave"):
         return [length]
     cuts = set(scene.get("picture_cuts", []))
     if full_frame_kind(scene):
@@ -289,14 +291,15 @@ def gate(episode):
     problems = []
     roles = episode.get("topic", {}).get("roles", {})
     for scene in episode["scenes"]:
-        if exempt(scene, roles) and not scene.get("photo"):
+        if exempt(scene, roles) and not (scene.get("photo") or scene.get("split")):
             continue
-        # Cards (maps, numbers, steps) answer to the still rule below; a photo shows a new picture in time.
-        if full_frame_kind(scene) and not scene.get("photo"):
+        # Cards with timed reveals answer to the still rule below.
+        photo = scene.get("photo") or scene.get("split")
+        if full_frame_kind(scene) and not photo:
             continue
-        limit = PICTURE_MAX if scene.get("photo") else SHOT_MAX
+        limit = PICTURE_MAX if photo else SHOT_MAX
         for length in shot_lengths(scene):
-            if scene.get("photo") and length > limit + 0.005:
+            if photo and length > limit + 0.005:
                 problems.append(f"shot {scene['id']}: the {picture(scene)} holds {length:.1f} s with one move; "
                                 f"show a new picture within {PICTURE_MAX:g} s (add a show with at_word, or split the line)")
             elif length > limit + 0.005:
@@ -313,7 +316,7 @@ def gate(episode):
                 shot = f" (shot {scene['id']})" if scene["id"] != beat else ""
                 problems.append(f"beat {beat}{shot}: the {picture(scene)} shows only its heading for {first:.1f} s; "
                                 f"its first part comes within {HEADING_MAX:g} s, so time it to an earlier word")
-            if scene.get("photo") and max(shot_lengths(scene)) > PHOTO_MOVE_MAX + 0.005:
+            if (scene.get("photo") or {}).get("style") == "framed" and scene["duration"] > PHOTO_MOVE_MAX + 0.005:
                 problems.append(f"beat {beat}: the photo runs {scene['duration']:.1f} s; a photo move lasts "
                                 f"at most {PHOTO_MOVE_MAX:g} s, so shorten the line or split the beat")
                 continue

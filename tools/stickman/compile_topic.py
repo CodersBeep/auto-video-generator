@@ -454,7 +454,7 @@ def photo_scene(beat, show, resolved):
     picture = {key: show[key] for key in ("heading", "at_word") if key in show}
     if kind == "photo":
         picture.update(show_photo(beat, show, resolved))
-        picture.update({key: show[key] for key in ("caption", "focus", "move") if key in show})
+        picture.update({key: show[key] for key in ("caption", "focus", "move", "style", "grade") if key in show})
         default_at = 0.0
     else:
         for side in ("before", "after"):
@@ -464,6 +464,28 @@ def photo_scene(beat, show, resolved):
     at = word_time(beat["say"], show["at_word"]) if "at_word" in show else show.get("at")
     picture["start"] = default_at if at is None else at
     return plain_scene(beat, **{kind: picture})
+
+
+def keyword_card(beat, keyword):
+    record = {key: value for key, value in keyword.items() if key != "at"}
+    if word := keyword.get("at_word"):
+        at = word_time(beat["say"], word)
+        if at is None:
+            raise ValueError(f"beat {beat['id']}: picture does not speak keyword cue {word!r}")
+    else:
+        at = keyword.get("at", 0)
+    return {**record, "start": at}
+
+
+def split_scene(beat, show, resolved):
+    split = {key: show[key] for key in ("heading", "colour") if key in show}
+    for side in ("left", "right"):
+        entry = show[side]
+        split[side] = dict(entry["_photo"] if "_photo" in entry else
+                           resolve_photo(beat, entry["file"], f"{side}.file", resolved))
+        if keyword := entry.get("keyword"):
+            split[side]["keyword"] = keyword_card(beat, keyword)
+    return plain_scene(beat, split=split)
 
 
 def evidence_scene(beat, show, photos, articles):
@@ -816,7 +838,7 @@ def named_picture_fields(show):
     for field in ("file", "photo", "portrait"):
         if show.get(field):
             yield field, show[field]
-    for field in ("before", "after"):
+    for field in ("before", "after", "left", "right"):
         if show.get(field, {}).get("file"):
             yield f"{field}.file", show[field]["file"]
     for index, entry in enumerate(show.get("items") or []):
@@ -835,12 +857,14 @@ class PhotoFinder:
                       for field, file in named_picture_fields(show)]
         self.authored = {}
         for beat, index, show in shows:
-            if query := show.get("search"):
-                choice = self.pick(query)
-                if choice is None:
-                    raise ValueError(f"beat {beat['id']} show.search ({query}): no unused freely licensed picture found")
-                self.use(choice)
-                self.authored[beat["id"], index] = choice[0]
+            for side, entry in [(None, show), *((side, show[side]) for side in ("left", "right") if side in show)]:
+                if query := entry.get("search"):
+                    choice = self.pick(query)
+                    if choice is None:
+                        field = f"{side}.search" if side else "search"
+                        raise ValueError(f"beat {beat['id']} show.{field} ({query}): no unused freely licensed picture found")
+                    self.use(choice)
+                    self.authored[beat["id"], index, side] = choice[0]
 
     def use(self, choice):
         _, keys, fingerprint = choice
@@ -920,7 +944,7 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
     for index, choice in enumerate(choices[:count - 1], 1):
         finder.use(choice)
         pictures.append({"type": "photo", "_photo": choice[0], "_fill": True,
-                         "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
+                         "style": "full-bleed", "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
     cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=PICTURE_MAX)
     if cuts is None:
         cuts = plans[count]
@@ -934,7 +958,7 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
 def expand_shows(beats, used, finder, title):
     for beat in beats:
         authored = beat.get("shows")
-        if not authored and beat["show"]["type"] not in ("photo", "cutout"):
+        if not authored and beat["show"]["type"] not in ("photo", "cutout", "split"):
             yield beat
             continue
         duration = speech_seconds(beat["say"]) + beat["hold"]
@@ -943,8 +967,12 @@ def expand_shows(beats, used, finder, title):
         slots, offset = [], 0
         for index, (show, (text, duration)) in enumerate(zip(authored or [beat["show"]], parts)):
             picture = {key: value for key, value in show.items() if not authored or key != "at_word"}
-            if photo := finder.authored.get((beat["id"], index)):
+            if photo := finder.authored.get((beat["id"], index, None)):
                 picture["_photo"] = photo
+            if picture["type"] == "split":
+                for side in ("left", "right"):
+                    if photo := finder.authored.get((beat["id"], index, side)):
+                        picture[side] = {**picture[side], "_photo": photo}
             end = offset + words(text)
             if picture["type"] == "photo":
                 start = spoken[offset][0]
@@ -971,7 +999,7 @@ def expand_shows(beats, used, finder, title):
                    "show": picture,
                    "over": [], "hold": beat["hold"] if last else 0.0,
                    "music": beat.get("music") if index == 0 else None,
-                   "transition": "cut" if index else beat.get("transition"),
+                   "transition": beat.get("transition") if index == 0 else None,
                    "slice_seconds": None if last and not filled else duration, "picture_slot": True}
 
 
@@ -1053,6 +1081,10 @@ def compile_topic(topic, *, stage=True):
                 scene = plain_scene(beat, host={key: value for key, value in show.items() if key != "type"})
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
+            elif kind == "split":
+                scene = split_scene(beat, show, resolved_photos)
+            elif kind == "wave":
+                scene = plain_scene(beat, wave={key: value for key, value in show.items() if key != "type"})
             elif kind in cards.EVIDENCE_KINDS:
                 scene = evidence_scene(beat, show, resolved_photos, resolved_articles)
             elif kind == "title":
@@ -1063,6 +1095,8 @@ def compile_topic(topic, *, stage=True):
                 scene = data_scene(beat, show)
             else:
                 scene = cutaway_scene(beat, show)
+            if keyword := show.get("keyword"):
+                scene["keyword"] = keyword_card(beat, keyword)
             first = not scenes
             after_card = bool(scenes) and bool(scenes[-1].get("card"))
             scene["transition_in"] = beat.get("transition") or ("cut" if first or kind == "title" else "dissolve")
@@ -1071,6 +1105,8 @@ def compile_topic(topic, *, stage=True):
             if (kind != "title" and not beat.get("transition") and scenes and full_frame(scenes[-1]) and full_frame(scene)
                     and not scenes[-1].get("card")):
                 scene["transition_in"] = CARD_TO_CARD  # two papers dissolved together read as one jumble of text
+            if beat.get("picture_slot") and beat["id"] != beat["group"]:
+                scene["transition_in"] = "cut"
             scene["hold"] = beat["hold"]
             if beat.get("music"):
                 scene["music"] = beat["music"]
@@ -1134,21 +1170,26 @@ def compile_topic(topic, *, stage=True):
         # framing, camera moves, cuts inside a place and L-cuts, cards over their place (coverage.py).
         coverage.edit(episode, shows, catalog, originals, kept=written_transitions)
         activities.apply(episode, shows)
-    # Cuts beside the host are picture cuts at the spoken boundary, including across chapter cards.
+    # Resolve archival transitions on the final picture order, with plain cuts beside the host.
     previous = {}
     scenes = episode["scenes"]
     for index, scene in enumerate(scenes):
         if scene.get("host") or previous.get("host"):
             scene["transition_in"] = "cut"
             scene.pop("lead", None)
+        elif (scene["id"] not in written_transitions and cards.photo_like(previous) and cards.photo_like(scene)
+              and (not tradition or shows.get(scene["id"], {}).get("_fill"))):
+            scene["transition_in"] = "leak"
+            scene.pop("lead", None)
         if scene.get("photo") and shows.get(scene["id"], {}).get("_fill"):
-            before = previous.get("photo", {}).get("move")
-            following = scenes[index + 1].get("photo", {}).get("move") if index + 1 < len(scenes) else None
+            before = previous.get("photo", {}).get("move", "push-in") if previous.get("photo") else None
+            following = scenes[index + 1].get("photo") if index + 1 < len(scenes) else None
+            after = following.get("move", "push-in") if following else None
             move = scene["photo"]["move"]
-            if move in (before, following):
+            if move in (before, after):
                 phase = PHOTO_MOVES.index(move)
                 scene["photo"]["move"] = next(candidate for candidate in PHOTO_MOVES[phase:] + PHOTO_MOVES[:phase]
-                                             if candidate not in (before, following))
+                                             if candidate not in (before, after))
         previous = scene
     episode["topic"] = {"id": meta["id"], "roles": roles}
     shot_pacing.pace(episode)
@@ -1159,7 +1200,8 @@ def hand_offs(scenes):
     """A timeline whose next beat is a story shot zooms into its focus event and hands the picture on."""
     for index, scene in enumerate(scenes[:-1]):
         chronology = scene.get("chronology")
-        if chronology and not scene.get("picture_slot") and is_story(scenes[index + 1]):
+        if (chronology and not scene.get("picture_slot") and is_story(scenes[index + 1])
+                and scenes[index + 1].get("transition_in") != "leak"):
             chronology["hand_off"] = True
             scenes[index + 1]["transition_in"] = "dissolve"
             scene["duration"] = estimate(scene)

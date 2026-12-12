@@ -6,6 +6,7 @@ and looks for a different subject during long holds.
 import math
 import re
 
+from explainer_cards import photo_like
 from gods import DIVINE
 
 # A cut needs a reason: someone new, the action, a reaction, the thing the line names. Cutting on a timer zoomed
@@ -536,7 +537,7 @@ CHANGED = re.compile(r"\b(?:becom\w+|became|turn(?:s|ed)?\s+(?:in)?to|transform\
 EXCHANGE = re.compile(r"\b(?:giv(?:e|es|en|ing)|gave|offer\w*|hand(?:s|ed)|grant\w*|bestow\w*|replac\w+|instead of|"
                       r"in place of|gave way|swap\w*|trad(?:e|es|ed))\b", re.I)
 EXPOSURE_GAP = 4          # a double exposure is rare: no other within this many transitions
-KEEP_TRANSITIONS = ("continue", "whip", "fade-black", "fade-white")  # the director's own choices stand
+KEEP_TRANSITIONS = ("continue", "whip", "fade-black", "fade-white", "leak")  # the director's own choices stand
 
 
 def place_of(scene):
@@ -607,6 +608,10 @@ def transitions(episode, available=None):
             last_face_move = None
             continue
         if any(s.get(key) for s in (earlier, scene) for key in ("card", "replay", "graphic")):
+            last_face_move = None
+            continue
+        if not episode.get("tradition") and photo_like(earlier) and photo_like(scene):
+            scene.setdefault("transition_in", "leak")
             last_face_move = None
             continue
         if scene.get("transition_in", "cut") in KEEP_TRANSITIONS:

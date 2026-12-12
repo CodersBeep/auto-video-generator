@@ -78,7 +78,7 @@ def test_gate_limits_motion_credit_and_counts_the_cards_as_distinct_kinds():
     assert quality_gate.kinds_shown([photo, wipe]) == {"photo", "before/after"}
     assert quality_gate.still_seconds(wipe) == 10 - 2 - explainer_cards.WIPE_SECONDS
     assert quality_gate.gate({"scenes": [photo]}) == []
-    long = {**photo, "duration": 9}
+    long = {**photo, "duration": 9, "picture_cuts": [4], "keyword": {"start": 5}}
     assert any("show a new picture within 6.5 s" in issue for issue in quality_gate.gate({"scenes": [long]}))
     long["photo"] = {"start": 4.5, "caption": "Temple and cliff"}
     assert any("show a new picture within 6.5 s" in issue for issue in quality_gate.gate({"scenes": [long]}))

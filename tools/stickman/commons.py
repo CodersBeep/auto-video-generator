@@ -71,16 +71,32 @@ def _read(url):
         raise CommonsError(f"Wikimedia request failed: {error}") from error
 
 
-def _query(*, read=_read, **params):
+def _query(*, read=None, photos_only=False, **params):
+    fields = "url|extmetadata|size|mediatype" if photos_only else "url|extmetadata|size"
     url = API + "?" + urlencode(dict(action="query", format="json", formatversion=2, prop="imageinfo",
-                                     iiprop="url|extmetadata|size", iiurlwidth=1920, **params))
-    response = read(url)
+                                     iiprop=fields, iiurlwidth=1920, **params))
+    cached = CACHE / "search" / (hashlib.sha256(url.encode()).hexdigest() + ".json")
+    response = None
+    if photos_only:
+        try:
+            response = cached.read_bytes()
+        except FileNotFoundError:
+            pass
+    fetched = response is None
+    if fetched:
+        response = (read or _read)(url)
     try:
         data = json.loads(response)
     except (ValueError, UnicodeError) as error:
         raise CommonsError("Wikimedia returned invalid JSON") from error
     if "error" in data:
         raise CommonsError(data["error"].get("info", "Wikimedia API error"))
+    if photos_only and fetched:
+        try:
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            _atomic_write(cached, response)
+        except OSError as error:
+            raise CommonsError(f"cannot write the Commons search cache: {error}") from error
     return data.get("query", {}).get("pages", [])
 
 
@@ -97,7 +113,7 @@ def _candidate(page):
     licence = field("LicenseShortName")
     if not allowed_licence(licence, field("LicenseUrl")):
         raise CommonsError(f"{title}: licence {licence or 'unknown'} is not allowed")
-    if any(GENERATED.search(text) for text in (title, field("Categories"), field("ImageDescription"))):
+    if any(GENERATED.search(text) for text in (title, field("Categories"), field("ImageDescription"), field("Credit"))):
         raise CommonsError(f"{title}: image metadata indicates AI generation")
     thumbnail = urlsplit(info.get("thumburl") or info.get("url", ""))
     if thumbnail.scheme != "https" or thumbnail.hostname not in ("upload.wikimedia.org", "thumb.wikimedia.org"):
@@ -145,12 +161,18 @@ def allowed_licence(name, url=""):
     return parts[:3] == expected.path.strip("/").split("/")[:3]
 
 
-def search(query):
+def search(query, *, photos_only=False):
     """Return allowed candidates in preferred order and reasons for discarded results."""
     accepted, rejected = [], []
-    for page in _query(generator="search", gsrsearch=query, gsrnamespace=6, gsrlimit=20, gsrwhat="text"):
+    if photos_only:
+        query += ' -incategory:"AI-generated images"'
+    for page in _query(photos_only=photos_only, generator="search", gsrsearch=query, gsrnamespace=6, gsrlimit=20,
+                       gsrwhat="text"):
         try:
-            accepted.append(_candidate(page))
+            candidate = _candidate(page)
+            if photos_only and page["imageinfo"][0].get("mediatype") != "BITMAP":
+                raise CommonsError(f"{candidate.credit.title}: expected a bitmap photo")
+            accepted.append(candidate)
         except CommonsError as error:
             rejected.append(str(error))
     accepted.sort(key=lambda item: (item.width < 1280, item.width < item.height))
@@ -218,6 +240,8 @@ def photos(scene):
         return (scene["photo"],)
     if pair := scene.get("before_after"):
         return pair["before"], pair["after"]
+    if split := scene.get("split"):
+        return split["left"], split["right"]
     if board := scene.get("board"):
         return tuple(item["photo"] for item in board["items"] if item["kind"] == "photo")
     if cutout := scene.get("cutout"):
