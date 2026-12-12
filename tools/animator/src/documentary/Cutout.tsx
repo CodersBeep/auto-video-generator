@@ -63,7 +63,7 @@ export function CutoutGraphic({cutout, episode, theme, t, width, height}: {
   const c = colours[cutout.colour];
   const safe = evidenceArea(theme);
   const area = {left: safe.left + 12, right: safe.right - 12,
-    top: safe.top + (cutout.label ? 103 : 14), bottom: safe.bottom - 12};
+    top: safe.top + (cutout.label ? 116 : 14), bottom: safe.bottom - 12};
   const contentWidth = area.right - area.left;
   const slots = cutout.layout === "wall" ? evidenceSlots(tilts.slice(0, cutout.items.length),
     {...area, top: area.top + 12, bottom: area.bottom - 18}, 548, 565, 22) : [];
@@ -72,7 +72,7 @@ export function CutoutGraphic({cutout, episode, theme, t, width, height}: {
     <div aria-hidden style={{position: "absolute", inset: 0, opacity: .30,
       backgroundImage: `linear-gradient(to right, ${c.grid} 2px, transparent 2px), linear-gradient(to bottom, ${c.grid} 2px, transparent 2px)`,
       backgroundSize: "72px 72px", backgroundPosition: "center center"}} />
-    {cutout.label && <div style={{position: "absolute", top: safe.top + 2, left: area.left, width: contentWidth}}>
+    {cutout.label && <div style={{position: "absolute", top: safe.top + 14, left: area.left, width: contentWidth}}>
       <CutoutTitle label={cutout.label} />
     </div>}
     {cutout.layout === "subject" ? <div style={{position: "absolute", left: area.left, width: contentWidth,
