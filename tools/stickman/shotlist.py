@@ -1034,7 +1034,7 @@ def lengths(parent, pieces):
 def splittable(scene):
     """Scenes the pass leaves alone: cards, graphics, replays, orbits and inserts. A choreographed action line is cut
     too when it has several sentences, or when its one sentence is about a thing (expand_scene)."""
-    if any(scene.get(key) for key in ("card", "graphic", "replay", "insert", "setpiece")):
+    if any(scene.get(key) for key in ("card", "graphic", "replay", "insert", "setpiece", "picture_slot")):
         return False
     if any(a.get("do") == "orbit" for a in scene.get("timeline", [])):
         return False

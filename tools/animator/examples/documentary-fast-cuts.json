@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "fps": 24,
+  "format": "story",
+  "cast": {},
+  "scenes": [
+    {
+      "id": "temple",
+      "duration": 3.58,
+      "narration": "Kailasa was carved into rock at Ellora.",
+      "setting": {"id": "hindu-temple", "time": "day"},
+      "camera": [{"t": 0, "shot": "wide"}],
+      "sequence": {"id": "temple", "purpose": "See the temple", "group": "changing-views", "cast": []}
+    },
+    {
+      "id": "cliff",
+      "duration": 3.6,
+      "transition_in": "cut",
+      "narration": "Here in Maharashtra, it stands among the Ellora caves.",
+      "setting": {"id": "rocky-mountain", "time": "day"},
+      "camera": [{"t": 0, "shot": "medium"}],
+      "sequence": {"id": "cliff", "purpose": "See the surrounding rock", "group": "changing-views", "cast": []}
+    },
+    {
+      "id": "carving",
+      "duration": 8.2,
+      "transition_in": "cut",
+      "narration": "Workers started at the top of the rock and carved downward until the temple stood free of the cliff.",
+      "picture_cuts": [3.288, 6.164],
+      "process": {
+        "heading": "Carving from the top",
+        "steps": [
+          {"id": "s1", "text": "Start at the top", "start": 0.3},
+          {"id": "s2", "text": "Carve downward", "start": 4.4}
+        ]
+      }
+    }
+  ]
+}

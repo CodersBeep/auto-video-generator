@@ -1,3 +1,5 @@
+import {EVIDENCE_KINDS} from "./evidence";
+import {EVIDENCE_IN} from "./board-spec";
 /**
  * The contact sheet (stage 7 quality gate): one still per picture of an episode, taken when the picture shows the
  * most, and the text measured in each still against the theme's safe area. render.ts sheet renders it; the Python
@@ -7,7 +9,9 @@
  * The measuring itself runs in the browser (engine/TextBounds.tsx).
  */
 import type {EpisodeSpec} from "./schema";
+import {hostMoment} from "../host/performance";
 import {WIPE_SECONDS} from "../documentary/Photo";
+import {TITLE_ENTRANCE} from "./kinetic-title";
 import type {Theme} from "../theme/themes";
 
 export const FRAME = {width: 1920, height: 1080};
@@ -21,9 +25,9 @@ export const SLACK = 2;
 export const BOUNDS_MARK = "TEXT_BOUNDS ";
 /** Fields of a scene that are staging, not a picture's parts (tools/stickman/quality_gate.py STAGING). */
 const STAGING = new Set(["timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line",
-  "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions",
+  "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions", "words",
   "key", "accent", "counter", "replay", "inset", "time"]);
-const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts"] as const;
+const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", "board", "cutout", "host", "kinetic_title", ...EVIDENCE_KINDS] as const;
 const OVERLAYS = ["stamp", "number", "person"] as const;
 
 type Scene = EpisodeSpec["scenes"][number];
@@ -92,6 +96,10 @@ export function momentOf(scene: Scene): number {
   const last = Math.max(0, length - 0.35);
   if (scene.card?.chapter || scene.card?.series) return Math.min(last, length * 0.7);
   if (scene.card) return Math.min(last, length * 0.8);
+  if (scene.kinetic_title) {
+    const {start, style} = scene.kinetic_title;
+    return Math.min(last, start + TITLE_ENTRANCE[style] + SETTLE);
+  }
   const loose = scene as unknown as Loose;
   const parts = fullFrame(scene)
     ? Object.entries(loose).filter(([key]) => !STAGING.has(key)).map(([, item]) => item)
@@ -123,20 +131,38 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
   return episode.scenes.flatMap((scene, index) => {
     if (scene.card?.chapter) chapter = scene.card.title ?? scene.id;
     const base = {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene)};
+    if (scene.host) return [{...base, at: hostMoment(scene, episode.fps) ?? momentOf(scene)}];
+    const cuts = fullFrame(scene) ? (scene.picture_cuts ?? []).map(t => ({t, shot: "reframe"}))
+      : scene.card ? [] : (scene.camera ?? []).filter(key => key.ease === "cut" && key.t > 0 && key.t < scene.duration);
+    const edges = [0, ...cuts.map(cut => cut.t), scene.duration];
+    const moments = edges.slice(0, -1).map((start, i) => {
+      const end = edges[i + 1];
+      const at = cuts.length ? Math.max(start + Math.min(AFTER_CUT, (end - start) / 2), Math.min(momentOf(scene), end - 0.3)) : momentOf(scene);
+      return {...base, kind: i ? `${base.kind}, cut to ${cuts[i - 1].shot}` : base.kind, at: Math.round(at * 100) / 100};
+    });
     if (scene.before_after) {
       const start = scene.before_after.start;
+      const wipeEnd = start + WIPE_SECONDS;
       return [
         {...base, kind: "before_after, before", at: Math.max(0, start - 0.3)},
         {...base, kind: "before_after, wipe", at: start + WIPE_SECONDS / 2},
-        {...base, kind: "before_after, after", at: momentOf(scene)},
+        {...base, kind: "before_after, after", at: Math.max(wipeEnd, momentOf(scene))},
+        ...moments.slice(1),
+      ].sort((a, b) => a.at - b.at);
+    }
+    if (scene.kinetic_title) {
+      const {style, start} = scene.kinetic_title;
+      return [
+        {...base, kind: `title, ${style} entrance`, at: start + TITLE_ENTRANCE[style] * (style === "slam" ? 0.22 : 0.5)},
+        {...base, kind: `title, ${style} settled`, at: momentOf(scene)},
       ];
     }
-    const cut = fullFrame(scene) || scene.card ? undefined
-      : (scene.camera ?? []).find(key => key.ease === "cut" && key.t > 0.5 && key.t < scene.duration - AFTER_CUT);
-    if (!cut) return [{...base, at: momentOf(scene)}];
-    const before = Math.round(Math.max(0, Math.min(momentOf(scene), cut.t - 0.3)) * 100) / 100;
-    const after = Math.round(Math.min(scene.duration - 0.05, cut.t + AFTER_CUT) * 100) / 100;
-    return [{...base, at: before}, {...base, kind: `${base.kind}, cut to ${cut.shot}`, at: after}];
+    const evidence = scene.board?.items ?? (scene.cutout?.layout === "wall" ? scene.cutout.items : scene.cutout?.icons);
+    if (evidence?.length) {
+      return evidence.map(({start}, i) => ({...base, kind: `${base.kind}, reveal ${i + 1}`,
+        at: Math.min(momentOf(scene), Math.round((start + EVIDENCE_IN) * 100) / 100)}));
+    }
+    return moments;
   });
 }
 

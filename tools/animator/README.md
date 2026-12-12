@@ -237,3 +237,110 @@ A `before_after` takes `before` and `after` objects, each with a `file` and a `l
 ```
 
 The cache lives at `storage/cache/commons/`. The compile command copies assets alongside the staged episode under `images/commons/`. Keep that directory with the episode if you move it. The topic's generated YouTube description includes a deduplicated Photos credit block.
+
+## Desk host in version 2 topics
+
+Use a `host` show to cut to the same presenter between documentary cards.
+The default presenter is the front-facing man in a red tee with cream trim.
+Set `meta.host` once to use a different front-view human cast look.
+
+```json
+{
+  "id": "back-at-desk",
+  "say": "Two details stand out.",
+  "show": {"type": "host", "framing": "angle", "gesture": "count", "at_word": "Two"}
+}
+```
+
+Framing defaults to `medium`. Use `close` for a head-and-chest shot or
+`angle` for an off-centre view of the same set. Choose `open`, `point`,
+`count`, `shrug`, or `none`, or omit the gesture for gentle open-hand
+emphasis on stressed words. Use `at_word` to cue a specific gesture.
+The compiler uses plain cuts into and out of the host, and the usual captions
+can play over the desk shot.
+
+The host's mouth follows the narration pipeline's word intervals even when
+captions are disabled. A hand-authored episode can provide scene `words` as
+`{t, text, end?}` objects with scene-relative seconds. Caption word timings
+are also supported. The contact sheet samples a frame with the mouth open when
+the scene has suitable timed words.
+
+```sh
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-host-sample.json
+cd tools/animator
+npx tsx render.ts check tests/fixtures/host-desk.episode.json
+npx tsx render.ts stills tests/fixtures/host-desk.episode.json tests/output/host \
+  medium-open@1.12 close-pause@0.72 close-pause@1.2 angle-count@1.23
+```
+
+## Evidence cards in version 2 topics
+
+[The Iron Pillar sample](../stickman/topics/iron-pillar-evidence.json) uses all four cards. Set `at_word` to one word from the beat's `say`, or set `at` in seconds. The compiler estimates the cue and the narration pass adjusts it to the spoken word. The cue starts a highlight or quote reveal. On a search card it finishes typing and starts the suggestion rows.
+
+| `show.type` | Fields |
+| --- | --- |
+| `wiki` | `article` (up to 72 characters), `lang` (defaults to `en`), `highlight` (an exact substring of the intro, up to 90 characters), optional `photo` (exact Commons `File:` title) |
+| `search` | `query` (48 characters), optional `suggestions` (3–4 rows, 68 characters each). When omitted, the card shows three illustrative suggestions derived from the query. |
+| `headline` | `outlet` (36), `date` (26), `headline` (105), required source `url`, optional `dek` (120), exact `highlight` (60), and `style` (`print` by default, or `web`) |
+| `post` | `name` (42), `date` (26), `text` (200), required source `url`, optional `handle` (36), Commons `portrait`, `replies` and `likes` |
+
+Use the original published wording for headlines and post quotes. The compiler fetches plain Wikipedia intros through the Action API, caches API responses under `storage/cache/wikipedia/`, and embeds the intro in the episode. The render shows an excerpt around the exact highlight and credits Wikipedia. The generated YouTube description lists the Wikipedia, headline and post URLs, plus credits for any Commons photos. Rendering the episode uses the embedded text and the staged image files.
+
+```sh
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-evidence.json
+cd tools/animator
+npx tsx render.ts check tests/fixtures/evidence-cards.json
+npx tsx render.ts stills tests/fixtures/evidence-cards.json tests/output/evidence-cards wiki-entry@2.5 find-reporting@2.5 news-clipping@2.5 news-web@2.5 public-post@2.5
+```
+
+## Kinetic titles and dark chapters
+
+Give a beat a `title` show to fill the frame with one to three words. Use an explicit newline to arrange the words across lines of up to 14 characters each. The optional `sub` is one line of up to 48 characters. The title uses the theme's staged figures or typewriter face and shrinks to fit the safe area.
+
+```json
+{"type":"title","text":"STEP 1\nSCRIPTING","sub":"Start with one clear idea","style":"slam","colour":"#ffb793","at_word":"step"}
+```
+
+`glow` (the default) brings the text in with light streaks. `slam` adds a brief flash and shake. `type` writes the title with a cursor. `count` counts from zero and accepts numeric text such as `1806` or `1,234.5`. Set `at_word` to a word from the beat's narration, or use `at` in seconds. The title starts at the beginning of the beat by default. The compiler leaves time after the entrance to read it.
+
+Chapter and legacy cards in topics with no `tradition` or with the series `History Stories` use the dark gradient and display `CHAPTER N` in card order. Set `meta.chapter_style` to `"dark"` to use the same style for a myth topic. Other myth topics keep their existing chapter treatment. In episode JSON, use `scene.kinetic_title` with `start` in seconds for the title, and `card.style: "dark"` with `card.chapter: true` for a dark chapter. The sample topic is `tools/stickman/topics/kinetic-titles.json`.
+## Cutting between pictures in a topic
+
+Give a beat a `shows` array when its narration should carry across pictures. The first picture starts with the line. Each later picture can give an `at_word` to start on that word. Without a cue, the compiler chooses a word near a natural break. Inside a show, a timed item such as a map pin uses a word spoken during that picture.
+
+```json
+{
+  "id": "changing-views",
+  "say": "Kailasa was carved into rock at Ellora. Here in Maharashtra, it stands among the Ellora caves.",
+  "shows": [
+    {"type": "story", "place": "hindu-temple", "shot": "wide"},
+    {"type": "map", "view": "region:Maharashtra", "at_word": "Here"}
+  ]
+}
+```
+
+Each authored picture needs at least 1.8 seconds. Long single-picture beats get reframed automatically. Timed cards keep their reveals running through the camera changes. The pacing report in `quality_gate.py check` gives the average and longest shot and flags any picture held over five seconds outside the cold open, cards, and host scenes.
+
+The complete example is in `tools/stickman/topics/fast-cuts-sample.json`.
+## Evidence boards and photo cutouts
+
+Use `show.type: "board"` for one to six pieces of evidence on a cork board. Give each item a unique lowercase `id`. The camera moves to each item in order.
+
+- A `photo` needs an exact Wikimedia Commons `file` title. It can take a `caption`, `tone` (`colour`, `bw`, or `sepia`), and `fastener` (`pin` or `tape`).
+- A `note` takes short `text` and an optional `source` URL. A `clipping` needs `text`, a verbatim `highlight`, and the original `source` URL. The clipping uses a generic bulletin masthead.
+- Set `strings` to pairs of item IDs. Each thread draws once both items have appeared. Give `circles` an item ID for an outline or `{"id": "date", "word": "1872"}` to circle text inside an item. Set `film: true` for perforated film edges.
+
+Use `show.type: "cutout"` with `colour` (`red`, `green`, `blue`, or `yellow`) and an optional `label`. The default `subject` layout takes a Commons `file` and up to six `icons` such as `{"icon": "camera", "at_word": "photograph"}`. An optional `eye_bar: true` needs `eyes: {x, y, w}`. Measure `x` from the left edge, `y` from the top to the bar’s centre, and `w` across the photo, all on a 0–1 scale. Set `layout: "wall"` and give three to six `items` with `file` and optional `caption` and `tone` for a polaroid gallery.
+
+Each board item, cutout icon, and wall photo takes `at_word` or `at`. Reveals keep their array order with at least 0.7 seconds between starts. Photos use the Commons cache and carry author and licence on screen and in the YouTube description.
+
+Check the sample and stage the Commons JPEGs beside the stills fixture from the repository root.
+
+```sh
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-case-board.json
+python3 tools/stickman/compile_topic.py compile tools/stickman/topics/iron-pillar-case-board.json tools/animator/tests/output/case-board/compiled.episode.json --no-stage
+cd tools/animator
+cp tests/fixtures/case-board.episode.json tests/output/case-board/
+npx tsx render.ts check tests/fixtures/case-board.episode.json
+npx tsx render.ts stills tests/output/case-board/case-board.episode.json tests/output/case-board evidence@1.05 evidence@2.1 evidence@5.7 pillar-cutout@4.4 pillar-wall@8.2
+```

@@ -601,6 +601,11 @@ def transitions(episode, available=None):
     counts, since_exposure, last_face_move = {}, EXPOSURE_GAP, None
     for earlier, scene in zip(scenes, scenes[1:]):
         since_exposure += 1
+        if earlier.get("host") or scene.get("host"):
+            scene["transition_in"] = "cut"  # the host is always cut to and from, never dissolved (animator rule)
+            scene.pop("lead", None)
+            last_face_move = None
+            continue
         if any(s.get(key) for s in (earlier, scene) for key in ("card", "replay", "graphic")):
             last_face_move = None
             continue

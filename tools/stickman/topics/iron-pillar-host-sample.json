@@ -1,0 +1,56 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "iron-pillar-host-sample",
+    "title": "Why the Iron Pillar Still Stands",
+    "series": "History Stories",
+    "series_line": false,
+    "publish_at": "2027-02-14T18:30:00+05:30",
+    "youtube": {
+      "title": "Why the Iron Pillar Still Stands",
+      "description": "The size of Delhi’s Iron Pillar and the film that protects it.\n\nSource: https://en.wikipedia.org/wiki/Iron_pillar_of_Delhi"
+    }
+  },
+  "chapters": [
+    {
+      "id": "pillar",
+      "role": "chapter",
+      "title": "The pillar and its surface",
+      "beats": [
+        {
+          "id": "meet-the-pillar",
+          "say": "Delhi’s Iron Pillar has stood for centuries. Take a look at its size.",
+          "show": {"type": "host", "gesture": "open", "at_word": "size"}
+        },
+        {
+          "id": "pillar-height",
+          "say": "The pillar is seven point two metres tall, and it weighs more than six tonnes.",
+          "show": {"type": "number", "value": "7.2 m", "label": "Height of Delhi’s Iron Pillar"}
+        },
+        {
+          "id": "surface-question",
+          "say": "The pillar stands in the rain. How does its surface hold up?",
+          "show": {"type": "host", "framing": "close", "gesture": "point", "at_word": "surface"}
+        },
+        {
+          "id": "protective-film",
+          "say": "Rain wets the iron. A thin skin forms on its surface, and over the years that skin seals the metal from the air.",
+          "show": {
+            "type": "process",
+            "heading": "How the iron protects itself",
+            "steps": [
+              {"text": "Rain wets the iron"},
+              {"text": "A thin film forms", "at_word": "skin"},
+              {"text": "The film seals the metal", "at_word": "seals"}
+            ]
+          }
+        },
+        {
+          "id": "back-at-desk",
+          "say": "Two details stand out: the size of the pillar and its thin protective layer.",
+          "show": {"type": "host", "framing": "angle", "gesture": "count", "at_word": "Two"}
+        }
+      ]
+    }
+  ]
+}

@@ -112,13 +112,26 @@ export function placeLabel(at: [number, number], size: [number, number], gap: nu
 /** A rough width for a line of type, so labels can be placed before the browser lays them out. */
 const textWidth = (text: string, size: number, spacing = 0) => [...text].length * size * (0.56 + spacing);
 
-export function MapGraphic({map, theme, t, duration, width, height}: {map: RegionMapSpec; theme: Theme; t: number;
-  duration: number; width: number; height: number}) {
+export function MapGraphic({map, theme, t, duration, width, height, framing}: {map: RegionMapSpec; theme: Theme; t: number;
+  duration: number; width: number; height: number; framing?: {shot: number; progress: number}}) {
   const px = scaled(height);
   const {palette: c} = theme;
   const k = Math.cos(map.lat0 * Math.PI / 180);
   const aspect = width / height;
   const view = cameraAt(map, t, duration, aspect);
+  if (framing?.shot) {
+    const detail = framing.shot % 2 === 1;
+    const pin = [...map.pins].reverse().find(pin => pin.start <= t);
+    if (detail && pin) {
+      const [lon, lat] = pin.at;
+      const limit = view.w * 0.14;
+      view.cx += Math.max(-limit, Math.min(limit, (lon * k - view.cx) * 0.3));
+      view.cy += Math.max(-limit / aspect, Math.min(limit / aspect, (-lat - view.cy) * 0.3));
+    } else {
+      view.cx += view.w * (0.07 - 0.14 * framing.progress);
+    }
+    view.w *= detail ? 0.82 - 0.05 * framing.progress : 0.94;
+  }
   const scale = width / view.w;
   const toScreen = ([lon, lat]: LonLat): [number, number] =>
     [(lon * k - view.cx) * scale + width / 2, (-lat - view.cy) * scale + height / 2];
@@ -314,6 +327,17 @@ export function MapGraphic({map, theme, t, duration, width, height}: {map: Regio
         {!relief && marks}
       </svg>
       {relief && <MapRelief bounds={[west, south, east, north]} toScreen={toScreen} />}
+      {/* The hillshade washes out whatever lies under it, so on relief maps the borders are drawn again above it,
+          lighter and heavier: country outlines solid, state lines dashed. */}
+      {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>
+        <g transform={transform} fill="none" strokeLinejoin="round">
+          {(shapes.detail && detail > 0.5 ? shapes.detail : shapes.land).map((country, i) => <path key={i} d={country.d}
+            stroke={mix(c.muted, "#ffffff", 0.35)} strokeOpacity={country.focus ? 0.95 : 0.75}
+            strokeWidth={px(country.focus ? 3 : 2.2)} vectorEffect="non-scaling-stroke" />)}
+          {shapes.states && <path d={shapes.states} stroke={mix(c.muted, "#ffffff", 0.25)} strokeOpacity={0.8 * near}
+            strokeWidth={px(1.8)} strokeDasharray={`${px(6)} ${px(5)}`} vectorEffect="non-scaling-stroke" />}
+        </g>
+      </svg>}
       {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>{marks}</svg>}
       {map.labels.map((label, i) => {
         const [x, y] = toScreen(label.at as LonLat);

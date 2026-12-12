@@ -7,6 +7,7 @@ import type {Tradition} from "../spec/schema";
 import {fontStack, resolveTheme, type Theme} from "../theme/themes";
 import {Icon} from "../world/icon";
 import {LogoMark, MARK_DRAW} from "../documentary/Series";
+import {DarkChapter} from "../documentary/DarkChapter";
 
 /** Identity for the end card: a topic episode's series and channel (the episode's `series`). */
 export type SeriesIdentity = {name?: string; channel?: string};
@@ -95,13 +96,20 @@ const withAlpha = (colour: string, alpha: number) => /^#[0-9a-f]{6}$/i.test(colo
  * the figures face, a rule drawing out, then the title in the display face. Without a number it is the title and
  * the rule alone, as chapter cards were before.
  */
-export function ChapterCard({title, p, tradition, theme = resolveTheme(undefined), number, emblem}: {title: string; p: Palette;
-  tradition?: Tradition; theme?: Theme; number?: number; emblem?: string}) {
+export function ChapterCard({title, p, tradition, theme = resolveTheme(undefined), number, emblem, style}: {
+  title: string; p: Palette; tradition?: Tradition; theme?: Theme; number?: number; emblem?: string; style?: "dark";
+}) {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
+  const {fps, width, height} = useVideoConfig();
+  if (style === "dark") return <DarkChapter title={chapterName(title, number)} number={number ?? 1} t={frame / fps}
+    theme={theme} width={width} height={height} />;
   return <ChapterCardGraphic title={title} p={p} tradition={tradition} theme={theme} number={number} emblem={emblem}
     t={frame / fps} />;
 }
+
+// Planner titles already carry their number ("1. The Leap"). Show the name alone below the card's number.
+const chapterName = (title: string, number?: number) => number === undefined ? title
+  : title.replace(new RegExp(`^\\s*0*${number}\\s*[.:·-]\\s*`), "");
 
 export function ChapterCardGraphic({title, p, tradition, theme, number, emblem, t}: {title: string; p: Palette;
   tradition?: Tradition; theme: Theme; number?: number; emblem?: string; t: number}) {
@@ -110,8 +118,7 @@ export function ChapterCardGraphic({title, p, tradition, theme, number, emblem, 
   const mark = step(0.1);
   const rule = ease("entrance", Math.min(1, Math.max(0, (t - 0.25) / 0.7)));
   const head = step(0.25 + motion.stagger);
-  // Planner titles already carry their number ("1. The Leap"); with the number drawn large, show the name alone.
-  const name = number !== undefined ? title.replace(new RegExp(`^\\s*0*${number}\\s*[.:·-]\\s*`), "") : title;
+  const name = chapterName(title, number);
   return <AbsoluteFill style={{justifyContent: "center", alignItems: "center",
     background: `radial-gradient(ellipse at center, ${withAlpha(c.background, 0.31)}, ${withAlpha(c.background, 0.68)})`}}>
     <OrnamentFrame tradition={tradition} colour={p.bone} />

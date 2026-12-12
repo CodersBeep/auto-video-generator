@@ -1,3 +1,5 @@
+import {EVIDENCE_KINDS, evidenceReveal} from "./evidence";
+import {EVIDENCE_GAP, EVIDENCE_IN} from "./board-spec";
 import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engine/camera";
 import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
@@ -24,6 +26,7 @@ import {personTimes} from "../documentary/PersonCard";
 import {chronologyDone, overlappingLabels, timelineLayout, TRAVEL} from "../documentary/Timeline";
 import {documentDone, documentLayout} from "../documentary/Document";
 import {PHOTO_TEXT_IN, WIPE_SECONDS} from "../documentary/Photo";
+import {TITLE_ENTRANCE} from "./kinetic-title";
 import {compareDone, compareLayout} from "../documentary/Compare";
 import {processDone, processOverlaps} from "../documentary/Process";
 import {cutawayDone, cutawayLayout} from "../documentary/Cutaway";
@@ -101,6 +104,8 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (scene.card) {
     if (scene.stamp || scene.number || scene.person) problems.push("a card scene cannot carry a stamp, a number reveal or a name card");
     if (scene.card.number !== undefined && !scene.card.chapter) problems.push("only chapter cards take a number");
+    if (scene.card.style && (!scene.card.chapter || scene.card.series)) problems.push("only chapter cards take a dark style");
+    if (scene.card.style === "dark" && !scene.card.title.trim()) problems.push("a dark chapter card needs a title");
     if (scene.card.emblem && !episode.icons[scene.card.emblem]) {
       problems.push(`chapter emblem ${scene.card.emblem} is not in the episode's icons`);
     }
@@ -124,17 +129,21 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     if (number.layout === "full" && (scene.graphic || scene.replay)) problems.push("a full-frame number reveal is the scene's picture; drop the graphic or replay");
     if (scene.map) problems.push("a number reveal cannot share a scene with a map; give the figure its own beat");
   }
+  const evidence = EVIDENCE_KINDS.find(kind => scene[kind]);
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
     scene.cutaway && "a cutaway", scene.photo && "a photo", scene.before_after && "a before/after",
-    scene.chart && "a chart", scene.facts && "a facts card",
+    scene.board && "an evidence board", scene.cutout && "a photo cutout",
+    scene.chart && "a chart", scene.facts && "a facts card", scene.host && "a host shot", scene.kinetic_title && "a kinetic title",
+    ...EVIDENCE_KINDS.map(kind => scene[kind] && `a ${kind} card`),
     scene.person?.layout === "full" && "a full-frame person card", scene.number?.layout === "full" && "a full-frame number"]
     .filter(Boolean);
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
     : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
       : scene.photo ? "a photo" : scene.before_after ? "a before/after"
-      : scene.chart ? "a chart" : scene.facts ? "a facts card" : undefined;
+      : scene.board ? "an evidence board" : scene.cutout ? "a photo cutout"
+      : scene.chart ? "a chart" : scene.facts ? "a facts card" : scene.host ? "a host shot" : scene.kinetic_title ? "a kinetic title" : evidence && `a ${evidence} card`;
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
   }
@@ -148,15 +157,35 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     late("the photo text", scene.photo.start + PHOTO_TEXT_IN + READ_HOLD);
   }
   if (scene.before_after) late("the before/after", scene.before_after.start + WIPE_SECONDS + READ_HOLD);
-  const reveals = (what: string, items: {start: number}[]) => {
-    if (items[0].start > 2.505) problems.push(`${what} must show its first part within 2.5s`);
+  if (evidence) {
+    const entry = scene[evidence]!;
+    late(`the ${evidence} card`, entry.start + evidenceReveal(evidence, entry) + READ_HOLD);
+  }
+  if (scene.kinetic_title) {
+    const {start, style} = scene.kinetic_title;
+    late("the kinetic title", start + TITLE_ENTRANCE[style] + READ_HOLD);
+    if (scene.counter || scene.insert || scene.intros?.length || scene.name_reveal) {
+      problems.push("a kinetic title cannot share a scene with a counter, insert, intro or name reveal");
+    }
+  }
+  const reveals = (what: string, items: {start: number}[], gap = DATA_GAP, enter?: number, firstPart = true) => {
+    if (!items.length) return;
+    if (firstPart && items[0].start > 2.505) problems.push(`${what} must show its first part within 2.5s`);
     items.forEach((item, i) => {
-      if (i > 0 && item.start - items[i - 1].start < DATA_GAP - 0.005) {
-        problems.push(`${what} parts ${i} and ${i + 1} need at least ${DATA_GAP}s between starts`);
+      if (i > 0 && item.start - items[i - 1].start < gap - 0.005) {
+        problems.push(`${what} parts ${i} and ${i + 1} need at least ${gap}s between starts`);
       }
     });
-    late(what, dataDone(items));
+    late(what, enter === undefined ? dataDone(items) : items[items.length - 1].start + enter + READ_HOLD);
   };
+  if (scene.board) reveals("the evidence board", scene.board.items, EVIDENCE_GAP, EVIDENCE_IN);
+  if (scene.cutout?.layout === "wall") reveals("the photo wall", scene.cutout.items, EVIDENCE_GAP, EVIDENCE_IN);
+  if (scene.cutout?.layout === "subject") {
+    reveals("the cutout icons", scene.cutout.icons, EVIDENCE_GAP, EVIDENCE_IN, false);
+    for (const {icon} of scene.cutout.icons) {
+      if (!episode.icons[icon]) problems.push(`cutout icon ${icon} is not in the episode's icons`);
+    }
+  }
   if (scene.chart) {
     const {kind, series} = scene.chart;
     reveals("the chart", series);
@@ -287,7 +316,8 @@ const LOOK_COLOURS = ["colour", "accent", "hair_colour", "force_accent"] as cons
  *  draw them in clay, so an "ivory" coat came out red. */
 export function unknownColours(episode: EpisodeSpec): string[] {
   const cloth = PALETTES[episode.palette]?.cloth ?? {};
-  const looks: [string, Record<string, unknown>][] = [
+  const looks: (readonly [string, Record<string, unknown>])[] = [
+    ...(episode.host ? [["host", episode.host] as const] : []),
     ...Object.entries(episode.cast).map(([id, look]) => [`cast ${id}`, look] as [string, Record<string, unknown>]),
     ...episode.scenes.flatMap(scene => Object.entries(scene.looks ?? {})
       .map(([id, look]) => [`scene ${scene.id}: look ${id}`, look] as [string, Record<string, unknown>])),
@@ -470,12 +500,21 @@ export function manifest() {
       stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil, start, duration 2.5-10 (default 4.5)}: a date and place typed on lower left, clear of the captions. date up to 32 characters, place 48, sub 60. Not on card scenes, not while a name reveal shows.",
       number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
       map: "scene.map: a region map filling the frame, written {view, zoom_from?, regions[], pins[], routes[], lines[], heading?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines before the render. Stamps can sit over it; a number cannot.",
-      chapter: "card {title, chapter: true, number?, emblem?}: a chapter card over the chapter's blurred first picture; number draws large above the title, emblem is an icon name from the episode's icons.",
+      chapter: "card {title, chapter: true, number?, emblem?, style?: dark}: the default chapter card appears over the chapter's blurred first picture with a large number and optional icon. Dark cards show the chapter's order above the title on a gradient.",
       quote: "scene.quote {text, speaker, portrait?, role?, year?, source?, start, reveal, read}: a named person's words filling the frame, their drawn portrait (a cast id) in a gold medallion beside them. A quote the voice reads (read: true) appears word by word from start over reveal seconds, and the captions step aside. text up to 180 characters (30 words), speaker 48, source 60. Nothing goes over it.",
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
+      host: "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
+      picture_cuts: "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
       photo: "scene.photo {src, title, author, licence, licence_url, file_url, caption?, heading?, move, focus, start}: full-frame Commons photo. The heading and caption fade in at start.",
+      board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
+      cutout: "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
+      wiki: "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
+      search: "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",
+      headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, start}: sourced headline and timed highlight or reveal.",
+      post: "scene.post {name, handle?, date, text, url, portrait?, replies?, likes?, start}: sourced post with a timed quote reveal.",
+      kinetic_title: "scene.kinetic_title {text, sub?, style: glow|slam|type|count, colour?, start}: a full-frame title on a saturated gradient.",
       compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",
       chart: "scene.chart {kind: bar|line|rank, heading, unit?, source, series[] ({label, value, highlight?, start, at_word?})}: 2 to 8 points with starts at least 0.65 s apart. Rank values are in descending order.",
       facts: "scene.facts {heading, items[] ({text, icon?, start, at_word?})}: 3 to 5 facts with starts at least 0.65 s apart.",

@@ -1,7 +1,11 @@
+import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle} from "./evidence";
+import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
+  cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {z} from "zod";
+import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
-  CommonsTitle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields} from "./schema";
+  CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -127,6 +131,12 @@ export const StoryShow = z.object({
    * for a whole line. Needed whenever someone is on screen (subject or cast).
    */
   about: z.string().trim().min(1).max(32).optional(),
+  /**
+   * Work the subject does for the whole line, so a person in the opening is never just standing there: "forge" puts
+   * them at an anvil, hammering, sparks flying, with a fire beside them. The picture stays on the work (wide, medium
+   * and a close look at the anvil) instead of cutting to `about`, which it makes unnecessary.
+   */
+  activity: z.enum(["forge"]).optional(),
 }).strict();
 
 /** The rule for a story beat with someone on screen, worded for the writer. */
@@ -315,8 +325,46 @@ export const FactsShow = z.object({
   items: z.array(z.union([factFields.text, z.object({...factFields, ...timing}).strict()])).min(3).max(5),
 }).strict();
 
+const boardItem = {id: evidenceId, ...timing};
+export const BoardShow = z.object({type: z.literal("board"), ...boardFields,
+  items: z.array(z.discriminatedUnion("kind", [
+    z.object({...boardItem, kind: z.literal("photo"), file: CommonsTitle, ...boardPhotoFields}).strict(),
+    z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
+    z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
+  ])).min(1).max(6),
+}).strict();
+
+export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
+  layout: z.enum(["subject", "wall"]).default("subject"), file: CommonsTitle.optional(),
+  ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
+  icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
+  items: z.array(z.object({file: CommonsTitle, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
+}).strict();
+
+export const TitleShow = z.object({type: z.literal("title"), ...titleFields, ...timing}).strict();
+
+export const HostShow = HostShot.extend({type: z.literal("host")});
+
+const WikiShow = z.object({
+  type: z.literal("wiki"), article: wikiTitle, lang: wikiLang.default("en"), highlight: wikiHighlight,
+  photo: CommonsTitle.optional(), ...timing,
+}).strict();
+const SearchShow = z.object({type: z.literal("search"), ...searchFields, ...timing}).strict();
+const HeadlineShow = z.object({type: z.literal("headline"), ...headlineFields, ...timing}).strict();
+const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: CommonsTitle.optional(), ...timing}).strict();
+
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, ChartShow, FactsShow]);
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
+  WikiShow, SearchShow, HeadlineShow, PostShow, TitleShow]);
+const CutShow = z.object({at_word: timing.at_word}).passthrough().transform((entry, ctx) => {
+  const {at_word, ...picture} = entry;
+  const parsed = Show.safeParse(picture);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) ctx.addIssue(issue);
+    return z.NEVER;
+  }
+  return {...parsed.data, at_word};
+});
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -324,6 +372,7 @@ export const Beat = z.object({
   /** 1 to 3 sentences of narration. The beat lasts as long as the voice, plus `hold`. */
   say: z.string().trim().min(1).max(600),
   show: Show.optional(),
+  shows: z.array(CutShow).min(2).optional(),
   over: z.array(Over).max(3).default([]),
   transition: z.enum(BEAT_TRANSITIONS as [string, ...string[]]).optional(),
   /** Seconds of silence after the line (default 0.4; 1.0 at a chapter's end). */
@@ -335,6 +384,26 @@ export const Beat = z.object({
   if (count > SAY_SENTENCES) issue(`say has ${count} sentences; a beat holds at most ${SAY_SENTENCES}`, ["say"]);
   const words = beat.say.split(/\s+/).length;
   if (words > SAY_WORDS) issue(`say has ${words} words; a beat holds at most ${SAY_WORDS}`, ["say"]);
+  if (beat.show && beat.shows) issue("give show or shows", ["shows"]);
+  const spoken = new Set(tokens(beat.say));
+  const pictures = beat.shows?.map((show, index) => ({show, path: ["shows", index]}))
+    ?? (beat.show ? [{show: beat.show, path: ["show"]}] : []);
+  for (const {show, path} of pictures) {
+    if (beat.shows && "at_word" in show && show.at_word) {
+      if (path[1] === 0 && tokens(beat.say)[0] !== tokens(show.at_word)[0]) {
+        issue("the first picture starts at the first word", [...path, "at_word"]);
+      }
+      if (tokens(show.at_word).length !== 1 || !spoken.has(tokens(show.at_word)[0])) {
+        issue(`at_word "${show.at_word}" must be one word of say`, [...path, "at_word"]);
+      }
+    }
+    checkBeatPicture({...beat, show: beat.shows ? {...show, at_word: undefined} as z.infer<typeof Show> : show}, (message, field) =>
+      issue(message, field[0] === "show" ? [...path, ...field.slice(1)] : field));
+  }
+});
+
+function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: z.infer<typeof Over>[]},
+  issue: (message: string, path: (string | number)[]) => void) {
   const spoken = new Set(tokens(beat.say));
   const timed: {over: {at_word?: string; at?: number}; path: (string | number)[]}[] = [
     ...beat.over.map((over, index) => ({over, path: ["over", index]})),
@@ -344,8 +413,9 @@ export const Beat = z.object({
         path: ["show", kind, index]}))) : []),
     ...(beat.show?.type === "timeline" ? beat.show.events.map((event: {at_word?: string; at?: number},
       index: number) => ({over: event, path: ["show", "events", index]})) : []),
-    ...((beat.show?.type === "document" || beat.show?.type === "photo" || beat.show?.type === "before_after")
-      ? [{over: beat.show, path: ["show"]}] : []),
+    ...(beat.show && (beat.show.type === "document" || beat.show.type === "photo" || beat.show.type === "before_after" || beat.show.type === "host" || beat.show.type === "title" ||
+      evidenceKind(beat.show.type))
+      ? [{over: beat.show as {at_word?: string; at?: number}, path: ["show"]}] : []),
     ...(beat.show?.type === "compare" ? (beat.show.rows ?? []).map((row, index) =>
       ({over: row, path: ["show", "rows", index]})) : []),
     ...(beat.show?.type === "process" ? beat.show.steps.map((step, index) =>
@@ -356,6 +426,28 @@ export const Beat = z.object({
       ({over: typeof item === "string" ? {} : item, path: ["show", "items", index]})) : []),
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
+  if (beat.show?.type === "title" && beat.show.style === "count" && !isCountTitle(beat.show.text)) {
+    issue("count titles need a number (for example 1806 or 1,234.5)", ["show", "text"]);
+  }
+  if (beat.show?.type === "board") {
+    boardReferences(beat.show, (message, path) => issue(message, ["show", ...path]));
+    beat.show.items.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
+  }
+  if (beat.show?.type === "cutout") {
+    const cutout = beat.show;
+    if (cutout.layout === "wall") {
+      if (!cutout.items) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
+      if (cutout.file || cutout.icons.length || cutout.eye_bar || cutout.eyes) {
+        issue("file, icons and the eye bar belong to the subject layout", ["show"]);
+      }
+    } else {
+      if (!cutout.file) issue("a cutout subject needs a Commons file", ["show", "file"]);
+      if (cutout.items) issue("items belong to the wall layout", ["show", "items"]);
+      eyeBarProblems(cutout, (message, path) => issue(message, ["show", ...path]));
+    }
+    cutout.items?.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
+    cutout.icons.forEach((over, i) => timed.push({over, path: ["show", "icons", i]}));
+  }
   if (beat.show?.type === "document") {
     const doc = beat.show;
     if (doc.highlight !== undefined && doc.highlight >= doc.lines.length) {
@@ -364,6 +456,9 @@ export const Beat = z.object({
     if ((doc.at_word !== undefined || doc.at !== undefined) && doc.highlight === undefined) {
       issue("at_word or at times the highlight; give highlight too", ["show"]);
     }
+  }
+  if (beat.show?.type === "headline" && beat.show.highlight && !beat.show.headline.includes(beat.show.highlight)) {
+    issue("Use an exact substring of the headline", ["show", "highlight"]);
   }
   if (beat.show?.type === "compare") {
     const compare = beat.show;
@@ -431,7 +526,7 @@ export const Beat = z.object({
   if (kinds.length && beat.show && !["story", "map"].includes(beat.show.type)) {
     issue(`text goes over story and map pictures only, not over a ${beat.show.type}`, ["over"]);
   }
-});
+}
 
 /** The date and place a cold open starts on ("23 August 2023", "Bengaluru"): laid over its first beat. */
 export const OpeningStamp = z.object({
@@ -460,6 +555,8 @@ export const Topic = z.object({
     title: z.string().trim().min(1).max(100),
     /** The series named on the series card and the end card ("History Stories"). */
     series: z.string().trim().min(1).max(60).optional(),
+    host: HostLook.optional(),
+    chapter_style: z.literal("dark").optional(),
     /** What the voice says on the series card. Left out: "You're watching <series>." (with the channel when
      * CHANNEL_NAME is set); false keeps the card silent. */
     series_line: z.union([z.string().trim().min(8).max(120), z.literal(false)]).optional(),
@@ -482,12 +579,14 @@ export const Topic = z.object({
   const issue = (message: string, path: (string | number)[]) => ctx.addIssue({code: "custom", message, path});
   const cloth = PALETTES[topic.palette]?.cloth;
   if (!cloth) issue(`palette ${topic.palette} does not exist`, ["palette"]);
-  for (const [who, look] of Object.entries(topic.cast)) {
+  const looks = Object.entries(topic.cast).map(([who, look]) => ({path: ["cast", who], look}));
+  if (topic.meta.host) looks.push({path: ["meta", "host"], look: topic.meta.host});
+  for (const {path, look} of looks) {
     for (const key of ["colour", "accent", "hair_colour", "force_accent"] as const) {
       const value = (look as Record<string, unknown>)[key];
       if (cloth && typeof value === "string" && !value.startsWith("#") && !Object.hasOwn(cloth, value)) {
         issue(`${value} is not a cloth colour (it would be drawn in clay); use one of ${Object.keys(cloth).join(", ")}, or a hex colour`,
-          ["cast", who, key]);
+          [...path, key]);
       }
     }
   }
@@ -507,8 +606,9 @@ export const Topic = z.object({
     if ((role === "chapter" || role === "legacy") && !chapter.title) issue(`a ${role} needs a title for its card`, [...path, "title"]);
     if (chapter.emblem && role !== "chapter" && role !== "legacy") issue("only chapter and legacy cards take an emblem", [...path, "emblem"]);
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
-    const openingShow = chapter.beats[0]?.show?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after")) {
+    const openingBeat = chapter.beats[0];
+    const openingShow = (openingBeat?.show ?? openingBeat?.shows?.[0])?.type;
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || (openingShow && evidenceKind(openingShow)))) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -517,12 +617,12 @@ export const Topic = z.object({
     if (role === "end") {
       if (chapter.beats.length > 1) issue("the end takes one beat at most: the closing question", [...path, "beats"]);
       chapter.beats.forEach((beat, b) => {
-        if (beat.show || beat.over.length) issue("the end card shows the line itself; leave out show and over", [...path, "beats", b]);
+        if (beat.show || beat.shows || beat.over.length) issue("the end card shows the line itself; leave out show and over", [...path, "beats", b]);
       });
     } else {
       if (!chapter.beats.length) issue("this chapter has no beats", [...path, "beats"]);
       chapter.beats.forEach((beat, b) => {
-        if (!beat.show) issue("every beat outside the end needs show", [...path, "beats", b, "show"]);
+        if (!beat.show && !beat.shows) issue("every beat outside the end needs show or shows", [...path, "beats", b, "show"]);
       });
     }
   });
@@ -535,23 +635,26 @@ export const Topic = z.object({
   if (seen.has("end")) issue("the id end is kept for the end card", ["chapters"]);
   if (seen.has("series")) issue("the id series is kept for the series card", ["chapters"]);
   topic.chapters.forEach((chapter, i) => chapter.beats.forEach((beat, b) => {
-    const show = beat.show;
     const path = ["chapters", i, "beats", b];
-    if (show?.type === "person" && show.cast && !topic.cast[show.cast]) issue(`${show.cast} is not in the cast`, [...path, "show", "cast"]);
-    if (show?.type === "quote" && !topic.cast[show.speaker] && /^[a-z][a-z0-9-]*$/.test(show.speaker) && !show.name) {
-      issue(`${show.speaker} is not in the cast; give the speaker's name as it should be shown`, [...path, "show", "speaker"]);
-    }
-    if (show?.type === "quote" && topic.cast[show.speaker] && !show.name) {
-      issue(`give the name shown for ${show.speaker} (name)`, [...path, "show", "name"]);
-    }
     beat.over.forEach((over, o) => {
       if (over.type === "person" && over.cast && !topic.cast[over.cast]) issue(`${over.cast} is not in the cast`, [...path, "over", o, "cast"]);
     });
-    if (show?.type !== "story") return;
-    for (const who of [show.subject, ...(show.cast ?? [])].filter(Boolean) as string[]) {
-      if (!topic.cast[who]) issue(`${who} is not in the cast`, [...path, "show"]);
+    const pictures = beat.shows?.map((show, index) => ({show, path: [...path, "shows", index]}))
+      ?? (beat.show ? [{show: beat.show, path: [...path, "show"]}] : []);
+    for (const {show, path} of pictures) {
+      if (show.type === "person" && show.cast && !topic.cast[show.cast]) issue(`${show.cast} is not in the cast`, [...path, "cast"]);
+      if (show.type === "quote" && !topic.cast[show.speaker] && /^[a-z][a-z0-9-]*$/.test(show.speaker) && !show.name) {
+        issue(`${show.speaker} is not in the cast; give the speaker's name as it should be shown`, [...path, "speaker"]);
+      }
+      if (show.type === "quote" && topic.cast[show.speaker] && !show.name) {
+        issue(`give the name shown for ${show.speaker} (name)`, [...path, "name"]);
+      }
+      if (show.type !== "story") continue;
+      for (const who of [show.subject, ...(show.cast ?? [])].filter(Boolean) as string[]) {
+        if (!topic.cast[who]) issue(`${who} is not in the cast`, path);
+      }
+      if ((show.subject || show.cast?.length) && !show.about && !show.activity) issue(ABOUT_NEEDED, [...path, "about"]);
     }
-    if ((show.subject || show.cast?.length) && !show.about) issue(ABOUT_NEEDED, [...path, "show", "about"]);
   }));
 });
 
@@ -576,9 +679,10 @@ export function topicManifest() {
       "meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and " +
       "a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from " +
       "the series card on",
-    beat: "{id, say (1-3 sentences, at most 60 words), show, over[] (stamp, number, person), transition, hold (seconds of " +
+    beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], over[] (stamp, number, person), transition, hold (seconds of " +
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
+    shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
     map: "{view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
       "style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
@@ -591,8 +695,17 @@ export function topicManifest() {
     document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
+    host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
     photo: "{file (exact Commons File: title), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
+    board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
+    cutout: "{colour, label?, layout: subject|wall}. Subject: file, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
+    wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
+    search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",
+    headline: "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), at_word or at}: sourced headline with a timed red highlight or reveal.",
+    post: "{name, handle?, date, text, url, portrait? (Commons File: title), replies?, likes?, at_word or at}: sourced post with a timed quote reveal.",
+    title: "{text (1–3 words, up to 14 characters per line), sub?, style (glow|slam|type|count), colour (#RRGGBB), at_word or at}: a full-frame kinetic title; count takes numeric text.",
+    chapter_style: "meta.chapter_style: dark gives chapter and legacy cards a dark gradient and a chapter number in order. Default for topics without a tradition and for History Stories.",
     compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +
       "two sides with matching facts face each other across a centre rule; give rows, or one text per side",
     chart: "{kind (bar|line|rank), heading, unit?, source, series[] (2-8 {label, value, highlight?, at_word or at})}: " +

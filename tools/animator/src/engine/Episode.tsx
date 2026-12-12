@@ -1,3 +1,6 @@
+import {HeadlineGraphic, PostGraphic, SearchGraphic, WikiGraphic} from "../documentary/Evidence";
+import {BoardGraphic} from "../documentary/Board";
+import {CutoutGraphic} from "../documentary/Cutout";
 import React, {useMemo} from "react";
 import {AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec} from "../spec/schema";
@@ -27,7 +30,32 @@ import {CutawayGraphic} from "../documentary/Cutaway";
 import {BeforeAfterGraphic, PhotoGraphic} from "../documentary/Photo";
 import {ChartGraphic} from "../documentary/Chart";
 import {FactsGraphic} from "../documentary/Facts";
+import {HostDesk} from "../host/HostDesk";
+import {KineticTitleGraphic} from "../documentary/KineticTitle";
 import {OverPicture} from "../documentary/kit";
+
+function pictureFraming(scene: EpisodeSpec["scenes"][number], t: number) {
+  const cuts = scene.picture_cuts ?? [];
+  const shot = cuts.filter(at => at <= t).length;
+  const start = cuts[shot - 1] ?? 0;
+  const length = (cuts[shot] ?? scene.duration) - start;
+  return {shot, elapsed: Math.max(0, t - start), length, progress: ease("inOut", (t - start) / Math.max(0.1, length))};
+}
+
+function pictureScale(scene: EpisodeSpec["scenes"][number], t: number): number {
+  const {shot, progress} = pictureFraming(scene, t);
+  if (scene.photo || scene.map || !shot) return 1;
+  // A cut has to change the picture clearly: a 3% punch reads as a glitch, so alternate full and a 14% punch-in.
+  return shot % 2 ? 1.14 + 0.02 * progress : 1 + 0.012 * progress;
+}
+
+function DocumentaryPunch({picture, scene, t}: {
+  picture: React.ReactNode; scene: EpisodeSpec["scenes"][number]; t: number;
+}) {
+  const scale = pictureScale(scene, t);
+  if (scale === 1) return picture;
+  return <AbsoluteFill style={{transform: `scale(${scale})`}}>{picture}</AbsoluteFill>;
+}
 
 /**
  * The documentary picture that fills a scene, if it has one: a region map, a quote card, a timeline, a document, a
@@ -36,7 +64,17 @@ import {OverPicture} from "../documentary/kit";
 export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["scenes"][number], theme: Theme, t: number,
   fps: number, width: number, height: number): React.ReactNode {
   if (scene.replay) return null;
-  if (scene.map) return <MapGraphic map={scene.map} theme={theme} t={t} duration={scene.duration} width={width} height={height} />;
+  if (scene.host) return <HostDesk episode={episode} scene={scene} t={t} />;
+  const scale = pictureScale(scene, t);
+  if (scale > 1) {
+    // Lay out copy inside the part of the safe area that survives the camera crop.
+    const {safe_x, safe_y} = theme.spacing;
+    theme = {...theme, spacing: {...theme.spacing,
+      safe_x: 0.5 - (0.5 - safe_x) / scale, safe_y: 0.5 - (0.5 - safe_y) / scale}};
+  }
+  const framing = pictureFraming(scene, t);
+  if (scene.map) return <MapGraphic map={scene.map} theme={theme} t={t} duration={scene.duration} width={width}
+    height={height} framing={framing} />;
   if (scene.quote) return <QuoteGraphic quote={scene.quote} episode={episode} theme={theme} t={t} fps={fps} width={width}
     height={height} />;
   if (scene.chronology) return <TimelineGraphic chronology={scene.chronology} episode={episode} theme={theme} t={t}
@@ -47,10 +85,19 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
   if (scene.process) return <ProcessGraphic process={scene.process} episode={episode} theme={theme} t={t} width={width}
     height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
-  if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration}
+    framing={scene.picture_cuts?.length ? framing : undefined} />;
+  if (scene.wiki) return <WikiGraphic card={scene.wiki} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.search) return <SearchGraphic card={scene.search} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.headline) return <HeadlineGraphic card={scene.headline} theme={theme} t={t} duration={scene.duration} />;
+  if (scene.post) return <PostGraphic card={scene.post} theme={theme} t={t} duration={scene.duration} />;
   if (scene.before_after) return <BeforeAfterGraphic pair={scene.before_after} theme={theme} t={t} />;
+  if (scene.board) return <BoardGraphic board={scene.board} theme={theme} t={t} duration={scene.duration}
+    width={width} height={height} />;
+  if (scene.cutout) return <CutoutGraphic cutout={scene.cutout} episode={episode} theme={theme} t={t} width={width} height={height} />;
   if (scene.chart) return <ChartGraphic chart={scene.chart} theme={theme} t={t} width={width} height={height} />;
   if (scene.facts) return <FactsGraphic facts={scene.facts} episode={episode} theme={theme} t={t} width={width} height={height} />;
+  if (scene.kinetic_title) return <KineticTitleGraphic title={scene.kinetic_title} theme={theme} t={t} width={width} height={height} />;
   if (scene.person?.layout === "full") return <PersonGraphic person={scene.person} episode={episode} theme={theme} t={t}
     fps={fps} width={width} height={height} />;
   if (scene.number?.layout === "full") return <NumberGraphic number={scene.number} theme={theme}
@@ -140,13 +187,17 @@ function Transition({enter, exit, length, children}: {enter: Edge; exit: Edge; l
 }
 
 /** A scene's picture: the scene itself, a replay of another scene (the cold open), or the end card. */
-function Shot({episode, scene, context, nextScene, nextContext, ground, groundContext, theme}: {
+function Shot({episode, scene, context, nextScene, nextContext, ground, groundContext, theme, chapterNumber}: {
   episode: EpisodeSpec; scene: EpisodeSpec["scenes"][number]; context: ShotContext;
   nextScene?: EpisodeSpec["scenes"][number]; nextContext?: ShotContext;
-  ground?: EpisodeSpec["scenes"][number]; groundContext?: ShotContext; theme: Theme;
+  ground?: EpisodeSpec["scenes"][number]; groundContext?: ShotContext; theme: Theme; chapterNumber: number;
 }) {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
+  if (scene.card?.chapter && scene.card.style === "dark") {
+    return <ChapterCard title={scene.card.title} p={palette(episode.palette)} theme={theme}
+      number={chapterNumber} style="dark" />;
+  }
   if (scene.card?.chapter) return (
     <AbsoluteFill style={{background: "#39323b"}}>
       {nextScene && <AbsoluteFill style={{filter: "blur(14px) brightness(0.66)", transform: "scale(1.04)"}}>
@@ -163,7 +214,8 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
     subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} theme={theme}
     series={episode.series} />;
   // A map, quote card, timeline, document, comparison, process, cutaway or full-frame person card or number is the scene's whole picture.
-  const picture = documentaryPicture(episode, scene, theme, frame / fps, fps, width, height);
+  const documentary = documentaryPicture(episode, scene, theme, frame / fps, fps, width, height);
+  const picture = documentary && <DocumentaryPunch picture={documentary} scene={scene} t={frame / fps} />;
   if (picture && ground && overPicture(scene)) return (
     <AbsoluteFill>
       <BackdropPicture episode={episode} scene={ground} context={groundContext} fps={fps} />
@@ -262,12 +314,14 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
     sequenceEnds[i] = sequenceStarts[i + 1] === sequenceStarts[i] ? sequenceEnds[i + 1] : i;
   }
   const chaptered = episode.scenes.some(scene => scene.card?.chapter);
+  let chapterNumber = 0;
   const names = chaptered ? (episode.caption_names ?? []) : undefined;
   const slow = chaptered || episode.format === "story";
   const frames = (kind: string) => Math.round((kind === "dissolve" && slow ? SLOW_DISSOLVE : LENGTH[kind]) * fps);
   return (
     <AbsoluteFill style={{background: "#000"}}>
       {episode.scenes.map((scene, i) => {
+        if (scene.card?.chapter) chapterNumber++;
         const next = episode.scenes[i + 1]?.transition_in ?? "cut";
         const into = i > 0 ? scene.transition_in : "cut";
         // Overlapping transitions extend this scene under the next; fades happen inside each scene.
@@ -280,7 +334,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
           <Sequence key={scene.id} from={slots[i].from - lead} durationInFrames={length} name={scene.id}>
             <Transition enter={{kind: into, frames: frames(into)}}
               exit={{kind: next, frames: next === "whip" || next === "slide" ? tail : fadeOut}} length={length}>
-              <Shot episode={episode} scene={scene} context={contexts[i]} theme={theme}
+              <Shot episode={episode} scene={scene} context={contexts[i]} theme={theme} chapterNumber={chapterNumber}
                 nextScene={episode.scenes[i + 1]} nextContext={contexts[i + 1]}
                 ground={groundAt >= 0 ? episode.scenes[groundAt] : undefined}
                 groundContext={groundAt >= 0 ? contexts[groundAt] : undefined} />
@@ -289,6 +343,7 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         );
       })}
       {episode.format === "story" && episode.title && !episode.series &&
+        !episode.scenes[0].kinetic_title && !episode.scenes[0].board && !episode.scenes[0].cutout && episode.scenes[0].card?.style !== "dark" &&
         <Sequence durationInFrames={Math.min(slots[0].frames, Math.round(3 * fps))} name="Opening title">
           <Headline tradition={episode.tradition} title={episode.title} opening elapsed={0} fadeOut={0.35}
             remaining={Math.min(slots[0].frames / fps, 3)} />
@@ -298,11 +353,13 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         const opening = episode.scenes[start];
         const heading = opening.sequence;
         const turn = headlineStart(episode.scenes, start, end);
-        const title = turn >= 0 && i >= turn && heading?.id !== firstSequence ? heading?.headline : undefined;
+        const title = !scene.board && !scene.cutout && turn >= 0 && i >= turn && heading?.id !== firstSequence
+          ? heading?.headline : undefined;
         const overlayBlocked = title || (i === 0 && episode.title) || episode.scenes[i - 1]?.card;
         const insert = overlayBlocked ? undefined : scene.insert;
         const intros = overlayBlocked ? [] : scene.intros ?? [];
-        if (scene.card || scene.replay || scene.graphic || (!title && !scene.counter && !insert && !intros.length)) return null;
+        if (scene.card || scene.replay || scene.graphic || scene.kinetic_title ||
+          (!title && !scene.counter && !insert && !intros.length)) return null;
         const colour = cloth(palette(episode.palette), scene.accent ?? opening.accent ?? "#ffd36a");
         const elapsed = (slots[i].from - slots[Math.max(start, turn)].from) / fps;
         const remaining = (slots[end].from + slots[end].frames - slots[i].from) / fps;

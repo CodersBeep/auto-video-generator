@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "fps": 24,
+  "scenes": [
+    {"id": "glow", "duration": 3, "kinetic_title": {"text": "FIRST DRAFT", "sub": "Start with one clear idea"}},
+    {"id": "slam", "duration": 3, "kinetic_title": {"text": "STEP 1\nSCRIPTING", "style": "slam"}},
+    {"id": "type", "duration": 3, "kinetic_title": {"text": "WRITE", "sub": "Get the idea onto the page", "style": "type"}},
+    {"id": "count", "duration": 3, "kinetic_title": {"text": "100", "sub": "Words for the first draft", "style": "count"}},
+    {"id": "chapter", "duration": 3.5, "card": {"title": "From a blank page to a first draft", "chapter": true, "style": "dark"}}
+  ]
+}

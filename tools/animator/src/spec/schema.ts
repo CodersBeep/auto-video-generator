@@ -1,5 +1,9 @@
+import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle} from "./evidence";
+import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
+  cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
+import {isCountTitle, titleFields} from "./kinetic-title";
 import {LIGHTS, MOODS} from "../world/mood";
 import {PRESET_NAMES, expandPreset} from "../rigs/presets";
 import {DEFAULT_THEME} from "../theme/themes";
@@ -74,6 +78,15 @@ export const overlayCopy = (words: number, length: number) => z.string().trim().
   .refine(text => /[\p{L}\p{N}]/u.test(text) && text.split(/\s+/).length <= words);
 
 const seconds = z.number().min(0).max(600);
+
+export const KineticTitle = z.object({
+  ...titleFields,
+  start: seconds.default(0),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict().refine(title => title.style !== "count" || isCountTitle(title.text),
+  {path: ["text"], message: "count titles need a number (for example 1806 or 1,234.5)"});
+
+export type KineticTitleSpec = z.infer<typeof KineticTitle>;
 
 /** A point in the frame: 0,0 is the top left, 1,1 the bottom right. */
 export const Point = z.object({x: z.number().min(-0.5).max(1.5), y: z.number().min(-0.5).max(1.5)});
@@ -602,8 +615,60 @@ export const BeforeAfter = z.object({
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
 
+const evidencePhoto = z.object({
+  ...commonsPhoto,
+  author: evidenceText(72),
+  licence: evidenceText(36).regex(/^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i,
+    "Use a Commons photo with a public domain, CC0, CC BY or CC BY-SA licence"),
+}).strict();
+const evidenceTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
+
+export const Wiki = z.object({
+  title: wikiTitle,
+  intro: z.string().min(1),
+  highlight: wikiHighlight,
+  url: wikiSource,
+  photo: evidencePhoto.optional(),
+  ...evidenceTiming,
+}).strict().refine(wiki => wiki.intro.includes(wiki.highlight), {
+  path: ["highlight"], message: "Use an exact substring of the Wikipedia intro",
+});
+
+export const Search = z.object({...searchFields, ...evidenceTiming}).strict();
+
+export const Headline = z.object({...headlineFields, ...evidenceTiming}).strict().refine(
+  news => news.highlight === undefined || news.headline.includes(news.highlight),
+  {path: ["highlight"], message: "Use an exact substring of the headline"},
+);
+
+export const Post = z.object({...postFields, portrait: evidencePhoto.optional(), ...evidenceTiming}).strict();
+
 export type PhotoSpec = z.infer<typeof Photo>;
 export type BeforeAfterSpec = z.infer<typeof BeforeAfter>;
+
+const boardTiming = {start: z.number().nonnegative(), at_word: z.string().trim().min(1).max(32).optional()};
+const boardItem = {id: evidenceId, ...boardTiming};
+const BoardItem = z.discriminatedUnion("kind", [
+  z.object({...boardItem, kind: z.literal("photo"), ...boardPhotoFields, photo: z.object(commonsPhoto).strict()}).strict(),
+  z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
+  z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
+]);
+export const Board = z.object({...boardFields, items: z.array(BoardItem).min(1).max(6)}).strict()
+  .superRefine((board, ctx) => boardReferences(board, (message, path) => ctx.addIssue({code: "custom", message, path})));
+
+const Portrait = z.object({...cutoutFields, ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
+  layout: z.literal("subject"), photo: z.object(commonsPhoto).strict(),
+  icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...boardTiming}).strict()).max(6).default([]),
+}).strict();
+const Wall = z.object({...cutoutFields, layout: z.literal("wall"),
+  items: z.array(z.object({...evidencePhotoFields, ...boardTiming, photo: z.object(commonsPhoto).strict()}).strict()).min(3).max(6),
+}).strict();
+export const Cutout = z.discriminatedUnion("layout", [Portrait, Wall]).superRefine((cutout, ctx) => {
+  if (cutout.layout === "subject") eyeBarProblems(cutout, (message, path) => ctx.addIssue({code: "custom", message, path}));
+});
+
+export type BoardSpec = z.infer<typeof Board>;
+export type CutoutSpec = z.infer<typeof Cutout>;
 
 const compareSide = z.object({
   title: overlayCopy(4, 24),
@@ -769,6 +834,28 @@ function arrowsForShots(raw: unknown): unknown {
   return {...scene, props, timeline};
 }
 
+export const HOST_FRAMINGS = ["medium", "close", "angle"] as const;
+export const HOST_GESTURES = ["open", "point", "count", "shrug", "none"] as const;
+export const HostShot = z.object({
+  framing: z.enum(HOST_FRAMINGS).default("medium"),
+  gesture: z.enum(HOST_GESTURES).optional(),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict();
+
+export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",
+  "the desk host needs a human front-view rig");
+export const DEFAULT_HOST_LOOK = Look.parse({
+  rig: "man", tradition: "plain", outfit: "casual", colour: "red", accent: "cream",
+  hair: "short", hair_colour: "night", headwear: "none", beard: true, glasses: false,
+  skin: "brown", head: "human", material: "flesh",
+});
+
+const SpokenWord = z.object({t: seconds, text: z.string().min(1), end: seconds.optional()});
+const TimedWord = z.union([SpokenWord,
+  // The narration pipeline uses [start, end, text] for the audio and timing passes.
+  z.tuple([seconds, seconds, z.string().min(1)]).transform(([t, end, text]) => ({t, end, text})),
+]);
+
 export const Scene = z.preprocess(arrowsForShots, z.object({
   id,
   narration: z.string().default(""),
@@ -869,6 +956,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   looks: z.record(id, LookOverride).default({}),
   props: z.array(Prop).max(30).default([]),
   timeline: z.array(Action).default([]),
+  /** Cue times for cuts within a documentary picture. The card keeps its scene clock. */
+  picture_cuts: z.array(seconds.positive()).optional(),
   camera: z.array(CameraKey).min(1).default([{t: 0, shot: "wide", ease: "inOut", shake: 0}]),
   /** The actor voicing this scene's narration, whose mouth follows the voice. */
   speaker: id.optional(),
@@ -877,6 +966,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** A cold open: replays another scene's frames from `from` seconds, pushing in to `push` zoom. */
   replay: z.object({scene: id, from: z.number().min(0), push: z.number().min(1).max(2).default(1.25)}).optional(),
   card: z.object({title: z.string().default(""), calm: z.boolean().optional(), chapter: z.literal(true).optional(),
+    style: z.literal("dark").optional(),
     /** A chapter card's number, drawn large above the title ("01"). */
     number: z.number().int().min(1).max(99).optional(),
     /** A chapter card's emblem: an icon name from the episode's `icons`, drawn above the number. */
@@ -902,6 +992,14 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   compare: Comparison.optional(),
   photo: Photo.optional(),
   before_after: BeforeAfter.optional(),
+  host: HostShot.optional(),
+  wiki: Wiki.optional(),
+  search: Search.optional(),
+  headline: Headline.optional(),
+  post: Post.optional(),
+  kinetic_title: KineticTitle.optional(),
+  board: Board.optional(),
+  cutout: Cutout.optional(),
   /** Steps with arrows filling the frame. */
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */
@@ -935,6 +1033,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** The beat the scene turns on, as the planner marks it; not used when drawing. */
   key: z.object({t: seconds, pattern: z.string().nullish(), word: z.string().optional()}).optional(),
   captions: z.array(Caption).default([]),
+  words: z.array(TimedWord).optional(),
 }));
 
 export const MythTradition = z.enum(["Indian", "Greek", "Norse", "other"]);
@@ -990,6 +1089,7 @@ export const Episode = z.object({
   camera_life: z.number().min(0).max(2).default(1),
   /** Smear fast moves (throws, leaps, flights, quick camera moves) along their path. */
   motion_blur: z.boolean().default(true),
+  host: HostLook.optional(),
   cast: z.record(id, Look).default({}),
   /** SVG for icon props by name, filled in by the Python side from the icon library. */
   icons: z.record(z.string(), z.string()).default({}),
@@ -1000,6 +1100,9 @@ export const Episode = z.object({
     const props = new Set(scene.props.map((p) => p.id));
     const issue = (message: string) => ctx.addIssue({code: "custom", path: ["scenes", i], message});
     const before = episode.scenes[i - 1];
+    if ((scene.host || before?.host) && (scene.transition_in !== "cut" || scene.lead)) {
+      issue("host shots require a plain cut at both edges");
+    }
     if (scene.transition_in === "continue") {
       if (!before || before.graphic || before.card || before.replay || scene.graphic || scene.card || scene.replay) {
         issue("continue requires a staged scene on each side");
@@ -1032,6 +1135,10 @@ export const Episode = z.object({
       if (typeof ref === "string" && !(SLOTS as readonly string[]).includes(ref) && !things.has(ref.split(".")[0])) {
         issue(`${ref} is not in scene ${scene.id}`);
       }
+    }
+    const cuts = scene.picture_cuts ?? [];
+    if (cuts.some((at, index) => at >= scene.duration || at <= (cuts[index - 1] ?? 0))) {
+      issue("picture cuts must be in order and inside the scene");
     }
     for (const key of scene.camera) {
       if ((key.shot === "object" || key.shot === "detail") && !key.on) issue(`a ${key.shot} shot needs "on" (the prop or actor part it frames)`);

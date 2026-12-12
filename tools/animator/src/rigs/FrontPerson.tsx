@@ -284,7 +284,7 @@ export function FrontPerson({look, state, p, t, face, breath, style, trail, garm
       <path d={segment(e, h)} stroke={shade(armColour)} strokeWidth={width * 0.86 + 2} />
       <path d={segment(s, e)} stroke={garment.sleeve === "long" && !raised ? paint("body", sleeve) : bare} strokeWidth={width * 1.16} />
       <path d={segment(e, h)} stroke={garment.sleeve === "long" && !raised ? paint("body", sleeve) : bare} strokeWidth={width * 0.86} />
-      <path d={segment(lerpPoint(s, e, 0.15), lerpPoint(e, h, 0.8))} stroke={light(armColour)} strokeWidth={1.3} opacity={0.45}
+      <path d={(() => { const a = lerpPoint(s, e, 0.15), c = lerpPoint(e, h, 0.8); return `M${a.x} ${a.y} L${e.x} ${e.y} L${c.x} ${c.y}`; })()} stroke={light(armColour)} strokeWidth={1.3} opacity={0.45}
         transform={`translate(${-width * 0.28} 0)`} />
       {garment.sleeve === "short" && <path d={segment(s, shortHem)} stroke={paint("body", sleeve)} strokeWidth={width + 3} />}
       {garment.sleeve !== "none" && <path d={`M-1 ${-width / 2} Q2 0 -1 ${width / 2}`}

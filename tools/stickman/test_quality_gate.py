@@ -33,7 +33,7 @@ def episode(*scenes, roles=None, tradition=None):
 class RuleTest(unittest.TestCase):
     def test_a_varied_chapter_passes(self):
         scenes = [story("a", "a"), story("b", "b", size="wide", kind="place"),
-                  {"id": "m", "duration": 6.0, "sequence": {"group": "m"}, "map": {"pins": [{"start": 1.0}]}}]
+                  {"id": "m", "duration": 6.0, "sequence": {"group": "m"}, "map": {"pins": [{"start": 1.0}]}, "picture_cuts": [3.0]}]
         self.assertEqual(quality_gate.gate(episode(*scenes)), [])
 
     def test_relief_keeps_map_pacing_and_variety_rules(self):
@@ -44,7 +44,18 @@ class RuleTest(unittest.TestCase):
         self.assertEqual(quality_gate.gate(staged), [])
         scene["map"] = {"base": "relief"}
         scene["duration"] = 9
+        scene.pop("picture_cuts", None)
         self.assertTrue(any("holds 9.0 s with nothing new" in problem for problem in quality_gate.gate(staged)))
+
+    def test_shot_limit_and_summary_skip_the_opening_and_cards(self):
+        scenes = [story("opening", "opening", duration=7), story("held", "held", duration=5.4),
+                  {"id": "paced", "duration": 7, "map": {}, "picture_cuts": [3.2]},
+                  {"id": "end", "duration": 12, "card": {"calm": True}}]
+        staged = {"scenes": scenes, "topic": {"roles": {"opening": "cold_open"}}}
+        self.assertEqual([p for p in quality_gate.gate(staged) if "between cuts" in p],
+                         ["shot held: the medium character shot holds 5.4 s between cuts; hold each picture for at most 5 s"])
+        self.assertEqual(quality_gate.shot_summary(staged),
+                         {"count": 3, "average_seconds": 4.13, "longest_seconds": 5.4, "target_average_seconds": [2, 4]})
 
     def test_short_beat(self):
         found = quality_gate.gate(episode(story("a", "a", duration=2.0), story("b", "b", kind="place"),
@@ -110,9 +121,9 @@ class RuleTest(unittest.TestCase):
 
     def test_data_cards_count_separately_for_variety_and_time_their_parts(self):
         chart = {"id": "a", "duration": 15.0, "sequence": {"group": "a"},
-                 "chart": {"series": [{"start": 2.5}, {"start": 10.5}]}}
+                 "chart": {"series": [{"start": 2.5}, {"start": 10.5}]}, "picture_cuts": [4, 8, 12]}
         facts = {"id": "b", "duration": 15.0, "sequence": {"group": "b"},
-                 "facts": {"items": [{"start": 2.5}, {"start": 5}, {"start": 11}]}}
+                 "facts": {"items": [{"start": 2.5}, {"start": 5}, {"start": 11}]}, "picture_cuts": [4, 8, 12]}
         scenes = (chart, facts, story("c", "c"))
         self.assertEqual(quality_gate.gate(episode(*scenes)), [])
         for kind, key, scene in (("chart", "series", chart), ("facts", "items", facts)):
@@ -120,6 +131,7 @@ class RuleTest(unittest.TestCase):
                 self.assertEqual(quality_gate.picture(scene), kind)
                 scene[kind][key][0]["start"] = 3
                 scene[kind][key][-1]["start"] = 14
+                scene.pop("picture_cuts")
                 found = quality_gate.gate(episode(*scenes))
                 self.assertTrue(any(f"the {kind} shows only its heading" in p for p in found), found)
                 self.assertTrue(any(f"the {kind} holds" in p for p in found), found)
@@ -131,7 +143,7 @@ class TopicTest(unittest.TestCase):
         found = quality_gate.gate(compiled(BAD))
         joined = "\n".join(found)
         self.assertIn("beat short lasts", joined)
-        self.assertIn("beat long-number: the number holds", joined)
+        self.assertNotIn("long-number", joined)
         self.assertIn("3 maps in a row (map-1, map-2, map-3)", joined)
         self.assertIn("chapter \"The same map three times\" shows 1 kind of picture (map)", joined)
 
