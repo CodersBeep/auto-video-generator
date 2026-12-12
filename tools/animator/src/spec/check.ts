@@ -1,3 +1,4 @@
+import {EVIDENCE_KINDS, evidenceReveal} from "./evidence";
 import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engine/camera";
 import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
@@ -124,17 +125,19 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     if (number.layout === "full" && (scene.graphic || scene.replay)) problems.push("a full-frame number reveal is the scene's picture; drop the graphic or replay");
     if (scene.map) problems.push("a number reveal cannot share a scene with a map; give the figure its own beat");
   }
+  const evidence = EVIDENCE_KINDS.find(kind => scene[kind]);
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
     scene.cutaway && "a cutaway", scene.photo && "a photo", scene.before_after && "a before/after",
     scene.chart && "a chart", scene.facts && "a facts card",
+    ...EVIDENCE_KINDS.map(kind => scene[kind] && `a ${kind} card`),
     scene.person?.layout === "full" && "a full-frame person card", scene.number?.layout === "full" && "a full-frame number"]
     .filter(Boolean);
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
     : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
       : scene.photo ? "a photo" : scene.before_after ? "a before/after"
-      : scene.chart ? "a chart" : scene.facts ? "a facts card" : undefined;
+      : scene.chart ? "a chart" : scene.facts ? "a facts card" : evidence && `a ${evidence} card`;
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
   }
@@ -148,6 +151,10 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     late("the photo text", scene.photo.start + PHOTO_TEXT_IN + READ_HOLD);
   }
   if (scene.before_after) late("the before/after", scene.before_after.start + WIPE_SECONDS + READ_HOLD);
+  if (evidence) {
+    const entry = scene[evidence]!;
+    late(`the ${evidence} card`, entry.start + evidenceReveal(evidence, entry) + READ_HOLD);
+  }
   const reveals = (what: string, items: {start: number}[]) => {
     if (items[0].start > 2.505) problems.push(`${what} must show its first part within 2.5s`);
     items.forEach((item, i) => {
@@ -476,6 +483,10 @@ export function manifest() {
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
       photo: "scene.photo {src, title, author, licence, licence_url, file_url, caption?, heading?, move, focus, start}: full-frame Commons photo. The heading and caption fade in at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
+      wiki: "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
+      search: "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",
+      headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, start}: sourced headline and timed highlight or reveal.",
+      post: "scene.post {name, handle?, date, text, url, portrait?, replies?, likes?, start}: sourced post with a timed quote reveal.",
       compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",
       chart: "scene.chart {kind: bar|line|rank, heading, unit?, source, series[] ({label, value, highlight?, start, at_word?})}: 2 to 8 points with starts at least 0.65 s apart. Rank values are in descending order.",
       facts: "scene.facts {heading, items[] ({text, icon?, start, at_word?})}: 3 to 5 facts with starts at least 0.65 s apart.",

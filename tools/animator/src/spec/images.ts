@@ -39,9 +39,9 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
   };
   try {
     const scenes = episode.scenes.map(scene => {
-      const photos = scene.photo ? [scene.photo] : scene.before_after ? [scene.before_after.before, scene.before_after.after] : [];
+      const photos = [scene.photo, scene.before_after?.before, scene.before_after?.after, scene.wiki?.photo, scene.post?.portrait];
       for (const photo of photos) {
-        if (!usable(photo.src, scene.id, true)) throw new Error(`scene ${scene.id}: Commons image ${photo.src} is missing`);
+        if (photo && !usable(photo.src, scene.id, true)) throw new Error(`scene ${scene.id}: Commons image ${photo.src} is missing`);
       }
       const keepImage = !scene.setting.image || usable(scene.setting.image.src, scene.id);
       const keepPiece = !scene.setpiece || usable(scene.setpiece.src, scene.id);

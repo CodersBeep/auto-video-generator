@@ -23,6 +23,8 @@ A beat's own `transition` is always kept, and so is a timeline's hand-off into t
 import copy
 import re
 
+from explainer_cards import EVIDENCE_KINDS
+
 FACE_MAX = 3.0        # seconds a face holds before the picture cuts to what the line is about
 FACE_SLACK = 0.8      # a face may run this far past FACE_MAX rather than cut away for a moment (the gate allows 4 s)
 FACE_MIN_LOOK = 1.2   # a look at a face shorter than this is not worth cutting back to: the shot is a cutaway
@@ -97,7 +99,7 @@ def spoken_subject(say, catalog):
 
 def is_story(scene):
     return bool(scene.get("setting")) and not scene.get("card") and not scene.get("graphic") and not any(
-        scene.get(key) for key in ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts")) and not any(
+        scene.get(key) for key in ("map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "before_after", "chart", "facts", *EVIDENCE_KINDS)) and not any(
         (scene.get(key) or {}).get("layout") == "full" for key in ("number", "person"))
 
 

@@ -27,7 +27,12 @@ WIPE_AT = 2.0
 # documentary/Chart.tsx and Facts.tsx
 DATA_LEAD, DATA_GAP, DATA_IN = 0.4, 0.65, 0.6
 DATA_ITEMS = {"chart": "series", "facts": "items"}
-FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", *DATA_ITEMS)
+# documentary/Evidence.tsx and spec/evidence.ts
+EVIDENCE_KINDS = ("wiki", "search", "headline", "post")
+EVIDENCE_AT = {"wiki": 0.9, "search": 1.05, "headline": 0.7, "post": 0.55}
+EVIDENCE_SWEEP, EVIDENCE_REVEAL, SEARCH_ROW_IN, SEARCH_STAGGER = 0.65, 0.4, 0.24, 0.095
+
+FULL_FRAME = ("document", "compare", "process", "cutaway", "photo", "before_after", *DATA_ITEMS, *EVIDENCE_KINDS)
 
 
 def _token(word):
@@ -126,8 +131,17 @@ def before_after_seconds(pair):
     return pair["start"] + WIPE_SECONDS + READ_HOLD
 
 
+def evidence_reveal(kind, card):
+    if kind == "search":
+        return SEARCH_ROW_IN + (len(card.get("suggestions", (None,) * 3)) - 1) * SEARCH_STAGGER
+    return EVIDENCE_SWEEP if card.get("highlight") else EVIDENCE_REVEAL
+
+
 def seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
+    for kind in EVIDENCE_KINDS:
+        if picture := scene.get(kind):
+            return picture["start"] + evidence_reveal(kind, picture) + READ_HOLD
     for key, items in DATA_ITEMS.items():
         if scene.get(key):
             return scene[key][items][-1]["start"] + DATA_IN + READ_HOLD
@@ -147,7 +161,12 @@ def fit(scene):
 
     def hit(item):
         wanted = _token(item.get("at_word", ""))
-        return next((start for start, _, word in words if _token(word) == wanted), None) if wanted else None
+        if wanted:
+            for entry in words:
+                start, word = (entry["t"], entry["text"]) if isinstance(entry, dict) else (entry[0], entry[2])
+                if _token(word) == wanted:
+                    return start
+        return None
 
     moved = []
     doc = scene.get("document")
@@ -176,7 +195,7 @@ def fit(scene):
             if last is not None and item["start"] < last + gap:
                 item["start"] = round(last + gap, 2)
             last = item["start"]
-    for key in ("photo", "before_after"):
+    for key in ("photo", "before_after", *EVIDENCE_KINDS):
         picture = scene.get(key)
         if picture and (at := hit(picture)) is not None:
             picture["start"] = round(max(0, at), 2)

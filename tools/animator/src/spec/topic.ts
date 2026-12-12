@@ -1,3 +1,4 @@
+import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle} from "./evidence";
 import {z} from "zod";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
@@ -315,8 +316,17 @@ export const FactsShow = z.object({
   items: z.array(z.union([factFields.text, z.object({...factFields, ...timing}).strict()])).min(3).max(5),
 }).strict();
 
+const WikiShow = z.object({
+  type: z.literal("wiki"), article: wikiTitle, lang: wikiLang.default("en"), highlight: wikiHighlight,
+  photo: CommonsTitle.optional(), ...timing,
+}).strict();
+const SearchShow = z.object({type: z.literal("search"), ...searchFields, ...timing}).strict();
+const HeadlineShow = z.object({type: z.literal("headline"), ...headlineFields, ...timing}).strict();
+const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: CommonsTitle.optional(), ...timing}).strict();
+
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, ChartShow, FactsShow]);
+  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, BeforeAfterShow, ChartShow, FactsShow,
+  WikiShow, SearchShow, HeadlineShow, PostShow]);
 export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
@@ -344,8 +354,9 @@ export const Beat = z.object({
         path: ["show", kind, index]}))) : []),
     ...(beat.show?.type === "timeline" ? beat.show.events.map((event: {at_word?: string; at?: number},
       index: number) => ({over: event, path: ["show", "events", index]})) : []),
-    ...((beat.show?.type === "document" || beat.show?.type === "photo" || beat.show?.type === "before_after")
-      ? [{over: beat.show, path: ["show"]}] : []),
+    ...(beat.show && (beat.show.type === "document" || beat.show.type === "photo" || beat.show.type === "before_after" ||
+      evidenceKind(beat.show.type))
+      ? [{over: beat.show as {at_word?: string; at?: number}, path: ["show"]}] : []),
     ...(beat.show?.type === "compare" ? (beat.show.rows ?? []).map((row, index) =>
       ({over: row, path: ["show", "rows", index]})) : []),
     ...(beat.show?.type === "process" ? beat.show.steps.map((step, index) =>
@@ -364,6 +375,9 @@ export const Beat = z.object({
     if ((doc.at_word !== undefined || doc.at !== undefined) && doc.highlight === undefined) {
       issue("at_word or at times the highlight; give highlight too", ["show"]);
     }
+  }
+  if (beat.show?.type === "headline" && beat.show.highlight && !beat.show.headline.includes(beat.show.highlight)) {
+    issue("Use an exact substring of the headline", ["show", "highlight"]);
   }
   if (beat.show?.type === "compare") {
     const compare = beat.show;
@@ -508,7 +522,7 @@ export const Topic = z.object({
     if (chapter.emblem && role !== "chapter" && role !== "legacy") issue("only chapter and legacy cards take an emblem", [...path, "emblem"]);
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingShow = chapter.beats[0]?.show?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after")) {
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "before_after" || (openingShow && evidenceKind(openingShow)))) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -593,6 +607,10 @@ export function topicManifest() {
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     photo: "{file (exact Commons File: title), caption?, heading?, focus?, move?, at_word or at}: full-frame photo with motion and credit. Timing cues the caption and heading.",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
+    wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
+    search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",
+    headline: "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), at_word or at}: sourced headline with a timed red highlight or reveal.",
+    post: "{name, handle?, date, text, url, portrait? (Commons File: title), replies?, likes?, at_word or at}: sourced post with a timed quote reveal.",
     compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +
       "two sides with matching facts face each other across a centre rule; give rows, or one text per side",
     chart: "{kind (bar|line|rank), heading, unit?, source, series[] (2-8 {label, value, highlight?, at_word or at})}: " +
