@@ -403,6 +403,10 @@ export const Stamp = z.object({
 
 /** Largest grid a number reveal draws, one cell per unit. */
 export const MAX_GRID_CELLS = 200;
+export const NUMBER_STYLES = ["count", "grid", "ring"] as const;
+export const PERSON_STYLES = ["card", "strap"] as const;
+/** The whole a ring fills toward: its `of`, or 100 for a percentage. */
+export const ringWhole = (n: {of?: number; unit?: string}) => n.of ?? (n.unit === "%" ? 100 : undefined);
 
 /**
  * One figure counted up with what it means (documentary/NumberReveal.tsx): "93,000 soldiers surrendered".
@@ -420,7 +424,9 @@ export const NumberReveal = z.object({
   label: overlayCopy(10, 60),
   /** The whole the value is part of; drawn as "of 176" under the figure, and as the grid's size. */
   of: z.number().finite().positive().max(1e12).optional(),
-  style: z.enum(["count", "grid"]).default("count"),
+  /** count: the figure alone; grid: one cell per unit; ring: a dial that fills to value out of `of` (or 100 for a
+   * percentage) with the figure counting up inside it, the one style that may sit over footage. */
+  style: z.enum(NUMBER_STYLES).default("count"),
   layout: z.enum(["over", "full"]).default("over"),
   start: seconds,
   duration: z.number().min(2.5).max(12).default(5),
@@ -432,6 +438,12 @@ export const NumberReveal = z.object({
     const cells = n.of ?? n.value;
     if (!Number.isInteger(n.value) || !Number.isInteger(cells) || cells < 1 || cells > MAX_GRID_CELLS) {
       ctx.addIssue({code: "custom", message: `a grid needs whole numbers and at most ${MAX_GRID_CELLS} cells`});
+    }
+  }
+  if (n.style === "ring") {
+    const whole = ringWhole(n);
+    if (whole === undefined || n.value > whole) {
+      ctx.addIssue({code: "custom", message: "a ring needs `of`, or a percentage (unit \"%\") of at most 100"});
     }
   }
 });
@@ -446,6 +458,8 @@ const mapLand = z.array(z.object({name: z.string(), focus: z.boolean().optional(
 const mapTiming = {start: seconds, at_word: z.string().trim().min(1).max(32).optional()};
 const mapLabel = overlayCopy(5, 32);
 export const MapBase = z.enum(["flat", "relief", "paper"]);
+/** glow: a dark satellite look with the shaded regions lit up, glowing at their edges. */
+export const MapStyle = z.enum(["plain", "glow"]);
 
 /**
  * A region map filling the frame (documentary/RegionMap.tsx), as built by tools/stickman/maps.py from a compact spec
@@ -475,6 +489,7 @@ export const RegionMap = z.object({
     label_at: lonLat.optional(), style: z.enum(["solid", "dashed"]).default("dashed"),
     duration: z.number().min(0.3).max(6).default(1.8), ...mapTiming})).max(4).default([]),
   heading: overlayCopy(8, 48).optional(),
+  style: MapStyle.optional(),
 }).strict();
 
 /** A year as written on screen: "1947", "3300 BCE", "c. 1500", "1857–58". */
@@ -508,6 +523,8 @@ export const Person = z.object({
   years: z.string().trim().min(1).max(24).optional(),
   portrait: id.optional(),
   layout: z.enum(["over", "full"]).default("over"),
+  /** card: the name card lower left; strap: a news-style red name strap, which may sit over footage. */
+  style: z.enum(PERSON_STYLES).default("card"),
   start: seconds.default(0),
   duration: z.number().min(2.5).max(12).default(5),
   at_word: z.string().trim().min(1).max(32).optional(),
@@ -681,6 +698,14 @@ export const Clip = z.object({
 });
 export type ClipSpec = z.infer<typeof Clip>;
 
+/** A photo or clip on a panel beside a map, which then takes the left of the frame (documentary/MapBeside.tsx). */
+export const MapBesideSpec = z.object({
+  photo: z.object(photoFields).strict().optional(),
+  clip: Clip.optional(),
+  caption: overlayCopy(8, 48).optional(),
+  start: seconds.default(0),
+}).strict().refine(beside => !!beside.photo !== !!beside.clip, "a map has a photo or a clip beside it, not both");
+
 export const Photo = z.object({
   ...photoFields,
   ...photoLook,
@@ -753,7 +778,7 @@ export type PageSpec = z.infer<typeof Page>;
 
 export const Search = z.object({...searchFields, ...evidenceTiming}).strict();
 
-export const Headline = z.object({...headlineFields, ...evidenceTiming}).strict().refine(
+export const Headline = z.object({...headlineFields, photo: evidencePhoto.optional(), ...evidenceTiming}).strict().refine(
   news => news.highlight === undefined || news.headline.includes(news.highlight),
   {path: ["highlight"], message: "Use an exact substring of the headline"},
 );
@@ -819,7 +844,8 @@ export const Comparison = z.object({
   });
 });
 
-export const CHART_KINDS = ["bar", "line", "rank"] as const;
+/** share: the parts of one whole (vote shares, seats) as slices of a ring with a key beside it; values are not negative. */
+export const CHART_KINDS = ["bar", "line", "rank", "share"] as const;
 export const chartFields = {
   kind: z.enum(CHART_KINDS),
   heading: overlayCopy(8, 48),
@@ -1103,6 +1129,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   number: NumberReveal.optional(),
   /** A region map filling the frame: the scene's whole picture. */
   map: RegionMap.optional(),
+  /** A photo or clip on a panel beside the map, which then fills the left of the frame. */
+  map_beside: MapBesideSpec.optional(),
   /** A quote card filling the frame: the scene's whole picture. */
   quote: Quote.optional(),
   /** A person's name card over the picture, or filling it (`layout: "full"`). */
@@ -1326,6 +1354,7 @@ export type GraphicSpec = z.infer<typeof Graphic>;
 export type StampSpec = z.infer<typeof Stamp>;
 export type NumberRevealSpec = z.infer<typeof NumberReveal>;
 export type RegionMapSpec = z.infer<typeof RegionMap>;
+export type MapBesideSpec = z.infer<typeof MapBesideSpec>;
 export type QuoteSpec = z.infer<typeof Quote>;
 export type PersonSpec = z.infer<typeof Person>;
 export type ChronologySpec = z.infer<typeof Chronology>;

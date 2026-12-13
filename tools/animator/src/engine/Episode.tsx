@@ -19,6 +19,7 @@ import {resolveTheme, type Theme} from "../theme/themes";
 import {Stamp} from "../documentary/Stamp";
 import {NumberGraphic, NumberReveal} from "../documentary/NumberReveal";
 import {MapGraphic} from "../documentary/RegionMap";
+import {MapBesideGraphic} from "../documentary/MapBeside";
 import {QuoteGraphic} from "../documentary/QuoteCard";
 import {PersonCard, PersonGraphic} from "../documentary/PersonCard";
 import {TimelineGraphic} from "../documentary/Timeline";
@@ -81,6 +82,8 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     theme = {...theme, spacing: {...theme.spacing,
       safe_x: 0.5 - (0.5 - safe_x) / scale, safe_y: 0.5 - (0.5 - safe_y) / scale}};
   }
+  if (scene.map && scene.map_beside) return <MapBesideGraphic map={scene.map} beside={scene.map_beside} theme={theme} t={t}
+    fps={fps} duration={scene.duration} width={width} height={height} />;
   if (scene.map) return <MapGraphic map={scene.map} theme={theme} t={t} duration={scene.duration} width={width}
     height={height} />;
   if (scene.quote) return <QuoteGraphic quote={scene.quote} episode={episode} theme={theme} t={t} fps={fps} width={width}

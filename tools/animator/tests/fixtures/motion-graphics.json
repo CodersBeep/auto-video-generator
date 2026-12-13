@@ -1,0 +1,233 @@
+{
+ "scenes": [
+  {
+   "id": "ring",
+   "narration": "In March 1977 the Janata alliance won forty-one percent of the vote.",
+   "duration": 8,
+   "transition_in": "cut",
+   "setting": {
+    "id": "plain"
+   },
+   "actors": [],
+   "props": [],
+   "timeline": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "wide"
+    }
+   ],
+   "photo": {
+    "src": "images/commons/e1d29c0ace944b7fbf95d6bf63ae3ae18c99d868fb4bf7fc44b65222dcbe2ed2.jpg",
+    "author": "Test author",
+    "licence": "CC BY-SA 4.0",
+    "title": "Iron pillar",
+    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "file_url": "https://commons.wikimedia.org/wiki/File:x.jpg"
+   },
+   "number": {
+    "source_tag": "ECI 1977",
+    "value": 41.3,
+    "decimals": 1,
+    "unit": "%",
+    "label": "Janata vote share, 1977",
+    "style": "ring",
+    "start": 1.0,
+    "duration": 6
+   }
+  },
+  {
+   "id": "strap",
+   "narration": "Jayaprakash Narayan led the protests that spring.",
+   "duration": 7,
+   "transition_in": "cut",
+   "setting": {
+    "id": "plain"
+   },
+   "actors": [],
+   "props": [],
+   "timeline": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "wide"
+    }
+   ],
+   "photo": {
+    "src": "images/commons/e1d29c0ace944b7fbf95d6bf63ae3ae18c99d868fb4bf7fc44b65222dcbe2ed2.jpg",
+    "author": "Test author",
+    "licence": "CC BY-SA 4.0",
+    "title": "Iron pillar",
+    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "file_url": "https://commons.wikimedia.org/wiki/File:x.jpg",
+    "marks": [
+     {
+      "kind": "circle",
+      "x": 0.52,
+      "y": 0.38,
+      "r": 0.09,
+      "label": "Narayan",
+      "color": "red",
+      "start": 1.5
+     }
+    ],
+    "source_size": [
+     600,
+     400
+    ]
+   },
+   "person": {
+    "name": "Jayaprakash Narayan",
+    "role": "Opposition leader",
+    "years": "1902\u20131979",
+    "style": "strap",
+    "start": 0.8,
+    "duration": 5.5
+   }
+  },
+  {
+   "id": "cover",
+   "narration": "The papers carried the news the next morning.",
+   "duration": 7,
+   "transition_in": "cut",
+   "setting": {
+    "id": "plain"
+   },
+   "actors": [],
+   "props": [],
+   "timeline": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "wide"
+    }
+   ],
+   "headline": {
+    "outlet": "INDIA WEEK",
+    "date": "June 26, 1975",
+    "headline": "Emergency declared, opposition leaders arrested",
+    "dek": "President signs proclamation at midnight; censorship on all papers",
+    "highlight": "Emergency declared",
+    "url": "https://example.org/x",
+    "style": "cover",
+    "start": 0.5,
+    "photo": {
+     "src": "images/commons/e1d29c0ace944b7fbf95d6bf63ae3ae18c99d868fb4bf7fc44b65222dcbe2ed2.jpg",
+     "author": "Test author",
+     "licence": "CC BY-SA 4.0",
+     "title": "Iron pillar",
+     "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+     "file_url": "https://commons.wikimedia.org/wiki/File:x.jpg"
+    }
+   }
+  },
+  {
+   "id": "front",
+   "narration": "The papers carried the news the next morning.",
+   "duration": 7,
+   "transition_in": "cut",
+   "setting": {
+    "id": "plain"
+   },
+   "actors": [],
+   "props": [],
+   "timeline": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "wide"
+    }
+   ],
+   "headline": {
+    "outlet": "The Indian Times",
+    "date": "June 26, 1975",
+    "headline": "Emergency declared, opposition leaders arrested",
+    "dek": "President signs proclamation at midnight; censorship on all papers",
+    "highlight": "Emergency declared",
+    "url": "https://example.org/x",
+    "style": "front",
+    "start": 0.5,
+    "photo": {
+     "src": "images/commons/e1d29c0ace944b7fbf95d6bf63ae3ae18c99d868fb4bf7fc44b65222dcbe2ed2.jpg",
+     "author": "Test author",
+     "licence": "CC BY-SA 4.0",
+     "title": "Iron pillar",
+     "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+     "file_url": "https://commons.wikimedia.org/wiki/File:x.jpg"
+    }
+   }
+  },
+  {
+   "id": "cshare",
+   "narration": "Chart scene for testing the look.",
+   "duration": 8,
+   "transition_in": "cut",
+   "setting": {
+    "id": "plain"
+   },
+   "actors": [],
+   "props": [],
+   "timeline": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "wide"
+    }
+   ],
+   "chart": {
+    "source_tag": "ECI",
+    "kind": "share",
+    "heading": "Vote share, 1977",
+    "unit": "%",
+    "source": "Election Commission of India",
+    "series": [
+     {
+      "label": "Janata Party",
+      "value": 41.3,
+      "highlight": true,
+      "start": 0.6
+     },
+     {
+      "label": "Congress",
+      "value": 34.5,
+      "start": 1.2999999999999998
+     },
+     {
+      "label": "CPI(M)",
+      "value": 4.3,
+      "start": 2.0
+     },
+     {
+      "label": "Others",
+      "value": 19.9,
+      "start": 2.6999999999999997
+     }
+    ]
+   }
+  },
+  {
+   "id": "chap",
+   "narration": "Under Article 352 the President proclaimed a state of emergency.",
+   "duration": 4,
+   "transition_in": "cut",
+   "setting": {
+    "id": "plain"
+   },
+   "actors": [],
+   "props": [],
+   "timeline": [],
+   "camera": [
+    {
+     "t": 0,
+     "shot": "wide"
+    }
+   ],
+   "card": {
+    "title": "The Midnight Proclamation",
+    "chapter": true,
+    "style": "dark",
+    "number": 2
+   }
+  }
+ ]
+}

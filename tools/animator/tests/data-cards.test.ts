@@ -91,14 +91,17 @@ test("documentary pictures reveal chart marks and facts in order and settle for 
   for (const [i, kind] of kinds.entries()) {
     assert.doesNotMatch(markup(i, 0.5), />Early</);
     assert.match(markup(i, 1.3), />Early</);
-    assert.doesNotMatch(markup(i, 1.3), />100</);
+    assert.doesNotMatch(markup(i, 1.3), /tabular-nums[^>]*>(<span[^>]*>)?100</);
     assert.doesNotMatch(markup(i, 1.7), />Late</);
     const done = markup(i, 4.7);
     assert.match(done, /Source: Example source/);
-    assert.match(done, />100</);
-    assert.match(done, />-20</);
+    assert.match(done, /tabular-nums[^>]*>(<span[^>]*>)?100</);
+    assert.match(done, /tabular-nums[^>]*>(<span[^>]*>)?-20</);
     assert.match(done, new RegExp(kind === "line" ? "<circle" : "<rect"));
-    assert.ok(done.includes(`fill="${theme.palette.accent}"`));
+    // The highlighted mark is lit with the theme gradient (action to highlight); the rest stay dim.
+    if (kind === "line") assert.ok(done.includes(`stroke="${theme.palette.highlight}"`));
+    else assert.match(done, /fill="url\(#chart-[^"]*-lit\)"/);
+    assert.ok(done.includes(`stop-color="${theme.palette.highlight}"`));
   }
   assert.match(markup(3, 1.7), />1<.*>First fact</);
   assert.doesNotMatch(markup(3, 1.7), />Second fact</);
