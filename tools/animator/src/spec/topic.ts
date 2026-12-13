@@ -9,6 +9,7 @@ import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS,
   CommonsTitle, HostLook, HostShot, hostBesideFields, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
   Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle,
   courtesyText, splitFields, waveFields} from "./schema";
+import {checkSoundbiteBeat, checkSoundbiteTopic, SILENT_CLIP_MAX, SOUNDBITE_MAX, soundbiteInput} from "./soundbite";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -330,10 +331,10 @@ const clipInput = {
   licence: clipLicence.optional(),
   source: clipSource.optional(),
   start: z.number().finite().nonnegative().optional(),
-  duration: z.number().positive().max(6).optional(),
+  duration: z.number().positive().max(SOUNDBITE_MAX).optional(),
   courtesy: courtesyText.optional(),
 };
-export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, frame: clipFrameStyle.optional(), grade: clipGrade,
+export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, ...soundbiteInput, frame: clipFrameStyle.optional(), grade: clipGrade,
   ...topicMarks, caption: label(8, 48).optional(), atmosphere: Atmosphere.optional(), keyword}).strict();
 
 const pagePicture = z.union([z.object({file: CommonsTitle}).strict(), z.object({search: pictureQuery}).strict()]);
@@ -421,8 +422,8 @@ export const SHOW_TYPES = Show.options.map(option => option.shape.type.value);
 
 export const Beat = z.object({
   id,
-  /** 1 to 3 sentences of narration. The beat lasts as long as the voice, plus `hold`. */
-  say: z.string().trim().min(1).max(600),
+  /** 1 to 3 sentences of narration. The beat lasts as long as the voice, plus `hold`. Empty for a soundbite. */
+  say: z.string().trim().max(600),
   show: Show.optional(),
   shows: z.array(CutShow).min(2).optional(),
   pictures: z.array(pictureQuery).optional(),
@@ -439,6 +440,7 @@ export const Beat = z.object({
   const words = beat.say.split(/\s+/).length;
   if (words > SAY_WORDS) issue(`say has ${words} words; a beat holds at most ${SAY_WORDS}`, ["say"]);
   if (beat.show && beat.shows) issue("give show or shows", ["shows"]);
+  checkSoundbiteBeat(beat, issue);
   const spoken = new Set(tokens(beat.say));
   const pictures = beat.shows?.map((show, index) => ({show, path: ["shows", index]}))
     ?? (beat.show ? [{show: beat.show, path: ["show"]}] : []);
@@ -544,6 +546,10 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     if (youtube && start === undefined) issue("start is required for a YouTube ID", [...path, "start"]);
     if (!youtube && !youtube_search && (duration !== undefined || courtesy)) {
       issue("duration and courtesy belong to YouTube clips", path);
+    }
+    if (duration !== undefined && duration > SILENT_CLIP_MAX && !("audio" in clip && clip.audio === "original")) {
+      issue(`a silent YouTube clip must be less than or equal to ${SILENT_CLIP_MAX} s; only a soundbite (audio: "original") runs longer`,
+        [...path, "duration"]);
     }
     if (local && !(author && licence && source)) {
       issue("give the author, licence and source URL for the local clip", [...path, "local"]);
@@ -770,6 +776,7 @@ export const Topic = z.object({
     seen.add(value);
   }
   if (seen.has("end")) issue("the id end is kept for the end card", ["chapters"]);
+  checkSoundbiteTopic(topic.chapters, issue);
   if (seen.has("series")) issue("the id series is kept for the series card", ["chapters"]);
   topic.chapters.forEach((chapter, i) => chapter.beats.forEach((beat, b) => {
     const path = ["chapters", i, "beats", b];
@@ -849,6 +856,7 @@ export function topicManifest() {
       "Set meta.host once using a cast look, or use the default presenter.",
     photo: "{file (exact Commons File: title), search (image query), wikipedia_file (exact English Wikipedia File: title), or url (direct image URL with required courtesy); courtesy?, style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, marks?, group_label?, dim_previous?, at_word or at}: credited photo. Wikipedia defaults to its author or Wikipedia. Use real images only. Full-bleed photos use parallax when depth is available.",
     clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (free archive video query), local (clips/name.mp4 with author, licence and source URL), youtube (11-character ID), or youtube_search (footage query); start? (seconds into the source, required with youtube), duration? (YouTube only, defaults to shot length, max 6 s), courtesy? (YouTube only, defaults to channel), frame? (film), caption?, keyword?, grade? (warm|bw), atmosphere?, marks?, group_label?, dim_previous?}: silent archival footage. Limit YouTube to 20 s per video per episode. Courtesy credits appear on screen and in the YouTube description.",
+    soundbite: "A famous speech heard in its own voice: its own beat with say left empty, after a beat whose say is the narrator's lead-in. show: {type: clip, audio: original, youtube, start (when the speech begins), duration (4-15 s), speaker (for the lower-third), moment? (\"radio broadcast · 26 June 1975\"), language? (en|hi; Hindi gets English subtitles with the spoken line above), subtitles? ([{at, text, original?}], replaces the speech recogniser), courtesy?, frame?, grade?}. The narration pauses and the music ducks out. At most 3 per episode.",
     marks: "On photo or clip, up to six {kind: circle|box|arrow, x, y, r (circle) or w,h (box) or to_x,to_y (arrow), label?, color?: red|white|yellow, at_word or at}. All coordinates use the uncropped source, 0–1 from upper left. Circle radii use the fraction on both source axes; boxes are centered at x,y. Cues are relative to the shot. Optional group_label {text, at_word} and dim_previous (turn older marks white). Keep the whole mark in the safe area throughout the move.",
     keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",
     split: "{left, right ({file or search, keyword?}), heading?, colour? (orange|blue)}: two credited photos with a glowing divider.",

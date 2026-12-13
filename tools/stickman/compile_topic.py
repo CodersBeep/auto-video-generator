@@ -61,6 +61,7 @@ import page_card
 import explainer_cards as cards
 import activities
 import shot_pacing
+import soundbites
 import narration
 import repo_paths
 
@@ -616,7 +617,11 @@ def prepare_youtube_scenes(pending):
     """Reserve explicit IDs first, then choose search results within their remaining budget."""
     used = defaultdict(float)
     for scene, show, duration in pending:
-        if not 0 < duration <= clips.YOUTUBE_MAX:
+        if soundbites.is_soundbite_show(show):
+            if not clips.SOUNDBITE_MIN <= duration <= clips.SOUNDBITE_MAX:
+                raise ValueError(f"beat {scene['id']}: a soundbite lasts {clips.SOUNDBITE_MIN} to "
+                                 f"{clips.SOUNDBITE_MAX} seconds")
+        elif not 0 < duration <= clips.YOUTUBE_MAX:
             raise ValueError(f"beat {scene['id']}: YouTube clip duration must be positive and at most 6 seconds")
         if ident := show.get("youtube"):
             used[ident] += duration
@@ -644,8 +649,13 @@ def prepare_youtube_scenes(pending):
                     if candidate.id != ident:
                         raise clips.ClipError("YouTube returned a different video ID")
                     start = show["start"] if "start" in show else clips.auto_start(candidate, duration)
-                    scene["clip"].update(clips.prepare_youtube(candidate, start=start, duration=duration,
-                                                                courtesy=show.get("courtesy")))
+                    bite = soundbites.is_soundbite_show(show)
+                    prepared = clips.prepare_youtube(candidate, start=start, duration=duration,
+                                                     courtesy=show.get("courtesy"), audio=bite)
+                    if bite:
+                        soundbites.attach(scene, show, prepared, clips.FOOTAGE_CACHE)
+                    else:
+                        scene["clip"].update(prepared)
                 except (OSError, ValueError) as error:
                     if key == "youtube":
                         raise
@@ -1399,6 +1409,8 @@ def compile_topic(topic, *, stage=True, folder=None):
                 scene["music"] = beat["music"]
             scene["chapter_role"] = role
             scene["duration"] = estimate(scene)
+            if soundbites.is_soundbite_show(show):
+                scene["duration"], scene["hold"] = show["duration"], 0.0  # timed from the clip, not from a line
             if beat.get("picture_slot"):
                 groups[beat["id"]] = beat["group"]
                 scene["picture_slot"] = True
@@ -1485,6 +1497,7 @@ def compile_topic(topic, *, stage=True, folder=None):
                                              if candidate not in (before, after))
         previous = scene
     episode["topic"] = {"id": meta["id"], "roles": roles}
+    soundbites.settle(episode)
     shot_pacing.pace(episode)
     photo_marks.check(episode, ANIMATOR)
     return episode, notes

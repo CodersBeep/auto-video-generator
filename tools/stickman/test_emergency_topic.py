@@ -10,6 +10,7 @@ import clips
 import compile_topic
 import facts
 import shot_pacing
+import soundbites
 
 
 TOPICS = Path(__file__).with_name("topics")
@@ -26,9 +27,17 @@ def test_emergency_topic_cites_figures_and_uses_short_framed_excerpts(filename, 
     assert problems == []
     assert facts.topic_problems(topic) == ([], [])
 
-    footage, keywords = Counter(), set()
+    footage, keywords, bites = Counter(), set(), 0
     for chapter in topic["chapters"]:
         for beat in chapter["beats"]:
+            if soundbites.is_soundbite_show(beat.get("show", {})):
+                # A soundbite plays the speech in its own voice: its own beat, 4 to 15 seconds of the source.
+                show = beat["show"]
+                assert beat["say"] == "" and show["frame"] == "film" and show["speaker"]
+                assert soundbites.MIN_SECONDS <= show["duration"] <= soundbites.MAX_SECONDS
+                footage[show["youtube"]] += show["duration"]
+                bites += 1
+                continue
             if not beat.get("shows"):
                 assert beat.get("show", {}).get("type") != "clip"
                 continue
@@ -51,5 +60,6 @@ def test_emergency_topic_cites_figures_and_uses_short_framed_excerpts(filename, 
                 footage[show["youtube"]] += show["duration"]
 
     assert footage
+    assert bites <= soundbites.PER_EPISODE
     assert max(footage.values()) <= clips.YOUTUBE_TOTAL
     assert keywords and all(keyword == keyword.upper() and len(keyword) <= 24 for keyword in keywords)

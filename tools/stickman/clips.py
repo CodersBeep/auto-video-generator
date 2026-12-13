@@ -24,6 +24,7 @@ FOOTAGE_CACHE = CACHE.parent / "footage"
 YT_DLP = shutil.which("yt-dlp") or "/opt/homebrew/bin/yt-dlp"
 YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 YOUTUBE_MAX, YOUTUBE_TOTAL = 6, 20
+SOUNDBITE_MIN, SOUNDBITE_MAX = 4, 15  # an excerpt that keeps its own sound (soundbites.py)
 YOUTUBE_EXCLUDE = re.compile(r"\b(?:reactions?|reacts? to|shorts|music video|lyric video|"
                              r"livestream|live stream|explained|explainer|talking[- ]heads?)\b", re.I)
 # Channels that publish raw archive footage, preferred over everything else a YouTube search finds.
@@ -710,9 +711,12 @@ def dark_stretches(path, *, longest=DARK_STRETCH):
             re.findall(r"black_start:([\d.]+)\s+black_end:([\d.]+)", analysis.stderr)]
 
 
-def prepare_youtube(candidate, *, start, duration, courtesy=None):
-    """Download a padded section and cache the exact silent excerpt."""
-    if not 0 < duration <= YOUTUBE_MAX:
+def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False):
+    """Download a padded section and cache the exact silent excerpt. With `audio` (a soundbite) the excerpt's own sound
+    is cached beside it as a mono WAV of the same seconds, and the record names it as `_audio_src`."""
+    if audio and not SOUNDBITE_MIN <= duration <= SOUNDBITE_MAX:
+        raise ClipError(f"a soundbite lasts {SOUNDBITE_MIN} to {SOUNDBITE_MAX} seconds")
+    if not audio and not 0 < duration <= YOUTUBE_MAX:
         raise ClipError("YouTube clip duration must be positive and at most 6 seconds")
     credit = courtesy or candidate.author
     if not credit:
@@ -724,9 +728,12 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None):
     author = (candidate.author or "").casefold()
     trim = LOGO_TRIM if any(author == name or author.startswith(name + " ") for name in LOGO_CHANNELS) else 0
     name = digest(f"youtube-v2\n{key}" if not trim else f"youtube-v3-trim{trim}\n{key}") + ".mp4"
+    if audio:
+        name = digest(f"youtube-v4-sound-trim{trim}\n{key}") + ".mp4"
     FOOTAGE_CACHE.mkdir(parents=True, exist_ok=True)
     target = FOOTAGE_CACHE / name
-    if not target.is_file():
+    sound = target.with_suffix(".wav")
+    if not target.is_file() or (audio and not sound.is_file()):
         lo, hi = max(0, start - 1), end + 1
         if candidate.duration:
             hi = min(hi, candidate.duration)
@@ -734,10 +741,12 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None):
             raw, temp = (Path(directory) / name for name in ("source.mp4", "excerpt.mp4"))
             cached = FOOTAGE_CACHE / (digest(f"youtube-v1\n{key}") + ".mp4")
             offset = 0
-            if cached.is_file():
+            if cached.is_file() and not audio:  # the cached section is video only
                 raw = cached
             else:
-                youtube_command("--format", "bv[height<=720][ext=mp4]/b[height<=720][ext=mp4]",
+                picked = ("bv*[height<=720]+ba/b[height<=720]" if audio
+                          else "bv[height<=720][ext=mp4]/b[height<=720][ext=mp4]")
+                youtube_command("--format", picked, *(("--merge-output-format", "mp4") if audio else ()),
                                 "--download-sections", f"*{lo:.9f}-{hi:.9f}", "--force-keyframes-at-cuts",
                                 "--output", str(raw), "--", candidate.video_url, timeout=120)
                 offset = start - lo
@@ -757,6 +766,15 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None):
                 a, b = dark[0]
                 raise ClipError(f"YouTube excerpt is near-black from {start + a:.1f}s to {start + b:.1f}s of the video; "
                                 "choose another start")
+            if audio:
+                heard = Path(directory) / "excerpt.wav"
+                try:
+                    command(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-ss", f"{offset:.9f}",
+                             "-i", str(raw), "-t", f"{duration:.9f}", "-map", "0:a:0", "-vn", "-sn", "-dn",
+                             "-map_metadata", "-1", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(heard)], 60)
+                except ClipError as error:
+                    raise ClipError(f"the YouTube excerpt has no sound to play as a soundbite ({error})") from None
+                heard.replace(sound)
             temp.replace(target)
     else:
         _, frames = probe(target)
@@ -768,9 +786,13 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None):
                                                   "title": candidate.title, "channel": candidate.author,
                                                   "courtesy": credit, "start": round(start, 2),
                                                   "end": round(end, 2)}, ensure_ascii=False).encode())
-    return {"src": f"clips/prepared/{name}", "title": candidate.title, "author": candidate.author or credit,
-            "licence": "courtesy", "licence_url": "", "file_url": candidate.file_url, "source": candidate.source,
-            "courtesy": credit, "media_seconds": min(frames / FPS, YOUTUBE_MAX), "display_seconds": duration}
+    record = {"src": f"clips/prepared/{name}", "title": candidate.title, "author": candidate.author or credit,
+              "licence": "courtesy", "licence_url": "", "file_url": candidate.file_url, "source": candidate.source,
+              "courtesy": credit, "media_seconds": min(frames / FPS, SOUNDBITE_MAX if audio else YOUTUBE_MAX),
+              "display_seconds": duration}
+    if audio:
+        record["_audio_src"] = f"clips/prepared/{sound.name}"
+    return record
 
 
 def download(url, target):
@@ -874,6 +896,21 @@ def stage(episode, folder, *, source=None):
                     temp.replace(target)
             except OSError as error:
                 raise ClipError(f"beat {scene['id']}: cannot stage {clip['title']}: {error}") from error
+        # A soundbite's own sound travels with its silent picture.
+        if audio := (clip.get("soundbite") or {}).get("audio_src"):
+            heard = Path(folder) / audio
+            if not (heard.is_file() and heard.stat().st_size):
+                original = Path(source) / audio if source else heard
+                if not original.is_file() or not original.stat().st_size:
+                    original = cache.with_suffix(".wav")
+                try:
+                    heard.parent.mkdir(parents=True, exist_ok=True)
+                    with TemporaryDirectory(prefix="stage-", dir=heard.parent) as directory:
+                        temp = Path(directory) / heard.name
+                        shutil.copyfile(original, temp)
+                        temp.replace(heard)
+                except OSError as error:
+                    raise ClipError(f"beat {scene['id']}: cannot stage the sound of {clip['title']}: {error}") from error
         # The excerpt's origin record travels with it (into a queued job and onto the server) when there is one.
         origin = target.with_suffix(".source.json")
         if not origin.is_file():

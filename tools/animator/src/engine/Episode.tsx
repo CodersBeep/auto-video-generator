@@ -29,6 +29,7 @@ import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
 import {CutawayGraphic} from "../documentary/Cutaway";
 import {BeforeAfterGraphic, ClipGraphic, PhotoGraphic} from "../documentary/Photo";
+import {SoundbiteGraphic} from "../documentary/Soundbite";
 import {ChartGraphic} from "../documentary/Chart";
 import {FactsGraphic} from "../documentary/Facts";
 import {HostDesk, HostPortrait} from "../host/HostDesk";
@@ -94,6 +95,7 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
   if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} frame={Math.round(t * fps)} />;
+  if (scene.clip?.soundbite) return <SoundbiteGraphic clip={scene.clip} theme={theme} t={t} fps={fps} />;
   if (scene.clip) return <ClipGraphic clip={scene.clip} theme={theme} t={t} fps={fps} />;
   if (scene.split) return <SplitGraphic split={scene.split} theme={theme} t={t} duration={scene.duration}
     frame={Math.round(t * fps)} width={width} height={height} />;

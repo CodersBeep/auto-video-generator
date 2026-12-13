@@ -555,7 +555,7 @@
         },
         {
           "id": "broadcast",
-          "say": "On 26 June, Gandhi spoke on radio. Emergency had been proclaimed.",
+          "say": "On 26 June, Gandhi went on radio to explain the Emergency.",
           "hold": 0.2,
           "show": {
             "type": "page",
@@ -563,6 +563,22 @@
             "text": "The President has proclaimed Emergency (June 26). This is nothing to panic about. …",
             "highlight": "Emergency",
             "style": "article"
+          }
+        },
+        {
+          "id": "broadcast-voice",
+          "say": "",
+          "show": {
+            "type": "clip",
+            "audio": "original",
+            "youtube": "zfQ1l6oIrGE",
+            "start": 4,
+            "duration": 10,
+            "speaker": "Indira Gandhi",
+            "moment": "radio broadcast · 26 June 1975",
+            "language": "en",
+            "frame": "film",
+            "grade": "bw"
           }
         },
         {
@@ -906,23 +922,39 @@
           ]
         },
         {
+          "id": "victory-rally",
+          "say": "In Delhi, Atal Bihari Vajpayee addressed the Janata victory rally.",
+          "show": {
+            "type": "host",
+            "framing": "medium",
+            "gesture": "open"
+          },
+          "hold": 0.2
+        },
+        {
+          "id": "victory-speech",
+          "say": "",
+          "show": {
+            "type": "clip",
+            "audio": "original",
+            "youtube": "nsJ_dRRvsBI",
+            "start": 103,
+            "duration": 8,
+            "speaker": "Atal Bihari Vajpayee",
+            "moment": "Janata victory rally · March 1977",
+            "language": "hi",
+            "frame": "film",
+            "grade": "warm"
+          }
+        },
+        {
           "id": "new-government",
-          "say": "Vajpayee addressed the Janata victory rally. Morarji Desai, the incoming premier, took the oath on 24 March. Congress later met to discuss its defeat.",
+          "say": "Morarji Desai, the incoming premier, took the oath on 24 March. Congress later met to discuss its defeat.",
           "shows": [
-            {
-              "type": "clip",
-              "youtube": "nsJ_dRRvsBI",
-              "start": 103,
-              "duration": 3.3,
-              "frame": "film",
-              "grade": "warm",
-              "caption": "Atal Bihari Vajpayee • 1977"
-            },
             {
               "type": "host",
               "framing": "medium",
               "gesture": "open",
-              "at_word": "Morarji",
               "beside": {
                 "name": "Morarji Desai",
                 "at_word": "Morarji",

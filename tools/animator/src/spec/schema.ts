@@ -4,6 +4,7 @@ import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boa
   cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
+import {SOUNDBITE_MAX, SOUNDBITE_MIN, SoundbiteSpec} from "./soundbite";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {LIGHTS, MOODS} from "../world/mood";
 import {PRESET_NAMES, expandPreset} from "../rigs/presets";
@@ -649,15 +650,27 @@ export const Clip = z.object({
   licence: z.union([clipLicence, z.literal("courtesy")]),
   file_url: clipSource,
   source: z.string().trim().min(1),
-  media_seconds: z.number().positive().max(8),
-  display_seconds: z.number().positive().max(6).optional(),
+  media_seconds: z.number().positive().max(SOUNDBITE_MAX + 1),
+  display_seconds: z.number().positive().max(SOUNDBITE_MAX).optional(),
   frame: clipFrameStyle.optional(),
   grade: clipGrade,
   ...stagedMarks,
   caption: overlayCopy(8, 48).optional(),
   atmosphere: Atmosphere.optional(),
+  /** A soundbite plays the excerpt's own sound (soundbite.audio_src) in place of the narration. */
+  audio: z.literal("original").optional(),
+  soundbite: SoundbiteSpec.optional(),
 }).strict().superRefine((clip, ctx) => {
-  if (clip.licence === "courtesy") {
+  if (clip.soundbite || clip.audio) {
+    const seconds = clip.display_seconds ?? 0;
+    if (!clip.soundbite || clip.audio !== "original" || clip.licence !== "courtesy" || !clip.courtesy
+      || seconds < SOUNDBITE_MIN || seconds > SOUNDBITE_MAX) {
+      ctx.addIssue({code: "custom", message: `a soundbite is a credited YouTube excerpt of ${SOUNDBITE_MIN}-${SOUNDBITE_MAX} s ` +
+        "with audio original and its soundbite record"});
+    }
+  } else if (clip.media_seconds > 8 || (clip.display_seconds ?? 0) > 6) {
+    ctx.addIssue({code: "custom", message: "silent clips hold at most 8 seconds of media and show at most 6"});
+  } else if (clip.licence === "courtesy") {
     if (!clip.courtesy || clip.display_seconds === undefined || clip.media_seconds > 6) {
       ctx.addIssue({code: "custom", message: "courtesy clips need a credit and a display limit of at most 6 seconds"});
     }
