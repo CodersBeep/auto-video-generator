@@ -620,6 +620,7 @@ export const CommonsTitle = z.string().trim().max(260).regex(/^File:[^\[\]{}<>|#
   "use an exact Commons title beginning with File:");
 const freeLicence = /^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i;
 const freeLicenceMessage = "Use a photo with a public domain, CC0, CC BY or CC BY-SA licence";
+export const courtesyText = z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/);
 
 const mediaCredit = {
   title: z.string().trim().min(1),
@@ -632,6 +633,7 @@ const mediaCredit = {
 const photoFields = {
   ...mediaCredit,
   src: z.string().regex(/^images\/(?:commons|search)\/[a-f0-9]{64}\.jpg$/),
+  courtesy: courtesyText.optional(),
 };
 
 export const DEFAULT_PHOTO_SOURCE = "Wikimedia Commons";
@@ -639,18 +641,29 @@ export const clipLicence = z.string().trim().regex(freeLicence,
   "Use a clip with a public domain, CC0, CC BY or CC BY-SA licence");
 export const clipSource = z.string().trim().url().regex(/^https?:\/\//i, "give the clip's HTTP source URL");
 export const clipGrade = photoLook.grade;
+export const clipFrameStyle = z.literal("film");
 export const Clip = z.object({
   ...photoFields,
   src: z.string().regex(/^clips\/prepared\/[a-f0-9]{64}\.mp4$/),
-  licence: clipLicence,
+  licence: z.union([clipLicence, z.literal("courtesy")]),
   file_url: clipSource,
   source: z.string().trim().min(1),
-  media_seconds: z.number().min(3).max(8),
+  media_seconds: z.number().positive().max(8),
+  display_seconds: z.number().positive().max(6).optional(),
+  frame: clipFrameStyle.optional(),
   grade: clipGrade,
   ...stagedMarks,
   caption: overlayCopy(8, 48).optional(),
   atmosphere: Atmosphere.optional(),
-}).strict();
+}).strict().superRefine((clip, ctx) => {
+  if (clip.licence === "courtesy") {
+    if (!clip.courtesy || clip.display_seconds === undefined || clip.media_seconds > 6) {
+      ctx.addIssue({code: "custom", message: "courtesy clips need a credit and a display limit of at most 6 seconds"});
+    }
+  } else if (clip.media_seconds < 3 || clip.display_seconds !== undefined || clip.courtesy) {
+    ctx.addIssue({code: "custom", message: "freely licensed clips need at least 3 seconds of media"});
+  }
+});
 export type ClipSpec = z.infer<typeof Clip>;
 
 export const Photo = z.object({

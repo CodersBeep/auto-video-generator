@@ -193,6 +193,12 @@ test("documentary frames include photo credits and a moving wipe, and the sheet 
   assert.match(html(0, 3), /data-atmosphere="dust"[^>]*><svg[^>]*style="opacity:0\.[0-4]/);
   const sourced = {...episode.scenes[0], photo: {...episode.scenes[0].photo!, source: "Library of Congress"}};
   assert.match(html(0, 3, sourced), /Photo: Archive 1, CC BY 4.0, Library of Congress/);
+  for (const style of ["full-bleed", "framed"] as const) {
+    const scene = {...sourced, photo: {...sourced.photo, style, licence: "courtesy", courtesy: "Local archive"}};
+    const frame = html(0, 0, scene);
+    assert.match(frame, /data-courtesy=.*COURTESY: Local archive/);
+    assert.doesNotMatch(frame, /Photo: Archive 1/);
+  }
   for (const atmosphere of Atmosphere.options) {
     const scene = {...sourced, photo: {...sourced.photo, atmosphere, motion: "parallax" as const}};
     const frame = html(0, 3, scene);

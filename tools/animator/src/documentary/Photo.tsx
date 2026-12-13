@@ -39,6 +39,18 @@ export function Credit({photo, label, kind = "Photo"}: {
   return <div>{label && `${label} · `}{kind}: {photo.author}, {photo.licence}, {photo.source ?? DEFAULT_PHOTO_SOURCE}</div>;
 }
 
+export function CourtesyCredit({photo, right = "5%", bottom = "5%", size = "1.3cqh"}: {
+  photo: Pick<PhotoSpec, "author" | "licence" | "courtesy">; right?: string; bottom?: string; size?: string;
+}) {
+  if (photo.licence !== "courtesy") return null;
+  const name = (photo.courtesy || photo.author).replace(/^courtesy\s*:\s*/i, "");
+  return <div data-courtesy style={{position: "absolute", right, bottom, maxWidth: "70%", color: "#fff",
+    font: `600 ${size}/1.2 Arial, sans-serif`, fontVariantCaps: "small-caps", textAlign: "right",
+    overflowWrap: "anywhere", textShadow: "0 1px 3px #000", pointerEvents: "none"}}>
+    COURTESY: {name}
+  </div>;
+}
+
 export function fullBleedMotion(photo: Pick<PhotoSpec, "focus" | "move">, t: number, duration: number) {
   const p = ease("travel", t / Math.max(duration, 0.01));
   const [x, y] = FOCUS[photo.focus];
@@ -87,6 +99,7 @@ export function ArchivalLabel({photo, theme, caption, opacity = 1, left, right, 
   photo: Pick<PhotoSpec, "author" | "licence" | "source">; theme: Theme; caption?: string; opacity?: number;
   left: string; right: string; kind?: "Photo" | "Video";
 }) {
+  if (photo.licence === "courtesy" && !caption) return null;
   return <div style={{position: "absolute", left, right, display: "flex", justifyContent: "flex-start",
     bottom: `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`}}>
     <div style={{position: "relative", isolation: "isolate", maxWidth: "100%", boxSizing: "border-box", borderLeft: "2px solid #dfb06e", padding: "0.6cqh 0.65cqw",
@@ -94,7 +107,7 @@ export function ArchivalLabel({photo, theme, caption, opacity = 1, left, right, 
       lineHeight: 1.25, overflowWrap: "anywhere", textShadow: "0 1px 3px #100b08"}}>
       <TextHalo inset="-70% -14%" />
       {caption && <div style={{opacity, fontSize: "2.4cqh", fontWeight: 600, marginBottom: "0.24cqh"}}>{caption}</div>}
-      <Credit photo={photo} kind={kind} />
+      {photo.licence !== "courtesy" && <Credit photo={photo} kind={kind} />}
     </div>
   </div>;
 }
@@ -103,22 +116,32 @@ export function clipFrame(frame: number, fps: number, seconds: number) {
   return Math.min(frame, Math.max(0, Math.ceil(seconds * fps) - 1));
 }
 
+export function clipVisible(frame: number, fps: number, displaySeconds?: number) {
+  return displaySeconds === undefined || frame < Math.floor(displaySeconds * fps + 1e-9);
+}
+
 export function ClipGraphic({clip, t, fps, theme}: {clip: ClipSpec; t: number; fps: number; theme: Theme}) {
   const current = useCurrentFrame();
   const frame = Math.round(t * fps);
   const videoFrame = clipFrame(frame, fps, clip.media_seconds);
   const safe = `${theme.spacing.safe_x * 100}%`;
+  const bottom = `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`;
+  if (!clipVisible(frame, fps, clip.display_seconds)) return <AbsoluteFill style={{background: "#19120e"}} />;
   return <AbsoluteFill data-clip-full-bleed style={{overflow: "hidden", containerType: "size", background: "#19120e"}}>
-    <Freeze frame={videoFrame} active={current !== videoFrame}>
-      <OffthreadVideo muted src={imageUrl(clip.src)}
-        style={{width: "100%", height: "100%", objectFit: "cover", filter: archivalFilter(clip.grade)}} />
-    </Freeze>
-    {clip.atmosphere && <AtmosphereLayer kind={clip.atmosphere} t={t} />}
-    <ArchivalFinish grade={clip.grade} frame={frame} />
-    {!!clip.marks?.length && <ClipMarks clip={clip} t={t} theme={theme} />}
+    <AbsoluteFill style={clip.frame === "film" ? {inset: "1.1cqh", width: "auto", height: "auto",
+      border: "0.45cqh solid #100d0b", borderRadius: "1.5cqh", overflow: "hidden"} : undefined}>
+      <Freeze frame={videoFrame} active={current !== videoFrame}>
+        <OffthreadVideo muted src={imageUrl(clip.src)}
+          style={{width: "100%", height: "100%", objectFit: "cover", filter: archivalFilter(clip.grade)}} />
+      </Freeze>
+      {clip.atmosphere && <AtmosphereLayer kind={clip.atmosphere} t={t} />}
+      <ArchivalFinish grade={clip.grade} frame={frame} />
+      {!!clip.marks?.length && <ClipMarks clip={clip} t={t} theme={theme} />}
+    </AbsoluteFill>
     <MarkGroupLabel media={clip} t={t} theme={theme} />
     <ArchivalLabel photo={clip} kind="Video" theme={theme} caption={clip.caption}
       opacity={ease("out", t / PHOTO_TEXT_IN)} left={safe} right={safe} />
+    <CourtesyCredit photo={clip} right={safe} bottom={bottom} />
   </AbsoluteFill>;
 }
 
@@ -152,10 +175,10 @@ function PhotoFrame({theme, backdrop, heading, footer, children, monochrome = fa
         {children}
       </div>
       {/* The caption and credit are a label on the mat, in ink on cream. */}
-      <div style={{paddingTop: "0.8cqh", ...(footerHeight && {flex: `0 0 ${footerHeight}cqh`, boxSizing: "border-box"}), fontFamily: theme.fonts.text, color: "#2a2230", fontSize: "2.1cqh",
+      {footer && <div style={{paddingTop: "0.8cqh", ...(footerHeight && {flex: `0 0 ${footerHeight}cqh`, boxSizing: "border-box"}), fontFamily: theme.fonts.text, color: "#2a2230", fontSize: "2.1cqh",
         lineHeight: 1.2, overflowWrap: "anywhere"}}>
         {footer}
-      </div>
+      </div>}
     </div>
     <div style={{position: "absolute", top: y, left: x, right: x, textAlign: "center", fontFamily: theme.fonts.display,
       fontSize: "4cqh", fontWeight: 700, textShadow: "0 2px 6px #100b1c"}}>
@@ -188,14 +211,15 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
       </span>
     </div>}
     <ArchivalLabel photo={photo} theme={theme} caption={photo.caption} opacity={opacity} left={xSafe} right={xSafe} />
+    <CourtesyCredit photo={photo} right={xSafe} bottom={`${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`} />
   </AbsoluteFill>;
   const {x, y, ox, oy, dx, scale} = photoMotion(photo, t, duration);
   return <PhotoFrame theme={theme} backdrop={photo.src} monochrome={photo.grade === "bw"}
     heading={photo.heading && <div style={{opacity}}>{photo.heading}</div>}
     footerHeight={foreground ? MARK_FOOTER[photo.caption ? "caption" : "credit"] : undefined} over={group}
-    footer={<>
+    footer={(photo.caption || photo.licence !== "courtesy") && <>
       {photo.caption && <div style={{opacity, fontSize: "3.3cqh", fontWeight: 600, marginBottom: "0.3cqh"}}>{photo.caption}</div>}
-      <Credit photo={photo} />
+      {photo.licence !== "courtesy" && <Credit photo={photo} />}
     </>}>
     <AbsoluteFill style={{filter: photo.grade === "bw" ? "grayscale(1)" : undefined}}>
       <PhotoImage src={photo.src} style={foreground ? annotatedStyle(foreground) : {objectPosition: `${x * 100}% ${y * 100}%`,
@@ -206,6 +230,7 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
     </AbsoluteFill>
     {photo.atmosphere && <AtmosphereLayer kind={photo.atmosphere} t={t} />}
     {marks}
+    <CourtesyCredit photo={photo} right="1%" bottom="2%" />
   </PhotoFrame>;
 }
 

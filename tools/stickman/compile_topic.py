@@ -12,6 +12,12 @@ The compiler checks the topic, stages its pictures, adds chapter and end cards, 
 Authored shows share a narration group. The staging and pacing passes also cut long story shots and reframe cards. Times are estimated from word counts here; preview.py narrates, fits every
 scene to the voice and moves each overlay onto its word (remotion_render.fit_overlays). No model is called.
 
+For a courtesy clip, use show {type: "clip", youtube: "<11-character ID>", start: <seconds>} or
+youtube_search. duration defaults to the planned shot length, with a 6-second limit per use and 20 seconds per
+video. courtesy overrides the channel name, and frame: "film" adds a rounded dark border. For courtesy photos,
+use wikipedia_file with an exact English Wikipedia File: title or url with a courtesy credit. These photo sources
+also work in board photos and cutouts. Courtesy sources appear on screen and in the YouTube description.
+
 A topic file is also a queue job: episode_job.py checks it, preview.py --job compiles and renders it, and the
 render writes the YouTube copy with the chapter list from the real chapter start times (<video>.youtube.json).
 
@@ -20,6 +26,7 @@ render writes the YouTube copy with the chapter list from the real chapter start
 """
 
 import argparse
+from collections import defaultdict
 import copy
 from dataclasses import asdict
 import difflib
@@ -442,7 +449,22 @@ def resolve_photo(beat, file, field, resolved):
 
 
 def show_photo(beat, show, resolved):
-    return show["_photo"] if "_photo" in show else resolve_photo(beat, show["file"], "file", resolved)
+    if "_photo" in show:
+        return show["_photo"]
+    field = next(field for field in ("file", "wikipedia_file", "url") if field in show)
+    value = show[field]
+    if field == "file":
+        return resolve_photo(beat, value, field, resolved)
+    key = field, value, show.get("courtesy")
+    try:
+        if key not in resolved:
+            image, credit = commons.courtesy_photo(**{field: value}, courtesy=show.get("courtesy"))
+            resolved[key] = {"src": f"images/commons/{image.name}", **asdict(credit),
+                             "source": "Wikipedia" if field == "wikipedia_file" else "Direct image",
+                             "courtesy": show.get("courtesy") or credit.author}
+        return resolved[key]
+    except (OSError, ValueError) as error:
+        raise ValueError(f"beat {beat['id']} show.{field} ({value}): {error}") from error
 
 
 def title_scene(beat, show):
@@ -486,10 +508,63 @@ def clip_scene(beat, show, folder, *, placement=False):
             clip = clips.prepare(clips.named(key, value), start=start, **options)
     except (OSError, ValueError) as error:
         raise ValueError(f"beat {beat['id']} show.{key} ({value}): {error}") from error
-    clip.update({key: show[key] for key in ("grade", "caption", "atmosphere") if key in show})
+    clip.update(clip_look(show))
     if not placement:
         photo_marks.compile_marks(beat, show, clip, word_time)
     return plain_scene(beat, clip=clip)
+
+
+def clip_look(show):
+    return {key: show[key] for key in ("grade", "caption", "atmosphere", "frame") if key in show}
+
+
+def prepare_youtube_scenes(pending):
+    """Reserve explicit IDs first, then choose search results within their remaining budget."""
+    used = defaultdict(float)
+    for scene, show, duration in pending:
+        if not 0 < duration <= clips.YOUTUBE_MAX:
+            raise ValueError(f"beat {scene['id']}: YouTube clip duration must be positive and at most 6 seconds")
+        if ident := show.get("youtube"):
+            used[ident] += duration
+            if used[ident] > clips.YOUTUBE_TOTAL + 1e-9:
+                raise ValueError(f"beat {scene['id']}: YouTube video {ident} exceeds 20 seconds per episode")
+    metadata, searches = {}, {}
+    for scene, show, duration in pending:
+        key = "youtube" if "youtube" in show else "youtube_search"
+        value = show[key]
+        try:
+            if key == "youtube":
+                identifiers = [value]
+            else:
+                if value not in searches:
+                    searches[value] = [candidate.id for candidate in clips.youtube_search(value)]
+                identifiers = searches[value]
+            last_error = "no relevant footage with time left in the 20-second per-video budget"
+            for ident in identifiers:
+                if key == "youtube_search" and used[ident] + duration > clips.YOUTUBE_TOTAL + 1e-9:
+                    continue
+                try:
+                    if ident not in metadata:
+                        metadata[ident] = clips.youtube_metadata(clips.youtube_url(ident))
+                    candidate = clips.youtube_candidate(metadata[ident], search=key == "youtube_search")
+                    if candidate.id != ident:
+                        raise clips.ClipError("YouTube returned a different video ID")
+                    start = show.get("start", min(candidate.duration * 0.1, 15))
+                    scene["clip"].update(clips.prepare_youtube(candidate, start=start, duration=duration,
+                                                                courtesy=show.get("courtesy")))
+                except (OSError, ValueError) as error:
+                    if key == "youtube":
+                        raise
+                    last_error = str(error)
+                    clips.LOG.info("YouTube rejected %s: %s", ident, error)
+                    continue
+                if key == "youtube_search":
+                    used[ident] += duration
+                break
+            else:
+                raise clips.ClipError(last_error)
+        except (OSError, ValueError) as error:
+            raise ValueError(f"beat {scene['id']} show.{key} ({value}): {error}") from error
 
 
 def keyword_card(beat, keyword, ledger=()):
@@ -552,9 +627,12 @@ def board_scene(beat, show, resolved):
                           lambda word: word_time(beat["say"], word), lead=0)
     card[key] = []
     for i, (entry, start) in enumerate(zip(entries, starts)):
-        item = {field: value for field, value in entry.items() if field not in ("at", "file")}
+        item = {field: value for field, value in entry.items()
+                if field not in ("at", "file", "wikipedia_file", "url", "courtesy")}
         if "file" in entry:
             item["photo"] = resolve_photo(beat, entry["file"], f"{key}[{i}].file", resolved)
+        elif "wikipedia_file" in entry or "url" in entry:
+            item["photo"] = show_photo(beat, entry, resolved)
         card[key].append({**item, "start": start})
     return plain_scene(beat, **{kind: card})
 
@@ -1100,6 +1178,7 @@ def compile_topic(topic, *, stage=True, folder=None):
     dark_chapters = (meta.get("chapter_style") == "dark" or not tradition
                      or meta.get("series", "").casefold() == "history stories")
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
+    youtube = []
     finder, resolved_articles = PhotoFinder(topic), {}
     resolved_photos = finder.files
     held = None
@@ -1139,6 +1218,7 @@ def compile_topic(topic, *, stage=True, folder=None):
         for beat in expand_shows(beats, used, finder, meta["title"]):
             show = beat["show"]
             kind = show["type"]
+            youtube_clip = kind == "clip" and ("youtube" in show or "youtube_search" in show)
             if kind == "story":
                 scene = story_scene(beat, show, cast, catalog, held, tradition, notes)
                 held = scene["setting"]["id"]
@@ -1164,7 +1244,8 @@ def compile_topic(topic, *, stage=True, folder=None):
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
             elif kind == "clip":
-                scene = clip_scene(beat, show, folder or Path.cwd())
+                scene = (plain_scene(beat, clip=clip_look(show)) if youtube_clip
+                         else clip_scene(beat, show, folder or Path.cwd()))
             elif kind == "split":
                 scene = split_scene(beat, show, resolved_photos, ledger)
             elif kind == "wave":
@@ -1211,11 +1292,14 @@ def compile_topic(topic, *, stage=True, folder=None):
                     scene["duration"] = beat["slice_seconds"]
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
+            if youtube_clip:
+                youtube.append((scene, show, show.get("duration", scene["duration"])))
             beats_of[beat["id"]] = role
             shows[beat["id"]] = {**show, "say": beat["say"]}
             if beat.get("transition"):
                 written_transitions.add(beat["id"])
             scenes.append(scene)
+    prepare_youtube_scenes(youtube)
     hand_offs(scenes)
     if not any((scene.get("card") or {}).get("series") for scene in scenes):
         scenes.append(series_card(meta, identity))  # a topic with no chapters of its own still names its series

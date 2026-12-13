@@ -7,6 +7,7 @@ import {Icon} from "../world/icon";
 import {palette} from "../world/palette";
 import {evidenceArea, evidenceSlots, EvidenceStage} from "./evidence-layout";
 import {EvidenceCredit, EvidencePhoto, INK, Paper, Polaroid, tornPoints} from "./evidence-paper";
+import {CourtesyCredit} from "./Photo";
 
 const colours = {
   red: {field: "#df493e", shade: "#c33533", glow: "#ffb884", grid: "#742021", bar: "#fbd249"},
@@ -53,6 +54,7 @@ function SubjectPhoto({cutout, bar}: {
       {cutout.eye_bar && eyes && <div data-eye-bar style={{position: "absolute", left: `${eyes.x * 100}%`,
         top: `${eyes.y * 100}%`, width: `${eyes.w * 100}%`, height: "8%", background: bar,
         transform: "translateY(-50%)", boxShadow: "0 4px 6px #17111744"}} />}
+      <CourtesyCredit photo={photo} size="14px" />
     </div>
   </div>;
 }
@@ -100,12 +102,12 @@ export function CutoutGraphic({cutout, episode, theme, t, width, height}: {
           })}
         </div>
       </div>
-      <div style={{textAlign: "center", color: INK}}>
+      {cutout.photo.licence !== "courtesy" && <div style={{textAlign: "center", color: INK}}>
         <div style={{display: "inline-block", maxWidth: "100%", verticalAlign: "top", padding: "8px 18px",
           background: "#fff5dd", boxShadow: "3px 5px #472c2140", boxSizing: "border-box"}}>
           <EvidenceCredit photo={cutout.photo} size={24} />
         </div>
-      </div>
+      </div>}
     </div> : cutout.items.map((item, i) => {
       const slot = slots[i];
       const p = ease("out", (t - item.start) / EVIDENCE_IN);

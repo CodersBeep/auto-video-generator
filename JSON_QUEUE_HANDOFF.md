@@ -145,6 +145,14 @@ A queue job can now be a **topic file**: what is said and what is shown, chapter
 - **Examples:** `tools/stickman/topics/moon-south-pole.json` (the plan's worked example), `dog-over-paradise.json` (the Yudhishthira myth as beats) and `broken-example.json` (fails with readable reasons).
 - **Not run yet:** a full queued → mp4 render of a topic, because the narration uses the Cloud project's quota. The Java tests were written but not run here (Maven could not fetch dependencies offline).
 
+### Courtesy footage and photos
+
+- For a clip, give `youtube` with the 11-character ID and `start` in seconds. Use `youtube_search` to find footage by title. Search accepts an optional `start` and otherwise starts slightly into the video. The planned shot length supplies the default `duration`. Use at most 6 seconds per clip and 20 seconds per video per episode.
+- Clips are silent and use the existing archival grade. `frame: "film"` adds a rounded dark border. `courtesy` overrides the channel name. If the narration or transition runs past the excerpt, the picture clears to the archival background.
+- Photos, board photo items and cutouts accept an English Wikipedia `wikipedia_file` title or a direct image `url` with a `courtesy` name. A Wikipedia credit can use the file's listed artist or an authored `courtesy` name. Use authentic images.
+- Courtesy sources appear on screen and under **Courtesy** in the YouTube description. The compiler uses `yt-dlp` and FFmpeg, and caches prepared sections in `storage/cache/footage/`. When wrapping a compiled episode, `episode_job.py make` copies prepared media next to the queued JSON. The render worker reads those assets from `queued/` after the JSON moves to `rendering/`.
+- Example topic: `tools/stickman/topics/preview-dhruv-footage.json`.
+
 ### Gather facts before drafting a topic
 
 Run from the repository root.
