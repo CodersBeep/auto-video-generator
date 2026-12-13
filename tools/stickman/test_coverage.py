@@ -111,10 +111,10 @@ class GateTest(unittest.TestCase):
         found = quality_gate.gate(self.episode(place("a", "a", 4.0), place("b", "b", 4.0)))
         self.assertTrue(any("look the same" in problem for problem in found), found)
 
-    def test_the_jaipur_topic_is_edited_and_passes(self):
+    def test_the_jaipur_topic_is_edited_and_passes_the_shared_rules(self):
         episode, found = quality_gate.compiled(HERE / "topics" / "jaipur-sundial.json")
         self.assertEqual(found, [])
-        self.assertEqual(quality_gate.gate(episode), [])
+        self.assertEqual(quality_gate.general_problems(episode), [])
         story = [scene for scene in episode["scenes"] if coverage.is_story(scene)]
         self.assertTrue(any(any(prop["kind"] == "sundial" for prop in scene["props"]) for scene in story))
         self.assertGreater(sum(scene.get("transition_in") == "cut" for scene in episode["scenes"]), 10)

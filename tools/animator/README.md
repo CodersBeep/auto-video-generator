@@ -274,18 +274,31 @@ emphasis on stressed words. Use `at_word` to cue a specific gesture.
 The compiler uses plain cuts into and out of the host, and the usual captions
 can play over the desk shot.
 
+Use `beside: {"file": "File:Neil Armstrong official.jpg", "name": "Neil Armstrong", "at_word": "Armstrong"}`
+on the host show to slide in a credited portrait under a black name strip. Use `search` in place of `file`
+to choose a freely licensed portrait by query. Put
+`{"type": "stamp", "style": "chip", "date": "20 JUL 1969", "at_word": "July"}`
+in the beat's `over` array to type a date chip at the top left of the host shot.
+
+For documentaries, aim for shots around 1.9 seconds, with roughly 35% presenter, 35% footage, 15%
+highlighted book pages and 10% annotated photos. Aim for faces in around 85% of frames.
+Every shot either moves (clip), points (marks), proves (page/quote/wiki/headline) or is the host.
+Average non-host shot length warns above 2.6 seconds and fails above 3.5 seconds. A non-host shot
+over 4.5 seconds needs a page, quote or chart with a timed reveal still running. Mix at least two
+shot types in beats over 6 seconds. Keep bare photos to at most 25% of runtime and separate them with
+other shot types.
+
 The host's mouth follows the narration pipeline's word intervals even when
 captions are disabled. A hand-authored episode can provide scene `words` as
 `{t, text, end?}` objects with scene-relative seconds. Caption word timings
-are also supported. The contact sheet samples a frame with the mouth open when
-the scene has suitable timed words.
+are also supported. When a shot has a chip or portrait, the contact sheet samples the
+overlays. Otherwise it samples an open mouth when word timings are available.
 
 ```sh
-python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-host-sample.json
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/preview-dhruv-pace.json
+python3 tools/stickman/compile_topic.py compile tools/stickman/topics/preview-dhruv-pace.json /tmp/dhruv-pace/episode.json
 cd tools/animator
-npx tsx render.ts check tests/fixtures/host-desk.episode.json
-npx tsx render.ts stills tests/fixtures/host-desk.episode.json tests/output/host \
-  medium-open@1.12 close-pause@0.72 close-pause@1.2 angle-count@1.23
+npx tsx render.ts stills /tmp/dhruv-pace/episode.json tests/output/host commander@2.4
 ```
 
 ## Evidence cards in version 2 topics

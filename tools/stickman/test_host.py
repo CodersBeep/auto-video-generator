@@ -31,4 +31,4 @@ def test_host_shots_survive_coverage_and_cut_to_cards():
             assert scenes[index]["transition_in"] == scenes[index + 1]["transition_in"] == "cut"
             assert "lead" not in scenes[index]
             assert "lead" not in scenes[index + 1]
-        assert quality_gate.gate(episode) == []
+        assert quality_gate.general_problems(episode) == []

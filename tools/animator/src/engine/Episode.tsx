@@ -31,7 +31,7 @@ import {CutawayGraphic} from "../documentary/Cutaway";
 import {BeforeAfterGraphic, ClipGraphic, PhotoGraphic} from "../documentary/Photo";
 import {ChartGraphic} from "../documentary/Chart";
 import {FactsGraphic} from "../documentary/Facts";
-import {HostDesk} from "../host/HostDesk";
+import {HostDesk, HostPortrait} from "../host/HostDesk";
 import {KineticTitleGraphic} from "../documentary/KineticTitle";
 import {OverPicture} from "../documentary/kit";
 import {KeywordOverlay} from "../documentary/Keyword";
@@ -68,7 +68,10 @@ function DocumentaryPunch({picture, scene, t}: {
 export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["scenes"][number], theme: Theme, t: number,
   fps: number, width: number, height: number): React.ReactNode {
   if (scene.replay) return null;
-  if (scene.host) return <HostDesk episode={episode} scene={scene} t={t} />;
+  if (scene.host) return <>
+    <HostDesk episode={episode} scene={scene} t={t} />
+    {scene.host.beside && <HostPortrait beside={scene.host.beside} theme={theme} t={t} height={height} />}
+  </>;
   const scale = pictureScale(scene, t);
   if (scale > 1) {
     // Lay out copy inside the part of the safe area that survives the camera crop.
@@ -435,7 +438,9 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         ].filter(Boolean) as {key: string; start: number; duration: number; node: React.ReactNode}[];
         return overlays.map(overlay => {
           const from = slots[i].from + Math.round(overlay.start * fps);
-          const frames = Math.min(Math.round(overlay.duration * fps), totalFrames(episode) - from);
+          const end = overlay.key === "stamp" && scene.stamp?.style === "chip"
+            ? slots[i].from + slots[i].frames : totalFrames(episode);
+          const frames = Math.min(Math.round(overlay.duration * fps), end - from);
           return frames > 0 && <Sequence key={`${overlay.key}-${scene.id}`} from={from} durationInFrames={frames}
             name={`${overlay.key}: ${scene.id}`}>{overlay.node}</Sequence>;
         });

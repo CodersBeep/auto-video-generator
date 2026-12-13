@@ -287,6 +287,8 @@ def courtesy_photo(*, wikipedia_file=None, url=None, courtesy=None):
 
 def photos(scene):
     """The photo records carried by a compiled scene, in display order."""
+    if beside := scene.get("host", {}).get("beside"):
+        return (beside["photo"],)
     if scene.get("photo"):
         return (scene["photo"],)
     if pair := scene.get("before_after"):

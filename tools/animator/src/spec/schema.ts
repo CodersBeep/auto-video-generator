@@ -387,12 +387,13 @@ export const Caption = z.object({
  * A date and a place typed on over the picture, lower left (documentary/Stamp.tsx): "23 August 2023 · Bengaluru".
  * `start` is seconds into the scene; the topic compiler will set it from the word that triggers it.
  */
+export const stampStyle = z.enum(["typewriter", "stencil", "chip"]);
 export const Stamp = z.object({
   date: overlayCopy(6, 32),
   place: overlayCopy(8, 48).optional(),
   /** A smaller third line: "Mission control, ISTRAC". */
   sub: overlayCopy(10, 60).optional(),
-  style: z.enum(["typewriter", "stencil"]).default("typewriter"),
+  style: stampStyle.default("typewriter"),
   start: seconds,
   duration: z.number().min(2.5).max(10).default(4.5),
   /** The narration word that brings it in: preview.py moves `start` onto that word once the voice is recorded. */
@@ -940,10 +941,13 @@ function arrowsForShots(raw: unknown): unknown {
 
 export const HOST_FRAMINGS = ["medium", "close", "angle"] as const;
 export const HOST_GESTURES = ["open", "point", "count", "shrug", "none"] as const;
+export const hostBesideFields = {name: overlayCopy(6, 48), at_word: z.string().trim().min(1).max(32)};
 export const HostShot = z.object({
   framing: z.enum(HOST_FRAMINGS).default("medium"),
   gesture: z.enum(HOST_GESTURES).optional(),
   at_word: z.string().trim().min(1).max(32).optional(),
+  beside: z.object({...hostBesideFields, photo: z.object({...photoFields,
+    licence: photoFields.licence.regex(freeLicence, freeLicenceMessage)}).strict(), start: seconds}).strict().optional(),
 }).strict();
 
 export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",

@@ -1,10 +1,15 @@
 import React from "react";
+import {Img} from "remotion";
+import {Credit} from "../documentary/Photo";
+import {CAPTION_ZONE} from "../engine/Captions";
 import {ease, lerp} from "../engine/ease";
 import type {ActorState} from "../engine/timeline";
 import {POSES, stature, viewJoints, type Pose} from "../rigs/body";
 import {Person} from "../rigs/Person";
 import {outline} from "../rigs/finish";
 import {DEFAULT_HOST_LOOK, type EpisodeSpec, type LookSpec, type SceneSpec} from "../spec/schema";
+import {fontStack, px as scaled, type Theme} from "../theme/themes";
+import {imageUrl} from "../world/image-place";
 import {mix, palette, type Palette} from "../world/palette";
 import {hostPerformance} from "./performance";
 
@@ -167,6 +172,30 @@ function Presenter({scene, look, p, t, x, clip}: {
       </g>}
     </g>}
   </g>;
+}
+
+export function HostPortrait({beside, theme, t, height}: {
+  beside: NonNullable<NonNullable<SceneSpec["host"]>["beside"]>; theme: Theme; t: number; height: number;
+}) {
+  if (t < beside.start) return null;
+  const px = scaled(height);
+  const shown = ease("out", (t - beside.start) / 0.35);
+  return <div data-host-portrait style={{position: "absolute", right: `${theme.spacing.safe_x * 100}%`,
+    bottom: `${Math.max(CAPTION_ZONE + 0.015, theme.spacing.safe_y) * 100}%`, width: "17%",
+    border: `${px(3)}px solid #fff`, background: "#101010", color: "#fff",
+    boxShadow: "0 4px 18px #0005", opacity: shown, transform: `translateX(${(1 - shown) * 120}%)`,
+    fontFamily: fontStack(theme, "text"), textAlign: "center", overflow: "hidden"}}>
+    <div style={{height: px(295)}}>
+      <Img src={imageUrl(beside.photo.src)} alt="" style={{width: "100%", height: "100%", objectFit: "cover",
+        objectPosition: "center 30%"}} />
+    </div>
+    <div style={{fontSize: px(23), fontWeight: 800, padding: px(7), overflowWrap: "anywhere"}}>
+      {beside.name.toUpperCase()}
+    </div>
+    <div style={{fontSize: px(14), padding: `0 ${px(7)}px ${px(6)}px`, overflowWrap: "anywhere"}}>
+      <Credit photo={beside.photo} />
+    </div>
+  </div>;
 }
 
 export function HostDesk({episode, scene, t}: {episode: EpisodeSpec; scene: SceneSpec; t: number}) {

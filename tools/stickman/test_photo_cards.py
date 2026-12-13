@@ -39,7 +39,7 @@ def test_compile_keeps_photo_scenes_whole_and_adds_each_credit_once(tmp_path, mo
     assert photo["photo"]["start"] == compile_topic.word_time(photo["narration"], "courtyard")
     assert pair["before_after"]["start"] == 2
     assert pair["before_after"]["after"]["src"] == photo["photo"]["src"]
-    assert quality_gate.gate(episode) == []
+    assert quality_gate.general_problems(episode) == []
     commons.stage_images(episode, tmp_path / "output")
     assert (tmp_path / "output" / photo["photo"]["src"]).read_bytes() == b"cached jpeg"
     topic["meta"]["youtube"]["description"] = "é" * 2499

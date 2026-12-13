@@ -303,11 +303,12 @@ def test_auto_fill_uses_beat_pool_then_topic_and_cuts_on_words(monkeypatch):
         elapsed = sum(item["duration"] for item in scenes[:index])
         offset += len(scenes[index - 1]["narration"].split())
         assert elapsed == pytest.approx(spoken[offset][0], abs=0.002)
-    assert calls == ["temple", "quarry", "The Temple Carved From a Hill Temple and cliff"]
+    assert calls == ["temple", "quarry", "The Temple Carved From a Hill Temple and cliff", "The Temple Carved From a Hill"]
     description = compile_topic.youtube_copy(topic, episode)["description"]
     assert all(f"{photo.author} — {photo.licence} — {photo.file_url}" in description
                for photo in (first, new, fallback, last))
-    assert not any("photos in a row" in issue for issue in quality_gate.gate(episode))
+    assert not any("photos in a row" in issue for issue in quality_gate.general_problems(episode))
+    assert any("bare photos in a row" in issue for issue in quality_gate.gate(episode))
     assert compile_topic.drawing_problems(episode) == []
 
 

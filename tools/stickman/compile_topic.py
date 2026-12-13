@@ -10,6 +10,11 @@ A topic says what is said and what is shown, chapter by chapter and beat by beat
 
 A page show takes a source citation, a 300–700 character excerpt and an exact highlight. The page can add
 an inset photo or sit over a dimmed photo or clip. See ../../JSON_QUEUE_HANDOFF.md for the topic fields.
+For a documentary, aim for 1.9 s shots: roughly 35% presenter, 35% footage, 15% highlighted book pages and 10%
+annotated photos, with a human face in around 85% of frames. Every shot either moves (clip), points (marks),
+proves (page/quote/wiki/headline) or is the host. Cut to fresh pictures in `shows` around 2 s.
+On a host show, `beside: {file or search, name, at_word}` slides in a credited portrait. A beat overlay with
+`type: "stamp"`, `style: "chip"`, `date` and `at_word` types the date in the top left of that host shot.
 
 The compiler checks the topic, stages its pictures, adds chapter and end cards, then writes episode.json.
 Authored shows share a narration group. The staging and pacing passes also cut long story shots and reframe cards. Times are estimated from word counts here; preview.py narrates, fits every
@@ -471,6 +476,17 @@ def show_photo(beat, show, resolved):
         raise ValueError(f"beat {beat['id']} show.{field} ({value}): {error}") from error
 
 
+def host_scene(beat, show, resolved):
+    host = {key: show[key] for key in ("framing", "gesture", "at_word") if key in show}
+    if beside := show.get("beside"):
+        start = word_time(beat["say"], beside["at_word"])
+        if start is None:
+            raise ValueError(f"beat {beat['id']}: the host shot does not speak portrait cue {beside['at_word']!r}")
+        photo = beside.get("_photo") or resolve_photo(beat, beside["file"], "beside.file", resolved)
+        host["beside"] = {"name": beside["name"], "at_word": beside["at_word"], "start": start, "photo": photo}
+    return plain_scene(beat, host=host)
+
+
 def title_scene(beat, show):
     title = {key: show[key] for key in ("text", "sub", "style", "colour", "at_word") if key in show}
     at = word_time(beat["say"], show["at_word"]) if "at_word" in show else show.get("at")
@@ -782,7 +798,7 @@ def overlay(spec, ledger=()):
         out = {**number_parts(spec), "layout": "over"}
         if source := facts.card_sources(spec, ledger):
             out["source_tag"] = source
-    out["duration"] = spec.get("duration", OVERLAY_LENGTH[kind])
+    out["duration"] = spec.get("duration", 2.5 if out.get("style") == "chip" else OVERLAY_LENGTH[kind])
     if spec.get("at_word"):
         out["at_word"] = spec["at_word"]
     return kind, out, spec.get("at")
@@ -834,8 +850,14 @@ def place_overlays(scenes, shots, overlays):
                         break
                     elapsed += scenes[i]["duration"]
             spec["start"] = round(start, 2)
-            scenes[target][kind] = spec
-            make_room(scenes, target, start + spec["duration"])
+            scene = scenes[target]
+            if spec.get("style") == "chip":
+                if not scene.get("host"):
+                    raise ValueError(f"beat {beat_id}: the date chip must start on a host shot")
+                scene["duration"] = max(scene["duration"], round(start + spec["duration"], 2))
+            else:
+                make_room(scenes, target, start + spec["duration"])
+            scene[kind] = spec
             if kind != "stamp":
                 widen_under(scenes, target, start + spec["duration"])
 
@@ -977,7 +999,7 @@ def named_picture_fields(show):
     for field in ("file", "photo", "portrait"):
         if show.get(field):
             yield field, show[field]
-    for field in ("before", "after", "left", "right"):
+    for field in ("before", "after", "left", "right", "beside"):
         if show.get(field, {}).get("file"):
             yield f"{field}.file", show[field]["file"]
     for index, entry in enumerate(show.get("items") or []):
@@ -998,7 +1020,7 @@ class PhotoFinder:
         for beat, index, show in shows:
             if show["type"] == "clip":
                 continue
-            sides = ("photo", "over_photo") if show["type"] == "page" else ("left", "right")
+            sides = ("photo", "over_photo") if show["type"] == "page" else ("left", "right", "beside")
             for side, entry in [(None, show), *((side, show[side]) for side in sides if side in show)]:
                 if query := entry.get("search"):
                     choice = self.pick(query)
@@ -1046,9 +1068,9 @@ class PhotoFinder:
         return None
 
 
-def fill_photo(beat, show, text, duration, spoken, finder, title):
+def fill_photo(beat, show, text, duration, spoken, finder, title, *, documentary=False):
     """Add new photos to a long slot when there are enough usable pictures for a cut."""
-    from quality_gate import PICTURE_MAX
+    from quality_gate import DOCUMENTARY_SHOT_MAX, PICTURE_MAX
 
     if show.get("marks") or show.get("group_label"):
         return [(show, text, duration, False)]
@@ -1058,13 +1080,16 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
     if keyword := show.get("keyword"):
         picture["keyword"] = keyword_card({**beat, "say": text}, keyword)
     readable = cards.seconds(picture)
+    limit = DOCUMENTARY_SHOT_MAX if documentary else PICTURE_MAX
+    target = shot_pacing.DOCUMENTARY_TARGET if documentary else None
     if max(duration, readable) <= PICTURE_MAX:
         return [(show, text, duration, False)]
     first_min = max(shot_pacing.MIN_SHOT, readable)
-    targets = range(max(2, ceil(duration / shot_pacing.TARGET_MAX)), 1, -1)
+    targets = range(max(2, ceil(duration / (target or shot_pacing.TARGET_MAX))), 1, -1)
     plans = {count: cuts for count in targets
-             if (cuts := shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min)) is not None}
-    if not plans or first_min > PICTURE_MAX:
+             if (cuts := shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, target=target))
+             is not None}
+    if not plans or first_min > limit:
         return [(show, text, duration, False)]
 
     subject = title.split(":", 1)[0].strip()
@@ -1095,7 +1120,7 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
         pictures.append({**look, "type": "photo", "_photo": choice[0], "_fill": True,
                          "_clip_queries": [*beat.get("pictures", []), show.get("search"), caption],
                          "style": "full-bleed", "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
-    cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=PICTURE_MAX)
+    cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=limit, target=target)
     if cuts is None:
         cuts = plans[count]
     marks = [0, *cuts, len(spoken)]
@@ -1105,30 +1130,29 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
             for picture, a, b, begin, end in zip(pictures, marks, marks[1:], times, times[1:])]
 
 
-def expand_shows(beats, used, finder, title):
+def expand_shows(beats, used, finder, title, *, documentary=False):
     for beat in beats:
         authored = beat.get("shows")
-        if not authored and beat["show"]["type"] not in ("photo", "cutout", "split", "page"):
+        if not authored and beat["show"]["type"] not in ("photo", "cutout", "split", "page", "host"):
             yield beat
             continue
         duration = speech_seconds(beat["say"]) + beat["hold"]
-        parts = shot_pacing.authored_parts(beat, duration) if authored else [(beat["say"], duration)]
+        parts = shot_pacing.authored_parts(beat, duration, documentary=documentary) if authored else [(beat["say"], duration)]
         spoken = shot_pacing.word_starts({"narration": beat["say"]})
         slots, offset = [], 0
         for index, (show, (text, duration)) in enumerate(zip(authored or [beat["show"]], parts)):
             picture = {key: value for key, value in show.items() if not authored or key != "at_word"}
             if photo := finder.authored.get((beat["id"], index, None)):
                 picture["_photo"] = photo
-            if picture["type"] in ("split", "page"):
-                sides = ("photo", "over_photo") if picture["type"] == "page" else ("left", "right")
-                for side in sides:
-                    if photo := finder.authored.get((beat["id"], index, side)):
-                        picture[side] = {**picture[side], "_photo": photo}
+            sides = ("photo", "over_photo") if picture["type"] == "page" else ("left", "right", "beside")
+            for side in sides:
+                if photo := finder.authored.get((beat["id"], index, side)):
+                    picture[side] = {**picture[side], "_photo": photo}
             end = offset + words(text)
             if picture["type"] == "photo":
                 start = spoken[offset][0]
                 local = [(round(at - start, 3), word) for at, word in spoken[offset:end]]
-                slots.extend(fill_photo(beat, picture, text, duration, local, finder, title))
+                slots.extend(fill_photo(beat, picture, text, duration, local, finder, title, documentary=documentary))
             else:
                 slots.append((picture, text, duration, False))
             offset = end
@@ -1199,6 +1223,7 @@ def compile_topic(topic, *, stage=True, folder=None):
     """(episode, notes) for a topic as schema_check returns it. `stage` runs the code-only staging passes."""
     import director
     import mood as mood_grades
+    from quality_gate import DOCUMENTARY_PICTURES
 
     catalog = director.manifest()
     problems = coverage.about_problems(topic, catalog)
@@ -1206,6 +1231,9 @@ def compile_topic(topic, *, stage=True, folder=None):
         raise ValueError("; ".join(problems))
     cast = copy.deepcopy(topic.get("cast") or {})
     tradition = topic.get("tradition")
+    documentary = not tradition and any(show["type"] in (*DOCUMENTARY_PICTURES, "timeline")
+                                         for chapter in topic["chapters"] for beat in chapter["beats"]
+                                         for show in (beat.get("shows") or [beat.get("show")]) if show)
     meta = topic["meta"]
     ledger = facts.ledger_index(topic)
     dark_chapters = (meta.get("chapter_style") == "dark" or not tradition
@@ -1248,7 +1276,7 @@ def compile_topic(topic, *, stage=True, folder=None):
             beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
-        for beat in expand_shows(beats, used, finder, meta["title"]):
+        for beat in expand_shows(beats, used, finder, meta["title"], documentary=documentary):
             show = beat["show"]
             kind = show["type"]
             youtube_clip = kind == "clip" and ("youtube" in show or "youtube_search" in show)
@@ -1273,7 +1301,7 @@ def compile_topic(topic, *, stage=True, folder=None):
             elif kind == "process":
                 scene = process_scene(beat, show)
             elif kind == "host":
-                scene = plain_scene(beat, host={key: value for key, value in show.items() if key != "type"})
+                scene = host_scene(beat, show, resolved_photos)
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
             elif kind == "clip":
@@ -1325,6 +1353,8 @@ def compile_topic(topic, *, stage=True, folder=None):
                 scene.pop("shots", None)
                 if beat["slice_seconds"] is not None:
                     scene["duration"] = beat["slice_seconds"]
+            if beside := scene.get("host", {}).get("beside"):
+                scene["duration"] = max(scene["duration"], round(beside["start"] + 0.35, 2))
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
             if youtube_clip:

@@ -158,6 +158,8 @@ def topic_problems(topic, draw=True, *, folder=None):
         found = [f"compiled episode: {problem}" for problem in compile_topic.drawing_problems(episode)]
         # Pacing and variety (stage 7): beat lengths, repeats and kinds of picture per chapter, on the staged shots.
         found += [f"quality gate: {problem}" for problem in quality_gate.gate(episode)]
+        if quality_gate.is_documentary(episode):
+            notes += quality_gate.documentary_pace(episode)[1]
     return found, research_notes + notes
 
 

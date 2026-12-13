@@ -20,7 +20,13 @@ export function Stamp({stamp, theme}: {stamp: StampSpec; theme: Theme}) {
 }
 
 /** Times (seconds into the stamp) when each line starts, so tests and the checker can read them. */
+const CHIP_RATE = 18;
+
 export function stampTimes(stamp: StampSpec, theme: Theme) {
+  if (stamp.style === "chip") {
+    const dateDone = [...stamp.date.toUpperCase()].length / CHIP_RATE;
+    return {dateDone, place: dateDone, placeDone: dateDone, sub: dateDone};
+  }
   const dateDone = stamp.style === "typewriter" ? typingTime(theme, stamp.date) : 0.04 * [...stamp.date].length + 0.3;
   const place = dateDone + theme.motion.stagger;
   const placeDone = place + (stamp.place ? typingTime(theme, stamp.place) : 0);
@@ -33,6 +39,17 @@ export function StampGraphic({stamp, theme, t, height}: {stamp: StampSpec; theme
   const {entered, left, opacity} = presence(theme, t, stamp.duration);
   if (opacity <= 0) return null;
   const times = stampTimes(stamp, theme);
+  if (stamp.style === "chip") {
+    const date = stamp.date.toUpperCase();
+    const count = Math.floor(t * CHIP_RATE) + 1;
+    return <div data-date-chip style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`,
+      top: `${theme.spacing.safe_y * 100}%`, background: "#181819", borderRadius: px(8),
+      borderRight: `${px(4)}px solid #e43b3b`, color: "#fff", opacity, padding: `${px(13)}px ${px(20)}px`,
+      fontFamily: fontStack(theme, "typewriter"), fontSize: px(32), fontWeight: 800, whiteSpace: "nowrap"}}>
+      <span aria-hidden style={{visibility: "hidden"}}>{date}</span>
+      <span style={{position: "absolute", left: px(20)}}>{[...date].slice(0, count).join("")}</span>
+    </div>;
+  }
   const stencil = stamp.style === "stencil";
   const rule = ease("entrance", (t - times.dateDone + 0.1) / 0.6);
   const caretOn = !stencil && Math.floor(t * 2.4) % 2 === 0;

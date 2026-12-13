@@ -50,6 +50,7 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         ...(scene.page?.over_photo ? [scene.page.over_photo] : []),
         ...(scene.wiki?.photo ? [scene.wiki.photo] : []),
         ...(scene.post?.portrait ? [scene.post.portrait] : []),
+        ...(scene.host?.beside ? [scene.host.beside.photo] : []),
       ];
       for (const photo of photos) {
         if (photo && !usable(photo.src, scene.id, true)) {

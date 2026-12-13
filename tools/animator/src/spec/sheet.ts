@@ -108,8 +108,9 @@ export function momentOf(scene: Scene): number {
     ? Object.entries(loose).filter(([key]) => !STAGING.has(key)).map(([, item]) => item)
     : OVERLAYS.map(key => loose[key]).filter(Boolean);
   const times = parts.flatMap(part => revealTimes(part)).filter(t => t > 0 && t < length);
-  if (!times.length) return Math.min(last, length * 0.55);
-  let at = Math.min(last, Math.max(length * 0.45, Math.max(...times) + SETTLE));
+  if (!times.length && scene.stamp?.style !== "chip") return Math.min(last, length * 0.55);
+  let at = times.length ? Math.min(last, Math.max(length * 0.45, Math.max(...times) + SETTLE))
+    : Math.min(last, length * 0.55);
   // A timed overlay (a stamp, a number over the picture) is taken whole: typed out or counted up, just before it
   // leaves.
   for (const key of OVERLAYS) {
@@ -134,7 +135,11 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
   return episode.scenes.flatMap((scene, index) => {
     if (scene.card?.chapter) chapter = scene.card.title ?? scene.id;
     const base = {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene)};
-    if (scene.host) return [{...base, at: hostMoment(scene, episode.fps) ?? momentOf(scene)}];
+    if (scene.host) {
+      const at = scene.host.beside || scene.stamp?.style === "chip" ? momentOf(scene)
+        : hostMoment(scene, episode.fps) ?? momentOf(scene);
+      return [{...base, at}];
+    }
     if (scene.clip?.display_seconds !== undefined) {
       const last = Math.max(0, Math.floor(scene.clip.display_seconds * episode.fps + 1e-9) - 1);
       return [{...base, at: Math.min(momentOf(scene), last / episode.fps)}];
