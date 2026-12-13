@@ -1,3 +1,4 @@
+import {topicMarks} from "./marks";
 import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle} from "./evidence";
 import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
   cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
@@ -303,6 +304,7 @@ export const PhotoShow = z.object({
   type: z.literal("photo"),
   ...pictureInput,
   ...photoLook,
+  ...topicMarks,
   keyword,
   caption: label(8, 48).optional(),
   heading: label(8, 48).optional(),
@@ -325,6 +327,7 @@ export const ClipShow = z.object({
   source: clipSource.optional(),
   start: z.number().finite().nonnegative().optional(),
   grade: clipGrade,
+  ...topicMarks,
   caption: label(8, 48).optional(),
   atmosphere: Atmosphere.optional(),
   keyword,
@@ -466,6 +469,10 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
       ({over: typeof item === "string" ? {} : item, path: ["show", "items", index]})) : []),
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
+  if (beat.show.type === "photo" || beat.show.type === "clip") {
+    beat.show.marks?.forEach((over, i) => timed.push({over, path: ["show", "marks", i]}));
+    if (beat.show.group_label) timed.push({over: beat.show.group_label, path: ["show", "group_label"]});
+  }
   if ("keyword" in beat.show && beat.show.keyword) timed.push({over: beat.show.keyword, path: ["show", "keyword"]});
   if (beat.show.type === "split") {
     for (const side of ["left", "right"] as const) {
@@ -775,8 +782,9 @@ export function topicManifest() {
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
-    photo: "{file (exact Commons File: title) or search (image query), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, at_word or at}: credited photo. Full-bleed photos use parallax when depth is available.",
-    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (video query), or local (clips/name.mp4 with author, licence and source URL); start? (seconds into the source), caption?, keyword?, grade? (warm|bw), atmosphere?}: credited, silent full-bleed video.",
+    photo: "{file (exact Commons File: title) or search (image query), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, marks?, group_label?, dim_previous?, at_word or at}: credited photo. Full-bleed photos use parallax when depth is available.",
+    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (video query), or local (clips/name.mp4 with author, licence and source URL); start? (seconds into the source), caption?, keyword?, grade? (warm|bw), atmosphere?, marks?, group_label?, dim_previous?}: credited, silent full-bleed video.",
+    marks: "On photo or clip, up to six {kind: circle|box|arrow, x, y, r (circle) or w,h (box) or to_x,to_y (arrow), label?, color?: red|white|yellow, at_word or at}. All coordinates use the uncropped source, 0–1 from upper left. Circle radii use the fraction on both source axes; boxes are centered at x,y. Cues are relative to the shot. Optional group_label {text, at_word} and dim_previous (turn older marks white). Keep the whole mark in the safe area throughout the move.",
     keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",
     split: "{left, right ({file or search, keyword?}), heading?, colour? (orange|blue)}: two credited photos with a glowing divider.",
     wave: "{label, colour? (#RRGGBB), frequency? (0.5–8 cycles across the frame)}: a glowing sine wave.",

@@ -2,6 +2,7 @@ import React, {useLayoutEffect, useRef} from "react";
 import {useDelayRender, useVideoConfig} from "remotion";
 import {ease} from "../engine/ease";
 import type {PhotoSpec} from "../spec/schema";
+import {MARK_STAGE, markBounds, type MarkMotion, type markView} from "./mark-geometry";
 import {imageUrl} from "../world/image-place";
 
 export function parallaxMotion(move: PhotoSpec["move"], t: number, duration: number) {
@@ -32,12 +33,22 @@ const FRAGMENT = `
 precision highp float;
 uniform sampler2D photo, depth;
 uniform vec2 crop, focus, origin, scale, pan;
+uniform int markCount;
+uniform vec4 regions[6];
 varying vec2 uv;
 void main() {
   vec2 base = origin + (uv - origin - vec2(pan.x, 0.0)) / scale.x;
   float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
   float proximity = texture2D(depth, clamp(focus + (base - focus) * crop, 0.0, 1.0)).r;
   proximity *= smoothstep(0.0, 0.13, edge);
+  // Keep the marked source region on the near motion, including during the draw-on.
+  vec2 nearPoint = origin + (uv - origin - vec2(pan.y, 0.0)) / scale.y;
+  vec2 nearSource = focus + (nearPoint - focus) * crop;
+  for (int i = 0; i < 6; i++) {
+    if (i >= markCount) break;
+    vec2 outside = max(regions[i].xy - nearSource, nearSource - regions[i].zw);
+    proximity = max(proximity, 1.0 - smoothstep(0.0, 0.035, max(outside.x, outside.y)));
+  }
   vec2 samplePoint = origin + (uv - origin - vec2(mix(pan.x, pan.y, proximity), 0.0)) / mix(scale.x, scale.y, proximity);
   gl_FragColor = texture2D(photo, clamp(focus + (samplePoint - focus) * crop, 0.0, 1.0));
 }`;
@@ -49,7 +60,8 @@ function loadImage(src: string) {
 }
 
 type Motion = ReturnType<typeof parallaxMotion>;
-type Frame = {x: number; y: number; pan: boolean; motion: Motion; width: number; height: number};
+export type Foreground = {view: ReturnType<typeof markView>; motion: MarkMotion; marks: NonNullable<PhotoSpec["marks"]>};
+type Frame = {foreground?: Foreground; x: number; y: number; pan: boolean; motion: Motion; width: number; height: number};
 
 function prepare(gl: WebGLRenderingContext, photo: HTMLImageElement, depth: HTMLImageElement) {
   const {VERTEX_SHADER, FRAGMENT_SHADER, TEXTURE_2D, CLAMP_TO_EDGE, LINEAR} = gl;
@@ -85,7 +97,7 @@ function prepare(gl: WebGLRenderingContext, photo: HTMLImageElement, depth: HTML
     gl.uniform1i(gl.getUniformLocation(program, name), i);
     return texture;
   });
-  const [crop, focus, origin, scale, pan] = ["crop", "focus", "origin", "scale", "pan"]
+  const [crop, focus, origin, scale, pan, count, regions] = ["crop", "focus", "origin", "scale", "pan", "markCount", "regions[0]"]
     .map(name => gl.getUniformLocation(program, name));
   if (gl.getError() !== gl.NO_ERROR) throw new Error("Could not upload parallax textures");
   return {
@@ -97,6 +109,18 @@ function prepare(gl: WebGLRenderingContext, photo: HTMLImageElement, depth: HTML
       gl.uniform2f(origin, frame.pan ? 0.5 : x, frame.pan ? 0.5 : y);
       gl.uniform2f(scale, motion.farScale, motion.nearScale);
       gl.uniform2f(pan, motion.farPan, motion.nearPan);
+      gl.uniform1i(count, frame.foreground?.marks.length ?? 0);
+      if (frame.foreground) {
+        const {view, motion: near, marks} = frame.foreground;
+        gl.uniform2f(crop, view.crop.x, view.crop.y);
+        gl.uniform2f(origin, near.origin.x, near.origin.y);
+        gl.uniform2f(scale, 1 + (near.scale - 1) * 0.45, near.scale);
+        gl.uniform2f(pan, near.pan * 0.45, near.pan);
+        gl.uniform4fv(regions, marks.flatMap(mark => {
+          const {left, top, right, bottom} = markBounds(mark);
+          return [left - 0.012, top - 0.012, right + 0.012, bottom + 0.012];
+        }));
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     dispose() {
@@ -108,18 +132,20 @@ function prepare(gl: WebGLRenderingContext, photo: HTMLImageElement, depth: HTML
 }
 
 /** The flat picture beneath this canvas also covers a failed depth decode or unavailable WebGL. */
-export function Parallax({src, x, y, move, t, duration}: {
-  src: string; x: number; y: number; move: PhotoSpec["move"]; t: number; duration: number;
+export function Parallax({src, x, y, move, t, duration, foreground}: {
+  foreground?: Foreground; src: string; x: number; y: number; move: PhotoSpec["move"]; t: number; duration: number;
 }) {
-  const {width, height} = useVideoConfig();
+  const video = useVideoConfig();
+  const width = foreground ? Math.max(1, Math.round(video.width * foreground.view.width / MARK_STAGE.width)) : video.width;
+  const height = foreground ? Math.max(1, Math.round(video.height * foreground.view.height / MARK_STAGE.height)) : video.height;
   const {delayRender, continueRender} = useDelayRender();
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<ReturnType<typeof prepare> | null>(null);
   const current = useRef<Frame>(null);
   useLayoutEffect(() => {
-    current.current = {x, y, pan: move.startsWith("pan-"), motion: parallaxMotion(move, t, duration), width, height};
+    current.current = {foreground, x, y, pan: move.startsWith("pan-"), motion: parallaxMotion(move, t, duration), width, height};
     renderer.current?.draw(current.current);
-  }, [x, y, move, t, duration, width, height]);
+  }, [foreground, x, y, move, t, duration, width, height]);
 
   useLayoutEffect(() => {
     const element = canvas.current!;

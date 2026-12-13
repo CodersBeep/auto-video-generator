@@ -7,6 +7,8 @@ scene until the card has been read. The constants mirror the components; keep th
 import math
 import re
 
+import photo_marks
+
 READ_HOLD = 1.2              # seconds the card's last words stay whole on screen (check.ts READ_HOLD)
 # documentary/Document.tsx
 PAPER_IN, SWEEP, STAMP_LAND = 0.9, 0.7, 0.35
@@ -131,7 +133,9 @@ def cutaway_seconds(cutaway):
 
 
 def photo_seconds(photo):
-    return photo.get("start", 0) + PHOTO_TEXT_IN + READ_HOLD if photo.get("caption") or photo.get("heading") else 0.0
+    caption = photo.get("start", 0) + PHOTO_TEXT_IN + READ_HOLD if photo.get("caption") or photo.get("heading") else 0.0
+    marks = photo_marks.seconds(photo)
+    return max(caption, marks + 0.25 if marks else 0.0)
 
 
 def before_after_seconds(pair):
@@ -237,6 +241,11 @@ def fit(scene):
         if picture and (at := hit(picture)) is not None:
             picture["start"] = round(max(0, at), 2)
             moved.append(f"{scene['id']} {key} on \"{picture['at_word']}\" at {picture['start']:.2f}s")
+    for key in ("photo", "clip"):
+        for item in photo_marks.entries(scene.get(key, {})):
+            if (at := hit(item)) is not None:
+                item["start"] = round(max(0, at), 2)
+                moved.append(f"{scene['id']} {key} mark on \"{item['at_word']}\" at {item['start']:.2f}s")
     for key, keyword in keywords(scene):
         if (at := hit(keyword)) is not None:
             keyword["start"] = round(max(0, at), 2)

@@ -1,3 +1,4 @@
+import {stagedMarks} from "./marks";
 import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle} from "./evidence";
 import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
   cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
@@ -646,6 +647,7 @@ export const Clip = z.object({
   source: z.string().trim().min(1),
   media_seconds: z.number().min(3).max(8),
   grade: clipGrade,
+  ...stagedMarks,
   caption: overlayCopy(8, 48).optional(),
   atmosphere: Atmosphere.optional(),
 }).strict();
@@ -654,6 +656,7 @@ export type ClipSpec = z.infer<typeof Clip>;
 export const Photo = z.object({
   ...photoFields,
   ...photoLook,
+  ...stagedMarks,
   caption: overlayCopy(8, 48).optional(),
   heading: overlayCopy(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
