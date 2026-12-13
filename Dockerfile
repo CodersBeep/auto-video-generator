@@ -16,12 +16,18 @@ RUN npx tsc --noEmit
 FROM eclipse-temurin:21-jdk-jammy
 # Chrome headless shell libraries are for Remotion rendering.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ffmpeg fonts-dejavu-core python3 python3-venv \
+    && apt-get install -y --no-install-recommends curl espeak-ng ffmpeg fonts-dejavu-core git python3 python3-venv \
        libnss3 libdbus-1-3 libatk1.0-0 libgbm1 libasound2 libxrandr2 libxkbcommon0 libxfixes3 \
        libxcomposite1 libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2 \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv /opt/video-python \
     && /opt/video-python/bin/pip install --no-cache-dir "anthropic<1" "faster-whisper<2" "google-auth[requests]<3"
+# Ubuntu Jammy ships Python 3.10, within Prakriti's supported range.
+RUN python3 -m venv /opt/prakriti-python \
+    && /opt/prakriti-python/bin/pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
+    && /opt/prakriti-python/bin/pip install --no-cache-dir \
+       "prakriti-tts @ git+https://github.com/anand34577/prakriti.git@ceb053900777f357e82fb896eb62319d1a8ca38d" \
+    && /opt/prakriti-python/bin/python -c 'from huggingface_hub import snapshot_download; snapshot_download("anand-k-maurya/prakriti-v1", allow_patterns=["config.json", "prakriti.safetensors", "voices/*", "voices.json", "lexicon.json"])'
 # Use the standalone release so yt-dlp stays independent of the app's Python environment.
 RUN case "$(dpkg --print-architecture)" in \
       amd64) asset=yt-dlp_linux; checksum=249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d ;; \
@@ -34,6 +40,7 @@ RUN case "$(dpkg --print-architecture)" in \
     && chmod 0755 /usr/local/bin/yt-dlp \
     && /usr/local/bin/yt-dlp --version
 ENV PATH="/opt/video-python/bin:${PATH}" \
+    PRAKRITI_PYTHON=/opt/prakriti-python/bin/python \
     STORAGE_BASE_DIR=/var/data \
     SPRING_PROFILES_ACTIVE=sqlite \
     ANIMATOR_CONCURRENCY=1

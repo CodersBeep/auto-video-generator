@@ -51,6 +51,23 @@ test("beats keep to three sentences, and text goes over story and map pictures o
   assert.ok(both.problems.some(p => p.includes("give at_word or at, not both")));
 });
 
+test("beats accept optional delivery settings with bounded intensity", () => {
+  const beat = {id: "b1", say: "A line.", show: {type: "story"}};
+  const delivery = {tone: "empathetic", intensity: 1, pace: "slow"};
+  const {topic, problems} = checkTopic(minimal([{...beat, ...delivery}]));
+  assert.deepEqual(problems, []);
+  const parsed = topic!.chapters[0].beats[0];
+  assert.deepEqual({tone: parsed.tone, intensity: parsed.intensity, pace: parsed.pace}, delivery);
+  for (const override of [{tone: "happy"}, {intensity: -0.01}, {intensity: "0.5"}, {pace: "fast"}]) {
+    const invalid = checkTopic(minimal([{...beat, ...override}]));
+    assert.ok(invalid.problems[0].startsWith(`chapters.0.beats.0.${Object.keys(override)[0]}:`));
+  }
+  const episode = Episode.parse({version: 1, cast: {}, scenes: [
+    {id: "b1", narration: "A line.", duration: 2, setting: {id: "plain"}, voice: delivery},
+  ]});
+  assert.deepEqual(episode.scenes[0].voice, delivery);
+});
+
 test("figures are written as digits with a short unit", () => {
   const good = checkTopic(minimal([{id: "b1", say: "Just 2.1 kilometres.", show: {type: "number", value: "2.1 km", label: "up"}}]));
   assert.deepEqual(good.problems, []);

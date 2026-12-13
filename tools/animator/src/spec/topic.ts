@@ -8,7 +8,7 @@ import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
   CommonsTitle, HostLook, HostShot, hostBesideFields, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
   Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle,
-  courtesyText, splitFields, waveFields} from "./schema";
+  courtesyText, splitFields, waveFields, VoiceDelivery} from "./schema";
 import {checkSoundbiteBeat, checkSoundbiteTopic, SILENT_CLIP_MAX, SOUNDBITE_MAX, soundbiteInput} from "./soundbite";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
@@ -426,6 +426,7 @@ export const Beat = z.object({
   id,
   /** 1 to 3 sentences of narration. The beat lasts as long as the voice, plus `hold`. Empty for a soundbite. */
   say: z.string().trim().max(600),
+  ...VoiceDelivery.shape,
   show: Show.optional(),
   shows: z.array(CutShow).min(2).optional(),
   pictures: z.array(pictureQuery).optional(),
@@ -830,7 +831,8 @@ export function topicManifest() {
       "a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from " +
       "the series card on",
     beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], pictures[] (extra image search queries), atmosphere? (dust|haze|heat|clouds|rain for photos and clips), over[] (stamp, number, person), transition, hold (seconds of " +
-      "silence after the line), music (bed|low|silent|swell)}",
+      "silence after the line), music (bed|low|silent|swell), tone?, intensity? (0–1), pace? (slow|normal|quick)}",
+    narration_tones: VoiceDelivery.shape.tone.unwrap().options,
     show: SHOW_TYPES,
     shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
     documentary_pace: "Aim for 1.9 s shots and a mix of roughly 35% presenter, 35% footage, 15% highlighted book pages and " +
