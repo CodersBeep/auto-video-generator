@@ -262,8 +262,8 @@
               "type": "stamp",
               "style": "chip",
               "date": "23 APR 2025",
-              "at_word": "April",
-              "duration": 3
+              "at_word": "In",
+              "duration": 2.5
             }
           ],
           "hold": 0.2
@@ -347,7 +347,7 @@
               "youtube": "zF6-zkEBTpg",
               "grade": "bw",
               "caption": "India Breaks Free • British Pathé",
-              "at_word": "Jawaharlal",
+              "at_word": "rose",
               "start": 24.68
             }
           ],
@@ -356,8 +356,8 @@
               "type": "stamp",
               "style": "chip",
               "date": "14 AUG 1947",
-              "at_word": "14",
-              "duration": 3
+              "at_word": "Towards",
+              "duration": 2.5
             }
           ],
           "hold": 0.2
@@ -490,8 +490,8 @@
               "type": "stamp",
               "style": "chip",
               "date": "22 OCT 1947",
-              "at_word": "22",
-              "duration": 3
+              "at_word": "On",
+              "duration": 2.5
             }
           ],
           "hold": 0.2
@@ -586,8 +586,8 @@
               "type": "stamp",
               "style": "chip",
               "date": "AUG 1965",
-              "at_word": "August",
-              "duration": 3
+              "at_word": "In",
+              "duration": 2.5
             }
           ],
           "hold": 0.2
@@ -686,7 +686,7 @@
               "type": "stamp",
               "style": "chip",
               "date": "3 DEC 1971",
-              "at_word": "3",
+              "at_word": "On",
               "duration": 2.5
             }
           ],
@@ -759,7 +759,7 @@
               "type": "clip",
               "youtube": "C0fMfqBzvTA",
               "caption": "Pokhran test site • AP Archive",
-              "at_word": "Prime",
+              "at_word": "Atal",
               "keyword": {
                 "text": "POKHRAN",
                 "place": "top",
@@ -773,8 +773,8 @@
               "type": "stamp",
               "style": "chip",
               "date": "11 MAY 1998",
-              "at_word": "11",
-              "duration": 3
+              "at_word": "On",
+              "duration": 2.5
             }
           ],
           "hold": 0.2
@@ -968,7 +968,7 @@
               "type": "clip",
               "youtube": "aeCuP7QAsyM",
               "caption": "Pahalgam attack • AP Archive",
-              "at_word": "gunmen",
+              "at_word": "killed",
               "keyword": {
                 "text": "PAHALGAM",
                 "place": "top",
@@ -982,7 +982,7 @@
               "type": "stamp",
               "style": "chip",
               "date": "22 APR 2025",
-              "at_word": "22",
+              "at_word": "Then",
               "duration": 2.5
             }
           ],
