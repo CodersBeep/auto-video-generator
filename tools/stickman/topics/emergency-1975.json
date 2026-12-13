@@ -231,7 +231,6 @@
               "youtube": "00Wki-f4Ykk",
               "start": 123,
               "duration": 3.25,
-              "frame": "film",
               "grade": "warm",
               "caption": "Press coverage • 1975 archive",
               "at_word": "Newspaper"
@@ -253,7 +252,6 @@
               "youtube": "YFOSkd9BxUo",
               "start": 201,
               "duration": 3.0,
-              "frame": "film",
               "grade": "warm",
               "caption": "Janata victory rally • 1977",
               "at_word": "India"
@@ -312,7 +310,6 @@
               "youtube": "00Wki-f4Ykk",
               "start": 143,
               "duration": 3.15,
-              "frame": "film",
               "grade": "warm",
               "caption": "Election campaign archive",
               "at_word": "Rae"
@@ -341,7 +338,6 @@
               "youtube": "X2jXSGvVBZ0",
               "start": 0.8,
               "duration": 3.3,
-              "frame": "film",
               "grade": "warm",
               "caption": "Demands for dismissal • AP Archive",
               "keyword": {
@@ -380,7 +376,6 @@
               "youtube": "dk22Mh3_p8E",
               "start": 6,
               "duration": 3.3,
-              "frame": "film",
               "grade": "warm",
               "caption": "Indira Gandhi • ITN interview, 1976",
               "at_word": "She"
@@ -414,7 +409,6 @@
               "youtube": "00Wki-f4Ykk",
               "start": 1311,
               "duration": 3.35,
-              "frame": "film",
               "grade": "warm",
               "caption": "Jayaprakash Narayan • 1975 archive"
             },
@@ -457,7 +451,6 @@
               "youtube": "dk22Mh3_p8E",
               "start": 40,
               "duration": 2.5,
-              "frame": "film",
               "grade": "warm",
               "caption": "Indira Gandhi • ITN interview, 1976",
               "at_word": "changed"
@@ -481,7 +474,6 @@
               "youtube": "23IMQ9o8pM8",
               "start": 50.6,
               "duration": 3.25,
-              "frame": "film",
               "grade": "bw",
               "caption": "Indira Gandhi • Mauritius interview, 1976"
             },
@@ -570,7 +562,6 @@
               "youtube": "00Wki-f4Ykk",
               "start": 186,
               "duration": 3.15,
-              "frame": "film",
               "grade": "warm",
               "caption": "Police and crowd • 1975 archive",
               "keyword": {
@@ -626,7 +617,6 @@
             "speaker": "Indira Gandhi",
             "moment": "broadcast to the nation · July 1975",
             "language": "en",
-            "frame": "film",
             "grade": "bw",
             "subtitles": [
               {
@@ -657,7 +647,6 @@
               "youtube": "dk22Mh3_p8E",
               "start": 19,
               "duration": 3.2,
-              "frame": "film",
               "grade": "warm",
               "caption": "Indira Gandhi • ITN interview, 1976"
             },
@@ -737,7 +726,6 @@
               "youtube": "rqUgz9_gC_k",
               "start": 3.5,
               "duration": 3.35,
-              "frame": "film",
               "grade": "warm",
               "caption": "Supporters celebrate • AP Archive"
             },
@@ -764,7 +752,6 @@
               "youtube": "aCH3znvr4yg",
               "start": 0.75,
               "duration": 3.3,
-              "frame": "film",
               "grade": "warm",
               "caption": "Supreme Court exterior • 1978",
               "at_word": "Could",
@@ -820,7 +807,6 @@
               "youtube": "00Wki-f4Ykk",
               "start": 1304.4,
               "duration": 3.2,
-              "frame": "film",
               "grade": "warm",
               "caption": "Parliament House • 1975 archive",
               "keyword": {
@@ -849,7 +835,6 @@
               "youtube": "aCH3znvr4yg",
               "start": 6.55,
               "duration": 3.4,
-              "frame": "film",
               "grade": "warm",
               "caption": "Sanjay Gandhi • archive footage, 1978",
               "keyword": {
@@ -863,7 +848,6 @@
               "youtube": "dk22Mh3_p8E",
               "start": 69,
               "duration": 3.3,
-              "frame": "film",
               "grade": "warm",
               "caption": "Indira Gandhi • ITN interview, 1976",
               "at_word": "officials"
@@ -897,7 +881,6 @@
               "youtube": "23IMQ9o8pM8",
               "start": 56,
               "duration": 3.25,
-              "frame": "film",
               "grade": "bw",
               "caption": "Indira Gandhi • Mauritius interview, 1976",
               "at_word": "She"
@@ -932,7 +915,6 @@
               "youtube": "4VSuk-4-Nvg",
               "start": 20.55,
               "duration": 3.25,
-              "frame": "film",
               "grade": "warm",
               "caption": "Election campaign • 1977",
               "at_word": "Crowds"
@@ -958,7 +940,6 @@
               "youtube": "cPp6jKjyILs",
               "start": 13.85,
               "duration": 3.1,
-              "frame": "film",
               "grade": "warm",
               "caption": "Voting in Lucknow • March 1977",
               "keyword": {
@@ -1043,7 +1024,6 @@
             "speaker": "Atal Bihari Vajpayee",
             "moment": "Janata victory rally · March 1977",
             "language": "hi",
-            "frame": "film",
             "grade": "warm",
             "subtitles": [
               {
@@ -1078,7 +1058,6 @@
               "youtube": "Nt04-ex5THI",
               "start": 21.25,
               "duration": 3.2,
-              "frame": "film",
               "grade": "warm",
               "caption": "Morarji Desai takes the oath",
               "at_word": "took"

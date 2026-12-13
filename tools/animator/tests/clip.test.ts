@@ -60,7 +60,10 @@ test("courtesy show inputs require a valid ID and explicit source time or a quer
 test("the episode stages required clips and the sheet labels them", t => {
   const episode = Episode.parse(input);
   assert.deepEqual(check(input).problems, []);
-  assert.match(check({scenes: [{...input.scenes[0], duration: 1}]}).problems.join(), /clip caption.*needs/);
+  // Only a framed clip shows its caption, so only a framed clip needs time to read it.
+  assert.match(check({scenes: [{...input.scenes[0], duration: 1, clip: {...clip, frame: "film"}}]}).problems.join(),
+    /clip caption.*needs/);
+  assert.doesNotMatch(check({scenes: [{...input.scenes[0], duration: 1}]}).problems.join(), /clip caption/);
   assert.deepEqual(sheetMoments(episode).map(moment => moment.kind), ["clip"]);
   const folder = mkdtempSync(path.join(os.tmpdir(), "clip-test-"));
   t.after(() => rmSync(folder, {recursive: true, force: true}));
@@ -72,7 +75,7 @@ test("the episode stages required clips and the sheet labels them", t => {
   assert.ok(existsSync(path.join(staged.publicDir, "episode-assets", clip.src)));
 });
 
-test("the muted archival player carries its grade, caption and credit and holds the last frame", () => {
+test("full-screen footage carries its grade, the old-film finish and one corner credit, and holds the last frame", () => {
   const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
     renderToStaticMarkup: (node: ReactElement) => string;
   };
@@ -85,8 +88,11 @@ test("the muted archival player carries its grade, caption and credit and holds 
   assert.match(markup, /<video[^>]+muted/);
   assert.match(markup, /<video[^>]+object-fit:cover/);
   assert.match(markup, /grayscale\(1\)/);
-  assert.match(markup, /The river rising/);
-  assert.match(markup, /Video: Jane Doe, CC BY 4\.0, Internet Archive/);
+  assert.match(markup, /data-old-film-vignette/);
+  assert.match(markup, /data-old-film-flicker/);
+  // No caption box over full-screen footage: the free clip's credit is the one small line in the top-right corner.
+  assert.doesNotMatch(markup, /The river rising/);
+  assert.match(markup, /data-corner-credit="true"[^>]*top:8%;right:7%[^>]*white-space:nowrap[^>]*>.*Video: Jane Doe, CC BY 4\.0, Internet Archive/);
   assert.equal(clipFrame(10, 24, 3.1), 10);
   assert.equal(clipFrame(100, 24, 3.1), 74);
   assert.equal(clipFrame(90, 30, 3), 89);
@@ -125,4 +131,21 @@ test("courtesy footage holds its last frame after its display limit and sits in 
   assert.equal(clipVisible(143, 24, 6), true);
   assert.equal(clipVisible(144, 24, 6), false);
   assert.equal(Episode.safeParse({scenes: [{...scene, clip: {...courtesy, display_seconds: 6.1}}]}).success, false);
+});
+
+test("full-screen courtesy footage shows one small COURTESY line in the top-right corner and no caption", () => {
+  const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
+    renderToStaticMarkup: (node: ReactElement) => string;
+  };
+  const courtesy = {...clip, licence: "courtesy", courtesy: "Courtesy: AP Archive", display_seconds: 2};
+  const episode = Episode.parse({scenes: [{...input.scenes[0], clip: courtesy}]});
+  const markup = renderToStaticMarkup(createElement(Player, {
+    component: () => documentaryPicture(episode, episode.scenes[0], resolveTheme(episode.theme), 1, episode.fps, 1920, 1080),
+    compositionWidth: 1920, compositionHeight: 1080, durationInFrames: 144, fps: episode.fps, controls: false,
+  }));
+  assert.match(markup, /data-clip-full-bleed/);
+  assert.doesNotMatch(markup, /data-media-frame/);
+  assert.equal(markup.match(/COURTESY:/g)?.length, 1);
+  assert.match(markup, /data-corner-credit="true" data-courtesy=""[^>]*font:800 1.6cqh[^>]*>COURTESY: AP Archive</);
+  assert.doesNotMatch(markup, /The river rising/);
 });

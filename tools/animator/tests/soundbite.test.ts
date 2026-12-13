@@ -5,6 +5,7 @@ import {createElement, type ReactElement} from "react";
 import {test} from "node:test";
 import {mediaFrameLayout} from "../src/documentary/MediaFrame";
 import {soundbiteFrame, soundbiteLayout, soundbiteLine} from "../src/documentary/Soundbite";
+import {cornerCreditPlace} from "../src/documentary/Photo";
 import {documentaryPicture} from "../src/engine/Episode";
 import {check} from "../src/spec/check";
 import {Episode} from "../src/spec/schema";
@@ -83,7 +84,7 @@ test("a compiled soundbite validates its record and only soundbites run past six
   }
 });
 
-test("the soundbite draws its footage in the clip frame, a lower-third naming the speaker, and subtitles", () => {
+test("the soundbite plays its footage full screen with a lower-third naming the speaker, and subtitles", () => {
   const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
     renderToStaticMarkup: (node: ReactElement) => string;
   };
@@ -94,28 +95,37 @@ test("the soundbite draws its footage in the clip frame, a lower-third naming th
   }));
   const early = render(1);
   assert.match(early, /data-soundbite/);
-  assert.match(early, /data-media-frame/);      // the framed media of section 3, as any documentary clip
-  assert.match(early, /data-media-frame="true"[^>]*top:8%/);
-  assert.match(early, /data-clip-framed/);
+  // Full screen with the old-film finish, as any documentary footage, and the courtesy line in the top-right corner.
+  assert.match(early, /data-clip-full-bleed/);
+  assert.doesNotMatch(early, /data-media-frame/);
+  assert.match(early, /data-old-film-vignette/);
   assert.match(early, /<video[^>]+muted/);      // the picture stays silent: the audio mix plays the excerpt's sound
-  assert.match(early, /data-soundbite-lower-third/);
+  assert.match(early, /data-soundbite-lower-third="true"[^>]*left:7(?:\.0+\d*)?%[^>]*top:12%/);
   assert.match(early, /Indira Gandhi/);
   assert.match(early, /radio broadcast · 26 June 1975/);
-  assert.match(early, /COURTESY: Prasar Bharati Archives/);
+  assert.match(early, /data-corner-credit[^>]*>COURTESY: Prasar Bharati Archives</);
   assert.match(early, /The President has proclaimed Emergency\./);
-  assert.match(early, /data-soundbite-subtitle="true"[^>]*bottom:8\.5%/);
+  assert.match(early, /data-soundbite-subtitle="true"[^>]*bottom:9%/);
   assert.match(early, /data-soundbite-original[^]*>राष्ट्रपति/);
   const between = render(4.2);
   assert.doesNotMatch(between, /data-soundbite-subtitle/);
   assert.match(render(6), /There is no need to panic\./);
   assert.equal(soundbiteLine(episode.scenes[0].clip!.soundbite!.lines, 9), undefined);
-  assert.equal(soundbiteFrame(episode.scenes[0].clip!).frame, "film");
+  assert.equal(soundbiteFrame(episode.scenes[0].clip!).frame, "full-bleed");
+  // A topic can still ask for the media frame.
+  const framed = Episode.parse({scenes: [{...scene, clip: {...clip, frame: "film"}}]});
+  const inFrame = renderToStaticMarkup(createElement(Player, {
+    component: () => documentaryPicture(framed, framed.scenes[0], resolveTheme(framed.theme), 1, framed.fps, 1920, 1080),
+    compositionWidth: 1920, compositionHeight: 1080, durationInFrames: 192, fps: framed.fps, controls: false,
+  }));
+  assert.match(inFrame, /data-media-frame="true"[^>]*top:8%/);
+  assert.match(inFrame, /data-soundbite-subtitle="true"[^>]*bottom:8\.5%/);
 });
 
 test("framed subtitles sit inside the sheet safe area below the credit", () => {
   const theme = resolveTheme(Episode.parse({scenes: [scene]}).theme);
   const {rect, below} = mediaFrameLayout(theme, true);
-  const framed = soundbiteLayout(Episode.parse({scenes: [scene]}).scenes[0].clip!, theme);
+  const framed = soundbiteLayout(Episode.parse({scenes: [{...scene, clip: {...clip, frame: "film"}}]}).scenes[0].clip!, theme);
   assert.ok(framed.lowerThird.left > rect.left * 100 && framed.lowerThird.top > rect.top * 100);
   assert.ok(framed.lowerThird.left + framed.lowerThird.maxWidth < rect.right * 100);
   const area = safeArea(theme);
@@ -124,7 +134,22 @@ test("framed subtitles sit inside the sheet safe area below the credit", () => {
   assert.ok((1 - framed.subtitleBottom / 100) * FRAME.height <= area.y1);
   assert.ok(framed.subtitleSide / 100 * FRAME.width >= area.x0);
   assert.ok((1 - framed.subtitleSide / 100) * FRAME.width <= area.x1);
-  const bleed = Episode.parse({scenes: [{...scene, clip: {...clip, frame: "full-bleed"}}]}).scenes[0].clip!;
+});
+
+test("full-screen soundbite subtitles and the lower-third stay inside the safe area, clear of the corner credit", () => {
+  const theme = resolveTheme(Episode.parse({scenes: [scene]}).theme);
+  const bleed = Episode.parse({scenes: [scene]}).scenes[0].clip!;
   assert.equal(soundbiteFrame(bleed).frame, "full-bleed");
-  assert.equal(soundbiteLayout(bleed, theme).lowerThird.left, theme.spacing.safe_x * 100);
+  const layout = soundbiteLayout(bleed, theme);
+  const area = safeArea(theme);
+  assert.equal(layout.lowerThird.left, theme.spacing.safe_x * 100);
+  assert.ok(layout.subtitleTop !== undefined);
+  assert.ok(layout.subtitleTop / 100 * FRAME.height >= area.y0);
+  assert.ok((1 - layout.subtitleBottom / 100) * FRAME.height <= area.y1);
+  assert.ok(layout.subtitleSide / 100 * FRAME.width >= area.x0);
+  assert.ok((1 - layout.subtitleSide / 100) * FRAME.width <= area.x1);
+  // The corner credit is one line above the lower-third, on the right; the lower-third starts under it.
+  const credit = cornerCreditPlace(theme);
+  assert.ok(credit.top / 100 * FRAME.height >= area.y0 && credit.right / 100 * FRAME.width >= area.x0);
+  assert.ok(layout.lowerThird.top >= credit.top + 2.5);
 });

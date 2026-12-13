@@ -166,7 +166,8 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (scene.photo && (scene.photo.caption || scene.photo.heading)) {
     late("the photo text", scene.photo.start + PHOTO_TEXT_IN + READ_HOLD);
   }
-  if (scene.clip?.caption) late("the clip caption", PHOTO_TEXT_IN + READ_HOLD);
+  // Full-screen footage shows no caption (one corner credit only); a framed clip shows it under the frame.
+  if (scene.clip?.caption && scene.clip.frame === "film") late("the clip caption", PHOTO_TEXT_IN + READ_HOLD);
   if (scene.before_after) late("the before/after", scene.before_after.start + WIPE_SECONDS + READ_HOLD);
   if (scene.keyword && !(scene.photo || scene.clip || scene.cutout || scene.map)) problems.push("a keyword goes over a photo, clip, cutout or map");
   for (const entry of [scene.keyword, scene.split?.left.keyword, scene.split?.right.keyword]) {
@@ -528,7 +529,7 @@ export function manifest() {
       host: "scene.host {framing, gesture?, at_word?, beside?: {photo, name, at_word, start}}: a front-view desk presenter with timed speech and an optional credited portrait. The episode host look applies to every shot.",
       picture_cuts: "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
       photo: "scene.photo {src, title, author, licence, licence_url, file_url, courtesy?, style, grade, caption?, heading?, move, motion?, atmosphere?, focus, start, marks?, group_label?, dim_previous?, source_size?}: framed (in the media frame: a rounded 16:9 frame at 75% width, the heading or keyword above it and the caption and credit below; the frame pushes in) or full-bleed photo. The heading and caption fade in at start. An adjacent .depth.png enables parallax on full-bleed photos, and on framed photos with motion parallax.",
-      clip: "scene.clip {src, title, author, licence, licence_url, file_url, source, media_seconds, grade, caption?, atmosphere?, frame? (film: in the media frame; full-bleed), marks?, group_label?, dim_previous?, source_size?}: silent archival footage. Courtesy clips use licence courtesy and require courtesy and display_seconds (up to 6 s).",
+      clip: "scene.clip {src, title, author, licence, licence_url, file_url, source, media_seconds, grade, caption?, atmosphere?, frame? (full-bleed: full screen with an old-film vignette and one corner credit; film: in the media frame), marks?, group_label?, dim_previous?, source_size?}: silent archival footage. Courtesy clips use licence courtesy and require courtesy and display_seconds (up to 6 s).",
       marks: "Photo and clip marks are {kind: circle|box|arrow, x, y, r or w,h or to_x,to_y, label?, color?, start, at_word?}. Coordinates are fractions of the uncropped source. Include source_size [width,height] when marks are present. Optional group_label {text,start,at_word?} and dim_previous.",
       keyword: "scene.keyword {text, sub?, place, start}: gold serif text typed over a photo, clip, cutout or map.",
       split: "scene.split {left, right (photo source and credit plus optional keyword), heading?, colour}: two photos with a glowing divider.",
