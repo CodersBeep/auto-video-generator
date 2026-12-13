@@ -1,7 +1,7 @@
-"""Aligned narration with Google Cloud Gemini or local Prakriti.
+"""Google Cloud Gemini narration. The voice and the delivery prompt come from .env (GOOGLE_TTS_VOICE, GOOGLE_TTS_STYLE).
 
-NARRATION_ENGINE=prakriti uses the local engine. For Gemini, GOOGLE_TTS_VOICE and GOOGLE_TTS_STYLE set the voice and
-the documentary delivery prompt. With neither set Gemini keeps Orus and the Everest prompt, which myths always use.
+With neither set, narration keeps the Orus voice and the Everest delivery prompt. Myths always keep the storyteller
+prompt; GOOGLE_TTS_STYLE is for documentaries, and a documentary with a voice set but no style gets DOCUMENTARY_STYLE.
 """
 import argparse
 import base64
@@ -18,10 +18,10 @@ import wave
 
 from functools import lru_cache
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import align
 import narration
-import prakriti_tts
 import repo_paths
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -220,7 +220,13 @@ def chunk_items(items, max_words, joined=()):
     Returns a list of lists of (key, text).
     """
     chunks, current, words, size = [], [], 0, 0
-    for group in narration.group_items(items, joined):
+    groups = []
+    for key, text in items:
+        if groups and key in joined:
+            groups[-1].append((key, text))
+        else:
+            groups.append([(key, text)])
+    for group in groups:
         line = " ".join(text for _, text in group)
         count = len(line.split())
         byte_count = len(line.encode("utf-8"))
@@ -289,6 +295,17 @@ def refine_cuts(cuts, quiet, reach=.8):
     return out if all(a < b for a, b in zip(out, out[1:])) else list(cuts)
 
 
+def write_cache(path, data):
+    temporary = NamedTemporaryFile(dir=path.parent, delete=False)
+    temporary_path = Path(temporary.name)
+    try:
+        with temporary:
+            temporary.write(data)
+        temporary_path.replace(path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
 def take_for(text, ffmpeg, work, name, aligner=None, requester=None, *, voice=VOICE, style=STYLE):
     """(wav path, words) for one take of narration text, from the cache or one request. Words are unsqueezed.
 
@@ -303,13 +320,10 @@ def take_for(text, ffmpeg, work, name, aligner=None, requester=None, *, voice=VO
         try:
             pcm = synthesize(text, requester, voice=voice, style=style)
         except NarrationBlocked:
-            narration.write_cache(blocked_path, b"blocked")
+            write_cache(blocked_path, b"blocked")
             raise
-        narration.write_cache(pcm_path, pcm)
-    return align_take(text, ffmpeg, pcm_path, words_path, Path(work) / f"{name}.wav", aligner)
-
-
-def align_take(text, ffmpeg, pcm_path, words_path, wav, aligner):
+        write_cache(pcm_path, pcm)
+    wav = Path(work) / f"{name}.wav"
     # Level the takes alike (the loudness of each request varies); the voice is mixed again later.
     subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "s16le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", str(pcm_path),
                     "-af", "loudnorm=I=-16:TP=-1.5", "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(wav)], check=True)
@@ -322,41 +336,29 @@ def align_take(text, ffmpeg, pcm_path, words_path, wav, aligner):
     if words is None or len(words) != len(text.split()):
         words = (aligner or align.align)(text, wav)
         words = align.snap_words(words, align.silences(ffmpeg, wav))
-        narration.write_cache(words_path, json.dumps(words, ensure_ascii=False).encode("utf-8"))
+        write_cache(words_path, json.dumps(words, ensure_ascii=False).encode("utf-8"))
     return wav, words
 
 
-def narration_engine():
-    engine = (_env(("NARRATION_ENGINE",)).get("NARRATION_ENGINE") or "google").lower()
-    if engine not in ("google", "prakriti"):
-        raise ValueError("NARRATION_ENGINE must be google or prakriti")
-    return engine
-
-
 def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None, joined=(), cut_durations=None, slices=None,
-                  myth=False, voice_settings=None):
+                  myth=False):
     """Narrate each batch once and return its aligned MP3 clips by item key.
 
     `myth` keeps the storyteller prompt; otherwise the documentary voice and style from .env apply (voice_and_style).
-    `voice_settings` maps item keys to Prakriti delivery settings. Joined items use the first item's delivery.
 
     `cut_durations` receives each item's slice length; `slices` receives (take path, start, end) for each item, so a
     caller can cut the take again at other times (slot_timing.rebalance_lines)."""
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     out = {}
-    engine = narration_engine()
-    if engine == "prakriti":
-        config = _env(prakriti_tts.SETTINGS)
-    else:
-        voice, style = voice_and_style(myth)
+    voice, style = voice_and_style(myth)
 
     def build(chunk, wav, words, number):
         counts = [len(t.split()) for _, t in chunk]
         firsts = [sum(counts[:i]) for i in range(len(counts))]
         # A line start keeps a short natural beat (the picture adds its own hold); other pauses are capped.
         line_limit = max(.1, pace["NARRATION_LINE_GAP"] / 2)
-        squeezed = work / f"{engine}-take-{number}-tight.wav"
+        squeezed = work / f"google-take-{number}-tight.wav"
         words = squeeze_audio(ffmpeg, wav, words, align.silences(ffmpeg, wav), [f for (key, _), f in zip(chunk, firsts) if f and key not in joined], line_limit,
                               pace["NARRATION_MAX_PAUSE"], squeezed)
         length = (probe or _probe)(ffmpeg, squeezed)
@@ -385,15 +387,6 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
         nonlocal number
         number += 1
         text = chunk[0][1] + "".join((" " if key in joined else "\n\n") + part for key, part in chunk[1:])
-        if engine == "prakriti":
-            pcm, key = prakriti_tts.take_pcm(
-                chunk, joined, voice_settings or {}, pace["NARRATION_SENTENCE_PAUSE"], config, CACHE)
-            take = work / f"prakriti-take-{number}"
-            pcm_path = take.with_suffix(".pcm")
-            pcm_path.write_bytes(pcm)
-            wav, words = align_take(text, ffmpeg, pcm_path, CACHE / f"{key}.words.json", take.with_suffix(".wav"), aligner)
-            build(chunk, wav, words, number)
-            return
         try:
             wav, words = take_for(text, ffmpeg, work, f"google-take-{number}", aligner, requester, voice=voice, style=style)
         except NarrationBlocked as error:
@@ -408,13 +401,11 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
             return
         build(chunk, wav, words, number)
 
-    chunk_words = CHUNK_WORDS
-    if engine == "google":
-        value = _env(("NARRATION_GEMINI_CHUNK_WORDS",)).get("NARRATION_GEMINI_CHUNK_WORDS", "")
-        try:
-            chunk_words = int(value)
-        except ValueError:
-            pass
+    value = _env(("NARRATION_GEMINI_CHUNK_WORDS",)).get("NARRATION_GEMINI_CHUNK_WORDS", "")
+    try:
+        chunk_words = int(value)
+    except ValueError:
+        chunk_words = CHUNK_WORDS
     for chunk in chunk_items([(k, t.strip()) for k, t in items if t and t.strip()], max(1, chunk_words), joined):
         render_chunk(chunk)
     return out
@@ -457,17 +448,12 @@ def main():
     if not text:
         parser.error("narration text is empty")
     try:
-        if narration_engine() == "prakriti":
-            lines = [(index, line.strip()) for index, line in enumerate(text.splitlines()) if line.strip()]
-            pcm, _ = prakriti_tts.take_pcm(lines, (), {}, narration.settings()["NARRATION_SENTENCE_PAUSE"],
-                                           _env(prakriti_tts.SETTINGS), CACHE)
-        else:
-            voice, style = voice_and_style(args.myth)
-            pcm = synthesize(text, voice=voice, style=style)
+        voice, style = voice_and_style(args.myth)
+        pcm = synthesize(text, voice=voice, style=style)
         subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "s16le", "-ar", str(SAMPLE_RATE),
                         "-ac", "1", "-i", "-", "-c:a", "libmp3lame", str(args.output)],
                        input=pcm, check=True)
-    except (GoogleTTSError, prakriti_tts.PrakritiError, ValueError, OSError, subprocess.CalledProcessError) as error:
+    except (GoogleTTSError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 
 

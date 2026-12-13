@@ -68,9 +68,7 @@ import activities
 import shot_pacing
 import soundbites
 import narration
-import prakriti_tts
 import repo_paths
-from google_tts import _env
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 # The narration's measured pace (narration.DEFAULTS, overridable in .env; pace_calibration.py measures it).
@@ -1324,8 +1322,6 @@ def compile_topic(topic, *, stage=True, folder=None):
     last_view = None
     number = 0
     end_beat = None
-    default_tone = _env(("PRAKRITI_DEFAULT_TONE",)).get("PRAKRITI_DEFAULT_TONE") or prakriti_tts.DEFAULT_TONE
-    beat_voices = {}
     identity = series_identity(meta)
     groups = {}
     used = {beat["id"] for chapter in topic["chapters"] for beat in chapter.get("beats", [])}
@@ -1334,8 +1330,6 @@ def compile_topic(topic, *, stage=True, folder=None):
         role = chapter["role"]
         if role == "end":
             end_beat = (chapter.get("beats") or [None])[0]
-            if end_beat:
-                beat_voices["end"] = prakriti_tts.beat_voice(end_beat, default_tone, role=role)
             continue
         if role in ("chapter", "legacy") and not any((scene.get("card") or {}).get("series") for scene in scenes):
             scenes.append(series_card(meta, identity))
@@ -1355,8 +1349,6 @@ def compile_topic(topic, *, stage=True, folder=None):
             beats[0].setdefault("music", "low")  # the ending slows down: a quieter bed under the present day
             beats[-1].setdefault("hold", LEGACY_END_HOLD)
         for index, beat in enumerate(beats):
-            beat_voices[beat["id"]] = prakriti_tts.beat_voice(
-                beat, default_tone, role=role, cliffhanger=role == "chapter" and index == len(beats) - 1)
             beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
@@ -1503,9 +1495,6 @@ def compile_topic(topic, *, stage=True, folder=None):
     scenes = episode["scenes"]
     fill_clips(scenes, shows, meta["title"])
     for index, scene in enumerate(scenes):
-        group = (scene.get("sequence") or {}).get("group") or scene["id"]
-        if scene.get("narration") and group in beat_voices:
-            scene["voice"] = dict(beat_voices[group])
         if scene.get("host") or previous.get("host"):
             scene["transition_in"] = "cut"
             scene.pop("lead", None)

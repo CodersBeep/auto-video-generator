@@ -27,39 +27,6 @@ The publishing worker claims an upload, uses the channel’s OAuth credentials, 
 
 Set `GOOGLE_CLOUD_PROJECT` in `.env` and configure Google Application Default Credentials. For local development, run `gcloud auth application-default login`. Narration uses Gemini 3.1 Flash TTS on Google Cloud with the Orus voice and the delivery prompt from the Everest episode. Illustrated renders use Whisper for word timing. On local machines, set it up using the [animator README](tools/animator/README.md).
 
-### Local narration with Prakriti
-
-Set `NARRATION_ENGINE=prakriti` and `NARRATION_WPM=182` in `.env` for automatic CPU narration with Vaidehi. Set
-`NARRATION_ENGINE=google` or leave it unset to use Gemini. `PRAKRITI_VOICE` defaults to Vaidehi, and
-`PRAKRITI_DEFAULT_TONE` defaults to `calm`.
-
-The local interpreter defaults to `storage/cache/prakriti-venv/bin/python`. Set `PRAKRITI_PYTHON` to use another
-Prakriti virtualenv. To provision a new machine, install espeak-ng and use Python 3.10–3.12. Create the virtualenv,
-install the pinned package, and populate the model cache once before rendering.
-
-```sh
-python3.11 -m venv storage/cache/prakriti-venv
-storage/cache/prakriti-venv/bin/python -m pip install 'prakriti-tts @ git+https://github.com/anand34577/prakriti.git@ceb053900777f357e82fb896eb62319d1a8ca38d'
-storage/cache/prakriti-venv/bin/python -c 'from prakriti.tts import Prakriti; Prakriti.from_pretrained(device="cpu")'
-```
-
-The Docker image uses Ubuntu Jammy's Python 3.10, a separate virtualenv with CPU-only PyTorch, and weights cached
-during the build. Prakriti reads its model offline during renders.
-
-Topic beats can set `tone` (`neutral`, `calm`, `serious`, `empathetic`, `surprised`, `fear`, `sad`, or `whisper`),
-`intensity` (0–1), and `pace` (`slow`, `normal`, or `quick`). By default the cold open and each chapter's final
-beat use serious at 0.7 and slow, the closing question uses calm at 0.6 and slow, and other beats use
-`PRAKRITI_DEFAULT_TONE` at 0.4 and normal. Recompile a topic to apply a new default to its compiled scenes.
-
-Vaidehi read the same 72-word English passage at each pace with calm delivery and intensity 0.4. The measurements
-exclude silence inserted between lines.
-
-| Pace | Speed | Measured WPM |
-| --- | --- | --- |
-| Slow | 0.86 | 173.7 |
-| Normal | 0.92 | 181.9 |
-| Quick | 0.98 | 188.9 |
-
 ## Generate scripts from a topic
 
 Set `SCRIPT_GENERATION_API_KEY` and `SCRIPT_GENERATION_MODEL` in your local `.env` for your Chat Completions provider. Set `SCRIPT_GENERATION_TOKEN` to a separate secret for calling the generation routes. The default endpoint is OpenAI Chat Completions. Set `SCRIPT_GENERATION_ENDPOINT` to use another compatible endpoint. [Chat Completions API reference](https://developers.openai.com/api/reference/resources/chat)

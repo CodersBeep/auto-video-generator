@@ -4,7 +4,6 @@ services:
     runtime: docker
     # starter is 0.5 GB RAM. Remotion renders of the documentary episodes (270 MB output for
     # 3.5 minutes) need more; docs/known-issues.md item 2 suggests pro (4 GB) and a 10 GB disk.
-    # The Prakriti CPU engine needs about 1 GB RAM on its own. Use Render Pro for Prakriti renders.
     # Changing either raises the Render bill, so it stays a decision for the account owner.
     plan: starter
     numInstances: 1
