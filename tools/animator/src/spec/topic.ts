@@ -5,7 +5,7 @@ import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boa
 import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
-  MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
+  MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase, MapStyle, NUMBER_STYLES, PERSON_STYLES,
   CommonsTitle, HostLook, HostShot, hostBesideFields, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
   Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle,
   courtesyText, splitFields, waveFields} from "./schema";
@@ -57,6 +57,9 @@ export function sentences(text: string): string[] {
   return text.trim().split(/(?<=[.!?])\s+(?=\S)/).filter(Boolean);
 }
 
+/** The shows a ring or a name strap may sit over. */
+const FOOTAGE_SHOWS = ["photo", "clip", "host"];
+
 /** When an overlay appears: as the voice says a word, or a number of seconds into the beat (the start by default). */
 const timing = {
   at_word: z.string().trim().min(1).max(32).optional(),
@@ -72,7 +75,7 @@ const numberFields = {
   decimals: z.number().int().min(0).max(2).optional(),
   label: overlayCopy(10, 60),
   of: z.number().finite().positive().max(1e12).optional(),
-  style: z.enum(["count", "grid"]).optional(),
+  style: z.enum(NUMBER_STYLES).optional(),
 };
 
 export const StampOver = z.object({
@@ -104,6 +107,8 @@ const personFields = {
 export const PersonOver = z.object({
   type: z.literal("person"),
   ...personFields,
+  /** strap: a red name strap for a speaker, which may also sit over a photo, clip or host shot. */
+  style: z.enum(PERSON_STYLES).optional(),
   duration: z.number().min(2.5).max(12).optional(),
   ...timing,
 }).strict();
@@ -201,6 +206,10 @@ export const MapShow = z.object({
     .refine(line => !!line.boundary !== !!line.through, "give a boundary or points to run through, not both")
     .refine(line => !line.between || !!line.boundary, "between goes with a boundary")).max(4).optional(),
   heading: label(8, 48).optional(),
+  /** glow: a dark satellite look with the shaded regions lit up at their edges. */
+  style: MapStyle.optional(),
+  /** A photo (a Commons `file` or a `search`) or a `clip` on a panel beside the map, from `at_word` or `at`. */
+  beside: z.lazy(() => mapBeside).optional(),
 }).strict();
 
 /**
@@ -336,6 +345,14 @@ const clipInput = {
   duration: z.number().positive().max(SOUNDBITE_MAX).optional(),
   courtesy: courtesyText.optional(),
 };
+const mapBeside = z.object({
+  file: CommonsTitle.optional(),
+  search: pictureQuery.optional(),
+  clip: z.object(clipInput).strict().optional(),
+  caption: label(8, 48).optional(),
+  ...timing,
+}).strict().refine(beside => [beside.file, beside.search, beside.clip].filter(Boolean).length === 1,
+  "beside a map goes one photo (file or search) or one clip");
 export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, ...soundbiteInput, frame: clipFrameStyle.optional(), grade: clipGrade,
   ...topicMarks, caption: label(8, 48).optional(), atmosphere: Atmosphere.optional(), keyword}).strict();
 
@@ -405,7 +422,8 @@ const WikiShow = z.object({
   photo: CommonsTitle.optional(), ...timing,
 }).strict();
 const SearchShow = z.object({type: z.literal("search"), ...searchFields, ...timing}).strict();
-const HeadlineShow = z.object({type: z.literal("headline"), ...headlineFields, ...timing}).strict();
+/** A cover or front page may carry a photo from Commons (`photo`), as a post carries a portrait. */
+const HeadlineShow = z.object({type: z.literal("headline"), ...headlineFields, photo: CommonsTitle.optional(), ...timing}).strict();
 const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: CommonsTitle.optional(), ...timing}).strict();
 
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
@@ -538,9 +556,10 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     if (!page.text.includes(page.highlight)) issue(pageHighlightProblem.message, ["show", ...pageHighlightProblem.path]);
     if (page.over_photo && page.over_clip) issue("give one page background", ["show", "over_clip"]);
   }
-  const clip = beat.show?.type === "clip" ? beat.show : beat.show?.type === "page" ? beat.show.over_clip : undefined;
+  const clip = beat.show?.type === "clip" ? beat.show : beat.show?.type === "page" ? beat.show.over_clip
+    : beat.show?.type === "map" ? beat.show.beside?.clip : undefined;
   if (clip) {
-    const path = beat.show.type === "page" ? ["show", "over_clip"] : ["show"];
+    const path = beat.show.type === "page" ? ["show", "over_clip"] : beat.show.type === "map" ? ["show", "beside", "clip"] : ["show"];
     const {file, ia, nasa, search, local, author, licence, source, youtube, youtube_search, start, duration, courtesy} = clip;
     if ([file, ia, nasa, search, local, youtube, youtube_search].filter(Boolean).length !== 1) {
       issue("give one of file, ia, nasa, search, local, youtube or youtube_search for a clip", [...path, "type"]);
@@ -647,17 +666,24 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
   const kinds = beat.over.map(over => over.type);
   if (kinds.filter(kind => kind === "stamp").length > 1) issue("a beat takes one stamp", ["over"]);
   if (kinds.filter(kind => kind === "number").length > 1) issue("a beat takes one number over the picture", ["over"]);
-  if (kinds.includes("number") && beat.show && beat.show.type !== "story") {
-    issue("a number goes over a story picture only", ["over"]);
+  // A vote-share ring and a red name strap are made to sit over footage; the other overlays need a story picture.
+  const onFootage = !!beat.show && FOOTAGE_SHOWS.includes(beat.show.type)
+    && !(beat.show.type === "clip" && "audio" in beat.show && beat.show.audio === "original");
+  const ring = beat.over.some(over => over.type === "number" && over.style === "ring");
+  const strap = beat.over.some(over => over.type === "person" && over.style === "strap");
+  if (kinds.includes("number") && beat.show && beat.show.type !== "story" && !(ring && onFootage)) {
+    issue("a number goes over a story picture only; a ring (style ring) may also go over a photo, clip or host shot", ["over"]);
   }
   if (kinds.filter(kind => kind === "person").length > 1) issue("a beat takes one name card", ["over"]);
-  if (kinds.includes("person") && beat.show && beat.show.type !== "story") {
-    issue("a name card goes over a story shot of the person only", ["over"]);
+  if (kinds.includes("person") && beat.show && beat.show.type !== "story" && !(strap && onFootage)) {
+    issue("a name card goes over a story shot of the person only; a red name strap (style strap) may also go over a " +
+      "photo, clip or host shot", ["over"]);
   }
   if (kinds.includes("person") && kinds.includes("stamp")) {
     issue("the stamp and the name card both sit lower left; give them separate beats", ["over"]);
   }
-  const standardOver = beat.over.some(over => over.type !== "stamp" || over.style !== "chip");
+  const standardOver = beat.over.some(over => !(over.type === "stamp" && over.style === "chip")
+    && !(onFootage && ((over.type === "number" && over.style === "ring") || (over.type === "person" && over.style === "strap"))));
   if (standardOver && !["story", "map"].includes(beat.show.type)) {
     issue(`text goes over story and map pictures only, not over a ${beat.show.type}`, ["over"]);
   }
@@ -843,11 +869,14 @@ export function topicManifest() {
     stamp: "Over a host shot, use {type: stamp, style: chip, date, at_word or at, duration?} for a typed date chip at the top left.",
     map: "{base? (flat|relief|paper), keyword?, view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
-      "style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
+      "style}), lines[] ({boundary, between} or {through}, dashed), heading, style? (glow: a dark satellite map with " +
+      "the regions lit up), beside? ({file} or {search} for a photo, or {clip: clip source fields}, with caption and " +
+      "at_word or at: a lit panel on the right while the map keeps the left)}; places come from Natural Earth's gazetteer",
     quote: "{text (up to 180 characters), speaker (a cast id or a name), name (shown; needed for a cast id), role, year, " +
       "source}: a quote card; a speaker in the cast is drawn in a medallion; words the voice reads appear as spoken",
     person: "{name, role, years, cast}: a name card. As show it fills the frame beside the person's drawn portrait; as " +
-      "over (with at_word or at, duration) it sits lower left over a story shot of them, never in a beat with a stamp",
+      "over (with at_word or at, duration) it sits lower left over a story shot of them, never in a beat with a stamp; " +
+      "as over with style strap it is a red news name strap, which may also go over a photo, clip or host shot",
     timeline: "{events[] ({year, label (up to 44 characters), emblem, at_word or at}), span [first, last], focus, heading}: " +
       "2-8 events on a long axis with a travelling cursor; numeric years place events by date",
     document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +

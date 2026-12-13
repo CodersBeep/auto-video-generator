@@ -6,6 +6,7 @@ import {imageUrl} from "../world/image-place";
 import {EVIDENCE_REVEAL, EVIDENCE_SWEEP, SEARCH_ROW_IN, SEARCH_STAGGER, searchSuggestions, wikiExcerpt} from "../spec/evidence";
 import {DEFAULT_PHOTO_SOURCE, type EpisodeSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
+import {TableCoverGraphic} from "./TableCover";
 
 type Scene = EpisodeSpec["scenes"][number];
 type Wiki = NonNullable<Scene["wiki"]>;
@@ -131,13 +132,14 @@ export function SearchGraphic({card, t, ...frame}: {card: Search; t: number; the
 }
 
 export function HeadlineGraphic({card, t, ...frame}: {card: Headline; t: number; theme: Theme; duration: number}) {
+  if (card.style === "cover" || card.style === "front") return <TableCoverGraphic card={card} t={t} {...frame} />;
   const print = card.style === "print";
   const progress = ease("inOut", (t - card.start) / (card.highlight ? EVIDENCE_SWEEP : EVIDENCE_REVEAL));
   return <Frame {...frame} t={t} progress={progress}
-    background={print ? "linear-gradient(130deg, #f8b05f, #ffe39e 58%, #faa47d)" : "linear-gradient(130deg, #7dbdff, #c7e9ff 58%, #76dbdb)"}>
+    background={print ? "radial-gradient(ellipse at 38% 28%, #4a3426, #1d140e 62%, #0b0705)" : "radial-gradient(ellipse at 38% 28%, #1c3a5c, #0b1a2c 62%, #040a12)"}>
     <article style={{background: print ? "#fff7e3" : "#f8fcff", padding: "3.45cqh 3.1cqw", display: "grid",
       gap: "2.1cqh", borderRadius: print ? 0 : "2.8cqh", borderTop: print ? "0.8cqh solid #8d292b" : "0.8cqh solid #166e9a",
-      boxShadow: "0 1.5cqh 5cqh #6f432b36"}}>
+      boxShadow: "0 2cqh 6cqh #000b, 0 0 0 0.15cqh #ffffff14"}}>
       <header style={{display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "1cqw",
         borderBottom: print ? "0.6cqh double #985751" : rule, paddingBottom: "1.1cqh"}}>
         <div dir="auto" style={{...copy, font: `700 calc(var(--evidence-unit) * 3.55)/1.1 ${print ? serif : sans}`}}>{card.outlet}</div>

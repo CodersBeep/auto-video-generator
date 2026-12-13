@@ -353,7 +353,7 @@ def story_scene(beat, show, cast, catalog, held, tradition, notes):
     return scene
 
 
-def map_scene(beat, show, previous, notes):
+def map_scene(beat, show, previous, notes, resolved=None, folder=None):
     """A full-frame region map (documentary/RegionMap.tsx), written in the compact form maps.build expands in
     remotion_render.prepare. Elements with an `at_word` start where the word is estimated to fall, and move onto the
     spoken word once the voice is recorded. `previous` is the last map's view, for zoom_from "previous"."""
@@ -395,9 +395,33 @@ def map_scene(beat, show, previous, notes):
         built = maps.build(spec)
     except maps.MapError as error:
         raise ValueError(f"{where}: map: {error}") from None
-    return {"id": beat["id"], "narration": beat["say"], "setting": {"id": "plain"}, "actors": [], "props": [],
-            "timeline": [], "camera": [{"t": 0, "shot": "wide"}], "map": spec,
-            "map_seconds": round(maps.last_moment(built), 2)}
+    if show.get("style"):
+        spec["style"] = show["style"]
+    scene = {"id": beat["id"], "narration": beat["say"], "setting": {"id": "plain"}, "actors": [], "props": [],
+             "timeline": [], "camera": [{"t": 0, "shot": "wide"}], "map": spec,
+             "map_seconds": round(maps.last_moment(built), 2)}
+    if beside := show.get("beside"):
+        scene["map_beside"] = map_beside(beat, beside, resolved if resolved is not None else {}, folder or Path.cwd())
+    return scene
+
+
+def map_beside(beat, beside, resolved, folder):
+    """The photo or clip on the panel beside a map. A YouTube clip is filled in later by prepare_youtube_scenes."""
+    record = {key: beside[key] for key in ("caption",) if key in beside}
+    if beside.get("at_word"):
+        found = word_time(beat["say"], beside["at_word"])
+        if found is None:
+            raise ValueError(f"beat {beat['id']}: the map does not speak beside cue {beside['at_word']!r}")
+        record["start"] = round(max(0.0, found - 0.1), 2)
+    else:
+        record["start"] = beside.get("at", 0)
+    if clip := beside.get("clip"):
+        youtube = "youtube" in clip or "youtube_search" in clip
+        record["clip"] = clip_look(clip) if youtube else resolve_clip(beat, clip, folder, "beside.clip.")
+        record["clip"].pop("frame", None)
+    else:
+        record["photo"] = beside.get("_photo") or resolve_photo(beat, beside["file"], "beside.file", resolved)
+    return record
 
 
 def document_scene(beat, show):
@@ -872,6 +896,8 @@ def overlay(spec, ledger=()):
         out = {key: spec[key] for key in ("date", "place", "sub", "style") if key in spec}
     elif kind == "person":
         out = {**person_fields(spec), "layout": "over"}
+        if spec.get("style"):
+            out["style"] = spec["style"]
     else:
         out = {**number_parts(spec), "layout": "over"}
         if source := facts.card_sources(spec, ledger):
@@ -1212,7 +1238,7 @@ def fill_photo(beat, show, text, duration, spoken, finder, title, *, documentary
 def expand_shows(beats, used, finder, title, *, documentary=False):
     for beat in beats:
         authored = beat.get("shows")
-        if not authored and beat["show"]["type"] not in ("photo", "cutout", "split", "page", "host"):
+        if not authored and beat["show"]["type"] not in ("photo", "cutout", "split", "page", "host", "map"):
             yield beat
             continue
         duration = speech_seconds(beat["say"]) + beat["hold"]
@@ -1371,8 +1397,12 @@ def compile_topic(topic, *, stage=True, folder=None):
             elif kind == "number":
                 scene = number_scene(beat, show)
             elif kind == "map":
-                scene = map_scene(beat, show, last_view, notes)
+                scene = map_scene(beat, show, last_view, notes, resolved_photos, folder)
                 last_view = scene["map"]["view"]
+                beside_clip = (show.get("beside") or {}).get("clip") or {}
+                if "youtube" in beside_clip or "youtube_search" in beside_clip:
+                    holder = {"id": scene["id"], "clip": scene["map_beside"]["clip"]}
+                    youtube.append((holder, beside_clip, beside_clip.get("duration", min(clips.YOUTUBE_MAX, estimate(scene)))))
             elif kind == "document":
                 scene = document_scene(beat, show)
             elif kind == "compare":

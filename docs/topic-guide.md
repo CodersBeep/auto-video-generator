@@ -187,7 +187,7 @@ Each picture after the first starts when the voice says its `at_word`. The first
 | `say` | What the voice reads. Short spoken sentences; write numbers the way they should be read. |
 | `show` / `shows` | One picture, or 2 or more pictures cut on words. Use one of them, not both. |
 | `pictures` | Extra image search queries; long photo beats are split and filled from these. |
-| `over` | Up to 3 overlays (`stamp`, `number`, `person`) laid over story and map pictures only. |
+| `over` | Up to 3 overlays (`stamp`, `number`, `person`) laid over story and map pictures. A `number` with `style: "ring"` and a `person` with `style: "strap"` (red name strap) may also go over a photo, clip or host shot. |
 | `transition` | How this beat comes in: `cut`, `dissolve`, `leak` (warm film burn), `fade-black`, `fade-white`, `whip`, `wipe`, `slide`, `double-exposure`. Leave out for the automatic choice: film burns between photos, plain cuts around the host. |
 | `hold` | Seconds of silence after the line; default 0.4, 1.0 at a chapter's end. |
 | `music` | `bed`, `low`, `silent` or `swell`. |
@@ -208,19 +208,19 @@ Every picture has a `type`. Real photos carry the cinematic look; cards explain 
 | `photo` | A real photo with a slow 3D move; use `clip` for real video (see below) | `file` or `search`, `caption`, `move`, `focus`, `keyword`, `style`, `grade` |
 | `split` | Two photos side by side with a glowing divider (then and now, two rivals) | `left`, `right` (each `file` or `search` plus `keyword`), `heading`, `colour` |
 | `cutout` | A photo cut out on a coloured grid, with icons popping around it | `file` or `search`, `label`, `colour`, `icons`, `keyword` |
-| `map` | Where something is | `view`, `zoom_from`, `heading`, `pins`, `routes`, `base` (`paper`, `relief`, `flat`) |
+| `map` | Where something is | `view`, `zoom_from`, `heading`, `pins`, `routes`, `base` (`paper`, `relief`, `flat`), `style: "glow"` (satellite look, glowing regions), `beside` (a photo or clip panel next to a glowing map) |
 | `title` | A big glowing word or counting number | `text`, `sub`, `style` (`count` counts up) |
-| `number` | One figure with a label | `value` ("8,840 m"), `label` |
+| `number` | One figure with a label | `value` ("8,840 m"), `label`, `style: "ring"` (a ring that fills to a percentage) |
 | `timeline` | Dated events in order | `heading`, `events` (`year`, `label`, `at_word`) |
 | `facts` | 3 to 5 short facts with icons | `heading`, `items` (`text`, `icon`, `at_word`) |
-| `chart` | Numbers over time or across items | `kind`, `heading`, `unit`, `source`, `series` |
+| `chart` | Numbers over time or across items | `kind` (`bar`, `line`, `rank`, `share` for a vote-share donut), `heading`, `unit`, `source`, `series` |
 | `process` | Steps of how something works | `heading`, `steps` (`text`, `icon`, `at_word`) |
 | `compare` | Two sides in words | `heading`, `left`, `right`, `rows` |
 | `before_after` | One place then and now, wiped across | `before`, `after` (each `file`, `label`), `heading` |
 | `board` | Case-file evidence board: pinned photos, notes, clippings, red string | `film`, `items` (`kind`: `photo`, `note`, `clipping`) |
 | `wave` | A glowing animated line with a label | `label`, `colour`, `frequency` |
 | `document` | An old report or letter with a highlighted line | `kind`, `title`, `meta`, `lines`, `highlight`, `stamp` |
-| `wiki` / `search` / `headline` / `post` | Evidence screens: encyclopedia page, search box, news headline, social post | see the iron-pillar-evidence topic |
+| `wiki` / `search` / `headline` / `post` | Evidence screens: encyclopedia page, search box, news headline, social post | see the iron-pillar-evidence topic; a `headline` takes `style` `print`, `web`, `cover` (magazine on a wooden table) or `front` (front page on the table), and an optional `photo` |
 | `cutaway` | Labelled parts of a building | `subject`, `reveal`, `parts` |
 | `quote` | A real quote with its source | `text`, `name`, `source` |
 | `host` | The animated presenter at the desk | `framing` (`medium`, `close`, `angle`), `gesture` (`open`, `point`, `count`, `shrug`, `none`) |

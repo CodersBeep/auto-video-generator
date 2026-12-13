@@ -29,6 +29,10 @@ type View = {cx: number; cy: number; w: number};
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
+/** The glowing map's colours: a night-dark satellite ground, gold-lit regions and a hot red for pins and lines. */
+export const GLOW = {background: "#06142a", background_edge: "#010409", muted: "#a9c2e0", ink: "#f6f8fc",
+  accent: "#ffcc2e", action: "#ff4a3a", highlight: "#ff6a3d", pool: "#050d1ad9"};
+
 /** The 16:9 (or the frame's own shape) view that holds a box. */
 export function viewOf(box: Box, k: number, aspect: number): View {
   const [w, s, e, n] = box;
@@ -118,9 +122,11 @@ const textWidth = (text: string, size: number, spacing = 0) => [...text].length 
 export function MapGraphic({map, theme, t, duration, width, height, framing}: {map: RegionMapSpec; theme: Theme; t: number;
   duration: number; width: number; height: number; framing?: {shot: number; progress: number}}) {
   const px = scaled(height);
+  const glow = map.style === "glow" && map.base !== "paper";
   const paper = map.base === "paper";
   const c = paper ? {...theme.palette, background: "#e6cda1", background_edge: "#67452e", muted: "#65462e",
-    ink: "#422719", accent: "#934732", action: "#aa4030", highlight: "#bd3427", pool: "#f3dfb9ee"} : theme.palette;
+    ink: "#422719", accent: "#934732", action: "#aa4030", highlight: "#bd3427", pool: "#f3dfb9ee"}
+    : glow ? {...theme.palette, ...GLOW} : theme.palette;
   const k = Math.cos(map.lat0 * Math.PI / 180);
   const aspect = width / height;
   const view = cameraAt(map, t, duration, aspect);
@@ -150,7 +156,8 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
   }), [map, k]);
 
   const sea = c.background;
-  const relief = map.base === "relief";
+  // A glowing map always stands on the satellite imagery, so it reads the same whatever base the topic gave.
+  const relief = map.base === "relief" || glow;
   const landFill = mix(c.background, c.muted, paper ? 0.36 : 0.17);
   const focusFill = mix(c.background, c.accent, paper ? 0.48 : 0.3);
   const coast = mix(c.background, c.muted, paper ? 0.82 : 0.5);
@@ -185,7 +192,7 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
   }
 
   const countryLand = (layer: {focus: boolean; d: string}[]) => <>
-    {layer.map((country, i) => <path key={i} d={country.d} fill={country.focus ? focusFill : landFill}
+    {layer.map((country, i) => <path key={i} d={country.d} fill={glow ? "none" : country.focus ? focusFill : landFill}
       stroke={coast}
       strokeWidth={px(country.focus ? 1.8 : 1.2)} vectorEffect="non-scaling-stroke"
       strokeLinejoin="round" />)}
@@ -215,9 +222,22 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
   map.regions.forEach((region, i) => {
     const shown = ease("out", (t - region.start) / 0.7);
     if (shown <= 0) return;
-    marks.push(<path key={`region-${i}`} d={shapes.regions[i]} transform={transform} fill={c.accent}
-      fillOpacity={0.36 * shown} stroke={c.accent} strokeOpacity={shown} strokeWidth={px(3)}
-      vectorEffect="non-scaling-stroke" strokeLinejoin="round" />);
+    if (glow) {
+      // Lit from within: a soft halo, a warm fill that breathes slowly once it is in, and a bright rim.
+      const breath = 0.85 + 0.15 * Math.sin((t - region.start) * 2.4);
+      marks.push(<g key={`region-${i}`} data-map-glow>
+        <g filter={`url(#${id}-halo)`}><path d={shapes.regions[i]} transform={transform} fill="none" stroke={c.accent}
+          strokeOpacity={0.9 * shown * breath} strokeWidth={px(18)} vectorEffect="non-scaling-stroke"
+          strokeLinejoin="round" /></g>
+        <path d={shapes.regions[i]} transform={transform} fill={c.accent} fillOpacity={0.3 * shown * breath}
+          stroke="#fff6c8" strokeOpacity={shown} strokeWidth={px(3.5)} vectorEffect="non-scaling-stroke"
+          strokeLinejoin="round" />
+      </g>);
+    } else {
+      marks.push(<path key={`region-${i}`} d={shapes.regions[i]} transform={transform} fill={c.accent}
+        fillOpacity={0.36 * shown} stroke={c.accent} strokeOpacity={shown} strokeWidth={px(3)}
+        vectorEffect="non-scaling-stroke" strokeLinejoin="round" />);
+    }
     if (region.label) overlays.push(pill(`region-label-${i}`, region.label, toScreen(region.at as LonLat), c.accent,
       ease("out", (t - region.start - 0.3) / 0.5)));
   });
@@ -358,19 +378,26 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
         <PaperGrain opacity={0.22} />
         <svg width={width} height={height} style={{position: "absolute", inset: 0}}>{marks}</svg>
       </>}
-      {relief && <MapRelief bounds={[west, south, east, north]} toScreen={toScreen} />}
+      {glow && <MapRelief bounds={[west, south, east, north]} toScreen={toScreen} satellite />}
+      {relief && !glow && <MapRelief bounds={[west, south, east, north]} toScreen={toScreen} />}
       {/* The hillshade washes out whatever lies under it, so on relief maps the borders are drawn again above it,
           lighter and heavier: country outlines solid, state lines dashed. */}
       {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>
         <g transform={transform} fill="none" strokeLinejoin="round">
           {(shapes.detail && detail > 0.5 ? shapes.detail : shapes.land).map((country, i) => <path key={i} d={country.d}
-            stroke={mix(c.muted, "#ffffff", 0.35)} strokeOpacity={country.focus ? 0.95 : 0.75}
+            stroke={mix(c.muted, "#ffffff", 0.35)} strokeOpacity={(country.focus ? 0.95 : 0.75) * (glow ? 0.55 : 1)}
             strokeWidth={px(country.focus ? 3 : 2.2)} vectorEffect="non-scaling-stroke" />)}
           {shapes.states && <path d={shapes.states} stroke={mix(c.muted, "#ffffff", 0.25)} strokeOpacity={0.8 * near}
             strokeWidth={px(1.8)} strokeDasharray={`${px(6)} ${px(5)}`} vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>}
-      {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>{marks}</svg>}
+      {glow && <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 46%, transparent 38%, ${c.background_edge}d0 100%)`}} />}
+      {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>
+        {glow && <defs><filter id={`${id}-halo`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation={px(9)} />
+        </filter></defs>}
+        {marks}
+      </svg>}
       {map.labels.map((label, i) => {
         const [x, y] = toScreen(label.at as LonLat);
         const half = textWidth(label.text, labelSize, 0.3) / 2;

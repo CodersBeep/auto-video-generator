@@ -592,6 +592,10 @@ def build(spec):
     record["labels"] = labels(to, lat0, focus_isos, [r for _, r in shaded], avoid)
     if spec.get("heading"):
         record["heading"] = str(spec["heading"])[:48]
+    if style := spec.get("style"):
+        if style not in ("plain", "glow"):
+            raise MapError("style must be plain or glow")
+        record["style"] = style
     return record
 
 

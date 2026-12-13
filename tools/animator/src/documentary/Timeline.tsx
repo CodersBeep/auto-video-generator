@@ -186,12 +186,18 @@ export function TimelineGraphic({chronology, episode, theme, t, duration, width,
   const p = palette(episode.palette);
   // Everything but the focus event is gone early in the push-in, before the zoom carries it off the frame.
   const fadeOthers = 1 - Math.min(1, handOff * 3);
-  const ticks: number[] = [];
+  const ticks: {x: number; year: number; major: boolean}[] = [];
   if (layout.exact && layout.span && layout.length > 0) {
     const [lo, hi] = layout.span;
     const step = tickStep((hi - lo) / layout.length);
-    for (let year = Math.ceil(lo / step) * step; year <= hi; year += step) ticks.push((year - lo) / (hi - lo) * layout.length);
+    // Minor ticks between the dated ones, five to a step when the step divides cleanly.
+    const minor = step % 5 === 0 ? step / 5 : step % 2 === 0 ? step / 2 : step;
+    for (let year = Math.ceil(lo / minor) * minor; year <= hi; year += minor) {
+      ticks.push({x: (year - lo) / (hi - lo) * layout.length, year, major: year % step === 0});
+    }
   }
+  const id = `tl-${React.useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const bar = px(16);
   const heading = chronology.heading;
   const headingIn = ease("out", (t - 0.2) / motion.enter);
   return (
@@ -200,29 +206,52 @@ export function TimelineGraphic({chronology, episode, theme, t, duration, width,
       <AbsoluteFill style={{transform: `scale(${zoom})`,
         transformOrigin: `${toX(layout.x[focus])}px ${axisY}px`}}>
         <svg width={width} height={height} style={{position: "absolute", inset: 0}}>
-          <line x1={toX(0) - px(60)} x2={toX(0) - px(60) + (px(layout.length + 120)) * drawn} y1={axisY} y2={axisY}
-            stroke={c.muted} strokeOpacity={0.45 * fadeOthers} strokeWidth={px(3)} strokeLinecap="round" />
-          {ticks.map((x, i) => <line key={i} x1={toX(x)} x2={toX(x)} y1={axisY - px(9)} y2={axisY + px(9)}
-            stroke={c.muted} strokeOpacity={0.35 * drawn * fadeOthers} strokeWidth={px(2)} />)}
-          <line x1={toX(0) - px(60)} x2={toX(reached)} y1={axisY} y2={axisY} stroke={c.accent} strokeWidth={px(5)}
-            strokeLinecap="round" opacity={drawn} />
+          <defs>
+            <linearGradient id={`${id}-fill`} x1="0" x2="1">
+              <stop offset="0" stopColor={c.accent} /><stop offset="1" stopColor={c.highlight} />
+            </linearGradient>
+            <filter id={`${id}-glow`} x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation={px(8)} /></filter>
+          </defs>
+          {/* The track: a thick rounded bar that draws itself, with its date ticks along its lower edge. */}
+          <rect x={toX(0) - px(60)} y={axisY - bar / 2} width={Math.max(0, px(layout.length + 120) * drawn)} height={bar}
+            rx={bar / 2} fill="#ffffff" fillOpacity={0.08 * fadeOthers} stroke={c.muted} strokeOpacity={0.35 * fadeOthers}
+            strokeWidth={px(1.5)} />
+          {ticks.map((tick, i) => <line key={i} x1={toX(tick.x)} x2={toX(tick.x)} y1={axisY + bar / 2 + px(3)}
+            y2={axisY + bar / 2 + px(tick.major ? 16 : 8)} stroke={c.muted}
+            strokeOpacity={(tick.major ? 0.6 : 0.3) * drawn * fadeOthers} strokeWidth={px(tick.major ? 2.5 : 1.5)} />)}
+          {/* Year labels under the bar, left out where an event below the bar already says its year there. */}
+          {ticks.filter(tick => tick.major).length <= 14 && ticks.filter(tick => tick.major && !layout.x.some((x, e) =>
+            layout.side[e] === "below" && Math.abs(px(x - tick.x)) < px(48))).map((tick, i) =>
+            <text key={`year-${i}`} x={toX(tick.x)} y={axisY + bar / 2 + px(38)} textAnchor="middle"
+              fontFamily={fontStack(theme, "figures")} fontSize={px(21)} fill={c.muted}
+              opacity={0.75 * drawn * fadeOthers}>{tick.year < 0 ? `${-tick.year} BCE` : tick.year}</text>)}
+          {/* The ground the cursor has covered: a lit gradient bar with a glow under it. */}
+          <rect x={toX(0) - px(60)} y={axisY - bar / 2} width={Math.max(0, toX(reached) - toX(0) + px(60))} height={bar}
+            rx={bar / 2} fill={c.highlight} opacity={0.55 * drawn} filter={`url(#${id}-glow)`} />
+          <rect x={toX(0) - px(60)} y={axisY - bar / 2} width={Math.max(0, toX(reached) - toX(0) + px(60))} height={bar}
+            rx={bar / 2} fill={`url(#${id}-fill)`} opacity={drawn} />
           {chronology.events.map((event, i) => {
             const arrived = ease("out", (t - event.start - TRAVEL * 0.7) / 0.35);
             const x = toX(layout.x[i]);
             const above = layout.side[i] === "above";
             const reach = px(above ? -44 : 44) * arrived;
+            const pulse = Math.min(1, Math.max(0, (t - event.start - TRAVEL * 0.7) / 0.8));
+            const lit = t > event.start + TRAVEL * 0.7;
             return <g key={i} opacity={i === focus ? 1 : fadeOthers}>
-              <line x1={x} x2={x} y1={axisY} y2={axisY + reach} stroke={c.accent} strokeOpacity={0.7}
-                strokeWidth={px(2)} />
-              <circle cx={x} cy={axisY} r={px(13) * arrived} fill={c.background} stroke={c.accent}
+              <line x1={x} x2={x} y1={axisY + (above ? -bar / 2 : bar / 2)} y2={axisY + reach} stroke={c.accent}
+                strokeOpacity={0.75} strokeWidth={px(2.5)} />
+              {pulse > 0 && pulse < 1 && <circle cx={x} cy={axisY} r={px(16) + px(36) * ease("out", pulse)} fill="none"
+                stroke={c.highlight} strokeWidth={px(3)} opacity={1 - pulse} />}
+              <circle cx={x} cy={axisY} r={px(17) * arrived} fill={lit ? "#fff" : c.background} stroke={c.highlight}
                 strokeWidth={px(4)} />
-              <circle cx={x} cy={axisY} r={px(6) * arrived} fill={i === focus && t > event.start + TRAVEL ? c.highlight : c.accent} />
+              <circle cx={x} cy={axisY} r={px(8) * arrived} fill={i === focus && t > event.start + TRAVEL ? c.highlight : c.accent} />
             </g>;
           })}
           <g transform={`translate(${toX(cursor)} ${axisY})`} opacity={drawn}>
-            <circle r={px(22)} fill={c.highlight} opacity={0.18} />
-            <path d={`M0 ${-px(30)} L${px(12)} ${-px(48)} L${-px(12)} ${-px(48)} Z`} fill={c.highlight} />
-            <circle r={px(9)} fill={c.highlight} />
+            <circle r={px(30)} fill={c.highlight} opacity={0.22} filter={`url(#${id}-glow)`} />
+            <line y1={-px(46)} y2={px(26)} stroke="#fff" strokeWidth={px(3)} strokeLinecap="round" />
+            <path d={`M0 ${-px(34)} L${px(13)} ${-px(52)} L${-px(13)} ${-px(52)} Z`} fill={c.highlight} />
+            <circle r={px(10)} fill="#fff" stroke={c.highlight} strokeWidth={px(4)} />
           </g>
         </svg>
         {chronology.events.map((event, i) => {

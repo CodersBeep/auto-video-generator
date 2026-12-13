@@ -61,7 +61,8 @@ export function MarkOverlay({media, view, motion, t}: {
       const color = interpolateColors(dim, [0, 1], [COLORS[mark.color], COLORS.white]);
       return <g key={i} data-mark={mark.kind}>
         <g stroke={color} strokeWidth={mark.kind === "arrow" ? ARROW_STROKE : MARK_STROKE} fill="none" strokeLinecap="round" strokeLinejoin="round"
-          style={{filter: "drop-shadow(0 1px 1px #0009)"}}>
+          style={{filter: mark.kind === "arrow" ? "drop-shadow(0 1px 1px #0009)"
+            : `drop-shadow(0 1px 1px #0009) drop-shadow(0 0 5px ${COLORS[mark.color]}8c)`}}>
           <path d={path} pathLength={1} strokeDasharray={draw === 1 ? undefined : 1} strokeDashoffset={1 - draw} />
           {mark.kind === "arrow" && <path d={arrowHead(start, tip)} data-arrowhead fill={color} stroke="none" opacity={ease("out", (draw - 0.75) / 0.25)} />}
         </g>

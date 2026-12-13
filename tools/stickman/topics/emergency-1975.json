@@ -161,6 +161,27 @@
       "claim": "The Forty-fourth Amendment (1978) changed Article 352 so that an Emergency can be declared for war, external aggression or armed rebellion; the 1950 text said internal disturbance.",
       "value": "44th Amendment / 1978",
       "source": "https://www.constitutionofindia.net/articles/article-352-proclamation-of-emergency/"
+    },
+    {
+      "id": "jp-life",
+      "claim": "Jayaprakash Narayan was born in 1902 and died in 1979.",
+      "value": "1902–1979",
+      "source": "https://en.wikipedia.org/wiki/Jayaprakash_Narayan",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "vote-share-1977",
+      "claim": "In the March 1977 Lok Sabha election the Janata Party, standing on the Bharatiya Lok Dal symbol, won 41.32% of the vote; Congress won 34.52% and CPI(M) 4.29%.",
+      "value": "41.32% / 34.52% / 4.29%",
+      "source": "https://en.wikipedia.org/wiki/1977_Indian_general_election",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "seats-1977",
+      "claim": "Congress won 154 Lok Sabha seats in 1977, down 198 from the 352 it held after the previous election in 1971.",
+      "value": "352 / 154",
+      "source": "https://en.wikipedia.org/wiki/1977_Indian_general_election",
+      "publisher": "Wikipedia"
     }
   ],
   "meta": {
@@ -224,7 +245,9 @@
               "outlet": "The Hindu",
               "date": "27 JUN 1975",
               "headline": "President Proclaims National Emergency",
-              "url": "https://www.thehinducentre.com/multimedia/archive/02923/73__Arena-From_Eme_2923215a.pdf#page=1"
+              "url": "https://www.thehinducentre.com/multimedia/archive/02923/73__Arena-From_Eme_2923215a.pdf#page=1",
+              "style": "front",
+              "highlight": "National Emergency"
             },
             {
               "type": "clip",
@@ -269,11 +292,38 @@
         {
           "id": "courtroom",
           "say": "It started on 12 June, in a crowded courtroom in the city of Allahabad.",
-          "show": {
-            "type": "host",
-            "framing": "medium",
-            "gesture": "open"
-          },
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "map",
+              "view": "country:India",
+              "style": "glow",
+              "at_word": "courtroom",
+              "regions": [
+                {
+                  "name": "region:Uttar Pradesh",
+                  "label": "Uttar Pradesh",
+                  "at_word": "city"
+                }
+              ],
+              "pins": [
+                {
+                  "label": "Allahabad",
+                  "place": "Allahabad",
+                  "at_word": "Allahabad"
+                }
+              ],
+              "beside": {
+                "search": "Allahabad High Court building",
+                "caption": "Allahabad High Court",
+                "at_word": "crowded"
+              }
+            }
+          ],
           "over": [
             {
               "type": "stamp",
@@ -435,6 +485,16 @@
               }
             }
           ],
+          "over": [
+            {
+              "type": "person",
+              "name": "Jayaprakash Narayan",
+              "role": "Opposition leader",
+              "years": "1902–1979",
+              "style": "strap",
+              "at_word": "Jayaprakash"
+            }
+          ],
           "hold": 0.2
         },
         {
@@ -582,7 +642,6 @@
         {
           "id": "broadcast",
           "say": "On 26 June, Gandhi went on radio to explain the Emergency. Days later, she defended it again.",
-          "hold": 0.2,
           "shows": [
             {
               "type": "host",
@@ -603,7 +662,8 @@
               "gesture": "open",
               "at_word": "she"
             }
-          ]
+          ],
+          "hold": 0.2
         },
         {
           "id": "broadcast-voice",
@@ -949,10 +1009,24 @@
               }
             },
             {
-              "type": "host",
-              "framing": "close",
-              "gesture": "open",
-              "at_word": "Congress"
+              "type": "chart",
+              "kind": "bar",
+              "heading": "Congress seats in the Lok Sabha",
+              "source": "Election results, 1971 and 1977",
+              "at_word": "Congress",
+              "series": [
+                {
+                  "label": "1971",
+                  "value": 352,
+                  "at_word": "Congress"
+                },
+                {
+                  "label": "1977",
+                  "value": 154,
+                  "highlight": true,
+                  "at_word": "thrown"
+                }
+              ]
             },
             {
               "type": "photo",
@@ -1010,6 +1084,15 @@
             "framing": "medium",
             "gesture": "open"
           },
+          "over": [
+            {
+              "type": "number",
+              "value": "41.32%",
+              "label": "Janata Party's share of the vote",
+              "style": "ring",
+              "at_word": "Janata"
+            }
+          ],
           "hold": 0.2
         },
         {
