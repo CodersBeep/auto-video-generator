@@ -2,7 +2,8 @@ import React from "react";
 import {AbsoluteFill} from "remotion";
 import type {DocumentSpec} from "../spec/schema";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
-import {arrive, Backdrop, cardArea, READ_HOLD} from "./kit";
+import {arrive, Backdrop, cardArea, OverPicture, READ_HOLD} from "./kit";
+import {WoodTable} from "./TableCover";
 
 /** Seconds the paper takes to slide in and settle. */
 export const PAPER_IN = 0.9;
@@ -73,6 +74,8 @@ export function DocumentGraphic({document: doc, theme, t, width, height}: {docum
   t: number; width: number; height: number}) {
   const px = scaled(height);
   const tone = PAPER[doc.kind];
+  const overPicture = React.useContext(OverPicture);
+  const tableId = React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const times = documentTimes(doc);
   const {size} = documentLayout(doc, theme);
   const arrived = arrive(t, doc.start, PAPER_IN, "entrance");
@@ -135,6 +138,8 @@ export function DocumentGraphic({document: doc, theme, t, width, height}: {docum
   })();
   return (
     <Backdrop theme={theme} focus="50% 40%">
+      {/* The paper lies on a wooden desk under a lamp, unless the card is laid over a picture of the place. */}
+      {!overPicture && <AbsoluteFill style={{transform: `scale(${1 + LEAN * 0.5 * leaning})`}}><WoodTable id={`doc-${tableId}`} /></AbsoluteFill>}
       <AbsoluteFill style={{transform: `scale(${1 + LEAN * leaning})`,
         transformOrigin: `${width / 2}px ${px(area.top) + (px(area.bottom) - px(area.top)) * share}px`}}>
         <div style={{position: "absolute", left: "50%", top: middle + lift + jolt, width: px(paperWidth(doc)),
@@ -142,7 +147,7 @@ export function DocumentGraphic({document: doc, theme, t, width, height}: {docum
           maxHeight: px(area.height)}}>
           <div style={{position: "relative", padding: `${px(56)}px ${px(72)}px ${px(60 + footer(doc))}px`, color: tone.ink,
             background: `linear-gradient(160deg, ${tone.paper} 0%, ${tone.paper} 70%, ${tone.edge} 140%)`,
-            boxShadow: `0 ${px(24)}px ${px(60)}px rgba(0,0,0,0.55), inset 0 0 ${px(60)}px ${tone.edge}`,
+            boxShadow: `${px(14)}px ${px(30)}px ${px(50)}px rgba(0,0,0,0.7), inset 0 0 ${px(60)}px ${tone.edge}`,
             borderRadius: px(4), overflow: "hidden"}}>
             {doc.kind === "treaty" && <div style={{position: "absolute", inset: px(18),
               border: `${px(2)}px solid ${tone.ink}`, outline: `${px(1)}px solid ${tone.ink}`, outlineOffset: px(5),

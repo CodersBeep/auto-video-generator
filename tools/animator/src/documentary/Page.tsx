@@ -10,7 +10,7 @@ import {EvidenceCredit, EvidencePhoto, Paper} from "./evidence-paper";
 import {clipFrame, CourtesyCredit} from "./Photo";
 
 const SERIF = "Georgia, 'Times New Roman', serif";
-const PAPER = {book: "#fff6df", article: "#fffdf7", scan: "#e8d9b6"};
+const PAPER = {book: "#f6ead0", article: "#f4efe2", scan: "#e8d9b6"};
 const PAPER_PUSH = 0.07;
 const YELLOW = "#FFE500";
 const RED = "#D81E1E";
@@ -110,8 +110,9 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
       transformOrigin: `50% ${textTop + bodyHeight / 2}px`,
       filter: card ? `drop-shadow(0 ${12 * unit}px ${24 * unit}px #110d0b88)` : undefined}}>
       {card || page.style === "scan" ? <Paper seed={page.source} colour={paper} />
-        : <AbsoluteFill style={{background: page.style === "book"
-          ? `linear-gradient(90deg, #ded0ad, ${paper} 5%, ${paper} 96%, #efdfbd)` : paper}} />}
+        : <><Paper seed={page.source} colour={paper} />
+          {page.style === "book" && <AbsoluteFill style={{background: "linear-gradient(90deg, #b9a77f66, transparent 6%, transparent 95%, #cdb98f55)",
+            mixBlendMode: "multiply"}} />}</>}
       {page.style === "article" && <div style={{position: "absolute", top: Math.max(height * 0.105, textTop - padding * 0.45), left: padding, right: padding,
         borderTop: `${2 * unit}px solid #655b4a`}} />}
       {page.photo && <figure style={{position: "absolute", margin: 0, right: padding, top: textTop,
@@ -150,6 +151,9 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
         })}
       </div>
     </article>
+    {/* A full-frame page is lit like a page under a desk lamp: warm in the middle, falling off to dark at the edges. */}
+    {!card && <AbsoluteFill style={{pointerEvents: "none", background:
+      "radial-gradient(ellipse 75% 70% at 50% 46%, #fff3d000 45%, #3a240f66 82%, #140b04c4 100%)"}} />}
     {backdrop && (!page.over_clip || t < Math.min(PAGE_CLIP_MAX, page.over_clip.media_seconds)) &&
       <div style={{position: "absolute", bottom: creditBottom, left: creditRight, maxWidth: "46%",
         font: "600 1.3cqh/1.2 Arial, sans-serif", color: "#fff", textShadow: "0 1px 3px #15120e",

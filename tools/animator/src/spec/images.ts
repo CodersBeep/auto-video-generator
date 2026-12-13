@@ -18,7 +18,7 @@ import {IMAGE_ROOT} from "./images-root";
 export function stageImages(episode: EpisodeSpec, folder: string, warn: (message: string) => void = console.warn):
   {episode: EpisodeSpec; publicDir: string} {
   const publicDir = mkdtempSync(path.join(os.tmpdir(), "animator-public-"));
-  if (episode.scenes.some(scene => scene.map?.base === "relief")) {
+  if (episode.scenes.some(scene => scene.map?.base === "relief" || scene.map?.style === "glow")) {
     const source = fileURLToPath(new URL(`../../public/${RELIEF_DIR}/`, import.meta.url));
     cpSync(source, path.join(publicDir, RELIEF_DIR), {recursive: true, filter: file => !file.endsWith(".md")});
   }
@@ -50,7 +50,9 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         ...(scene.page?.over_photo ? [scene.page.over_photo] : []),
         ...(scene.wiki?.photo ? [scene.wiki.photo] : []),
         ...(scene.post?.portrait ? [scene.post.portrait] : []),
+        ...(scene.headline?.photo ? [scene.headline.photo] : []),
         ...(scene.host?.beside ? [scene.host.beside.photo] : []),
+        ...(scene.map_beside?.photo ? [scene.map_beside.photo] : []),
       ];
       for (const photo of photos) {
         if (photo && !usable(photo.src, scene.id, true)) {
@@ -58,7 +60,7 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
           throw new Error(`scene ${scene.id}: ${kind} ${photo.src} is missing`);
         }
       }
-      const clip = scene.clip ?? scene.page?.over_clip;
+      const clip = scene.clip ?? scene.page?.over_clip ?? scene.map_beside?.clip;
       if (clip && !usable(clip.src, scene.id, true)) {
         throw new Error(`scene ${scene.id}: clip ${clip.src} is missing`);
       }

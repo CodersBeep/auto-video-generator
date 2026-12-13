@@ -1,6 +1,6 @@
 import React from "react";
 import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
-import type {NumberRevealSpec} from "../spec/schema";
+import {ringWhole, type NumberRevealSpec} from "../spec/schema";
 import {ease} from "../engine/ease";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {counted, presence} from "../theme/motion";
@@ -55,8 +55,88 @@ function Grid({number, theme, t, boxWidth, boxHeight, px}: {number: NumberReveal
   </div>;
 }
 
+/** The ring's two colours: gold to warm orange, the vote-share look. */
+const RING = {from: "#ffd84d", to: "#ff7a2f", track: "#ffffff26"};
+
+/**
+ * A vote-share dial: a track, an arc that sweeps to value out of the whole as the figure counts up inside it, a
+ * bright cap riding the arc's end and a soft glow under it, then the label beneath. Over the picture it stands on the
+ * right on a dark pool, so it reads over footage; full, it is the scene's picture.
+ */
+function RingGraphic({number, theme, t, height, width, full}: {number: NumberRevealSpec; theme: Theme; t: number;
+  height: number; width: number; full: boolean}) {
+  const px = scaled(height);
+  const id = `ring-${React.useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const {palette: c, motion} = theme;
+  const {entered, opacity} = presence(theme, t, number.duration);
+  if (opacity <= 0 && !full) return null;
+  const whole = ringWhole(number) ?? 100;
+  const progress = counted(theme, t, 0.25);
+  const share = (number.value / whole) * progress;
+  const settled = ease("out", (t - 0.25 - motion.count * 0.85) / 0.3);
+  const label = ease("out", (t - 0.55 - motion.stagger) / motion.enter);
+  const size = px(full ? 520 : 380);
+  const stroke = size * 0.1;
+  const r = (size - stroke) / 2 - px(6);
+  const around = 2 * Math.PI * r;
+  const angle = -Math.PI / 2 + share * 2 * Math.PI;
+  const cap = [size / 2 + r * Math.cos(angle), size / 2 + r * Math.sin(angle)];
+  const figure = <div style={{position: "absolute", inset: 0, display: "flex", flexDirection: "column",
+    alignItems: "center", justifyContent: "center", transform: `scale(${1 + 0.05 * Math.sin(Math.PI * settled)})`}}>
+    <div style={{fontFamily: fontStack(theme, "figures"), fontWeight: 700, fontSize: size * 0.27, lineHeight: 1,
+      color: "#fff", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", textShadow: `0 0 ${px(18)}px ${RING.from}66`}}>
+      {number.prefix && <span style={{fontSize: "0.55em"}}>{number.prefix}</span>}
+      {formatFigure(number, theme, progress)}
+      {number.unit && <span style={{fontSize: number.unit === "%" ? "0.55em" : "0.3em", marginLeft: "0.04em"}}>{number.unit}</span>}
+    </div>
+    {number.of !== undefined && <div style={{marginTop: size * 0.03, fontFamily: fontStack(theme, "figures"),
+      fontSize: size * 0.07, letterSpacing: "0.14em", color: "#ffffffb0", opacity: label}}>
+      OF {new Intl.NumberFormat(theme.locale).format(number.of)}</div>}
+  </div>;
+  const dial = <div data-number-ring style={{position: "relative", width: size, height: size}}>
+    <svg width={size} height={size} style={{position: "absolute", inset: 0, overflow: "visible"}}>
+      <defs>
+        <linearGradient id={`${id}-arc`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={RING.from} /><stop offset="1" stopColor={RING.to} />
+        </linearGradient>
+        <filter id={`${id}-glow`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation={px(10)} /></filter>
+      </defs>
+      <circle cx={size / 2} cy={size / 2} r={size / 2 - px(2)} fill="#0a0a10b8" />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={RING.track} strokeWidth={stroke} />
+      {share > 0 && <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={RING.to} strokeOpacity={0.7} strokeWidth={stroke}
+          strokeDasharray={`${around * share} ${around}`} filter={`url(#${id}-glow)`} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#${id}-arc)`} strokeWidth={stroke}
+          strokeLinecap="round" strokeDasharray={`${around * share} ${around}`} />
+      </g>}
+      {share > 0 && <circle cx={cap[0]} cy={cap[1]} r={stroke * 0.32} fill="#fff" />}
+    </svg>
+    {figure}
+  </div>;
+  const caption = <div style={{marginTop: px(theme.spacing.unit * 2), maxWidth: px(full ? 1200 : 560), textAlign: "center",
+    fontFamily: fontStack(theme, "text"), fontWeight: 700, fontSize: px(full ? 54 : 40), lineHeight: 1.2, color: "#fff",
+    textShadow: "0 2px 12px #000", opacity: label, transform: `translateY(${px(12) * (1 - label)}px)`}}>{number.label}</div>;
+  const block = <div style={{display: "flex", flexDirection: "column", alignItems: "center", opacity: full ? 1 : opacity,
+    transform: `translateY(${px(motion.slide) * (1 - entered)}px) scale(${0.9 + 0.1 * entered})`}}>{dial}{caption}</div>;
+  if (full) {
+    return <AbsoluteFill style={{background: cardGround(theme, "50% 45%", false), justifyContent: "center",
+      alignItems: "center"}}>
+      {block}
+      <SourceTag text={number.source_tag} theme={theme} height={height} opacity={entered} />
+    </AbsoluteFill>;
+  }
+  return <AbsoluteFill style={{pointerEvents: "none"}}>
+    <AbsoluteFill style={{background: `radial-gradient(ellipse 40% 60% at 80% 46%, #000000b0 0%, transparent 100%)`, opacity}} />
+    <div style={{position: "absolute", right: `${theme.spacing.safe_x * 100}%`, top: "17%", width: width * 0.34,
+      display: "flex", justifyContent: "center"}}>{block}</div>
+    <SourceTag text={number.source_tag} theme={theme} height={height} opacity={opacity} />
+  </AbsoluteFill>;
+}
+
 export function NumberGraphic({number, theme, t, height, width}: {number: NumberRevealSpec; theme: Theme; t: number;
   height: number; width: number}) {
+  if (number.style === "ring") return <RingGraphic number={number} theme={theme} t={t} height={height} width={width}
+    full={number.layout === "full"} />;
   const px = scaled(height);
   const {palette: c, motion} = theme;
   const full = number.layout === "full";

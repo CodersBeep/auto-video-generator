@@ -124,7 +124,7 @@ existing scheduler** picks each job up, renders it with the normal engine and up
 
 A map beat is now a full-frame region map drawn by code (`tools/animator/src/documentary/RegionMap.tsx`), not the infographic.
 
-- **Writing one:** `show: {type: "map", view, zoom_from, regions[], pins[], routes[], lines[], heading}`. `view` and `zoom_from` are `world`, `country:India`, `region:Jammu and Kashmir` (a state or province; `region:Punjab, India` settles a shared name) or a box `[west, south, east, north]`; `zoom_from: "previous"` starts on the last map's view. Pins and route ends are gazetteer places (`Srinagar`, `Leh, India`) or `{lat, lon}`. Lines follow a bundled boundary (`{boundary: "Line of control", between: ["India", "Pakistan"]}`, dashed) or run `through` places. Every element takes `at_word` or `at`.
+- **Writing one:** `show: {type: "map", view, zoom_from, regions[], pins[], routes[], lines[], heading}`. `view` and `zoom_from` are `world`, `country:India`, `region:Jammu and Kashmir` (a state or province; `region:Punjab, India` settles a shared name) or a box `[west, south, east, north]`; `zoom_from: "previous"` starts on the last map's view. Pins and route ends are gazetteer places (`Srinagar`, `Leh, India`) or `{lat, lon}`. Lines follow a bundled boundary (`{boundary: "Line of control", between: ["India", "Pakistan"]}`, dashed) or run `through` places. Every element takes `at_word` or `at`. Add `style: "glow"` for the satellite look: relief tiles, darkened, with the regions glowing red. `beside: {file | search | clip, caption, at_word}` puts a photo or a short clip on a panel beside a glowing map, cued to its word.
 - **Building:** `tools/stickman/maps.py` turns names into outlines and points, frames the camera on the view and everything drawn, cuts a coarse layer for the zoom and a detailed one for where it lands, places country labels clear of what is drawn, and gives each element a start. `compile_topic.py` writes the compact form and checks it; `remotion_render.prepare` builds it; `remotion_render.fit_map` moves elements onto their spoken words after the voice and holds the scene until all of it can be read.
 - **Data:** Natural Earth 1:10m (public domain) in `tools/stickman/assets/maps`, rebuilt by `build_assets.py maps`. Borders are Natural Earth's de facto lines; Kashmir follows its default point of view, not India's official map.
 - **Example:** `tools/animator/examples/documentary-maps.json` (India from the world; Kashmir with three pins and the Line of Control; a Delhi to Srinagar route), with frame references in `tools/animator/tests/reference/doc-map-*.png`.
@@ -208,16 +208,19 @@ See `tools/stickman/topics/preview-dhruv-pages.json` for a book page with an ins
 redaction, and a card over a photograph.
 
 Use a contemporary `headline` for period news. A later article can set `retrospective: true`
-to display a RETROSPECTIVE tag. The topic check warns when an unlabelled headline's date is
+to display a RETROSPECTIVE tag. `style` is `print` (a cutting on a dark desk, the default), `web`, `cover` (a magazine cover on a
+wooden table) or `front` (a newspaper front page on the table); `photo` adds a picture to a cover or front page. The topic check warns when an unlabelled headline's date is
 more than five years after the latest topic event.
 
 ### Chart and facts beats
 
-- Set `show.type` to `chart` with `kind` set to `bar`, `line` or `rank`. A chart needs a `heading`
+- Set `show.type` to `chart` with `kind` set to `bar`, `line`, `rank` or `share`. A chart needs a `heading`
   (8 words and 48 characters), a `source` (10 words and 60 characters) and 2–8 `series` points.
   Each point needs a `label` (3 words and 20 characters) and a numeric `value`. Optional `unit`
   (16 characters) describes the scale of the values, and `highlight: true` draws a point in gold.
   Bars and lines follow series order. Ranks reveal in descending value order, so write narration cues in that order.
+  A `share` chart is a donut of the parts of one whole, such as vote share: values cannot be negative, slices draw in
+  series order, a highlighted slice lifts out and its share counts up in the centre, and a key lists every part.
 - Set `show.type` to `facts` with a `heading` (8 words and 48 characters) and 3–5 `items`. Each
   item is a short string or an object with `text` (10 words and 60 characters) and an optional library `icon`.
   Items without an icon display a gold number.

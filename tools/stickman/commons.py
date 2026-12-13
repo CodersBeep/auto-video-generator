@@ -290,6 +290,8 @@ def photos(scene):
     """The photo records carried by a compiled scene, in display order."""
     if beside := scene.get("host", {}).get("beside"):
         return (beside["photo"],)
+    if photo := (scene.get("map_beside") or {}).get("photo"):
+        return (photo,)
     if scene.get("photo"):
         return (scene["photo"],)
     if pair := scene.get("before_after"):
@@ -304,7 +306,8 @@ def photos(scene):
         return (cutout["photo"],)
     if page := scene.get("page"):
         return tuple(page[field] for field in ("photo", "over_photo") if field in page)
-    extras = tuple(photo for photo in ((scene.get("wiki") or {}).get("photo"), (scene.get("post") or {}).get("portrait")) if photo)
+    extras = tuple(photo for photo in ((scene.get("wiki") or {}).get("photo"), (scene.get("post") or {}).get("portrait"),
+                                       (scene.get("headline") or {}).get("photo")) if photo)
     return extras
 
 

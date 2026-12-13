@@ -166,14 +166,22 @@ python3 ../stickman/remotion_render.py prepare in.json out.json   # build graphi
 - `number` on a scene: a figure counted up with what it means, `{"value", "unit", "label", "of", "decimals",
   "prefix", "style", "layout", "start", "duration"}`. `layout: "over"` puts it on the right of the picture;
   `"full"` makes it the scene's picture. `style: "grid"` fills one cell per unit (up to 200), out of `of` when set.
+  `style: "ring"` draws a glowing ring that fills to the share as the figure counts up (a percentage, at most 100);
+  over a picture it sits on the right, below the courtesy line of full-screen footage, and it may go over a photo,
+  clip or host shot.
   Figures are grouped by the theme's `locale` (`en-IN` writes 3,84,400).
 - `map` on a scene, or `show: {"type": "map", ...}` on a version 2 topic beat, accepts `"base": "relief"` for
   shaded terrain from Natural Earth. Omit `base` or use `"base": "flat"` for the default country shading.
   The terrain follows the same camera for country and region names and for `[west, south, east, north]` boxes.
   See [the Ellora topic](../stickman/topics/kailasa-ellora-relief.json).
+  `"style": "glow"` is the satellite look: darkened relief tiles with the regions glowing red. A scene's
+  `map_beside` (`{photo | clip, caption, start}`; a topic map's `beside`) slides a photo or short clip in on a panel
+  beside the glowing map.
+- `person` with `"style": "strap"` is a red name strap low on the left (name, role, years) instead of the card; like
+  the card, it may go over a photo, clip or host shot. Marks on a photo add a red circle and a yellow name tag.
 - `card.number` and `card.emblem` on a chapter card: the chapter's number, drawn large, and an icon from the
   library above the title. `tools/stickman/episode_packaging.py` fills in the number.
-- `chart` on a scene fills the frame with a bar, line or rank chart. Give `kind`, `heading`, `source`, optional
+- `chart` on a scene fills the frame with a bar, line, rank or share (donut) chart. Give `kind`, `heading`, `source`, optional
   `unit`, and `series` with two to eight `{label, value, start, highlight?, at_word?}` points.
 - `facts` on a scene fills the frame with three to five `items` under a `heading`. Each item has `text`,
   `start` and optional `icon` and `at_word`. See the [topic guide](../../JSON_QUEUE_HANDOFF.md#chart-and-facts-beats)
@@ -310,7 +318,7 @@ npx tsx render.ts stills /tmp/dhruv-pace/episode.json tests/output/host commande
 | --- | --- |
 | `wiki` | `article` (up to 72 characters), `lang` (defaults to `en`), `highlight` (an exact substring of the intro, up to 90 characters), optional `photo` (exact Commons `File:` title) |
 | `search` | `query` (48 characters), optional `suggestions` (3–4 rows, 68 characters each). When omitted, the card shows three illustrative suggestions derived from the query. |
-| `headline` | `outlet` (36), `date` (26), `headline` (105), required source `url`, optional `dek` (120), exact `highlight` (60), `style` (`print` by default, or `web`), and `retrospective` (boolean) |
+| `headline` | `outlet` (36), `date` (26), `headline` (105), required source `url`, optional `dek` (120), exact `highlight` (60), `style` (`print` by default, `web`, `cover` for a magazine cover on a wooden table, or `front` for a newspaper front page), optional `photo`, and `retrospective` (boolean) |
 | `post` | `name` (42), `date` (26), `text` (200), required source `url`, optional `handle` (36), Commons `portrait`, `replies` and `likes` |
 
 Use the original published wording for headlines and post quotes. Set `retrospective: true` to label later coverage with a small RETROSPECTIVE tag. The topic check warns when an unlabelled headline is more than five years after the latest topic event. The compiler fetches plain Wikipedia intros through the Action API, caches API responses under `storage/cache/wikipedia/`, and embeds the intro in the episode. The render shows an excerpt around the exact highlight and credits Wikipedia. The generated YouTube description lists the Wikipedia, headline and post URLs, plus credits for any Commons photos. Rendering the episode uses the embedded text and the staged image files.

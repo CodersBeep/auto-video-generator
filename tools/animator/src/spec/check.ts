@@ -156,9 +156,15 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
   }
-  if (card && ((scene.stamp && !(scene.host && scene.stamp.style === "chip")) || scene.number || scene.person)) {
+  // A vote-share ring and a red name strap are made for footage, so they may sit over a photo, clip or host shot.
+  const footage = !!(scene.photo || (scene.clip && !scene.clip.soundbite) || scene.host);
+  const ringOver = footage && scene.number?.layout === "over" && scene.number.style === "ring";
+  const strapOver = footage && scene.person?.layout === "over" && scene.person.style === "strap";
+  if (card && ((scene.stamp && !(scene.host && scene.stamp.style === "chip")) || (scene.number && !ringOver)
+    || (scene.person && !strapOver))) {
     problems.push(`nothing goes over ${card}; give the stamp, number or name card its own beat`);
   }
+  if (ringOver && strapOver) problems.push("a ring and a name strap cannot share a scene; give each its own beat");
   const late = (what: string, done: number) => {
     if (done > scene.duration + 0.05) problems.push(`${what} needs ${done.toFixed(1)}s to come in and be read; the scene ends at ${scene.duration}s`);
   };
@@ -208,6 +214,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     if (kind === "rank" && series.some((point, i) => i > 0 && point.value > series[i - 1].value)) {
       problems.push("chart.rank points must be in descending value order");
     }
+    if (kind === "share" && series.some(point => point.value < 0)) problems.push("chart.share values cannot be negative");
   }
   if (scene.facts) {
     reveals("the facts card", scene.facts.items);
@@ -520,8 +527,9 @@ export function manifest() {
     themes: Object.fromEntries(Object.values(THEMES).map(theme => [theme.name, theme.description])),
     overlays: {
       stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil|chip, start, duration 2.5-10}: a date and place typed on lower left, clear of the captions. Use chip for a date alone at the top left of a host shot.",
-      number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
-      map: "scene.map: a region map filling the frame, written {base?, view, zoom_from?, regions[], pins[], routes[], lines[], heading?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines. Use base paper for parchment.",
+      number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid|ring, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. ring fills a glowing dial to value out of `of` (or 100 for unit %) with the figure counting inside; a ring may sit over a photo, clip or host shot. label up to 60 characters, unit 16, prefix 3.",
+      map: "scene.map: a region map filling the frame, written {base?, view, zoom_from?, regions[], pins[], routes[], lines[], heading?, style?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines. Use base paper for parchment, style glow for a dark satellite map with the regions lit up.",
+      map_beside: "scene.map_beside {photo? | clip?, caption?, start}: a photo or clip on a lit panel to the right of the map, which then keeps the left 60% of the frame.",
       chapter: "card {title, chapter: true, number?, emblem?, style?: dark}: the default chapter card appears over the chapter's blurred first picture with a large number and optional icon. Dark cards show the chapter's order above the title on a gradient.",
       quote: "scene.quote {text, speaker, portrait?, role?, year?, source?, start, reveal, read}: a named person's words filling the frame, their drawn portrait (a cast id) in a gold medallion beside them. A quote the voice reads (read: true) appears word by word from start over reveal seconds, and the captions step aside. text up to 180 characters (30 words), speaker 48, source 60. Nothing goes over it.",
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
@@ -544,7 +552,7 @@ export function manifest() {
       post: "scene.post {name, handle?, date, text, url, portrait?, replies?, likes?, start}: sourced post with a timed quote reveal.",
       kinetic_title: "scene.kinetic_title {text, sub?, style: glow|slam|type|count, colour?, start}: a full-frame title on a saturated gradient.",
       compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",
-      chart: "scene.chart {kind: bar|line|rank, heading, unit?, source, series[] ({label, value, highlight?, start, at_word?})}: 2 to 8 points with starts at least 0.65 s apart. Rank values are in descending order.",
+      chart: "scene.chart {kind: bar|line|rank|share, heading, unit?, source, series[] ({label, value, highlight?, start, at_word?})}: 2 to 8 points with starts at least 0.65 s apart. Rank values are in descending order. A share chart shows the parts of one whole as slices of a ring with a key beside it; its values are not negative, and unit \"%\" shows them as percentages.",
       facts: "scene.facts {heading, items[] ({text, icon?, start, at_word?})}: 3 to 5 facts with starts at least 0.65 s apart.",
       process: "scene.process {steps[] ({id, text, icon?, start}), edges? ({from, to, label?}), layout: row|column|cycle, heading?}: steps with arrows filling the frame: a landing sequence, how a law is passed. Left out, edges join each step to the next (and a cycle back to the first); two edges out of a step branch, and the steps after it stack side by side. Each step's arrows draw in at its start (at least 0.55 s apart), then its card pops in with its number and icon. 2 to 6 steps, text up to 32 characters. Nothing goes over it.",
       cutaway: `scene.cutaway {subject, parts[] ({part, label?, start}), reveal: one-by-one|top-down, heading?}: a labelled cross-section filling the frame, drawn by code. one-by-one opens the shell at once and lights each part in turn as its label draws out; top-down sweeps a cut down the subject, labelling each part as the cut reaches it (parts must come top to bottom). Parts at least 0.6 s apart, 1 to 6 labelled. Subjects: ${Object.values(CUTAWAY_SUBJECTS).map(s => `${s.id} (${s.description}; parts ${s.parts.map(p => p.id).join(", ")})`).join("; ")}. Nothing goes over it.`,

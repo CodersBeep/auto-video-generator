@@ -26,8 +26,46 @@ export function personTimes(person: PersonSpec, theme: Theme) {
  * story shot of them (`over`) it sits lower left on a soft dark pool, clear of the captions, and slides away at its
  * end. Filling the frame (`full`), their drawn portrait sits in a medallion on the left with the card beside it.
  */
+/** The red name strap's colours. */
+export const STRAP = {red: "#d81920", deep: "#9e0d12", plate: "#f7f4ee", ink: "#16161a"};
+
+/**
+ * A news-style name strap for a speaker, lower left above the captions: a red bar wipes in from the left with the
+ * name in white capitals, then a pale plate slides out beneath it with the role and the years. It wipes away at its
+ * end. Made to sit over footage as well as a story shot.
+ */
+function NameStrap({person, theme, t, height}: {person: PersonSpec; theme: Theme; t: number; height: number}) {
+  const px = scaled(height);
+  const {motion} = theme;
+  const out = ease("inOut", (t - (person.duration - motion.exit)) / motion.exit);
+  const bar = ease("entrance", t / 0.45) * (1 - out);
+  const name = ease("out", (t - 0.25) / 0.35) * (1 - out);
+  const plate = ease("entrance", (t - personTimes(person, theme).role) / 0.4) * (1 - out);
+  if (bar <= 0.001) return null;
+  const detail = [person.role, person.years].filter(Boolean).join("  ·  ");
+  return <AbsoluteFill data-name-strap style={{pointerEvents: "none"}}>
+    <div style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`, bottom: `${(CAPTION_ZONE + 0.05) * 100}%`,
+      display: "flex", flexDirection: "column", alignItems: "flex-start", filter: `drop-shadow(0 ${px(6)}px ${px(16)}px #0009)`}}>
+      <div style={{display: "flex", alignItems: "stretch", clipPath: `inset(0 ${(1 - bar) * 100}% 0 0)`}}>
+        <div style={{width: px(14), background: STRAP.plate}} />
+        <div style={{padding: `${px(12)}px ${px(30)}px ${px(10)}px ${px(22)}px`,
+          background: `linear-gradient(180deg, ${STRAP.red} 0%, ${STRAP.deep} 100%)`, color: "#fff",
+          fontFamily: fontStack(theme, "display"), fontWeight: 800, fontSize: px(52), lineHeight: 1.05,
+          letterSpacing: "0.04em", textTransform: "uppercase", whiteSpace: "nowrap", maxWidth: px(1100),
+          opacity: name}}>{person.name}</div>
+      </div>
+      {detail && <div style={{marginLeft: px(14), clipPath: `inset(0 ${(1 - plate) * 100}% 0 0)`,
+        padding: `${px(8)}px ${px(24)}px ${px(8)}px ${px(22)}px`, background: STRAP.plate, color: STRAP.ink,
+        fontFamily: fontStack(theme, "text"), fontWeight: 700, fontSize: px(32), lineHeight: 1.15, whiteSpace: "nowrap",
+        maxWidth: px(1000)}}>{detail}</div>}
+    </div>
+  </AbsoluteFill>;
+}
+
 export function PersonGraphic({person, episode, theme, t, fps, width, height}: {person: PersonSpec;
   episode: EpisodeSpec; theme: Theme; t: number; fps: number; width: number; height: number}) {
+  if (person.layout === "over" && person.style === "strap") return <NameStrap person={person} theme={theme} t={t}
+    height={height} />;
   const px = scaled(height);
   const {palette: c, motion} = theme;
   const full = person.layout === "full";

@@ -48,6 +48,7 @@ export const searchFields = {
   suggestions: z.array(evidenceText(68)).min(3).max(4).optional(),
 };
 
+export const HEADLINE_STYLES = ["print", "web", "cover", "front"] as const;
 export const headlineFields = {
   outlet: evidenceText(36),
   date: evidenceText(26),
@@ -55,7 +56,9 @@ export const headlineFields = {
   dek: evidenceText(120).optional(),
   highlight: evidenceText(60).optional(),
   url: sourceUrl,
-  style: z.enum(["print", "web"]).default("print"),
+  /** print: a clipping card; web: a news site card; cover: a magazine cover, and front: a newspaper's front page,
+   * each lying on a wooden table, with the topic's photo on it when one is given. */
+  style: z.enum(HEADLINE_STYLES).default("print"),
   retrospective: z.boolean().optional(),
 };
 
