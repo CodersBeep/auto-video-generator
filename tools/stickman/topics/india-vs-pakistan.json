@@ -636,19 +636,25 @@
               "type": "clip",
               "youtube": "37eWa-8BpVQ",
               "caption": "East Pakistan, 1971 • AP Archive",
-              "at_word": "turned",
               "keyword": {
                 "text": "EAST PAKISTAN",
                 "place": "top",
                 "at": 0.12
               },
-              "start": 225.0
+              "start": 225.0,
+              "at_word": "turned"
             },
             {
-              "type": "number",
-              "value": "10 million",
-              "label": "Refugees who fled into India, 1971",
-              "at_word": "About"
+              "type": "clip",
+              "youtube": "37eWa-8BpVQ",
+              "start": 333.0,
+              "caption": "Refugee relief camp • AP Archive",
+              "at_word": "About",
+              "keyword": {
+                "text": "10 MILLION REFUGEES",
+                "place": "top",
+                "at": 0.12
+              }
             },
             {
               "type": "host",
