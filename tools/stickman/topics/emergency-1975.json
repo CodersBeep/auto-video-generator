@@ -155,6 +155,12 @@
       "value": "6 May 1978",
       "source": "https://www.youtube.com/watch?v=aCH3znvr4yg",
       "publisher": "AP Archive"
+    },
+    {
+      "id": "forty-fourth",
+      "claim": "The Forty-fourth Amendment (1978) changed Article 352 so that an Emergency can be declared for war, external aggression or armed rebellion; the 1950 text said internal disturbance.",
+      "value": "44th Amendment / 1978",
+      "source": "https://www.constitutionofindia.net/articles/article-352-proclamation-of-emergency/"
     }
   ],
   "meta": {
@@ -164,7 +170,7 @@
     "publish_at": "2099-01-01T00:00:00+05:30",
     "youtube": {
       "title": "How the 1975 Emergency was declared",
-      "description": "The court ruling, the Emergency proclamation, the radio broadcast and the election that followed.",
+      "description": "One signature switched off the world's largest democracy in 1975. How the Emergency happened, and how voters switched it back on.",
       "tags": [
         "India",
         "Emergency 1975",
@@ -178,17 +184,26 @@
     {
       "id": "opening",
       "role": "cold_open",
-      "title": "The broadcast",
+      "title": "One signature",
       "beats": [
         {
-          "id": "near-midnight",
-          "say": "Near midnight on 25 June 1975, a proclamation was signed in Delhi.",
-          "show": {
-            "type": "host",
-            "framing": "medium",
-            "gesture": "open"
-          },
-          "hold": 0.2,
+          "id": "one-signature",
+          "say": "Near midnight on 25 June 1975, one signature switched off the world's largest democracy.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "photo",
+              "style": "framed",
+              "url": "https://images.indianexpress.com/2025/06/emergency-indira-gandhi.jpg",
+              "courtesy": "The Indian Express Archive",
+              "heading": "Indira Gandhi in a TV studio",
+              "at_word": "switched"
+            }
+          ],
           "over": [
             {
               "type": "stamp",
@@ -197,62 +212,70 @@
               "at_word": "25",
               "duration": 3
             }
-          ]
+          ],
+          "hold": 0.2
         },
         {
-          "id": "morning-radio",
-          "say": "By morning, the announcement came over All India Radio.",
+          "id": "by-dawn",
+          "say": "By dawn, opposition leaders were in jail. Newspaper presses had no power.",
           "shows": [
             {
-              "type": "wave",
-              "label": "All India Radio"
-            },
-            {
-              "type": "photo",
-              "style": "framed",
-              "url": "https://images.indianexpress.com/2025/06/emergency-indira-gandhi.jpg",
-              "courtesy": "The Indian Express Archive",
-              "heading": "Indira Gandhi in a TV studio",
-              "at_word": "over"
-            }
-          ],
-          "hold": 0.25
-        }
-      ]
-    },
-    {
-      "id": "the-verdict",
-      "role": "chapter",
-      "title": "The verdict",
-      "beats": [
-        {
-          "id": "allahabad",
-          "say": "On 12 June 1975, Gandhi lost. Allahabad High Court issued the ruling. Justice Jagmohanlal Sinha presided.",
-          "shows": [
-            {
-              "type": "host",
-              "framing": "medium",
-              "gesture": "open"
+              "type": "headline",
+              "outlet": "The Hindu",
+              "date": "27 JUN 1975",
+              "headline": "President Proclaims National Emergency",
+              "url": "https://www.thehinducentre.com/multimedia/archive/02923/73__Arena-From_Eme_2923215a.pdf#page=1"
             },
             {
               "type": "clip",
               "youtube": "00Wki-f4Ykk",
-              "start": 159.5,
+              "start": 123,
               "duration": 3.25,
               "frame": "film",
               "grade": "warm",
-              "caption": "Legal proceedings • 1975 archive",
-              "at_word": "Allahabad"
-            },
-            {
-              "type": "photo",
-              "file": "File:Justice Jagmohan Lal Sinha.jpg",
-              "style": "framed",
-              "at_word": "Justice",
-              "heading": "Jagmohanlal Sinha"
+              "caption": "Press coverage • 1975 archive",
+              "at_word": "Newspaper"
             }
           ],
-          "hold": 0.2,
+          "hold": 0.2
+        },
+        {
+          "id": "all-legal",
+          "say": "And all of it was legal. So how does a democracy suspend itself? And how did India get it back?",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "YFOSkd9BxUo",
+              "start": 201,
+              "duration": 3.0,
+              "frame": "film",
+              "grade": "warm",
+              "caption": "Janata victory rally • 1977",
+              "at_word": "India"
+            }
+          ],
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "the-case",
+      "role": "chapter",
+      "title": "The case",
+      "beats": [
+        {
+          "id": "courtroom",
+          "say": "It started on 12 June, in a crowded courtroom in the city of Allahabad.",
+          "show": {
+            "type": "host",
+            "framing": "medium",
+            "gesture": "open"
+          },
           "over": [
             {
               "type": "stamp",
@@ -261,11 +284,12 @@
               "at_word": "12",
               "duration": 3
             }
-          ]
+          ],
+          "hold": 0.2
         },
         {
           "id": "the-petition",
-          "say": "Raj Narain took Gandhi to court, challenging her election. He had lost Rae Bareli in 1971.",
+          "say": "Raj Narain had lost to Indira Gandhi in Rae Bareli in 1971. He accused her of electoral malpractice.",
           "shows": [
             {
               "type": "photo",
@@ -291,6 +315,12 @@
               "frame": "film",
               "grade": "warm",
               "caption": "Election campaign archive",
+              "at_word": "Rae"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
               "at_word": "He"
             }
           ],
@@ -298,8 +328,14 @@
         },
         {
           "id": "disqualified",
-          "say": "The ruling cited electoral malpractice and set aside her election to India’s Parliament, disqualifying her from elected office for six years.",
+          "say": "Justice Jagmohanlal Sinha agreed. He set aside her election and barred her from office for six years. A sitting Prime Minister, disqualified by a court.",
           "shows": [
+            {
+              "type": "photo",
+              "file": "File:Justice Jagmohan Lal Sinha.jpg",
+              "style": "framed",
+              "heading": "Jagmohanlal Sinha"
+            },
             {
               "type": "clip",
               "youtube": "X2jXSGvVBZ0",
@@ -312,26 +348,27 @@
                 "text": "ELECTORAL MALPRACTICE",
                 "place": "top",
                 "at": 0.12
-              }
+              },
+              "at_word": "set"
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open",
+              "at_word": "barred"
             },
             {
               "type": "photo",
               "style": "framed",
               "file": "File:Premier Indira Gandhi (Congrespartij), Bestanddeelnr 929-0811.jpg",
-              "at_word": "her"
-            },
-            {
-              "type": "host",
-              "framing": "medium",
-              "gesture": "open",
-              "at_word": "disqualifying"
+              "at_word": "sitting"
             }
           ],
           "hold": 0.2
         },
         {
-          "id": "conditional-stay",
-          "say": "On 24 June, Justice Krishna Iyer granted a conditional stay. Gandhi could continue as Prime Minister. Lok Sabha voting was barred.",
+          "id": "lifeline",
+          "say": "On 24 June, the Supreme Court gave her a lifeline. She could stay Prime Minister, but she could not vote in Parliament.",
           "shows": [
             {
               "type": "host",
@@ -346,18 +383,17 @@
               "frame": "film",
               "grade": "warm",
               "caption": "Indira Gandhi • ITN interview, 1976",
-              "at_word": "Gandhi"
+              "at_word": "She"
             },
             {
               "type": "page",
               "source": "Indira Gandhi v. Raj Narain | Supreme Court interim order",
               "text": "The appellant-petitioner, qua Lok Sabha Member, will be entitled to sign the Register kept in the House for that purpose and attend the Sessions of the Lok Sabha, but she will neither participate in the proceedings in the Lok Sabha nor vote …",
-              "highlight": "Lok Sabha",
+              "highlight": "nor vote",
               "style": "scan",
-              "at_word": "Lok"
+              "at_word": "but"
             }
           ],
-          "hold": 0.2,
           "over": [
             {
               "type": "stamp",
@@ -366,22 +402,13 @@
               "at_word": "24",
               "duration": 3
             }
-          ]
+          ],
+          "hold": 0.2
         },
         {
           "id": "ramlila",
-          "say": "On 25 June, Jayaprakash Narayan rallied supporters. At the rally in Ramlila Maidan that evening, he called for Gandhi’s resignation.",
+          "say": "The next evening, at Ramlila Maidan, Jayaprakash Narayan told a vast crowd she must resign.",
           "shows": [
-            {
-              "type": "host",
-              "framing": "medium",
-              "gesture": "open",
-              "beside": {
-                "name": "Jayaprakash Narayan",
-                "at_word": "Jayaprakash",
-                "file": "File:Jayaprakash Narayan (cropped).jpg"
-              }
-            },
             {
               "type": "clip",
               "youtube": "00Wki-f4Ykk",
@@ -389,8 +416,7 @@
               "duration": 3.35,
               "frame": "film",
               "grade": "warm",
-              "caption": "Jayaprakash Narayan • 1975 archive",
-              "at_word": "At"
+              "caption": "Jayaprakash Narayan • 1975 archive"
             },
             {
               "type": "photo",
@@ -407,7 +433,7 @@
                   "at": 0.18
                 }
               ],
-              "at_word": "he",
+              "at_word": "told",
               "keyword": {
                 "text": "CALL FOR RESIGNATION",
                 "place": "top",
@@ -415,16 +441,29 @@
               }
             }
           ],
-          "hold": 0,
-          "over": [
+          "hold": 0.2
+        },
+        {
+          "id": "the-choice",
+          "say": "She could step down, or change the rules. She changed the rules.",
+          "shows": [
             {
-              "type": "stamp",
-              "style": "chip",
-              "date": "25 JUN 1975",
-              "at_word": "25",
-              "duration": 3
+              "type": "host",
+              "framing": "close",
+              "gesture": "shrug"
+            },
+            {
+              "type": "clip",
+              "youtube": "dk22Mh3_p8E",
+              "start": 40,
+              "duration": 2.5,
+              "frame": "film",
+              "grade": "warm",
+              "caption": "Indira Gandhi • ITN interview, 1976",
+              "at_word": "changed"
             }
-          ]
+          ],
+          "hold": 0.6
         }
       ]
     },
@@ -435,7 +474,7 @@
       "beats": [
         {
           "id": "signed",
-          "say": "That night, Gandhi advised the President. Fakhruddin Ali Ahmed signed it.",
+          "say": "That night, she advised the President. Fakhruddin Ali Ahmed signed the proclamation.",
           "shows": [
             {
               "type": "clip",
@@ -464,40 +503,36 @@
               "at_word": "Fakhruddin"
             }
           ],
-          "hold": 0
+          "hold": 0.2
         },
         {
           "id": "gazette",
-          "say": "Internal disturbance was cited. Cabinet met the next morning.",
-          "hold": 0.2,
+          "say": "The reason given was a vague phrase: internal disturbance.",
           "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
             {
               "type": "page",
               "source": "The Gazette of India Extraordinary | G.S.R. 353(E)",
               "text": "… I, Fakhruddin Ali Ahmed, President of India, by this Proclamation declare that a grave emergency exists whereby the security of India is threatened by internal disturbance.",
               "highlight": "internal disturbance",
-              "style": "scan"
-            },
-            {
-              "type": "host",
-              "framing": "close",
-              "gesture": "open",
-              "at_word": "Cabinet"
+              "style": "scan",
+              "at_word": "vague"
             }
-          ]
+          ],
+          "hold": 0.2
         },
         {
           "id": "press-power",
-          "say": "Delhi’s newspaper offices lost power overnight. Some morning editions never appeared.",
+          "say": "Then the power went out at Delhi's newspaper offices. Many morning papers never appeared.",
           "shows": [
             {
-              "type": "clip",
-              "youtube": "00Wki-f4Ykk",
-              "start": 123,
-              "duration": 3.25,
-              "frame": "film",
-              "grade": "warm",
-              "caption": "Press coverage • 1975 archive"
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
             },
             {
               "type": "photo",
@@ -505,7 +540,7 @@
               "url": "https://images.indianexpress.com/2025/06/emergency-blank-page-.jpg",
               "courtesy": "The Indian Express Archive",
               "heading": "The Indian Express",
-              "at_word": "Some",
+              "at_word": "Many",
               "marks": [
                 {
                   "kind": "box",
@@ -524,25 +559,12 @@
               }
             }
           ],
-          "hold": 0.05
+          "hold": 0.2
         },
         {
           "id": "detentions",
-          "say": "Police used the Maintenance of Internal Security Act. They detained Jayaprakash Narayan, Morarji Desai, along with Atal Bihari Vajpayee and Lal Krishna Advani, among others.",
+          "say": "Police used MISA to detain Jayaprakash Narayan, Morarji Desai, Atal Bihari Vajpayee and L. K. Advani.",
           "shows": [
-            {
-              "type": "host",
-              "framing": "close",
-              "gesture": "open"
-            },
-            {
-              "type": "headline",
-              "outlet": "The Hindu",
-              "date": "27 JUN 1975",
-              "headline": "President Proclaims National Emergency",
-              "url": "https://www.thehinducentre.com/multimedia/archive/02923/73__Arena-From_Eme_2923215a.pdf#page=1",
-              "at_word": "detained"
-            },
             {
               "type": "clip",
               "youtube": "00Wki-f4Ykk",
@@ -551,15 +573,20 @@
               "frame": "film",
               "grade": "warm",
               "caption": "Police and crowd • 1975 archive",
-              "at_word": "and",
               "keyword": {
                 "text": "MISA",
                 "place": "top",
                 "at": 0.12
               }
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
+              "at_word": "Atal"
             }
           ],
-          "hold": 0.6
+          "hold": 0.4
         },
         {
           "id": "broadcast",
@@ -623,7 +650,7 @@
         },
         {
           "id": "censorship",
-          "say": "Newspapers needed clearance before publishing reports. The Express protested in print, with a blank editorial.",
+          "say": "Every report now needed a censor's approval. The Indian Express answered with a blank editorial.",
           "shows": [
             {
               "type": "clip",
@@ -640,7 +667,7 @@
               "url": "https://images.indianexpress.com/2025/06/emergency-blank-page-.jpg",
               "courtesy": "The Indian Express Archive",
               "heading": "A blank editorial",
-              "at_word": "The",
+              "at_word": "Indian",
               "marks": [
                 {
                   "kind": "box",
@@ -659,11 +686,11 @@
               }
             }
           ],
-          "hold": 0.22
+          "hold": 0.2
         },
         {
           "id": "fundamental-rights",
-          "say": "Some fundamental rights were suspended. Access to courts was blocked when people sought to enforce certain rights.",
+          "say": "Fundamental rights were suspended, and courts could not enforce them.",
           "shows": [
             {
               "type": "host",
@@ -674,29 +701,36 @@
               "type": "photo",
               "style": "framed",
               "file": "File:Building of The Supreme Court of India.jpg",
-              "at_word": "Access",
+              "at_word": "courts",
               "keyword": {
                 "text": "ACCESS TO COURTS",
                 "place": "bottom",
                 "at": 0.12
               }
-            },
-            {
-              "type": "clip",
-              "youtube": "dk22Mh3_p8E",
-              "start": 25,
-              "duration": 3.5,
-              "frame": "film",
-              "grade": "warm",
-              "caption": "Indira Gandhi • ITN interview, 1976",
-              "at_word": "sought"
             }
           ],
           "hold": 0.2
         },
         {
-          "id": "gandhi-appeal",
-          "say": "On appeal in November, the Supreme Court set aside the finding against her and upheld Gandhi’s election.",
+          "id": "last-hope",
+          "say": "Only one institution could still stop her: the Supreme Court.",
+          "show": {
+            "type": "host",
+            "framing": "medium",
+            "gesture": "point"
+          },
+          "hold": 0.6
+        }
+      ]
+    },
+    {
+      "id": "the-silence",
+      "role": "chapter",
+      "title": "The silence",
+      "beats": [
+        {
+          "id": "appeal",
+          "say": "In November, the Supreme Court upheld her election. The case that started it all was gone.",
           "shows": [
             {
               "type": "clip",
@@ -705,29 +739,20 @@
               "duration": 3.35,
               "frame": "film",
               "grade": "warm",
-              "caption": "Supporters celebrate • AP Archive",
-              "at_word": "On"
-            },
-            {
-              "type": "page",
-              "source": "Supreme Court Reports | Indira Gandhi v. Raj Narain",
-              "text": "As a result of the above, I accept appeal No. 887 of 1975 filed by Shrimati Indira Nehru Gandhi, set aside the judgment of the High Court in so far as it has found the appellant guilty of corrupt practice …",
-              "highlight": "set aside",
-              "style": "scan",
-              "at_word": "set"
+              "caption": "Supporters celebrate • AP Archive"
             },
             {
               "type": "host",
               "framing": "close",
               "gesture": "open",
-              "at_word": "and"
+              "at_word": "case"
             }
           ],
-          "hold": 0.27
+          "hold": 0.2
         },
         {
           "id": "adm",
-          "say": "In 1976 came ADM Jabalpur. Could detainees challenge detention in court? The court majority said no.",
+          "say": "In 1976 came the real test. Could a detained citizen even ask a court why? The majority said no.",
           "shows": [
             {
               "type": "host",
@@ -753,15 +778,20 @@
               "type": "host",
               "framing": "close",
               "gesture": "open",
-              "at_word": "The"
+              "at_word": "why"
             }
           ],
           "hold": 0.2
         },
         {
           "id": "dissent",
-          "say": "Justice Hans Raj Khanna dissented. No one could lose liberty without the authority of law.",
+          "say": "One judge said yes. Justice Hans Raj Khanna wrote that no one could lose liberty without the authority of law.",
           "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
             {
               "type": "photo",
               "style": "framed",
@@ -776,20 +806,15 @@
               "text": "Preventive detention, though not strictly punishment, is akin to punishment, because of the evil consequences of being deprived of one’s liberty. No one under our laws can be deprived of his life or liberty without the authority of law. …",
               "highlight": "No one",
               "style": "scan",
-              "at_word": "No"
+              "at_word": "no"
             }
           ],
-          "hold": 0
+          "hold": 0.2
         },
         {
           "id": "constitution",
-          "say": "Parliament passed the Forty-second Amendment in 1976. It barred challenges by judicial review. No amendment could be challenged.",
+          "say": "Parliament then passed the Forty-second Amendment, trying to put amendments beyond any court.",
           "shows": [
-            {
-              "type": "host",
-              "framing": "angle",
-              "gesture": "open"
-            },
             {
               "type": "clip",
               "youtube": "00Wki-f4Ykk",
@@ -798,7 +823,6 @@
               "frame": "film",
               "grade": "warm",
               "caption": "Parliament House • 1975 archive",
-              "at_word": "It",
               "keyword": {
                 "text": "JUDICIAL REVIEW",
                 "place": "top",
@@ -809,16 +833,16 @@
               "type": "page",
               "source": "The Constitution (Forty-second Amendment) Act, 1976",
               "text": "… “(4) No amendment of this Constitution (including the provisions of Part III) made or purporting to have been made under this article whether before or after the commencement of section 55 of the Constitution (Forty-second Amendment) Act, 1976] shall be called in question in any court on any ground.”",
-              "highlight": "No amendment",
+              "highlight": "in any court",
               "style": "scan",
-              "at_word": "No"
+              "at_word": "trying"
             }
           ],
           "hold": 0.2
         },
         {
           "id": "sterilisation",
-          "say": "Sanjay Gandhi pushed sterilisation targets across the country, while officials used force and coercion. Records show over eighty-one lakh procedures in 1976–77. That total includes voluntary procedures.",
+          "say": "Her son Sanjay pushed sterilisation targets, and officials used force. Records show over eighty-one lakh procedures in 1976–77. That count includes voluntary ones.",
           "shows": [
             {
               "type": "clip",
@@ -842,7 +866,7 @@
               "frame": "film",
               "grade": "warm",
               "caption": "Indira Gandhi • ITN interview, 1976",
-              "at_word": "while"
+              "at_word": "officials"
             },
             {
               "type": "number",
@@ -857,18 +881,46 @@
               "at_word": "That"
             }
           ],
-          "hold": 0.15
+          "hold": 0.2
+        },
+        {
+          "id": "untouchable",
+          "say": "No press, no courts, no opposition. She seemed untouchable. Then she did something nobody expected.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "23IMQ9o8pM8",
+              "start": 56,
+              "duration": 3.25,
+              "frame": "film",
+              "grade": "bw",
+              "caption": "Indira Gandhi • Mauritius interview, 1976",
+              "at_word": "She"
+            },
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open",
+              "at_word": "Then"
+            }
+          ],
+          "hold": 0.6
         }
       ]
     },
     {
-      "id": "the-end",
+      "id": "the-verdict",
       "role": "chapter",
-      "title": "The end",
+      "title": "The people's verdict",
       "beats": [
         {
           "id": "election-call",
-          "say": "Gandhi called elections in January 1977. Election rallies drew crowds across Delhi. Voting took place across India in March.",
+          "say": "In January 1977, she called an election. Crowds poured into the rallies.",
           "shows": [
             {
               "type": "host",
@@ -883,8 +935,24 @@
               "frame": "film",
               "grade": "warm",
               "caption": "Election campaign • 1977",
-              "at_word": "Election"
-            },
+              "at_word": "Crowds"
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "18 JAN 1977",
+              "at_word": "January",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "election-result",
+          "say": "In March, India voted. Congress was thrown out. And in Rae Bareli, Raj Narain beat Indira Gandhi.",
+          "shows": [
             {
               "type": "clip",
               "youtube": "cPp6jKjyILs",
@@ -893,29 +961,18 @@
               "frame": "film",
               "grade": "warm",
               "caption": "Voting in Lucknow • March 1977",
-              "at_word": "Voting",
               "keyword": {
                 "text": "GENERAL ELECTION",
                 "place": "top",
                 "at": 0.12
               }
-            }
-          ],
-          "hold": 0.15,
-          "over": [
+            },
             {
-              "type": "stamp",
-              "style": "chip",
-              "date": "18 JAN 1977",
-              "at_word": "Gandhi",
-              "duration": 2.5
-            }
-          ]
-        },
-        {
-          "id": "election-result",
-          "say": "Raj Narain won Rae Bareli as Congress fell to the opposition. Gandhi also lost her seat in Parliament.",
-          "shows": [
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
+              "at_word": "Congress"
+            },
             {
               "type": "photo",
               "style": "framed",
@@ -929,46 +986,30 @@
                   "label": "Raj Narain",
                   "at_word": "Raj"
                 }
-              ]
-            },
-            {
-              "type": "clip",
-              "youtube": "YFOSkd9BxUo",
-              "start": 201,
-              "duration": 4.5,
-              "frame": "film",
-              "grade": "warm",
-              "caption": "Janata victory rally • 1977",
-              "at_word": "fell"
-            },
-            {
-              "type": "host",
-              "framing": "angle",
-              "gesture": "open",
-              "at_word": "Gandhi"
+              ],
+              "at_word": "Raj"
             }
           ],
-          "hold": 0.18
+          "hold": 0.2
+        },
+        {
+          "id": "his-seat",
+          "say": "The man whose case started it all took her seat.",
+          "show": {
+            "type": "host",
+            "framing": "close",
+            "gesture": "point"
+          },
+          "hold": 0.5
         },
         {
           "id": "withdrawal",
-          "say": "On 21 March 1977, the Emergency ended. Jatti signed the revocation order.",
-          "shows": [
-            {
-              "type": "host",
-              "framing": "angle",
-              "gesture": "open"
-            },
-            {
-              "type": "page",
-              "source": "The Gazette of India Extraordinary | G.S.R. 117(E)",
-              "text": "… I, Basappa Danappa Jatti, Vice President acting as President of India hereby revoke the Proclamation of Emergency issued under clause (1) of that Article on the 25th June, 1975, …",
-              "highlight": "Jatti",
-              "style": "scan",
-              "at_word": "Jatti"
-            }
-          ],
-          "hold": 0.04,
+          "say": "On 21 March 1977, the Emergency was withdrawn.",
+          "show": {
+            "type": "host",
+            "framing": "angle",
+            "gesture": "open"
+          },
           "over": [
             {
               "type": "stamp",
@@ -977,11 +1018,12 @@
               "at_word": "21",
               "duration": 3
             }
-          ]
+          ],
+          "hold": 0.2
         },
         {
           "id": "victory-rally",
-          "say": "In Delhi, Atal Bihari Vajpayee addressed the Janata victory rally.",
+          "say": "At the Janata victory rally, Atal Bihari Vajpayee put it simply.",
           "show": {
             "type": "host",
             "framing": "medium",
@@ -1019,7 +1061,7 @@
         },
         {
           "id": "new-government",
-          "say": "Morarji Desai, the incoming premier, took the oath on 24 March. Congress later met to discuss its defeat.",
+          "say": "Morarji Desai, once a prisoner of the Emergency, took the oath as Prime Minister on 24 March.",
           "shows": [
             {
               "type": "host",
@@ -1040,31 +1082,50 @@
               "grade": "warm",
               "caption": "Morarji Desai takes the oath",
               "at_word": "took"
-            },
-            {
-              "type": "clip",
-              "youtube": "8mCSiZRl6IQ",
-              "start": 17,
-              "duration": 3.1,
-              "frame": "film",
-              "grade": "warm",
-              "caption": "Congress meets after the defeat",
-              "at_word": "Congress"
             }
           ],
-          "hold": 0.2,
-          "over": []
+          "hold": 0.2
+        },
+        {
+          "id": "amendment",
+          "say": "The next year, the Constitution was changed. Internal disturbance was struck out. Now, only armed rebellion can justify such an Emergency.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "page",
+              "source": "The Gazette of India Extraordinary | G.S.R. 353(E)",
+              "text": "… I, Fakhruddin Ali Ahmed, President of India, by this Proclamation declare that a grave emergency exists whereby the security of India is threatened by internal disturbance.",
+              "highlight": "internal disturbance",
+              "style": "scan",
+              "at_word": "Internal",
+              "mark": "redact"
+            },
+            {
+              "type": "page",
+              "source": "Constitution of India | Article 352, as amended in 1978",
+              "text": "(1) If the President is satisfied that a grave emergency exists whereby the security of India or of any part of the territory thereof is threatened, whether by war or external aggression or armed rebellion, he may, by Proclamation, make a declaration to that effect …",
+              "highlight": "armed rebellion",
+              "style": "book",
+              "url": "https://www.constitutionofindia.net/articles/article-352-proclamation-of-emergency/",
+              "at_word": "Now"
+            }
+          ],
+          "hold": 0.6
         }
       ]
     },
     {
       "id": "reflection",
       "role": "end",
-      "title": "A question",
+      "title": "Switched back on",
       "beats": [
         {
-          "id": "closing-question",
-          "say": "When emergency powers are used, who can hold the government to account?"
+          "id": "closing",
+          "say": "One signature switched a democracy off. It took a nation of voters to switch it back on."
         }
       ]
     }
