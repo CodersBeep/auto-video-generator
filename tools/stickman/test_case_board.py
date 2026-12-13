@@ -35,7 +35,7 @@ def test_sample_compiles_and_stages_licensed_images_and_icons(tmp_path, monkeypa
     assert board["board"]["items"][0]["start"] == compile_topic.word_time(board["narration"], "photograph")
     assert [item["kind"] for item in board["board"]["items"]] == ["photo", "note", "clipping"]
     assert subject["cutout"]["photo"] == wall["cutout"]["items"][0]["photo"]
-    assert not quality_gate.gate(episode)
+    assert not quality_gate.general_problems(episode)
     assert not remotion_render.prepare(episode)
     assert all(icon["icon"] in episode["icons"] for icon in subject["cutout"]["icons"])
     commons.stage_images(episode, tmp_path / "output")

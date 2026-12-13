@@ -6,7 +6,8 @@ The rules (stage 7 of the upgrade plan), checked on the episode a topic compiles
   STILL_MAX seconds with nothing new appearing in it. A story shot counts whole unless a stamp, number or name card
   appears over it; a map, timeline, quote, document, comparison, process or cutaway counts the longest stretch
   between the parts it reveals on words. Outside the cold open, host scenes and title cards, no camera framing
-  holds over SHOT_MAX seconds. The CLI reports the average and longest shot across those scenes.
+  holds over SHOT_MAX seconds. The CLI reports the average and longest shot across those scenes. Documentary
+  episodes also check non-host cuts, consecutive bare photos, picture types per long beat and bare-photo runtime.
 - Repeats. The same kind of picture never shows more than REPEAT_MAX times in a row: three maps running, or three
   story shots of the same kind and size (three medium character shots). Chapter, series and end cards break a run.
 - Variety. Every body chapter (and the legacy chapter) shows at least CHAPTER_KINDS kinds of picture: documentary
@@ -45,12 +46,18 @@ import sys
 import tempfile
 from pathlib import Path
 
-from explainer_cards import EVIDENCE_KINDS, FULL_FRAME, PHOTO_MOVE_MAX, WIPE_SECONDS, evidence_reveal, title_settled
+from explainer_cards import (DATA_IN, EVIDENCE_KINDS, FULL_FRAME, PHOTO_MOVE_MAX, STAMP_LAND, SWEEP, WIPE_SECONDS,
+                             document_times, evidence_reveal, title_settled)
 from shot_pacing import exempt
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
 SHOT_MAX = 5.0      # maximum hold between picture cuts in an ordinary beat
+DOCUMENTARY_SHOT_MAX = 4.5
+DOCUMENTARY_AVERAGE_WARN = 2.6
+DOCUMENTARY_AVERAGE_MAX = 3.5
+DOCUMENTARY_BEAT_MIX = 6.0
+BARE_PHOTO_SHARE_MAX = 0.25
 PICTURE_MAX = 6.5   # a documentary picture holds one smooth move at most this long before a new picture or part
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
@@ -61,7 +68,9 @@ ANIMATED_PROPS = {"sundial", "clock", "globe", "flask", "campfire", "candle", "t
                   "sacred-flame", "floating-lamps", "coin-stream", "storm-cloud", "lightning"}
 STEPPED = ("process", "compare", "cutaway", "chart", "facts", "board", "cutout")
 BODY_ROLES = ("chapter", "legacy")
-DOCUMENTARY = ("map", "quote", "chronology", "host", *FULL_FRAME)
+DOCUMENTARY = ("map", "quote", "chronology", "host", "page", *FULL_FRAME)
+DOCUMENTARY_PICTURES = ("map", "quote", "chronology", "host", "page", "document", "photo", "clip", "before_after",
+                        "split", "board", "cutout", "chart", *EVIDENCE_KINDS)
 OVERLAYS = ("stamp", "number", "person")
 NAMES = {"chronology": "timeline", "person": "name card", "before_after": "before/after", "kinetic_title": "title"}
 # Fields of a scene that are staging, not a component's reveals.
@@ -266,16 +275,16 @@ def framing_problems(episode):
     return found
 
 
-def shot_lengths(scene):
+def shot_lengths(scene, *, include_reveals=True):
     """Durations between successive cuts on the picture clock."""
     length = scene["duration"]
     if any(scene.get(key) for key in ("photo", "clip", "split", "wave")):
         return [length]
     cuts = set(scene.get("picture_cuts", []))
-    if full_frame_kind(scene):
+    if full_frame_kind(scene) and include_reveals:
         # Each part that appears on a documentary card is something new on screen.
         cuts.update(t for key, item in scene.items() if key not in STAGING for t in reveal_times(item))
-    else:
+    elif not full_frame_kind(scene):
         cuts.update(key.get("t", 0) for key in scene.get("camera", []) if key.get("ease") == "cut")
     marks = [0.0, *(t for t in sorted(cuts) if 0 < t < length), length]
     return [end - start for start, end in zip(marks, marks[1:])]
@@ -288,8 +297,101 @@ def shot_summary(episode):
             "longest_seconds": round(max(lengths, default=0), 2), "target_average_seconds": [2, 4]}
 
 
-def gate(episode):
-    """Problems with the episode's pacing and variety; [] when it passes. Each names the beat or chapter to change."""
+def is_documentary(episode):
+    """Compiled topics use the story renderer even when their pictures are documentary."""
+    return not episode.get("tradition") and (
+        episode.get("format") == "documentary" or
+        bool(episode.get("topic", {}).get("id")) and any(
+            any(scene.get(kind) for kind in DOCUMENTARY_PICTURES) for scene in episode["scenes"]))
+
+
+def bare_photo(scene):
+    photo = scene.get("photo")
+    decorations = {"marks", "keyword", "chip", "split", "page"}
+    return isinstance(photo, dict) and not (decorations & (scene.keys() | photo.keys())
+                                           or (scene.get("stamp") or {}).get("style") == "chip")
+
+
+def timed_reveal(scene):
+    """Whether a full-frame evidence shot is still revealing material at the ordinary cut limit."""
+    length = scene["duration"]
+    if page := scene.get("page"):
+        times = reveal_times(page)
+    elif (doc := scene.get("document")) and "start" in doc:
+        highlight, stamp, _ = document_times(doc)
+        times = [highlight + SWEEP] if highlight is not None else []
+        if stamp is not None:
+            times.append(stamp + STAMP_LAND)
+    elif quote := scene.get("quote"):
+        words = quote.get("text", "").split()
+        if not quote.get("read") or len(words) < 2 or quote.get("reveal", 0) <= 0:
+            return False
+        total = sum(len(word) + 1 for word in words)
+        last_word = quote["start"] + quote["reveal"] * (total - len(words[-1]) - 1) / total
+        times = [last_word + 0.3] if last_word < length else []
+    elif chart := scene.get("chart"):
+        times = [item["start"] + DATA_IN for item in chart.get("series", []) if 0 <= item["start"] < length]
+    else:
+        return False
+    return any(DOCUMENTARY_SHOT_MAX < at <= length for at in times)
+
+
+def documentary_pace(episode):
+    """Return the documentary shot metrics, warnings and failures for the gate."""
+    scenes = episode["scenes"]
+    problems, warnings, lengths = [], [], []
+    long_shots, exceptions, pairs, unmixed = [], [], [], []
+    previous = None
+    bare_seconds = 0.0
+    for scene in scenes:
+        if not is_card(scene) and not scene.get("host"):
+            cuts = shot_lengths(scene, include_reveals=False)
+            lengths.extend(cuts)
+            if max(cuts) > DOCUMENTARY_SHOT_MAX + 0.005:
+                if len(cuts) == 1 and timed_reveal(scene):
+                    exceptions.append(scene["id"])
+                else:
+                    long_shots.append(scene["id"])
+                    problems.append(f"shot {scene['id']}: the {picture(scene)} holds {max(cuts):.1f} s; "
+                                    f"documentary shots hold at most {DOCUMENTARY_SHOT_MAX:g} s")
+        if bare_photo(scene):
+            bare_seconds += scene["duration"]
+            if previous:
+                pairs.append([previous["id"], scene["id"]])
+                problems.append(f"shots {previous['id']} and {scene['id']} are bare photos in a row")
+            previous = scene
+        else:
+            previous = None
+
+    for beat, members in beats(episode):
+        length = sum(scene["duration"] for scene in members)
+        kinds = {full_frame_kind(scene) or story_kind(scene)[0] for scene in members}
+        if length > DOCUMENTARY_BEAT_MIX + 0.005 and len(kinds) < 2:
+            unmixed.append(beat)
+            problems.append(f"beat {beat} lasts {length:.1f} s; a documentary beat over {DOCUMENTARY_BEAT_MIX:g} s "
+                            "needs at least two shot types")
+
+    average = sum(lengths) / len(lengths) if lengths else 0.0
+    runtime = sum(scene["duration"] for scene in scenes)
+    share = bare_seconds / runtime if runtime else 0.0
+    if average > DOCUMENTARY_AVERAGE_WARN + 0.005:
+        limit = DOCUMENTARY_AVERAGE_MAX if average > DOCUMENTARY_AVERAGE_MAX + 0.005 else DOCUMENTARY_AVERAGE_WARN
+        message = f"documentary non-host shots average {average:.2f} s; aim for {limit:g} s or less"
+        (problems if limit == DOCUMENTARY_AVERAGE_MAX else warnings).append(message)
+    if share > BARE_PHOTO_SHARE_MAX:
+        problems.append(f"bare photos fill {share:.1%} of runtime; the documentary limit is {BARE_PHOTO_SHARE_MAX:.0%}")
+    summary = {"non_host_count": len(lengths), "non_host_average_seconds": round(average, 2),
+               "non_host_longest_seconds": round(max(lengths, default=0.0), 2),
+               "warn_average_seconds": DOCUMENTARY_AVERAGE_WARN, "max_average_seconds": DOCUMENTARY_AVERAGE_MAX,
+               "max_shot_seconds": DOCUMENTARY_SHOT_MAX, "long_shots": long_shots, "timed_reveal_exceptions": exceptions,
+               "bare_photo_share": round(share, 4), "max_bare_photo_share": BARE_PHOTO_SHARE_MAX,
+               "consecutive_bare_photos": pairs, "mix_required_over_seconds": DOCUMENTARY_BEAT_MIX,
+               "unmixed_beats": unmixed}
+    return summary, warnings, problems
+
+
+def general_problems(episode):
+    """Pacing and variety rules shared by stories and documentaries."""
     problems = []
     roles = episode.get("topic", {}).get("roles", {})
     for scene in episode["scenes"]:
@@ -377,6 +479,14 @@ def gate(episode):
     return problems
 
 
+def gate(episode):
+    """Problems with the episode's pacing and variety, including documentary cuts."""
+    problems = general_problems(episode)
+    if is_documentary(episode):
+        problems += documentary_pace(episode)[2]
+    return problems
+
+
 # --- The contact sheet ---------------------------------------------------------------------------------------------
 
 def sheet(episode, out, *, base=None):
@@ -461,6 +571,8 @@ def main(argv=None):
     report = {"problems": found}
     if episode is not None:
         report["shots"] = shot_summary(episode)
+        if is_documentary(episode):
+            report["documentary_pace"], report["warnings"], _ = documentary_pace(episode)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 1 if found else 0
 

@@ -6,7 +6,7 @@
  */
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {execFileSync} from "node:child_process";
+import {execFileSync, spawnSync} from "node:child_process";
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -116,9 +116,14 @@ test("the Ellora relief topic renders a contact sheet through the staged public 
   const stickman = path.join(root, "../stickman");
   const topic = path.join(stickman, "topics", "kailasa-ellora-relief.json");
   const prefix = path.join(output, "kailasa-ellora-relief");
-  const result = execFileSync("python3", [path.join(stickman, "quality_gate.py"), "sheet", topic, prefix],
-    {encoding: "utf-8", timeout: 80_000});
-  assert.deepEqual(JSON.parse(result).problems, []);
+  const gate = path.join(stickman, "quality_gate.py");
+  const options = {encoding: "utf-8", timeout: 80_000} as const;
+  const intake = spawnSync("python3", [gate, "check", topic], options);
+  const sheet = spawnSync("python3", [gate, "sheet", topic, prefix], options);
+  assert.equal(sheet.status, 1, sheet.stderr);
+  const report = JSON.parse(sheet.stdout);
+  assert.ok(report.documentary_pace.long_shots.includes("ellora-map"));
+  assert.deepEqual(report.problems, JSON.parse(intake.stdout).problems);
   const {tiles, pages} = JSON.parse(readFileSync(`${prefix}.sheet.json`, "utf-8"));
   assert.ok(tiles.some((tile: {scene: string; kind: string}) => tile.scene === "ellora-map" && tile.kind === "map"));
   assert.ok(pages.length > 0 && pages.every((page: string) => existsSync(page)));

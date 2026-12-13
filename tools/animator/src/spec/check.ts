@@ -112,11 +112,16 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   }
   if (scene.stamp) {
     const {stamp} = scene;
-    if (!fits(stamp.start, stamp.duration)) problems.push("the stamp runs past the end of the scene; start it earlier or shorten it");
+    const chip = stamp.style === "chip";
+    if (chip && !scene.host) problems.push("a date chip needs a host shot");
+    if (chip && (stamp.place || stamp.sub)) problems.push("a date chip takes only a date");
+    if (stamp.start + stamp.duration > (chip ? scene.duration : room) + 0.05) {
+      problems.push("the stamp runs past the end of the scene; start it earlier or shorten it");
+    }
     const needed = stampTimes(stamp, theme).sub + (stamp.sub ? theme.motion.enter : 0) + READ_HOLD + theme.motion.exit;
     if (stamp.duration < needed) problems.push(`the stamp needs ${needed.toFixed(1)}s to type and be read; it has ${stamp.duration}s`);
     const reveal = scene.name_reveal;
-    if (reveal && reveal.start < stamp.start + stamp.duration && stamp.start < reveal.start + reveal.duration) {
+    if (!chip && reveal && reveal.start < stamp.start + stamp.duration && stamp.start < reveal.start + reveal.duration) {
       problems.push("the stamp and the name reveal both sit lower left; let one finish before the other starts");
     }
   }
@@ -149,12 +154,13 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
   }
-  if (card && (scene.stamp || scene.number || scene.person)) {
+  if (card && ((scene.stamp && !(scene.host && scene.stamp.style === "chip")) || scene.number || scene.person)) {
     problems.push(`nothing goes over ${card}; give the stamp, number or name card its own beat`);
   }
   const late = (what: string, done: number) => {
     if (done > scene.duration + 0.05) problems.push(`${what} needs ${done.toFixed(1)}s to come in and be read; the scene ends at ${scene.duration}s`);
   };
+  if (scene.host?.beside) late("the host portrait", scene.host.beside.start + 0.35);
   if (scene.photo && (scene.photo.caption || scene.photo.heading)) {
     late("the photo text", scene.photo.start + PHOTO_TEXT_IN + READ_HOLD);
   }
@@ -505,14 +511,14 @@ export function manifest() {
     palettes: Object.keys(PALETTES),
     themes: Object.fromEntries(Object.values(THEMES).map(theme => [theme.name, theme.description])),
     overlays: {
-      stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil, start, duration 2.5-10 (default 4.5)}: a date and place typed on lower left, clear of the captions. date up to 32 characters, place 48, sub 60. Not on card scenes, not while a name reveal shows.",
+      stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil|chip, start, duration 2.5-10}: a date and place typed on lower left, clear of the captions. Use chip for a date alone at the top left of a host shot.",
       number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
       map: "scene.map: a region map filling the frame, written {base?, view, zoom_from?, regions[], pins[], routes[], lines[], heading?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines. Use base paper for parchment.",
       chapter: "card {title, chapter: true, number?, emblem?, style?: dark}: the default chapter card appears over the chapter's blurred first picture with a large number and optional icon. Dark cards show the chapter's order above the title on a gradient.",
       quote: "scene.quote {text, speaker, portrait?, role?, year?, source?, start, reveal, read}: a named person's words filling the frame, their drawn portrait (a cast id) in a gold medallion beside them. A quote the voice reads (read: true) appears word by word from start over reveal seconds, and the captions step aside. text up to 180 characters (30 words), speaker 48, source 60. Nothing goes over it.",
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
-      host: "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
+      host: "scene.host {framing, gesture?, at_word?, beside?: {photo, name, at_word, start}}: a front-view desk presenter with timed speech and an optional credited portrait. The episode host look applies to every shot.",
       picture_cuts: "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
       photo: "scene.photo {src, title, author, licence, licence_url, file_url, style, grade, caption?, heading?, move, motion?, atmosphere?, focus, start}: full-bleed or framed photo. The heading and caption fade in at start. An adjacent .depth.png enables parallax on full-bleed photos.",
       clip: "scene.clip {src, title, author, licence, licence_url, file_url, source, media_seconds, grade, caption?, atmosphere?}: silent full-bleed archival footage.",

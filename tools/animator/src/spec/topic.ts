@@ -5,7 +5,7 @@ import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
-  CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
+  CommonsTitle, HostLook, HostShot, hostBesideFields, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
   Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, splitFields, waveFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
@@ -77,7 +77,7 @@ export const StampOver = z.object({
   date: overlayCopy(6, 32),
   place: overlayCopy(8, 48).optional(),
   sub: overlayCopy(10, 60).optional(),
-  style: z.enum(["typewriter", "stencil"]).optional(),
+  style: stampStyle.optional(),
   duration: z.number().min(2.5).max(10).optional(),
   ...timing,
 }).strict();
@@ -378,7 +378,10 @@ export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
 
 export const TitleShow = z.object({type: z.literal("title"), ...titleFields, ...timing}).strict();
 
-export const HostShow = HostShot.extend({type: z.literal("host")});
+export const HostShow = HostShot.extend({
+  type: z.literal("host"),
+  beside: z.object({...pictureInput, ...hostBesideFields}).strict().optional(),
+});
 
 const WikiShow = z.object({
   type: z.literal("wiki"), article: wikiTitle, lang: wikiLang.default("en"), highlight: wikiHighlight,
@@ -428,6 +431,10 @@ export const Beat = z.object({
   if (beat.atmosphere && !pictures.some(({show}) => show.type === "photo" || show.type === "clip")) {
     issue("atmosphere needs a photo or clip show", ["atmosphere"]);
   }
+  if (beat.over.some(over => over.type === "stamp" && over.style === "chip")
+    && !pictures.some(({show}) => show.type === "host")) {
+    issue("a date chip needs a host shot", ["over"]);
+  }
   for (const {show, path} of pictures) {
     if (beat.shows && "at_word" in show && show.at_word) {
       if (path[1] === 0 && tokens(beat.say)[0] !== tokens(show.at_word)[0]) {
@@ -467,6 +474,11 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
   if ("keyword" in beat.show && beat.show.keyword) timed.push({over: beat.show.keyword, path: ["show", "keyword"]});
+  if (beat.show.type === "host" && beat.show.beside) {
+    const beside = beat.show.beside;
+    if (Boolean(beside.file) === Boolean(beside.search)) issue("give one portrait file or search", ["show", "beside"]);
+    timed.push({over: beside, path: ["show", "beside"]});
+  }
   if (beat.show.type === "split") {
     for (const side of ["left", "right"] as const) {
       const entry = beat.show[side].keyword;
@@ -569,6 +581,9 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     issue("focus names an event the timeline does not have", ["show", "focus"]);
   }
   for (const {over, path} of timed) {
+    if ("style" in over && over.style === "chip" && ("place" in over || "sub" in over)) {
+      issue("a date chip takes only a date", path);
+    }
     if (over.at_word !== undefined) {
       const wanted = tokens(over.at_word);
       if (wanted.length !== 1) issue("at_word must be one word", [...path, "at_word"]);
@@ -589,7 +604,8 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
   if (kinds.includes("person") && kinds.includes("stamp")) {
     issue("the stamp and the name card both sit lower left; give them separate beats", ["over"]);
   }
-  if (kinds.length && beat.show && !["story", "map"].includes(beat.show.type)) {
+  const standardOver = beat.over.some(over => over.type !== "stamp" || over.style !== "chip");
+  if (standardOver && !["story", "map"].includes(beat.show.type)) {
     issue(`text goes over story and map pictures only, not over a ${beat.show.type}`, ["over"]);
   }
 }
@@ -762,6 +778,13 @@ export function topicManifest() {
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
     shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
+    documentary_pace: "Aim for 1.9 s shots and a mix of roughly 35% presenter, 35% footage, 15% highlighted book pages and " +
+      "10% annotated photos. Aim for a human face in about 85% of frames. Every shot either moves (clip), points (marks), " +
+      "proves (page/quote/wiki/headline) or is the host. Cut to fresh pictures in shows around 2 s. Average non-host " +
+      "shots should stay at or below 2.6 s and must stay at or below 3.5 s. Each holds at most 4.5 s unless a page, quote " +
+      "or chart has a timed reveal still running. Use at least two shot types in beats over 6 s, never put two bare " +
+      "photos in a row, and keep bare photos to at most 25% of runtime.",
+    stamp: "Over a host shot, use {type: stamp, style: chip, date, at_word or at, duration?} for a typed date chip at the top left.",
     map: "{base? (flat|relief|paper), keyword?, view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
       "style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
@@ -774,7 +797,9 @@ export function topicManifest() {
     document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
-    host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
+    host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?, beside?: {file or search, " +
+      "name, at_word}}: the desk presenter. beside slides in a credited portrait with a name tag on the spoken cue. " +
+      "Set meta.host once using a cast look, or use the default presenter.",
     photo: "{file (exact Commons File: title) or search (image query), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, at_word or at}: credited photo. Full-bleed photos use parallax when depth is available.",
     clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (video query), or local (clips/name.mp4 with author, licence and source URL); start? (seconds into the source), caption?, keyword?, grade? (warm|bw), atmosphere?}: credited, silent full-bleed video.",
     keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",

@@ -1,14 +1,24 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
 import {test} from "node:test";
+import {createElement, type ReactNode} from "react";
+import {StampGraphic} from "../src/documentary/Stamp";
+import {HostPortrait} from "../src/host/HostDesk";
 import {hostPerformance} from "../src/host/performance";
 import {check} from "../src/spec/check";
-import {DEFAULT_HOST_LOOK, Episode} from "../src/spec/schema";
+import {DEFAULT_HOST_LOOK, Episode, Stamp} from "../src/spec/schema";
 import {sheetMoments} from "../src/spec/sheet";
 import {checkTopic} from "../src/spec/topic";
+import {resolveTheme} from "../src/theme/themes";
+
+const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
+  renderToStaticMarkup: (node: ReactNode) => string;
+};
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/host-desk.episode.json", import.meta.url), "utf-8"));
 const topic = JSON.parse(readFileSync(new URL("../../stickman/topics/iron-pillar-host-sample.json", import.meta.url), "utf-8"));
+const preview = JSON.parse(readFileSync(new URL("../../stickman/topics/preview-dhruv-pace.json", import.meta.url), "utf-8"));
 
 test("host topics default to medium and validate the same cast look and gesture word", () => {
   const parsed = checkTopic(topic);
@@ -61,4 +71,40 @@ test("host shots are exclusive full-frame pictures with plain cuts on both sides
   assert.match(check({scenes: [fixture.scenes[0], other]}).problems.join("\n"), /plain cut at both edges/);
   assert.match(check({scenes: [other, {...fixture.scenes[0], transition_in: "dissolve"}]}).problems.join("\n"),
     /plain cut at both edges/);
+});
+
+test("a host date chip types in place, and the portrait waits for its cue", () => {
+  const theme = resolveTheme(undefined);
+  const stamp = Stamp.parse({start: 0.2, date: "20 Jul 1969", style: "chip"});
+  const chip = (t: number) => renderToStaticMarkup(createElement(StampGraphic, {stamp, theme, t, height: 1080}));
+  assert.match(chip(0.29), /border-right:4px solid #e43b3b/);
+  assert.match(chip(0.29), /left:20px">20 JUL<\/span>/);
+  assert.match(chip(1), /left:20px">20 JUL 1969<\/span>/);
+
+  const raw = {id: "speaker", duration: 5, stamp, host: {beside: {name: "Neil Armstrong", at_word: "Armstrong",
+    start: 1, photo: {src: `images/commons/${"a".repeat(64)}.jpg`, title: "Portrait", author: "NASA",
+      licence: "Public domain", licence_url: "", file_url: "https://example.org/portrait"}}}};
+  assert.deepEqual(check({scenes: [raw]}).problems, []);
+  assert.match(check({scenes: [{...raw, host: undefined}]}).problems.join("\n"), /a date chip needs a host shot/);
+  const episode = Episode.parse({scenes: [raw]});
+  const beside = episode.scenes[0].host!.beside!;
+  assert.equal(HostPortrait({beside, theme, t: 0.99, height: 1080}), null);
+  const portrait = HostPortrait({beside, theme, t: 1.35, height: 1080});
+  assert.equal(portrait?.props["data-host-portrait"], true);
+  assert.match(portrait?.props.style.transform, /^translateX\(0/);
+  assert.ok(sheetMoments(episode)[0].at >= beside.start + 0.35);
+});
+
+test("host portraits need one source and one spoken cue, and chips are date-only", () => {
+  assert.deepEqual(checkTopic(preview).problems, []);
+  const input = structuredClone(preview);
+  const beat = input.chapters[0].beats[0];
+  beat.show.beside.search = "NASA portrait";
+  beat.show.beside.at_word = "missing";
+  beat.over[0].place = "Sea of Tranquility";
+  const problems = checkTopic(input).problems.join("\n");
+  assert.match(problems, /give one portrait file or search/);
+  assert.match(problems, /portrait|beside/);
+  assert.match(problems, /at_word "missing" is not a word of say/);
+  assert.match(problems, /a date chip takes only a date/);
 });

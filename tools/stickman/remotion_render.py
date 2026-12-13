@@ -223,20 +223,29 @@ def fit_overlays(scenes, title=False):
             spec = scene.get(kind)
             if not isinstance(spec, dict):
                 continue
+            chip = kind == "stamp" and spec.get("style") == "chip"
             wanted = spoken_token(spec.get("at_word", ""))
             if wanted:
                 hit = next((start for start, _, word in scene.get("words") or [] if spoken_token(word) == wanted), None)
                 if hit is not None:
-                    spec["start"] = round(max(0.0, hit - 0.1, OPENING_TITLE if title and index == 0 else 0.0), 2)
+                    earliest = OPENING_TITLE if title and index == 0 and not chip else 0.0
+                    spec["start"] = round(max(earliest, hit - 0.1), 2)
                     moved.append(f"{scene['id']} {kind} on \"{spec['at_word']}\" at {spec['start']:.2f}s")
-            last = line_end(scenes, index)
+            last = index if chip else line_end(scenes, index)
             room = sum(scenes[i]["duration"] for i in range(index, last + 1))
             needed = spec.get("start", 0) + spec.get("duration", 0) + 0.05
-            if needed > room and scene.get("picture_slot") and spec.get("duration"):
+            if needed > room and scene.get("picture_slot") and spec.get("duration") and not chip:
                 # A slice of a line cut to the next picture: the cut ends the overlay, it never moves the cut.
                 spec["duration"] = round(max(0.5, room - spec.get("start", 0) - 0.05), 2)
             elif needed > room:
                 scenes[last]["duration"] = round(scenes[last]["duration"] + needed - room, 3)
+        if beside := scene.get("host", {}).get("beside"):
+            wanted = spoken_token(beside["at_word"])
+            hit = next((start for start, _, word in scene.get("words") or [] if spoken_token(word) == wanted), None)
+            if hit is not None:
+                beside["start"] = round(hit, 2)
+                moved.append(f"{scene['id']} portrait on \"{beside['at_word']}\" at {beside['start']:.2f}s")
+            scene["duration"] = max(scene["duration"], round(beside["start"] + 0.35, 2))
         moved += fit_map(scene)
         moved += fit_quote(scene)
         moved += fit_chronology(scene)
