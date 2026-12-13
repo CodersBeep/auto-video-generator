@@ -299,6 +299,21 @@ npx tsx render.ts check tests/fixtures/evidence-cards.json
 npx tsx render.ts stills tests/fixtures/evidence-cards.json tests/output/evidence-cards wiki-entry@2.5 find-reporting@2.5 news-clipping@2.5 news-web@2.5 public-post@2.5
 ```
 
+## Book and article pages
+
+Use a [page beat](../../JSON_QUEUE_HANDOFF.md#book-and-article-excerpts) for a justified excerpt with
+a narration-timed marker. The page pushes in toward the marked rows. Highlights use yellow, while
+underlines and redaction bars use red. When the beat omits the marked phrase from its narration, the
+marker sweeps one line every 1.2 seconds. An optional inset sits at the top right. A photo or silent
+clip background places the passage on a smaller aged-paper card.
+
+```sh
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/preview-dhruv-pages.json
+python3 tools/stickman/compile_topic.py compile tools/stickman/topics/preview-dhruv-pages.json /tmp/dhruv-pages/episode.json
+cd tools/animator
+npx tsx render.ts stills /tmp/dhruv-pages/episode.json /tmp/dhruv-pages/stills book-page@7.6 article-redaction@6.6 photo-card@7.6
+```
+
 ## Kinetic titles and dark chapters
 
 Give a beat a `title` show to fill the frame with one to three words. Use an explicit newline to arrange the words across lines of up to 14 characters each. The optional `sub` is one line of up to 48 characters. The title uses the theme's staged figures or typewriter face and shrinks to fit the safe area.

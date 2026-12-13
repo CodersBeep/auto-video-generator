@@ -7,6 +7,8 @@ scene until the card has been read. The constants mirror the components; keep th
 import math
 import re
 
+import page_card
+
 READ_HOLD = 1.2              # seconds the card's last words stay whole on screen (check.ts READ_HOLD)
 # documentary/Document.tsx
 PAPER_IN, SWEEP, STAMP_LAND = 0.9, 0.7, 0.35
@@ -33,7 +35,7 @@ EVIDENCE_AT = {"wiki": 0.9, "search": 1.05, "headline": 0.7, "post": 0.55}
 EVIDENCE_SWEEP, EVIDENCE_REVEAL, SEARCH_ROW_IN, SEARCH_STAGGER = 0.65, 0.4, 0.24, 0.095
 
 PHOTO_LIKE = ("photo", "clip", "before_after", "split", "cutout")
-FULL_FRAME = ("document", "compare", "process", "cutaway", *PHOTO_LIKE, "wave", "board", "kinetic_title",
+FULL_FRAME = ("document", "page", "compare", "process", "cutaway", *PHOTO_LIKE, "wave", "board", "kinetic_title",
               *DATA_ITEMS, *EVIDENCE_KINDS)
 KEYWORD_IN = 0.6
 # Keep in sync with tools/animator/src/spec/kinetic-title.ts.
@@ -173,6 +175,8 @@ def seconds(scene):
 
 def card_seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
+    if page := scene.get("page"):
+        return page["start"] + page_card.sweep_seconds(page) + READ_HOLD
     for kind in EVIDENCE_KINDS:
         if picture := scene.get(kind):
             return picture["start"] + evidence_reveal(kind, picture) + READ_HOLD
@@ -206,6 +210,13 @@ def fit(scene):
         return next((start for start, word in words if _token(word) == wanted), None) if wanted else None
 
     moved = []
+    if (page := scene.get("page")) and words:
+        before = page["start"], page.get("word_times")
+        spans = [(start, raw[1] if not isinstance(raw, dict) else raw.get("end", start + 0.35), text)
+                 for (start, text), raw in zip(words, scene["words"])]
+        page_card.time(page, spans)
+        if before != (page["start"], page.get("word_times")):
+            moved.append(f"{scene['id']} page sweep at {page['start']:.2f}s")
     doc = scene.get("document")
     if isinstance(doc, dict) and doc.get("at_word") and doc.get("highlight") is not None:
         at = hit(doc)

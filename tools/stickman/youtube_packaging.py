@@ -99,12 +99,18 @@ def thumbnail_phrases(raw, titles=()):
 
 def attributed_description(episode, description, chapters="", ledger_sources=None):
     """Reserve description space for every source and picture credit."""
+    from clips import scene_clip
+
     credits, footage, sources = {}, {}, {}
     for scene in episode["scenes"]:
         for photo in commons.photos(scene):
             credits.setdefault((photo.get("src"), photo["file_url"]), photo)
-        if clip := scene.get("clip"):
+        if clip := scene_clip(scene):
             footage.setdefault((clip["file_url"], clip["author"], clip["licence"]), clip)
+        if page := scene.get("page"):
+            attribution = f"COURTESY: {page['source']}"
+            url = page.get("url")
+            sources.setdefault((page["source"], url), f"{attribution} — {url}" if url else attribution)
         for kind, label in (("wiki", "title"), ("headline", "outlet"), ("post", "name")):
             if evidence := scene.get(kind):
                 attribution = f"{evidence[label]} — Wikipedia · CC BY-SA 4.0" if kind == "wiki" else evidence[label]

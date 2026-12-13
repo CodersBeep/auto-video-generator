@@ -24,6 +24,7 @@ import {stampTimes} from "../documentary/Stamp";
 import {quoteShown} from "../documentary/QuoteCard";
 import {personTimes} from "../documentary/PersonCard";
 import {chronologyDone, overlappingLabels, timelineLayout, TRAVEL} from "../documentary/Timeline";
+import {pageSweepSeconds} from "./page";
 import {documentDone, documentLayout} from "../documentary/Document";
 import {PHOTO_TEXT_IN, WIPE_SECONDS} from "../documentary/Photo";
 import {TITLE_ENTRANCE} from "./kinetic-title";
@@ -131,7 +132,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   }
   const evidence = EVIDENCE_KINDS.find(kind => scene[kind]);
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
-    scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
+    scene.document && "a document", scene.page && "a page", scene.compare && "a comparison", scene.process && "a process",
     scene.cutaway && "a cutaway", scene.photo && "a photo", scene.clip && "a clip", scene.before_after && "a before/after",
     scene.split && "a split screen", scene.wave && "a wave",
     scene.board && "an evidence board", scene.cutout && "a photo cutout",
@@ -141,7 +142,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     .filter(Boolean);
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
-    : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
+    : scene.page ? "a page" : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
       : scene.photo ? "a photo" : scene.clip ? "a clip" : scene.before_after ? "a before/after"
       : scene.split ? "a split screen" : scene.wave ? "a wave"
       : scene.board ? "an evidence board" : scene.cutout ? "a photo cutout"
@@ -206,6 +207,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
       if (item.icon && !episode.icons[item.icon]) problems.push(`facts icon ${item.icon} is not in the episode's icons`);
     }
   }
+  if (scene.page) late("the page", scene.page.start + pageSweepSeconds(scene.page) + READ_HOLD);
   if (scene.document) {
     const {document} = scene;
     late("the document", documentDone(document));
@@ -522,6 +524,7 @@ export function manifest() {
       board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
       cutout: "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
+      page: "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, over_photo?, over_clip?}: compiled excerpt rows with a narration-timed sweep and courtesy credit.",
       wiki: "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
       search: "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",
       headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, start}: sourced headline and timed highlight or reveal.",

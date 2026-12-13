@@ -580,10 +580,14 @@ def prepare(candidate, *, start=None, local=None):
             "source": candidate.source, "media_seconds": frames / FPS}
 
 
+def scene_clip(scene):
+    return scene.get("clip") or (scene.get("page") or {}).get("over_clip")
+
+
 def stage(episode, folder, *, source=None):
     """Copy prepared clips beside the episode using atomic renames."""
     for scene in episode["scenes"]:
-        if not (clip := scene.get("clip")):
+        if not (clip := scene_clip(scene)):
             continue
         src = clip["src"]
         match = CLIP_PATH.fullmatch(src)
