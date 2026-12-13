@@ -642,7 +642,8 @@ export const clipLicence = z.string().trim().regex(freeLicence,
   "Use a clip with a public domain, CC0, CC BY or CC BY-SA licence");
 export const clipSource = z.string().trim().url().regex(/^https?:\/\//i, "give the clip's HTTP source URL");
 export const clipGrade = photoLook.grade;
-export const clipFrameStyle = z.literal("film");
+/** film: the clip sits in the media frame (documentary/MediaFrame.tsx); full-bleed or none: it fills the screen. */
+export const clipFrameStyle = z.enum(["film", "full-bleed"]);
 export const Clip = z.object({
   ...photoFields,
   src: z.string().regex(/^clips\/prepared\/[a-f0-9]{64}\.mp4$/),

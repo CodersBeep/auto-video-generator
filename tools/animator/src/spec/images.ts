@@ -63,7 +63,8 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         throw new Error(`scene ${scene.id}: clip ${clip.src} is missing`);
       }
       let photo = scene.photo;
-      if (photo && photo.style === "full-bleed" && photo.motion !== "flat") {
+      // A framed photo holds still in its frame unless it asks for depth parallax.
+      if (photo && photo.motion !== "flat" && (photo.style === "full-bleed" || photo.motion === "parallax")) {
         const hasDepth = usable(`${photo.src}.depth.png`, scene.id, true);
         photo = {...photo, motion: hasDepth ? "parallax" : "flat"};
       }

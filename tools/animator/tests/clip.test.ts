@@ -92,7 +92,7 @@ test("the muted archival player carries its grade, caption and credit and holds 
   assert.equal(clipFrame(90, 30, 3), 89);
 });
 
-test("courtesy footage holds its last frame after its display limit and draws a film border and bold courtesy credit", () => {
+test("courtesy footage holds its last frame after its display limit and sits in the media frame with a bold courtesy credit under it", () => {
   const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
     renderToStaticMarkup: (node: ReactElement) => string;
   };
@@ -105,10 +105,13 @@ test("courtesy footage holds its last frame after its display limit and draws a 
     compositionWidth: 1920, compositionHeight: 1080, durationInFrames: 144, fps: episode.fps, controls: false,
   }));
   const active = render(1);
-  assert.match(active, /border-radius:1.5cqh/);
+  assert.match(active, /data-media-frame="true"[^>]*border-radius:1.2cqh/);
+  // The keyword sits above the frame and the courtesy credit below it, not on the footage.
+  assert.match(active, /data-media-frame-above[^]*data-keyword/);
+  assert.match(active, /data-media-frame-below[^]*data-courtesy/);
   assert.match(active, /<video[^>]+muted/);
   assert.match(active, /<video[^>]+object-fit:cover/);
-  assert.match(active, /data-courtesy[^>]*font:800 1.9cqh[^>]*text-transform:uppercase/);
+  assert.match(active, /data-courtesy[^>]*font:800 1.7cqh[^>]*text-transform:uppercase/);
   assert.match(active, /COURTESY: AP Archive/);
   // Past the limit the excerpt holds its last shown frame with its credit, never a near-black frame.
   const held = render(3);

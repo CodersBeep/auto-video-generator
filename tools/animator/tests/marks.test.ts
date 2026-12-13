@@ -38,7 +38,7 @@ test("topic mark shapes, cue words and counts are validated for photos and clips
   }
 });
 
-test("source projections account for the cover crop, photo mat and camera motion", () => {
+test("source projections account for the cover crop, the media frame and camera motion", () => {
   const base = {...record, source_size: [1200, 1000], marks: [{...circle, start: 0.5}] };
   const push = Photo.parse(base);
   const view = markView(push, theme.spacing);
@@ -47,13 +47,21 @@ test("source projections account for the cover crop, photo mat and camera motion
   const b = projectMark(view, markMotion(push, view, 1), circle.x, circle.y);
   assert.deepEqual(a, b);
   assert.ok(markMotion(push, view, 1).scale > 1);
+  // A framed photo is drawn at stage size and scaled into the media frame, so its marks use the stage projection;
+  // only the frame itself pushes in, so the picture (and its marks) hold still inside it.
   const framed = Photo.parse({...base, style: "framed", move: "pan-left"});
-  const mat = markView(framed, theme.spacing);
-  assert.ok(mat.width < view.width && mat.height < view.height);
-  const first = projectMark(mat, markMotion(framed, mat, 0), circle.x, circle.y);
-  const last = projectMark(mat, markMotion(framed, mat, 1), circle.x, circle.y);
-  assert.ok(first.x - last.x > mat.width * 0.059);
+  const frame = markView(framed, theme.spacing);
+  assert.equal(frame.width, view.width);
+  assert.equal(frame.height, view.height);
+  assert.ok(frame.safe.bottom > view.safe.bottom, "no caption sits on a framed picture");
+  assert.deepEqual(projectMark(frame, markMotion(framed, frame, 0), circle.x, circle.y),
+    projectMark(frame, markMotion(framed, frame, 1), circle.x, circle.y));
   assert.deepEqual(markProblems(framed, theme.spacing, 5), []);
+  // With depth parallax the picture keeps its own move inside the frame, and the marks follow it.
+  const depth = Photo.parse({...base, style: "framed", move: "pan-left", motion: "parallax"});
+  const first = projectMark(frame, markMotion(depth, frame, 0), circle.x, circle.y);
+  const last = projectMark(frame, markMotion(depth, frame, 1), circle.x, circle.y);
+  assert.ok(first.x - last.x > frame.width * 0.059);
 
   const clip = Clip.parse({...base, src: `clips/prepared/${"a".repeat(64)}.mp4`,
     source: "Wikimedia Commons", media_seconds: 4});

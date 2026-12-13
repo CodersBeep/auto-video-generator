@@ -29,6 +29,7 @@ import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
 import {CutawayGraphic} from "../documentary/Cutaway";
 import {BeforeAfterGraphic, ClipGraphic, PhotoGraphic} from "../documentary/Photo";
+import {isFramedMedia} from "../documentary/MediaFrame";
 import {ChartGraphic} from "../documentary/Chart";
 import {FactsGraphic} from "../documentary/Facts";
 import {HostDesk, HostPortrait} from "../host/HostDesk";
@@ -93,8 +94,10 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
   if (scene.process) return <ProcessGraphic process={scene.process} episode={episode} theme={theme} t={t} width={width}
     height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
-  if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} frame={Math.round(t * fps)} />;
-  if (scene.clip) return <ClipGraphic clip={scene.clip} theme={theme} t={t} fps={fps} />;
+  if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} frame={Math.round(t * fps)}
+    keyword={isFramedMedia(scene) ? scene.keyword : undefined} />;
+  if (scene.clip) return <ClipGraphic clip={scene.clip} theme={theme} t={t} fps={fps} duration={scene.duration}
+    keyword={isFramedMedia(scene) ? scene.keyword : undefined} />;
   if (scene.split) return <SplitGraphic split={scene.split} theme={theme} t={t} duration={scene.duration}
     frame={Math.round(t * fps)} width={width} height={height} />;
   if (scene.wave) return <WaveGraphic wave={scene.wave} theme={theme} t={t} width={width} height={height} />;
@@ -242,7 +245,7 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
   const documentary = documentaryPicture(episode, scene, theme, t, fps, width, height);
   const picture = documentary && <>
     <DocumentaryPunch picture={documentary} scene={scene} t={t} />
-    {scene.keyword && <KeywordOverlay keyword={scene.keyword} t={t} duration={scene.duration}
+    {scene.keyword && !isFramedMedia(scene) && <KeywordOverlay keyword={scene.keyword} t={t} duration={scene.duration}
       theme={theme} width={width} height={height} />}
   </>;
   if (picture && ground && overPicture(scene)) return (
