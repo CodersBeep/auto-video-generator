@@ -46,8 +46,11 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         ...(scene.split ? [scene.split.left, scene.split.right] : []),
         ...(scene.board?.items.flatMap(item => item.kind === "photo" ? [item.photo] : []) ?? []),
         ...(scene.cutout?.layout === "subject" ? [scene.cutout.photo] : scene.cutout?.items.map(item => item.photo) ?? []),
+        ...(scene.page?.photo ? [scene.page.photo] : []),
+        ...(scene.page?.over_photo ? [scene.page.over_photo] : []),
         ...(scene.wiki?.photo ? [scene.wiki.photo] : []),
         ...(scene.post?.portrait ? [scene.post.portrait] : []),
+        ...(scene.host?.beside ? [scene.host.beside.photo] : []),
       ];
       for (const photo of photos) {
         if (photo && !usable(photo.src, scene.id, true)) {
@@ -55,8 +58,9 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
           throw new Error(`scene ${scene.id}: ${kind} ${photo.src} is missing`);
         }
       }
-      if (scene.clip && !usable(scene.clip.src, scene.id, true)) {
-        throw new Error(`scene ${scene.id}: clip ${scene.clip.src} is missing`);
+      const clip = scene.clip ?? scene.page?.over_clip;
+      if (clip && !usable(clip.src, scene.id, true)) {
+        throw new Error(`scene ${scene.id}: clip ${clip.src} is missing`);
       }
       let photo = scene.photo;
       if (photo && photo.style === "full-bleed" && photo.motion !== "flat") {

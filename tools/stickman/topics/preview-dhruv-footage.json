@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "preview-dhruv-footage",
+    "title": "The Emergency in news and film",
+    "publish_at": "2027-01-01T18:00:00+05:30",
+    "youtube": {
+      "title": "The Emergency in news and film",
+      "description": "A preview of archival news footage and a later film poster.",
+      "tags": ["Indian Emergency"]
+    }
+  },
+  "chapters": [
+    {
+      "id": "news-and-film",
+      "role": "chapter",
+      "title": "News and film",
+      "beats": [
+        {
+          "id": "news-archive",
+          "say": "Cameras filmed Indira Gandhi. Later, a movie revisited the Emergency.",
+          "hold": 0.3,
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "eBy-11lucFE",
+              "start": 4,
+              "duration": 4,
+              "frame": "film",
+              "grade": "bw",
+              "keyword": {"text": "The Emergency", "at_word": "Cameras"}
+            },
+            {
+              "type": "photo",
+              "at_word": "Later",
+              "wikipedia_file": "File:Emergency movie poster.jpg",
+              "courtesy": "Manikarnika Films and Zee Studios",
+              "style": "framed",
+              "heading": "A later dramatization"
+            }
+          ]
+        },
+        {
+          "id": "presenter",
+          "say": "News footage and a film poster tell different stories.",
+          "show": {"type": "host", "framing": "medium"}
+        }
+      ]
+    }
+  ]
+}

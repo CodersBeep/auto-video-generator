@@ -8,9 +8,27 @@ A topic says what is said and what is shown, chapter by chapter and beat by beat
           "show": {"type": "story", "place": "lab", "subject": "engineer", "shot": "medium"},
           "over": [{"type": "stamp", "date": "23 August 2023", "place": "Bengaluru", "at_word": "2023"}]}]}, ...]}
 
+A page show takes a source citation, an excerpt of up to 420 characters and an exact highlight. Keep the marked
+sentence and its neighbours where they fit, with ellipses at cuts. Books use bounded justification. Articles
+and scans are left-aligned. The page can add an inset photo or sit over a dimmed photo or clip.
+See ../../JSON_QUEUE_HANDOFF.md for the topic fields.
+For a documentary, aim for 1.9 s shots: roughly 35% presenter, 35% footage, 15% highlighted book pages and 10%
+annotated photos, with a human face in around 85% of frames. Every shot either moves (clip), points (marks),
+proves (page/quote/wiki/headline) or is the host. Cut to fresh pictures in `shows` around 2 s. Keep full-screen
+titles to one per chapter and 5% of runtime. Put keywords over footage or marked photos.
+Use period headlines for historical scenes. A later headline can set `retrospective: true` to label it on screen.
+On a host show, `beside: {file or search, name, at_word}` slides in a credited portrait. A beat overlay with
+`type: "stamp"`, `style: "chip"`, `date` and `at_word` types the date in the top left of that host shot.
+
 The compiler checks the topic, stages its pictures, adds chapter and end cards, then writes episode.json.
 Authored shows share a narration group. The staging and pacing passes also cut long story shots and reframe cards. Times are estimated from word counts here; preview.py narrates, fits every
 scene to the voice and moves each overlay onto its word (remotion_render.fit_overlays). No model is called.
+
+For a courtesy clip, use show {type: "clip", youtube: "<11-character ID>", start: <seconds>} or
+youtube_search. duration defaults to the planned shot length, with a 6-second limit per use and 20 seconds per
+video. courtesy overrides the channel name, and frame: "film" adds a rounded dark border. For courtesy photos,
+use wikipedia_file with an exact English Wikipedia File: title or url with a courtesy credit. These photo sources
+also work in board photos and cutouts. Courtesy sources appear on screen and in the YouTube description.
 
 A topic file is also a queue job: episode_job.py checks it, preview.py --job compiles and renders it, and the
 render writes the YouTube copy with the chapter list from the real chapter start times (<video>.youtube.json).
@@ -20,6 +38,7 @@ render writes the YouTube copy with the chapter list from the real chapter start
 """
 
 import argparse
+from collections import defaultdict
 import copy
 from dataclasses import asdict
 import difflib
@@ -36,7 +55,9 @@ import coverage
 import facts
 import images
 import clips
+import photo_marks
 import wikipedia
+import page_card
 import explainer_cards as cards
 import activities
 import shot_pacing
@@ -126,6 +147,50 @@ def check(topic, *, folder=None):
     import episode_job
 
     return episode_job.topic_problems(topic, folder=folder)
+
+
+def event_dates(text, *, latest=False):
+    """Read full dates and year ranges from date chips and ledger values."""
+    year_text = r"-?\d{4}(?:\s*[-–—]\s*\d{2,4}|\s+(?:BCE?|CE|AD))?"
+    for item in facts.number_occurrences(str(text)):
+        value, unit = item.number.value, item.number.unit
+        if unit == "date" and len(value) == 3 and value[0] is not None:
+            year, month, day = value
+            yield int(year), month or (12 if latest else 1), day or (31 if latest else 1)
+        elif unit in ("", "era") and re.fullmatch(year_text, item.text, re.I):
+            years = value if isinstance(value, tuple) else (value,)
+            for year in years:
+                yield int(year), (12 if latest else 1), (31 if latest else 1)
+
+
+def headline_date_warnings(topic):
+    """Flag headlines published more than five years after the topic's events."""
+    headlines, dates = [], []
+    for chapter in topic["chapters"]:
+        dates.extend(event_dates((chapter.get("stamp") or {}).get("date", ""), latest=True))
+        for beat in chapter["beats"]:
+            for over in beat.get("over", []):
+                if over["type"] == "stamp":
+                    dates.extend(event_dates(over["date"], latest=True))
+            for show in beat.get("shows") or [beat.get("show") or {}]:
+                if show.get("type") == "headline":
+                    headlines.append((beat["id"], show))
+    if not headlines:
+        return []
+    # A citation for the headline's publication date cannot also extend the event timeline.
+    publication_dates = {(show["url"], when) for _, show in headlines
+                         for when in event_dates(show["date"], latest=True)}
+    for fact in topic.get("facts", []):
+        dates.extend(when for when in event_dates(fact["value"], latest=True)
+                     if (fact["source"], when) not in publication_dates)
+    if not dates:
+        return []
+    year, month, day = max(dates)
+    cutoff = year + 5, month, day
+    return [f"beat {beat}: headline date {show['date']} is more than five years after the latest topic event "
+            f"({year}); use a period headline or set retrospective: true"
+            for beat, show in headlines if not show.get("retrospective")
+            and any(when > cutoff for when in event_dates(show["date"]))]
 
 
 # --- Small pieces --------------------------------------------------------------------------------------------------
@@ -441,7 +506,33 @@ def resolve_photo(beat, file, field, resolved):
 
 
 def show_photo(beat, show, resolved):
-    return show["_photo"] if "_photo" in show else resolve_photo(beat, show["file"], "file", resolved)
+    if "_photo" in show:
+        return show["_photo"]
+    field = next(field for field in ("file", "wikipedia_file", "url") if field in show)
+    value = show[field]
+    if field == "file":
+        return resolve_photo(beat, value, field, resolved)
+    key = field, value, show.get("courtesy")
+    try:
+        if key not in resolved:
+            image, credit = commons.courtesy_photo(**{field: value}, courtesy=show.get("courtesy"))
+            resolved[key] = {"src": f"images/commons/{image.name}", **asdict(credit),
+                             "source": "Wikipedia" if field == "wikipedia_file" else "Direct image",
+                             "courtesy": show.get("courtesy") or credit.author}
+        return resolved[key]
+    except (OSError, ValueError) as error:
+        raise ValueError(f"beat {beat['id']} show.{field} ({value}): {error}") from error
+
+
+def host_scene(beat, show, resolved):
+    host = {key: show[key] for key in ("framing", "gesture", "at_word") if key in show}
+    if beside := show.get("beside"):
+        start = word_time(beat["say"], beside["at_word"])
+        if start is None:
+            raise ValueError(f"beat {beat['id']}: the host shot does not speak portrait cue {beside['at_word']!r}")
+        photo = beside.get("_photo") or resolve_photo(beat, beside["file"], "beside.file", resolved)
+        host["beside"] = {"name": beside["name"], "at_word": beside["at_word"], "start": start, "photo": photo}
+    return plain_scene(beat, host=host)
 
 
 def title_scene(beat, show):
@@ -457,6 +548,7 @@ def photo_scene(beat, show, resolved):
     if kind == "photo":
         picture.update(show_photo(beat, show, resolved))
         picture.update({key: show[key] for key in ("caption", "focus", "move", "style", "grade", "motion") if key in show})
+        photo_marks.compile_marks(beat, show, picture, word_time)
         default_at = 0.0
     else:
         for side in ("before", "after"):
@@ -468,23 +560,102 @@ def photo_scene(beat, show, resolved):
     return plain_scene(beat, **{kind: picture})
 
 
-def clip_scene(beat, show, folder):
+def resolve_clip(beat, show, folder, field="", *, placement=False):
+    if "youtube" in show or "youtube_search" in show:
+        raise ValueError(f"beat {beat['id']} show.{field}youtube: YouTube footage is not supported here yet")
     key = next(key for key in ("file", "ia", "nasa", "search", "local") if key in show)
     value, start = show[key], show.get("start")
+    options = {"preserve_frame": True} if placement or show.get("marks") else {}
     try:
         if key == "local":
             candidate, path = clips.local_candidate(show, folder)
-            clip = clips.prepare(candidate, start=start, local=path)
+            clip = clips.prepare(candidate, start=start, local=path, **options)
         elif key == "search":
-            clip = pick_clip(clips.search(value), set(), clips.terms(beat["say"]), start=start)
+            clip = pick_clip(clips.search(value), set(), clips.terms(beat["say"]), start=start, **options)
             if clip is None:
                 raise clips.ClipError("no relevant, freely licensed clip could be prepared")
         else:
-            clip = clips.prepare(clips.named(key, value), start=start)
+            clip = clips.prepare(clips.named(key, value), start=start, **options)
     except (OSError, ValueError) as error:
-        raise ValueError(f"beat {beat['id']} show.{key} ({value}): {error}") from error
-    clip.update({key: show[key] for key in ("grade", "caption", "atmosphere") if key in show})
+        raise ValueError(f"beat {beat['id']} show.{field}{key} ({value}): {error}") from error
+    clip.update(clip_look(show))
+    return clip
+
+
+def clip_scene(beat, show, folder, *, placement=False):
+    clip = resolve_clip(beat, show, folder, placement=placement)
+    if not placement:
+        photo_marks.compile_marks(beat, show, clip, word_time)
     return plain_scene(beat, clip=clip)
+
+
+def page_scene(beat, show, resolved, folder):
+    page = {key: show[key] for key in ("source", "url", "highlight", "mark", "style", "at_word") if key in show}
+    excerpt = page_card.excerpt(show["text"], show["highlight"])
+    page["lines"] = page_card.lines(excerpt, inset="photo" in show, style=show.get("style", "book"))
+    page["start"] = page_card.DEFAULT_START
+    spoken = [(at, at + 1 / WORDS_PER_SECOND, word)
+              for at, word in shot_pacing.word_starts({"narration": beat["say"]})]
+    page_card.time(page, spoken)
+    for field in ("photo", "over_photo"):
+        if picture := show.get(field):
+            page[field] = picture.get("_photo") or resolve_photo(beat, picture["file"], f"{field}.file", resolved)
+    if clip := show.get("over_clip"):
+        page["over_clip"] = resolve_clip(beat, clip, folder, "over_clip.")
+    return plain_scene(beat, page=page)
+
+
+def clip_look(show):
+    return {key: show[key] for key in ("grade", "caption", "atmosphere", "frame") if key in show}
+
+
+def prepare_youtube_scenes(pending):
+    """Reserve explicit IDs first, then choose search results within their remaining budget."""
+    used = defaultdict(float)
+    for scene, show, duration in pending:
+        if not 0 < duration <= clips.YOUTUBE_MAX:
+            raise ValueError(f"beat {scene['id']}: YouTube clip duration must be positive and at most 6 seconds")
+        if ident := show.get("youtube"):
+            used[ident] += duration
+            if used[ident] > clips.YOUTUBE_TOTAL + 1e-9:
+                raise ValueError(f"beat {scene['id']}: YouTube video {ident} exceeds 20 seconds per episode")
+    metadata, searches = {}, {}
+    for scene, show, duration in pending:
+        key = "youtube" if "youtube" in show else "youtube_search"
+        value = show[key]
+        try:
+            if key == "youtube":
+                identifiers = [value]
+            else:
+                if value not in searches:
+                    searches[value] = [candidate.id for candidate in clips.youtube_search(value)]
+                identifiers = searches[value]
+            last_error = "no relevant footage with time left in the 20-second per-video budget"
+            for ident in identifiers:
+                if key == "youtube_search" and used[ident] + duration > clips.YOUTUBE_TOTAL + 1e-9:
+                    continue
+                try:
+                    if ident not in metadata:
+                        metadata[ident] = clips.youtube_metadata(clips.youtube_url(ident))
+                    candidate = clips.youtube_candidate(metadata[ident], search=key == "youtube_search")
+                    if candidate.id != ident:
+                        raise clips.ClipError("YouTube returned a different video ID")
+                    start = show.get("start", min(candidate.duration * 0.1, 15))
+                    scene["clip"].update(clips.prepare_youtube(candidate, start=start, duration=duration,
+                                                                courtesy=show.get("courtesy")))
+                except (OSError, ValueError) as error:
+                    if key == "youtube":
+                        raise
+                    last_error = str(error)
+                    clips.LOG.info("YouTube rejected %s: %s", ident, error)
+                    continue
+                if key == "youtube_search":
+                    used[ident] += duration
+                break
+            else:
+                raise clips.ClipError(last_error)
+        except (OSError, ValueError) as error:
+            raise ValueError(f"beat {scene['id']} show.{key} ({value}): {error}") from error
 
 
 def keyword_card(beat, keyword, ledger=()):
@@ -547,9 +718,12 @@ def board_scene(beat, show, resolved):
                           lambda word: word_time(beat["say"], word), lead=0)
     card[key] = []
     for i, (entry, start) in enumerate(zip(entries, starts)):
-        item = {field: value for field, value in entry.items() if field not in ("at", "file")}
+        item = {field: value for field, value in entry.items()
+                if field not in ("at", "file", "wikipedia_file", "url", "courtesy")}
         if "file" in entry:
             item["photo"] = resolve_photo(beat, entry["file"], f"{key}[{i}].file", resolved)
+        elif "wikipedia_file" in entry or "url" in entry:
+            item["photo"] = show_photo(beat, entry, resolved)
         card[key].append({**item, "start": start})
     return plain_scene(beat, **{kind: card})
 
@@ -673,7 +847,7 @@ def overlay(spec, ledger=()):
         out = {**number_parts(spec), "layout": "over"}
         if source := facts.card_sources(spec, ledger):
             out["source_tag"] = source
-    out["duration"] = spec.get("duration", OVERLAY_LENGTH[kind])
+    out["duration"] = spec.get("duration", 2.5 if out.get("style") == "chip" else OVERLAY_LENGTH[kind])
     if spec.get("at_word"):
         out["at_word"] = spec["at_word"]
     return kind, out, spec.get("at")
@@ -725,8 +899,14 @@ def place_overlays(scenes, shots, overlays):
                         break
                     elapsed += scenes[i]["duration"]
             spec["start"] = round(start, 2)
-            scenes[target][kind] = spec
-            make_room(scenes, target, start + spec["duration"])
+            scene = scenes[target]
+            if spec.get("style") == "chip":
+                if not scene.get("host"):
+                    raise ValueError(f"beat {beat_id}: the date chip must start on a host shot")
+                scene["duration"] = max(scene["duration"], round(start + spec["duration"], 2))
+            else:
+                make_room(scenes, target, start + spec["duration"])
+            scene[kind] = spec
             if kind != "stamp":
                 widen_under(scenes, target, start + spec["duration"])
 
@@ -860,10 +1040,15 @@ PHOTO_MOVES = ("push-in", "pan-left", "pull-out", "pan-right")
 
 
 def named_picture_fields(show):
+    if show["type"] == "page":
+        for field in ("photo", "over_photo"):
+            if file := show.get(field, {}).get("file"):
+                yield f"{field}.file", file
+        return
     for field in ("file", "photo", "portrait"):
         if show.get(field):
             yield field, show[field]
-    for field in ("before", "after", "left", "right"):
+    for field in ("before", "after", "left", "right", "beside"):
         if show.get(field, {}).get("file"):
             yield f"{field}.file", show[field]["file"]
     for index, entry in enumerate(show.get("items") or []):
@@ -884,7 +1069,8 @@ class PhotoFinder:
         for beat, index, show in shows:
             if show["type"] == "clip":
                 continue
-            for side, entry in [(None, show), *((side, show[side]) for side in ("left", "right") if side in show)]:
+            sides = ("photo", "over_photo") if show["type"] == "page" else ("left", "right", "beside")
+            for side, entry in [(None, show), *((side, show[side]) for side in sides if side in show)]:
                 if query := entry.get("search"):
                     choice = self.pick(query)
                     if choice is None:
@@ -931,22 +1117,28 @@ class PhotoFinder:
         return None
 
 
-def fill_photo(beat, show, text, duration, spoken, finder, title):
+def fill_photo(beat, show, text, duration, spoken, finder, title, *, documentary=False):
     """Add new photos to a long slot when there are enough usable pictures for a cut."""
-    from quality_gate import PICTURE_MAX
+    from quality_gate import DOCUMENTARY_SHOT_MAX, PICTURE_MAX
+
+    if show.get("marks") or show.get("group_label"):
+        return [(show, text, duration, False)]
 
     start = word_time(text, show["at_word"]) if show.get("at_word") else show.get("at")
     picture = {"photo": {**show, "start": start or 0}}
     if keyword := show.get("keyword"):
         picture["keyword"] = keyword_card({**beat, "say": text}, keyword)
     readable = cards.seconds(picture)
+    limit = DOCUMENTARY_SHOT_MAX if documentary else PICTURE_MAX
+    target = shot_pacing.DOCUMENTARY_TARGET if documentary else None
     if max(duration, readable) <= PICTURE_MAX:
         return [(show, text, duration, False)]
     first_min = max(shot_pacing.MIN_SHOT, readable)
-    targets = range(max(2, ceil(duration / shot_pacing.TARGET_MAX)), 1, -1)
+    targets = range(max(2, ceil(duration / (target or shot_pacing.TARGET_MAX))), 1, -1)
     plans = {count: cuts for count in targets
-             if (cuts := shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min)) is not None}
-    if not plans or first_min > PICTURE_MAX:
+             if (cuts := shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, target=target))
+             is not None}
+    if not plans or first_min > limit:
         return [(show, text, duration, False)]
 
     subject = title.split(":", 1)[0].strip()
@@ -977,7 +1169,7 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
         pictures.append({**look, "type": "photo", "_photo": choice[0], "_fill": True,
                          "_clip_queries": [*beat.get("pictures", []), show.get("search"), caption],
                          "style": "full-bleed", "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
-    cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=PICTURE_MAX)
+    cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=limit, target=target)
     if cuts is None:
         cuts = plans[count]
     marks = [0, *cuts, len(spoken)]
@@ -987,29 +1179,29 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
             for picture, a, b, begin, end in zip(pictures, marks, marks[1:], times, times[1:])]
 
 
-def expand_shows(beats, used, finder, title):
+def expand_shows(beats, used, finder, title, *, documentary=False):
     for beat in beats:
         authored = beat.get("shows")
-        if not authored and beat["show"]["type"] not in ("photo", "cutout", "split"):
+        if not authored and beat["show"]["type"] not in ("photo", "cutout", "split", "page", "host"):
             yield beat
             continue
         duration = speech_seconds(beat["say"]) + beat["hold"]
-        parts = shot_pacing.authored_parts(beat, duration) if authored else [(beat["say"], duration)]
+        parts = shot_pacing.authored_parts(beat, duration, documentary=documentary) if authored else [(beat["say"], duration)]
         spoken = shot_pacing.word_starts({"narration": beat["say"]})
         slots, offset = [], 0
         for index, (show, (text, duration)) in enumerate(zip(authored or [beat["show"]], parts)):
             picture = {key: value for key, value in show.items() if not authored or key != "at_word"}
             if photo := finder.authored.get((beat["id"], index, None)):
                 picture["_photo"] = photo
-            if picture["type"] == "split":
-                for side in ("left", "right"):
-                    if photo := finder.authored.get((beat["id"], index, side)):
-                        picture[side] = {**picture[side], "_photo": photo}
+            sides = ("photo", "over_photo") if picture["type"] == "page" else ("left", "right", "beside")
+            for side in sides:
+                if photo := finder.authored.get((beat["id"], index, side)):
+                    picture[side] = {**picture[side], "_photo": photo}
             end = offset + words(text)
             if picture["type"] == "photo":
                 start = spoken[offset][0]
                 local = [(round(at - start, 3), word) for at, word in spoken[offset:end]]
-                slots.extend(fill_photo(beat, picture, text, duration, local, finder, title))
+                slots.extend(fill_photo(beat, picture, text, duration, local, finder, title, documentary=documentary))
             else:
                 slots.append((picture, text, duration, False))
             offset = end
@@ -1036,12 +1228,12 @@ def expand_shows(beats, used, finder, title):
                    "slice_seconds": None if last and not filled else duration, "picture_slot": True}
 
 
-def pick_clip(candidates, used, spoken, *, start=None):
+def pick_clip(candidates, used, spoken, *, start=None, **options):
     for candidate in candidates:
         if candidate.file_url in used or not spoken & clips.terms(f"{candidate.title} {candidate.tags}"):
             continue
         try:
-            return clips.prepare(candidate, start=start)
+            return clips.prepare(candidate, start=start, **options)
         except (OSError, ValueError) as error:
             clips.LOG.warning("%s rejected %s during preparation: %s", candidate.source, candidate.title, error)
     return None
@@ -1080,6 +1272,7 @@ def compile_topic(topic, *, stage=True, folder=None):
     """(episode, notes) for a topic as schema_check returns it. `stage` runs the code-only staging passes."""
     import director
     import mood as mood_grades
+    from quality_gate import DOCUMENTARY_PICTURES
 
     catalog = director.manifest()
     problems = coverage.about_problems(topic, catalog)
@@ -1087,11 +1280,15 @@ def compile_topic(topic, *, stage=True, folder=None):
         raise ValueError("; ".join(problems))
     cast = copy.deepcopy(topic.get("cast") or {})
     tradition = topic.get("tradition")
+    documentary = not tradition and any(show["type"] in (*DOCUMENTARY_PICTURES, "timeline")
+                                         for chapter in topic["chapters"] for beat in chapter["beats"]
+                                         for show in (beat.get("shows") or [beat.get("show")]) if show)
     meta = topic["meta"]
     ledger = facts.ledger_index(topic)
     dark_chapters = (meta.get("chapter_style") == "dark" or not tradition
                      or meta.get("series", "").casefold() == "history stories")
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
+    youtube = []
     finder, resolved_articles = PhotoFinder(topic), {}
     resolved_photos = finder.files
     held = None
@@ -1128,9 +1325,10 @@ def compile_topic(topic, *, stage=True, folder=None):
             beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
-        for beat in expand_shows(beats, used, finder, meta["title"]):
+        for beat in expand_shows(beats, used, finder, meta["title"], documentary=documentary):
             show = beat["show"]
             kind = show["type"]
+            youtube_clip = kind == "clip" and ("youtube" in show or "youtube_search" in show)
             if kind == "story":
                 scene = story_scene(beat, show, cast, catalog, held, tradition, notes)
                 held = scene["setting"]["id"]
@@ -1152,11 +1350,14 @@ def compile_topic(topic, *, stage=True, folder=None):
             elif kind == "process":
                 scene = process_scene(beat, show)
             elif kind == "host":
-                scene = plain_scene(beat, host={key: value for key, value in show.items() if key != "type"})
+                scene = host_scene(beat, show, resolved_photos)
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
             elif kind == "clip":
-                scene = clip_scene(beat, show, folder or Path.cwd())
+                scene = (plain_scene(beat, clip=clip_look(show)) if youtube_clip
+                         else clip_scene(beat, show, folder or Path.cwd()))
+            elif kind == "page":
+                scene = page_scene(beat, show, resolved_photos, folder or Path.cwd())
             elif kind == "split":
                 scene = split_scene(beat, show, resolved_photos, ledger)
             elif kind == "wave":
@@ -1201,13 +1402,18 @@ def compile_topic(topic, *, stage=True, folder=None):
                 scene.pop("shots", None)
                 if beat["slice_seconds"] is not None:
                     scene["duration"] = beat["slice_seconds"]
+            if beside := scene.get("host", {}).get("beside"):
+                scene["duration"] = max(scene["duration"], round(beside["start"] + 0.35, 2))
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
+            if youtube_clip:
+                youtube.append((scene, show, show.get("duration", scene["duration"])))
             beats_of[beat["id"]] = role
             shows[beat["id"]] = {**show, "say": beat["say"]}
             if beat.get("transition"):
                 written_transitions.add(beat["id"])
             scenes.append(scene)
+    prepare_youtube_scenes(youtube)
     hand_offs(scenes)
     if not any((scene.get("card") or {}).get("series") for scene in scenes):
         scenes.append(series_card(meta, identity))  # a topic with no chapters of its own still names its series
@@ -1277,6 +1483,7 @@ def compile_topic(topic, *, stage=True, folder=None):
         previous = scene
     episode["topic"] = {"id": meta["id"], "roles": roles}
     shot_pacing.pace(episode)
+    photo_marks.check(episode, ANIMATOR)
     return episode, notes
 
 
@@ -1356,11 +1563,38 @@ def youtube_copy(topic, episode):
     return youtube
 
 
+def marks_image(topic, beat_slot, folder):
+    """Find the authored photo or clip and write its source coordinate grid."""
+    beat_id, _, slot = beat_slot.partition(":")
+    if slot and (not slot.isdecimal() or int(slot) < 1):
+        raise ValueError("use beat or beat:shot-number, starting at 1")
+    index = int(slot or "1") - 1
+    beat = next((beat for chapter in topic["chapters"] for beat in chapter["beats"] if beat["id"] == beat_id), None)
+    shows = (beat.get("shows") or [beat["show"]]) if beat else []
+    if index >= len(shows) or shows[index]["type"] not in ("photo", "clip"):
+        raise ValueError(f"beat {beat_slot}: choose a photo or clip shot")
+    show = shows[index]
+    if show["type"] == "clip":
+        if beat.get("shows"):
+            duration = speech_seconds(beat["say"]) + beat.get("hold", DEFAULT_HOLD)
+            text, _ = shot_pacing.authored_parts(beat, duration)[index]
+            beat = {**beat, "say": text}
+        media = clip_scene(beat, show, folder, placement=True)["clip"]
+    elif "file" in show:
+        media = show_photo(beat, show, {})
+    else:
+        media = PhotoFinder(topic).authored[beat_id, index, None]
+    return photo_marks.contact_image(media, topic["meta"]["id"], beat_id, index + 1)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     checking = commands.add_parser("check", help="validate a topic file and the episode it compiles to")
     checking.add_argument("topic", type=Path)
+    marking = commands.add_parser("marks", help="write a 10×10 source grid for a photo or clip shot")
+    marking.add_argument("topic", type=Path)
+    marking.add_argument("beat", help="beat id, or beat:shot-number for a beat with several pictures")
     compiling = commands.add_parser("compile", help="write the staged episode for a topic file")
     compiling.add_argument("topic", type=Path)
     compiling.add_argument("episode", type=Path)
@@ -1379,6 +1613,13 @@ def main(argv=None):
     if found:
         print("\n".join(found), file=sys.stderr)
         return 1
+    if args.command == "marks":
+        try:
+            print(marks_image(topic, args.beat, args.topic.parent))
+        except (OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        return 0
     try:
         episode, notes = compile_topic(topic, stage=not args.no_stage, folder=args.topic.parent)
         commons.stage_images(episode, args.episode.parent, source=args.topic.parent)

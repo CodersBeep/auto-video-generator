@@ -145,6 +145,7 @@ def topic_problems(topic, draw=True, *, folder=None):
     if found:
         return found, []
     found, research_notes = facts.topic_problems(parsed)
+    research_notes += compile_topic.headline_date_warnings(parsed)
     if found:
         return found, research_notes
     try:
@@ -158,6 +159,8 @@ def topic_problems(topic, draw=True, *, folder=None):
         found = [f"compiled episode: {problem}" for problem in compile_topic.drawing_problems(episode)]
         # Pacing and variety (stage 7): beat lengths, repeats and kinds of picture per chapter, on the staged shots.
         found += [f"quality gate: {problem}" for problem in quality_gate.gate(episode)]
+        if quality_gate.is_documentary(episode):
+            notes += quality_gate.documentary_pace(episode)[1]
     return found, research_notes + notes
 
 
@@ -168,6 +171,13 @@ def problems(job, draw=True):
     if not found and draw:
         found = drawing_problems(job["episode"])
     return found
+
+
+def asset_folder(path):
+    """Queue transitions move the JSON while its assets stay in queued."""
+    folder = Path(path).parent
+    queued = folder.parent / "queued"
+    return queued if folder.name == "rendering" and queued.is_dir() else folder
 
 
 def load(path):
@@ -184,11 +194,7 @@ def load(path):
         found = found or [f"meta.{problem}" for problem in copy_problems(topic_header(topic))]
         if found:
             raise ValueError(f"The topic {path} is invalid: " + "; ".join(found))
-        folder = Path(path).parent
-        # Queue transitions move the job JSON. Authored media stays beside the original queued job.
-        if folder.name == "rendering" and (folder.parent / "queued").is_dir():
-            folder = folder.parent / "queued"
-        episode, notes = compile_topic.compile_topic(topic, folder=folder)
+        episode, notes = compile_topic.compile_topic(topic, folder=asset_folder(path))
         return {**topic_header(topic), "episode": episode, "topic": topic, "notes": notes}
     found = header_problems(job)
     if found:
@@ -241,6 +247,15 @@ def main(argv=None):
     found = problems(job)
     if found:
         print("\n".join(found), file=sys.stderr)
+        return 1
+    import clips
+    import commons
+
+    try:
+        commons.stage_images(episode, args.job.parent, source=args.episode.parent)
+        clips.stage(episode, args.job.parent, source=args.episode.parent)
+    except ValueError as error:
+        print(error, file=sys.stderr)
         return 1
     args.job.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.job.with_name(args.job.name + ".part")  # the intake ignores files until they are complete

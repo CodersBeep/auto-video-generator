@@ -4,6 +4,7 @@ import re
 
 MIN_SHOT = 1.8
 TARGET_MAX = 4.0
+DOCUMENTARY_TARGET = 2.0
 EXEMPT_ROLES = {"cold_open", "end"}
 EXEMPT_PICTURES = {"card", "host"}
 OPEN_SIZES = {"extreme-wide", "establishing", "wide"}
@@ -34,7 +35,7 @@ def word_starts(scene):
 
 
 def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
-               first_min=MIN_SHOT, max_span=float("inf")):
+               first_min=MIN_SHOT, max_span=float("inf"), target=None, hosts=()):
     """Return indices of words that start subsequent shots. Authored anchors must fit in order."""
     offsets = [0.0, *(time for time, _ in spoken[1:]), length]
     final = len(offsets) - 1
@@ -45,7 +46,10 @@ def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
     for pieces in counts:
         states = {0: (0.0, [])}
         for step in range(1, pieces + 1):
-            ideal = RHYTHM[(phase + step - 1) % len(RHYTHM)]
+            ideal = target if target is not None else RHYTHM[(phase + step - 1) % len(RHYTHM)]
+            ceiling = target if target is not None else TARGET_MAX
+            if step in hosts:
+                ideal = ceiling = max(ideal, (length - ideal * (pieces - len(hosts))) / len(hosts))
             candidates = [final] if step == pieces else [fixed[step]] if step in fixed else range(1, final)
             following = {}
             for end in candidates:
@@ -54,7 +58,7 @@ def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
                     minimum = first_min if step == 1 else MIN_SHOT
                     if end <= start or span < minimum - 1e-9 or span > max_span + 1e-9:
                         continue
-                    score = cost + 0.32 * (span - ideal) ** 2 + 2.4 * max(0, span - TARGET_MAX) ** 2
+                    score = cost + 0.32 * (span - ideal) ** 2 + 2.4 * max(0, span - ceiling) ** 2
                     if end < final:
                         prior = spoken[end - 1][1].rstrip('\"\'’”)]')
                         word = re.sub(r'^\W+|\W+$', '', spoken[end][1].lower())
@@ -73,7 +77,7 @@ def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
     return None if count else []
 
 
-def authored_parts(beat, length):
+def authored_parts(beat, length, *, documentary=False):
     spoken = word_starts({"narration": beat["say"]})
     shows = beat["shows"]
     anchors = {}
@@ -87,7 +91,9 @@ def authored_parts(beat, length):
         if hit is None:
             raise ValueError(f"beat {beat['id']}: show {index + 1} needs its at_word after the preceding cut")
         anchors[index] = after = hit
-    cuts = boundaries(spoken, length, count=len(shows), anchors=anchors)
+    target = DOCUMENTARY_TARGET if documentary else None
+    hosts = {i for i, show in enumerate(shows, 1) if show["type"] == "host"} if documentary else ()
+    cuts = boundaries(spoken, length, count=len(shows), anchors=anchors, target=target, hosts=hosts)
     if cuts is None:
         raise ValueError(f"beat {beat['id']}: shows need at least {MIN_SHOT:g} seconds each on word boundaries")
     marks = [0, *cuts, len(spoken)]

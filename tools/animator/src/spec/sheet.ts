@@ -1,3 +1,4 @@
+import {pageSweepSeconds} from "./page";
 import {EVIDENCE_KINDS} from "./evidence";
 import {EVIDENCE_IN} from "./board-spec";
 /**
@@ -27,7 +28,7 @@ export const BOUNDS_MARK = "TEXT_BOUNDS ";
 const STAGING = new Set(["timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line",
   "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions", "words",
   "key", "accent", "counter", "replay", "inset", "time"]);
-const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "clip", "before_after",
+const DOCUMENTARY = ["map", "quote", "chronology", "document", "page", "compare", "process", "cutaway", "photo", "clip", "before_after",
   "split", "wave", "chart", "facts", "board", "cutout", "host", "kinetic_title", ...EVIDENCE_KINDS] as const;
 const OVERLAYS = ["stamp", "number", "person"] as const;
 
@@ -97,6 +98,7 @@ export function momentOf(scene: Scene): number {
   const last = Math.max(0, length - 0.35);
   if (scene.card?.chapter || scene.card?.series) return Math.min(last, length * 0.7);
   if (scene.card) return Math.min(last, length * 0.8);
+  if (scene.page) return Math.min(last, scene.page.start + pageSweepSeconds(scene.page) + 0.4);
   if (scene.kinetic_title) {
     const {start, style} = scene.kinetic_title;
     return Math.min(last, start + TITLE_ENTRANCE[style] + SETTLE);
@@ -106,8 +108,9 @@ export function momentOf(scene: Scene): number {
     ? Object.entries(loose).filter(([key]) => !STAGING.has(key)).map(([, item]) => item)
     : OVERLAYS.map(key => loose[key]).filter(Boolean);
   const times = parts.flatMap(part => revealTimes(part)).filter(t => t > 0 && t < length);
-  if (!times.length) return Math.min(last, length * 0.55);
-  let at = Math.min(last, Math.max(length * 0.45, Math.max(...times) + SETTLE));
+  if (!times.length && scene.stamp?.style !== "chip") return Math.min(last, length * 0.55);
+  let at = times.length ? Math.min(last, Math.max(length * 0.45, Math.max(...times) + SETTLE))
+    : Math.min(last, length * 0.55);
   // A timed overlay (a stamp, a number over the picture) is taken whole: typed out or counted up, just before it
   // leaves.
   for (const key of OVERLAYS) {
@@ -132,7 +135,15 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
   return episode.scenes.flatMap((scene, index) => {
     if (scene.card?.chapter) chapter = scene.card.title ?? scene.id;
     const base = {index, scene: scene.id, beat: scene.sequence?.group ?? scene.id, chapter, kind: kindOf(scene)};
-    if (scene.host) return [{...base, at: hostMoment(scene, episode.fps) ?? momentOf(scene)}];
+    if (scene.host) {
+      const at = scene.host.beside || scene.stamp?.style === "chip" ? momentOf(scene)
+        : hostMoment(scene, episode.fps) ?? momentOf(scene);
+      return [{...base, at}];
+    }
+    if (scene.clip?.display_seconds !== undefined) {
+      const last = Math.max(0, Math.floor(scene.clip.display_seconds * episode.fps + 1e-9) - 1);
+      return [{...base, at: Math.min(momentOf(scene), last / episode.fps)}];
+    }
     const cuts = scene.photo || scene.clip || scene.split || scene.wave || scene.card ? []
       : fullFrame(scene) ? (scene.picture_cuts ?? []).map(t => ({t, shot: "reframe"}))
       : (scene.camera ?? []).filter(key => key.ease === "cut" && key.t > 0 && key.t < scene.duration);

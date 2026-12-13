@@ -2,6 +2,7 @@ import React, {useId} from "react";
 import {Img} from "remotion";
 import {DEFAULT_PHOTO_SOURCE, type BoardSpec} from "../spec/schema";
 import {imageUrl} from "../world/image-place";
+import {CourtesyCredit} from "./Photo";
 
 type PhotoItem = Extract<BoardSpec["items"][number], {kind: "photo"}>;
 
@@ -68,10 +69,11 @@ export function Polaroid({seed, photo, tone, caption, children}: Pick<PhotoItem,
     <div style={{position: "absolute", inset: "17px 19px 13px", display: "flex", flexDirection: "column", gap: 7}}>
       <div style={{position: "relative", flex: 1, minHeight: 0, background: "#45352a"}}>
         <EvidencePhoto photo={photo} tone={tone} style={{width: "100%", height: "100%", objectFit: "cover"}} />
+        <CourtesyCredit photo={photo} />
       </div>
       {caption && <div style={{font: "bold italic 28px/1.02 'Segoe Print', 'Bradley Hand', cursive",
         overflowWrap: "anywhere", color: INK}}>{children ?? caption}</div>}
-      <EvidenceCredit photo={photo} />
+      {photo.licence !== "courtesy" && <EvidenceCredit photo={photo} />}
     </div>
   </>;
 }

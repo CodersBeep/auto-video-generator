@@ -1,4 +1,5 @@
-import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle} from "./evidence";
+import {stagedMarks} from "./marks";
+import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle, pageFields, pageHighlightProblem, PAGE_TEXT_MAX, pageText} from "./evidence";
 import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
   cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {HOOFED_RIGS} from "../rigs/Hoofed";
@@ -386,12 +387,13 @@ export const Caption = z.object({
  * A date and a place typed on over the picture, lower left (documentary/Stamp.tsx): "23 August 2023 · Bengaluru".
  * `start` is seconds into the scene; the topic compiler will set it from the word that triggers it.
  */
+export const stampStyle = z.enum(["typewriter", "stencil", "chip"]);
 export const Stamp = z.object({
   date: overlayCopy(6, 32),
   place: overlayCopy(8, 48).optional(),
   /** A smaller third line: "Mission control, ISTRAC". */
   sub: overlayCopy(10, 60).optional(),
-  style: z.enum(["typewriter", "stencil"]).default("typewriter"),
+  style: stampStyle.default("typewriter"),
   start: seconds,
   duration: z.number().min(2.5).max(10).default(4.5),
   /** The narration word that brings it in: preview.py moves `start` onto that word once the voice is recorded. */
@@ -619,6 +621,7 @@ export const CommonsTitle = z.string().trim().max(260).regex(/^File:[^\[\]{}<>|#
   "use an exact Commons title beginning with File:");
 const freeLicence = /^(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|CC BY(?:-SA)? \d+(?:\.\d+)*(?: (?!NC\b|ND\b)(?:[A-Z]{2,3}|International|Unported|Generic))?)$/i;
 const freeLicenceMessage = "Use a photo with a public domain, CC0, CC BY or CC BY-SA licence";
+export const courtesyText = z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/);
 
 const mediaCredit = {
   title: z.string().trim().min(1),
@@ -631,6 +634,7 @@ const mediaCredit = {
 const photoFields = {
   ...mediaCredit,
   src: z.string().regex(/^images\/(?:commons|search)\/[a-f0-9]{64}\.jpg$/),
+  courtesy: courtesyText.optional(),
 };
 
 export const DEFAULT_PHOTO_SOURCE = "Wikimedia Commons";
@@ -638,22 +642,35 @@ export const clipLicence = z.string().trim().regex(freeLicence,
   "Use a clip with a public domain, CC0, CC BY or CC BY-SA licence");
 export const clipSource = z.string().trim().url().regex(/^https?:\/\//i, "give the clip's HTTP source URL");
 export const clipGrade = photoLook.grade;
+export const clipFrameStyle = z.literal("film");
 export const Clip = z.object({
   ...photoFields,
   src: z.string().regex(/^clips\/prepared\/[a-f0-9]{64}\.mp4$/),
-  licence: clipLicence,
+  licence: z.union([clipLicence, z.literal("courtesy")]),
   file_url: clipSource,
   source: z.string().trim().min(1),
-  media_seconds: z.number().min(3).max(8),
+  media_seconds: z.number().positive().max(8),
+  display_seconds: z.number().positive().max(6).optional(),
+  frame: clipFrameStyle.optional(),
   grade: clipGrade,
+  ...stagedMarks,
   caption: overlayCopy(8, 48).optional(),
   atmosphere: Atmosphere.optional(),
-}).strict();
+}).strict().superRefine((clip, ctx) => {
+  if (clip.licence === "courtesy") {
+    if (!clip.courtesy || clip.display_seconds === undefined || clip.media_seconds > 6) {
+      ctx.addIssue({code: "custom", message: "courtesy clips need a credit and a display limit of at most 6 seconds"});
+    }
+  } else if (clip.media_seconds < 3 || clip.display_seconds !== undefined || clip.courtesy) {
+    ctx.addIssue({code: "custom", message: "freely licensed clips need at least 3 seconds of media"});
+  }
+});
 export type ClipSpec = z.infer<typeof Clip>;
 
 export const Photo = z.object({
   ...photoFields,
   ...photoLook,
+  ...stagedMarks,
   caption: overlayCopy(8, 48).optional(),
   heading: overlayCopy(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
@@ -696,6 +713,29 @@ export const Wiki = z.object({
 }).strict().refine(wiki => wiki.intro.includes(wiki.highlight), {
   path: ["highlight"], message: "Use an exact substring of the Wikipedia intro",
 });
+
+const pagePhoto = z.object({...photoFields, licence: photoFields.licence.regex(freeLicence, freeLicenceMessage)}).strict();
+export const Page = z.object({
+  ...pageFields,
+  lines: z.array(z.string().min(1)).min(1).max(30),
+  start: z.number().nonnegative(),
+  at_word: z.string().trim().min(1).max(32).optional(),
+  word_times: z.array(z.tuple([z.number().nonnegative(), z.number().positive()])).min(1).optional(),
+  photo: pagePhoto.optional(),
+  over_photo: pagePhoto.optional(),
+  over_clip: Clip.optional(),
+}).strict().superRefine((page, ctx) => {
+  const text = page.lines.join("");
+  if (!pageText.safeParse(text).success) ctx.addIssue({code: "custom", path: ["lines"], message: `Use a single paragraph of up to ${PAGE_TEXT_MAX} characters`});
+  if (!text.includes(page.highlight)) ctx.addIssue({code: "custom", ...pageHighlightProblem});
+  if (page.over_photo && page.over_clip) ctx.addIssue({code: "custom", path: ["over_clip"], message: "Give one page background"});
+  const words = page.highlight.match(/\S+/gu) ?? [];
+  if (page.word_times && (words.length !== page.word_times.length || page.word_times.some(([start, end], index, times) =>
+    end <= start || (index === 0 ? start !== 0 : start < times[index - 1][1])))) {
+    ctx.addIssue({code: "custom", path: ["word_times"], message: "Give one ordered timing interval per marked word, starting at zero"});
+  }
+});
+export type PageSpec = z.infer<typeof Page>;
 
 export const Search = z.object({...searchFields, ...evidenceTiming}).strict();
 
@@ -901,10 +941,13 @@ function arrowsForShots(raw: unknown): unknown {
 
 export const HOST_FRAMINGS = ["medium", "close", "angle"] as const;
 export const HOST_GESTURES = ["open", "point", "count", "shrug", "none"] as const;
+export const hostBesideFields = {name: overlayCopy(6, 48), at_word: z.string().trim().min(1).max(32)};
 export const HostShot = z.object({
   framing: z.enum(HOST_FRAMINGS).default("medium"),
   gesture: z.enum(HOST_GESTURES).optional(),
   at_word: z.string().trim().min(1).max(32).optional(),
+  beside: z.object({...hostBesideFields, photo: z.object({...photoFields,
+    licence: photoFields.licence.regex(freeLicence, freeLicenceMessage)}).strict(), start: seconds}).strict().optional(),
 }).strict();
 
 export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",
@@ -1063,6 +1106,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   before_after: BeforeAfter.optional(),
   host: HostShot.optional(),
   wiki: Wiki.optional(),
+  page: Page.optional(),
   search: Search.optional(),
   headline: Headline.optional(),
   post: Post.optional(),

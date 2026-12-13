@@ -14,6 +14,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 API = "https://commons.wikimedia.org/w/api.php"
+WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 USER_AGENT = "auto-video-generator/1.0 (documentary cards)"
 CACHE = Path(__file__).resolve().parents[2] / "storage" / "cache" / "commons"
 IMAGE_PATH = re.compile(r"images/commons/([a-f0-9]{64}\.jpg)")
@@ -71,9 +72,9 @@ def _read(url):
         raise CommonsError(f"Wikimedia request failed: {error}") from error
 
 
-def _query(*, read=None, photos_only=False, **params):
+def _query(*, read=None, photos_only=False, api=API, **params):
     fields = "url|extmetadata|size|mediatype" if photos_only else "url|extmetadata|size"
-    url = API + "?" + urlencode(dict(action="query", format="json", formatversion=2, prop="imageinfo",
+    url = api + "?" + urlencode(dict(action="query", format="json", formatversion=2, prop="imageinfo",
                                      iiprop=fields, iiurlwidth=1920, **params))
     cached = CACHE / "search" / (hashlib.sha256(url.encode()).hexdigest() + ".json")
     response = None
@@ -234,8 +235,60 @@ def get(title):
     return image, candidate.credit
 
 
+def courtesy_photo(*, wikipedia_file=None, url=None, courtesy=None):
+    """Cache an explicitly sourced courtesy picture using the existing JPEG staging path."""
+    if wikipedia_file:
+        title = " ".join(wikipedia_file.replace("_", " ").split())
+        key = f"wikipedia\n{title}"
+    else:
+        parsed = urlsplit(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None:
+            raise CommonsError("give the picture's HTTP source URL")
+        if not courtesy:
+            raise CommonsError("a direct picture URL requires courtesy")
+        title = "Courtesy photo"
+        key = f"url\n{url}"
+    digest = hashlib.sha256(key.encode()).hexdigest()
+    image, metadata = CACHE / f"{digest}.jpg", CACHE / f"{digest}.json"
+    try:
+        if image.stat().st_size:
+            credit = Credit(**json.loads(metadata.read_bytes()))
+            if credit.licence == "courtesy":
+                return image, credit
+    except (OSError, ValueError, TypeError):
+        pass
+    if wikipedia_file:
+        pages = _query(api=WIKIPEDIA_API, photos_only=True, titles=title, redirects=1)
+        page = next(iter(pages), {})
+        info = next(iter(page.get("imageinfo", [])), {})
+        if info.get("mediatype") not in ("BITMAP", "DRAWING") or not info.get("descriptionurl"):
+            raise CommonsError(f"{title}: English Wikipedia picture not found")
+        fields = info.get("extmetadata", {})
+        labels = " ".join(plain(fields.get(name, {}).get("value", "")) for name in
+                          ("Categories", "ImageDescription", "Credit", "Artist"))
+        thumbnail = urlsplit(info.get("thumburl") or info.get("url", ""))
+        if thumbnail.scheme != "https" or thumbnail.hostname not in ("upload.wikimedia.org", "thumb.wikimedia.org"):
+            raise CommonsError(f"{title}: Wikipedia did not supply a usable thumbnail")
+        title = page["title"]
+        author = _undoubled(plain(fields.get("Artist", {}).get("value", ""))) or "Wikipedia"
+        download = urlunsplit(thumbnail._replace(query="", fragment=""))
+        file_url = info["descriptionurl"]
+    else:
+        author, download, file_url, labels = "", url, url, url
+    if GENERATED.search(f"{title} {labels} {courtesy or ''}"):
+        raise CommonsError(f"{title}: AI-generated images are not allowed")
+    credit = Credit(title, author or courtesy, "courtesy", "", file_url)
+    data = _jpeg(_read(download))
+    CACHE.mkdir(parents=True, exist_ok=True)
+    _atomic_write(image, data)
+    _atomic_write(metadata, json.dumps(asdict(credit), ensure_ascii=False).encode())
+    return image, credit
+
+
 def photos(scene):
     """The photo records carried by a compiled scene, in display order."""
+    if beside := scene.get("host", {}).get("beside"):
+        return (beside["photo"],)
     if scene.get("photo"):
         return (scene["photo"],)
     if pair := scene.get("before_after"):
@@ -248,6 +301,8 @@ def photos(scene):
         if cutout["layout"] == "wall":
             return tuple(item["photo"] for item in cutout["items"])
         return (cutout["photo"],)
+    if page := scene.get("page"):
+        return tuple(page[field] for field in ("photo", "over_photo") if field in page)
     extras = tuple(photo for photo in ((scene.get("wiki") or {}).get("photo"), (scene.get("post") or {}).get("portrait")) if photo)
     return extras
 
@@ -275,7 +330,9 @@ def stage_images(episode, folder, *, source=None):
                     _atomic_write(target, original.read_bytes())
                 except OSError as error:
                     raise CommonsError(f"beat {scene['id']}: cannot stage {photo['title']}: {error}") from error
-            if photo is scene.get("photo") and photo.get("style") != "framed" and photo.get("motion") != "flat":
+            parallax = photo.get("motion") != "flat" and (photo.get("style") != "framed" or
+                        (photo.get("marks") and photo.get("motion") == "parallax"))
+            if photo is scene.get("photo") and parallax:
                 if target not in depths:
                     depths[target] = depth.stage(target)
                 if depths[target]:

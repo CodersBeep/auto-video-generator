@@ -19,6 +19,17 @@ const sourceUrl = z.string().url().max(2048).refine(value => {
   }
 }, "Give the public http or https source URL");
 
+export const PAGE_TEXT_MAX = 420;
+export const pageText = evidenceText(PAGE_TEXT_MAX);
+export const pageFields = {
+  source: evidenceText(160),
+  url: sourceUrl.optional(),
+  highlight: evidenceText(160),
+  mark: z.enum(["highlight", "underline", "redact"]).default("highlight"),
+  style: z.enum(["book", "article", "scan"]).default("book"),
+};
+export const pageHighlightProblem = {path: ["highlight"], message: "Use an exact substring of the page text"};
+
 export const wikiTitle = evidenceText(72);
 export const wikiLang = z.string().regex(/^[a-z]{2,12}(?:-[a-z0-9]{1,12}){0,2}$/, "Use a Wikipedia language code");
 export const wikiHighlight = evidenceText(90);
@@ -45,6 +56,7 @@ export const headlineFields = {
   highlight: evidenceText(60).optional(),
   url: sourceUrl,
   style: z.enum(["print", "web"]).default("print"),
+  retrospective: z.boolean().optional(),
 };
 
 const count = z.number().int().min(0).max(999999999);

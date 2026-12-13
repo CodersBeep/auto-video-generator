@@ -145,6 +145,14 @@ A queue job can now be a **topic file**: what is said and what is shown, chapter
 - **Examples:** `tools/stickman/topics/moon-south-pole.json` (the plan's worked example), `dog-over-paradise.json` (the Yudhishthira myth as beats) and `broken-example.json` (fails with readable reasons).
 - **Not run yet:** a full queued → mp4 render of a topic, because the narration uses the Cloud project's quota. The Java tests were written but not run here (Maven could not fetch dependencies offline).
 
+### Courtesy footage and photos
+
+- For a clip, give `youtube` with the 11-character ID and `start` in seconds. Use `youtube_search` to find footage by title. Search accepts an optional `start` and otherwise starts slightly into the video. The planned shot length supplies the default `duration`. Use at most 6 seconds per clip and 20 seconds per video per episode.
+- Clips are silent and use the existing archival grade. `frame: "film"` adds a rounded dark border. `courtesy` overrides the channel name. If the narration or transition runs past the excerpt, the picture clears to the archival background.
+- Photos, board photo items and cutouts accept an English Wikipedia `wikipedia_file` title or a direct image `url` with a `courtesy` name. A Wikipedia credit can use the file's listed artist or an authored `courtesy` name. Use authentic images.
+- Courtesy sources appear on screen and under **Courtesy** in the YouTube description. The compiler uses `yt-dlp` and FFmpeg, and caches prepared sections in `storage/cache/footage/`. When wrapping a compiled episode, `episode_job.py make` copies prepared media next to the queued JSON. The render worker reads those assets from `queued/` after the JSON moves to `rendering/`.
+- Example topic: `tools/stickman/topics/preview-dhruv-footage.json`.
+
 ### Gather facts before drafting a topic
 
 Run from the repository root.
@@ -175,6 +183,32 @@ Every topic is checked for pacing and variety before it is queued, and a contact
 - **Queue:** `episode_job.topic_problems` adds the gate's problems (prefixed `quality gate:`), so the Java intake moves a failing file to `failed/` with the reasons. No Java change.
 - **Safe areas and the contact sheet:** `tsx render.ts sheet <episode.json> <prefix>` renders one still per picture at its fullest moment, measures every line of text in the browser, and writes `<prefix>.sheet-N.png` (30 stills a page, each labelled with its time, beat, kind and chapter, with text outside the safe area outlined in red) and `<prefix>.sheet.json`. `quality_gate.py sheet <topic.json> <prefix>` runs it from a topic. `preview.py --job` makes the sheet before narration and stops if any text crosses the safe area, so no narration requests are sent on a bad layout (`--no-sheet` skips it).
 - **Examples:** `tools/stickman/topics/great-arc.json` is a sample topic of about ten minutes (its facts need checking before it is published); `tools/stickman/fixtures/gate-bad-topic.json` breaks every rule on purpose. Tests: `test_quality_gate.py`, `tools/animator/tests/sheet.test.ts`.
+
+### Book and article excerpts
+
+Use `show.type: "page"` for a book or article passage. Give `source` as the displayed citation
+(up to 160 characters), an optional public `url`, `text` as one paragraph of up to 420 characters,
+and `highlight` as an exact substring of up to 160 characters. Keep the
+highlighted sentence and its neighbours where they fit, with ellipses at cuts. The citation covers the on-screen
+excerpt in the fact check. Source any additional numeric claims in `say` through the fact ledger.
+
+- Set `style` to `book` (default), `article`, or `scan` and `mark` to `highlight` (default),
+  `underline`, or `redact`.
+- Set `at_word` to the word in `say` that starts the sweep. Use the marked phrase in `say` to
+  match its spoken cadence. If the phrase is absent, the sweep takes 1.2 seconds per marked line.
+  In a multi-picture `shows` beat, `at_word` cues the cut and the page times itself within that slice.
+- An inset `photo` takes `{file}` for a Commons title or `{search}` for a licensed image query.
+  Give `over_photo` in the same form to centre a smaller aged-paper card on a dimmed photo.
+  For a moving background use `over_clip` with the clip's source fields and optional source
+  `start`. The clip plays muted behind the card for up to six seconds.
+- The page displays a courtesy credit and the compiler adds it to the YouTube description.
+
+See `tools/stickman/topics/preview-dhruv-pages.json` for a book page with an inset, article
+redaction, and a card over a photograph.
+
+Use a contemporary `headline` for period news. A later article can set `retrospective: true`
+to display a RETROSPECTIVE tag. The topic check warns when an unlabelled headline's date is
+more than five years after the latest topic event.
 
 ### Chart and facts beats
 

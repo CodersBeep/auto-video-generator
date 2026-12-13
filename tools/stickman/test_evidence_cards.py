@@ -64,8 +64,10 @@ def test_sample_compiles_with_wikipedia_credit_and_source_urls(wiki_cache):
     assert wiki["title"] == "Iron pillar of Delhi"
     assert wiki["highlight"] in wiki["intro"]
     assert wiki["start"] == compile_topic.word_time(scenes["wiki-entry"]["narration"], "metals")
-    assert quality_gate.gate(episode) == []
-    assert episode_job.topic_problems(topic)[0] == []
+    assert quality_gate.general_problems(episode) == []
+    pace_problems = quality_gate.documentary_pace(episode)[2]
+    assert pace_problems
+    assert episode_job.topic_problems(topic)[0] == [f"quality gate: {problem}" for problem in pace_problems]
     request, = wiki_cache  # Rechecking the topic uses the cache.
     url = urlsplit(request.full_url)
     assert url.netloc == "en.wikipedia.org"

@@ -141,7 +141,11 @@ export function HeadlineGraphic({card, t, ...frame}: {card: Headline; t: number;
       <header style={{display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "1cqw",
         borderBottom: print ? "0.6cqh double #985751" : rule, paddingBottom: "1.1cqh"}}>
         <div dir="auto" style={{...copy, font: `700 calc(var(--evidence-unit) * 3.55)/1.1 ${print ? serif : sans}`}}>{card.outlet}</div>
-        <div dir="auto" style={{...meta, textAlign: "end"}}>{card.date}</div>
+        <div dir="auto" style={{...meta, textAlign: "end"}}>
+          {card.date}
+          {card.retrospective && <span style={{display: "block", fontSize: "calc(var(--evidence-unit) * 1.45)",
+            letterSpacing: "0.08em", marginTop: "0.35cqh"}}>RETROSPECTIVE</span>}
+        </div>
       </header>
       <h1 dir="auto" style={{...copy, margin: 0, font: `700 calc(var(--evidence-unit) * ${print ? 6.65 : 6.15})/1.08 ${print ? serif : sans}`,
         opacity: card.highlight ? 1 : progress, transform: card.highlight ? undefined : `translateY(${(1 - progress) * 1.1}cqh)`}}>

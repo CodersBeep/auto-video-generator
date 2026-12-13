@@ -1,0 +1,46 @@
+{
+  "version": 2,
+  "facts": [
+    {"id": "mission", "claim": "The mission was Apollo 11", "value": "11", "source": "https://www.nasa.gov/mission/apollo-11/"},
+    {"id": "landing", "claim": "Eagle landed on July 20, 1969", "value": "20 Jul 1969", "source": "https://www.nasa.gov/mission/apollo-11/"}
+  ],
+  "meta": {
+    "id": "preview-dhruv-pace",
+    "title": "Apollo 11 at the Moon",
+    "series": "History Stories",
+    "series_line": false,
+    "publish_at": "2027-02-14T18:30:00+05:30",
+    "youtube": {
+      "title": "Apollo 11 at the Moon",
+      "description": "A short preview of Apollo 11 at the Moon.\n\nSource\nhttps://www.nasa.gov/mission/apollo-11/"
+    }
+  },
+  "chapters": [
+    {
+      "id": "the-landing",
+      "role": "chapter",
+      "title": "The landing",
+      "beats": [
+        {
+          "id": "commander",
+          "say": "In July, Commander Neil Armstrong brought Eagle down to the Moon's surface.",
+          "show": {
+            "type": "host",
+            "gesture": "open",
+            "beside": {"file": "File:Neil Armstrong official.jpg", "name": "Neil Armstrong", "at_word": "Armstrong"}
+          },
+          "over": [{"type": "stamp", "style": "chip", "date": "20 JUL 1969", "at_word": "July", "duration": 4}]
+        },
+        {
+          "id": "descent",
+          "say": "Radio carried voices through space, then Eagle descended toward touchdown, while Columbia stayed in lunar orbit.",
+          "shows": [
+            {"type": "wave", "label": "Radio communication"},
+            {"type": "title", "text": "EAGLE DESCENDS", "style": "slam", "at_word": "then"},
+            {"type": "host", "framing": "angle", "at_word": "while"}
+          ]
+        }
+      ]
+    }
+  ]
+}

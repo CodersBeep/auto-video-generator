@@ -16,12 +16,23 @@ RUN npx tsc --noEmit
 FROM eclipse-temurin:21-jdk-jammy
 # Chrome headless shell libraries are for Remotion rendering.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core python3 python3-venv \
+    && apt-get install -y --no-install-recommends curl ffmpeg fonts-dejavu-core python3 python3-venv \
        libnss3 libdbus-1-3 libatk1.0-0 libgbm1 libasound2 libxrandr2 libxkbcommon0 libxfixes3 \
        libxcomposite1 libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2 \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv /opt/video-python \
     && /opt/video-python/bin/pip install --no-cache-dir "anthropic<1" "faster-whisper<2" "google-auth[requests]<3"
+# Use the standalone release so yt-dlp stays independent of the app's Python environment.
+RUN case "$(dpkg --print-architecture)" in \
+      amd64) asset=yt-dlp_linux; checksum=249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d ;; \
+      arm64) asset=yt-dlp_linux_aarch64; checksum=fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c ;; \
+      *) exit 1 ;; \
+    esac \
+    && curl -fsSL -A "auto-video-generator/1.0 (documentary cards)" \
+       "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/$asset" -o /usr/local/bin/yt-dlp \
+    && echo "$checksum  /usr/local/bin/yt-dlp" | sha256sum -c - \
+    && chmod 0755 /usr/local/bin/yt-dlp \
+    && /usr/local/bin/yt-dlp --version
 ENV PATH="/opt/video-python/bin:${PATH}" \
     STORAGE_BASE_DIR=/var/data \
     SPRING_PROFILES_ACTIVE=sqlite \

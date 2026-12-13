@@ -1,4 +1,4 @@
-"""Find and prepare freely licensed documentary footage."""
+"""Find and prepare silent documentary footage."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -20,6 +20,12 @@ import commons
 import images
 
 CACHE = commons.CACHE.parent / "clips"
+FOOTAGE_CACHE = CACHE.parent / "footage"
+YT_DLP = shutil.which("yt-dlp") or "/opt/homebrew/bin/yt-dlp"
+YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+YOUTUBE_MAX, YOUTUBE_TOTAL = 6, 20
+YOUTUBE_EXCLUDE = re.compile(r"\b(?:reactions?|reacts? to|shorts|music video|lyric video|"
+                             r"livestream|live stream|explained|explainer|talking[- ]heads?)\b", re.I)
 CLIP_PATH = re.compile(r"clips/prepared/([a-f0-9]{64}\.mp4)")
 LOCAL_PATH = re.compile(r"clips/(?:[\w -][\w .-]*/)*[\w -][\w .-]*\.mp4", re.I)
 IA = "Internet Archive"
@@ -514,6 +520,143 @@ def probe(path):
     return duration, images._int(video.get("nb_frames"))
 
 
+def content_crop(path, at, length):
+    """Sample the excerpt and keep the union of its visible content."""
+    result = command(["ffmpeg", "-hide_banner", "-nostdin", "-ss", str(at), "-t", str(length),
+                      "-i", str(path), "-map", "0:V:0", "-an",
+                      "-vf", "fps=2,showinfo,cropdetect=limit=24:round=2:reset=1:skip=0",
+                      "-f", "null", "-"], 60)
+    size = re.search(r"showinfo[^\n]* s:(\d+)x(\d+)", result.stderr)
+    if not size:
+        return "", None
+    width, height = map(int, size.groups())
+    boxes = [tuple(map(int, box)) for box in re.findall(r"crop=(-?\d+):(-?\d+):(-?\d+):(-?\d+)", result.stderr)]
+    boxes = [(x, y, x + w, y + h) for w, h, x, y in boxes
+             if w >= width / 2 and h >= height / 2 and x >= 0 and y >= 0 and x + w <= width and y + h <= height]
+    if not boxes:
+        return "", None
+    left, top, right, bottom = (bound(values) for bound, values in zip((min, min, max, max), zip(*boxes)))
+    w, h = right - left, bottom - top
+    if width - w < 4 and height - h < 4:
+        return "", None
+    return f"crop={w}:{h}:{left}:{top},", (left / width, top / height, w / width, h / height)
+
+
+def source_crop(path):
+    """Read the source-coordinate transform for a prepared clip, if cropped."""
+    sidecar = path.with_suffix(".crop.json")
+    return json.loads(sidecar.read_text()) if sidecar.is_file() else None
+
+
+def youtube_url(ident):
+    if not YOUTUBE_ID.fullmatch(ident):
+        raise ClipError("use an 11-character YouTube video ID")
+    return f"https://www.youtube.com/watch?v={ident}"
+
+
+def youtube_command(*args, timeout):
+    return command([YT_DLP, "--ignore-config", "--no-cache-dir", "--no-playlist",
+                    "--user-agent", commons.USER_AGENT, "--js-runtimes", "node", *args], timeout)
+
+
+def youtube_metadata(source, *, search=False):
+    path = FOOTAGE_CACHE / (digest(f"metadata\n{source}") + ".json")
+    if path.is_file():
+        return json.loads(path.read_bytes())
+    flags = ["--flat-playlist"] if search else []
+    result = youtube_command("--dump-single-json", "--skip-download", *flags, "--", source, timeout=60)
+    data = json.loads(result.stdout)
+    fields = ("id", "title", "description", "tags", "duration", "width", "height",
+              "channel", "uploader", "live_status", "is_live", "was_live", "webpage_url", "categories")
+    if search:
+        fields += ("url",)
+
+    def keep(row):
+        return {key: row[key] for key in fields if key in row}
+
+    data = [keep(row) for row in data.get("entries", []) if row] if search else keep(data)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    commons._atomic_write(path, json.dumps(data).encode())
+    return data
+
+
+def youtube_candidate(row, *, search=False):
+    ident = row.get("id", "")
+    url = youtube_url(ident)
+    title, description, tags = (cleaned(row.get(key)) for key in ("title", "description", "tags"))
+    reject_content(title, description, tags, archive=False)
+    duration = seconds(row.get("duration"))
+    if row.get("is_live") or row.get("live_status") in ("is_live", "is_upcoming"):
+        raise ClipError("YouTube source is a live or upcoming stream")
+    if search and (duration < 60 or YOUTUBE_EXCLUDE.search(title)
+                   or row.get("was_live") or row.get("live_status") in ("was_live", "post_live")
+                   or "/shorts/" in (row.get("webpage_url") or row.get("url") or "")
+                   or "Music" in (row.get("categories") or [])):
+        raise ClipError("YouTube result is short-form, a stream, music, or commentary")
+    author = cleaned(row.get("channel") or row.get("uploader"))
+    return Candidate(ident, title or ident, description, tags, url, duration,
+                     images._int(row.get("width")), images._int(row.get("height")), 0,
+                     author, "courtesy", "", url, "YouTube")
+
+
+def youtube_search(query):
+    found = []
+    for row in youtube_metadata(f"ytsearch{LIMIT}:{query}", search=True):
+        try:
+            candidate = youtube_candidate(row, search=True)
+        except ClipError:
+            continue
+        if relevance(query, candidate) >= THRESHOLD:
+            found.append(candidate)
+    return rank(found, query)
+
+
+def prepare_youtube(candidate, *, start, duration, courtesy=None):
+    """Download a padded section and cache the exact silent excerpt."""
+    if not 0 < duration <= YOUTUBE_MAX:
+        raise ClipError("YouTube clip duration must be positive and at most 6 seconds")
+    credit = courtesy or candidate.author
+    if not credit:
+        raise ClipError("YouTube did not supply a channel name; provide courtesy")
+    end = start + duration
+    if candidate.duration and end > candidate.duration + 1e-6:
+        raise ClipError("YouTube excerpt goes past the end of the video")
+    key = f"{candidate.id}\n{start:.9f}\n{end:.9f}"
+    name = digest(f"youtube-v2\n{key}") + ".mp4"
+    FOOTAGE_CACHE.mkdir(parents=True, exist_ok=True)
+    target = FOOTAGE_CACHE / name
+    if not target.is_file():
+        lo, hi = max(0, start - 1), end + 1
+        if candidate.duration:
+            hi = min(hi, candidate.duration)
+        with TemporaryDirectory(prefix="youtube-", dir=FOOTAGE_CACHE) as directory:
+            raw, temp = (Path(directory) / name for name in ("source.mp4", "excerpt.mp4"))
+            cached = FOOTAGE_CACHE / (digest(f"youtube-v1\n{key}") + ".mp4")
+            offset = 0
+            if cached.is_file():
+                raw = cached
+            else:
+                youtube_command("--format", "bv[height<=720][ext=mp4]/b[height<=720][ext=mp4]",
+                                "--download-sections", f"*{lo:.9f}-{hi:.9f}", "--force-keyframes-at-cuts",
+                                "--output", str(raw), "--", candidate.video_url, timeout=120)
+                offset = start - lo
+            crop, _ = content_crop(raw, offset, duration)
+            command(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-ss", f"{offset:.9f}",
+                     "-i", str(raw), "-t", f"{duration:.9f}", "-map", "0:V:0", "-an", "-sn", "-dn",
+                     "-map_metadata", "-1", "-map_chapters", "-1", "-vf", f"{crop}fps={FPS}",
+                     "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
+                     "-movflags", "+faststart", str(temp)], 60)
+            _, frames = probe(temp)
+            if frames < max(1, round(duration * FPS) - 1):
+                raise ClipError("downloaded YouTube excerpt is shorter than requested")
+            temp.replace(target)
+    else:
+        _, frames = probe(target)
+    return {"src": f"clips/prepared/{name}", "title": candidate.title, "author": candidate.author or credit,
+            "licence": "courtesy", "licence_url": "", "file_url": candidate.file_url, "source": candidate.source,
+            "courtesy": credit, "media_seconds": min(frames / FPS, YOUTUBE_MAX), "display_seconds": duration}
+
+
 def download(url, target):
     url = web_url(url)
     with urlopen(Request(url, headers={"User-Agent": commons.USER_AGENT}), timeout=25) as response:
@@ -527,7 +670,7 @@ def download(url, target):
             target.write(chunk)
 
 
-def prepare(candidate, *, start=None, local=None):
+def prepare(candidate, *, start=None, local=None, preserve_frame=False):
     """Cache one silent 1080p H.264 segment and return its episode record."""
     if not commons.allowed_licence(candidate.licence, candidate.licence_url):
         raise ClipError(f"licence {candidate.licence!r} is not allowed")
@@ -538,7 +681,8 @@ def prepare(candidate, *, start=None, local=None):
             for chunk in iter(lambda: file.read(1024 * 1024), b""):
                 checksum.update(chunk)
             basis = checksum.hexdigest()
-    name = digest(f"v1\n{basis}\n{start}") + ".mp4"
+    version = "source-crop-v3" if preserve_frame else "fill-crop-v3"
+    name = digest(f"{version}\n{basis}\n{start}") + ".mp4"
     CACHE.mkdir(parents=True, exist_ok=True)
     target = CACHE / name
     if not target.is_file():
@@ -563,15 +707,22 @@ def prepare(candidate, *, start=None, local=None):
                 black[-1] = (black[-1][0], seek + scan)
             at, length = segment(duration, black, start=start, scan_end=seek + scan)
             temp = Path(directory) / "segment.mp4"
+            bars, source_region = content_crop(raw, at, length)
+            crop = "" if preserve_frame else ",crop=1920:1080"
+            scale = ("scale='if(gte(dar,16/9),1920,ceil(1080*dar/2)*2)':"
+                     "'if(gte(dar,16/9),ceil(1920/dar/2)*2,1080)'" if preserve_frame else
+                     "scale='if(gte(dar,16/9),ceil(1080*dar/2)*2,1920)':"
+                     "'if(gte(dar,16/9),1080,ceil(1920/dar/2)*2)'")
             command(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-ss", str(at), "-i", str(raw),
                      "-map", "0:V:0", "-an", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
-                     "-t", str(length), "-vf", "scale='if(gte(dar,16/9),ceil(1080*dar/2)*2,1920)':"
-                     "'if(gte(dar,16/9),1080,ceil(1920/dar/2)*2)',setsar=1,crop=1920:1080,fps=30",
+                     "-t", str(length), "-vf", f"{bars}{scale},setsar=1{crop},fps=30",
                      "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
                      "-movflags", "+faststart", str(temp)], 120)
             _, frames = probe(temp)
             if frames < MIN_SEGMENT * FPS:
                 raise ClipError("encoded clip is shorter than three seconds")
+            if preserve_frame and source_region:
+                commons._atomic_write(target.with_suffix(".crop.json"), json.dumps(source_region).encode())
             temp.replace(target)
     else:
         _, frames = probe(target)
@@ -580,10 +731,14 @@ def prepare(candidate, *, start=None, local=None):
             "source": candidate.source, "media_seconds": frames / FPS}
 
 
+def scene_clip(scene):
+    return scene.get("clip") or (scene.get("page") or {}).get("over_clip")
+
+
 def stage(episode, folder, *, source=None):
     """Copy prepared clips beside the episode using atomic renames."""
     for scene in episode["scenes"]:
-        if not (clip := scene.get("clip")):
+        if not (clip := scene_clip(scene)):
             continue
         src = clip["src"]
         match = CLIP_PATH.fullmatch(src)
@@ -594,7 +749,7 @@ def stage(episode, folder, *, source=None):
             continue
         original = Path(source) / src if source else target
         if not original.is_file() or not original.stat().st_size:
-            original = CACHE / match[1]
+            original = (FOOTAGE_CACHE if clip.get("licence") == "courtesy" else CACHE) / match[1]
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(prefix="stage-", dir=target.parent) as directory:

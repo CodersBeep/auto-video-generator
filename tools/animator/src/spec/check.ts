@@ -1,3 +1,4 @@
+import {markProblems} from "../documentary/mark-geometry";
 import {EVIDENCE_KINDS, evidenceReveal} from "./evidence";
 import {EVIDENCE_GAP, EVIDENCE_IN} from "./board-spec";
 import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engine/camera";
@@ -24,6 +25,7 @@ import {stampTimes} from "../documentary/Stamp";
 import {quoteShown} from "../documentary/QuoteCard";
 import {personTimes} from "../documentary/PersonCard";
 import {chronologyDone, overlappingLabels, timelineLayout, TRAVEL} from "../documentary/Timeline";
+import {pageSweepSeconds} from "./page";
 import {documentDone, documentLayout} from "../documentary/Document";
 import {PHOTO_TEXT_IN, WIPE_SECONDS} from "../documentary/Photo";
 import {TITLE_ENTRANCE} from "./kinetic-title";
@@ -112,11 +114,16 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   }
   if (scene.stamp) {
     const {stamp} = scene;
-    if (!fits(stamp.start, stamp.duration)) problems.push("the stamp runs past the end of the scene; start it earlier or shorten it");
+    const chip = stamp.style === "chip";
+    if (chip && !scene.host) problems.push("a date chip needs a host shot");
+    if (chip && (stamp.place || stamp.sub)) problems.push("a date chip takes only a date");
+    if (stamp.start + stamp.duration > (chip ? scene.duration : room) + 0.05) {
+      problems.push("the stamp runs past the end of the scene; start it earlier or shorten it");
+    }
     const needed = stampTimes(stamp, theme).sub + (stamp.sub ? theme.motion.enter : 0) + READ_HOLD + theme.motion.exit;
     if (stamp.duration < needed) problems.push(`the stamp needs ${needed.toFixed(1)}s to type and be read; it has ${stamp.duration}s`);
     const reveal = scene.name_reveal;
-    if (reveal && reveal.start < stamp.start + stamp.duration && stamp.start < reveal.start + reveal.duration) {
+    if (!chip && reveal && reveal.start < stamp.start + stamp.duration && stamp.start < reveal.start + reveal.duration) {
       problems.push("the stamp and the name reveal both sit lower left; let one finish before the other starts");
     }
   }
@@ -131,7 +138,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   }
   const evidence = EVIDENCE_KINDS.find(kind => scene[kind]);
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
-    scene.document && "a document", scene.compare && "a comparison", scene.process && "a process",
+    scene.document && "a document", scene.page && "a page", scene.compare && "a comparison", scene.process && "a process",
     scene.cutaway && "a cutaway", scene.photo && "a photo", scene.clip && "a clip", scene.before_after && "a before/after",
     scene.split && "a split screen", scene.wave && "a wave",
     scene.board && "an evidence board", scene.cutout && "a photo cutout",
@@ -141,7 +148,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     .filter(Boolean);
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
-    : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
+    : scene.page ? "a page" : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
       : scene.photo ? "a photo" : scene.clip ? "a clip" : scene.before_after ? "a before/after"
       : scene.split ? "a split screen" : scene.wave ? "a wave"
       : scene.board ? "an evidence board" : scene.cutout ? "a photo cutout"
@@ -149,12 +156,13 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (card && (scene.graphic || scene.replay || scene.card)) {
     problems.push(`${card} is the scene's picture; drop the graphic, replay or card`);
   }
-  if (card && (scene.stamp || scene.number || scene.person)) {
+  if (card && ((scene.stamp && !(scene.host && scene.stamp.style === "chip")) || scene.number || scene.person)) {
     problems.push(`nothing goes over ${card}; give the stamp, number or name card its own beat`);
   }
   const late = (what: string, done: number) => {
     if (done > scene.duration + 0.05) problems.push(`${what} needs ${done.toFixed(1)}s to come in and be read; the scene ends at ${scene.duration}s`);
   };
+  if (scene.host?.beside) late("the host portrait", scene.host.beside.start + 0.35);
   if (scene.photo && (scene.photo.caption || scene.photo.heading)) {
     late("the photo text", scene.photo.start + PHOTO_TEXT_IN + READ_HOLD);
   }
@@ -206,6 +214,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
       if (item.icon && !episode.icons[item.icon]) problems.push(`facts icon ${item.icon} is not in the episode's icons`);
     }
   }
+  if (scene.page) late("the page", scene.page.start + pageSweepSeconds(scene.page) + READ_HOLD);
   if (scene.document) {
     const {document} = scene;
     late("the document", documentDone(document));
@@ -365,6 +374,10 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   episode.scenes.forEach((scene, index) => {
     const where = `scene ${scene.id}`;
     const existing = problems.length;
+    const media = scene.photo ?? scene.clip;
+    if (theme && media && (media.marks?.length || media.group_label)) {
+      problems.push(...markProblems(media, theme.spacing, scene.duration).map(issue => `${where}: ${issue}`));
+    }
     for (const intro of scene.intros ?? []) {
       if (scene.card || scene.replay || scene.graphic || !Object.hasOwn(episode.cast, intro.person)
           || !scene.actors.some(actor => actor.id === intro.person) || intro.start >= scene.duration) {
@@ -505,26 +518,28 @@ export function manifest() {
     palettes: Object.keys(PALETTES),
     themes: Object.fromEntries(Object.values(THEMES).map(theme => [theme.name, theme.description])),
     overlays: {
-      stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil, start, duration 2.5-10 (default 4.5)}: a date and place typed on lower left, clear of the captions. date up to 32 characters, place 48, sub 60. Not on card scenes, not while a name reveal shows.",
+      stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil|chip, start, duration 2.5-10}: a date and place typed on lower left, clear of the captions. Use chip for a date alone at the top left of a host shot.",
       number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. label up to 60 characters, unit 16, prefix 3.",
       map: "scene.map: a region map filling the frame, written {base?, view, zoom_from?, regions[], pins[], routes[], lines[], heading?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines. Use base paper for parchment.",
       chapter: "card {title, chapter: true, number?, emblem?, style?: dark}: the default chapter card appears over the chapter's blurred first picture with a large number and optional icon. Dark cards show the chapter's order above the title on a gradient.",
       quote: "scene.quote {text, speaker, portrait?, role?, year?, source?, start, reveal, read}: a named person's words filling the frame, their drawn portrait (a cast id) in a gold medallion beside them. A quote the voice reads (read: true) appears word by word from start over reveal seconds, and the captions step aside. text up to 180 characters (30 words), speaker 48, source 60. Nothing goes over it.",
       person: "scene.person {name, role?, years?, portrait?, layout: over|full, start, duration 2.5-12 (default 5)}: a real person's name card. over sits lower left over a story shot of them, clear of the captions, never with a stamp or name reveal at the same time; full fills the frame with their portrait (a cast id) in a medallion beside the card.",
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
-      host: "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
+      host: "scene.host {framing, gesture?, at_word?, beside?: {photo, name, at_word, start}}: a front-view desk presenter with timed speech and an optional credited portrait. The episode host look applies to every shot.",
       picture_cuts: "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
-      photo: "scene.photo {src, title, author, licence, licence_url, file_url, style, grade, caption?, heading?, move, motion?, atmosphere?, focus, start}: full-bleed or framed photo. The heading and caption fade in at start. An adjacent .depth.png enables parallax on full-bleed photos.",
-      clip: "scene.clip {src, title, author, licence, licence_url, file_url, source, media_seconds, grade, caption?, atmosphere?}: silent full-bleed archival footage.",
+      photo: "scene.photo {src, title, author, licence, licence_url, file_url, courtesy?, style, grade, caption?, heading?, move, motion?, atmosphere?, focus, start, marks?, group_label?, dim_previous?, source_size?}: full-bleed or framed photo. The heading and caption fade in at start. An adjacent .depth.png enables parallax on full-bleed photos.",
+      clip: "scene.clip {src, title, author, licence, licence_url, file_url, source, media_seconds, grade, caption?, atmosphere?, frame? (film), marks?, group_label?, dim_previous?, source_size?}: silent archival footage. Courtesy clips use licence courtesy and require courtesy and display_seconds (up to 6 s).",
+      marks: "Photo and clip marks are {kind: circle|box|arrow, x, y, r or w,h or to_x,to_y, label?, color?, start, at_word?}. Coordinates are fractions of the uncropped source. Include source_size [width,height] when marks are present. Optional group_label {text,start,at_word?} and dim_previous.",
       keyword: "scene.keyword {text, sub?, place, start}: gold serif text typed over a photo, clip, cutout or map.",
       split: "scene.split {left, right (photo source and credit plus optional keyword), heading?, colour}: two photos with a glowing divider.",
       wave: "scene.wave {label, colour, frequency}: a glowing sine wave with travelling lights.",
       board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
       cutout: "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
+      page: "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, over_photo?, over_clip?}: compiled excerpt rows with a narration-timed sweep and courtesy credit.",
       wiki: "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
       search: "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",
-      headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, start}: sourced headline and timed highlight or reveal.",
+      headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, retrospective?, start}: sourced headline and timed highlight or reveal. retrospective: true displays a RETROSPECTIVE tag.",
       post: "scene.post {name, handle?, date, text, url, portrait?, replies?, likes?, start}: sourced post with a timed quote reveal.",
       kinetic_title: "scene.kinetic_title {text, sub?, style: glow|slam|type|count, colour?, start}: a full-frame title on a saturated gradient.",
       compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",

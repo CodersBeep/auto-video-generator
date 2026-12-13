@@ -23,6 +23,7 @@ import {QuoteGraphic} from "../documentary/QuoteCard";
 import {PersonCard, PersonGraphic} from "../documentary/PersonCard";
 import {TimelineGraphic} from "../documentary/Timeline";
 import {CornerLogo, SeriesCard} from "../documentary/Series";
+import {PageGraphic} from "../documentary/Page";
 import {DocumentGraphic} from "../documentary/Document";
 import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
@@ -30,7 +31,7 @@ import {CutawayGraphic} from "../documentary/Cutaway";
 import {BeforeAfterGraphic, ClipGraphic, PhotoGraphic} from "../documentary/Photo";
 import {ChartGraphic} from "../documentary/Chart";
 import {FactsGraphic} from "../documentary/Facts";
-import {HostDesk} from "../host/HostDesk";
+import {HostDesk, HostPortrait} from "../host/HostDesk";
 import {KineticTitleGraphic} from "../documentary/KineticTitle";
 import {OverPicture} from "../documentary/kit";
 import {KeywordOverlay} from "../documentary/Keyword";
@@ -67,7 +68,10 @@ function DocumentaryPunch({picture, scene, t}: {
 export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["scenes"][number], theme: Theme, t: number,
   fps: number, width: number, height: number): React.ReactNode {
   if (scene.replay) return null;
-  if (scene.host) return <HostDesk episode={episode} scene={scene} t={t} />;
+  if (scene.host) return <AbsoluteFill style={{containerType: "size"}}>
+    <HostDesk episode={episode} scene={scene} t={t} theme={theme} />
+    {scene.host.beside && <HostPortrait beside={scene.host.beside} theme={theme} t={t} />}
+  </AbsoluteFill>;
   const scale = pictureScale(scene, t);
   if (scale > 1) {
     // Lay out copy inside the part of the safe area that survives the camera crop.
@@ -81,6 +85,8 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.chronology) return <TimelineGraphic chronology={scene.chronology} episode={episode} theme={theme} t={t}
     duration={scene.duration} width={width} height={height} />;
+  if (scene.page) return <PageGraphic page={scene.page} theme={theme} t={t} duration={scene.duration}
+    width={width} height={height} fps={fps} />;
   if (scene.document) return <DocumentGraphic document={scene.document} theme={theme} t={t} width={width} height={height} />;
   if (scene.compare) return <CompareGraphic compare={scene.compare} episode={episode} theme={theme} t={t} width={width}
     height={height} />;
@@ -217,7 +223,8 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
   }
   if (scene.card?.chapter) return (
     <AbsoluteFill style={{background: "#39323b"}}>
-      {nextScene && <AbsoluteFill style={{filter: "blur(14px) brightness(0.66)", transform: "scale(1.04)"}}>
+      {nextScene && !hasCourtesyMedia(nextScene) &&
+        <AbsoluteFill style={{filter: "blur(14px) brightness(0.66)", transform: "scale(1.04)"}}>
         {documentaryPicture(episode, nextScene, theme, 0, fps, width, height)
           ?? <SceneFrame episode={episode} scene={nextScene} frame={0} fps={fps} context={nextContext} showTitles={false} />}
       </AbsoluteFill>}
@@ -255,6 +262,14 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
         context={episodeShots(episode, sceneGround)[episode.scenes.indexOf(source)]} />
     </AbsoluteFill>
   );
+}
+
+function hasCourtesyMedia(scene: EpisodeSpec["scenes"][number]): boolean {
+  const cutout = scene.cutout;
+  return scene.clip?.licence === "courtesy" || scene.photo?.licence === "courtesy" ||
+    (cutout?.layout === "subject" && cutout.photo.licence === "courtesy") ||
+    Boolean(scene.board?.items.some(item => item.kind === "photo" && item.photo.licence === "courtesy") ||
+      (cutout?.layout === "wall" && cutout.items.some(item => item.photo.licence === "courtesy")));
 }
 
 /** Full-frame pictures that can sit over the story's place (a scene's `backdrop`) instead of a flat card. */
@@ -423,7 +438,9 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
         ].filter(Boolean) as {key: string; start: number; duration: number; node: React.ReactNode}[];
         return overlays.map(overlay => {
           const from = slots[i].from + Math.round(overlay.start * fps);
-          const frames = Math.min(Math.round(overlay.duration * fps), totalFrames(episode) - from);
+          const end = overlay.key === "stamp" && scene.stamp?.style === "chip"
+            ? slots[i].from + slots[i].frames : totalFrames(episode);
+          const frames = Math.min(Math.round(overlay.duration * fps), end - from);
           return frames > 0 && <Sequence key={`${overlay.key}-${scene.id}`} from={from} durationInFrames={frames}
             name={`${overlay.key}: ${scene.id}`}>{overlay.node}</Sequence>;
         });

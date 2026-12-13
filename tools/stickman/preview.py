@@ -199,8 +199,9 @@ def main():
             import commons
             import clips
 
-            commons.stage_images(job["episode"], staged.parent, source=args.job.parent)
-            clips.stage(job["episode"], staged.parent, source=args.job.parent)
+            assets = episode_job.asset_folder(args.job)
+            commons.stage_images(job["episode"], staged.parent, source=assets)
+            clips.stage(job["episode"], staged.parent, source=assets)
             staged.write_text(json.dumps(job["episode"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             # The narration, for the Java app's script record (the same shape as a planner's shot list).
             output.with_suffix(".shots").write_text(episode_job.shot_lines(job["episode"]), encoding="utf-8")
@@ -222,11 +223,20 @@ def main():
                                     + "\n".join(f"- {problem}" for problem in sheet["problems"]) + "\n")
             with TemporaryDirectory(prefix="animator-", dir=output.parent) as directory:
                 rendered = render_episode(staged, Path(directory), output, args)
+            copy = None
             if topic:
                 import compile_topic
 
                 # The YouTube copy with the chapter list from the real chapter start times, for the Java app.
                 copy = compile_topic.youtube_copy(topic, rendered)
+            else:
+                from episode_packaging import courtesy_sources
+                from youtube_packaging import attributed_description
+
+                if courtesy_sources(rendered):
+                    copy = dict(job["youtube"])
+                    copy["description"] = attributed_description(rendered, copy.get("description", ""))
+            if copy is not None:
                 output.with_suffix(".youtube.json").write_text(json.dumps(copy, indent=2, ensure_ascii=False) + "\n",
                                                                encoding="utf-8")
         except ValueError as error:

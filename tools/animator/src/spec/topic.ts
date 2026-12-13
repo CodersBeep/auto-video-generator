@@ -1,12 +1,14 @@
-import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle} from "./evidence";
+import {topicMarks} from "./marks";
+import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle, pageFields, pageHighlightProblem, PAGE_TEXT_MAX, pageText} from "./evidence";
 import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
   cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
-  CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
-  Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, splitFields, waveFields} from "./schema";
+  CommonsTitle, HostLook, HostShot, hostBesideFields, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
+  Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle,
+  courtesyText, splitFields, waveFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -77,7 +79,7 @@ export const StampOver = z.object({
   date: overlayCopy(6, 32),
   place: overlayCopy(8, 48).optional(),
   sub: overlayCopy(10, 60).optional(),
-  style: z.enum(["typewriter", "stencil"]).optional(),
+  style: stampStyle.optional(),
   duration: z.number().min(2.5).max(10).optional(),
   ...timing,
 }).strict();
@@ -297,12 +299,15 @@ export const QuoteShow = z.object({
 export const PersonShow = z.object({type: z.literal("person"), ...personFields}).strict();
 
 const pictureQuery = z.string().trim().min(1).max(240);
-const pictureInput = {file: CommonsTitle.optional(), search: pictureQuery.optional()};
+const photoFileInput = {file: CommonsTitle.optional(), wikipedia_file: CommonsTitle.optional(),
+  url: clipSource.optional(), courtesy: courtesyText.optional()};
+const pictureInput = {...photoFileInput, search: pictureQuery.optional()};
 
 export const PhotoShow = z.object({
   type: z.literal("photo"),
   ...pictureInput,
   ...photoLook,
+  ...topicMarks,
   keyword,
   caption: label(8, 48).optional(),
   heading: label(8, 48).optional(),
@@ -313,21 +318,30 @@ export const PhotoShow = z.object({
   ...timing,
 }).strict();
 const archiveId = z.string().trim().min(1).max(200).regex(/^[\w.-]+$/);
-export const ClipShow = z.object({
-  type: z.literal("clip"),
+const clipInput = {
   file: CommonsTitle.optional(),
   ia: archiveId.optional(),
   nasa: z.string().trim().min(1).max(240).regex(/^[^\x00-\x1f\x7f/\\]+$/u).optional(),
   search: pictureQuery.optional(),
+  youtube: z.string().trim().regex(/^[A-Za-z0-9_-]{11}$/, "use an 11-character YouTube video ID").optional(),
+  youtube_search: pictureQuery.optional(),
   local: z.string().trim().max(260).regex(/^clips\/(?:[\p{L}\p{N}_ -][\p{L}\p{N}_ .-]*\/)*[\p{L}\p{N}_ -][\p{L}\p{N}_ .-]*\.mp4$/iu).optional(),
   author: z.string().trim().min(1).max(200).optional(),
   licence: clipLicence.optional(),
   source: clipSource.optional(),
   start: z.number().finite().nonnegative().optional(),
-  grade: clipGrade,
-  caption: label(8, 48).optional(),
-  atmosphere: Atmosphere.optional(),
-  keyword,
+  duration: z.number().positive().max(6).optional(),
+  courtesy: courtesyText.optional(),
+};
+export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, frame: clipFrameStyle.optional(), grade: clipGrade,
+  ...topicMarks, caption: label(8, 48).optional(), atmosphere: Atmosphere.optional(), keyword}).strict();
+
+const pagePicture = z.union([z.object({file: CommonsTitle}).strict(), z.object({search: pictureQuery}).strict()]);
+export const PageShow = z.object({
+  type: z.literal("page"), ...pageFields, text: pageText, at_word: timing.at_word,
+  photo: pagePicture.optional(),
+  over_photo: pagePicture.optional(),
+  over_clip: z.object(clipInput).strict().optional(),
 }).strict();
 
 const splitSide = z.union([
@@ -362,7 +376,7 @@ export const FactsShow = z.object({
 const boardItem = {id: evidenceId, ...timing};
 export const BoardShow = z.object({type: z.literal("board"), ...boardFields,
   items: z.array(z.discriminatedUnion("kind", [
-    z.object({...boardItem, kind: z.literal("photo"), file: CommonsTitle, ...boardPhotoFields}).strict(),
+    z.object({...boardItem, kind: z.literal("photo"), ...photoFileInput, ...boardPhotoFields}).strict(),
     z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
     z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
   ])).min(1).max(6),
@@ -373,12 +387,15 @@ export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
   layout: z.enum(["subject", "wall"]).default("subject"), ...pictureInput,
   ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
   icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
-  items: z.array(z.object({file: CommonsTitle, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
+  items: z.array(z.object({...photoFileInput, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
 }).strict();
 
 export const TitleShow = z.object({type: z.literal("title"), ...titleFields, ...timing}).strict();
 
-export const HostShow = HostShot.extend({type: z.literal("host")});
+export const HostShow = HostShot.extend({
+  type: z.literal("host"),
+  beside: z.object({...pictureInput, ...hostBesideFields}).strict().optional(),
+});
 
 const WikiShow = z.object({
   type: z.literal("wiki"), article: wikiTitle, lang: wikiLang.default("en"), highlight: wikiHighlight,
@@ -390,7 +407,7 @@ const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: Com
 
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
   CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, ClipShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
-  WikiShow, SearchShow, HeadlineShow, PostShow, TitleShow, SplitShow, WaveShow]);
+  WikiShow, SearchShow, HeadlineShow, PostShow, PageShow, TitleShow, SplitShow, WaveShow]);
 const CutShow = z.object({at_word: timing.at_word}).passthrough().transform((entry, ctx) => {
   const {at_word, ...picture} = entry;
   const parsed = Show.safeParse(picture);
@@ -428,6 +445,10 @@ export const Beat = z.object({
   if (beat.atmosphere && !pictures.some(({show}) => show.type === "photo" || show.type === "clip")) {
     issue("atmosphere needs a photo or clip show", ["atmosphere"]);
   }
+  if (beat.over.some(over => over.type === "stamp" && over.style === "chip")
+    && !pictures.some(({show}) => show.type === "host")) {
+    issue("a date chip needs a host shot", ["over"]);
+  }
   for (const {show, path} of pictures) {
     if (beat.shows && "at_word" in show && show.at_word) {
       if (path[1] === 0 && tokens(beat.say)[0] !== tokens(show.at_word)[0]) {
@@ -442,6 +463,18 @@ export const Beat = z.object({
   }
 });
 
+function checkPhotoSource(input: {file?: string; search?: string; wikipedia_file?: string; url?: string; courtesy?: string},
+  issue: (message: string, path: (string | number)[]) => void, path: (string | number)[], searchAllowed = false) {
+  const {file, search, wikipedia_file, url, courtesy} = input;
+  if ([file, search, wikipedia_file, url].filter(Boolean).length !== 1) {
+    issue(`give one of file, wikipedia_file, url${searchAllowed ? " or search" : ""} for a photo`, [...path, "file"]);
+  }
+  if (url && !courtesy) issue("a direct photo URL requires courtesy", [...path, "courtesy"]);
+  if (courtesy && !url && !wikipedia_file) {
+    issue("courtesy belongs to a wikipedia_file or a direct photo URL", [...path, "courtesy"]);
+  }
+}
+
 function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: z.infer<typeof Over>[]},
   issue: (message: string, path: (string | number)[]) => void) {
   const spoken = new Set(tokens(beat.say));
@@ -453,7 +486,7 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
         path: ["show", kind, index]}))) : []),
     ...(beat.show?.type === "timeline" ? beat.show.events.map((event: {at_word?: string; at?: number},
       index: number) => ({over: event, path: ["show", "events", index]})) : []),
-    ...(beat.show && (beat.show.type === "document" || beat.show.type === "photo" || beat.show.type === "before_after" || beat.show.type === "host" || beat.show.type === "title" ||
+    ...(beat.show && (beat.show.type === "document" || beat.show.type === "page" || beat.show.type === "photo" || beat.show.type === "before_after" || beat.show.type === "host" || beat.show.type === "title" ||
       evidenceKind(beat.show.type))
       ? [{over: beat.show as {at_word?: string; at?: number}, path: ["show"]}] : []),
     ...(beat.show?.type === "compare" ? (beat.show.rows ?? []).map((row, index) =>
@@ -466,7 +499,16 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
       ({over: typeof item === "string" ? {} : item, path: ["show", "items", index]})) : []),
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
       ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
+  if (beat.show.type === "photo" || beat.show.type === "clip") {
+    beat.show.marks?.forEach((over, i) => timed.push({over, path: ["show", "marks", i]}));
+    if (beat.show.group_label) timed.push({over: beat.show.group_label, path: ["show", "group_label"]});
+  }
   if ("keyword" in beat.show && beat.show.keyword) timed.push({over: beat.show.keyword, path: ["show", "keyword"]});
+  if (beat.show.type === "host" && beat.show.beside) {
+    const beside = beat.show.beside;
+    if (Boolean(beside.file) === Boolean(beside.search)) issue("give one portrait file or search", ["show", "beside"]);
+    timed.push({over: beside, path: ["show", "beside"]});
+  }
   if (beat.show.type === "split") {
     for (const side of ["left", "right"] as const) {
       const entry = beat.show[side].keyword;
@@ -478,23 +520,36 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
   }
   if (beat.show?.type === "board") {
     boardReferences(beat.show, (message, path) => issue(message, ["show", ...path]));
-    beat.show.items.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
+    beat.show.items.forEach((over, i) => {
+      const path = ["show", "items", i];
+      if (over.kind === "photo") checkPhotoSource(over, issue, path);
+      timed.push({over, path});
+    });
   }
   if (beat.show?.type === "photo" || (beat.show?.type === "cutout" && beat.show.layout === "subject")) {
-    if (Boolean(beat.show.file) === Boolean(beat.show.search)) {
-      issue("give either a Commons file or an image search query", ["show", "file"]);
-    }
+    checkPhotoSource(beat.show, issue, ["show"], true);
   }
-  if (beat.show?.type === "clip") {
-    const {file, ia, nasa, search, local, author, licence, source} = beat.show;
-    if ([file, ia, nasa, search, local].filter(Boolean).length !== 1) {
-      issue("give one of file, ia, nasa, search or local for a clip", ["show", "type"]);
+  if (beat.show?.type === "page") {
+    const page = beat.show;
+    if (!page.text.includes(page.highlight)) issue(pageHighlightProblem.message, ["show", ...pageHighlightProblem.path]);
+    if (page.over_photo && page.over_clip) issue("give one page background", ["show", "over_clip"]);
+  }
+  const clip = beat.show?.type === "clip" ? beat.show : beat.show?.type === "page" ? beat.show.over_clip : undefined;
+  if (clip) {
+    const path = beat.show.type === "page" ? ["show", "over_clip"] : ["show"];
+    const {file, ia, nasa, search, local, author, licence, source, youtube, youtube_search, start, duration, courtesy} = clip;
+    if ([file, ia, nasa, search, local, youtube, youtube_search].filter(Boolean).length !== 1) {
+      issue("give one of file, ia, nasa, search, local, youtube or youtube_search for a clip", [...path, "type"]);
+    }
+    if (youtube && start === undefined) issue("start is required for a YouTube ID", [...path, "start"]);
+    if (!youtube && !youtube_search && (duration !== undefined || courtesy)) {
+      issue("duration and courtesy belong to YouTube clips", path);
     }
     if (local && !(author && licence && source)) {
-      issue("give the author, licence and source URL for the local clip", ["show", "local"]);
+      issue("give the author, licence and source URL for the local clip", [...path, "local"]);
     }
     if (!local && (author || licence || source)) {
-      issue("author, licence and source can be supplied for local clips", ["show", "author"]);
+      issue("author, licence and source can be supplied for local clips", [...path, "author"]);
     }
   }
   if (beat.show?.type === "cutout") {
@@ -504,9 +559,11 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     }
     if (cutout.layout === "wall") {
       if (!cutout.items) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
-      if (cutout.file || cutout.search || cutout.icons.length || cutout.eye_bar || cutout.eyes) {
-        issue("file, search, icons and the eye bar belong to the subject layout", ["show"]);
+      if (cutout.file || cutout.search || cutout.wikipedia_file || cutout.url || cutout.courtesy ||
+          cutout.icons.length || cutout.eye_bar || cutout.eyes) {
+        issue("the subject photo, icons and the eye bar belong to the subject layout", ["show"]);
       }
+      cutout.items?.forEach((item, i) => checkPhotoSource(item, issue, ["show", "items", i]));
     } else {
       if (cutout.items) issue("items belong to the wall layout", ["show", "items"]);
       eyeBarProblems(cutout, (message, path) => issue(message, ["show", ...path]));
@@ -569,6 +626,9 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     issue("focus names an event the timeline does not have", ["show", "focus"]);
   }
   for (const {over, path} of timed) {
+    if ("style" in over && over.style === "chip" && ("place" in over || "sub" in over)) {
+      issue("a date chip takes only a date", path);
+    }
     if (over.at_word !== undefined) {
       const wanted = tokens(over.at_word);
       if (wanted.length !== 1) issue("at_word must be one word", [...path, "at_word"]);
@@ -589,7 +649,8 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
   if (kinds.includes("person") && kinds.includes("stamp")) {
     issue("the stamp and the name card both sit lower left; give them separate beats", ["over"]);
   }
-  if (kinds.length && beat.show && !["story", "map"].includes(beat.show.type)) {
+  const standardOver = beat.over.some(over => over.type !== "stamp" || over.style !== "chip");
+  if (standardOver && !["story", "map"].includes(beat.show.type)) {
     issue(`text goes over story and map pictures only, not over a ${beat.show.type}`, ["over"]);
   }
 }
@@ -684,7 +745,7 @@ export const Topic = z.object({
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingBeat = chapter.beats[0];
     const openingShow = (openingBeat?.show ?? openingBeat?.shows?.[0])?.type;
-    if (chapter.stamp && (openingShow === "photo" || openingShow === "clip" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || openingShow === "split" || openingShow === "wave" || (openingShow && evidenceKind(openingShow)))) {
+    if (chapter.stamp && (openingShow === "photo" || openingShow === "clip" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || openingShow === "page" || openingShow === "split" || openingShow === "wave" || (openingShow && evidenceKind(openingShow)))) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
     if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
@@ -751,7 +812,8 @@ export function topicManifest() {
     version: 2,
     roles: ROLES,
     ledger: "facts[] ({id, claim, value, source: HTTPS URL, quote?, publisher?, estimate?}). Source figures in say " +
-      "and screen copy against this ledger or the topic subject's Wikidata record. Qualify estimates in narration. " +
+      "and screen copy against this ledger or the topic subject's Wikidata record. A page source covers its own excerpt. " +
+      "Qualify estimates in narration. " +
       "Set subject to a Wikidata item id or name when it differs from the topic id.",
     series: "Every video opens the same way: the cold open (its `stamp` {date, place} lands on the first beat as the " +
       "voice says the date), the question, then the series card (the series and the title, with the voice saying " +
@@ -762,6 +824,14 @@ export function topicManifest() {
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
     shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
+    documentary_pace: "Aim for 1.9 s shots and a mix of roughly 35% presenter, 35% footage, 15% highlighted book pages and " +
+      "10% annotated photos. Aim for a human face in about 85% of frames. Every shot either moves (clip), points (marks), " +
+      "proves (page/quote/wiki/headline) or is the host. Cut to fresh pictures in shows around 2 s. Average non-host " +
+      "shots should stay at or below 2.6 s and must stay at or below 3.5 s. Each holds at most 4.5 s unless a page, quote " +
+      "or chart has a timed reveal still running. Use at least two shot types in beats over 6 s, never put two bare " +
+      "photos in a row, and keep bare photos to at most 25% of runtime. Use at most one full-screen title per chapter " +
+      "and 5% of runtime. Put short terms in keyword overlays on footage or marked photos.",
+    stamp: "Over a host shot, use {type: stamp, style: chip, date, at_word or at, duration?} for a typed date chip at the top left.",
     map: "{base? (flat|relief|paper), keyword?, view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
       "style}), lines[] ({boundary, between} or {through}, dashed), heading}; places come from Natural Earth's gazetteer",
@@ -774,18 +844,22 @@ export function topicManifest() {
     document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
-    host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
-    photo: "{file (exact Commons File: title) or search (image query), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, at_word or at}: credited photo. Full-bleed photos use parallax when depth is available.",
-    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (video query), or local (clips/name.mp4 with author, licence and source URL); start? (seconds into the source), caption?, keyword?, grade? (warm|bw), atmosphere?}: credited, silent full-bleed video.",
+    host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?, beside?: {file or search, " +
+      "name, at_word}}: the desk presenter. beside slides in a credited portrait with a name tag on the spoken cue. " +
+      "Set meta.host once using a cast look, or use the default presenter.",
+    photo: "{file (exact Commons File: title), search (image query), wikipedia_file (exact English Wikipedia File: title), or url (direct image URL with required courtesy); courtesy?, style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, marks?, group_label?, dim_previous?, at_word or at}: credited photo. Wikipedia defaults to its author or Wikipedia. Use real images only. Full-bleed photos use parallax when depth is available.",
+    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (free archive video query), local (clips/name.mp4 with author, licence and source URL), youtube (11-character ID), or youtube_search (footage query); start? (seconds into the source, required with youtube), duration? (YouTube only, defaults to shot length, max 6 s), courtesy? (YouTube only, defaults to channel), frame? (film), caption?, keyword?, grade? (warm|bw), atmosphere?, marks?, group_label?, dim_previous?}: silent archival footage. Limit YouTube to 20 s per video per episode. Courtesy credits appear on screen and in the YouTube description.",
+    marks: "On photo or clip, up to six {kind: circle|box|arrow, x, y, r (circle) or w,h (box) or to_x,to_y (arrow), label?, color?: red|white|yellow, at_word or at}. All coordinates use the uncropped source, 0–1 from upper left. Circle radii use the fraction on both source axes; boxes are centered at x,y. Cues are relative to the shot. Optional group_label {text, at_word} and dim_previous (turn older marks white). Keep the whole mark in the safe area throughout the move.",
     keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",
     split: "{left, right ({file or search, keyword?}), heading?, colour? (orange|blue)}: two credited photos with a glowing divider.",
     wave: "{label, colour? (#RRGGBB), frequency? (0.5–8 cycles across the frame)}: a glowing sine wave.",
-    board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
-    cutout: "{colour, label?, keyword?, layout: subject|wall}. Subject: file or search, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
+    board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, wikipedia_file, or url with courtesy (see photo), caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
+    cutout: "{colour, label?, keyword?, layout: subject|wall}. Subject: same sources as photo, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, wikipedia_file, or url with courtesy (see photo), caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
+    page: `{source (book/article citation), url?, text (up to ${PAGE_TEXT_MAX} characters), highlight (exact substring, up to 160 characters), mark? (highlight|underline|redact), style? (book|article|scan), at_word?, photo? and over_photo? ({file} or {search}), over_clip? (clip source fields and optional start)}: keep the highlighted sentence and its neighbours where they fit. Indicate cuts with …. Books use bounded justification. Articles and scans are left-aligned. Give one background for an aged-paper card.`,
     search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",
-    headline: "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), at_word or at}: sourced headline with a timed red highlight or reveal.",
+    headline: "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), retrospective? (boolean), at_word or at}: use a sourced period headline. Set retrospective: true to label later coverage. The topic check warns when an unlabelled headline is more than five years after the latest topic event.",
     post: "{name, handle?, date, text, url, portrait? (Commons File: title), replies?, likes?, at_word or at}: sourced post with a timed quote reveal.",
     title: "{text (1–3 words, up to 14 characters per line), sub?, style (glow|slam|type|count), colour (#RRGGBB), at_word or at}: a full-frame kinetic title; count takes numeric text.",
     chapter_style: "meta.chapter_style: dark gives chapter and legacy cards a dark gradient and a chapter number in order. Default for topics without a tradition and for History Stories.",

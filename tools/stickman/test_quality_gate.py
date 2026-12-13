@@ -41,7 +41,7 @@ class RuleTest(unittest.TestCase):
         staged = compiled(source)
         scene = next(scene for scene in staged["scenes"] if scene.get("map"))
         self.assertEqual(scene["map"]["base"], "relief")
-        self.assertEqual(quality_gate.gate(staged), [])
+        self.assertEqual(quality_gate.general_problems(staged), [])
         scene["map"] = {"base": "relief"}
         scene["duration"] = 9
         scene.pop("picture_cuts", None)
@@ -152,10 +152,10 @@ class TopicTest(unittest.TestCase):
         self.assertTrue(found)
         self.assertTrue(all(problem.startswith("quality gate: ") for problem in found), found)
 
-    def test_the_shipped_topics_pass(self):
+    def test_the_shipped_topics_pass_the_shared_rules(self):
         for name in ("moon-south-pole", "kashmir-1947", "dog-over-paradise", "great-arc"):
             with self.subTest(topic=name):
-                self.assertEqual(quality_gate.gate(compiled(HERE / "topics" / f"{name}.json")), [])
+                self.assertEqual(quality_gate.general_problems(compiled(HERE / "topics" / f"{name}.json")), [])
 
     def test_the_sample_topic_runs_about_ten_minutes(self):
         scenes = compiled(HERE / "topics" / "great-arc.json")["scenes"]

@@ -231,6 +231,18 @@ def test_prepare_uses_ffmpeg_strips_audio_and_stages(tmp_path):
     assert raw[1] > 80
 
 
+@pytest.mark.parametrize(("pad", "expected"), [
+    ("320:240:0:30", ("crop=320:180:0:30,", (0, 0.125, 1, 0.75))),
+    ("400:180:40:0", ("crop=320:180:40:0,", (0.1, 0, 0.8, 1))),
+    ("320:180:0:0", ("", None)),
+])
+def test_content_crop_samples_black_bars(tmp_path, pad, expected):
+    source = tmp_path / "source.mp4"
+    clips.command(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=3",
+                   "-vf", f"pad={pad}", "-c:v", "libx264", str(source)], 30)
+    assert clips.content_crop(source, 0, 3) == expected
+
+
 @pytest.mark.parametrize(("input_field", "value", "expected"), [
     ("file", COMMONS_FILE, images.WIKIMEDIA),
     ("ia", IA_FREE, clips.IA),

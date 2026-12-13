@@ -224,6 +224,15 @@ python3 tools/stickman/quality_gate.py sheet tools/stickman/topics/kailasa-ellor
 
 A `photo` defaults to `"style": "full-bleed"` with a warm grade and one smooth move. Use `"style": "framed"` for the cream mat or `"grade": "bw"` for archival monochrome. A photo takes an optional `caption` and `heading` of up to 8 words and 48 characters each. `focus` accepts `center`, `left`, `right`, `top`, and `bottom`. `move` accepts `push-in` (the default), `pull-out`, `pan-left`, and `pan-right`. The documentary gate allows up to 6.5 seconds per photo. `at_word` or `at` cues the heading and caption.
 
+A `photo` or `clip` accepts up to six timed `marks`. Author coordinates as fractions of the uncropped source, with `(0,0)` in the upper left. A circle uses center `x,y` and radius `r` along both normalized axes. A box uses center `x,y` and size `w,h`. An arrow runs from `x,y` to `to_x,to_y`. Set `at_word` to a word spoken in that shot or give `at` in seconds from the shot's start. Optional fields are `label` and `color` (`red`, `white`, or `yellow`). Set `group_label: {text, at_word}` for a bottom-right label, and `dim_previous: true` to turn earlier marks white. On clips the marks use a fixed position in each source frame.
+
+Marked photos default to a gentle push toward the marks. The compiler checks the complete outlines and name tags against the picture safe area for the whole move. To place marks, use the source grid written under `storage/cache/marks/`. Use `beat:2` to select the second picture in an authored `shows` list. For clips the grid uses the first frame of the prepared segment.
+
+```sh
+python3 tools/stickman/compile_topic.py marks tools/stickman/topics/preview-dhruv-marks.json cabinet
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/preview-dhruv-marks.json
+```
+
 A `photo`, `cutout`, or `map` can also carry a timed gold keyword, for example `"keyword": {"text": "10 July 1856", "sub": "Austrian Empire", "at_word": "July", "place": "left"}`. Positions are `top`, `center`, `bottom`, `left`, and `right`. On a map, `"base": "paper"` gives the map parchment and timed red pins with typed labels.
 
 A `split` takes `left` and `right` objects, each with a Commons `file` or a Commons `search` query and an optional `keyword`. Set a one-word `heading` over the divider and choose its `colour` (`orange` or `blue`). A `wave` takes a `label`, an optional hex `colour`, and an optional `frequency` of 0.5 to 8 cycles across the frame.
@@ -265,18 +274,32 @@ emphasis on stressed words. Use `at_word` to cue a specific gesture.
 The compiler uses plain cuts into and out of the host, and the usual captions
 can play over the desk shot.
 
+Use `beside: {"file": "File:Neil Armstrong official.jpg", "name": "Neil Armstrong", "at_word": "Armstrong"}`
+on the host show to slide in a credited portrait under a black name strip. Use `search` in place of `file`
+to choose a freely licensed portrait by query. Put
+`{"type": "stamp", "style": "chip", "date": "20 JUL 1969", "at_word": "July"}`
+in the beat's `over` array to type a date chip at the top left of the host shot.
+
+For documentaries, aim for shots around 1.9 seconds, with roughly 35% presenter, 35% footage, 15%
+highlighted book pages and 10% annotated photos. Aim for faces in around 85% of frames.
+Every shot either moves (clip), points (marks), proves (page/quote/wiki/headline) or is the host.
+Average non-host shot length warns above 2.6 seconds and fails above 3.5 seconds. A non-host shot
+over 4.5 seconds needs a page, quote or chart with a timed reveal still running. Mix at least two
+shot types in beats over 6 seconds. Keep bare photos to at most 25% of runtime and separate them with
+other shot types. Use at most one full-screen title per chapter and 5% of runtime. Put keywords
+over footage or marked photos.
+
 The host's mouth follows the narration pipeline's word intervals even when
 captions are disabled. A hand-authored episode can provide scene `words` as
 `{t, text, end?}` objects with scene-relative seconds. Caption word timings
-are also supported. The contact sheet samples a frame with the mouth open when
-the scene has suitable timed words.
+are also supported. When a shot has a chip or portrait, the contact sheet samples the
+overlays. Otherwise it samples an open mouth when word timings are available.
 
 ```sh
-python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-host-sample.json
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/preview-dhruv-pace.json
+python3 tools/stickman/compile_topic.py compile tools/stickman/topics/preview-dhruv-pace.json /tmp/dhruv-pace/episode.json
 cd tools/animator
-npx tsx render.ts check tests/fixtures/host-desk.episode.json
-npx tsx render.ts stills tests/fixtures/host-desk.episode.json tests/output/host \
-  medium-open@1.12 close-pause@0.72 close-pause@1.2 angle-count@1.23
+npx tsx render.ts stills /tmp/dhruv-pace/episode.json tests/output/host commander@2.4
 ```
 
 ## Evidence cards in version 2 topics
@@ -287,16 +310,31 @@ npx tsx render.ts stills tests/fixtures/host-desk.episode.json tests/output/host
 | --- | --- |
 | `wiki` | `article` (up to 72 characters), `lang` (defaults to `en`), `highlight` (an exact substring of the intro, up to 90 characters), optional `photo` (exact Commons `File:` title) |
 | `search` | `query` (48 characters), optional `suggestions` (3–4 rows, 68 characters each). When omitted, the card shows three illustrative suggestions derived from the query. |
-| `headline` | `outlet` (36), `date` (26), `headline` (105), required source `url`, optional `dek` (120), exact `highlight` (60), and `style` (`print` by default, or `web`) |
+| `headline` | `outlet` (36), `date` (26), `headline` (105), required source `url`, optional `dek` (120), exact `highlight` (60), `style` (`print` by default, or `web`), and `retrospective` (boolean) |
 | `post` | `name` (42), `date` (26), `text` (200), required source `url`, optional `handle` (36), Commons `portrait`, `replies` and `likes` |
 
-Use the original published wording for headlines and post quotes. The compiler fetches plain Wikipedia intros through the Action API, caches API responses under `storage/cache/wikipedia/`, and embeds the intro in the episode. The render shows an excerpt around the exact highlight and credits Wikipedia. The generated YouTube description lists the Wikipedia, headline and post URLs, plus credits for any Commons photos. Rendering the episode uses the embedded text and the staged image files.
+Use the original published wording for headlines and post quotes. Set `retrospective: true` to label later coverage with a small RETROSPECTIVE tag. The topic check warns when an unlabelled headline is more than five years after the latest topic event. The compiler fetches plain Wikipedia intros through the Action API, caches API responses under `storage/cache/wikipedia/`, and embeds the intro in the episode. The render shows an excerpt around the exact highlight and credits Wikipedia. The generated YouTube description lists the Wikipedia, headline and post URLs, plus credits for any Commons photos. Rendering the episode uses the embedded text and the staged image files.
 
 ```sh
 python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-evidence.json
 cd tools/animator
 npx tsx render.ts check tests/fixtures/evidence-cards.json
 npx tsx render.ts stills tests/fixtures/evidence-cards.json tests/output/evidence-cards wiki-entry@2.5 find-reporting@2.5 news-clipping@2.5 news-web@2.5 public-post@2.5
+```
+
+## Book and article pages
+
+Use a [page beat](../../JSON_QUEUE_HANDOFF.md#book-and-article-excerpts) for a justified excerpt with
+a narration-timed marker. The page pushes in toward the marked rows. Highlights use yellow, while
+underlines and redaction bars use red. When the beat omits the marked phrase from its narration, the
+marker sweeps one line every 1.2 seconds. An optional inset sits at the top right. A photo or silent
+clip background places the passage on a smaller aged-paper card.
+
+```sh
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/preview-dhruv-pages.json
+python3 tools/stickman/compile_topic.py compile tools/stickman/topics/preview-dhruv-pages.json /tmp/dhruv-pages/episode.json
+cd tools/animator
+npx tsx render.ts stills /tmp/dhruv-pages/episode.json /tmp/dhruv-pages/stills book-page@7.6 article-redaction@6.6 photo-card@7.6
 ```
 
 ## Kinetic titles and dark chapters

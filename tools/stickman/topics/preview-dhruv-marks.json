@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "preview-dhruv-marks",
+    "title": "Inside India's Early Cabinet and Assembly",
+    "series": "History Stories",
+    "series_line": false,
+    "publish_at": "2027-01-01T18:30:00+05:30",
+    "youtube": {
+      "title": "Inside India's Early Cabinet and Assembly",
+      "description": "Two archival photographs show India's early cabinet and the Constituent Assembly."
+    }
+  },
+  "chapters": [
+    {
+      "id": "archive",
+      "role": "chapter",
+      "title": "From the Archive",
+      "beats": [
+        {
+          "id": "cabinet",
+          "say": "Nehru, Rajendra Prasad, and Patel with fellow ministers.",
+          "show": {
+            "type": "photo",
+            "file": "File:The first Cabinet of independent India.jpg",
+            "grade": "bw",
+            "marks": [
+              {"kind": "circle", "x": 0.428, "y": 0.489, "r": 0.027, "label": "Nehru", "at_word": "Nehru"},
+              {"kind": "circle", "x": 0.504, "y": 0.478, "r": 0.029, "label": "Rajendra Prasad", "at_word": "Prasad"},
+              {"kind": "circle", "x": 0.585, "y": 0.487, "r": 0.027, "label": "Patel", "at_word": "Patel"},
+              {"kind": "circle", "x": 0.268, "y": 0.478, "r": 0.029, "color": "white", "at_word": "ministers"},
+              {"kind": "circle", "x": 0.802, "y": 0.502, "r": 0.029, "color": "white", "at_word": "ministers"}
+            ],
+            "group_label": {"text": "UNION CABINET", "at_word": "ministers"},
+            "dim_previous": true
+          }
+        },
+        {
+          "id": "assembly",
+          "say": "Nehru addresses the Constituent Assembly in Delhi.",
+          "show": {
+            "type": "photo",
+            "file": "File:Jawaharlal Nehru addressing the constituent assembly in 1946.jpg",
+            "style": "framed",
+            "grade": "bw",
+            "move": "pan-right",
+            "marks": [
+              {"kind": "arrow", "x": 0.435, "y": 0.413, "to_x": 0.343, "to_y": 0.566, "color": "yellow", "at_word": "Nehru"}
+            ]
+          }
+        },
+        {
+          "id": "reader",
+          "say": "These photographs show rooms where the institutions of independent India took shape.",
+          "show": {"type": "host"}
+        },
+        {
+          "id": "title",
+          "say": "The archive preserves both scenes.",
+          "show": {"type": "title", "text": "THE ARCHIVE", "style": "glow", "at": 0.5}
+        }
+      ]
+    }
+  ]
+}

@@ -5,8 +5,9 @@ import type {CutoutSpec, EpisodeSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {Icon} from "../world/icon";
 import {palette} from "../world/palette";
-import {evidenceArea, evidenceSlots, EvidenceStage} from "./evidence-layout";
+import {evidenceArea, evidenceFrame, evidenceSlots, EvidenceStage} from "./evidence-layout";
 import {EvidenceCredit, EvidencePhoto, INK, Paper, Polaroid, tornPoints} from "./evidence-paper";
+import {CourtesyCredit} from "./Photo";
 
 const colours = {
   red: {field: "#df493e", shade: "#c33533", glow: "#ffb884", grid: "#742021", bar: "#fbd249"},
@@ -100,12 +101,12 @@ export function CutoutGraphic({cutout, episode, theme, t, width, height}: {
           })}
         </div>
       </div>
-      <div style={{textAlign: "center", color: INK}}>
+      {cutout.photo.licence !== "courtesy" && <div style={{textAlign: "center", color: INK}}>
         <div style={{display: "inline-block", maxWidth: "100%", verticalAlign: "top", padding: "8px 18px",
           background: "#fff5dd", boxShadow: "3px 5px #472c2140", boxSizing: "border-box"}}>
           <EvidenceCredit photo={cutout.photo} size={24} />
         </div>
-      </div>
+      </div>}
     </div> : cutout.items.map((item, i) => {
       const slot = slots[i];
       const p = ease("out", (t - item.start) / EVIDENCE_IN);
@@ -117,5 +118,7 @@ export function CutoutGraphic({cutout, episode, theme, t, width, height}: {
         <Polaroid seed={`wall/${i}/${item.photo.title}`} photo={item.photo} tone={item.tone} caption={item.caption} />
       </div>;
     })}
+    {cutout.layout === "subject" && <CourtesyCredit photo={cutout.photo}
+      right={`${100 * safe.left / evidenceFrame.width}%`} bottom={`${100 - 100 * safe.bottom / evidenceFrame.height + 1.8}%`} />}
   </EvidenceStage>;
 }

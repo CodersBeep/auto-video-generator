@@ -15,6 +15,27 @@ def read(name):
     return json.loads((TOPICS / name).read_text(encoding="utf-8"))
 
 
+def test_headline_dates_use_latest_event_and_exclude_the_headlines_own_publication_date():
+    url = "https://example.com/archive"
+    headline = {"type": "headline", "date": "25 JUL 2026", "url": url}
+    topic = {"chapters": [{"beats": [
+        {"id": "opening", "over": [{"type": "stamp", "style": "chip", "date": "26 JUN 1975"}]},
+        {"id": "archive", "shows": [{"type": "host"}, headline]},
+    ]}], "facts": [{"value": "21 Mar 1977", "source": "https://example.com/events"},
+                   {"value": "25 Jul 2026", "source": url}]}
+
+    warnings = compile_topic.headline_date_warnings(topic)
+    assert len(warnings) == 1 and "beat archive" in warnings[0] and "1977" in warnings[0]
+    headline["retrospective"] = True
+    assert compile_topic.headline_date_warnings(topic) == []
+    headline["retrospective"] = False
+    headline["date"] = "1982-03-21"
+    topic["facts"].pop()
+    assert compile_topic.headline_date_warnings(topic) == []
+    headline["date"] = "1982-03-22"
+    assert len(compile_topic.headline_date_warnings(topic)) == 1
+
+
 class SchemaTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

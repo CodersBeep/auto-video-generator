@@ -16,7 +16,7 @@ export function EvidenceStage({width, height, children, style}: {
   width: number; height: number; children: React.ReactNode; style?: React.CSSProperties;
 }) {
   return <AbsoluteFill style={{overflow: "hidden"}}>
-    <div style={{position: "absolute", width: W, height: H, transformOrigin: "top left",
+    <div style={{position: "absolute", width: W, height: H, containerType: "size", transformOrigin: "top left",
       transform: `scale(${width / W}, ${height / H})`, ...style}}>{children}</div>
   </AbsoluteFill>;
 }
