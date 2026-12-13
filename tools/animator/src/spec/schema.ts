@@ -1,5 +1,5 @@
 import {stagedMarks} from "./marks";
-import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle} from "./evidence";
+import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle, pageFields, pageHighlightProblem, pageText} from "./evidence";
 import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
   cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {HOOFED_RIGS} from "../rigs/Hoofed";
@@ -713,6 +713,29 @@ export const Wiki = z.object({
   path: ["highlight"], message: "Use an exact substring of the Wikipedia intro",
 });
 
+const pagePhoto = z.object({...photoFields, licence: photoFields.licence.regex(freeLicence, freeLicenceMessage)}).strict();
+export const Page = z.object({
+  ...pageFields,
+  lines: z.array(z.string().min(1)).min(1).max(30),
+  start: z.number().nonnegative(),
+  at_word: z.string().trim().min(1).max(32).optional(),
+  word_times: z.array(z.tuple([z.number().nonnegative(), z.number().positive()])).min(1).optional(),
+  photo: pagePhoto.optional(),
+  over_photo: pagePhoto.optional(),
+  over_clip: Clip.optional(),
+}).strict().superRefine((page, ctx) => {
+  const text = page.lines.join("");
+  if (!pageText.safeParse(text).success) ctx.addIssue({code: "custom", path: ["lines"], message: "Use a single paragraph of 300–700 characters"});
+  if (!text.includes(page.highlight)) ctx.addIssue({code: "custom", ...pageHighlightProblem});
+  if (page.over_photo && page.over_clip) ctx.addIssue({code: "custom", path: ["over_clip"], message: "Give one page background"});
+  const words = page.highlight.match(/\S+/gu) ?? [];
+  if (page.word_times && (words.length !== page.word_times.length || page.word_times.some(([start, end], index, times) =>
+    end <= start || (index === 0 ? start !== 0 : start < times[index - 1][1])))) {
+    ctx.addIssue({code: "custom", path: ["word_times"], message: "Give one ordered timing interval per marked word, starting at zero"});
+  }
+});
+export type PageSpec = z.infer<typeof Page>;
+
 export const Search = z.object({...searchFields, ...evidenceTiming}).strict();
 
 export const Headline = z.object({...headlineFields, ...evidenceTiming}).strict().refine(
@@ -1079,6 +1102,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   before_after: BeforeAfter.optional(),
   host: HostShot.optional(),
   wiki: Wiki.optional(),
+  page: Page.optional(),
   search: Search.optional(),
   headline: Headline.optional(),
   post: Post.optional(),

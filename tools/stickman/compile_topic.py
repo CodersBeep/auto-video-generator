@@ -8,6 +8,9 @@ A topic says what is said and what is shown, chapter by chapter and beat by beat
           "show": {"type": "story", "place": "lab", "subject": "engineer", "shot": "medium"},
           "over": [{"type": "stamp", "date": "23 August 2023", "place": "Bengaluru", "at_word": "2023"}]}]}, ...]}
 
+A page show takes a source citation, a 300–700 character excerpt and an exact highlight. The page can add
+an inset photo or sit over a dimmed photo or clip. See ../../JSON_QUEUE_HANDOFF.md for the topic fields.
+
 The compiler checks the topic, stages its pictures, adds chapter and end cards, then writes episode.json.
 Authored shows share a narration group. The staging and pacing passes also cut long story shots and reframe cards. Times are estimated from word counts here; preview.py narrates, fits every
 scene to the voice and moves each overlay onto its word (remotion_render.fit_overlays). No model is called.
@@ -45,6 +48,7 @@ import images
 import clips
 import photo_marks
 import wikipedia
+import page_card
 import explainer_cards as cards
 import activities
 import shot_pacing
@@ -492,7 +496,9 @@ def photo_scene(beat, show, resolved):
     return plain_scene(beat, **{kind: picture})
 
 
-def clip_scene(beat, show, folder, *, placement=False):
+def resolve_clip(beat, show, folder, field="", *, placement=False):
+    if "youtube" in show or "youtube_search" in show:
+        raise ValueError(f"beat {beat['id']} show.{field}youtube: YouTube footage is not supported here yet")
     key = next(key for key in ("file", "ia", "nasa", "search", "local") if key in show)
     value, start = show[key], show.get("start")
     options = {"preserve_frame": True} if placement or show.get("marks") else {}
@@ -507,11 +513,31 @@ def clip_scene(beat, show, folder, *, placement=False):
         else:
             clip = clips.prepare(clips.named(key, value), start=start, **options)
     except (OSError, ValueError) as error:
-        raise ValueError(f"beat {beat['id']} show.{key} ({value}): {error}") from error
+        raise ValueError(f"beat {beat['id']} show.{field}{key} ({value}): {error}") from error
     clip.update(clip_look(show))
+    return clip
+
+
+def clip_scene(beat, show, folder, *, placement=False):
+    clip = resolve_clip(beat, show, folder, placement=placement)
     if not placement:
         photo_marks.compile_marks(beat, show, clip, word_time)
     return plain_scene(beat, clip=clip)
+
+
+def page_scene(beat, show, resolved, folder):
+    page = {key: show[key] for key in ("source", "url", "highlight", "mark", "style", "at_word") if key in show}
+    page["lines"] = page_card.lines(show["text"], "photo" in show)
+    page["start"] = page_card.DEFAULT_START
+    spoken = [(at, at + 1 / WORDS_PER_SECOND, word)
+              for at, word in shot_pacing.word_starts({"narration": beat["say"]})]
+    page_card.time(page, spoken)
+    for field in ("photo", "over_photo"):
+        if picture := show.get(field):
+            page[field] = picture.get("_photo") or resolve_photo(beat, picture["file"], f"{field}.file", resolved)
+    if clip := show.get("over_clip"):
+        page["over_clip"] = resolve_clip(beat, clip, folder, "over_clip.")
+    return plain_scene(beat, page=page)
 
 
 def clip_look(show):
@@ -943,6 +969,11 @@ PHOTO_MOVES = ("push-in", "pan-left", "pull-out", "pan-right")
 
 
 def named_picture_fields(show):
+    if show["type"] == "page":
+        for field in ("photo", "over_photo"):
+            if file := show.get(field, {}).get("file"):
+                yield f"{field}.file", file
+        return
     for field in ("file", "photo", "portrait"):
         if show.get(field):
             yield field, show[field]
@@ -967,7 +998,8 @@ class PhotoFinder:
         for beat, index, show in shows:
             if show["type"] == "clip":
                 continue
-            for side, entry in [(None, show), *((side, show[side]) for side in ("left", "right") if side in show)]:
+            sides = ("photo", "over_photo") if show["type"] == "page" else ("left", "right")
+            for side, entry in [(None, show), *((side, show[side]) for side in sides if side in show)]:
                 if query := entry.get("search"):
                     choice = self.pick(query)
                     if choice is None:
@@ -1076,7 +1108,7 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
 def expand_shows(beats, used, finder, title):
     for beat in beats:
         authored = beat.get("shows")
-        if not authored and beat["show"]["type"] not in ("photo", "cutout", "split"):
+        if not authored and beat["show"]["type"] not in ("photo", "cutout", "split", "page"):
             yield beat
             continue
         duration = speech_seconds(beat["say"]) + beat["hold"]
@@ -1087,8 +1119,9 @@ def expand_shows(beats, used, finder, title):
             picture = {key: value for key, value in show.items() if not authored or key != "at_word"}
             if photo := finder.authored.get((beat["id"], index, None)):
                 picture["_photo"] = photo
-            if picture["type"] == "split":
-                for side in ("left", "right"):
+            if picture["type"] in ("split", "page"):
+                sides = ("photo", "over_photo") if picture["type"] == "page" else ("left", "right")
+                for side in sides:
                     if photo := finder.authored.get((beat["id"], index, side)):
                         picture[side] = {**picture[side], "_photo": photo}
             end = offset + words(text)
@@ -1246,6 +1279,8 @@ def compile_topic(topic, *, stage=True, folder=None):
             elif kind == "clip":
                 scene = (plain_scene(beat, clip=clip_look(show)) if youtube_clip
                          else clip_scene(beat, show, folder or Path.cwd()))
+            elif kind == "page":
+                scene = page_scene(beat, show, resolved_photos, folder or Path.cwd())
             elif kind == "split":
                 scene = split_scene(beat, show, resolved_photos, ledger)
             elif kind == "wave":

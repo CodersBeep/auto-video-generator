@@ -184,6 +184,27 @@ Every topic is checked for pacing and variety before it is queued, and a contact
 - **Safe areas and the contact sheet:** `tsx render.ts sheet <episode.json> <prefix>` renders one still per picture at its fullest moment, measures every line of text in the browser, and writes `<prefix>.sheet-N.png` (30 stills a page, each labelled with its time, beat, kind and chapter, with text outside the safe area outlined in red) and `<prefix>.sheet.json`. `quality_gate.py sheet <topic.json> <prefix>` runs it from a topic. `preview.py --job` makes the sheet before narration and stops if any text crosses the safe area, so no narration requests are sent on a bad layout (`--no-sheet` skips it).
 - **Examples:** `tools/stickman/topics/great-arc.json` is a sample topic of about ten minutes (its facts need checking before it is published); `tools/stickman/fixtures/gate-bad-topic.json` breaks every rule on purpose. Tests: `test_quality_gate.py`, `tools/animator/tests/sheet.test.ts`.
 
+### Book and article excerpts
+
+Use `show.type: "page"` for a book or article passage. Give `source` as the displayed citation
+(up to 160 characters), an optional public `url`, `text` as one paragraph of 300–700 characters,
+and `highlight` as an exact substring of up to 160 characters. The citation covers the on-screen
+excerpt in the fact check. Source any additional numeric claims in `say` through the fact ledger.
+
+- Set `style` to `book` (default), `article`, or `scan` and `mark` to `highlight` (default),
+  `underline`, or `redact`.
+- Set `at_word` to the word in `say` that starts the sweep. Use the marked phrase in `say` to
+  match its spoken cadence. If the phrase is absent, the sweep takes 1.2 seconds per marked line.
+  In a multi-picture `shows` beat, `at_word` cues the cut and the page times itself within that slice.
+- An inset `photo` takes `{file}` for a Commons title or `{search}` for a licensed image query.
+  Give `over_photo` in the same form to centre a smaller aged-paper card on a dimmed photo.
+  For a moving background use `over_clip` with the clip's source fields and optional source
+  `start`. The clip plays muted behind the card for up to six seconds.
+- The page displays a courtesy credit and the compiler adds it to the YouTube description.
+
+See `tools/stickman/topics/preview-dhruv-pages.json` for a book page with an inset, article
+redaction, and a card over a photograph.
+
 ### Chart and facts beats
 
 - Set `show.type` to `chart` with `kind` set to `bar`, `line` or `rank`. A chart needs a `heading`

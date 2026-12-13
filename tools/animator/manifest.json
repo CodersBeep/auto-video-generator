@@ -5131,6 +5131,7 @@
     "board": "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
     "cutout": "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
     "before_after": "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
+    "page": "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, over_photo?, over_clip?}: compiled excerpt rows with a narration-timed sweep and courtesy credit.",
     "wiki": "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
     "search": "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",
     "headline": "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, start}: sourced headline and timed highlight or reveal.",
@@ -5152,7 +5153,7 @@
       "legacy",
       "end"
     ],
-    "ledger": "facts[] ({id, claim, value, source: HTTPS URL, quote?, publisher?, estimate?}). Source figures in say and screen copy against this ledger or the topic subject's Wikidata record. Qualify estimates in narration. Set subject to a Wikidata item id or name when it differs from the topic id.",
+    "ledger": "facts[] ({id, claim, value, source: HTTPS URL, quote?, publisher?, estimate?}). Source figures in say and screen copy against this ledger or the topic subject's Wikidata record. A page source covers its own excerpt. Qualify estimates in narration. Set subject to a Wikidata item id or name when it differs from the topic id.",
     "series": "Every video opens the same way: the cold open (its `stamp` {date, place} lands on the first beat as the voice says the date), the question, then the series card (the series and the title, with the voice saying meta.series_line, \"You're watching <series>.\" by default). The legacy chapter gets a quieter, slower bed and a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from the series card on",
     "beat": "{id, say (1-3 sentences, at most 60 words), show or shows[], pictures[] (extra image search queries), atmosphere? (dust|haze|heat|clouds|rain for photos and clips), over[] (stamp, number, person), transition, hold (seconds of silence after the line), music (bed|low|silent|swell)}",
     "show": [
@@ -5178,6 +5179,7 @@
       "search",
       "headline",
       "post",
+      "page",
       "title",
       "split",
       "wave"
@@ -5199,6 +5201,7 @@
     "cutout": "{colour, label?, keyword?, layout: subject|wall}. Subject: same sources as photo, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, wikipedia_file, or url with courtesy (see photo), caption?, tone?, at_word or at}; 3-6).",
     "before_after": "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     "wiki": "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
+    "page": "{source (book/article citation), url?, text (300–700 characters), highlight (exact substring, up to 160 characters), mark? (highlight|underline|redact), style? (book|article|scan), at_word?, photo? and over_photo? ({file} or {search}), over_clip? (clip source fields and optional start)}: justified paper with a narration-timed sweep and courtesy credit. Give one background for an aged-paper card.",
     "search": "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",
     "headline": "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), at_word or at}: sourced headline with a timed red highlight or reveal.",
     "post": "{name, handle?, date, text, url, portrait? (Commons File: title), replies?, likes?, at_word or at}: sourced post with a timed quote reveal.",

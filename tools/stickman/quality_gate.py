@@ -47,6 +47,7 @@ from pathlib import Path
 
 from explainer_cards import EVIDENCE_KINDS, FULL_FRAME, PHOTO_MOVE_MAX, WIPE_SECONDS, evidence_reveal, title_settled
 from shot_pacing import exempt
+from page_card import sweep_seconds
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
@@ -149,6 +150,8 @@ def still_seconds(scene):
         times = [0.0, start, min(length, start + WIPE_SECONDS), length, *scene.get("picture_cuts", [])]
         marks = sorted(t for t in times if 0 <= t <= length)
         return max(b - a for a, b in zip(marks, marks[1:]))
+    if page := scene.get("page"):
+        return max(min(length, page["start"]), length - page["start"] - sweep_seconds(page))
     for kind in EVIDENCE_KINDS:
         if card := scene.get(kind):
             start = min(length, card["start"])
@@ -228,7 +231,7 @@ def moving(scene):
         return True
     if kind == "cutout":
         return scene[kind]["layout"] == "wall" or bool(scene[kind].get("icons"))
-    if kind in (*STEPPED, "chronology", "clip", "before_after", "split", "wave", "host", "kinetic_title", *EVIDENCE_KINDS):
+    if kind in (*STEPPED, "chronology", "clip", "before_after", "split", "wave", "host", "kinetic_title", "page", *EVIDENCE_KINDS):
         return True
     if kind == "map":
         drawn = scene["map"]
@@ -395,7 +398,7 @@ def sheet(episode, out, *, base=None):
     # Topic photos start in the shared cache. Stage them in a scratch episode folder, preserving any other
     # relative images from the source episode.
     with tempfile.TemporaryDirectory(prefix="topic-sheet-") as scratch:
-        if any(commons.photos(scene) or scene.get("clip") for scene in prepared["scenes"]):
+        if any(commons.photos(scene) or clips.scene_clip(scene) for scene in prepared["scenes"]):
             scratch = Path(scratch)
             for scene in prepared["scenes"]:
                 for picture in (scene.get("setpiece"), (scene.get("setting") or {}).get("image")):

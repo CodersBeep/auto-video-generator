@@ -299,6 +299,8 @@ def photos(scene):
         if cutout["layout"] == "wall":
             return tuple(item["photo"] for item in cutout["items"])
         return (cutout["photo"],)
+    if page := scene.get("page"):
+        return tuple(page[field] for field in ("photo", "over_photo") if field in page)
     extras = tuple(photo for photo in ((scene.get("wiki") or {}).get("photo"), (scene.get("post") or {}).get("portrait")) if photo)
     return extras
 

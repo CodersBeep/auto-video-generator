@@ -1,0 +1,77 @@
+{
+  "version": 2,
+  "meta": {
+    "id": "preview-dhruv-pages",
+    "title": "Reading the Evidence",
+    "series_line": false,
+    "publish_at": "2099-01-01T00:00:00Z",
+    "youtube": {
+      "title": "Reading the Evidence",
+      "description": "A visual test of book excerpts, article redaction and archival photo overlays. The passages are sample text written for this preview."
+    }
+  },
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "book-page",
+          "say": "The field notebook records how the rainwater was guided from the settlement into stone channels beside the path.",
+          "show": {
+            "type": "page",
+            "style": "book",
+            "source": "Field Notebook — Preview Edition",
+            "text": "The survey began at the edge of the settlement, where a shallow slope carried runoff away from the higher ground. The field notebook records how the rainwater was guided from the settlement into stone channels beside the path. The channels follow the lie of the land, and the sketch in the margin traces their course with a single pencil line. Looking down from the path, it is easy to see why the writer began with the slope.",
+            "highlight": "rainwater was guided from the settlement into stone channels beside the path",
+            "at_word": "rainwater",
+            "photo": {"file": "File:Storm water drains with steps.jpg"}
+          }
+        }
+      ]
+    },
+    {
+      "id": "main",
+      "role": "chapter",
+      "title": "The written record",
+      "beats": [
+        {
+          "id": "article-redaction",
+          "say": "The article describes the drawings in the archive, with an internal reference covered in red.",
+          "show": {
+            "type": "page",
+            "style": "article",
+            "mark": "redact",
+            "source": "Archive Bulletin — Preview Edition",
+            "text": "The archive has kept a copy of the site drawings with the papers that accompanied the survey. The catalogue entry ends with an internal reading room reference reserved for the staff who can retrieve the original material. A separate note tells readers where to find the public version of the drawings and explains how to compare the notes in the margins.",
+            "highlight": "an internal reading room reference reserved for the staff",
+            "at_word": "internal"
+          }
+        },
+        {
+          "id": "photo-card",
+          "say": "Set the note against the photograph and start with the line where the wall meets the open ground.",
+          "show": {
+            "type": "page",
+            "style": "scan",
+            "source": "Survey Notes — Preview Edition",
+            "text": "From the rise above the site, the outlines of the walls are easier to distinguish. The survey asks the reader to look for the line where the wall meets the open ground, then follow it as it turns towards the path. The photograph shows the site from a different angle, with the same stretch of ground visible in the foreground. The change of viewpoint helps the eye trace the line through the stones.",
+            "highlight": "line where the wall meets the open ground",
+            "at_word": "line",
+            "over_photo": {"file": "File:Dholavira archaeological site 1.jpg"}
+          }
+        },
+        {
+          "id": "host",
+          "say": "The view from above makes it easier to follow the course of the wall across the site.",
+          "show": {"type": "host", "gesture": "open"}
+        },
+        {
+          "id": "search",
+          "say": "To compare the photographs, search for the site plan and look for the outline of the wall.",
+          "show": {"type": "search", "query": "Dholavira site plan", "at_word": "search"}
+        }
+      ]
+    }
+  ]
+}

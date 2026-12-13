@@ -1,3 +1,4 @@
+import {pageSweepSeconds} from "./page";
 import {EVIDENCE_KINDS} from "./evidence";
 import {EVIDENCE_IN} from "./board-spec";
 /**
@@ -27,7 +28,7 @@ export const BOUNDS_MARK = "TEXT_BOUNDS ";
 const STAGING = new Set(["timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line",
   "narration", "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "voice_levels", "captions", "words",
   "key", "accent", "counter", "replay", "inset", "time"]);
-const DOCUMENTARY = ["map", "quote", "chronology", "document", "compare", "process", "cutaway", "photo", "clip", "before_after",
+const DOCUMENTARY = ["map", "quote", "chronology", "document", "page", "compare", "process", "cutaway", "photo", "clip", "before_after",
   "split", "wave", "chart", "facts", "board", "cutout", "host", "kinetic_title", ...EVIDENCE_KINDS] as const;
 const OVERLAYS = ["stamp", "number", "person"] as const;
 
@@ -97,6 +98,7 @@ export function momentOf(scene: Scene): number {
   const last = Math.max(0, length - 0.35);
   if (scene.card?.chapter || scene.card?.series) return Math.min(last, length * 0.7);
   if (scene.card) return Math.min(last, length * 0.8);
+  if (scene.page) return Math.min(last, scene.page.start + pageSweepSeconds(scene.page) + 0.4);
   if (scene.kinetic_title) {
     const {start, style} = scene.kinetic_title;
     return Math.min(last, start + TITLE_ENTRANCE[style] + SETTLE);

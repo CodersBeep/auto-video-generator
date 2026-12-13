@@ -664,6 +664,8 @@ COPY_CONTAINERS = set("items series events steps edges parts rows pins routes re
 def screen_copy(spec):
     kind = spec.get("type")
     for key, value in spec.items():
+        if kind == "page" and key == "text":
+            continue  # The displayed excerpt carries its own bibliographic source.
         if key in ("value", "of"):
             # The chart unit is inherited by its points; the number card can write it separately.
             unit = spec.get("unit", "") if key == "value" and isinstance(value, (int, float)) else ""

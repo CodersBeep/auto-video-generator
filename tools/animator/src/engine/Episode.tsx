@@ -23,6 +23,7 @@ import {QuoteGraphic} from "../documentary/QuoteCard";
 import {PersonCard, PersonGraphic} from "../documentary/PersonCard";
 import {TimelineGraphic} from "../documentary/Timeline";
 import {CornerLogo, SeriesCard} from "../documentary/Series";
+import {PageGraphic} from "../documentary/Page";
 import {DocumentGraphic} from "../documentary/Document";
 import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
@@ -81,6 +82,8 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.chronology) return <TimelineGraphic chronology={scene.chronology} episode={episode} theme={theme} t={t}
     duration={scene.duration} width={width} height={height} />;
+  if (scene.page) return <PageGraphic page={scene.page} theme={theme} t={t} duration={scene.duration}
+    width={width} height={height} fps={fps} />;
   if (scene.document) return <DocumentGraphic document={scene.document} theme={theme} t={t} width={width} height={height} />;
   if (scene.compare) return <CompareGraphic compare={scene.compare} episode={episode} theme={theme} t={t} width={width}
     height={height} />;
