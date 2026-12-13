@@ -2,7 +2,7 @@ import React, {useLayoutEffect, useRef, useState} from "react";
 import {AbsoluteFill, Freeze, OffthreadVideo, useCurrentFrame} from "remotion";
 import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
-import {LINE_SWEEP, PAGE_CLIP_MAX, pageRows, pageSpokenPosition} from "../spec/page";
+import {LINE_SWEEP, PAGE_CLIP_MAX, pageDisplayText, pageRows, pageSpokenPosition, pageWordSpacing} from "../spec/page";
 import {DEFAULT_PHOTO_SOURCE, type PageSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {imageUrl} from "../world/image-place";
@@ -11,6 +11,7 @@ import {clipFrame, CourtesyCredit} from "./Photo";
 
 const SERIF = "Georgia, 'Times New Roman', serif";
 const PAPER = {book: "#fff6df", article: "#fffdf7", scan: "#e8d9b6"};
+const PAPER_PUSH = 0.07;
 const YELLOW = "#FFE500";
 const RED = "#D81E1E";
 const EDGE = "polygon(0 7%, 11% 2%, 28% 6%, 41% 0, 57% 6%, 72% 3%, 91% 7%, 100% 3%, 99% 94%, 84% 98%, 67% 94%, 52% 100%, 35% 95%, 22% 99%, 9% 94%, 0 98%)";
@@ -38,19 +39,18 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
   const card = Boolean(backdrop);
   const unit = height / 1080;
   const paperWidth = width * (card ? 0.70 : 1.08);
-  const bodyWidth = width * (card ? 0.62 : 0.86);
-  const insetWidth = width * (card ? 0.16 : 0.22);
+  const bodyWidth = width * Math.min(0.64, (1 - 2 * theme.spacing.safe_x - 0.014) / (1 + PAPER_PUSH));
+  const insetWidth = bodyWidth * 0.265;
   const padding = (paperWidth - bodyWidth) / 2;
-  const textWidth = (index: number) => page.photo && index < 3 ? bodyWidth - insetWidth - width * 0.025 : bodyWidth;
+  const textWidth = (index: number) => page.photo && index < 3 ? bodyWidth * 0.71 : bodyWidth;
   const marked = rows.flatMap((row, index) => row.mark ? [index] : []);
   const focus = ((marked[0] ?? 0) + (marked.at(-1) ?? 0) + 1) / 2;
-  const top = (card ? 0.15 : 0.065) * height;
+  const top = Math.max(card ? 0.15 : 0.10, theme.spacing.safe_y + 0.035) * height;
   const bottom = (1 - Math.max(CAPTION_ZONE + 0.055, theme.spacing.safe_y + 0.04)) * height;
-  const lineHeight = Math.min((card ? 0.046 : 0.054) * height, (bottom - top) / rows.length,
-    (height * 0.60 - top) / focus, (bottom - height * 0.36) / (rows.length - focus));
+  const lineHeight = Math.min(0.052 * height, (bottom - top) / rows.length);
   const bodyHeight = lineHeight * rows.length;
   const bodyTop = Math.max(top, Math.min(bottom - bodyHeight, height * 0.46 - focus * lineHeight));
-  const fontSize = Math.min(height * (card ? 0.036 : 0.044), lineHeight * 0.82);
+  const fontSize = Math.min(height * 0.044, lineHeight * 0.88);
   const paperTop = card ? bodyTop - padding : -height * 0.1;
   const textTop = bodyTop - paperTop;
   const body = useRef<HTMLDivElement>(null);
@@ -59,21 +59,32 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
   useLayoutEffect(() => {
     if (!body.current) return;
     const element = body.current;
+    const lines = Array.from(element.children) as HTMLElement[];
     const context = document.createElement("canvas").getContext("2d");
     let size = fontSize;
     if (context) {
       context.font = `${size}px ${SERIF}`;
-      for (const [index, row] of rows.entries()) {
-        const measured = context.measureText(row.text.replace(/\s+/gu, " ")).width;
-        if (measured) size = Math.min(size, fontSize * (element.children[index].clientWidth - 2) / measured);
+      for (const line of lines) {
+        const measured = context.measureText((line.textContent ?? "").replace(/\s+/gu, " ")).width;
+        if (measured) size = Math.min(size, fontSize * (line.clientWidth - 2) / measured);
       }
     }
     element.style.fontSize = `${size}px`;
+    if (context && page.style === "book") {
+      context.font = `${size}px ${SERIF}`;
+      for (const line of lines.slice(0, -1)) {
+        const text = (line.textContent ?? "").replace(/\s+/gu, " ");
+        const spacing = pageWordSpacing(text, line.clientWidth - 2, context.measureText(text).width, size);
+        line.style.wordSpacing = `${spacing}px`;
+      }
+    } else {
+      for (const line of lines) line.style.wordSpacing = "normal";
+    }
     const base = element.getBoundingClientRect();
     const scale = bodyWidth / base.width;
     const range = document.createRange();
     setBoxes(rows.map((row, index) => {
-      const node = element.children[index].firstChild;
+      const node = lines[index].firstChild;
       if (!row.mark || !node) return undefined;
       range.setStart(node, row.mark.start);
       range.setEnd(node, row.mark.end);
@@ -81,7 +92,7 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
       return {left: (box.left - base.left) * scale, top: (box.top - base.top) * scale,
         width: box.width * scale, height: box.height * scale};
     }));
-  }, [rows, bodyWidth, insetWidth, lineHeight, fontSize]);
+  }, [page.style, rows, bodyWidth, lineHeight, fontSize]);
 
   const push = ease("inOut", t / Math.max(0.1, duration));
   const elapsed = t - page.start;
@@ -95,15 +106,15 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
     {page.over_clip && <PageClip clip={page.over_clip} t={t} fps={fps} blur={4 * unit} />}
     <article style={{position: "absolute", width: paperWidth, left: (width - paperWidth) / 2, top: paperTop,
       height: card ? bodyHeight + 2 * padding : height * 1.2, color: "#292119", isolation: "isolate",
-      transform: `scale(${1 + 0.07 * push})`,
-      transformOrigin: `50% ${textTop + focus * lineHeight}px`,
+      transform: `scale(${1 + PAPER_PUSH * push})`,
+      transformOrigin: `50% ${textTop + bodyHeight / 2}px`,
       filter: card ? `drop-shadow(0 ${12 * unit}px ${24 * unit}px #110d0b88)` : undefined}}>
       {card || page.style === "scan" ? <Paper seed={page.source} colour={paper} />
         : <AbsoluteFill style={{background: page.style === "book"
           ? `linear-gradient(90deg, #ded0ad, ${paper} 5%, ${paper} 96%, #efdfbd)` : paper}} />}
       {page.style === "article" && <div style={{position: "absolute", top: Math.max(height * 0.105, textTop - padding * 0.45), left: padding, right: padding,
         borderTop: `${2 * unit}px solid #655b4a`}} />}
-      {page.photo && <figure style={{position: "absolute", margin: 0, right: padding, top: card ? textTop : Math.min(textTop, height * 0.30),
+      {page.photo && <figure style={{position: "absolute", margin: 0, right: padding, top: textTop,
         width: insetWidth, height: lineHeight * 2.85, padding: 4 * unit, boxSizing: "border-box",
         display: "grid", gridTemplateRows: "minmax(0, 1fr) auto", gap: 3 * unit,
         background: "#fffdf3", transform: "rotate(2deg)", boxShadow: "0 2px 5px #35261877"}}>
@@ -116,8 +127,8 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
       </figure>}
       <div ref={body} style={{position: "absolute", left: padding, top: textTop, width: bodyWidth,
         fontFamily: SERIF, lineHeight: `${lineHeight}px`, fontSize}}>
-        {rows.map((row, index) => <div dir="auto" key={index} style={{width: textWidth(index), whiteSpace: "nowrap",
-          textAlignLast: index < rows.length - 1 ? "justify" : "start"}}>{row.text}</div>)}
+        {rows.map((_, index) => <div dir="auto" key={index} style={{width: textWidth(index), whiteSpace: "nowrap",
+          textAlign: "left", wordSpacing: "normal"}}>{pageDisplayText(page, index)}</div>)}
       </div>
       <div aria-hidden style={{position: "absolute", left: padding, top: textTop, pointerEvents: "none"}}>
         {rows.map(({mark}, index) => {

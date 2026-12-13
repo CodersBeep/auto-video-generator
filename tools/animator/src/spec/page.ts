@@ -17,6 +17,22 @@ export function pageRows(page: Pick<PageSpec, "lines" | "highlight">) {
   });
 }
 
+/** Show the hyphen at a book's line break without changing the excerpt's character offsets. */
+export function pageDisplayText(page: Pick<PageSpec, "lines" | "style">, index: number) {
+  const line = page.lines[index];
+  const next = page.lines[index + 1];
+  if (page.style !== "book" || !next) return line.trimEnd();
+  if (line.endsWith("\u00ad")) return `${line.slice(0, -1)}\u2010`;
+  if (/\p{Script=Latin}$/u.test(line) && /^\p{Script=Latin}/u.test(next)) return `${line}\u2010`;
+  return line.trimEnd();
+}
+
+/** Add at most a fraction of an em to each space, even on a short book line. */
+export function pageWordSpacing(text: string, available: number, measured: number, fontSize: number) {
+  const gaps = text.match(/\S\s+(?=\S)/gu)?.length ?? 0;
+  return gaps ? Math.max(0, Math.min((available - measured) / gaps, 0.16 * fontSize)) : 0;
+}
+
 export function pageSweepSeconds(page: PageSpec) {
   return page.word_times?.at(-1)?.[1] ?? pageRows(page).filter(row => row.mark).length * LINE_SWEEP;
 }

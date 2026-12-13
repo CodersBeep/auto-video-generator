@@ -1,24 +1,21 @@
 """Lay out and time a page excerpt on the narration clock."""
 import re
-from math import ceil
 
 LINE_SWEEP = 1.2
 DEFAULT_START = 0.6
 
 
-def lines(text, inset=False, card=False):
-    """Wrap near nine lines, leaving room for the inset beside the first three."""
-    inset_ratio = 0.70 if card else 0.71
-    columns = 9 - (3 * (1 - inset_ratio) if inset else 0)
-    limit = ceil(len(text) / columns) + 3
+def lines(text, inset=False, *, style="book"):
+    """Wrap to the page measure while preserving the source text and its offsets."""
+    breaks = r"\s+|[-\u00ad\u2010](?=\S)" if style == "book" else r"\s+"
     rows = []
     while text:
-        width = round(limit * inset_ratio) if inset and len(rows) < 3 else limit
+        width = 34 if inset and len(rows) < 3 else 48
         if len(text) <= width:
             rows.append(text)
             break
-        space = max((match.end() for match in re.finditer(r"\s+", text[:width + 1])), default=0)
-        end = space if space > width / 2 else width
+        boundary = max((match.end() for match in re.finditer(breaks, text[:width + 1])), default=0)
+        end = boundary if boundary > width / 2 else width
         rows.append(text[:end])
         text = text[end:]
     return rows

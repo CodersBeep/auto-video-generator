@@ -8,8 +8,9 @@ A topic says what is said and what is shown, chapter by chapter and beat by beat
           "show": {"type": "story", "place": "lab", "subject": "engineer", "shot": "medium"},
           "over": [{"type": "stamp", "date": "23 August 2023", "place": "Bengaluru", "at_word": "2023"}]}]}, ...]}
 
-A page show takes a source citation, a 300–700 character excerpt and an exact highlight. The page can add
-an inset photo or sit over a dimmed photo or clip. See ../../JSON_QUEUE_HANDOFF.md for the topic fields.
+A page show takes a source citation, a 300–700 character excerpt and an exact highlight. Books use bounded
+justification, while articles and scans are left-aligned. The page can add an inset photo or sit over a dimmed
+photo or clip. See ../../JSON_QUEUE_HANDOFF.md for the topic fields.
 For a documentary, aim for 1.9 s shots: roughly 35% presenter, 35% footage, 15% highlighted book pages and 10%
 annotated photos, with a human face in around 85% of frames. Every shot either moves (clip), points (marks),
 proves (page/quote/wiki/headline) or is the host. Cut to fresh pictures in `shows` around 2 s.
@@ -543,7 +544,7 @@ def clip_scene(beat, show, folder, *, placement=False):
 
 def page_scene(beat, show, resolved, folder):
     page = {key: show[key] for key in ("source", "url", "highlight", "mark", "style", "at_word") if key in show}
-    page["lines"] = page_card.lines(show["text"], inset="photo" in show, card="over_photo" in show or "over_clip" in show)
+    page["lines"] = page_card.lines(show["text"], inset="photo" in show, style=show.get("style", "book"))
     page["start"] = page_card.DEFAULT_START
     spoken = [(at, at + 1 / WORDS_PER_SECOND, word)
               for at, word in shot_pacing.word_starts({"narration": beat["say"]})]

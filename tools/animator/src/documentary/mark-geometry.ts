@@ -72,19 +72,55 @@ export function markTagWidth(label: string) {
   return Array.from(label.toUpperCase()).length * MARK_TAG.size * 0.65 + MARK_TAG.padding;
 }
 
+type Tag = {x: number; y: number; width: number; leader?: {from: Point; to: Point}};
+
+/** Place revealed tags in cue order so later labels move out of earlier labels' way. */
+export function layoutMarkTags(marks: Mark[], view: View, motion: MarkMotion) {
+  const tags = new Map<Mark, Tag>();
+  const safe = view.safe;
+  const {height, gap} = MARK_TAG;
+  const clearance = 4;
+  const bottom = safe.bottom - height;
+  for (const mark of [...marks].sort((a, b) => a.start - b.start)) {
+    if (!mark.label) continue;
+    const bounds = markBounds(mark);
+    const a = projectMark(view, motion, bounds.left, bounds.top);
+    const b = projectMark(view, motion, bounds.right, bounds.bottom);
+    const width = Math.min(markTagWidth(mark.label), safe.right - safe.left);
+    const center = (a.x + b.x) / 2;
+    const x = Math.max(safe.left + width / 2, Math.min(safe.right - width / 2, center));
+    const neighbors = [...tags.values()].filter(tag => Math.abs(tag.x - x) < (tag.width + width) / 2 + clearance);
+    const free = (y: number) => y >= safe.top && y <= bottom &&
+      neighbors.every(tag => y >= tag.y + height + clearance || y <= tag.y - height - clearance);
+    const first = b.y + gap;
+    const second = first + height + clearance;
+    const upper = a.y - gap - height;
+    const after = neighbors.map(tag => tag.y + height + clearance);
+    const before = neighbors.map(tag => tag.y - height - clearance);
+    const y = [first,
+      ...[second, ...after].filter(row => row >= second).sort((a, b) => a - b),
+      ...[upper, ...before].filter(row => row <= upper).sort((a, b) => b - a),
+      safe.top, ...after,
+    ].find(free);
+    if (y === undefined) continue;
+    const above = y < b.y;
+    const anchor = mark.kind === "arrow"
+      ? projectMark(view, motion, mark.to_x, mark.to_y) : {x: center, y: above ? a.y : b.y};
+    const leader = y === first && x === center ? undefined : {
+      from: anchor,
+      to: {x: Math.max(x - width / 2 + 2, Math.min(x + width / 2 - 2, anchor.x)), y: above ? y + height : y},
+    };
+    tags.set(mark, {x, y, width, leader});
+  }
+  return tags;
+}
+
 function placedBounds(mark: Mark, view: View, motion: MarkMotion): Bounds {
   const {left, right, top, bottom} = markBounds(mark);
   const a = projectMark(view, motion, left, top);
   const b = projectMark(view, motion, right, bottom);
   const pad = mark.kind === "arrow" ? ARROW_HEAD * 0.55 + ARROW_STROKE / 2 : MARK_STROKE / 2;
-  const bounds = {left: a.x - pad, right: b.x + pad, top: a.y - pad, bottom: b.y + pad};
-  if (mark.label) {
-    const x = (a.x + b.x) / 2, half = markTagWidth(mark.label) / 2;
-    bounds.left = Math.min(bounds.left, x - half);
-    bounds.right = Math.max(bounds.right, x + half);
-    bounds.bottom = Math.max(bounds.bottom, b.y + MARK_TAG.gap + MARK_TAG.height);
-  }
-  return bounds;
+  return {left: a.x - pad, right: b.x + pad, top: a.y - pad, bottom: b.y + pad};
 }
 
 function fits(mark: Mark, view: View, motion: MarkMotion) {

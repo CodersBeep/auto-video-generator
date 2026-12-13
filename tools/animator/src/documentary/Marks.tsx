@@ -4,7 +4,7 @@ import {ease} from "../engine/ease";
 import type {ClipSpec, PhotoSpec} from "../spec/schema";
 import type {Mark} from "../spec/marks";
 import type {Theme} from "../theme/themes";
-import {ARROW_HEAD, ARROW_STROKE, MARK_DRAW, MARK_POP, MARK_STROKE, MARK_TAG, markBounds, markTagWidth, projectMark,
+import {ARROW_HEAD, ARROW_STROKE, MARK_DRAW, MARK_POP, MARK_STROKE, MARK_TAG, layoutMarkTags, markBounds, projectMark,
   type markMotion, type markView} from "./mark-geometry";
 
 const COLORS = {red: "#f33436", white: "#fff", yellow: "#FFD400"};
@@ -44,6 +44,8 @@ export function MarkOverlay({media, view, motion, t}: {
 }) {
   const visible = (media.marks ?? []).filter(mark => t >= mark.start);
   const latest = Math.max(0, ...visible.map(mark => mark.start));
+  const tags = [...layoutMarkTags(visible.filter(mark => t > mark.start + MARK_DRAW), view, motion)]
+    .map(([mark, tag]) => ({...tag, label: mark.label?.toUpperCase(), pop: markProgress(mark, t, latest, false).pop}));
   const {frame, width, height} = view;
   return <svg data-photo-marks aria-hidden="true" viewBox={`${frame.left} ${frame.top} ${width} ${height}`}
     style={{position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "hidden"}}>
@@ -57,22 +59,23 @@ export function MarkOverlay({media, view, motion, t}: {
       const path = mark.kind === "circle" ? circle(a, b) : mark.kind === "box"
         ? `M ${a.x} ${a.y} H ${b.x} V ${b.y} H ${a.x} Z` : `M ${start.x} ${start.y} L ${tip.x} ${tip.y}`;
       const color = interpolateColors(dim, [0, 1], [COLORS[mark.color], COLORS.white]);
-      const x = (a.x + b.x) / 2, y = b.y + MARK_TAG.gap;
-      const label = mark.label?.toUpperCase(), tagWidth = label ? markTagWidth(label) : 0;
       return <g key={i} data-mark={mark.kind}>
         <g stroke={color} strokeWidth={mark.kind === "arrow" ? ARROW_STROKE : MARK_STROKE} fill="none" strokeLinecap="round" strokeLinejoin="round"
           style={{filter: "drop-shadow(0 1px 1px #0009)"}}>
           <path d={path} pathLength={1} strokeDasharray={draw === 1 ? undefined : 1} strokeDashoffset={1 - draw} />
           {mark.kind === "arrow" && <path d={arrowHead(start, tip)} data-arrowhead fill={color} stroke="none" opacity={ease("out", (draw - 0.75) / 0.25)} />}
         </g>
-        {label && pop > 0 && <g data-mark-label opacity={pop}
-          transform={`translate(${x} ${y}) scale(${0.82 + pop * 0.18})`}>
-          <rect x={-tagWidth / 2} width={tagWidth} height={MARK_TAG.height} rx={2} fill={COLORS.yellow} />
-          <text y={MARK_TAG.height / 2} dominantBaseline="central" textAnchor="middle" fontSize={MARK_TAG.size} fontFamily="Arial, sans-serif" fontWeight={900} fill="#181400"
-            textLength={tagWidth - MARK_TAG.padding} lengthAdjust="spacingAndGlyphs">{label}</text>
-        </g>}
       </g>;
     })}
+    {tags.map(({leader, pop}, i) => leader && <line key={i} data-mark-leader opacity={pop}
+      x1={leader.from.x} y1={leader.from.y} x2={leader.to.x} y2={leader.to.y}
+      stroke={COLORS.yellow} strokeWidth={2} strokeLinecap="round" style={{filter: "drop-shadow(0 1px 1px #0009)"}} />)}
+    {tags.map(({x, y, width: tagWidth, label, pop}, i) => <g key={i} data-mark-label opacity={pop}
+      transform={`translate(${x} ${y}) scale(${0.82 + pop * 0.18})`}>
+      <rect x={-tagWidth / 2} width={tagWidth} height={MARK_TAG.height} rx={2} fill={COLORS.yellow} />
+      <text y={MARK_TAG.height / 2} dominantBaseline="central" textAnchor="middle" fontSize={MARK_TAG.size} fontFamily="Arial, sans-serif" fontWeight={900} fill="#181400"
+        textLength={tagWidth - MARK_TAG.padding} lengthAdjust="spacingAndGlyphs">{label}</text>
+    </g>)}
   </svg>;
 }
 

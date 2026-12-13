@@ -3,7 +3,7 @@ import {createRequire} from "node:module";
 import {createElement, type ReactElement} from "react";
 import {test} from "node:test";
 import {MarkGroupLabel, MarkOverlay, markProgress} from "../src/documentary/Marks";
-import {markMotion, markProblems, markView, projectMark} from "../src/documentary/mark-geometry";
+import {MARK_TAG, layoutMarkTags, markMotion, markProblems, markView, projectMark} from "../src/documentary/mark-geometry";
 import {Photo, Clip} from "../src/spec/schema";
 import {Beat} from "../src/spec/topic";
 import {resolveTheme} from "../src/theme/themes";
@@ -66,8 +66,42 @@ test("safe-area validation checks movement endpoints, full marks and late cues",
   assert.deepEqual(markProblems(media, theme.spacing, 5), []);
   assert.match(markProblems({...media, move: "pan-right"}, theme.spacing, 5)[0], /mark 1 leaves/);
   const wideTag = Photo.parse({...media, marks: [{...media.marks![0], label: "A LONG LABEL NEAR THE EDGE"}]});
-  assert.match(markProblems(wideTag, theme.spacing, 5)[0], /leaves the picture safe area/);
+  const view = markView(wideTag, theme.spacing);
+  const tag = layoutMarkTags(wideTag.marks!, view, markMotion(wideTag, view, 0)).get(wideTag.marks![0])!;
+  assert.ok(Math.abs(tag.x - tag.width / 2 - view.safe.left) < 0.01);
+  assert.ok(tag.leader);
+  assert.deepEqual(markProblems(wideTag, theme.spacing, 5), []);
   assert.match(markProblems(media, theme.spacing, 1.1)[0], /finish drawing/);
+});
+
+test("three close circle labels use separate rows and stay inside the safe area", () => {
+  for (const y of [0.49, 0.75]) {
+    const photo = Photo.parse({...record, source_size: [1920, 1080], marks: ["Nehru", "Rajendra Prasad", "Patel"]
+      .map((label, i) => ({...circle, x: 0.48 + i * 0.06, y, r: 0.02, label, start: i}))});
+    const view = markView(photo, theme.spacing);
+    for (const progress of [0, 0.5, 1]) {
+      const motion = markMotion(photo, view, progress);
+      const marks = photo.marks!;
+      const tags = [...layoutMarkTags(marks, view, motion).values()];
+      assert.equal(tags.length, 3);
+      assert.deepEqual(tags[0], layoutMarkTags(marks.slice(0, 1), view, motion).get(marks[0]));
+      const [first, second, third] = tags;
+      assert.equal(third.y, first.y);
+      assert.ok(second.leader);
+      assert.ok(y < 0.7 ? second.y >= first.y + MARK_TAG.height : second.y + MARK_TAG.height <= first.y);
+      for (const [i, tag] of tags.entries()) {
+        assert.ok(tag.x - tag.width / 2 >= view.safe.left && tag.x + tag.width / 2 <= view.safe.right);
+        assert.ok(tag.y >= view.safe.top && tag.y + MARK_TAG.height <= view.safe.bottom);
+        for (const other of tags.slice(0, i)) {
+          assert.ok(Math.abs(tag.x - other.x) >= (tag.width + other.width) / 2 ||
+            Math.abs(tag.y - other.y) >= MARK_TAG.height);
+        }
+      }
+    }
+    const html = renderToStaticMarkup(createElement(MarkOverlay, {media: photo, view, motion: markMotion(photo, view, 0), t: 3}));
+    assert.match(html, /data-mark-leader="true"/);
+    assert.equal(html.match(/data-mark-label=/g)?.length, 3);
+  }
 });
 
 test("marks draw, pop their tags, and fade earlier strokes as later marks arrive", () => {
