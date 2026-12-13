@@ -331,8 +331,8 @@ def stage_images(episode, folder, *, source=None):
                     _atomic_write(target, original.read_bytes())
                 except OSError as error:
                     raise CommonsError(f"beat {scene['id']}: cannot stage {photo['title']}: {error}") from error
-            parallax = photo.get("motion") != "flat" and (photo.get("style") != "framed" or
-                        (photo.get("marks") and photo.get("motion") == "parallax"))
+            # A framed photo holds still in its frame, so it needs depth only when it asks for parallax.
+            parallax = photo.get("motion") != "flat" and (photo.get("style") != "framed" or photo.get("motion") == "parallax")
             if photo is scene.get("photo") and parallax:
                 if target not in depths:
                     # A packed job ships the depth map made where the model runs (episode_job.py pack), so a

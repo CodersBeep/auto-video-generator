@@ -60,6 +60,8 @@ DOCUMENTARY_AVERAGE_MAX = 3.5
 DOCUMENTARY_BEAT_MIX = 6.0
 BARE_PHOTO_SHARE_MAX = 0.25
 TITLE_SHARE_MAX = 0.05
+# Documentary photos and clips sit in the media frame; full-bleed is for wide atmosphere shots, at most 1 in 4.
+FULL_BLEED_SHARE_MAX = 0.25
 PICTURE_MAX = 6.5   # a documentary picture holds one smooth move at most this long before a new picture or part
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
@@ -309,6 +311,23 @@ def is_documentary(episode):
             any(scene.get(kind) for kind in DOCUMENTARY_PICTURES) for scene in episode["scenes"]))
 
 
+def full_bleed(scene):
+    """Whether a scene is a photo or clip that fills the screen instead of sitting in the media frame, or None when it
+    shows neither."""
+    if (photo := scene.get("photo")) is not None:
+        return photo.get("style") != "framed"
+    if (clip := scene.get("clip")) is not None:
+        return clip.get("frame") != "film"
+    return None
+
+
+def full_bleed_share(episode):
+    """(full-bleed picture shots, all photo and clip shots)."""
+    shots = [full_bleed(scene) for scene in episode["scenes"] if not is_card(scene)]
+    shots = [shot for shot in shots if shot is not None]
+    return sum(shots), len(shots)
+
+
 def bare_photo(scene):
     photo = scene.get("photo")
     decorations = {"marks", "keyword", "chip", "split", "page"}
@@ -388,6 +407,10 @@ def documentary_pace(episode):
     if runtime and title_seconds / runtime > TITLE_SHARE_MAX:
         warnings.append(f"full-screen title cards fill {title_seconds / runtime:.1%} of runtime; aim for at most "
                         f"{TITLE_SHARE_MAX:.0%} and use keyword overlays on footage or marked photos")
+    bleed, pictures = full_bleed_share(episode)
+    if pictures and bleed / pictures > FULL_BLEED_SHARE_MAX + 1e-9:
+        warnings.append(f"{bleed} of {pictures} photo and clip shots fill the screen; keep full-bleed for wide "
+                        f"atmosphere shots, at most {FULL_BLEED_SHARE_MAX:.0%}, and frame the rest")
     for title, _, members in chapters(episode):
         count = sum(bool(scene.get("kinetic_title")) for scene in members)
         if count > 1:
@@ -398,7 +421,8 @@ def documentary_pace(episode):
                "max_shot_seconds": DOCUMENTARY_SHOT_MAX, "long_shots": long_shots, "timed_reveal_exceptions": exceptions,
                "bare_photo_share": round(share, 4), "max_bare_photo_share": BARE_PHOTO_SHARE_MAX,
                "consecutive_bare_photos": pairs, "mix_required_over_seconds": DOCUMENTARY_BEAT_MIX,
-               "unmixed_beats": unmixed}
+               "unmixed_beats": unmixed, "full_bleed_shots": bleed, "picture_shots": pictures,
+               "max_full_bleed_share": FULL_BLEED_SHARE_MAX}
     return summary, warnings, problems
 
 

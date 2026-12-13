@@ -26,9 +26,14 @@ scene to the voice and moves each overlay onto its word (remotion_render.fit_ove
 
 For a courtesy clip, use show {type: "clip", youtube: "<11-character ID>", start: <seconds>} or
 youtube_search. Without start, the clip starts inside the first clean shot found by sampling the video. duration defaults to the planned shot length, with a 6-second limit per use and 20 seconds per
-video. courtesy overrides the channel name, and frame: "film" adds a rounded dark border. For courtesy photos,
+video. courtesy overrides the channel name. For courtesy photos,
 use wikipedia_file with an exact English Wikipedia File: title or url with a courtesy credit. These photo sources
 also work in board photos and cutouts. Courtesy sources appear on screen and in the YouTube description.
+
+In a documentary, photos and clips sit in the media frame by default (photo style "framed", clip frame "film";
+documentary/MediaFrame.tsx): a rounded 16:9 frame at 75% of the width over a blurred backdrop, with the keyword or
+heading above it and the caption and credit below. Set style or frame "full-bleed" for wide atmosphere shots (crowds,
+a city, a parliament); the quality gate warns when more than 1 picture shot in 4 is full-bleed.
 
 A topic file is also a queue job: episode_job.py checks it, preview.py --job compiles and renders it, and the
 render writes the YouTube copy with the chapter list from the real chapter start times (<video>.youtube.json).
@@ -608,6 +613,14 @@ def page_scene(beat, show, resolved, folder):
     return plain_scene(beat, page=page)
 
 
+def frame_media(scene):
+    """Put a documentary photo or clip in the media frame unless its topic asked for full-bleed."""
+    if photo := scene.get("photo"):
+        photo.setdefault("style", "framed")
+    if (clip := scene.get("clip")) is not None:
+        clip.setdefault("frame", "film")
+
+
 def clip_look(show):
     return {key: show[key] for key in ("grade", "caption", "atmosphere", "frame") if key in show}
 
@@ -1171,7 +1184,8 @@ def fill_photo(beat, show, text, duration, spoken, finder, title, *, documentary
         look = {key: show[key] for key in ("motion", "atmosphere") if key in show}
         pictures.append({**look, "type": "photo", "_photo": choice[0], "_fill": True,
                          "_clip_queries": [*beat.get("pictures", []), show.get("search"), caption],
-                         "style": "full-bleed", "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
+                         **({"style": show["style"]} if "style" in show else {}),
+                         "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
     cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=limit, target=target)
     if cuts is None:
         cuts = plans[count]
@@ -1377,6 +1391,8 @@ def compile_topic(topic, *, stage=True, folder=None):
                 scene = cutaway_scene(beat, show)
             if kind in ("photo", "clip") and (atmosphere := show.get("atmosphere") or beat.get("atmosphere")):
                 scene[kind]["atmosphere"] = atmosphere
+            if documentary and kind in ("photo", "clip"):
+                frame_media(scene)
             if keyword := show.get("keyword"):
                 scene["keyword"] = keyword_card(beat, keyword, ledger)
             card_key = {"timeline": "chronology", "title": "kinetic_title"}.get(kind, kind)
