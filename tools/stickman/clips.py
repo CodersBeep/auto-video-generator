@@ -520,6 +520,34 @@ def probe(path):
     return duration, images._int(video.get("nb_frames"))
 
 
+def content_crop(path, at, length):
+    """Sample the excerpt and keep the union of its visible content."""
+    result = command(["ffmpeg", "-hide_banner", "-nostdin", "-ss", str(at), "-t", str(length),
+                      "-i", str(path), "-map", "0:V:0", "-an",
+                      "-vf", "fps=2,showinfo,cropdetect=limit=24:round=2:reset=1:skip=0",
+                      "-f", "null", "-"], 60)
+    size = re.search(r"showinfo[^\n]* s:(\d+)x(\d+)", result.stderr)
+    if not size:
+        return "", None
+    width, height = map(int, size.groups())
+    boxes = [tuple(map(int, box)) for box in re.findall(r"crop=(-?\d+):(-?\d+):(-?\d+):(-?\d+)", result.stderr)]
+    boxes = [(x, y, x + w, y + h) for w, h, x, y in boxes
+             if w >= width / 2 and h >= height / 2 and x >= 0 and y >= 0 and x + w <= width and y + h <= height]
+    if not boxes:
+        return "", None
+    left, top, right, bottom = (bound(values) for bound, values in zip((min, min, max, max), zip(*boxes)))
+    w, h = right - left, bottom - top
+    if width - w < 4 and height - h < 4:
+        return "", None
+    return f"crop={w}:{h}:{left}:{top},", (left / width, top / height, w / width, h / height)
+
+
+def source_crop(path):
+    """Read the source-coordinate transform for a prepared clip, if cropped."""
+    sidecar = path.with_suffix(".crop.json")
+    return json.loads(sidecar.read_text()) if sidecar.is_file() else None
+
+
 def youtube_url(ident):
     if not YOUTUBE_ID.fullmatch(ident):
         raise ClipError("use an 11-character YouTube video ID")
@@ -593,7 +621,8 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None):
     end = start + duration
     if candidate.duration and end > candidate.duration + 1e-6:
         raise ClipError("YouTube excerpt goes past the end of the video")
-    name = digest(f"youtube-v1\n{candidate.id}\n{start:.9f}\n{end:.9f}") + ".mp4"
+    key = f"{candidate.id}\n{start:.9f}\n{end:.9f}"
+    name = digest(f"youtube-v2\n{key}") + ".mp4"
     FOOTAGE_CACHE.mkdir(parents=True, exist_ok=True)
     target = FOOTAGE_CACHE / name
     if not target.is_file():
@@ -602,12 +631,19 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None):
             hi = min(hi, candidate.duration)
         with TemporaryDirectory(prefix="youtube-", dir=FOOTAGE_CACHE) as directory:
             raw, temp = (Path(directory) / name for name in ("source.mp4", "excerpt.mp4"))
-            youtube_command("--format", "bv[height<=720][ext=mp4]/b[height<=720][ext=mp4]",
-                            "--download-sections", f"*{lo:.9f}-{hi:.9f}", "--force-keyframes-at-cuts",
-                            "--output", str(raw), "--", candidate.video_url, timeout=120)
-            command(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-ss", f"{start - lo:.9f}",
+            cached = FOOTAGE_CACHE / (digest(f"youtube-v1\n{key}") + ".mp4")
+            offset = 0
+            if cached.is_file():
+                raw = cached
+            else:
+                youtube_command("--format", "bv[height<=720][ext=mp4]/b[height<=720][ext=mp4]",
+                                "--download-sections", f"*{lo:.9f}-{hi:.9f}", "--force-keyframes-at-cuts",
+                                "--output", str(raw), "--", candidate.video_url, timeout=120)
+                offset = start - lo
+            crop, _ = content_crop(raw, offset, duration)
+            command(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-ss", f"{offset:.9f}",
                      "-i", str(raw), "-t", f"{duration:.9f}", "-map", "0:V:0", "-an", "-sn", "-dn",
-                     "-map_metadata", "-1", "-map_chapters", "-1", "-vf", f"fps={FPS}",
+                     "-map_metadata", "-1", "-map_chapters", "-1", "-vf", f"{crop}fps={FPS}",
                      "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
                      "-movflags", "+faststart", str(temp)], 60)
             _, frames = probe(temp)
@@ -645,7 +681,7 @@ def prepare(candidate, *, start=None, local=None, preserve_frame=False):
             for chunk in iter(lambda: file.read(1024 * 1024), b""):
                 checksum.update(chunk)
             basis = checksum.hexdigest()
-    version = "full-source-v2" if preserve_frame else "v1"
+    version = "source-crop-v3" if preserve_frame else "fill-crop-v3"
     name = digest(f"{version}\n{basis}\n{start}") + ".mp4"
     CACHE.mkdir(parents=True, exist_ok=True)
     target = CACHE / name
@@ -671,6 +707,7 @@ def prepare(candidate, *, start=None, local=None, preserve_frame=False):
                 black[-1] = (black[-1][0], seek + scan)
             at, length = segment(duration, black, start=start, scan_end=seek + scan)
             temp = Path(directory) / "segment.mp4"
+            bars, source_region = content_crop(raw, at, length)
             crop = "" if preserve_frame else ",crop=1920:1080"
             scale = ("scale='if(gte(dar,16/9),1920,ceil(1080*dar/2)*2)':"
                      "'if(gte(dar,16/9),ceil(1920/dar/2)*2,1080)'" if preserve_frame else
@@ -678,12 +715,14 @@ def prepare(candidate, *, start=None, local=None, preserve_frame=False):
                      "'if(gte(dar,16/9),1080,ceil(1920/dar/2)*2)'")
             command(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-ss", str(at), "-i", str(raw),
                      "-map", "0:V:0", "-an", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
-                     "-t", str(length), "-vf", f"{scale},setsar=1{crop},fps=30",
+                     "-t", str(length), "-vf", f"{bars}{scale},setsar=1{crop},fps=30",
                      "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
                      "-movflags", "+faststart", str(temp)], 120)
             _, frames = probe(temp)
             if frames < MIN_SEGMENT * FPS:
                 raise ClipError("encoded clip is shorter than three seconds")
+            if preserve_frame and source_region:
+                commons._atomic_write(target.with_suffix(".crop.json"), json.dumps(source_region).encode())
             temp.replace(target)
     else:
         _, frames = probe(target)

@@ -1,10 +1,11 @@
+import {Player} from "@remotion/player";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {test} from "node:test";
 import {createElement, type ReactNode} from "react";
 import {StampGraphic} from "../src/documentary/Stamp";
-import {HostPortrait} from "../src/host/HostDesk";
+import {HostPortrait, hostPortraitShift} from "../src/host/HostDesk";
 import {hostPerformance} from "../src/host/performance";
 import {check} from "../src/spec/check";
 import {DEFAULT_HOST_LOOK, Episode, Stamp} from "../src/spec/schema";
@@ -77,9 +78,10 @@ test("a host date chip types in place, and the portrait waits for its cue", () =
   const theme = resolveTheme(undefined);
   const stamp = Stamp.parse({start: 0.2, date: "20 Jul 1969", style: "chip"});
   const chip = (t: number) => renderToStaticMarkup(createElement(StampGraphic, {stamp, theme, t, height: 1080}));
-  assert.match(chip(0.29), /border-right:4px solid #e43b3b/);
-  assert.match(chip(0.29), /left:20px">20 JUL<\/span>/);
-  assert.match(chip(1), /left:20px">20 JUL 1969<\/span>/);
+  assert.match(chip(0.29), /border-right:0.8cqw solid #e43b3b/);
+  assert.match(chip(0.29), /left:1.2cqw">20 JUL<\/span>/);
+  assert.match(chip(1), /height:7.5cqh.*font-size:5cqh/);
+  assert.match(chip(1), /left:1.2cqw">20 JUL 1969<\/span>/);
 
   const raw = {id: "speaker", duration: 5, stamp, host: {beside: {name: "Neil Armstrong", at_word: "Armstrong",
     start: 1, photo: {src: `images/commons/${"a".repeat(64)}.jpg`, title: "Portrait", author: "NASA",
@@ -88,10 +90,20 @@ test("a host date chip types in place, and the portrait waits for its cue", () =
   assert.match(check({scenes: [{...raw, host: undefined}]}).problems.join("\n"), /a date chip needs a host shot/);
   const episode = Episode.parse({scenes: [raw]});
   const beside = episode.scenes[0].host!.beside!;
-  assert.equal(HostPortrait({beside, theme, t: 0.99, height: 1080}), null);
-  const portrait = HostPortrait({beside, theme, t: 1.35, height: 1080});
+  assert.equal(HostPortrait({beside, theme, t: 0.99}), null);
+  const portrait = HostPortrait({beside, theme, t: 1.35});
   assert.equal(portrait?.props["data-host-portrait"], true);
   assert.match(portrait?.props.style.transform, /^translateX\(0/);
+  const markup = renderToStaticMarkup(createElement(Player, {
+    component: () => portrait, compositionWidth: 1920, compositionHeight: 1080, durationInFrames: 120, fps: 24,
+  }));
+  assert.match(markup, /height:42cqh/);
+  assert.match(markup, /font-size:2.6cqh[^>]*>NEIL ARMSTRONG/);
+  const left = 1200 * (1 - theme.spacing.safe_x - 0.20);
+  for (const [x, zoom] of [[600, 1.045], [600, 1.405], [695, 1.045]]) {
+    const shift = hostPortraitShift(x, zoom, theme.spacing.safe_x);
+    assert.ok(x + shift + 310 * zoom < left);
+  }
   assert.ok(sheetMoments(episode)[0].at >= beside.start + 0.35);
 });
 

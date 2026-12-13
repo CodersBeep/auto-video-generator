@@ -6,12 +6,14 @@ LINE_SWEEP = 1.2
 DEFAULT_START = 0.6
 
 
-def lines(text, inset=False):
+def lines(text, inset=False, card=False):
     """Wrap near nine lines, leaving room for the inset beside the first three."""
-    limit = max(32, ceil(len(text) / 9) + 3)
+    inset_ratio = 0.70 if card else 0.71
+    columns = 9 - (3 * (1 - inset_ratio) if inset else 0)
+    limit = ceil(len(text) / columns) + 3
     rows = []
     while text:
-        width = round(limit * 0.72) if inset and len(rows) < 3 else limit
+        width = round(limit * inset_ratio) if inset and len(rows) < 3 else limit
         if len(text) <= width:
             rows.append(text)
             break

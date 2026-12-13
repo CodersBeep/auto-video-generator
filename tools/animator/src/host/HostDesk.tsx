@@ -8,7 +8,7 @@ import {POSES, stature, viewJoints, type Pose} from "../rigs/body";
 import {Person} from "../rigs/Person";
 import {outline} from "../rigs/finish";
 import {DEFAULT_HOST_LOOK, type EpisodeSpec, type LookSpec, type SceneSpec} from "../spec/schema";
-import {fontStack, px as scaled, type Theme} from "../theme/themes";
+import {fontStack, type Theme} from "../theme/themes";
 import {imageUrl} from "../world/image-place";
 import {mix, palette, type Palette} from "../world/palette";
 import {hostPerformance} from "./performance";
@@ -174,36 +174,45 @@ function Presenter({scene, look, p, t, x, clip}: {
   </g>;
 }
 
-export function HostPortrait({beside, theme, t, height}: {
-  beside: NonNullable<NonNullable<SceneSpec["host"]>["beside"]>; theme: Theme; t: number; height: number;
+const PORTRAIT_WIDTH = 0.20;
+
+export function HostPortrait({beside, theme, t}: {
+  beside: NonNullable<NonNullable<SceneSpec["host"]>["beside"]>; theme: Theme; t: number;
 }) {
   if (t < beside.start) return null;
-  const px = scaled(height);
   const shown = ease("out", (t - beside.start) / 0.35);
   return <div data-host-portrait style={{position: "absolute", right: `${theme.spacing.safe_x * 100}%`,
-    bottom: `${Math.max(CAPTION_ZONE + 0.015, theme.spacing.safe_y) * 100}%`, width: "17%",
-    border: `${px(3)}px solid #fff`, background: "#101010", color: "#fff",
+    bottom: `${Math.max(CAPTION_ZONE + 0.015, theme.spacing.safe_y) * 100}%`, width: `${100 * PORTRAIT_WIDTH}%`, boxSizing: "border-box",
+    border: "0.26cqh solid #fff", background: "#000", color: "#fff",
     boxShadow: "0 4px 18px #0005", opacity: shown, transform: `translateX(${(1 - shown) * 120}%)`,
     fontFamily: fontStack(theme, "text"), textAlign: "center", overflow: "hidden"}}>
-    <div style={{height: px(295)}}>
+    <div style={{height: "42cqh"}}>
       <Img src={imageUrl(beside.photo.src)} alt="" style={{width: "100%", height: "100%", objectFit: "cover",
         objectPosition: "center 30%"}} />
     </div>
-    <div style={{fontSize: px(23), fontWeight: 800, padding: px(7), overflowWrap: "anywhere"}}>
+    <div style={{fontSize: "2.6cqh", fontWeight: 800, padding: "0.65cqh", overflowWrap: "anywhere"}}>
       {beside.name.toUpperCase()}
     </div>
-    <div style={{fontSize: px(14), padding: `0 ${px(7)}px ${px(6)}px`, overflowWrap: "anywhere"}}>
+    <div style={{fontSize: "1.3cqh", padding: "0 0.65cqh 0.55cqh", overflowWrap: "anywhere"}}>
       <Credit photo={beside.photo} />
     </div>
   </div>;
 }
 
-export function HostDesk({episode, scene, t}: {episode: EpisodeSpec; scene: SceneSpec; t: number}) {
+export function hostPortraitShift(x: number, zoom: number, safe: number) {
+  const portraitLeft = 1200 * (1 - safe - PORTRAIT_WIDTH);
+  const micRight = x + 310 * zoom;
+  return Math.min(0, portraitLeft - 16 - micRight);
+}
+
+export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scene: SceneSpec; t: number; theme: Theme}) {
   const id = `host-${React.useId().replace(/[^\w-]/g, "")}`;
   const framing = scene.host?.framing ?? "medium";
   const angle = framing === "angle";
   const x = angle ? 695 : 600;
   const zoom = (framing === "close" ? 1.36 : 1) + 0.045 * ease("linear", t / scene.duration);
+  const beside = scene.host?.beside;
+  const shift = beside ? hostPortraitShift(x, zoom, theme.spacing.safe_x) * ease("inOut", 1 + (t - beside.start) / 0.35) : 0;
   const desk = angle ? "M-250 532 L1450 570" : "M-250 545 H1450";
   return <svg width="100%" height="100%" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
     <defs>
@@ -224,7 +233,7 @@ export function HostDesk({episode, scene, t}: {episode: EpisodeSpec; scene: Scen
       </linearGradient>
       <clipPath id={`${id}-waist`}><path d={`${desk} V-150 H-250Z`} /></clipPath>
     </defs>
-    <g transform={`translate(${x} 210) scale(${zoom}) translate(${-x} -210)`}>
+    <g transform={`translate(${x + shift} 210) scale(${zoom}) translate(${-x} -210)`}>
       <Shelves id={id} angle={angle} />
       <Lamp id={id} angle={angle} />
       <Presenter scene={scene} look={episode.host ?? DEFAULT_HOST_LOOK} p={palette(episode.palette)} t={t}

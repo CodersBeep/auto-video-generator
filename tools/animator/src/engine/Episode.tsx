@@ -68,10 +68,10 @@ function DocumentaryPunch({picture, scene, t}: {
 export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["scenes"][number], theme: Theme, t: number,
   fps: number, width: number, height: number): React.ReactNode {
   if (scene.replay) return null;
-  if (scene.host) return <>
-    <HostDesk episode={episode} scene={scene} t={t} />
-    {scene.host.beside && <HostPortrait beside={scene.host.beside} theme={theme} t={t} height={height} />}
-  </>;
+  if (scene.host) return <AbsoluteFill style={{containerType: "size"}}>
+    <HostDesk episode={episode} scene={scene} t={t} theme={theme} />
+    {scene.host.beside && <HostPortrait beside={scene.host.beside} theme={theme} t={t} />}
+  </AbsoluteFill>;
   const scale = pictureScale(scene, t);
   if (scale > 1) {
     // Lay out copy inside the part of the safe area that survives the camera crop.

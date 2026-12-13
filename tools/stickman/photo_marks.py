@@ -22,6 +22,19 @@ def media_path(media):
     return cache / src.name
 
 
+def crop_mark(mark, crop):
+    """Map a mark authored on the original video onto the cropped clip."""
+    x, y, w, h = crop
+    mark = {**mark, "x": (mark["x"] - x) / w, "y": (mark["y"] - y) / h}
+    if mark["kind"] == "arrow":
+        mark.update(to_x=(mark["to_x"] - x) / w, to_y=(mark["to_y"] - y) / h)
+    elif mark["kind"] == "box":
+        mark.update(w=mark["w"] / w, h=mark["h"] / h)
+    else:
+        mark["r"] /= min(w, h)
+    return mark
+
+
 def compile_marks(beat, show, media, word_time):
     def timed(item, field):
         start = word_time(beat["say"], item["at_word"]) if "at_word" in item else item["at"]
@@ -31,9 +44,12 @@ def compile_marks(beat, show, media, word_time):
 
     if marks := show.get("marks"):
         media["marks"] = [timed(mark, f"marks[{i}]") for i, mark in enumerate(marks)]
+        path = media_path(media)
+        if path.suffix == ".mp4" and (crop := clips.source_crop(path)):
+            media["marks"] = [crop_mark(mark, crop) for mark in media["marks"]]
         try:
             data = clips.command(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                  "stream=width,height", "-of", "json", str(media_path(media))], 30)
+                                  "stream=width,height", "-of", "json", str(path)], 30)
             stream = json.loads(data.stdout)["streams"][0]
             media["source_size"] = [stream["width"], stream["height"]]
         except (ValueError, KeyError, IndexError) as error:
@@ -81,13 +97,21 @@ def contact_image(media, topic_id, beat_id, shot):
         raise ValueError("the marks grid requires Pillow") from error
 
     source = media_path(media)
+    crop = None
     if source.suffix == ".mp4":
+        crop = clips.source_crop(source)
         with TemporaryDirectory(prefix="clip-grid-") as directory:
             frame = Path(directory) / "first.png"
             clips.command(["ffmpeg", "-v", "error", "-i", str(source), "-frames:v", "1", str(frame)], 30)
             source = io.BytesIO(frame.read_bytes())
     with Image.open(source) as original:
         picture = original.convert("RGB")
+    if crop:
+        x, y, w, h = crop
+        width, height = round(picture.width / w), round(picture.height / h)
+        original = Image.new("RGB", (width, height))
+        original.paste(picture, (round(x * width), round(y * height)))
+        picture = original
     picture.thumbnail((1400, 1000))
     width, height = picture.size
     margin = 32

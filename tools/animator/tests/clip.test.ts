@@ -83,6 +83,7 @@ test("the muted archival player carries its grade, caption and credit and holds 
   }));
   assert.match(markup, /data-clip-full-bleed/);
   assert.match(markup, /<video[^>]+muted/);
+  assert.match(markup, /<video[^>]+object-fit:cover/);
   assert.match(markup, /grayscale\(1\)/);
   assert.match(markup, /The river rising/);
   assert.match(markup, /Video: Jane Doe, CC BY 4\.0, Internet Archive/);
@@ -91,7 +92,7 @@ test("the muted archival player carries its grade, caption and credit and holds 
   assert.equal(clipFrame(90, 30, 3), 89);
 });
 
-test("courtesy footage stops at its display limit and draws a film border and small-caps credit", () => {
+test("courtesy footage stops at its display limit and draws a film border and bold courtesy credit", () => {
   const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
     renderToStaticMarkup: (node: ReactElement) => string;
   };
@@ -106,7 +107,8 @@ test("courtesy footage stops at its display limit and draws a film border and sm
   const active = render(1);
   assert.match(active, /border-radius:1.5cqh/);
   assert.match(active, /<video[^>]+muted/);
-  assert.match(active, /font-variant-caps:small-caps/);
+  assert.match(active, /<video[^>]+object-fit:cover/);
+  assert.match(active, /data-courtesy[^>]*font:800 1.9cqh[^>]*text-transform:uppercase/);
   assert.match(active, /COURTESY: AP Archive/);
   assert.doesNotMatch(render(2), /<video|data-courtesy/);
   assert.ok(sheetMoments(episode)[0].at < 2);

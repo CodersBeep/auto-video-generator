@@ -42,12 +42,15 @@ export function StampGraphic({stamp, theme, t, height}: {stamp: StampSpec; theme
   if (stamp.style === "chip") {
     const date = stamp.date.toUpperCase();
     const count = Math.floor(t * CHIP_RATE) + 1;
-    return <div data-date-chip style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`,
-      top: `${theme.spacing.safe_y * 100}%`, background: "#181819", borderRadius: px(8),
-      borderRight: `${px(4)}px solid #e43b3b`, color: "#fff", opacity, padding: `${px(13)}px ${px(20)}px`,
-      fontFamily: fontStack(theme, "typewriter"), fontSize: px(32), fontWeight: 800, whiteSpace: "nowrap"}}>
-      <span aria-hidden style={{visibility: "hidden"}}>{date}</span>
-      <span style={{position: "absolute", left: px(20)}}>{[...date].slice(0, count).join("")}</span>
+    return <div style={{position: "absolute", inset: 0, containerType: "size", pointerEvents: "none"}}>
+      <div data-date-chip style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`,
+        top: `${theme.spacing.safe_y * 100}%`, background: "#1b1b1be6", height: "7.5cqh", boxSizing: "border-box",
+        borderRight: "0.8cqw solid #e43b3b", color: "#fff", opacity, padding: "0 1.2cqw",
+        display: "flex", alignItems: "center", fontFamily: "Arial, sans-serif", fontSize: "5cqh", fontWeight: 800,
+        lineHeight: 1, whiteSpace: "nowrap"}}>
+        <span aria-hidden style={{visibility: "hidden"}}>{date}</span>
+        <span style={{position: "absolute", left: "1.2cqw"}}>{[...date].slice(0, count).join("")}</span>
+      </div>
     </div>;
   }
   const stencil = stamp.style === "stencil";

@@ -35,6 +35,8 @@ def test_preview_pages_compile_with_credits_and_stage_both_photo_inputs(monkeypa
     assert compile_topic.drawing_problems(episode) == []
     pages = {scene["id"]: scene["page"] for scene in episode["scenes"] if "page" in scene}
     assert "".join(pages["book-page"]["lines"]) == book["text"]
+    assert all(8 <= len(page["lines"]) <= 9 for page in pages.values())
+    assert max(map(len, pages["book-page"]["lines"][:3])) < max(map(len, pages["book-page"]["lines"][3:]))
     assert pages["book-page"]["photo"]["title"] == credit.title
     assert round(pages["book-page"]["start"], 2) == compile_topic.word_time(
         topic["chapters"][0]["beats"][0]["say"], "rainwater")

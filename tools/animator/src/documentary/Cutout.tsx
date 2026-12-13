@@ -5,7 +5,7 @@ import type {CutoutSpec, EpisodeSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {Icon} from "../world/icon";
 import {palette} from "../world/palette";
-import {evidenceArea, evidenceSlots, EvidenceStage} from "./evidence-layout";
+import {evidenceArea, evidenceFrame, evidenceSlots, EvidenceStage} from "./evidence-layout";
 import {EvidenceCredit, EvidencePhoto, INK, Paper, Polaroid, tornPoints} from "./evidence-paper";
 import {CourtesyCredit} from "./Photo";
 
@@ -54,7 +54,6 @@ function SubjectPhoto({cutout, bar}: {
       {cutout.eye_bar && eyes && <div data-eye-bar style={{position: "absolute", left: `${eyes.x * 100}%`,
         top: `${eyes.y * 100}%`, width: `${eyes.w * 100}%`, height: "8%", background: bar,
         transform: "translateY(-50%)", boxShadow: "0 4px 6px #17111744"}} />}
-      <CourtesyCredit photo={photo} size="14px" />
     </div>
   </div>;
 }
@@ -119,5 +118,7 @@ export function CutoutGraphic({cutout, episode, theme, t, width, height}: {
         <Polaroid seed={`wall/${i}/${item.photo.title}`} photo={item.photo} tone={item.tone} caption={item.caption} />
       </div>;
     })}
+    {cutout.layout === "subject" && <CourtesyCredit photo={cutout.photo}
+      right={`${100 * safe.left / evidenceFrame.width}%`} bottom={`${100 - 100 * safe.bottom / evidenceFrame.height + 1.8}%`} />}
   </EvidenceStage>;
 }

@@ -71,8 +71,9 @@ test("safe-area validation checks movement endpoints, full marks and late cues",
 });
 
 test("marks draw, pop their tags, and fade earlier strokes as later marks arrive", () => {
+  const {at, ...arrowShape} = arrow;
   const photo = Photo.parse({...record, source_size: [1920, 1080], dim_previous: true,
-    marks: [{...circle, start: 1}, {...bounds, start: 2}],
+    marks: [{...circle, start: 1}, {...bounds, start: 2}, {...arrowShape, start: at + 1}],
     group_label: {...group, start: 2.5}});
   const view = markView(photo, theme.spacing);
   const motion = markMotion(photo, view, 0);
@@ -80,7 +81,9 @@ test("marks draw, pop their tags, and fade earlier strokes as later marks arrive
   assert.doesNotMatch(html(0.9), /data-mark="circle"/);
   assert.match(html(1.2), /stroke-dashoffset=/);
   assert.doesNotMatch(html(1.2), /data-mark-label/);
-  assert.match(html(1.7), /#FFD400.*CABINET/);
+  assert.ok(Math.abs(Number(html(1.7).match(/stroke-width="([\d.]+)"/)?.[1]) - 5.94) < 0.01);
+  assert.match(html(1.7), /#FFD400.*font-size="25.92.*CABINET/);
+  assert.match(html(3.5), /data-mark="arrow".*stroke-width="6.48".*data-arrowhead="true" fill="[^"]+" stroke="none"/s);
   assert.match(html(2.4), /data-mark="circle".*255, 255, 255.*data-mark="box"/s);
   assert.equal(markProgress(photo.marks![0], 2, 2, true).dim, 0);
   const groupHtml = (t: number) => renderToStaticMarkup(createElement(MarkGroupLabel, {media: photo, t, theme}));

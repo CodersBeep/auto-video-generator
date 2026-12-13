@@ -4,7 +4,7 @@ import {ease} from "../engine/ease";
 import type {ClipSpec, PhotoSpec} from "../spec/schema";
 import type {Mark} from "../spec/marks";
 import type {Theme} from "../theme/themes";
-import {MARK_DRAW, MARK_POP, MARK_STROKE, markBounds, markTagWidth, projectMark,
+import {ARROW_HEAD, ARROW_STROKE, MARK_DRAW, MARK_POP, MARK_STROKE, MARK_TAG, markBounds, markTagWidth, projectMark,
   type markMotion, type markView} from "./mark-geometry";
 
 const COLORS = {red: "#f33436", white: "#fff", yellow: "#FFD400"};
@@ -24,10 +24,10 @@ function arrowHead(a: Point, b: Point) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const length = Math.hypot(dx, dy);
   if (!length) return "";
-  const size = Math.min(16, length * 0.65);
+  const size = Math.min(ARROW_HEAD, length * 0.65);
   const x = dx / length * size, y = dy / length * size;
   return `M ${b.x - x + y * 0.52} ${b.y - y - x * 0.52} L ${b.x} ${b.y}
-    L ${b.x - x - y * 0.52} ${b.y - y + x * 0.52}`;
+    L ${b.x - x - y * 0.52} ${b.y - y + x * 0.52} Z`;
 }
 
 export function markProgress(mark: Mark, t: number, latest: number, dim: boolean) {
@@ -57,19 +57,19 @@ export function MarkOverlay({media, view, motion, t}: {
       const path = mark.kind === "circle" ? circle(a, b) : mark.kind === "box"
         ? `M ${a.x} ${a.y} H ${b.x} V ${b.y} H ${a.x} Z` : `M ${start.x} ${start.y} L ${tip.x} ${tip.y}`;
       const color = interpolateColors(dim, [0, 1], [COLORS[mark.color], COLORS.white]);
-      const x = (a.x + b.x) / 2, y = b.y + 7;
+      const x = (a.x + b.x) / 2, y = b.y + MARK_TAG.gap;
       const label = mark.label?.toUpperCase(), tagWidth = label ? markTagWidth(label) : 0;
       return <g key={i} data-mark={mark.kind}>
-        <g stroke={color} strokeWidth={MARK_STROKE} fill="none" strokeLinecap="round" strokeLinejoin="round"
+        <g stroke={color} strokeWidth={mark.kind === "arrow" ? ARROW_STROKE : MARK_STROKE} fill="none" strokeLinecap="round" strokeLinejoin="round"
           style={{filter: "drop-shadow(0 1px 1px #0009)"}}>
           <path d={path} pathLength={1} strokeDasharray={draw === 1 ? undefined : 1} strokeDashoffset={1 - draw} />
-          {mark.kind === "arrow" && <path d={arrowHead(start, tip)} opacity={ease("out", (draw - 0.75) / 0.25)} />}
+          {mark.kind === "arrow" && <path d={arrowHead(start, tip)} data-arrowhead fill={color} stroke="none" opacity={ease("out", (draw - 0.75) / 0.25)} />}
         </g>
         {label && pop > 0 && <g data-mark-label opacity={pop}
           transform={`translate(${x} ${y}) scale(${0.82 + pop * 0.18})`}>
-          <rect x={-tagWidth / 2} width={tagWidth} height={28} rx={2} fill={COLORS.yellow} />
-          <text y={20} textAnchor="middle" fontSize={20} fontFamily="Arial, sans-serif" fontWeight={900} fill="#181400"
-            textLength={tagWidth - 20} lengthAdjust="spacingAndGlyphs">{label}</text>
+          <rect x={-tagWidth / 2} width={tagWidth} height={MARK_TAG.height} rx={2} fill={COLORS.yellow} />
+          <text y={MARK_TAG.height / 2} dominantBaseline="central" textAnchor="middle" fontSize={MARK_TAG.size} fontFamily="Arial, sans-serif" fontWeight={900} fill="#181400"
+            textLength={tagWidth - MARK_TAG.padding} lengthAdjust="spacingAndGlyphs">{label}</text>
         </g>}
       </g>;
     })}
@@ -86,7 +86,7 @@ export function MarkGroupLabel({media, t, theme}: {media: PhotoSpec | ClipSpec; 
   const bottom = Math.max(safe_y, 0.14) + (framed ? 0.014 : 0.09);
   return <div data-mark-group style={{position: "absolute", right: `${right * 100}%`,
     bottom: `${bottom * 100}%`, background: "#1b110ee8", color: COLORS.white,
-    padding: "0.5cqh 0.65cqw", borderRight: "2px solid white", fontFamily: "Arial, sans-serif", fontSize: "2cqh",
+    padding: "0.5cqh 0.65cqw", borderRight: "2px solid white", fontFamily: "Arial, sans-serif", fontSize: "2.4cqh",
     fontWeight: 800, textShadow: "0 1px 3px #000", opacity, transform: `translateY(${(1 - opacity) * 5}px)`}}>
     {label.text.toUpperCase()}
   </div>;

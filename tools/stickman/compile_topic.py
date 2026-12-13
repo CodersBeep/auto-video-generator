@@ -543,7 +543,7 @@ def clip_scene(beat, show, folder, *, placement=False):
 
 def page_scene(beat, show, resolved, folder):
     page = {key: show[key] for key in ("source", "url", "highlight", "mark", "style", "at_word") if key in show}
-    page["lines"] = page_card.lines(show["text"], "photo" in show)
+    page["lines"] = page_card.lines(show["text"], inset="photo" in show, card="over_photo" in show or "over_clip" in show)
     page["start"] = page_card.DEFAULT_START
     spoken = [(at, at + 1 / WORDS_PER_SECOND, word)
               for at, word in shot_pacing.word_starts({"narration": beat["say"]})]

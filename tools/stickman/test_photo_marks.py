@@ -9,6 +9,7 @@ import pytest
 import clips
 import commons
 import compile_topic
+import photo_marks
 import explainer_cards
 from test_images import normalize
 
@@ -105,3 +106,12 @@ def test_marked_clip_preserves_its_source_frame_and_accepts_a_grid(tmp_path, mon
     assert clip["source_size"] == [1440, 1080]
     assert clip["marks"][0]["start"] == compile_topic.word_time(SAY, "cabinet")
     assert compile_topic.marks_image(topic, "cabinet", tmp_path).is_file()
+
+
+
+def test_cropped_clip_marks_keep_original_subject_coordinates():
+    crop = (0.1, 0.125, 0.8, 0.75)
+    box = photo_marks.crop_mark({"kind": "box", "x": 0.5, "y": 0.5, "w": 0.16, "h": 0.15}, crop)
+    assert (box["x"], box["y"], box["w"], box["h"]) == pytest.approx((0.5, 0.5, 0.2, 0.2))
+    arrow = photo_marks.crop_mark({"kind": "arrow", "x": 0.5, "y": 0.5, "to_x": 0.7, "to_y": 0.65}, crop)
+    assert (arrow["to_x"], arrow["to_y"]) == pytest.approx((0.75, 0.7))

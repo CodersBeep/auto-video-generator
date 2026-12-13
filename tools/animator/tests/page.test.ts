@@ -1,9 +1,14 @@
+import {Player} from "@remotion/player";
 import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {createElement, type ReactElement} from "react";
 import {test} from "node:test";
+import {PageGraphic} from "../src/documentary/Page";
 import {check} from "../src/spec/check";
 import {pageRows, pageSpokenPosition, pageSweepSeconds} from "../src/spec/page";
 import {Page} from "../src/spec/schema";
 import {Beat} from "../src/spec/topic";
+import {resolveTheme} from "../src/theme/themes";
 
 const lines = [
   "The field notebook records how the rainwater was ",
@@ -40,4 +45,29 @@ test("page marks keep their positions across rows and advance on the narration c
   assert.equal(pageSpokenPosition(timed, 1.2), highlight.length);
   assert.equal(pageSweepSeconds(timed), 1.2);
   assert.match(check({scenes: [{id: "excerpt", duration: 2, page}]}).problems.join(), /the page needs/);
+});
+
+
+test("pages fill the frame and photo-backed pages keep a readable inset card", () => {
+  const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
+    renderToStaticMarkup: (node: ReactElement) => string;
+  };
+  const photo = {src: `images/commons/${"a".repeat(64)}.jpg`, title: "Site", author: "Archive",
+    licence: "Public domain", licence_url: "", file_url: "https://example.org/site"};
+  const render = (card: boolean) => renderToStaticMarkup(createElement(Player, {
+    component: () => createElement(PageGraphic, {
+      page: Page.parse({source: show.source, lines, highlight, start: 1, ...(card ? {over_photo: photo} : {photo})}),
+      theme: resolveTheme(undefined), t: 4, duration: 4, width: 1920, height: 1080, fps: 24,
+    }),
+    compositionWidth: 1920, compositionHeight: 1080, durationInFrames: 96, fps: 24,
+  }));
+  const book = render(false);
+  assert.ok(Number(book.match(/<article[^>]*width:([\d.]+)px/)?.[1]) >= 1920);
+  assert.match(book, /<figure[^>]*width:422.4px/);
+  assert.ok(Math.abs(Number(book.match(/font-family:Georgia[^>]*font-size:([\d.]+)/)?.[1]) - 47.52) < 0.01);
+  assert.match(book, /scale\(1.07\)/);
+  assert.match(book, /data-courtesy[^>]*font:800 1.9cqh[^>]*>COURTESY: Field Notebook/);
+  const card = render(true);
+  assert.match(card, /<article[^>]*width:1344px/);
+  assert.ok(Math.abs(Number(card.match(/font-family:Georgia[^>]*font-size:([\d.]+)/)?.[1]) - 38.88) < 0.01);
 });

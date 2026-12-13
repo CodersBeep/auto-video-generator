@@ -32,6 +32,9 @@ def media(tmp_path, monkeypatch):
                                                       "channel": "AP Archive", "duration": 180}))
         if "--download-sections" in args:
             Path(args[args.index("--output") + 1]).write_bytes(b"section")
+        elif args[0] == "ffmpeg" and args[-1] == "-":
+            return SimpleNamespace(stderr="[Parsed_showinfo_1] s:1280x720\n"
+                                          "[Parsed_cropdetect_2] crop=1280:640:0:40")
         elif args[0] == "ffmpeg":
             Path(args[-1]).write_bytes(b"silent")
         else:
@@ -65,7 +68,7 @@ def test_preview_prepares_credits_and_stages_offline(media, tmp_path):
     episode, _ = compile_topic.compile_topic(topic)
     scenes = {scene["id"]: scene for scene in episode["scenes"]}
     clip = scenes["news-archive"]["clip"]
-    photo = scenes["film-poster"]["photo"]
+    photo = scenes["news-archive-picture-2"]["photo"]
     assert (clip["display_seconds"], clip["media_seconds"], clip["courtesy"], clip["frame"]) == (4, 4, "AP Archive", "film")
     assert photo["licence"] == "courtesy"
     assert photo["author"] == "Studio"
@@ -78,9 +81,10 @@ def test_preview_prepares_credits_and_stages_offline(media, tmp_path):
     assert download[download.index("--user-agent") + 1] == commons.USER_AGENT
     assert download[download.index("--download-sections") + 1] == "*3.000000000-9.000000000"
     assert "height<=720" in download[download.index("--format") + 1]
-    [ffmpeg] = [args for args in media if isinstance(args, list) and args[0] == "ffmpeg"]
+    [ffmpeg] = [args for args in media if isinstance(args, list) and args[0] == "ffmpeg" and args[-1] != "-"]
     assert ffmpeg[ffmpeg.index("-ss") + 1] == "1.000000000"
     assert ffmpeg[ffmpeg.index("-t") + 1] == "4.000000000"
+    assert ffmpeg[ffmpeg.index("-vf") + 1] == "crop=1280:640:0:40,fps=30"
     assert "-an" in ffmpeg and ffmpeg[ffmpeg.index("-map") + 1] == "0:V:0"
     clips.stage(episode, tmp_path / "out")
     commons.stage_images(episode, tmp_path / "out")
@@ -97,6 +101,7 @@ def test_check_rejects_time_limits_before_youtube_requests(media, count, duratio
     raw = json.loads(PREVIEW.read_text())
     beat = raw["chapters"][0]["beats"][0]
     beat["say"] = say
+    beat["show"] = beat.pop("shows")[0]
     beat["show"].pop("keyword")
     if duration is None:
         del beat["show"]["duration"]
@@ -110,13 +115,14 @@ def test_check_rejects_time_limits_before_youtube_requests(media, count, duratio
 
 def test_omitted_duration_uses_the_planned_shot_length(media):
     raw = json.loads(PREVIEW.read_text())
-    show = raw["chapters"][0]["beats"][0]["show"]
+    show = raw["chapters"][0]["beats"][0]["shows"][0]
     del show["duration"]
     show["courtesy"] = "Courtesy: Archival News"
     _, topic = compile_topic.schema_check(raw)
     episode, _ = compile_topic.compile_topic(topic, stage=False)
     scene = next(scene for scene in episode["scenes"] if scene["id"] == "news-archive")
-    assert scene["clip"]["display_seconds"] == scene["duration"] == 4
+    assert scene["clip"]["display_seconds"] == scene["duration"]
+    assert scene["duration"] < 4
     description = compile_topic.youtube_copy(topic, episode)["description"]
     assert f"Courtesy\nArchival News — {clips.youtube_url(VIDEO)}" in description
 
@@ -160,8 +166,10 @@ def test_direct_photos_on_board_and_cutout(media):
     raw = json.loads(PREVIEW.read_text())
     picture = {"url": "https://example.org/photo.jpg", "courtesy": "Local archive"}
     beats = raw["chapters"][0]["beats"]
-    beats[0]["show"] = {"type": "board", "items": [{"id": "item", "kind": "photo", **picture}]}
-    beats[1]["show"] = {"type": "cutout", "layout": "subject", **picture}
+    beats[0]["shows"] = [
+        {"type": "board", "items": [{"id": "item", "kind": "photo", **picture}]},
+        {"type": "cutout", "at_word": "Later", "layout": "subject", **picture},
+    ]
     problems, topic = compile_topic.schema_check(raw)
     assert not problems
     episode, _ = compile_topic.compile_topic(topic, stage=False)

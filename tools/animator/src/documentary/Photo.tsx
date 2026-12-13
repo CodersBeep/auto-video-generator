@@ -11,7 +11,7 @@ import {PaperGrain} from "../style/texture";
 import {TextHalo} from "./CinematicType";
 import {AtmosphereLayer} from "./Atmosphere";
 import {MarkGroupLabel, MarkOverlay} from "./Marks";
-import {MARK_FOOTER, markMotion, markView} from "./mark-geometry";
+import {FILM_FRAME, MARK_FOOTER, markMotion, markView} from "./mark-geometry";
 import {Parallax, type Foreground} from "./Parallax";
 
 export const PHOTO_MOVE_MAX = 10;
@@ -39,14 +39,15 @@ export function Credit({photo, label, kind = "Photo"}: {
   return <div>{label && `${label} · `}{kind}: {photo.author}, {photo.licence}, {photo.source ?? DEFAULT_PHOTO_SOURCE}</div>;
 }
 
-export function CourtesyCredit({photo, right = "5%", bottom = "5%", size = "1.3cqh"}: {
-  photo: Pick<PhotoSpec, "author" | "licence" | "courtesy">; right?: string; bottom?: string; size?: string;
+export function CourtesyCredit({photo, source, right = "5%", bottom = "5%"}: {
+  photo?: Pick<PhotoSpec, "author" | "licence" | "courtesy">; source?: string; right?: string; bottom?: string;
 }) {
-  if (photo.licence !== "courtesy") return null;
-  const name = (photo.courtesy || photo.author).replace(/^courtesy\s*:\s*/i, "");
+  const credit = source ?? (photo?.licence === "courtesy" ? photo.courtesy || photo.author : undefined);
+  if (!credit) return null;
+  const name = credit.replace(/^courtesy\s*:\s*/i, "");
   return <div data-courtesy style={{position: "absolute", right, bottom, maxWidth: "70%", color: "#fff",
-    font: `600 ${size}/1.2 Arial, sans-serif`, fontVariantCaps: "small-caps", textAlign: "right",
-    overflowWrap: "anywhere", textShadow: "0 1px 3px #000", pointerEvents: "none"}}>
+    font: "800 1.9cqh/1.2 Arial, sans-serif", textTransform: "uppercase", textAlign: "right",
+    overflowWrap: "anywhere", textShadow: "0 1px 3px #000, 0 2px 8px #000c", pointerEvents: "none"}}>
     COURTESY: {name}
   </div>;
 }
@@ -128,8 +129,8 @@ export function ClipGraphic({clip, t, fps, theme}: {clip: ClipSpec; t: number; f
   const bottom = `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`;
   if (!clipVisible(frame, fps, clip.display_seconds)) return <AbsoluteFill style={{background: "#19120e"}} />;
   return <AbsoluteFill data-clip-full-bleed style={{overflow: "hidden", containerType: "size", background: "#19120e"}}>
-    <AbsoluteFill style={clip.frame === "film" ? {inset: "1.1cqh", width: "auto", height: "auto",
-      border: "0.45cqh solid #100d0b", borderRadius: "1.5cqh", overflow: "hidden"} : undefined}>
+    <AbsoluteFill style={clip.frame === "film" ? {inset: `${FILM_FRAME.inset}cqh`, width: "auto", height: "auto",
+      border: `${FILM_FRAME.border}cqh solid #100d0b`, borderRadius: "1.5cqh", overflow: "hidden"} : undefined}>
       <Freeze frame={videoFrame} active={current !== videoFrame}>
         <OffthreadVideo muted src={imageUrl(clip.src)}
           style={{width: "100%", height: "100%", objectFit: "cover", filter: archivalFilter(clip.grade)}} />
@@ -193,6 +194,8 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
 }) {
   const opacity = ease("out", (t - photo.start) / PHOTO_TEXT_IN);
   const xSafe = `${theme.spacing.safe_x * 100}%`;
+  const courtesy = <CourtesyCredit photo={photo} right={xSafe}
+    bottom={`${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`} />;
   let foreground: Foreground | undefined;
   if (photo.marks?.length) {
     const view = markView(photo, theme.spacing);
@@ -211,12 +214,12 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
       </span>
     </div>}
     <ArchivalLabel photo={photo} theme={theme} caption={photo.caption} opacity={opacity} left={xSafe} right={xSafe} />
-    <CourtesyCredit photo={photo} right={xSafe} bottom={`${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`} />
+    {courtesy}
   </AbsoluteFill>;
   const {x, y, ox, oy, dx, scale} = photoMotion(photo, t, duration);
   return <PhotoFrame theme={theme} backdrop={photo.src} monochrome={photo.grade === "bw"}
     heading={photo.heading && <div style={{opacity}}>{photo.heading}</div>}
-    footerHeight={foreground ? MARK_FOOTER[photo.caption ? "caption" : "credit"] : undefined} over={group}
+    footerHeight={foreground ? MARK_FOOTER[photo.caption ? "caption" : "credit"] : undefined} over={<>{group}{courtesy}</>}
     footer={(photo.caption || photo.licence !== "courtesy") && <>
       {photo.caption && <div style={{opacity, fontSize: "3.3cqh", fontWeight: 600, marginBottom: "0.3cqh"}}>{photo.caption}</div>}
       {photo.licence !== "courtesy" && <Credit photo={photo} />}
@@ -230,7 +233,6 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
     </AbsoluteFill>
     {photo.atmosphere && <AtmosphereLayer kind={photo.atmosphere} t={t} />}
     {marks}
-    <CourtesyCredit photo={photo} right="1%" bottom="2%" />
   </PhotoFrame>;
 }
 
