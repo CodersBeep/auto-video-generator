@@ -829,7 +829,8 @@ def render_episode(source, work, output, args):
     joined = {index + 1 for index in continuing if scenes[index].get("picture_slot")}
     cut_durations, take_slices = {}, {}
     clips = google_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish, joined=joined,
-                                    cut_durations=cut_durations, slices=take_slices)
+                                    cut_durations=cut_durations, slices=take_slices,
+                                    myth=bool(episode.get("tradition")))
     narrated = [clips.get(index) for index in range(len(scenes))]
     cta_audio = clips.get("cta")
     voices = [item[0] if item else None for item in narrated]

@@ -952,10 +952,11 @@ export const HostShot = z.object({
 
 export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",
   "the desk host needs a human front-view rig");
+/** The documentary host: a woman with long dark hair in a dark jacket (host 2, picked on 2026-12-13). */
 export const DEFAULT_HOST_LOOK = Look.parse({
-  rig: "man", tradition: "plain", outfit: "casual", colour: "red", accent: "cream",
-  hair: "short", hair_colour: "night", headwear: "none", beard: true, glasses: false,
-  skin: "brown", head: "human", material: "flesh",
+  rig: "woman", tradition: "plain", outfit: "jacket", colour: "ink", accent: "cream",
+  hair: "long", hair_colour: "night", headwear: "none", beard: false, glasses: false,
+  skin: "tan", head: "human", material: "flesh",
 });
 
 const SpokenWord = z.object({t: seconds, text: z.string().min(1), end: seconds.optional()});

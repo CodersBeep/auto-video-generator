@@ -35,6 +35,8 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
 - Check the presenter's mouth movement and gestures with the female rig; fix any rig-specific gaps, such as hair through the microphone or the portrait card overlapping her.
 - The current host look was approved on 2026-12-12 ("look A"), so this replaces that approval.
 
+**Decision (2026-12-13): host 2.** Four stills were drawn (bun and cream top; long hair and dark jacket; sari with tied-back hair; long hair and maroon top). The user picked **host 2**: `woman`, `long` night hair, `jacket` in `ink` with a `cream` collar, `tan` skin. It is now `DEFAULT_HOST_LOOK`. Long hair on the plain front rig now parts below the chin so the neck shows, and a ponytail shows only its tail from the front. All five gestures in the medium, close and angle framings, a closed mouth, and the portrait card in each framing were checked on drawn stills: no overlaps.
+
 **Done when:** you have picked a host still; the Emergency contact sheet shows the female host in every host shot with no overlaps.
 
 ## 3. Framed pictures and footage (Dhruv style)
