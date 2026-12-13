@@ -1,0 +1,479 @@
+# How to write a documentary topic JSON
+
+Dec 13, 2026 · copy of the Claude Doc https://claude.ai/artifact/NPvpCM8tpr9F2u2XJ9Bvfw (the doc is the master; update both)
+
+## Agent brief: read this first
+
+You are writing one documentary topic file for the History Stories channel. The job is done only when `python3 tools/stickman/compile_topic.py check <topic.json>` prints `"problems": []`. Notes may remain. The code enforces the rules; this doc tells you how to pass them on the first or second try.
+
+**Workflow**
+
+1. **Research.** Open the source pages you take facts from; a search snippet is not a source. Write the `facts` ledger first. Every date, number and name in the narration must match a ledger entry.
+2. **Outline** with the episode shape below. Write `say` lines before choosing pictures.
+3. **Find footage.** List candidates with `yt-dlp "ytsearch10:<query>" --print "%(id)s | %(title)s | %(channel)s | %(duration)s"`. Prefer archive channels: Prasar Bharati Archives, AP Archive, British Pathé, Reuters, ITN. Save the list to `storage/episodes/<id>/footage-candidates.md`. Leave out `start` unless you need a specific moment; the code picks a clean shot. Use `youtube_search` when any matching footage will do.
+4. **Check every soundbite by ear, in text.** Download the speech audio (`yt-dlp -f bestaudio -x --audio-format wav`), transcribe it with faster-whisper (`storage/cache/align-venv/bin/python`, model `small`, `word_timestamps=True`), and set `start` from the word times. Confirm the speaker and date from the video's own title card or transcript, not from its YouTube title alone. Write the `subtitles` yourself.
+5. **Write the beats** with the beat rules below.
+6. **Run `check`, fix every problem, run it again.** Repeat until there are no problems. The first run downloads pictures and clips, so it takes minutes. Expect 2 to 4 rounds; the shot times are estimated from word counts, so some cuts only show up as too long after a run. The table "Fixing check problems" gives the fix for each message.
+7. **Stop there.** Do not run `preview.py`: the narrated render costs money and the owner starts it. The contact sheet is made by whoever can launch Chromium.
+
+**Episode shape (every episode)**
+
+| Part | `role` | Beats | What it does |
+| --- | --- | --- | --- |
+| Hook | `cold_open` | 3 | Stakes, proof, open question (see Script structure). Date chip on the first host shot. |
+| Explanation | `chapter` | 3 chapters, 5–9 beats each | The story in time order, each ending on a cliffhanger. Titles are 2–3 words. |
+| Final blow | `chapter` | 1 chapter, 5–8 beats | The twist, then the lasting consequence. |
+| End | `end` | 1 | One line echoing the hook, no picture (`say` only). |
+
+- Narration: 380–450 words in total, about 3.5 minutes. Beats: 25–30.
+- Shows across the episode, as a guide: host 30%, clips 30%, photos 20%, pages 10%, other (number, headline, wave) 10%.
+- 1–2 soundbites per episode when a real speech exists; never more than 3.
+- `meta`: `id` (kebab case, same as the file name), `title`, `series: "History Stories"`, `publish_at` (`2099-01-01T00:00:00+05:30` until scheduled) and `youtube` (title, description, 5 tags). Top level: `version: 2`, `subject` (the Wikidata id of the topic).
+
+**Script structure: hook, explanation, final blow**
+
+Every script follows this arc. A list of events in order is not a script.
+
+1. **Hook (cold open, 3 beats, about 20 s).** Beat 1 states the most shocking concrete fact as stakes, not as a date line. Beat 2 is fast proof: two pictures of the consequence. Beat 3 asks the open question the video promises to answer. Example: "Near midnight on 25 June 1975, one signature switched off the world's largest democracy." / "By dawn, opposition leaders were in jail. Newspaper presses had no power." / "And all of it was legal. So how does a democracy suspend itself? And how did India get it back?"
+2. **Explanation (3 chapters).** Each chapter answers part of the question and raises the stakes. Its last beat is a cliffhanger on the host that pulls into the next chapter: "She could step down, or change the rules. She changed the rules." / "Only one institution could still stop her: the Supreme Court." / "She seemed untouchable. Then she did something nobody expected."
+3. **Final blow (the last chapter, about 40 s).** The twist that answers the hook ("The man whose case started it all took her seat."), then the lasting consequence that makes it matter today, with a source ("Now, only armed rebellion can justify such an Emergency.").
+4. **End (1 beat).** One line that echoes the hook: "One signature switched a democracy off. It took a nation of voters to switch it back on."
+
+Weak hooks to avoid: a date on its own ("On 25 June 1975, a proclamation was signed"), background ("India became independent in 1947"), or a vague question ("What really happened?").
+
+Write for the ear: short punchy sentences after long ones, contractions, rhetorical questions, a dash before a reveal.
+
+**Beat rules**
+
+- `say`: 1–2 sentences, each under 20 words, one idea each. Write numbers as the narrator should say them ("eighty-one lakh"); the ledger keeps the digits.
+- A beat over about 12 words needs `shows` with 2 or more pictures, cut on `at_word`. Each `at_word` must be a word in that beat's `say`, later than the previous cue, and leave at least 1.8 s for each show.
+- Put a host shot every 2–3 beats, with `framing` varied: `medium`, `close`, `angle`. Use the host as the cutaway when a picture would hold too long.
+- Never two bare photos in a row: give a photo `marks` or a `keyword`, or use a clip.
+- A page highlight must be words the narrator speaks early in that shot.
+- Name tags (`marks` with `label`) go only on group photos, never on a portrait of one person.
+- Use period headlines; a later one needs `"retrospective": true`.
+
+**Fixing check problems**
+
+| Message contains | Fix |
+| --- | --- |
+| `holds 5.2 s; documentary shots hold at most 4.5 s` | Add a show partway through with `at_word`, often a host shot. |
+| `shows need at least 1.8 seconds each` | Move an `at_word` one or two words later, or drop a show. |
+| `the page needs 5.7s to come in and be read` | Highlight words spoken earlier, shorten the highlight, or move the next cut later. |
+| `a documentary beat over 6 s needs at least two shot types` | Add a host shot or a different picture type to that beat. |
+| `bare photos in a row` | Add `marks` or a `keyword` to one, or swap it for a clip. |
+| `non-host shots average 3.6 s` | Cut more often: more shows per beat, shorter clips. |
+| `is not spoken in this shot` | The `at_word` is missing from `say`, or comes before the previous cue. |
+| `no face was found under the name tag` | Move the circle onto the face (use `compile_topic.py marks <topic> <beat>`), or drop the label. |
+| `the date chip must start on a host shot` | Put the chip on a beat whose first show is the host. |
+| `use a period headline or set retrospective` | Use a headline from the time, or set `"retrospective": true`. |
+| `a soundbite lasts 4 to 15` | Change the soundbite's `duration`. |
+| `yt-dlp could not process clip` with `403` | A passing YouTube error. Run `check` again. |
+| `could not find` a picture or file | Copy the exact `File:` title from the Commons page, or pick another picture. |
+
+**Limits that are easy to miss** (found by the first agent test, 2026-12-13)
+
+- Captions are at most 8 words and 48 characters. A longer one fails with only `Invalid input`.
+- Every figure on screen is checked against the ledger, captions included; even `'91` counts as a number.
+- The YouTube description, with all credits and sources, is at most 5,000 bytes. Use one URL and one source name per document across facts and pages, and keep page-level references in your notes.
+- A `number` shot needs about 2.5 s to count up; give it a few more words than a picture.
+- A date chip can lengthen its host shot; leave it 3 s before the next cut.
+- The check stops at the first kind of error (schema, then ledger, then media, then timing), so a clean round can uncover new problems.
+- Shot times are estimated from word counts; the real voice differs a little, and the render refits the cuts to it.
+- In a git worktree, tools use the main checkout's `storage/cache` (speech recogniser, clip cache), so `storage/cache/align-venv/bin/python` means the main checkout's path.
+- The shot mix percentages count shots, as a guide; only the pace rules are enforced.
+- If `yt-dlp` fails with "Sign in to confirm you're not a bot", YouTube wants browser cookies: retry later or ask the owner.
+
+**Before you hand it over**
+
+- [ ] `check` prints no problems.
+- [ ] Every number in `say` is in `facts` with an opened source.
+- [ ] Each soundbite's words, speaker and date were confirmed from its transcript.
+- [ ] The episode shape matches the table above: hook, 3 cliffhanger chapters, final blow, echo ending.
+- [ ] No YouTube video is used for more than 20 s in total.
+
+The sections below are the field reference. Where an older section gives a different limit, the documentary rules in "Dhruv-style documentary shots" win.
+
+## What a topic file is
+
+A topic file is one JSON file that describes a whole documentary: what the voice says, line by line, and what the screen shows while it says it. The pipeline turns it into a finished video with no other input. Files live in `tools/stickman/topics/<id>.json`.
+
+This guide matches the `main` branch as of 2026-12-13.
+
+The workflow is in the agent brief above. For the owner only: the narrated render is `IMAGE_GENERATOR_URL= python3 tools/stickman/preview.py storage/episodes/<id>/<id>.mp4 --job tools/stickman/topics/<id>.json` (paid voice, about 15 rupees a video).
+
+Keep finished episodes in `storage/episodes/`; the app wipes `storage/temp/` on startup.
+
+## File skeleton
+
+Every file has `version: 2`, a `meta` block, an optional `facts` ledger and a list of `chapters`. Each chapter holds `beats`; a beat is one or more spoken sentences plus what the screen shows.
+
+```json
+{
+  "version": 2,
+  "subject": "Dholavira",
+  "meta": {
+    "id": "dholavira-water",
+    "title": "How Dholavira Stored the Monsoon",
+    "series": "History Stories",
+    "publish_at": "2027-03-14T18:30:00+05:30",
+    "youtube": {"title": "...", "description": "...", "tags": ["..."]}
+  },
+  "facts": [ ... ],
+  "chapters": [
+    {"id": "open", "role": "cold_open", "beats": [ ... ]},
+    {"id": "question", "role": "question", "beats": [ ... ]},
+    {"id": "island", "role": "chapter", "title": "A city between two streams", "beats": [ ... ]},
+    {"id": "end", "role": "end", "beats": [ ... ]}
+  ]
+}
+```
+
+| Field | Required | What it does |
+| --- | --- | --- |
+| `version` | yes | Always `2`. |
+| `subject` | no | The thing the video is about; used to look up Wikidata facts for the fact check. |
+| `meta.id` | yes | Lower-case words joined by hyphens; matches the file name. |
+| `meta.title` | yes | Shown on the series card, up to 100 characters. |
+| `meta.series` | no | Series name on the cards; documentaries use "History Stories". |
+| `meta.publish_at` | yes | ISO date and time with time zone, when the queue uploads it. |
+| `meta.youtube` | yes | Upload `title`, `description` (picture credits and sources are added for you) and `tags`. |
+| `facts` | yes for documentaries | The fact ledger; see the facts section. |
+| `voice` | no | Leave out: the narrator voice comes from .env. |
+| `chapters` | yes | 1 to 14 chapters, in the role order below. |
+
+**Chapter roles, in order**
+
+| Role | How many | Purpose | Needs `title` |
+| --- | --- | --- | --- |
+| `cold_open` | 0 or 1, first | A hook before the title card; may carry a `stamp` (date and place). | no |
+| `question` | 0 or 1, before chapters | The question the video answers, usually a host beat. | no |
+| `chapter` | at least 1 | The body; each gets a chapter card with its `title`. | yes |
+| `legacy` | 0 or 1 | Why it matters today. | yes |
+| `end` | 1, last | The closing beat; the end card is added for you. | no |
+
+## Beats: lines and pictures
+
+A beat is 1 to 3 sentences (at most 60 words) and the picture or pictures shown while they are spoken. The beat lasts as long as the voice, plus a short pause.
+
+**One picture for the whole line: `show`**
+
+```json
+{
+  "id": "stairway",
+  "say": "These stone steps lead into a reservoir. When the water fell, you could walk farther down to reach it.",
+  "show": {"type": "photo", "file": "File:Water reservoir at Dholavira site.jpg", "caption": "A stepped reservoir at Dholavira"}
+}
+```
+
+**Several pictures in one line: `shows`**
+
+Each picture after the first starts when the voice says its `at_word`. The first picture never has an `at_word`; it starts with the line.
+
+```json
+{
+  "id": "drains",
+  "say": "Rain ran off the streets into covered drains, and the drains fed the reservoirs.",
+  "shows": [
+    {"type": "photo", "search": "Dholavira street drain"},
+    {"type": "photo", "search": "Dholavira reservoir", "move": "pull-out", "at_word": "reservoirs"}
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Unique in the file; lower-case words joined by hyphens. |
+| `say` | What the voice reads. Short spoken sentences; write numbers the way they should be read. |
+| `show` / `shows` | One picture, or 2 or more pictures cut on words. Use one of them, not both. |
+| `pictures` | Extra image search queries; long photo beats are split and filled from these. |
+| `over` | Up to 3 overlays (`stamp`, `number`, `person`) laid over story and map pictures only. |
+| `transition` | How this beat comes in: `cut`, `dissolve`, `leak` (warm film burn), `fade-black`, `fade-white`, `whip`, `wipe`, `slide`, `double-exposure`. Leave out for the automatic choice: film burns between photos, plain cuts around the host. |
+| `hold` | Seconds of silence after the line; default 0.4, 1.0 at a chapter's end. |
+| `music` | `bed`, `low`, `silent` or `swell`. |
+
+**Timing rules**
+
+- `at_word` must be a word that appears in `say` after the previous cut, written the same way (case and punctuation are ignored).
+- Every picture needs at least 1.8 seconds of speech, so leave about 5 words between cuts.
+- Aim for a new picture every 2 to 4 seconds; that is roughly 6 to 10 spoken words.
+- A beat shorter than 3 seconds flashes by: join it to the next one.
+
+## Picture types
+
+Every picture has a `type`. Real photos carry the cinematic look; cards explain things the photos cannot show.
+
+| Type | Use it for | Main fields |
+| --- | --- | --- |
+| `photo` | A real photo with a slow 3D move; use `clip` for real video (see below) | `file` or `search`, `caption`, `move`, `focus`, `keyword`, `style`, `grade` |
+| `split` | Two photos side by side with a glowing divider (then and now, two rivals) | `left`, `right` (each `file` or `search` plus `keyword`), `heading`, `colour` |
+| `cutout` | A photo cut out on a coloured grid, with icons popping around it | `file` or `search`, `label`, `colour`, `icons`, `keyword` |
+| `map` | Where something is | `view`, `zoom_from`, `heading`, `pins`, `routes`, `base` (`paper`, `relief`, `flat`) |
+| `title` | A big glowing word or counting number | `text`, `sub`, `style` (`count` counts up) |
+| `number` | One figure with a label | `value` ("8,840 m"), `label` |
+| `timeline` | Dated events in order | `heading`, `events` (`year`, `label`, `at_word`) |
+| `facts` | 3 to 5 short facts with icons | `heading`, `items` (`text`, `icon`, `at_word`) |
+| `chart` | Numbers over time or across items | `kind`, `heading`, `unit`, `source`, `series` |
+| `process` | Steps of how something works | `heading`, `steps` (`text`, `icon`, `at_word`) |
+| `compare` | Two sides in words | `heading`, `left`, `right`, `rows` |
+| `before_after` | One place then and now, wiped across | `before`, `after` (each `file`, `label`), `heading` |
+| `board` | Case-file evidence board: pinned photos, notes, clippings, red string | `film`, `items` (`kind`: `photo`, `note`, `clipping`) |
+| `wave` | A glowing animated line with a label | `label`, `colour`, `frequency` |
+| `document` | An old report or letter with a highlighted line | `kind`, `title`, `meta`, `lines`, `highlight`, `stamp` |
+| `wiki` / `search` / `headline` / `post` | Evidence screens: encyclopedia page, search box, news headline, social post | see the iron-pillar-evidence topic |
+| `cutaway` | Labelled parts of a building | `subject`, `reveal`, `parts` |
+| `quote` | A real quote with its source | `text`, `name`, `source` |
+| `host` | The animated presenter at the desk | `framing` (`medium`, `close`, `angle`), `gesture` (`open`, `point`, `count`, `shrug`, `none`) |
+| `story` / `person` | Drawn scenes and name cards (mostly for myths) | see death-of-baldr |
+
+**Photo with a gold keyword**
+
+```json
+{"type": "photo", "search": "Dholavira citadel", "caption": "The citadel", "move": "pan-left",
+ "keyword": {"text": "Dholavira", "sub": "Gujarat, India", "place": "right", "at_word": "Dholavira"}}
+```
+
+- `move`: `push-in` (default), `pull-out`, `pan-left`, `pan-right`. Alternate them so two photos in a row never move the same way.
+- `focus`: where the move ends: `center`, `left`, `right`, `top`, `bottom`.
+- `grade`: `warm` (default) or `bw` for genuinely old photos. `style`: `framed` (the documentary default) or `full-bleed`.
+- Keyword `place`: `top`, `center`, `bottom`, `left`, `right`. Use a keyword every 2 or 3 beats, on names, places and numbers, not on every shot.
+
+**3D photo moves and atmosphere**
+
+```json
+{"type": "photo", "search": "Dholavira reservoir", "motion": "parallax", "atmosphere": "dust"}
+```
+
+- `motion`: `parallax` (default for full-screen photos when a depth map exists) makes near parts of the photo move more than far parts, so the shot looks filmed. `flat` keeps a plain move.
+- `atmosphere`: `dust`, `haze`, `heat`, `clouds` or `rain`, drawn over the picture and under the text. Use it only where the line fits (rain on a monsoon line), not on every shot. It works on photos and clips, and on a whole beat.
+
+**Video clip**
+
+A short real clip, played muted. In a documentary it plays full screen with an old-film finish and a corner credit (see "Photos framed, footage full screen"); `"frame": "film"` puts it in the media frame instead. It is cut to 3 to 8 seconds; a longer beat holds its last frame.
+
+```json
+{"type": "clip", "search": "monsoon India dam", "caption": "A dam in the monsoon"}
+{"type": "clip", "nasa": "ARC-20191025-AAV3233-VIPERShareable-NASAWeb", "start": 12}
+{"type": "clip", "local": "clips/road-to-dholavira.mp4", "author": "Name of filmmaker",
+ "licence": "CC BY 4.0", "source": "https://example.org/the-clip-page"}
+```
+
+- Name a clip with exactly one of: `file` (a Commons video, `File:...webm`), `ia` (an Internet Archive identifier), `nasa` (a NASA video id), `search` (a query), `local` (a file you downloaded, under `clips/` beside the topic, with `author`, `licence` and `source`), or `youtube` / `youtube_search` (see "Dhruv-style documentary shots").
+- `start`: seconds into the source to begin; leave out to let the compiler skip titles and black frames.
+- Optional: `caption` (feeds the footage search; drawn only on a framed clip), `keyword`, `grade` (`warm` or `bw`), `atmosphere`, `frame` (`film` for the media frame), and `at_word` when used in `shows`.
+
+**Split screen**
+
+```json
+{"type": "split", "heading": "Delhi", "colour": "orange",
+ "left": {"file": "File:1872 photograph of the Hindu Iron Pillar....jpg", "keyword": {"text": "1872"}},
+ "right": {"search": "Iron Pillar of Delhi Qutb", "keyword": {"text": "Today"}}}
+```
+
+**Paper map with a pin**
+
+```json
+{"type": "map", "base": "paper", "view": [67.5, 21.1, 74.5, 26.2], "zoom_from": "country:India",
+ "heading": "Khadir Island, Gujarat",
+ "pins": [{"label": "Dholavira", "lat": 23.8884, "lon": 70.2133, "at_word": "Dholavira"}]}
+```
+
+`view` is `world`, `country:<name>`, `region:<state>` or a box `[west, south, east, north]` in degrees.
+
+**Counting title, host, wave**
+
+```json
+{"type": "title", "text": "1600", "sub": "years in the open air", "style": "count"}
+{"type": "host", "framing": "close", "gesture": "open"}
+{"type": "wave", "label": "Alternating current", "colour": "#59caff", "frequency": 2}
+```
+
+## Dhruv-style documentary shots
+
+Since 2026-12-13 a documentary can use copyrighted footage and pictures for a few seconds each, with a courtesy credit, like Dhruv Rathee's videos. Aim for shots of about 2 s: roughly 35% host, 35% footage, 15% highlighted pages and 10% annotated photos. Every shot either moves (a clip), points (marks), proves (a page or headline) or is the host. Full example: `tools/stickman/topics/emergency-1975.json`.
+
+**Photos framed, footage full screen**
+
+Photos sit in a rounded 16:9 frame over a blurred backdrop, with the keyword or heading above it and the caption and credit below. Set `"style": "full-bleed"` on a photo only for wide atmosphere shots such as crowds, a city or a parliament; at most 1 photo shot in 4 may be full-bleed. Portraits of one person stay as name-strip cards.
+
+Clips (footage and soundbites) play full screen by default, the way Dhruv shows archive footage: an old-film finish (oval vignette, flicker, grain, an occasional scratch), the keyword over the picture, and one small "COURTESY:" line in the top-right corner. No caption box is drawn over full-screen footage; a clip's `caption` still feeds the footage search. Set `"frame": "film"` to put a clip back in the media frame.
+
+**YouTube courtesy clips**
+
+```json
+{"type": "clip", "youtube": "rqUgz9_gC_k", "start": 3.5, "duration": 3.4,
+ "grade": "warm", "caption": "Supporters celebrate • AP Archive", "at_word": "On",
+ "keyword": {"text": "MISA", "place": "top", "at": 0.12}}
+{"type": "clip", "youtube_search": "Indira Gandhi 1975 emergency archive"}
+```
+
+- `youtube` is the 11-character video ID. `start` is seconds into the video; leave it out and the code picks the first clean shot.
+- `youtube_search` lets the code find and pick the footage itself.
+- `duration` is at most 6 s per use, and one video gives at most 20 s per episode. Clips are muted.
+- The credit reads "COURTESY: <channel>"; `courtesy` overrides the channel name. Logos of AP, ITN, Reuters and British Pathé are cropped.
+- Courtesy photos: `wikipedia_file` (an exact English Wikipedia `File:` title) or `url` plus `courtesy`.
+
+**Soundbites: a real speech in its own voice**
+
+Put the narrator's lead-in in one beat, then the speech as its own beat with `say` left empty.
+
+```json
+{"id": "victory-speech", "say": "",
+ "show": {"type": "clip", "audio": "original", "youtube": "nsJ_dRRvsBI",
+   "start": 171.6, "duration": 7.4, "speaker": "Atal Bihari Vajpayee",
+   "moment": "Janata victory rally · March 1977", "language": "hi",
+   "subtitles": [{"at": 0, "text": "But as I had made clear,", "original": "लेकिन जैसा मैंने स्पष्ट किया था"},
+                 {"at": 4.0, "text": "our fight is not a fight for the chair."}]}}
+```
+
+- `duration` is 4 to 15 s; at most 3 soundbites per episode. The narration pauses and the music ducks out.
+- `speaker` and `moment` make the lower-third. `language` is `en` or `hi`; Hindi gets English subtitles with the spoken line above.
+- Leave out `subtitles` and the speech recogniser writes them. Write them yourself when the recogniser gets the words wrong.
+- Listen before you set `start`: transcribe the video and check that the line and the date are what the label says.
+
+**Page: a highlighted book, article or document**
+
+```json
+{"type": "page", "source": "Supreme Court Reports | Indira Gandhi v. Raj Narain",
+ "text": "As a result of the above, I accept appeal No. 887 of 1975 … set aside the judgment of the High Court …",
+ "highlight": "set aside", "style": "scan", "at_word": "set"}
+```
+
+- `text` is about 300 characters, with … at cuts; `highlight` is an exact substring.
+- `mark` is `highlight`, `underline` or `redact`; `style` is `book`, `article` or `scan`.
+- `photo`, `over_photo` or `over_clip` adds an inset picture or puts the page over a dimmed one.
+- The highlight sweeps along with the spoken words. A page needs the highlight's last spoken word plus 1.2 s on screen, but a shot holds at most 4.5 s. So highlight words spoken early in the shot, or start the page later with `at_word`.
+
+**Marks: circles, boxes and arrows on a photo or clip**
+
+```json
+"marks": [{"kind": "circle", "x": 0.50, "y": 0.45, "r": 0.12, "label": "Raj Narain", "at_word": "Raj"}]
+```
+
+- Up to six marks. `kind` is `circle` (`r`), `box` (`w`, `h`, centred on x,y) or `arrow` (`to_x`, `to_y`). `color` is `red`, `white` or `yellow`.
+- Coordinates are 0–1 from the top left of the uncropped source. `compile_topic.py marks <topic> <beat>` writes a 10×10 grid of the picture to read them off.
+- `group_label` (`{text, at_word}`) names a group; `dim_previous` turns older marks white.
+- Don't put a name tag on a portrait of one person; it already has a name strip.
+
+**Number, host portrait and date chip**
+
+```json
+{"type": "number", "value": "81.3 lakh", "label": "Sterilisations recorded, 1976–77", "at_word": "Records"}
+{"type": "host", "framing": "medium", "gesture": "open",
+ "beside": {"file": "File:… Morarji Desai ….jpg", "name": "Morarji Desai", "at_word": "Morarji"}}
+"over": [{"type": "stamp", "style": "chip", "date": "21 MAR 1977", "at_word": "21", "duration": 3}]
+```
+
+- A `number` value must appear in the `facts` ledger.
+- `beside` slides a credited portrait in next to the host on the spoken word.
+- A date chip goes in the beat's `over` list and must start on a host shot.
+- Headlines dated more than 5 years after the events need `"retrospective": true`.
+
+**Host and voice**
+
+The default host is a woman with long hair in a dark jacket (chosen 2026-12-13); `meta.host` can still set another look. The narrator voice is Gemini Sulafat, set in `.env` (`GOOGLE_TTS_VOICE`, `GOOGLE_TTS_STYLE`), not in the topic.
+
+**Documentary pace rules**
+
+These are on top of the pacing rules below.
+
+| Rule | Limit | Fix |
+| --- | --- | --- |
+| One shot | at most 4.5 s | Add a second show with `at_word`, often a host cutaway. |
+| Average non-host shot | aim for 2.6 s; fails over 3.5 s | Cut to fresh pictures about every 2 s. |
+| Beat over 6 s | needs 2 or more shot types | Mix the host with a clip, photo or page. |
+| Bare photos | never two in a row; at most 25% of shots | Add marks or a keyword, or use a clip. |
+| Full-bleed photos | at most 1 in 4 photo shots (clips are full screen and do not count) | Leave photos framed. |
+| Title cards | at most 1 per chapter or 5% of runtime | Use a keyword over footage instead. |
+| Show length | at least 1.8 s each | Move `at_word` to a later word. |
+| Soundbites | 4–15 s, at most 3 | Exempt from the 4.5 s rule, but they count toward the average. |
+
+## Pictures: where they come from
+
+Use only real photos with a free licence: public domain, CC0, CC BY or CC BY-SA. Never NC or ND licences, never Pexels or Unsplash, never AI-generated images. Credits go on screen and into the YouTube description automatically. (Documentaries may also use courtesy pictures and footage; see "Dhruv-style documentary shots".)
+
+**Two ways to name a picture**
+
+- `"file": "File:Water reservoir at Dholavira site.jpg"`: an exact Wikimedia Commons title. Best when you have checked the photo shows exactly what the line says.
+- `"search": "Dholavira stepped reservoir"`: the compiler searches Wikimedia Commons, Openverse, the Met and the Art Institute of Chicago, keeps only allowed licences, and picks the best unused match.
+
+**Writing good searches**
+
+- Name the place and the thing: "Dholavira citadel gate", not "ancient gate".
+- One subject per query; add the period for museum objects ("Harappan seal Indus").
+- After a check or sheet, look at every photo the search chose. A picture that does not show what the line says is a factual error: swap it for an exact `file`.
+
+**Rules the compiler enforces**
+
+- No photo appears twice in one video.
+- Each photo keeps one smooth move for its whole time on screen; there are no re-crop jump cuts.
+
+**Where free clips come from**
+
+- `search` on a clip looks in Wikimedia Commons, the Internet Archive and NASA. Only public domain, CC0, CC BY and CC BY-SA clips pass.
+- A clip is used only when its title names the place or subject and matches the line.
+
+## Facts: the ledger
+
+Every number, year, date, measurement and percentage in the narration or on screen must match a fact in the ledger, or the check fails and names the beat and the number. Sources are listed in the YouTube description, and cards that show a ledger number get a small "Source: ..." tag.
+
+```json
+"facts": [
+  {"id": "mass", "claim": "The pillar weighs more than six tonnes", "value": "6 tonnes",
+   "source": "https://en.wikipedia.org/wiki/Iron_pillar_of_Delhi"},
+  {"id": "age", "claim": "Approximate age of the Iron Pillar", "value": "1,600 years",
+   "source": "https://insa.ndl.gov.in/items/02e942a5-a31c-479e-bd27-6ccdeb4f2186/full", "estimate": true}
+]
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `id` | yes | A short name for the fact. |
+| `claim` | yes | The fact in plain words. |
+| `value` | yes | The number as you use it ("1,600 years", "7.2 m", 2021). |
+| `source` | yes | An https link to the page that states it. Open the page and read it; a search snippet is not a source. |
+| `quote` | no | The exact sentence from the source. |
+| `publisher` | no | Name shown on the source tag ("UNESCO"); taken from the link when left out. |
+| `estimate` | no | `true` when the value is approximate. |
+
+**Rules**
+
+- "1,600", "1600" and "sixteen hundred" all match the same fact; ranges, BCE/CE and units are understood.
+- An `estimate` fact must be hedged in the narration: "about", "around", "roughly", "nearly", "estimated" before the number, or "or so" after it.
+- Prefer primary or official sources, then Wikipedia.
+- When sources disagree, say so or give the range, never one invented exact year.
+- If you cannot confirm a number, cut it or hedge it. Never guess.
+
+## Pacing rules and common errors
+
+**For documentaries the stricter limits in "Documentary pace rules" apply:** a shot holds at most 4.5 s, not the 6.5 s or 5 s below.
+
+The check runs the quality gate on the compiled video. It passes only when every rule below holds.
+
+| Rule | Limit | Fix |
+| --- | --- | --- |
+| Beat length | at least 3 s | Join a short beat to its neighbour. |
+| Photo hold | at most 6.5 s per photo | Add a second picture with `at_word`, add `pictures` queries, or split the line. |
+| Story shot hold | at most 5 s between cuts | Split the line or add a picture. |
+| Nothing new on a card | at most 8 s | Reveal its parts on later words (`at_word` on items) or shorten the line. |
+| Heading alone on a step card | at most 2.5 s before the first part | Time the first item to an earlier word. |
+| Same picture kind in a row | at most 2 | Put a different kind between them (photo, map, title, card). |
+| Kinds per chapter | at least 3 | Mix photos with a map, a title, a split or a card. |
+| Facts | every number sourced | Add it to the ledger, hedge it, or cut it. |
+
+**Common errors**
+
+| Message says | Cause | Fix |
+| --- | --- | --- |
+| `the first picture starts at the first word` | The first entry in `shows` has an `at_word`. | Remove it from the first entry. |
+| `needs its at_word after the preceding cut` | The word is not in `say`, or comes before the previous cut. | Use a word that appears later in the line, spelled the same. |
+| `shows need at least 1.8 seconds each` | Cuts are too close together. | Pick words further apart, or use fewer pictures. |
+| `use an exact Commons title beginning with File:` | The `file` value is a URL or is missing `File:`. | Copy the title from the Commons page, starting with `File:`. |
+| `... is not allowed` (licence) | The picture is NC, ND or unknown. | Choose another picture. |
+| unsourced number in beat ... | A figure has no ledger fact. | Add the fact with a source, or remove the figure. |
+| `holds ... s with one move` | One photo is on screen too long. | Add a picture or split the line. |
+| `the end card shows the line itself; leave out show and over` | The `end` beat has a picture. | Remove `show` and `over` from the end beat. |
+
+## Complete example
+
+The full model for a real episode is `tools/stickman/topics/emergency-1975.json`. Read it before you start.
