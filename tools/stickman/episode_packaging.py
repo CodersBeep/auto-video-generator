@@ -39,6 +39,20 @@ STORY_CTAS = DOCUMENTARY_CTAS  # documentary is the channel's main genre (myths 
 DEFAULT_SERIES = "History Stories"
 
 
+def courtesy_sources(episode):
+    """Collect one description credit per source and courtesy name."""
+    import commons
+
+    sources = {}
+    for scene in episode["scenes"]:
+        for item in (*commons.photos(scene), scene.get("clip")):
+            if item and item.get("licence") == "courtesy":
+                name = re.sub(r"^courtesy\s*:\s*", "", item.get("courtesy") or item["author"], flags=re.I)
+                url = item["file_url"]
+                sources.setdefault((name, url), f"{name} — {url}")
+    return list(sources.values())
+
+
 def series_names():
     """(series, channel) for the spoken series line and the closing call to action.
 

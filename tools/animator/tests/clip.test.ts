@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {createElement, type ReactElement} from "react";
 import {test} from "node:test";
-import {clipFrame} from "../src/documentary/Photo";
+import {clipFrame, clipVisible} from "../src/documentary/Photo";
 import {documentaryPicture} from "../src/engine/Episode";
 import {check} from "../src/spec/check";
 import {stageImages} from "../src/spec/images";
@@ -43,6 +43,20 @@ test("clip shows validate sources, local credits and the source start time", () 
   }
 });
 
+test("courtesy show inputs require a valid ID and explicit source time or a query", () => {
+  const youtube = {type: "clip", youtube: "eBy-11lucFE", start: 0, duration: 6, frame: "film"};
+  assert.ok(Beat.safeParse({...beat, show: youtube}).success);
+  assert.ok(Beat.safeParse({...beat, show: {type: "clip", youtube_search: "Emergency footage"}}).success);
+  for (const show of [{...youtube, start: undefined}, {...youtube, youtube: "short"},
+    {...youtube, duration: 6.1}, {...youtube, search: "other"}, {...local, courtesy: "Archive"}]) {
+    assert.equal(Beat.safeParse({...beat, show}).success, false);
+  }
+  const photo = {type: "photo", url: "https://example.org/photo.jpg"};
+  assert.ok(Beat.safeParse({...beat, show: {...photo, courtesy: "Local archive"}}).success);
+  assert.equal(Beat.safeParse({...beat, show: photo}).success, false);
+  assert.ok(Beat.safeParse({...beat, show: {type: "photo", wikipedia_file: "File:Movie.jpg"}}).success);
+});
+
 test("the episode stages required clips and the sheet labels them", t => {
   const episode = Episode.parse(input);
   assert.deepEqual(check(input).problems, []);
@@ -75,4 +89,28 @@ test("the muted archival player carries its grade, caption and credit and holds 
   assert.equal(clipFrame(10, 24, 3.1), 10);
   assert.equal(clipFrame(100, 24, 3.1), 74);
   assert.equal(clipFrame(90, 30, 3), 89);
+});
+
+test("courtesy footage stops at its display limit and draws a film border and small-caps credit", () => {
+  const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
+    renderToStaticMarkup: (node: ReactElement) => string;
+  };
+  const courtesy = {...clip, licence: "courtesy", courtesy: "Courtesy: AP Archive",
+    display_seconds: 2, frame: "film"};
+  const scene = {...input.scenes[0], clip: courtesy};
+  const episode = Episode.parse({scenes: [scene]});
+  const render = (t: number) => renderToStaticMarkup(createElement(Player, {
+    component: () => documentaryPicture(episode, episode.scenes[0], resolveTheme(episode.theme), t, episode.fps, 1920, 1080),
+    compositionWidth: 1920, compositionHeight: 1080, durationInFrames: 144, fps: episode.fps, controls: false,
+  }));
+  const active = render(1);
+  assert.match(active, /border-radius:1.5cqh/);
+  assert.match(active, /<video[^>]+muted/);
+  assert.match(active, /font-variant-caps:small-caps/);
+  assert.match(active, /COURTESY: AP Archive/);
+  assert.doesNotMatch(render(2), /<video|data-courtesy/);
+  assert.ok(sheetMoments(episode)[0].at < 2);
+  assert.equal(clipVisible(143, 24, 6), true);
+  assert.equal(clipVisible(144, 24, 6), false);
+  assert.equal(Episode.safeParse({scenes: [{...scene, clip: {...courtesy, display_seconds: 6.1}}]}).success, false);
 });

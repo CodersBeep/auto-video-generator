@@ -217,7 +217,8 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
   }
   if (scene.card?.chapter) return (
     <AbsoluteFill style={{background: "#39323b"}}>
-      {nextScene && <AbsoluteFill style={{filter: "blur(14px) brightness(0.66)", transform: "scale(1.04)"}}>
+      {nextScene && !hasCourtesyMedia(nextScene) &&
+        <AbsoluteFill style={{filter: "blur(14px) brightness(0.66)", transform: "scale(1.04)"}}>
         {documentaryPicture(episode, nextScene, theme, 0, fps, width, height)
           ?? <SceneFrame episode={episode} scene={nextScene} frame={0} fps={fps} context={nextContext} showTitles={false} />}
       </AbsoluteFill>}
@@ -255,6 +256,14 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
         context={episodeShots(episode, sceneGround)[episode.scenes.indexOf(source)]} />
     </AbsoluteFill>
   );
+}
+
+function hasCourtesyMedia(scene: EpisodeSpec["scenes"][number]): boolean {
+  const cutout = scene.cutout;
+  return scene.clip?.licence === "courtesy" || scene.photo?.licence === "courtesy" ||
+    (cutout?.layout === "subject" && cutout.photo.licence === "courtesy") ||
+    Boolean(scene.board?.items.some(item => item.kind === "photo" && item.photo.licence === "courtesy") ||
+      (cutout?.layout === "wall" && cutout.items.some(item => item.photo.licence === "courtesy")));
 }
 
 /** Full-frame pictures that can sit over the story's place (a scene's `backdrop`) instead of a flat card. */

@@ -170,6 +170,13 @@ def problems(job, draw=True):
     return found
 
 
+def asset_folder(path):
+    """Queue transitions move the JSON while its assets stay in queued."""
+    folder = Path(path).parent
+    queued = folder.parent / "queued"
+    return queued if folder.name == "rendering" and queued.is_dir() else folder
+
+
 def load(path):
     """The job in the file, or ValueError naming what is wrong with its header. A topic file comes back compiled:
     {"publish_at", "youtube", "episode", "topic", "notes"}."""
@@ -184,11 +191,7 @@ def load(path):
         found = found or [f"meta.{problem}" for problem in copy_problems(topic_header(topic))]
         if found:
             raise ValueError(f"The topic {path} is invalid: " + "; ".join(found))
-        folder = Path(path).parent
-        # Queue transitions move the job JSON. Authored media stays beside the original queued job.
-        if folder.name == "rendering" and (folder.parent / "queued").is_dir():
-            folder = folder.parent / "queued"
-        episode, notes = compile_topic.compile_topic(topic, folder=folder)
+        episode, notes = compile_topic.compile_topic(topic, folder=asset_folder(path))
         return {**topic_header(topic), "episode": episode, "topic": topic, "notes": notes}
     found = header_problems(job)
     if found:
@@ -241,6 +244,15 @@ def main(argv=None):
     found = problems(job)
     if found:
         print("\n".join(found), file=sys.stderr)
+        return 1
+    import clips
+    import commons
+
+    try:
+        commons.stage_images(episode, args.job.parent, source=args.episode.parent)
+        clips.stage(episode, args.job.parent, source=args.episode.parent)
+    except ValueError as error:
+        print(error, file=sys.stderr)
         return 1
     args.job.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.job.with_name(args.job.name + ".part")  # the intake ignores files until they are complete

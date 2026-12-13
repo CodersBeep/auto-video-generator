@@ -7,6 +7,7 @@ import re
 
 import ai_episode
 import commons
+from episode_packaging import courtesy_sources
 import facts
 
 MIN_CHAPTER = 10
@@ -102,8 +103,9 @@ def attributed_description(episode, description, chapters="", ledger_sources=Non
     credits, footage, sources = {}, {}, {}
     for scene in episode["scenes"]:
         for photo in commons.photos(scene):
-            credits.setdefault((photo.get("src"), photo["file_url"]), photo)
-        if clip := scene.get("clip"):
+            if photo["licence"] != "courtesy":
+                credits.setdefault((photo.get("src"), photo["file_url"]), photo)
+        if (clip := scene.get("clip")) and clip["licence"] != "courtesy":
             footage.setdefault((clip["file_url"], clip["author"], clip["licence"]), clip)
         for kind, label in (("wiki", "title"), ("headline", "outlet"), ("post", "name")):
             if evidence := scene.get(kind):
@@ -125,7 +127,8 @@ def attributed_description(episode, description, chapters="", ledger_sources=Non
                 elif line.strip():
                     sources.setdefault(line, line.strip())
             description = "\n\n".join(part for part in (description[:heading.start()].rstrip(), rest) if part)
-    if credits or footage or sources:
+    courtesy = courtesy_sources(episode)
+    if credits or footage or sources or courtesy:
         blocks = []
         if sources:
             blocks.append("Sources\n" + "\n".join(sources.values()))
@@ -136,6 +139,8 @@ def attributed_description(episode, description, chapters="", ledger_sources=Non
                 if group:
                     parts.append(heading + "\n" + "\n".join(" — ".join(item[key] for key in fields)
                                                            for item in group.values()))
+            if courtesy:
+                parts.append("Courtesy\n" + "\n".join(courtesy))
             return "\n\n".join(parts).replace("<", "‹").replace(">", "›")
 
         fields = ("author", "licence", "file_url")
@@ -144,7 +149,8 @@ def attributed_description(episode, description, chapters="", ledger_sources=Non
             block = credit_block(fields)
         room = 5000 - len(block.encode("utf-8"))
         if room < 0:
-            label = "source and picture credits" if footage else "source and photo credits" if sources else "Photos credits block"
+            label = ("source and picture credits" if footage or courtesy else
+                     "source and photo credits" if sources else "Photos credits block")
             raise ValueError(f"YouTube description: the {label} exceeds 5000 bytes")
         chapters_size = len(chapters.encode("utf-8")) + 2 if chapters else 0
         if chapters_size > room:

@@ -6,7 +6,8 @@ import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase,
   CommonsTitle, HostLook, HostShot, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
-  Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, splitFields, waveFields} from "./schema";
+  Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle,
+  courtesyText, splitFields, waveFields} from "./schema";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -297,7 +298,9 @@ export const QuoteShow = z.object({
 export const PersonShow = z.object({type: z.literal("person"), ...personFields}).strict();
 
 const pictureQuery = z.string().trim().min(1).max(240);
-const pictureInput = {file: CommonsTitle.optional(), search: pictureQuery.optional()};
+const photoFileInput = {file: CommonsTitle.optional(), wikipedia_file: CommonsTitle.optional(),
+  url: clipSource.optional(), courtesy: courtesyText.optional()};
+const pictureInput = {...photoFileInput, search: pictureQuery.optional()};
 
 export const PhotoShow = z.object({
   type: z.literal("photo"),
@@ -319,11 +322,16 @@ export const ClipShow = z.object({
   ia: archiveId.optional(),
   nasa: z.string().trim().min(1).max(240).regex(/^[^\x00-\x1f\x7f/\\]+$/u).optional(),
   search: pictureQuery.optional(),
+  youtube: z.string().trim().regex(/^[A-Za-z0-9_-]{11}$/, "use an 11-character YouTube video ID").optional(),
+  youtube_search: pictureQuery.optional(),
   local: z.string().trim().max(260).regex(/^clips\/(?:[\p{L}\p{N}_ -][\p{L}\p{N}_ .-]*\/)*[\p{L}\p{N}_ -][\p{L}\p{N}_ .-]*\.mp4$/iu).optional(),
   author: z.string().trim().min(1).max(200).optional(),
   licence: clipLicence.optional(),
   source: clipSource.optional(),
   start: z.number().finite().nonnegative().optional(),
+  duration: z.number().positive().max(6).optional(),
+  courtesy: courtesyText.optional(),
+  frame: clipFrameStyle.optional(),
   grade: clipGrade,
   caption: label(8, 48).optional(),
   atmosphere: Atmosphere.optional(),
@@ -362,7 +370,7 @@ export const FactsShow = z.object({
 const boardItem = {id: evidenceId, ...timing};
 export const BoardShow = z.object({type: z.literal("board"), ...boardFields,
   items: z.array(z.discriminatedUnion("kind", [
-    z.object({...boardItem, kind: z.literal("photo"), file: CommonsTitle, ...boardPhotoFields}).strict(),
+    z.object({...boardItem, kind: z.literal("photo"), ...photoFileInput, ...boardPhotoFields}).strict(),
     z.object({...boardItem, kind: z.literal("note"), ...boardNoteFields}).strict(),
     z.object({...boardItem, kind: z.literal("clipping"), ...boardClippingFields}).strict(),
   ])).min(1).max(6),
@@ -373,7 +381,7 @@ export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
   layout: z.enum(["subject", "wall"]).default("subject"), ...pictureInput,
   ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
   icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
-  items: z.array(z.object({file: CommonsTitle, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
+  items: z.array(z.object({...photoFileInput, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
 }).strict();
 
 export const TitleShow = z.object({type: z.literal("title"), ...titleFields, ...timing}).strict();
@@ -442,6 +450,18 @@ export const Beat = z.object({
   }
 });
 
+function checkPhotoSource(input: {file?: string; search?: string; wikipedia_file?: string; url?: string; courtesy?: string},
+  issue: (message: string, path: (string | number)[]) => void, path: (string | number)[], searchAllowed = false) {
+  const {file, search, wikipedia_file, url, courtesy} = input;
+  if ([file, search, wikipedia_file, url].filter(Boolean).length !== 1) {
+    issue(`give one of file, wikipedia_file, url${searchAllowed ? " or search" : ""} for a photo`, [...path, "file"]);
+  }
+  if (url && !courtesy) issue("a direct photo URL requires courtesy", [...path, "courtesy"]);
+  if (courtesy && !url && !wikipedia_file) {
+    issue("courtesy belongs to a wikipedia_file or a direct photo URL", [...path, "courtesy"]);
+  }
+}
+
 function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: z.infer<typeof Over>[]},
   issue: (message: string, path: (string | number)[]) => void) {
   const spoken = new Set(tokens(beat.say));
@@ -478,17 +498,23 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
   }
   if (beat.show?.type === "board") {
     boardReferences(beat.show, (message, path) => issue(message, ["show", ...path]));
-    beat.show.items.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
+    beat.show.items.forEach((over, i) => {
+      const path = ["show", "items", i];
+      if (over.kind === "photo") checkPhotoSource(over, issue, path);
+      timed.push({over, path});
+    });
   }
   if (beat.show?.type === "photo" || (beat.show?.type === "cutout" && beat.show.layout === "subject")) {
-    if (Boolean(beat.show.file) === Boolean(beat.show.search)) {
-      issue("give either a Commons file or an image search query", ["show", "file"]);
-    }
+    checkPhotoSource(beat.show, issue, ["show"], true);
   }
   if (beat.show?.type === "clip") {
-    const {file, ia, nasa, search, local, author, licence, source} = beat.show;
-    if ([file, ia, nasa, search, local].filter(Boolean).length !== 1) {
-      issue("give one of file, ia, nasa, search or local for a clip", ["show", "type"]);
+    const {file, ia, nasa, search, local, author, licence, source, youtube, youtube_search, start, duration, courtesy} = beat.show;
+    if ([file, ia, nasa, search, local, youtube, youtube_search].filter(Boolean).length !== 1) {
+      issue("give one of file, ia, nasa, search, local, youtube or youtube_search for a clip", ["show", "type"]);
+    }
+    if (youtube && start === undefined) issue("start is required for a YouTube ID", ["show", "start"]);
+    if (!youtube && !youtube_search && (duration !== undefined || courtesy)) {
+      issue("duration and courtesy belong to YouTube clips", ["show"]);
     }
     if (local && !(author && licence && source)) {
       issue("give the author, licence and source URL for the local clip", ["show", "local"]);
@@ -504,9 +530,11 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     }
     if (cutout.layout === "wall") {
       if (!cutout.items) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
-      if (cutout.file || cutout.search || cutout.icons.length || cutout.eye_bar || cutout.eyes) {
-        issue("file, search, icons and the eye bar belong to the subject layout", ["show"]);
+      if (cutout.file || cutout.search || cutout.wikipedia_file || cutout.url || cutout.courtesy ||
+          cutout.icons.length || cutout.eye_bar || cutout.eyes) {
+        issue("the subject photo, icons and the eye bar belong to the subject layout", ["show"]);
       }
+      cutout.items?.forEach((item, i) => checkPhotoSource(item, issue, ["show", "items", i]));
     } else {
       if (cutout.items) issue("items belong to the wall layout", ["show", "items"]);
       eyeBarProblems(cutout, (message, path) => issue(message, ["show", ...path]));
@@ -775,13 +803,13 @@ export function topicManifest() {
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
     host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?}: the desk presenter. Set meta.host once using a cast look, or use the default presenter.",
-    photo: "{file (exact Commons File: title) or search (image query), style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, at_word or at}: credited photo. Full-bleed photos use parallax when depth is available.",
-    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (video query), or local (clips/name.mp4 with author, licence and source URL); start? (seconds into the source), caption?, keyword?, grade? (warm|bw), atmosphere?}: credited, silent full-bleed video.",
+    photo: "{file (exact Commons File: title), search (image query), wikipedia_file (exact English Wikipedia File: title), or url (direct image URL with required courtesy); courtesy?, style? (full-bleed|framed), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, at_word or at}: credited photo. Wikipedia defaults to its author or Wikipedia. Use real images only. Full-bleed photos use parallax when depth is available.",
+    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (free archive video query), local (clips/name.mp4 with author, licence and source URL), youtube (11-character ID), or youtube_search (footage query); start? (seconds into the source, required with youtube), duration? (YouTube only, defaults to shot length, max 6 s), courtesy? (YouTube only, defaults to channel), frame? (film), caption?, keyword?, grade? (warm|bw), atmosphere?}: silent archival footage. Limit YouTube to 20 s per video per episode. Courtesy credits appear on screen and in the YouTube description.",
     keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",
     split: "{left, right ({file or search, keyword?}), heading?, colour? (orange|blue)}: two credited photos with a glowing divider.",
     wave: "{label, colour? (#RRGGBB), frequency? (0.5–8 cycles across the frame)}: a glowing sine wave.",
-    board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
-    cutout: "{colour, label?, keyword?, layout: subject|wall}. Subject: file or search, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, caption?, tone?, at_word or at}; 3-6).",
+    board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, wikipedia_file, or url with courtesy (see photo), caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
+    cutout: "{colour, label?, keyword?, layout: subject|wall}. Subject: same sources as photo, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, wikipedia_file, or url with courtesy (see photo), caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
     search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",
