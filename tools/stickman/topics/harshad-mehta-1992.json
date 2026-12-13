@@ -1,0 +1,942 @@
+{
+  "version": 2,
+  "subject": "Q85726690",
+  "meta": {
+    "id": "harshad-mehta-1992",
+    "title": "The 1992 Harshad Mehta Securities Scam",
+    "series": "History Stories",
+    "publish_at": "2099-01-01T00:00:00+05:30",
+    "youtube": {
+      "title": "How Harshad Mehta’s 1992 Securities Scam Worked",
+      "description": "How bank funds reached the stock market, how Sucheta Dalal exposed the securities scam, and how Indian trading changed in its wake.",
+      "tags": [
+        "Harshad Mehta",
+        "1992 securities scam",
+        "Sucheta Dalal",
+        "Bombay Stock Exchange",
+        "Indian economic history"
+      ]
+    }
+  },
+  "facts": [
+    {
+      "id": "bse-archive",
+      "claim": "Journeyman dates its Bombay Stock Exchange trading-floor footage to 1995.",
+      "value": 1995,
+      "source": "https://www.youtube.com/watch?v=FuIn7JtP9WQ",
+      "publisher": "Journeyman Footage"
+    },
+    {
+      "id": "screen-archive",
+      "claim": "AP records its footage of Mumbai share traders at terminals on 8 February 2006.",
+      "value": 2006,
+      "source": "https://www.youtube.com/watch?v=IQst6zNrLno",
+      "publisher": "AP Archive"
+    },
+    {
+      "id": "event-year",
+      "claim": "The irregularities in securities trading were exposed in 1992.",
+      "value": 1992,
+      "source": "https://www.indiabudget.gov.in/budget_archive/es1992-93/3%20Money%20and%20Finance.pdf#page=18",
+      "publisher": "Economic Survey"
+    },
+    {
+      "id": "july-sensex",
+      "claim": "The OECD records the Sensex at 2,000 in July 1991.",
+      "value": 2000,
+      "source": "https://www.oecd.org/content/dam/oecd/en/publications/reports/1999/10/the-economics-and-politics-of-transition-to-an-open-market-economy_g17a160f/487223334520.pdf#page=38",
+      "publisher": "OECD Development Centre"
+    },
+    {
+      "id": "july-year",
+      "claim": "The Sensex crossed 2,000 in July 1991.",
+      "value": "July 1991",
+      "source": "https://www.oecd.org/content/dam/oecd/en/publications/reports/1999/10/the-economics-and-politics-of-transition-to-an-open-market-economy_g17a160f/487223334520.pdf#page=38",
+      "publisher": "OECD Development Centre"
+    },
+    {
+      "id": "march-year",
+      "claim": "The Sensex reached a monthly close of 4,285 in March 1992.",
+      "value": "March 1992",
+      "source": "https://www.indiabudget.gov.in/budget_archive/es96-97/CHAP4.HTM",
+      "publisher": "Economic Survey"
+    },
+    {
+      "id": "april-year",
+      "claim": "The Sensex had lost about half its value by the April 1993 monthly close.",
+      "value": "April 1993",
+      "source": "https://www.indiabudget.gov.in/budget_archive/es96-97/CHAP4.HTM",
+      "publisher": "Economic Survey"
+    },
+    {
+      "id": "unreconciled",
+      "claim": "The Economic Survey reported an estimated ₹3,543 crore in unreconciled amounts across banks, rounded in narration to about ₹3,500 crore.",
+      "value": "3,500 crore rupees",
+      "source": "https://www.indiabudget.gov.in/budget_archive/es1992-93/3%20Money%20and%20Finance.pdf#page=18",
+      "publisher": "Economic Survey",
+      "estimate": true
+    },
+    {
+      "id": "reported-estimate",
+      "claim": "The 1992–93 Economic Survey cites the Janakiraman Committee's estimate of unreconciled amounts.",
+      "value": "3,543 crore rupees",
+      "source": "https://www.indiabudget.gov.in/budget_archive/es1992-93/3%20Money%20and%20Finance.pdf#page=18",
+      "publisher": "Economic Survey",
+      "estimate": true
+    },
+    {
+      "id": "broker",
+      "claim": "Harshad Mehta was an Indian stockbroker known as the Big Bull.",
+      "value": 1992,
+      "source": "https://www.moneylife.in/article/the-scam-of-1992-revisited/25164.html",
+      "publisher": "Moneylife"
+    },
+    {
+      "id": "market-following",
+      "claim": "Sucheta Dalal describes the attention paid to Mehta and his stock picks.",
+      "value": 2001,
+      "source": "https://imsports.rediff.com/business/2001/dec/31dalal.htm",
+      "publisher": "Rediff"
+    },
+    {
+      "id": "sensex",
+      "claim": "The Bombay Stock Exchange's benchmark Sensex climbed from about 2,000 in July 1991 to 4,285 at the March 1992 monthly close.",
+      "value": "March 1992",
+      "source": "https://www.oecd.org/content/dam/oecd/en/publications/reports/1999/10/the-economics-and-politics-of-transition-to-an-open-market-economy_g17a160f/487223334520.pdf#page=38",
+      "publisher": "OECD Development Centre"
+    },
+    {
+      "id": "sensex-rise",
+      "claim": "The Sensex more than doubled between July 1991 and March 1992.",
+      "value": "March 1992",
+      "source": "https://www.oecd.org/content/dam/oecd/en/publications/reports/1999/10/the-economics-and-politics-of-transition-to-an-open-market-economy_g17a160f/487223334520.pdf#page=38",
+      "publisher": "OECD Development Centre"
+    },
+    {
+      "id": "march-close",
+      "claim": "The March 1992 monthly Sensex close was 4,285.",
+      "value": 4285,
+      "source": "https://www.indiabudget.gov.in/budget_archive/es96-97/CHAP4.HTM",
+      "publisher": "Economic Survey"
+    },
+    {
+      "id": "april-close",
+      "claim": "The April 1993 monthly Sensex close was 2,122.30.",
+      "value": "2,122.30",
+      "source": "https://www.indiabudget.gov.in/budget_archive/es96-97/CHAP4.HTM",
+      "publisher": "Economic Survey"
+    },
+    {
+      "id": "market-fall",
+      "claim": "The Sensex lost 50.47 percent between the March 1992 and April 1993 monthly closes.",
+      "value": "half",
+      "source": "https://www.indiabudget.gov.in/budget_archive/es96-97/CHAP4.HTM",
+      "publisher": "Economic Survey"
+    },
+    {
+      "id": "deal",
+      "claim": "A ready-forward deal paired a sale of government securities with an agreement to buy them back at a higher price, effectively a secured short-term loan.",
+      "value": "15 days",
+      "source": "https://iima.ac.in/sites/default/files/rnpfiles/1992-09-01jrvarma.pdf",
+      "publisher": "IIM Ahmedabad"
+    },
+    {
+      "id": "receipt",
+      "claim": "A bank receipt acknowledged payment and promised subsequent delivery of the securities.",
+      "value": 1992,
+      "source": "https://the1991project.com/sites/default/files/2023-07/1992-93%20Janakiraman%20Committee%20Reports.PDF#page=95",
+      "publisher": "Janakiraman Committee"
+    },
+    {
+      "id": "karad-metropolitan",
+      "claim": "Authorities reported insufficient backing against bank receipts or transfer forms issued by Bank of Karad and Metropolitan Co-operative Bank.",
+      "value": "July 1992",
+      "source": "https://rsdebate.nic.in/bitstream/123456789/219248/1/PQ_164_21071992_U1237_p201_p203.pdf#page=2",
+      "publisher": "Rajya Sabha"
+    },
+    {
+      "id": "money-flow",
+      "claim": "Investigators traced funds, including public-sector money, from banks through brokers into shares.",
+      "value": 1992,
+      "source": "https://www.oecd.org/content/dam/oecd/en/publications/reports/1999/10/the-economics-and-politics-of-transition-to-an-open-market-economy_g17a160f/487223334520.pdf#page=38",
+      "publisher": "OECD Development Centre"
+    },
+    {
+      "id": "broker-payments",
+      "claim": "Bank payments ostensibly destined for other banks instead went directly or indirectly into brokers' accounts.",
+      "value": 1992,
+      "source": "https://www.indiabudget.gov.in/budget_archive/es1992-93/3%20Money%20and%20Finance.pdf#page=18",
+      "publisher": "Economic Survey"
+    },
+    {
+      "id": "shortfall",
+      "claim": "An SBI reconciliation identified transactions with Mehta for which SBI had delivered neither securities nor bank receipts.",
+      "value": "March 1992",
+      "source": "https://iima.ac.in/sites/default/files/rnpfiles/1992-09-01jrvarma.pdf#page=17",
+      "publisher": "IIM Ahmedabad"
+    },
+    {
+      "id": "report",
+      "claim": "Sucheta Dalal broke the story of the State Bank of India shortfall in The Times of India on 23 April 1992.",
+      "value": "23 April 1992",
+      "source": "https://www.moneylife.in/article/the-scam-of-1992-revisited/25164.html",
+      "publisher": "Moneylife"
+    },
+    {
+      "id": "front-page",
+      "claim": "Basu and Dalal reproduce the wording of the original Times of India headline, which called the broker the Big Bull in the report.",
+      "value": "500 crore rupees",
+      "source": "https://cloud9.shauryasoft.com/media/wcp-2312081213-0638667531-3.pdf#page=38",
+      "publisher": "Debashis Basu and Sucheta Dalal"
+    },
+    {
+      "id": "crash",
+      "claim": "The stock market boom collapsed in April 1992 after the discovery of irregular securities transactions.",
+      "value": "April 1992",
+      "source": "https://www.oecd.org/content/dam/oecd/en/publications/reports/1999/10/the-economics-and-politics-of-transition-to-an-open-market-economy_g17a160f/487223334520.pdf#page=38",
+      "publisher": "OECD Development Centre"
+    },
+    {
+      "id": "janakiraman",
+      "claim": "The Reserve Bank of India appointed the Janakiraman Committee to investigate securities transactions.",
+      "value": 1992,
+      "source": "https://www.indiabudget.gov.in/budget_archive/es1992-93/3%20Money%20and%20Finance.pdf#page=18",
+      "publisher": "Economic Survey"
+    },
+    {
+      "id": "joint-committee",
+      "claim": "Parliament set up a Joint Parliamentary Committee to investigate, fix responsibility and recommend reforms.",
+      "value": 1992,
+      "source": "https://www.indiabudget.gov.in/budget_archive/es1992-93/3%20Money%20and%20Finance.pdf#page=18",
+      "publisher": "Economic Survey"
+    },
+    {
+      "id": "maruti",
+      "claim": "A special court convicted Mehta in the case involving Maruti Udyog funds. The Supreme Court majority upheld the conviction after his death.",
+      "value": 2003,
+      "source": "https://pdf.lawlens.in/9110e1a9-ef20-474e-9f78-41c2a7495e4b#page=1",
+      "publisher": "Supreme Court of India"
+    },
+    {
+      "id": "death",
+      "claim": "Mehta died at Thane Civil Hospital while in judicial custody on 31 December 2001.",
+      "value": "31 December 2001",
+      "source": "https://news.rediff.com/money/2001/dec/31mehta.htm",
+      "publisher": "Rediff"
+    },
+    {
+      "id": "bank-controls",
+      "claim": "The government and RBI took measures to address systemic deficiencies after the 1992 inquiry.",
+      "value": "1992 securities scam",
+      "source": "https://sansad.in/getFile/writereaddata/InvestigativeJPC/InvestigativeJPC_635612541266248975.pdf?source=loksabhaph#page=331",
+      "publisher": "Lok Sabha"
+    },
+    {
+      "id": "sebi",
+      "claim": "The Securities and Exchange Board of India received statutory powers in January 1992, before the April exposé.",
+      "value": "January 1992",
+      "source": "https://www.sebi.gov.in/sebi_data/commondocs/pt01_h.html",
+      "publisher": "SEBI"
+    },
+    {
+      "id": "nse",
+      "claim": "The National Stock Exchange started screen-based equity trading in 1994.",
+      "value": 1994,
+      "source": "https://nsearchives.nseindia.com/web/sites/default/files/inline-files/ismr1999ch2.pdf#page=6",
+      "publisher": "National Stock Exchange"
+    },
+    {
+      "id": "paperless",
+      "claim": "NSDL began dematerialisation in 1996, enabling shares to be held as electronic records.",
+      "value": 1996,
+      "source": "https://www.sebi.gov.in/sebi_data/attachdocs/may-2025/1747629795593.pdf#page=87",
+      "publisher": "SEBI"
+    },
+    {
+      "id": "dalal-interview",
+      "claim": "IndiaPodcasts released Anku Goyal’s video interview with Sucheta Dalal in November 2020.",
+      "value": "November 2020",
+      "source": "https://www.youtube.com/watch?v=Z6sKrp-F72w",
+      "publisher": "IndiaPodcasts"
+    },
+    {
+      "id": "bank-separation",
+      "claim": "On 10 June 1992 the RBI instructed banks to separate securities trading, settlement and monitoring, and accounting.",
+      "value": "10 June 1992",
+      "source": "https://drupal.the1991project.com/public-repository/committee-reports/reports-committee-enquire-securities-transactions-banks-and",
+      "publisher": "The 1991 Project"
+    },
+    {
+      "id": "interview",
+      "claim": "Sucheta Dalal appeared on Majha Katta in October 2021.",
+      "value": "October 2021",
+      "source": "https://marathi.abplive.com/tv-show/majha-katta-tv-show/majha-katta-investigative-journalist-sucheta-dalal-on-majha-katta-abp-majha-1009208",
+      "publisher": "ABP Majha"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "opening",
+      "role": "cold_open",
+      "title": "The missing money",
+      "beats": [
+        {
+          "id": "the-hole",
+          "say": "A stockbroker, a bull run, and a hole in India's banks. About three thousand five hundred crore rupees of public money couldn't be accounted for.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "point"
+            },
+            {
+              "type": "title",
+              "text": "₹3,500 crore",
+              "sub": "Unreconciled transactions · estimate",
+              "at_word": "About"
+            },
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open",
+              "at_word": "public"
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "1992"
+            }
+          ]
+        },
+        {
+          "id": "paper-and-prices",
+          "say": "Bank papers promised bonds that were never there. And when the truth came out, share prices crashed.",
+          "shows": [
+            {
+              "type": "document",
+              "kind": "report",
+              "title": "Securities transactions",
+              "lines": [
+                "Payment recorded",
+                "Securities outstanding"
+              ],
+              "highlight": 1
+            },
+            {
+              "type": "chart",
+              "kind": "line",
+              "heading": "The Sensex falls",
+              "unit": "points",
+              "source": "Economic Survey",
+              "series": [
+                {
+                  "label": "MAR 1992",
+                  "value": 4285
+                },
+                {
+                  "label": "APR 1993",
+                  "value": 2122.3
+                }
+              ],
+              "at_word": "truth"
+            }
+          ]
+        },
+        {
+          "id": "the-question",
+          "say": "So how did money meant for government bonds end up buying shares in Bombay? And why did nobody notice?",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "qCHDNOonmsw",
+              "caption": "Bombay Stock Exchange · archival footage",
+              "start": 12,
+              "at_word": "shares"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "big-bull",
+      "role": "chapter",
+      "title": "The Big Bull",
+      "beats": [
+        {
+          "id": "broker",
+          "say": "On Dalal Street in Bombay, a stockbroker named Harshad Mehta became the face of a roaring market.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "VfW-jmQvv8I",
+              "caption": "Bombay Stock Exchange · 1995 archive",
+              "start": 69
+            },
+            {
+              "type": "photo",
+              "url": "https://news.rediff.com/money/2001/dec/31mehta.jpg",
+              "courtesy": "Rediff",
+              "caption": "Harshad Mehta",
+              "keyword": {
+                "text": "THE BIG BULL",
+                "place": "top"
+              },
+              "move": "pull-out",
+              "at_word": "Mehta"
+            }
+          ]
+        },
+        {
+          "id": "the-index",
+          "say": "From July nineteen ninety-one to the following March, Bombay’s benchmark share index, the Sensex, more than doubled.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "count"
+            },
+            {
+              "type": "chart",
+              "kind": "line",
+              "heading": "The Sensex climbs",
+              "unit": "points",
+              "source": "OECD / Economic Survey",
+              "series": [
+                {
+                  "label": "JUL 1991",
+                  "value": 2000
+                },
+                {
+                  "label": "MAR 1992",
+                  "value": 4285
+                }
+              ],
+              "at_word": "benchmark"
+            }
+          ]
+        },
+        {
+          "id": "the-image",
+          "say": "They called him the Big Bull. Investors watched his picks, hoping to catch the next winner.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "FuIn7JtP9WQ",
+              "caption": "Bombay Stock Exchange · 1995 archive",
+              "start": 11,
+              "at_word": "picks"
+            }
+          ]
+        },
+        {
+          "id": "behind-the-rally",
+          "say": "Behind some of that buying was a source of cash most share traders couldn’t touch.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:BSE - Bombay Stock Exchange Building.jpg",
+              "caption": "Bombay Stock Exchange building",
+              "keyword": {
+                "text": "DALAL STREET",
+                "place": "top"
+              },
+              "move": "pan-left"
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "none",
+              "at_word": "a"
+            }
+          ]
+        },
+        {
+          "id": "where-to-look",
+          "say": "The answer wasn't on the trading floor. It was hidden in a dull, ordinary deal between banks.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "qCHDNOonmsw",
+              "caption": "Bombay Stock Exchange · archival footage",
+              "start": 120
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "point",
+              "at_word": "hidden"
+            }
+          ],
+          "hold": 0.65
+        }
+      ]
+    },
+    {
+      "id": "paper-promises",
+      "role": "chapter",
+      "title": "Paper Promises",
+      "beats": [
+        {
+          "id": "sell-and-buy",
+          "say": "A bank sold government bonds for cash, promising to buy them back later at a higher price.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "process",
+              "heading": "Ready-forward deal",
+              "steps": [
+                {
+                  "text": "Sell bonds for cash"
+                },
+                {
+                  "text": "Buy them back later",
+                  "at_word": "back"
+                }
+              ],
+              "at_word": "buy"
+            }
+          ]
+        },
+        {
+          "id": "loan",
+          "say": "The ready forward deal was a short-term loan in all but name. Government bonds secured it.",
+          "shows": [
+            {
+              "type": "page",
+              "source": "IIM Ahmedabad",
+              "url": "https://iima.ac.in/sites/default/files/rnpfiles/1992-09-01jrvarma.pdf",
+              "text": "The crucial mechanism through which the scam was effected was the ready forward (RF) deal.",
+              "highlight": "ready forward",
+              "style": "article"
+            },
+            {
+              "type": "clip",
+              "youtube": "VfW-jmQvv8I",
+              "caption": "Bombay Stock Exchange · 1995 archive",
+              "start": 95,
+              "at_word": "but"
+            }
+          ]
+        },
+        {
+          "id": "receipt",
+          "say": "When banks had to wait, a bank receipt promised securities would arrive at a later date.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "page",
+              "source": "Janakiraman Committee",
+              "url": "https://the1991project.com/sites/default/files/2023-07/1992-93%20Janakiraman%20Committee%20Reports.PDF#page=95",
+              "text": "… indicating the sale of securities as detailed therein, and undertaking to deliver the securities at a later date.",
+              "highlight": "securities",
+              "style": "article",
+              "at_word": "receipt"
+            }
+          ]
+        },
+        {
+          "id": "no-backing",
+          "say": "Investigators found receipts without enough backing from the Bank of Karad and Metropolitan Co-operative Bank.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "yRMJ24pQD3c",
+              "caption": "JPC records · archival news footage",
+              "start": 58
+            },
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "count",
+              "at_word": "the"
+            }
+          ]
+        },
+        {
+          "id": "cash-diverted",
+          "say": "Bank payments flowed into brokerage accounts, including Mehta's own. From there, the brokers used public-sector money to buy shares.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "IQst6zNrLno",
+              "caption": "Mumbai brokers at their screens · 2006 archive",
+              "start": 9
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "point",
+              "at_word": "including"
+            },
+            {
+              "type": "clip",
+              "youtube": "qCHDNOonmsw",
+              "caption": "Bombay Stock Exchange · archival footage",
+              "start": 53,
+              "at_word": "used"
+            }
+          ]
+        },
+        {
+          "id": "missing-bonds",
+          "say": "On paper, the bonds were all there. Then the State Bank of India counted them.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:RBI-Tower.jpg",
+              "caption": "Reserve Bank of India, Mumbai",
+              "keyword": {
+                "text": "RESERVE BANK",
+                "place": "top"
+              },
+              "move": "pull-out"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "point",
+              "at_word": "Then"
+            }
+          ],
+          "hold": 0.65
+        }
+      ]
+    },
+    {
+      "id": "books-open",
+      "role": "chapter",
+      "title": "Books Open",
+      "beats": [
+        {
+          "id": "sbi-gap",
+          "say": "At the State Bank of India, some deals with Mehta had yielded neither bonds nor receipts.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "none"
+            },
+            {
+              "type": "page",
+              "source": "IIM Ahmedabad",
+              "url": "https://iima.ac.in/sites/default/files/rnpfiles/1992-09-01jrvarma.pdf#page=17",
+              "text": "This represented transactions with Harshad Mehta for which neither securities nor BRs had been delivered by SBI.",
+              "highlight": "Mehta",
+              "style": "article",
+              "at_word": "deals"
+            }
+          ]
+        },
+        {
+          "id": "front-page",
+          "say": "On the twenty-third of April, Sucheta Dalal broke the story on the front page of The Times of India. Overnight, the Big Bull's secret was out.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "headline",
+              "outlet": "The Times of India",
+              "date": "23 APR 1992",
+              "headline": "Broker asked to square up Rs 500 crore",
+              "url": "https://cloud9.shauryasoft.com/media/wcp-2312081213-0638667531-3.pdf#page=38",
+              "at_word": "story"
+            },
+            {
+              "type": "clip",
+              "youtube": "Ppx0qPJ1PXQ",
+              "caption": "Sucheta Dalal · ABP Majha interview",
+              "start": 145,
+              "at_word": "Overnight"
+            }
+          ]
+        },
+        {
+          "id": "a-cheque",
+          "say": "Years later, Dalal explained the diversion this way. Imagine you’ve just handed someone a cheque.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "Ppx0qPJ1PXQ",
+              "caption": "Sucheta Dalal · ABP Majha interview",
+              "start": 150
+            },
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open",
+              "at_word": "way"
+            }
+          ]
+        },
+        {
+          "id": "dalal-voice",
+          "say": "",
+          "show": {
+            "type": "clip",
+            "youtube": "Z6sKrp-F72w",
+            "audio": "original",
+            "start": 1352.62,
+            "duration": 6.29,
+            "speaker": "Sucheta Dalal",
+            "moment": "IndiaPodcasts interview · published November 2020",
+            "language": "en",
+            "frame": "film",
+            "subtitles": [
+              {
+                "at": 0,
+                "text": "And somebody in your office has taken it"
+              },
+              {
+                "at": 2.72,
+                "text": "and gone and credited it to his account,"
+              },
+              {
+                "at": 4.25,
+                "text": "you would be creating a shindig."
+              }
+            ]
+          }
+        },
+        {
+          "id": "market-halves",
+          "say": "The boom collapsed. By the following April, the Sensex had lost about half its value.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "VfW-jmQvv8I",
+              "caption": "Bombay Stock Exchange · 1995 archive",
+              "start": 130
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "none",
+              "at_word": "Sensex"
+            }
+          ]
+        },
+        {
+          "id": "two-inquiries",
+          "say": "The Reserve Bank appointed the Janakiraman Committee. Parliament opened its own inquiry into the deals.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "count"
+            },
+            {
+              "type": "clip",
+              "youtube": "yRMJ24pQD3c",
+              "caption": "JPC records · archival news footage",
+              "start": 68,
+              "at_word": "opened"
+            }
+          ]
+        },
+        {
+          "id": "conviction",
+          "say": "A special court convicted Mehta in a case involving funds from the carmaker Maruti Udyog.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "yRMJ24pQD3c",
+              "caption": "JPC records · archival news footage",
+              "start": 85
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "none",
+              "at_word": "involving"
+            }
+          ]
+        },
+        {
+          "id": "custody",
+          "say": "He died in judicial custody on the thirty-first of December, two thousand and one.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "none"
+            },
+            {
+              "type": "headline",
+              "outlet": "Rediff",
+              "date": "31 DEC 2001",
+              "headline": "‘Big Bull’ Harshad Mehta dead",
+              "url": "https://news.rediff.com/money/2001/dec/31mehta.htm",
+              "at_word": "of"
+            }
+          ]
+        },
+        {
+          "id": "the-system",
+          "say": "The Big Bull was finished. But the hole he exposed was still wide open. Could it happen again?",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "yRMJ24pQD3c",
+              "caption": "JPC records · archival news footage",
+              "start": 102
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "shrug",
+              "at_word": "hole"
+            }
+          ],
+          "hold": 0.65
+        }
+      ]
+    },
+    {
+      "id": "visible-trades",
+      "role": "chapter",
+      "title": "Visible Trades",
+      "beats": [
+        {
+          "id": "check-the-books",
+          "say": "The Reserve Bank tightened controls. Trading and checking the trades had to be done separately.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "point"
+            },
+            {
+              "type": "clip",
+              "youtube": "yRMJ24pQD3c",
+              "caption": "JPC records · archival news footage",
+              "start": 72,
+              "at_word": "checking"
+            }
+          ]
+        },
+        {
+          "id": "sebi-powers",
+          "say": "SEBI already had legal powers before the exposé. The scandal showed why stronger oversight mattered.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:SEBI Bhavan.jpg",
+              "caption": "SEBI headquarters, Mumbai",
+              "keyword": {
+                "text": "SEBI",
+                "place": "top"
+              },
+              "move": "pull-out"
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open",
+              "at_word": "scandal"
+            }
+          ]
+        },
+        {
+          "id": "screens",
+          "say": "In nineteen ninety-four, the National Stock Exchange brought share trading onto screens across the country.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:National Stock Exchange.jpg",
+              "caption": "National Stock Exchange, Mumbai",
+              "keyword": {
+                "text": "NATIONAL STOCK EXCHANGE",
+                "place": "top"
+              },
+              "move": "pan-right"
+            },
+            {
+              "type": "clip",
+              "youtube": "IQst6zNrLno",
+              "caption": "Mumbai brokers at their screens · 2006 archive",
+              "start": 31,
+              "at_word": "brought"
+            }
+          ]
+        },
+        {
+          "id": "demat",
+          "say": "Then came electronic ownership records. Investors could hold shares in an account without keeping paper certificates.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "IQst6zNrLno",
+              "caption": "Mumbai brokers at their screens · 2006 archive",
+              "start": 65,
+              "at_word": "shares"
+            }
+          ]
+        },
+        {
+          "id": "today",
+          "say": "Today, every trade you make leaves an electronic trail. And the shares you buy go straight into a demat account, in your name.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "IQst6zNrLno",
+              "caption": "Mumbai brokers at their screens · 2006 archive",
+              "start": 84
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "none",
+              "at_word": "electronic"
+            },
+            {
+              "type": "clip",
+              "youtube": "vHJYwGNYbvg",
+              "caption": "NSE market data · HISTORY TV18 footage",
+              "start": 20,
+              "at_word": "straight"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ending",
+      "role": "end",
+      "title": "The paper trail",
+      "beats": [
+        {
+          "id": "echo",
+          "say": "A paper promise once hid a fortune. Today, every rupee leaves a trail."
+        }
+      ]
+    }
+  ]
+}
