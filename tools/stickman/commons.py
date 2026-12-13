@@ -12,11 +12,12 @@ import tempfile
 from urllib.error import URLError
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
+import repo_paths
 
 API = "https://commons.wikimedia.org/w/api.php"
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 USER_AGENT = "auto-video-generator/1.0 (documentary cards)"
-CACHE = Path(__file__).resolve().parents[2] / "storage" / "cache" / "commons"
+CACHE = repo_paths.CACHE_ROOT / "commons"
 IMAGE_PATH = re.compile(r"images/commons/([a-f0-9]{64}\.jpg)")
 CC_LICENCE = r"CC BY(?:-SA)? (\d+(?:\.\d+)*)(?: ((?!NC\b|ND\b)[A-Z]{2,3}|International|Unported|Generic))?"
 FREE_LICENCE = re.compile(rf"(?:public domain|PD-[\w-]+|CC0(?: 1\.0)?|{CC_LICENCE})", re.I)
@@ -334,7 +335,17 @@ def stage_images(episode, folder, *, source=None):
                         (photo.get("marks") and photo.get("motion") == "parallax"))
             if photo is scene.get("photo") and parallax:
                 if target not in depths:
-                    depths[target] = depth.stage(target)
+                    # A packed job ships the depth map made where the model runs (episode_job.py pack), so a
+                    # server without torch keeps the real 3D parallax instead of the heuristic.
+                    shipped = Path(source) / (src + depth.SUFFIX) if source else None
+                    sidecar = target.with_name(target.name + depth.SUFFIX)
+                    if shipped and shipped.is_file() and shipped.stat().st_size and shipped != sidecar:
+                        _atomic_write(sidecar, shipped.read_bytes())
+                        depths[target] = sidecar
+                    elif sidecar.is_file() and sidecar.stat().st_size and not depth.model_available():
+                        depths[target] = sidecar
+                    else:
+                        depths[target] = depth.stage(target)
                 if depths[target]:
                     photo["motion"] = "parallax"
 

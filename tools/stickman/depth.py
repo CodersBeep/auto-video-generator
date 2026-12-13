@@ -9,10 +9,11 @@ import sys
 from typing import Callable, Sequence
 
 from commons import _atomic_write
+import repo_paths
 
 SIZE = 160
 MODEL = "depth-anything/Depth-Anything-V2-Small-hf"
-CACHE = Path(__file__).resolve().parents[2] / "storage" / "cache" / "depth"
+CACHE = repo_paths.CACHE_ROOT / "depth"
 SUFFIX = ".depth.png"
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -103,6 +104,11 @@ def preferred_backend():
             return ((depth - lo) / (hi - lo).clamp_min(1e-6)).clamp(0, 1).mul(255).tolist()
 
     return Backend("depth-anything-v2-small-v1-" + Path(root).name, estimate)
+
+
+def model_available():
+    """True when Depth Anything runs here (torch and the local snapshot), not only the heuristic."""
+    return preferred_backend() is not HEURISTIC
 
 
 def _cached(data, backend):

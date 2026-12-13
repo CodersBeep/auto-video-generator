@@ -121,13 +121,20 @@ export function clipVisible(frame: number, fps: number, displaySeconds?: number)
   return displaySeconds === undefined || frame < Math.floor(displaySeconds * fps + 1e-9);
 }
 
+/** The excerpt frame on screen: the current one, or the last one inside the display limit after it. */
+export function clipShownFrame(frame: number, fps: number, displaySeconds?: number) {
+  if (clipVisible(frame, fps, displaySeconds)) return frame;
+  return Math.max(0, Math.floor((displaySeconds ?? 0) * fps + 1e-9) - 1);
+}
+
 export function ClipGraphic({clip, t, fps, theme}: {clip: ClipSpec; t: number; fps: number; theme: Theme}) {
   const current = useCurrentFrame();
   const frame = Math.round(t * fps);
-  const videoFrame = clipFrame(frame, fps, clip.media_seconds);
+  // Past its display limit a courtesy excerpt holds its last shown frame. Clearing to the dark backdrop read as a
+  // near-black flash whenever the voice or the transition ran a little past the excerpt.
+  const videoFrame = clipFrame(clipShownFrame(frame, fps, clip.display_seconds), fps, clip.media_seconds);
   const safe = `${theme.spacing.safe_x * 100}%`;
   const bottom = `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`;
-  if (!clipVisible(frame, fps, clip.display_seconds)) return <AbsoluteFill style={{background: "#19120e"}} />;
   return <AbsoluteFill data-clip-full-bleed style={{overflow: "hidden", containerType: "size", background: "#19120e"}}>
     <AbsoluteFill style={clip.frame === "film" ? {inset: `${FILM_FRAME.inset}cqh`, width: "auto", height: "auto",
       border: `${FILM_FRAME.border}cqh solid #100d0b`, borderRadius: "1.5cqh", overflow: "hidden"} : undefined}>

@@ -8,8 +8,9 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from commons import USER_AGENT
+import repo_paths
 
-CACHE = Path(__file__).resolve().parents[2] / "storage" / "cache" / "wikipedia"
+CACHE = repo_paths.CACHE_ROOT / "wikipedia"
 LANG = re.compile(r"[a-z]{2,12}(?:-[a-z0-9]{1,12}){0,2}")
 
 

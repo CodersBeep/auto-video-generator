@@ -16,8 +16,9 @@ import threading
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
+import repo_paths
 
-LEDGER = Path(__file__).resolve().parents[2] / "storage" / "cache" / "api-spend.jsonl"
+LEDGER = repo_paths.CACHE_ROOT / "api-spend.jsonl"
 DEFAULT_BUDGET = 1.00
 # (input, output) dollars per million tokens. Haiku 5.5 doubles past 100K prompt tokens ($0.50 / $2.50).
 PRICES = {

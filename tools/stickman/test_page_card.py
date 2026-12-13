@@ -34,11 +34,13 @@ def test_preview_pages_compile_with_credits_and_stage_both_photo_inputs(monkeypa
     episode, _ = compile_topic.compile_topic(parsed)
     assert compile_topic.drawing_problems(episode) == []
     pages = {scene["id"]: scene["page"] for scene in episode["scenes"] if "page" in scene}
-    assert "".join(pages["book-page"]["lines"]) == book["text"]
+    # Pages show a short passage in large type: a long source text is cut to the sentences around the highlight.
+    assert "".join(pages["book-page"]["lines"]) == page_card.excerpt(book["text"], book["highlight"])
+    assert book["highlight"] in "".join(pages["book-page"]["lines"])
     for scene_id, page in pages.items():
         lengths = [len(row.rstrip()) for row in page["lines"]]
         first_full = 3 if scene_id == "book-page" else 0
-        assert all(30 <= length <= page_card.LINE_WIDTH for length in lengths[first_full:-1])
+        assert all(page_card.LINE_WIDTH * 0.6 <= length <= page_card.LINE_WIDTH for length in lengths[first_full:-1])
         assert all(length <= page_card.INSET_WIDTH for length in lengths[:first_full])
     assert pages["book-page"]["photo"]["title"] == credit.title
     assert round(pages["book-page"]["start"], 2) == compile_topic.word_time(
@@ -56,7 +58,7 @@ def test_preview_pages_compile_with_credits_and_stage_both_photo_inputs(monkeypa
 
 
 def test_book_wrap_uses_discretionary_hyphens_and_keeps_source_offsets():
-    text = "The notes refer to an early archaeolo\u00adgical observation."
+    text = "The notes cite an early archaeolo\u00adgical observation."
     book = page_card.lines(text, style="book")
     article = page_card.lines(text, style="article")
     assert book[0].endswith("\u00ad")

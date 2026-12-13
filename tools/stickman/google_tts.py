@@ -18,9 +18,10 @@ from tempfile import NamedTemporaryFile
 
 import align
 import narration
+import repo_paths
 
 ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / "storage" / "cache" / "tts"
+CACHE = repo_paths.CACHE_ROOT / "tts"
 SAMPLE_RATE = 24000
 
 MODEL = "gemini-3.1-flash-tts-preview"
@@ -50,7 +51,7 @@ def _env(names, environ=None):
     """{name: value} for the given names: the repo's .env, then the environment."""
     environ = os.environ if environ is None else environ
     values = {}
-    path = ROOT / ".env"
+    path = repo_paths.ENV_FILE
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             key, separator, value = line.partition("=")
@@ -311,8 +312,11 @@ def take_for(text, ffmpeg, work, name, aligner=None, requester=None):
     return wav, words
 
 
-def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None, joined=(), cut_durations=None):
-    """Narrate each batch once and return its aligned MP3 clips by item key."""
+def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None, joined=(), cut_durations=None, slices=None):
+    """Narrate each batch once and return its aligned MP3 clips by item key.
+
+    `cut_durations` receives each item's slice length; `slices` receives (take path, start, end) for each item, so a
+    caller can cut the take again at other times (slot_timing.rebalance_lines)."""
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     out = {}
@@ -334,6 +338,8 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
                 cuts[i] = words[first][0]
         if cut_durations is not None:
             cut_durations.update({key: cuts[i + 1] - cuts[i] for i, (key, _) in enumerate(chunk)})
+        if slices is not None:
+            slices.update({key: (squeezed, cuts[i], cuts[i + 1]) for i, (key, _) in enumerate(chunk)})
         words = [[max(a, cuts[i]), max(b, cuts[i]), w] for i, (first, end) in enumerate(zip(firsts, firsts[1:] + [len(words)]))
                  for a, b, w in words[first:end]]
         paths = [work / f"voice-{k}.mp3" for k, _ in chunk]

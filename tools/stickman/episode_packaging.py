@@ -9,6 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 import os
 import re
+import repo_paths
 
 # How dramatic each kind of key moment is, for picking the cold open.
 DRAMA = {"strike": 6, "fight": 6, "fall": 5, "transform": 5, "grow": 5, "tower-over": 4, "chase": 4, "discover": 3,
@@ -45,12 +46,50 @@ def courtesy_sources(episode):
 
     sources = {}
     for scene in episode["scenes"]:
-        for item in (*commons.photos(scene), scene.get("clip")):
+        for item in scene_media(scene):
             if item and item.get("licence") == "courtesy":
                 name = re.sub(r"^courtesy\s*:\s*", "", item.get("courtesy") or item["author"], flags=re.I)
                 url = item["file_url"]
                 sources.setdefault((name, url), f"{name} — {url}")
     return list(sources.values())
+
+
+def scene_media(scene):
+    """Every photo and clip a compiled scene shows, page insets and page footage included."""
+    import commons
+
+    page = scene.get("page") or {}
+    return (*commons.photos(scene), scene.get("clip"), page.get("photo"), page.get("over_photo"),
+            page.get("over_clip"))
+
+
+def courtesy_record(episode, folder):
+    """The per-upload record of borrowed material: one entry per courtesy photo or clip, in order, with where it
+    sits in this video and, for YouTube excerpts, which seconds of which video were used. Kept beside the render so
+    a Content ID claim can be traced to its clip."""
+    import json
+
+    entries, at = [], 0.0
+    for scene in episode["scenes"]:
+        for item in scene_media(scene):
+            if not item or item.get("licence") != "courtesy":
+                continue
+            entry = {"beat": scene["id"], "at": round(at, 2), "kind": "clip" if "media_seconds" in item else "photo",
+                     "title": item.get("title", ""), "courtesy": item.get("courtesy") or item.get("author", ""),
+                     "url": item.get("file_url", ""), "source": item.get("source", "")}
+            if "display_seconds" in item:
+                entry["seconds"] = item["display_seconds"]
+            origin = Path(folder) / item.get("src", "")
+            origin = origin.with_suffix(".source.json")
+            if item.get("src") and origin.is_file():
+                try:
+                    detail = json.loads(origin.read_text(encoding="utf-8"))
+                except ValueError:
+                    detail = {}
+                entry |= {key: detail[key] for key in ("video_id", "channel", "start", "end") if key in detail}
+            entries.append(entry)
+        at += float(scene.get("duration") or 0)
+    return entries
 
 
 def series_names():
@@ -60,7 +99,7 @@ def series_names():
     placeholder and the channel to nothing, so no one else's name is ever spoken.
     """
     values = {}
-    path = Path(__file__).resolve().parents[2] / ".env"
+    path = repo_paths.ENV_FILE
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             key, separator, value = line.partition("=")

@@ -1,6 +1,7 @@
 """Compile word-timed picture marks and produce source-coordinate grids."""
 import io
 import json
+import logging
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -12,6 +13,67 @@ import images
 # Match tools/animator/src/documentary/mark-geometry.ts.
 DRAW = 0.4
 POP = 0.16
+LOG = logging.getLogger(__name__)
+PORTRAIT_FACE = 0.06   # one face covering this share of the picture or more: a portrait, which is never circled
+FACE_PAD = 0.35        # a mark this far outside a face box (as a share of the face's size) still counts as on it
+FACE_RING = 0.62       # a snapped circle's radius, as a share of the face's larger side
+
+
+def face_boxes(path):
+    """Faces in a picture or a clip's first frame as (x, y, w, h) fractions of the picture, or None when no face
+    detector is installed. Uses OpenCV's bundled frontal-face detector (classical, offline, no model download):
+    install it with `pip install opencv-python-headless` to turn the check on."""
+    try:
+        import cv2
+    except ImportError:
+        return None
+    path = Path(path)
+    with TemporaryDirectory(prefix="faces-") as directory:
+        if path.suffix == ".mp4":
+            frame = Path(directory) / "first.png"
+            clips.command(["ffmpeg", "-v", "error", "-i", str(path), "-frames:v", "1", str(frame)], 30)
+            path = frame
+        image = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    if image is None:
+        return None
+    height, width = image.shape[:2]
+    detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    found = detector.detectMultiScale(cv2.equalizeHist(image), scaleFactor=1.1, minNeighbors=6,
+                                      minSize=(max(24, width // 60), max(24, width // 60)))
+    return [(x / width, y / height, w / width, h / height) for x, y, w, h in found]
+
+
+def review_faces(beat_id, media, boxes, size):
+    """Check circles against the faces found: never circle a one-face portrait, never show a name tag where no face
+    was found, and move a circle that sits on part of a face (a nose, a cheek) to ring the whole face. Returns the
+    notes on circles it moved; raises ValueError for a mark that must not be shown."""
+    width, height = size
+    shorter = min(width, height)
+    circles = [mark for mark in media.get("marks", []) if mark["kind"] == "circle"]
+    if not circles or boxes is None:
+        return []
+    if len(boxes) == 1 and boxes[0][2] * boxes[0][3] >= PORTRAIT_FACE:
+        raise ValueError(f"beat {beat_id}: the picture is a portrait of one person; show it without a circle")
+    notes = []
+    for index, mark in enumerate(circles):
+        near = []
+        for x, y, w, h in boxes:
+            pad_x, pad_y = w * FACE_PAD, h * FACE_PAD
+            if x - pad_x <= mark["x"] <= x + w + pad_x and y - pad_y <= mark["y"] <= y + h + pad_y:
+                near.append((abs(mark["x"] - (x + w / 2)) + abs(mark["y"] - (y + h / 2)), (x, y, w, h)))
+        if not near:
+            if mark.get("label"):
+                raise ValueError(f"beat {beat_id}: no face was found under the name tag {mark['label']!r}; "
+                                 "leave the name out or place the circle on the person's face")
+            continue
+        x, y, w, h = min(near)[1]
+        ring = FACE_RING * max(w * width, h * height) / shorter
+        centre = (round(x + w / 2, 3), round(y + h / 2, 3))
+        off_centre = abs(mark["x"] - centre[0]) > w * 0.15 or abs(mark["y"] - centre[1]) > h * 0.15
+        if off_centre or mark["r"] < ring * 0.8:
+            mark.update(x=centre[0], y=centre[1], r=round(max(mark["r"], ring), 3))
+            notes.append(f"beat {beat_id}: moved circle {index + 1} onto the whole face")
+    return notes
 
 
 def media_path(media):
@@ -54,6 +116,8 @@ def compile_marks(beat, show, media, word_time):
             media["source_size"] = [stream["width"], stream["height"]]
         except (ValueError, KeyError, IndexError) as error:
             raise ValueError(f"beat {beat['id']}: cannot read mark source dimensions: {error}") from error
+        for note in review_faces(beat["id"], media, face_boxes(path), media["source_size"]):
+            LOG.info(note)
     if label := show.get("group_label"):
         media["group_label"] = timed(label, "group_label")
     if show.get("dim_previous") and marks:

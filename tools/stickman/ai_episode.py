@@ -15,6 +15,7 @@ import packs
 import quality
 import verbs
 from editorial import check_copy, check_figures
+import repo_paths
 
 
 MAX_SHOTS_PER_REQUEST = 12
@@ -26,7 +27,7 @@ ANIMATOR_ENGINE = False
 
 
 def local_settings():
-    path = Path(__file__).resolve().parents[2] / ".env"
+    path = repo_paths.ENV_FILE
     local = {}
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():

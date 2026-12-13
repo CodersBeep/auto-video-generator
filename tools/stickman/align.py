@@ -21,9 +21,10 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+import repo_paths
 
 ROOT = Path(__file__).resolve().parents[2]
-VENV_PYTHON = ROOT / "storage" / "cache" / "align-venv" / "bin" / "python"
+VENV_PYTHON = repo_paths.CACHE_ROOT / "align-venv" / "bin" / "python"
 MODEL = "mlx-community/whisper-base-mlx"
 MIN_MATCH = .6  # share of script words the recogniser must have heard for the alignment to be trusted
 

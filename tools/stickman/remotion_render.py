@@ -253,6 +253,18 @@ def fit_overlays(scenes, title=False):
     return moved
 
 
+def fit_host_beside(scene):
+    """A portrait beside the host comes in on its spoken name and stays a moment (as fit_overlays places it)."""
+    beside = scene.get("host", {}).get("beside")
+    if not beside:
+        return []
+    wanted = spoken_token(beside.get("at_word", ""))
+    hit = next((start for start, _, word in scene.get("words") or [] if spoken_token(word) == wanted), None)
+    start = hit if hit is not None else beside.get("start", 0)
+    scene["duration"] = max(scene["duration"], round(start + 0.35, 2))
+    return []
+
+
 def fit_quote(scene):
     """After the voice: a quote the narrator reads appears word by word from the moment the voice starts it, and the
     card holds until the last word can be read."""
@@ -335,6 +347,10 @@ def narration_max_gap():
     except ValueError:
         return MAX_GAP
     return max(TAIL, gap) if math.isfinite(gap) else MAX_GAP
+
+
+# What a picture slot needs after its words, measured by slot_timing.reading_need before cuts are moved.
+SLOT_FITS = (fit_map, fit_quote, fit_chronology, explainer_cards.fit, fit_host_beside)
 
 
 def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, travel_shift=0.0, held_next=False,
@@ -811,9 +827,9 @@ def render_episode(source, work, output, args):
     if cta:
         wanted.append(("cta", cta))
     joined = {index + 1 for index in continuing if scenes[index].get("picture_slot")}
-    cut_durations = {}
+    cut_durations, take_slices = {}, {}
     clips = google_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish, joined=joined,
-                                    cut_durations=cut_durations)
+                                    cut_durations=cut_durations, slices=take_slices)
     narrated = [clips.get(index) for index in range(len(scenes))]
     cta_audio = clips.get("cta")
     voices = [item[0] if item else None for item in narrated]
@@ -899,8 +915,20 @@ def render_episode(source, work, output, args):
         total_narration += spoken
         silence_removed += max(0.0, planned - scene["duration"])
     print(f"Total narration: {total_narration:.2f}s, total silence removed: {silence_removed:.2f}s", flush=True)
-    # A topic's title is on its series card, so the first shot carries no opening title for overlays to wait for.
     slice_lengths = {i: scenes[i]["duration"] for i in continuing if scenes[i].get("picture_slot")}
+    # The voice is faster than the compiler's estimate, so a picture's slice of its line can come out shorter than
+    # the picture needs. Move the cuts inside the line's take instead of failing (slot_timing), before the overlays
+    # are placed on the words each picture now carries.
+    import shot_pacing
+    import slot_timing
+
+    rebalanced = slot_timing.rebalance_lines(
+        scenes, lines, take_slices, minimum=shot_pacing.MIN_SHOT if episode.get("topic") else 0.0,
+        fits=SLOT_FITS, ffmpeg=args.ffmpeg, voices=voices, lengths=slice_lengths,
+        captions=word_captions if args.subtitles else None)
+    if rebalanced:
+        print("Moved cuts for reading time: " + "; ".join(rebalanced), flush=True)
+    # A topic's title is on its series card, so the first shot carries no opening title for overlays to wait for.
     timed = fit_overlays(scenes, title=episode.get("format") == "story" and bool(episode.get("title"))
                          and not episode.get("series"))
     for i, length in slice_lengths.items():
@@ -951,6 +979,12 @@ def render_episode(source, work, output, args):
     rendered = work / "preview.mp4"
     normalize_and_mux(args.ffmpeg, picture, mixed, rendered)
     rendered.replace(output)
+    borrowed = episode_packaging.courtesy_record(episode, Path(source).parent)
+    if borrowed:
+        record = Path(output).with_suffix(".sources.json")
+        record.write_text(json.dumps({"video": Path(output).name, "courtesy": borrowed}, indent=2,
+                                     ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"Recorded {len(borrowed)} courtesy source(s) in {record.name}", flush=True)
 
     if not getattr(args, "youtube_copy", True):
         return episode  # a queue job carries its own YouTube copy and has no thumbnails: no model call here

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {createElement, type ReactElement} from "react";
 import {test} from "node:test";
-import {clipFrame, clipVisible} from "../src/documentary/Photo";
+import {clipFrame, clipShownFrame, clipVisible} from "../src/documentary/Photo";
 import {documentaryPicture} from "../src/engine/Episode";
 import {check} from "../src/spec/check";
 import {stageImages} from "../src/spec/images";
@@ -92,7 +92,7 @@ test("the muted archival player carries its grade, caption and credit and holds 
   assert.equal(clipFrame(90, 30, 3), 89);
 });
 
-test("courtesy footage stops at its display limit and draws a film border and bold courtesy credit", () => {
+test("courtesy footage holds its last frame after its display limit and draws a film border and bold courtesy credit", () => {
   const {renderToStaticMarkup} = createRequire(import.meta.url)("react-dom/server") as {
     renderToStaticMarkup: (node: ReactElement) => string;
   };
@@ -110,7 +110,14 @@ test("courtesy footage stops at its display limit and draws a film border and bo
   assert.match(active, /<video[^>]+object-fit:cover/);
   assert.match(active, /data-courtesy[^>]*font:800 1.9cqh[^>]*text-transform:uppercase/);
   assert.match(active, /COURTESY: AP Archive/);
-  assert.doesNotMatch(render(2), /<video|data-courtesy/);
+  // Past the limit the excerpt holds its last shown frame with its credit, never a near-black frame.
+  const held = render(3);
+  assert.match(held, /<video[^>]+muted/);
+  assert.match(held, /COURTESY: AP Archive/);
+  assert.equal(clipShownFrame(30, 24, 2), 30);
+  assert.equal(clipShownFrame(47, 24, 2), 47);
+  assert.equal(clipShownFrame(72, 24, 2), 47);
+  assert.equal(clipShownFrame(500, 24, undefined), 500);
   assert.ok(sheetMoments(episode)[0].at < 2);
   assert.equal(clipVisible(143, 24, 6), true);
   assert.equal(clipVisible(144, 24, 6), false);

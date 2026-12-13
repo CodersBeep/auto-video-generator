@@ -8,7 +8,7 @@ A topic says what is said and what is shown, chapter by chapter and beat by beat
           "show": {"type": "story", "place": "lab", "subject": "engineer", "shot": "medium"},
           "over": [{"type": "stamp", "date": "23 August 2023", "place": "Bengaluru", "at_word": "2023"}]}]}, ...]}
 
-A page show takes a source citation, an excerpt of up to 420 characters and an exact highlight. Keep the marked
+A page show takes a source citation, an excerpt (about 300 characters are shown, in large type) and an exact highlight. Keep the marked
 sentence and its neighbours where they fit, with ellipses at cuts. Books use bounded justification. Articles
 and scans are left-aligned. The page can add an inset photo or sit over a dimmed photo or clip.
 See ../../JSON_QUEUE_HANDOFF.md for the topic fields.
@@ -25,7 +25,7 @@ Authored shows share a narration group. The staging and pacing passes also cut l
 scene to the voice and moves each overlay onto its word (remotion_render.fit_overlays). No model is called.
 
 For a courtesy clip, use show {type: "clip", youtube: "<11-character ID>", start: <seconds>} or
-youtube_search. duration defaults to the planned shot length, with a 6-second limit per use and 20 seconds per
+youtube_search. Without start, the clip starts inside the first clean shot found by sampling the video. duration defaults to the planned shot length, with a 6-second limit per use and 20 seconds per
 video. courtesy overrides the channel name, and frame: "film" adds a rounded dark border. For courtesy photos,
 use wikipedia_file with an exact English Wikipedia File: title or url with a courtesy credit. These photo sources
 also work in board photos and cutouts. Courtesy sources appear on screen and in the YouTube description.
@@ -61,10 +61,13 @@ import page_card
 import explainer_cards as cards
 import activities
 import shot_pacing
+import narration
+import repo_paths
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
-WORDS_PER_SECOND = 146 / 60  # the narration's measured pace (143-149 words a minute)
-SENTENCE_PAUSE = 0.7         # narration.DEFAULTS["NARRATION_SENTENCE_PAUSE"]
+# The narration's measured pace (narration.DEFAULTS, overridable in .env; pace_calibration.py measures it).
+WORDS_PER_SECOND = narration.settings()["NARRATION_WPM"] / 60
+SENTENCE_PAUSE = narration.settings()["NARRATION_SENTENCE_PAUSE"]
 DEFAULT_HOLD = 0.4           # silence after a line
 CHAPTER_END_HOLD = 1.0       # after a chapter's last line
 CHAPTER_CARD = 3.5           # seconds a chapter card holds
@@ -640,7 +643,7 @@ def prepare_youtube_scenes(pending):
                     candidate = clips.youtube_candidate(metadata[ident], search=key == "youtube_search")
                     if candidate.id != ident:
                         raise clips.ClipError("YouTube returned a different video ID")
-                    start = show.get("start", min(candidate.duration * 0.1, 15))
+                    start = show["start"] if "start" in show else clips.auto_start(candidate, duration)
                     scene["clip"].update(clips.prepare_youtube(candidate, start=start, duration=duration,
                                                                 courtesy=show.get("courtesy")))
                 except (OSError, ValueError) as error:
@@ -955,7 +958,7 @@ def explicit_series():
 
     if os.environ.get("SERIES_NAME"):
         return True
-    path = Path(episode_packaging.__file__).resolve().parents[2] / ".env"
+    path = repo_paths.ENV_FILE
     return path.is_file() and any(line.split("=", 1)[0].strip() == "SERIES_NAME" and line.split("=", 1)[1].strip()
                                   for line in path.read_text(encoding="utf-8").splitlines() if "=" in line)
 

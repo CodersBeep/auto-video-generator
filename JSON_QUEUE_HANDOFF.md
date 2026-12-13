@@ -141,13 +141,14 @@ A queue job can now be a **topic file**: what is said and what is shown, chapter
   - Overlays (`stamp`, `number`) take `at_word`: the compiler estimates the time, and `remotion_render.fit_overlays` moves them onto the spoken word after the voice, lengthening the line's last shot if they need room. On the first scene they wait for the story title (3 seconds).
   - A beat's `hold` sets the silence after its line (`remotion_render.line_gap`); a chapter's last beat holds 1 second by default.
 - **Queue:** `episode_job.py check` and `load` take topic files beside version 1 jobs. `preview.py --job` compiles a topic, renders it, and writes `<out>.youtube.json` with the chapter list from the real chapter start times (listed only when YouTube would show it: three chapters or more, each at least 10 seconds).
+- **Server jobs:** `episode_job.py pack <topic.json> <job.json>` compiles a topic on the Mac (where YouTube downloads and torch depth maps work) and writes a version 1 job that carries the compiled episode, the original topic, and its photos, depth maps and clips in the job folder. The server only narrates and renders it; `preview.py --job` keeps the YouTube copy and chapter list from the topic.
 - **Java:** `EpisodeJobFolders` reads the header and `publish_at` from `meta` for version 2. `IllustratedVideoPipeline` takes title, description and tags from `<out>.youtube.json` after a render, before moving the file to `done/`.
 - **Examples:** `tools/stickman/topics/moon-south-pole.json` (the plan's worked example), `dog-over-paradise.json` (the Yudhishthira myth as beats) and `broken-example.json` (fails with readable reasons).
 - **Not run yet:** a full queued → mp4 render of a topic, because the narration uses the Cloud project's quota. The Java tests were written but not run here (Maven could not fetch dependencies offline).
 
 ### Courtesy footage and photos
 
-- For a clip, give `youtube` with the 11-character ID and `start` in seconds. Use `youtube_search` to find footage by title. Search accepts an optional `start` and otherwise starts slightly into the video. The planned shot length supplies the default `duration`. Use at most 6 seconds per clip and 20 seconds per video per episode.
+- For a clip, give `youtube` with the 11-character ID and `start` in seconds. Use `youtube_search` to find footage by title. Without `start`, the compiler samples the video at low resolution and starts the clip inside the first clean shot (clear of cuts and dark frames, past the opening). Searches prefer archive channels (Prasar Bharati Archives, AP Archive, British Pathé, ITN, Reuters, Films Division) and skip explainer and commentary channels. Corner logos of AP, ITN, Reuters and Pathé excerpts are cropped out; each render writes `<video>.sources.json` recording which seconds of which video every courtesy clip used. The planned shot length supplies the default `duration`. Use at most 6 seconds per clip and 20 seconds per video per episode.
 - Clips are silent and use the existing archival grade. `frame: "film"` adds a rounded dark border. `courtesy` overrides the channel name. If the narration or transition runs past the excerpt, the picture clears to the archival background.
 - Photos, board photo items and cutouts accept an English Wikipedia `wikipedia_file` title or a direct image `url` with a `courtesy` name. A Wikipedia credit can use the file's listed artist or an authored `courtesy` name. Use authentic images.
 - Courtesy sources appear on screen and under **Courtesy** in the YouTube description. The compiler uses `yt-dlp` and FFmpeg, and caches prepared sections in `storage/cache/footage/`. When wrapping a compiled episode, `episode_job.py make` copies prepared media next to the queued JSON. The render worker reads those assets from `queued/` after the JSON moves to `rendering/`.
@@ -187,7 +188,7 @@ Every topic is checked for pacing and variety before it is queued, and a contact
 ### Book and article excerpts
 
 Use `show.type: "page"` for a book or article passage. Give `source` as the displayed citation
-(up to 160 characters), an optional public `url`, `text` as one paragraph of up to 420 characters,
+(up to 160 characters), an optional public `url`, `text` as one paragraph (the page shows about 300 characters in large type, cut around the highlight),
 and `highlight` as an exact substring of up to 160 characters. Keep the
 highlighted sentence and its neighbours where they fit, with ellipses at cuts. The citation covers the on-screen
 excerpt in the fact check. Source any additional numeric claims in `say` through the fact ledger.
