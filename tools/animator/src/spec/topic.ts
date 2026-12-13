@@ -1,5 +1,5 @@
 import {topicMarks} from "./marks";
-import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle, pageFields, pageHighlightProblem, pageText} from "./evidence";
+import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle, pageFields, pageHighlightProblem, PAGE_TEXT_MAX, pageText} from "./evidence";
 import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
   cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {z} from "zod";
@@ -829,7 +829,8 @@ export function topicManifest() {
       "proves (page/quote/wiki/headline) or is the host. Cut to fresh pictures in shows around 2 s. Average non-host " +
       "shots should stay at or below 2.6 s and must stay at or below 3.5 s. Each holds at most 4.5 s unless a page, quote " +
       "or chart has a timed reveal still running. Use at least two shot types in beats over 6 s, never put two bare " +
-      "photos in a row, and keep bare photos to at most 25% of runtime.",
+      "photos in a row, and keep bare photos to at most 25% of runtime. Use at most one full-screen title per chapter " +
+      "and 5% of runtime. Put short terms in keyword overlays on footage or marked photos.",
     stamp: "Over a host shot, use {type: stamp, style: chip, date, at_word or at, duration?} for a typed date chip at the top left.",
     map: "{base? (flat|relief|paper), keyword?, view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
@@ -856,9 +857,9 @@ export function topicManifest() {
     cutout: "{colour, label?, keyword?, layout: subject|wall}. Subject: same sources as photo, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, wikipedia_file, or url with courtesy (see photo), caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
-    page: "{source (book/article citation), url?, text (300–700 characters), highlight (exact substring, up to 160 characters), mark? (highlight|underline|redact), style? (book|article|scan), at_word?, photo? and over_photo? ({file} or {search}), over_clip? (clip source fields and optional start)}: narrow paper text with a narration-timed sweep and courtesy credit. Books use bounded justification. Articles and scans are left-aligned. Give one background for an aged-paper card.",
+    page: `{source (book/article citation), url?, text (up to ${PAGE_TEXT_MAX} characters), highlight (exact substring, up to 160 characters), mark? (highlight|underline|redact), style? (book|article|scan), at_word?, photo? and over_photo? ({file} or {search}), over_clip? (clip source fields and optional start)}: keep the highlighted sentence and its neighbours where they fit. Indicate cuts with …. Books use bounded justification. Articles and scans are left-aligned. Give one background for an aged-paper card.`,
     search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",
-    headline: "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), at_word or at}: sourced headline with a timed red highlight or reveal.",
+    headline: "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), retrospective? (boolean), at_word or at}: use a sourced period headline. Set retrospective: true to label later coverage. The topic check warns when an unlabelled headline is more than five years after the latest topic event.",
     post: "{name, handle?, date, text, url, portrait? (Commons File: title), replies?, likes?, at_word or at}: sourced post with a timed quote reveal.",
     title: "{text (1–3 words, up to 14 characters per line), sub?, style (glow|slam|type|count), colour (#RRGGBB), at_word or at}: a full-frame kinetic title; count takes numeric text.",
     chapter_style: "meta.chapter_style: dark gives chapter and legacy cards a dark gradient and a chapter number in order. Default for topics without a tradition and for History Stories.",

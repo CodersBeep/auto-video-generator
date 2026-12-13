@@ -145,6 +145,7 @@ def topic_problems(topic, draw=True, *, folder=None):
     if found:
         return found, []
     found, research_notes = facts.topic_problems(parsed)
+    research_notes += compile_topic.headline_date_warnings(parsed)
     if found:
         return found, research_notes
     try:

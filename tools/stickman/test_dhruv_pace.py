@@ -50,6 +50,34 @@ def test_only_pages_quotes_and_charts_with_late_reveals_exceed_the_single_shot_l
     assert summary["non_host_count"] == 5
 
 
+def test_documentary_title_warnings_check_chapter_count_and_runtime_independently():
+    chapter = picture("chapter-intro", 4, card={"title": "Introduction", "chapter": True})
+    host = picture("host", 75, host={"framing": "medium"})
+    host.pop("sequence")
+    title = picture("title", 2.5, kinetic_title={"text": "One"})
+    second = picture("title-two", 2.5, kinetic_title={"text": "Two"})
+    episode = documentary(chapter, host, title, second)
+    _, warnings, problems = quality_gate.documentary_pace(episode)
+    assert any('chapter "Introduction" has 2 full-screen title cards' in warning for warning in warnings)
+    assert any("of runtime" in warning for warning in warnings)
+    assert problems == []
+
+    second_chapter = picture("chapter-body", 4, card={"title": "Body", "chapter": True})
+    _, warnings, _ = quality_gate.documentary_pace(documentary(chapter, host, title, second_chapter, second))
+    assert len(warnings) == 1 and "of runtime" in warnings[0]
+
+    _, warnings, _ = quality_gate.documentary_pace(documentary(chapter, {**host, "duration": 91}, title, second))
+    assert len(warnings) == 1 and 'chapter "Introduction"' in warnings[0]
+
+
+def test_first_marked_photo_in_a_beat_breaks_a_run_of_clips():
+    clip = {"media_seconds": 3}
+    episode = documentary(picture("a", 3, clip=clip), picture("b", 3, clip=clip),
+                          picture("photo", 2, group="new", picture_slot=True, photo={"src": "archive.jpg"}),
+                          picture("c", 3, group="new", clip=clip))
+    assert quality_gate.general_problems(episode) == []
+
+
 @pytest.mark.parametrize("field", ["marks", "keyword", "chip", "split", "page"])
 def test_photo_decorations_are_detected_by_field_presence(field):
     assert quality_gate.bare_photo({"photo": {"src": "a"}})

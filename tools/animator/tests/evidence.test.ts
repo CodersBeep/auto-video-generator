@@ -24,6 +24,7 @@ test("evidence cards validate in topic beats and require sources for sourced epi
   const news = input.scenes.find((scene: {headline?: unknown}) => scene.headline);
   const {url, start, ...headline} = news.headline;
   assert.ok(Beat.safeParse({...beat, show: {type: "headline", ...headline, url}}).success);
+  assert.ok(Beat.safeParse({...beat, show: {type: "headline", ...headline, url, retrospective: true}}).success);
   assert.match(Beat.safeParse({...beat, show: {type: "headline", ...headline, url, highlight: "not in headline"}}).error!.message,
     /exact substring/);
   for (const kind of ["wiki", "headline", "post"] as const) {
@@ -53,6 +54,11 @@ test("evidence pictures have a readable settled still and animate their cue", ()
   assert.doesNotMatch(frame(1, 0), /Delhi iron pillar rust/);
   assert.match(frame(1, moments[1].at), /Delhi iron pillar rust/);
   assert.match(frame(2, moments[2].at), /Example Daily/);
+  assert.doesNotMatch(frame(2, moments[2].at), /RETROSPECTIVE/);
+  const news = episode.scenes[2];
+  const retrospective = {...news, headline: {...news.headline!, retrospective: true}};
+  assert.match(renderToStaticMarkup(documentaryPicture(episode, retrospective, theme, 2, episode.fps, 1920, 1080)!),
+    /RETROSPECTIVE/);
   assert.match(frame(4, moments[4].at), /@example/);
   assert.equal(typedQuery({query: "e\u0301x", start: 1}, 0.5), "e\u0301");
   assert.equal(typedQuery({query: "e\u0301x", start: 1}, 1), "e\u0301x");

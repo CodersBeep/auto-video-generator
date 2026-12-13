@@ -286,7 +286,8 @@ Every shot either moves (clip), points (marks), proves (page/quote/wiki/headline
 Average non-host shot length warns above 2.6 seconds and fails above 3.5 seconds. A non-host shot
 over 4.5 seconds needs a page, quote or chart with a timed reveal still running. Mix at least two
 shot types in beats over 6 seconds. Keep bare photos to at most 25% of runtime and separate them with
-other shot types.
+other shot types. Use at most one full-screen title per chapter and 5% of runtime. Put keywords
+over footage or marked photos.
 
 The host's mouth follows the narration pipeline's word intervals even when
 captions are disabled. A hand-authored episode can provide scene `words` as
@@ -309,10 +310,10 @@ npx tsx render.ts stills /tmp/dhruv-pace/episode.json tests/output/host commande
 | --- | --- |
 | `wiki` | `article` (up to 72 characters), `lang` (defaults to `en`), `highlight` (an exact substring of the intro, up to 90 characters), optional `photo` (exact Commons `File:` title) |
 | `search` | `query` (48 characters), optional `suggestions` (3–4 rows, 68 characters each). When omitted, the card shows three illustrative suggestions derived from the query. |
-| `headline` | `outlet` (36), `date` (26), `headline` (105), required source `url`, optional `dek` (120), exact `highlight` (60), and `style` (`print` by default, or `web`) |
+| `headline` | `outlet` (36), `date` (26), `headline` (105), required source `url`, optional `dek` (120), exact `highlight` (60), `style` (`print` by default, or `web`), and `retrospective` (boolean) |
 | `post` | `name` (42), `date` (26), `text` (200), required source `url`, optional `handle` (36), Commons `portrait`, `replies` and `likes` |
 
-Use the original published wording for headlines and post quotes. The compiler fetches plain Wikipedia intros through the Action API, caches API responses under `storage/cache/wikipedia/`, and embeds the intro in the episode. The render shows an excerpt around the exact highlight and credits Wikipedia. The generated YouTube description lists the Wikipedia, headline and post URLs, plus credits for any Commons photos. Rendering the episode uses the embedded text and the staged image files.
+Use the original published wording for headlines and post quotes. Set `retrospective: true` to label later coverage with a small RETROSPECTIVE tag. The topic check warns when an unlabelled headline is more than five years after the latest topic event. The compiler fetches plain Wikipedia intros through the Action API, caches API responses under `storage/cache/wikipedia/`, and embeds the intro in the episode. The render shows an excerpt around the exact highlight and credits Wikipedia. The generated YouTube description lists the Wikipedia, headline and post URLs, plus credits for any Commons photos. Rendering the episode uses the embedded text and the staged image files.
 
 ```sh
 python3 tools/stickman/compile_topic.py check tools/stickman/topics/iron-pillar-evidence.json

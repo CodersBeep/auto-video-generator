@@ -1,8 +1,53 @@
 """Lay out and time a page excerpt on the narration clock."""
 import re
+from itertools import accumulate
 
 LINE_SWEEP = 1.2
 DEFAULT_START = 0.6
+EXCERPT_MAX = 420
+LINE_WIDTH = 43
+INSET_WIDTH = 30
+
+
+def excerpt(text, highlight):
+    """Shorten a long excerpt around the exact marked phrase."""
+    if len(text.encode("utf-16-le")) <= EXCERPT_MAX * 2:
+        return text
+    start = text.index(highlight)
+    end = start + len(highlight)
+    boundaries = [0, *(m.end() for m in re.finditer(r"""[.!?]["'”’)]?\s+(?=["'“‘(]*[A-Z\d])""", text)),
+                  len(text)]
+    left = max(i for i, at in enumerate(boundaries) if at <= start)
+    right = next(i for i, at in enumerate(boundaries) if at >= end)
+
+    def passage(first, last):
+        prefix = "… " if first and not text[first:last].lstrip().startswith("…") else ""
+        suffix = " …" if last < len(text) and not text[first:last].rstrip().endswith("…") else ""
+        return prefix + text[first:last].strip() + suffix
+
+    for a, b in ((max(0, left - 1), min(len(boundaries) - 1, right + 1)),
+                 (left, min(len(boundaries) - 1, right + 1)), (max(0, left - 1), right), (left, right)):
+        candidate = passage(boundaries[a], boundaries[b])
+        if len(candidate.encode("utf-16-le")) <= EXCERPT_MAX * 2:
+            return candidate
+
+    offsets = list(accumulate((len(char.encode("utf-16-le")) // 2 for char in text), initial=0))
+    first, last = start, end
+    while offsets[last] - offsets[first] < EXCERPT_MAX - 4 and (first or last < len(text)):
+        if first and (last == len(text) or offsets[start] - offsets[first] <= offsets[last] - offsets[end]):
+            first -= 1
+        else:
+            last += 1
+    if offsets[last] - offsets[first] > EXCERPT_MAX - 4:
+        if first < start and offsets[first + 1] - offsets[first] == 2:
+            first += 1
+        else:
+            last -= 1
+    if first and not text[first - 1].isspace():
+        first = next((m.end() + first for m in re.finditer(r"\s+", text[first:start])), start)
+    if last < len(text) and not text[last].isspace():
+        last = next((m.start() + end for m in reversed(list(re.finditer(r"\s+", text[end:last])))), end)
+    return passage(first, last)
 
 
 def lines(text, inset=False, *, style="book"):
@@ -10,11 +55,11 @@ def lines(text, inset=False, *, style="book"):
     breaks = r"\s+|[-\u00ad\u2010](?=\S)" if style == "book" else r"\s+"
     rows = []
     while text:
-        width = 34 if inset and len(rows) < 3 else 48
+        width = INSET_WIDTH if inset and len(rows) < 3 else LINE_WIDTH
         if len(text) <= width:
             rows.append(text)
             break
-        boundary = max((match.end() for match in re.finditer(breaks, text[:width + 1])), default=0)
+        boundary = max((match.end() for match in re.finditer(breaks, text[:width])), default=0)
         end = boundary if boundary > width / 2 else width
         rows.append(text[:end])
         text = text[end:]

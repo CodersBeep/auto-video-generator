@@ -7,7 +7,7 @@ The rules (stage 7 of the upgrade plan), checked on the episode a topic compiles
   appears over it; a map, timeline, quote, document, comparison, process or cutaway counts the longest stretch
   between the parts it reveals on words. Outside the cold open, host scenes and title cards, no camera framing
   holds over SHOT_MAX seconds. The CLI reports the average and longest shot across those scenes. Documentary
-  episodes also check non-host cuts, consecutive bare photos, picture types per long beat and bare-photo runtime.
+  episodes also check non-host cuts, picture types per long beat, bare photos and full-screen title usage.
 - Repeats. The same kind of picture never shows more than REPEAT_MAX times in a row: three maps running, or three
   story shots of the same kind and size (three medium character shots). Chapter, series and end cards break a run.
 - Variety. Every body chapter (and the legacy chapter) shows at least CHAPTER_KINDS kinds of picture: documentary
@@ -59,6 +59,7 @@ DOCUMENTARY_AVERAGE_WARN = 2.6
 DOCUMENTARY_AVERAGE_MAX = 3.5
 DOCUMENTARY_BEAT_MIX = 6.0
 BARE_PHOTO_SHARE_MAX = 0.25
+TITLE_SHARE_MAX = 0.05
 PICTURE_MAX = 6.5   # a documentary picture holds one smooth move at most this long before a new picture or part
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
@@ -383,6 +384,14 @@ def documentary_pace(episode):
         (problems if limit == DOCUMENTARY_AVERAGE_MAX else warnings).append(message)
     if share > BARE_PHOTO_SHARE_MAX:
         problems.append(f"bare photos fill {share:.1%} of runtime; the documentary limit is {BARE_PHOTO_SHARE_MAX:.0%}")
+    title_seconds = sum(scene["duration"] for scene in scenes if scene.get("kinetic_title"))
+    if runtime and title_seconds / runtime > TITLE_SHARE_MAX:
+        warnings.append(f"full-screen title cards fill {title_seconds / runtime:.1%} of runtime; aim for at most "
+                        f"{TITLE_SHARE_MAX:.0%} and use keyword overlays on footage or marked photos")
+    for title, _, members in chapters(episode):
+        count = sum(bool(scene.get("kinetic_title")) for scene in members)
+        if count > 1:
+            warnings.append(f'chapter "{title}" has {count} full-screen title cards; aim for at most one')
     summary = {"non_host_count": len(lengths), "non_host_average_seconds": round(average, 2),
                "non_host_longest_seconds": round(max(lengths, default=0.0), 2),
                "warn_average_seconds": DOCUMENTARY_AVERAGE_WARN, "max_average_seconds": DOCUMENTARY_AVERAGE_MAX,
@@ -446,7 +455,7 @@ def general_problems(episode):
             group_photos.clear()
         previous_group = group
         if group and src:
-            follows_distinct_photo = group_photos and src not in group_photos
+            follows_distinct_photo = bool(group_photos) and src not in group_photos
             group_photos.add(src)
             if follows_distinct_photo:
                 continue

@@ -187,8 +187,9 @@ Every topic is checked for pacing and variety before it is queued, and a contact
 ### Book and article excerpts
 
 Use `show.type: "page"` for a book or article passage. Give `source` as the displayed citation
-(up to 160 characters), an optional public `url`, `text` as one paragraph of 300–700 characters,
-and `highlight` as an exact substring of up to 160 characters. The citation covers the on-screen
+(up to 160 characters), an optional public `url`, `text` as one paragraph of up to 420 characters,
+and `highlight` as an exact substring of up to 160 characters. Keep the
+highlighted sentence and its neighbours where they fit, with ellipses at cuts. The citation covers the on-screen
 excerpt in the fact check. Source any additional numeric claims in `say` through the fact ledger.
 
 - Set `style` to `book` (default), `article`, or `scan` and `mark` to `highlight` (default),
@@ -204,6 +205,10 @@ excerpt in the fact check. Source any additional numeric claims in `say` through
 
 See `tools/stickman/topics/preview-dhruv-pages.json` for a book page with an inset, article
 redaction, and a card over a photograph.
+
+Use a contemporary `headline` for period news. A later article can set `retrospective: true`
+to display a RETROSPECTIVE tag. The topic check warns when an unlabelled headline's date is
+more than five years after the latest topic event.
 
 ### Chart and facts beats
 

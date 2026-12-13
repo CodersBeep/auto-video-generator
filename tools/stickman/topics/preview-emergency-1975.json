@@ -69,24 +69,42 @@
             {
               "type": "clip",
               "youtube": "00Wki-f4Ykk",
-              "start": 186,
-              "duration": 3.65,
+              "start": 123,
+              "duration": 3.25,
               "frame": "film",
               "grade": "warm",
-              "caption": "Police and crowd • 1975 archive"
+              "caption": "Press coverage • 1975 archive"
             },
             {
-              "type": "title",
-              "text": "POWER CUT",
-              "style": "glow",
-              "at_word": "Some"
+              "type": "photo",
+              "style": "framed",
+              "url": "https://images.indianexpress.com/2025/06/emergency-blank-page-.jpg",
+              "courtesy": "The Indian Express Archive",
+              "heading": "The Indian Express",
+              "at_word": "Some",
+              "marks": [
+                {
+                  "kind": "box",
+                  "x": 0.44,
+                  "y": 0.29,
+                  "w": 0.38,
+                  "h": 0.1,
+                  "color": "red",
+                  "at": 0.15
+                }
+              ],
+              "keyword": {
+                "text": "POWER CUT",
+                "place": "bottom",
+                "at": 0.12
+              }
             }
           ],
           "hold": 0.05
         },
         {
           "id": "detentions",
-          "say": "Police used the Maintenance of Internal Security Act. They detained Jayaprakash Narayan, Morarji Desai, along with Atal Bihari Vajpayee and Lal Krishna Advani.",
+          "say": "Police used the Maintenance of Internal Security Act. They detained Jayaprakash Narayan, Morarji Desai, along with Atal Bihari Vajpayee and Lal Krishna Advani, among others.",
           "shows": [
             {
               "type": "host",
@@ -116,7 +134,7 @@
                   "at_word": "Morarji"
                 }
               ],
-              "at_word": "They"
+              "at_word": "detained"
             },
             {
               "type": "headline",
@@ -124,20 +142,30 @@
               "date": "27 JUN 1975",
               "headline": "President Proclaims National Emergency",
               "url": "https://www.thehinducentre.com/multimedia/archive/02923/73__Arena-From_Eme_2923215a.pdf#page=1",
-              "at_word": "along"
+              "at_word": "along",
+              "at": 0.4
             },
             {
-              "type": "title",
-              "text": "MISA",
-              "style": "slam",
-              "at_word": "Lal"
+              "type": "clip",
+              "youtube": "00Wki-f4Ykk",
+              "start": 186,
+              "duration": 3.15,
+              "frame": "film",
+              "grade": "warm",
+              "caption": "Police and crowd • 1975 archive",
+              "at_word": "and",
+              "keyword": {
+                "text": "MISA",
+                "place": "top",
+                "at": 0.12
+              }
             }
           ],
           "hold": 0.6
         },
         {
           "id": "broadcast",
-          "say": "On 26 June, Gandhi spoke on radio. Emergency had been proclaimed, she said.",
+          "say": "On 26 June, Gandhi spoke on radio. Emergency had been proclaimed.",
           "shows": [
             {
               "type": "host",
@@ -146,8 +174,8 @@
             },
             {
               "type": "page",
-              "source": "Yojana | Emergency to Stop Subversion of Democracy and Development",
-              "text": "The President has proclaimed Emergency (June 26). This is nothing to panic about. I am sure you are all conscious of the deep and widespread conspiracy which has been brewing ever since I began introducing certain progressive measures of benefit to the common man and woman of India. In the name of democracy it has been sought to negate the very functioning of democracy.",
+              "source": "Yojana | All India Radio broadcast transcript",
+              "text": "The President has proclaimed Emergency (June 26). This is nothing to panic about. …",
               "highlight": "Emergency",
               "style": "article",
               "at_word": "Emergency"

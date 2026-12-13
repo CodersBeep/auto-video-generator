@@ -38,8 +38,8 @@ def test_preview_pages_compile_with_credits_and_stage_both_photo_inputs(monkeypa
     for scene_id, page in pages.items():
         lengths = [len(row.rstrip()) for row in page["lines"]]
         first_full = 3 if scene_id == "book-page" else 0
-        assert all(38 <= length <= 48 for length in lengths[first_full:-1])
-        assert all(length <= 34 for length in lengths[:first_full])
+        assert all(30 <= length <= page_card.LINE_WIDTH for length in lengths[first_full:-1])
+        assert all(length <= page_card.INSET_WIDTH for length in lengths[:first_full])
     assert pages["book-page"]["photo"]["title"] == credit.title
     assert round(pages["book-page"]["start"], 2) == compile_topic.word_time(
         topic["chapters"][0]["beats"][0]["say"], "rainwater")
@@ -56,12 +56,28 @@ def test_preview_pages_compile_with_credits_and_stage_both_photo_inputs(monkeypa
 
 
 def test_book_wrap_uses_discretionary_hyphens_and_keeps_source_offsets():
-    text = "The margin notes refer to an early archaeolo\u00adgical observation."
+    text = "The notes refer to an early archaeolo\u00adgical observation."
     book = page_card.lines(text, style="book")
     article = page_card.lines(text, style="article")
     assert book[0].endswith("\u00ad")
     assert article[0].endswith("early ")
     assert "".join(book) == "".join(article) == text
+
+
+def test_long_excerpt_retains_the_highlight_and_neighboring_sentences():
+    text = ("Unrelated background. " * 16 + "This sentence comes before. "
+            "The exact marked phrase belongs in this sentence. Its neighbor adds context. "
+            + "More unrelated background. " * 16)
+    assert page_card.excerpt(text, "exact marked phrase") == (
+        "… This sentence comes before. The exact marked phrase belongs in this sentence. Its neighbor adds context. …")
+
+
+def test_long_sentence_preserves_a_highlight_at_word_boundaries():
+    text = "first " * 80 + "exact marked phrase" + " final" * 80
+    excerpt = page_card.excerpt(text, "exact marked phrase")
+    assert len(excerpt) <= page_card.EXCERPT_MAX
+    assert excerpt.startswith("… first ") and excerpt.endswith(" final …")
+    assert "exact marked phrase" in excerpt
 
 
 def test_page_background_clip_uses_the_clip_resolver_and_staging(monkeypatch, tmp_path):

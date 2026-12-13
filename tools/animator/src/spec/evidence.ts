@@ -19,7 +19,8 @@ const sourceUrl = z.string().url().max(2048).refine(value => {
   }
 }, "Give the public http or https source URL");
 
-export const pageText = evidenceText(700).min(300, "Use at least 300 characters");
+export const PAGE_TEXT_MAX = 420;
+export const pageText = evidenceText(PAGE_TEXT_MAX);
 export const pageFields = {
   source: evidenceText(160),
   url: sourceUrl.optional(),
@@ -55,6 +56,7 @@ export const headlineFields = {
   highlight: evidenceText(60).optional(),
   url: sourceUrl,
   style: z.enum(["print", "web"]).default("print"),
+  retrospective: z.boolean().optional(),
 };
 
 const count = z.number().int().min(0).max(999999999);

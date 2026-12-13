@@ -24,8 +24,9 @@ test("page beats require a sourced excerpt, exact phrase, and a single valid bac
   assert.ok(Beat.safeParse(beat).success);
   const problems = (changes: Record<string, unknown>) => Beat.safeParse({...beat, show: {...show, ...changes}}).error?.message;
   assert.match(problems({source: ""})!, /at least 1 character/);
-  assert.match(problems({text: "Too short"})!, /at least 300/);
-  assert.match(problems({text: text.repeat(3)})!, /at most 700/);
+  assert.ok(Beat.safeParse({...beat, show: {...show, text: "The rainwater was guided away."}}).success);
+  assert.match(problems({text: text.repeat(3)})!, /at most 420/);
+  assert.match(Page.safeParse({source: show.source, lines: [text.repeat(3)], highlight, start: 1}).error!.message, /up to 420/);
   assert.match(problems({highlight: "Rainwater was guided"})!, /exact substring/);
   assert.match(problems({at_word: "missing"})!, /is not a word of say/);
   assert.match(problems({photo: {file: "File:Site.jpg", search: "site"}})!, /unrecognized/i);
@@ -79,7 +80,7 @@ test("pages fill the frame and photo-backed pages keep a readable inset card", (
   assert.match(card, /<article[^>]*width:1344px/);
   for (const html of [book, article, card]) {
     assert.match(html, /width:1228\.8px;font-family:Georgia/);
-    assert.ok(Math.abs(Number(html.match(/font-family:Georgia[^>]*font-size:([\d.]+)/)?.[1]) - 47.52) < 0.01);
+    assert.ok(Math.abs(Number(html.match(/font-family:Georgia[^>]*font-size:([\d.]+)/)?.[1]) - 54) < 0.01);
     assert.match(html, /white-space:nowrap;text-align:left;word-spacing:normal/);
     assert.doesNotMatch(html, /text-align-last:justify/);
   }

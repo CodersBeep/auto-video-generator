@@ -47,10 +47,10 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
   const focus = ((marked[0] ?? 0) + (marked.at(-1) ?? 0) + 1) / 2;
   const top = Math.max(card ? 0.15 : 0.10, theme.spacing.safe_y + 0.035) * height;
   const bottom = (1 - Math.max(CAPTION_ZONE + 0.055, theme.spacing.safe_y + 0.04)) * height;
-  const lineHeight = Math.min(0.052 * height, (bottom - top) / rows.length);
+  const lineHeight = Math.min(0.060 * height, (bottom - top) / rows.length);
   const bodyHeight = lineHeight * rows.length;
   const bodyTop = Math.max(top, Math.min(bottom - bodyHeight, height * 0.46 - focus * lineHeight));
-  const fontSize = Math.min(height * 0.044, lineHeight * 0.88);
+  const fontSize = Math.min(height * 0.050, lineHeight * 0.90);
   const paperTop = card ? bodyTop - padding : -height * 0.1;
   const textTop = bodyTop - paperTop;
   const body = useRef<HTMLDivElement>(null);

@@ -1,5 +1,5 @@
 import {stagedMarks} from "./marks";
-import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle, pageFields, pageHighlightProblem, pageText} from "./evidence";
+import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle, pageFields, pageHighlightProblem, PAGE_TEXT_MAX, pageText} from "./evidence";
 import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
   cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {HOOFED_RIGS} from "../rigs/Hoofed";
@@ -726,7 +726,7 @@ export const Page = z.object({
   over_clip: Clip.optional(),
 }).strict().superRefine((page, ctx) => {
   const text = page.lines.join("");
-  if (!pageText.safeParse(text).success) ctx.addIssue({code: "custom", path: ["lines"], message: "Use a single paragraph of 300–700 characters"});
+  if (!pageText.safeParse(text).success) ctx.addIssue({code: "custom", path: ["lines"], message: `Use a single paragraph of up to ${PAGE_TEXT_MAX} characters`});
   if (!text.includes(page.highlight)) ctx.addIssue({code: "custom", ...pageHighlightProblem});
   if (page.over_photo && page.over_clip) ctx.addIssue({code: "custom", path: ["over_clip"], message: "Give one page background"});
   const words = page.highlight.match(/\S+/gu) ?? [];

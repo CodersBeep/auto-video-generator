@@ -539,7 +539,7 @@ export function manifest() {
       page: "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, over_photo?, over_clip?}: compiled excerpt rows with a narration-timed sweep and courtesy credit.",
       wiki: "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
       search: "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",
-      headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, start}: sourced headline and timed highlight or reveal.",
+      headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, retrospective?, start}: sourced headline and timed highlight or reveal. retrospective: true displays a RETROSPECTIVE tag.",
       post: "scene.post {name, handle?, date, text, url, portrait?, replies?, likes?, start}: sourced post with a timed quote reveal.",
       kinetic_title: "scene.kinetic_title {text, sub?, style: glow|slam|type|count, colour?, start}: a full-frame title on a saturated gradient.",
       compare: "scene.compare {left, right ({title, sub?, emblem?}), rows[] ({label?, left, right, start}), heading?, start}: two sides with matching facts filling the frame, mirrored about a centre rule: then and now, India and Pakistan. Titles come in at start; each row slides in from both sides at its start (at least 0.6 s apart), its label in the middle. 1 to 5 rows, facts up to 44 characters, labels 28. Nothing goes over it.",

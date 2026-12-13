@@ -8,12 +8,15 @@ A topic says what is said and what is shown, chapter by chapter and beat by beat
           "show": {"type": "story", "place": "lab", "subject": "engineer", "shot": "medium"},
           "over": [{"type": "stamp", "date": "23 August 2023", "place": "Bengaluru", "at_word": "2023"}]}]}, ...]}
 
-A page show takes a source citation, a 300–700 character excerpt and an exact highlight. Books use bounded
-justification, while articles and scans are left-aligned. The page can add an inset photo or sit over a dimmed
-photo or clip. See ../../JSON_QUEUE_HANDOFF.md for the topic fields.
+A page show takes a source citation, an excerpt of up to 420 characters and an exact highlight. Keep the marked
+sentence and its neighbours where they fit, with ellipses at cuts. Books use bounded justification. Articles
+and scans are left-aligned. The page can add an inset photo or sit over a dimmed photo or clip.
+See ../../JSON_QUEUE_HANDOFF.md for the topic fields.
 For a documentary, aim for 1.9 s shots: roughly 35% presenter, 35% footage, 15% highlighted book pages and 10%
 annotated photos, with a human face in around 85% of frames. Every shot either moves (clip), points (marks),
-proves (page/quote/wiki/headline) or is the host. Cut to fresh pictures in `shows` around 2 s.
+proves (page/quote/wiki/headline) or is the host. Cut to fresh pictures in `shows` around 2 s. Keep full-screen
+titles to one per chapter and 5% of runtime. Put keywords over footage or marked photos.
+Use period headlines for historical scenes. A later headline can set `retrospective: true` to label it on screen.
 On a host show, `beside: {file or search, name, at_word}` slides in a credited portrait. A beat overlay with
 `type: "stamp"`, `style: "chip"`, `date` and `at_word` types the date in the top left of that host shot.
 
@@ -144,6 +147,50 @@ def check(topic, *, folder=None):
     import episode_job
 
     return episode_job.topic_problems(topic, folder=folder)
+
+
+def event_dates(text, *, latest=False):
+    """Read full dates and year ranges from date chips and ledger values."""
+    year_text = r"-?\d{4}(?:\s*[-–—]\s*\d{2,4}|\s+(?:BCE?|CE|AD))?"
+    for item in facts.number_occurrences(str(text)):
+        value, unit = item.number.value, item.number.unit
+        if unit == "date" and len(value) == 3 and value[0] is not None:
+            year, month, day = value
+            yield int(year), month or (12 if latest else 1), day or (31 if latest else 1)
+        elif unit in ("", "era") and re.fullmatch(year_text, item.text, re.I):
+            years = value if isinstance(value, tuple) else (value,)
+            for year in years:
+                yield int(year), (12 if latest else 1), (31 if latest else 1)
+
+
+def headline_date_warnings(topic):
+    """Flag headlines published more than five years after the topic's events."""
+    headlines, dates = [], []
+    for chapter in topic["chapters"]:
+        dates.extend(event_dates((chapter.get("stamp") or {}).get("date", ""), latest=True))
+        for beat in chapter["beats"]:
+            for over in beat.get("over", []):
+                if over["type"] == "stamp":
+                    dates.extend(event_dates(over["date"], latest=True))
+            for show in beat.get("shows") or [beat.get("show") or {}]:
+                if show.get("type") == "headline":
+                    headlines.append((beat["id"], show))
+    if not headlines:
+        return []
+    # A citation for the headline's publication date cannot also extend the event timeline.
+    publication_dates = {(show["url"], when) for _, show in headlines
+                         for when in event_dates(show["date"], latest=True)}
+    for fact in topic.get("facts", []):
+        dates.extend(when for when in event_dates(fact["value"], latest=True)
+                     if (fact["source"], when) not in publication_dates)
+    if not dates:
+        return []
+    year, month, day = max(dates)
+    cutoff = year + 5, month, day
+    return [f"beat {beat}: headline date {show['date']} is more than five years after the latest topic event "
+            f"({year}); use a period headline or set retrospective: true"
+            for beat, show in headlines if not show.get("retrospective")
+            and any(when > cutoff for when in event_dates(show["date"]))]
 
 
 # --- Small pieces --------------------------------------------------------------------------------------------------
@@ -544,7 +591,8 @@ def clip_scene(beat, show, folder, *, placement=False):
 
 def page_scene(beat, show, resolved, folder):
     page = {key: show[key] for key in ("source", "url", "highlight", "mark", "style", "at_word") if key in show}
-    page["lines"] = page_card.lines(show["text"], inset="photo" in show, style=show.get("style", "book"))
+    excerpt = page_card.excerpt(show["text"], show["highlight"])
+    page["lines"] = page_card.lines(excerpt, inset="photo" in show, style=show.get("style", "book"))
     page["start"] = page_card.DEFAULT_START
     spoken = [(at, at + 1 / WORDS_PER_SECOND, word)
               for at, word in shot_pacing.word_starts({"narration": beat["say"]})]
