@@ -152,6 +152,7 @@ export function ClipGraphic({clip, t, fps, theme, duration, keyword}: {
   </>;
   const opacity = ease("out", t / PHOTO_TEXT_IN);
   if (framed) return <MediaFrame backdrop="paper" t={t} duration={duration ?? clip.display_seconds ?? clip.media_seconds}
+    theme={theme} soundbite={!!clip.soundbite}
     above={keyword && <FrameKeyword keyword={keyword} t={t} duration={duration ?? clip.media_seconds} theme={theme} />}
     below={<FrameFooter theme={theme} caption={clip.caption} opacity={opacity}
       courtesy={clip.licence === "courtesy" ? clip.courtesy || clip.author : undefined}
@@ -230,7 +231,7 @@ export function PhotoGraphic({photo, duration, t, theme, frame, keyword}: {
     const heading = photo.heading && (keyword ? undefined : <FrameHeading text={photo.heading} theme={theme} opacity={opacity} />);
     const caption = keyword && photo.heading
       ? <>{photo.heading}{photo.caption && ` · ${photo.caption}`}</> : photo.caption;
-    return <MediaFrame backdrop={{src: photo.src, monochrome: photo.grade === "bw"}} t={t} duration={duration}
+    return <MediaFrame backdrop={{src: photo.src, monochrome: photo.grade === "bw"}} t={t} duration={duration} theme={theme}
       above={keyword ? <FrameKeyword keyword={keyword} t={t} duration={duration} theme={theme} /> : heading}
       below={<FrameFooter theme={theme} caption={caption} opacity={opacity}
         courtesy={photo.licence === "courtesy" ? photo.courtesy || photo.author : undefined}

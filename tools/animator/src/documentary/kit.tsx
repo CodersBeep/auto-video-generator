@@ -4,6 +4,7 @@ import {AbsoluteFill} from "remotion";
 import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
+import {FittedText} from "./CinematicType";
 
 /** Seconds a card's last words stay whole on screen to be read (check.ts READ_HOLD). */
 export const READ_HOLD = 1.2;
@@ -73,15 +74,18 @@ export const arrive = (t: number, from: number, length: number, curve: Parameter
   ease(curve, Math.min(1, Math.max(0, (t - from) / Math.max(0.001, length))));
 
 /** Small attribution inside the safe area, above the subtitle band. */
-export function SourceTag({text, theme, height, opacity = 1, inline = false}: {
-  text?: string; theme: Theme; height: number; opacity?: number; inline?: boolean;
+export function SourceTag({text, theme, height, opacity = 1, inline = false, inlineWidth}: {
+  text?: string; theme: Theme; height: number; opacity?: number; inline?: boolean; inlineWidth?: number;
 }) {
   if (!text) return null;
   const px = scaled(height);
+  const copy = `Source: ${text}`;
   return <div style={{...(inline ? {position: "relative", alignSelf: "center", textAlign: "center"} : {
     position: "absolute", right: `${theme.spacing.safe_x * 100}%`,
     bottom: `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.2}%`, maxWidth: "64%", textAlign: "right",
   }), padding: `${px(4)}px ${px(8)}px`, borderRadius: px(3),
     background: "rgba(12, 11, 14, 0.68)", color: "#f5eddd", fontFamily: fontStack(theme, "text"),
-    fontSize: px(22), lineHeight: 1.2, textShadow: "none", opacity}}>Source: {text}</div>;
+    fontSize: px(22), lineHeight: 1.2, textShadow: "none", opacity}}>{inlineWidth === undefined ? copy :
+      <FittedText copy={copy} font={fontStack(theme, "text")} size={px(22)} width={inlineWidth - px(16)} height={px(26.4)} />}
+  </div>;
 }

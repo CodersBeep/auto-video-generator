@@ -470,13 +470,21 @@
           "id": "gazette",
           "say": "Internal disturbance was cited. Cabinet met the next morning.",
           "hold": 0.2,
-          "show": {
-            "type": "page",
-            "source": "The Gazette of India Extraordinary | G.S.R. 353(E)",
-            "text": "… I, Fakhruddin Ali Ahmed, President of India, by this Proclamation declare that a grave emergency exists whereby the security of India is threatened by internal disturbance.",
-            "highlight": "internal disturbance",
-            "style": "scan"
-          }
+          "shows": [
+            {
+              "type": "page",
+              "source": "The Gazette of India Extraordinary | G.S.R. 353(E)",
+              "text": "… I, Fakhruddin Ali Ahmed, President of India, by this Proclamation declare that a grave emergency exists whereby the security of India is threatened by internal disturbance.",
+              "highlight": "internal disturbance",
+              "style": "scan"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
+              "at_word": "Cabinet"
+            }
+          ]
         },
         {
           "id": "press-power",
@@ -555,15 +563,29 @@
         },
         {
           "id": "broadcast",
-          "say": "On 26 June, Gandhi went on radio to explain the Emergency.",
+          "say": "On 26 June, Gandhi went on radio to explain the Emergency. Days later, she defended it again.",
           "hold": 0.2,
-          "show": {
-            "type": "page",
-            "source": "Yojana | All India Radio broadcast transcript",
-            "text": "The President has proclaimed Emergency (June 26). This is nothing to panic about. …",
-            "highlight": "Emergency",
-            "style": "article"
-          }
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open"
+            },
+            {
+              "type": "page",
+              "source": "Yojana | All India Radio broadcast transcript",
+              "text": "The President has proclaimed Emergency (June 26). This is nothing to panic about. …",
+              "highlight": "Emergency",
+              "style": "article",
+              "at_word": "radio"
+            },
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open",
+              "at_word": "she"
+            }
+          ]
         },
         {
           "id": "broadcast-voice",
@@ -572,13 +594,31 @@
             "type": "clip",
             "audio": "original",
             "youtube": "zfQ1l6oIrGE",
-            "start": 4,
-            "duration": 10,
+            "start": 100.7,
+            "duration": 15.0,
             "speaker": "Indira Gandhi",
-            "moment": "radio broadcast · 26 June 1975",
+            "moment": "broadcast to the nation · July 1975",
             "language": "en",
             "frame": "film",
-            "grade": "bw"
+            "grade": "bw",
+            "subtitles": [
+              {
+                "at": 0,
+                "text": "With the fumes of hatred having cleared somewhat,"
+              },
+              {
+                "at": 4.2,
+                "text": "we can see our economic goals with greater clarity and urgency."
+              },
+              {
+                "at": 9.3,
+                "text": "The emergency provides us a new opportunity"
+              },
+              {
+                "at": 12.0,
+                "text": "to go ahead with our economic tasks."
+              }
+            ]
           }
         },
         {
@@ -672,9 +712,15 @@
               "type": "page",
               "source": "Supreme Court Reports | Indira Gandhi v. Raj Narain",
               "text": "As a result of the above, I accept appeal No. 887 of 1975 filed by Shrimati Indira Nehru Gandhi, set aside the judgment of the High Court in so far as it has found the appellant guilty of corrupt practice …",
-              "highlight": "set aside the judgment of the High Court",
+              "highlight": "set aside",
               "style": "scan",
               "at_word": "set"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
+              "at_word": "and"
             }
           ],
           "hold": 0.27
@@ -803,6 +849,12 @@
               "value": "81.3 lakh",
               "label": "Sterilisations recorded, 1976–77",
               "at_word": "Records"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
+              "at_word": "That"
             }
           ],
           "hold": 0.15
@@ -888,6 +940,12 @@
               "grade": "warm",
               "caption": "Janata victory rally • 1977",
               "at_word": "fell"
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open",
+              "at_word": "Gandhi"
             }
           ],
           "hold": 0.18
@@ -938,13 +996,25 @@
             "type": "clip",
             "audio": "original",
             "youtube": "nsJ_dRRvsBI",
-            "start": 103,
-            "duration": 8,
+            "start": 171.6,
+            "duration": 7.4,
             "speaker": "Atal Bihari Vajpayee",
             "moment": "Janata victory rally · March 1977",
             "language": "hi",
             "frame": "film",
-            "grade": "warm"
+            "grade": "warm",
+            "subtitles": [
+              {
+                "at": 0,
+                "text": "But as I had made clear,",
+                "original": "लेकिन जैसा मैंने स्पष्ट किया था"
+              },
+              {
+                "at": 4.0,
+                "text": "our fight is not a fight for the chair.",
+                "original": "कि हमारी लड़ाई कुर्सी की लड़ाई नहीं"
+              }
+            ]
           }
         },
         {

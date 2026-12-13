@@ -7,24 +7,20 @@ import type {Theme} from "../theme/themes";
 import {PaperGrain} from "../style/texture";
 import {imageUrl} from "../world/image-place";
 import {GoldText} from "./Keyword";
+import {FittedText} from "./CinematicType";
 
 /**
  * Framed media, the documentary default (Dhruv Rathee style): a photo or clip sits in a rounded 16:9 frame about
- * three quarters of the frame width, centred slightly high, with a thin dark border and a soft shadow, over a
+ * two thirds of the frame width, with a thin dark border and a soft shadow, over a
  * blurred, darkened copy of the picture (or dark paper for footage). The keyword or heading sits above the frame and
  * the caption and credit below it, never on the picture. The frame pushes in slowly; the picture inside does not.
- *
- * The width is 72% rather than the plan's "about 78%" so the keyword, the frame, the line under it and the narration
- * captions (the bottom 14% of the screen, CAPTION_ZONE) fit one above the other without overlapping.
  *
  * Children are laid out at full stage size (as a full-bleed picture would be) and scaled into the frame, so marks,
  * parallax and grades drawn for the full stage stay pinned to the picture inside the frame.
  */
 export const MEDIA_FRAME = {
   /** Width as a share of the frame width; the height is the same share of the frame height (16:9 inside). */
-  width: 0.72,
-  /** Top edge as a share of the frame height. */
-  top: 0.09,
+  width: 0.66,
   /** Corner radius, border and shadow, in cqh (hundredths of the frame height). */
   radius: 1.2,
   border: 0.22,
@@ -34,21 +30,22 @@ export const MEDIA_FRAME = {
   gap: 0.006,
 } as const;
 
-/** The frame's rectangle as shares of the stage, before the push. */
-export function mediaFrameRect() {
-  const {width, top} = MEDIA_FRAME;
+/** The picture rectangle before the push and the surrounding text bands, as shares of the stage. */
+export function mediaFrameLayout(theme: Theme, soundbite = false) {
+  const {safe_x, safe_y} = theme.spacing;
+  // Soundbites have no heading and need extra room for bilingual subtitles under the credit.
+  const top = soundbite ? Math.max(0.065, safe_y) : safe_y + 0.07;
+  const footerBottom = 1 - (soundbite ? safe_y + 0.16 : Math.max(CAPTION_ZONE, safe_y));
+  const footerHeight = 0.033; // One line of caption or credit, including its line height.
+  const width = Math.min(MEDIA_FRAME.width, (1 - 2 * safe_x) / (1 + MEDIA_FRAME.push),
+    (footerBottom - footerHeight - top - MEDIA_FRAME.gap) / (1 + MEDIA_FRAME.push / 2));
   const left = (1 - width) / 2;
-  return {left, top, width, height: width, right: left + width, bottom: top + width};
-}
-
-/** The bands above and below the frame, as shares of the stage height, clear of the frame at its full push. */
-export function mediaFrameBands() {
-  const rect = mediaFrameRect();
-  const grow = rect.height * MEDIA_FRAME.push / 2 + MEDIA_FRAME.gap;
+  const rect = {left, top, width, height: width, right: left + width, bottom: top + width};
+  const grow = width * MEDIA_FRAME.push / 2 + MEDIA_FRAME.gap;
   return {
-    above: {top: 0.012, bottom: rect.top - grow},
-    // The narration captions keep to the bottom CAPTION_ZONE of the screen (engine/Captions.tsx).
-    below: {top: rect.bottom + grow, bottom: 1 - CAPTION_ZONE},
+    rect,
+    above: {top: safe_y, bottom: rect.top - grow},
+    below: {top: rect.bottom + grow, bottom: footerBottom},
   };
 }
 
@@ -83,12 +80,11 @@ function Backdrop({backdrop}: {backdrop: FrameBackdrop}) {
  * FrameFooter, or a lower-third of your own); `children` is the picture at full stage size, with anything pinned to
  * it (marks, a group label) drawn over it at stage size too.
  */
-export function MediaFrame({backdrop, t, duration, above, below, children}: {
-  backdrop: FrameBackdrop; t: number; duration: number;
+export function MediaFrame({backdrop, t, duration, theme, soundbite = false, above, below, children}: {
+  backdrop: FrameBackdrop; t: number; duration: number; theme: Theme; soundbite?: boolean;
   above?: React.ReactNode; below?: React.ReactNode; children: React.ReactNode;
 }) {
-  const rect = mediaFrameRect();
-  const bands = mediaFrameBands();
+  const {rect, above: headingBand, below: footerBand} = mediaFrameLayout(theme, soundbite);
   const pct = (share: number) => `${share * 100}%`;
   return <AbsoluteFill data-media-frame-stage style={{overflow: "hidden", containerType: "size", background: "#0c0908"}}>
     <Backdrop backdrop={backdrop} />
@@ -102,10 +98,10 @@ export function MediaFrame({backdrop, t, duration, above, below, children}: {
       </div>
     </div>
     {above && <div data-media-frame-above style={{position: "absolute", left: pct(rect.left), right: pct(1 - rect.right),
-      top: pct(bands.above.top), bottom: pct(1 - bands.above.bottom), display: "flex", alignItems: "flex-end",
+      top: pct(headingBand.top), bottom: pct(1 - headingBand.bottom), display: "flex", alignItems: "safe flex-end",
       justifyContent: "center"}}>{above}</div>}
     {below && <div data-media-frame-below style={{position: "absolute", left: pct(rect.left), right: pct(1 - rect.right),
-      top: pct(bands.below.top), bottom: pct(1 - bands.below.bottom), display: "flex", alignItems: "flex-start"}}>
+      top: pct(footerBand.top), bottom: pct(1 - footerBand.bottom), display: "flex", alignItems: "flex-start"}}>
       {below}
     </div>}
   </AbsoluteFill>;
@@ -114,19 +110,24 @@ export function MediaFrame({backdrop, t, duration, above, below, children}: {
 /** The keyword in the band above the frame, typed on in gold. */
 export function FrameKeyword({keyword, t, duration, theme}: {keyword: KeywordSpec; t: number; duration: number; theme: Theme}) {
   const {width, height} = useVideoConfig();
-  const band = mediaFrameBands().above;
-  const room = (band.bottom - band.top) * height;
-  const size = Math.min(height * 0.05, room / (keyword.sub ? 2.4 : 1.6));
+  const {rect, above} = mediaFrameLayout(theme);
+  // Allow for the inline source tag and for font bounds that extend beyond a CSS line box.
+  const room = (above.bottom - above.top - 0.006 - (keyword.source_tag ? 0.032 : 0)) * height;
+  const size = Math.min(height * 0.05, room / (keyword.sub ? 1.65 : 1.15));
   return <GoldText text={keyword.text} sub={keyword.sub} elapsed={t - keyword.start} duration={duration - keyword.start}
-    theme={theme} size={size} width={width * mediaFrameRect().width} height={height} sourceTag={keyword.source_tag}
-    haloInset={size * 0.3} />;
+    theme={theme} size={size} width={width * rect.width} height={height} sourceTag={keyword.source_tag}
+    haloInset={size * 0.3} fitSourceTag />;
 }
 
 /** A static heading in the band above the frame. */
 export function FrameHeading({text, theme, opacity = 1}: {text: string; theme: Theme; opacity?: number}) {
-  return <div data-media-frame-heading style={{opacity, textAlign: "center", fontFamily: theme.fonts.display,
-    fontSize: "4cqh", lineHeight: 1.1, fontWeight: 700, color: "#fff4e2", overflowWrap: "anywhere",
-    textShadow: "0 1px 3px #0b0806, 0 2px 10px #0b0806"}}>{text}</div>;
+  const {width, height} = useVideoConfig();
+  const {rect, above} = mediaFrameLayout(theme);
+  return <div data-media-frame-heading style={{opacity, color: "#fff4e2",
+    textShadow: "0 1px 3px #0b0806, 0 2px 10px #0b0806"}}>
+    <FittedText copy={text} font={theme.fonts.display} size={height * 0.04} width={width * rect.width}
+      height={height * (above.bottom - above.top - 0.006)} />
+  </div>;
 }
 
 /**

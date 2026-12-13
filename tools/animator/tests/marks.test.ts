@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {createElement, type ReactElement} from "react";
 import {test} from "node:test";
+import {mediaFrameLayout, mediaFramePush} from "../src/documentary/MediaFrame";
 import {MarkGroupLabel, MarkOverlay, markProgress} from "../src/documentary/Marks";
 import {MARK_TAG, layoutMarkTags, markMotion, markProblems, markView, projectMark} from "../src/documentary/mark-geometry";
 import {Photo, Clip} from "../src/spec/schema";
+import {safeArea} from "../src/spec/sheet";
 import {Beat} from "../src/spec/topic";
 import {resolveTheme} from "../src/theme/themes";
 
@@ -57,6 +59,16 @@ test("source projections account for the cover crop, the media frame and camera 
   assert.deepEqual(projectMark(frame, markMotion(framed, frame, 0), circle.x, circle.y),
     projectMark(frame, markMotion(framed, frame, 1), circle.x, circle.y));
   assert.deepEqual(markProblems(framed, theme.spacing, 5), []);
+  const {rect} = mediaFrameLayout(theme);
+  const scale = rect.width * mediaFramePush(5, 5);
+  const area = safeArea(theme);
+  // The frame's centred push scales the picture and mark layer together.
+  const x = (rect.left + rect.width / 2) * frame.width;
+  const y = (rect.top + rect.height / 2) * frame.height;
+  assert.ok(x + (frame.safe.left - frame.width / 2) * scale >= area.x0);
+  assert.ok(x + (frame.safe.right - frame.width / 2) * scale <= area.x1);
+  assert.ok(y + (frame.safe.top - frame.height / 2) * scale >= area.y0);
+  assert.ok(y + (frame.safe.bottom - frame.height / 2) * scale <= area.y1);
   // With depth parallax the picture keeps its own move inside the frame, and the marks follow it.
   const depth = Photo.parse({...base, style: "framed", move: "pan-left", motion: "parallax"});
   const first = projectMark(frame, markMotion(depth, frame, 0), circle.x, circle.y);

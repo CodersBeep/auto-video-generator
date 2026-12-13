@@ -16,9 +16,9 @@ export function keywordFont(theme: Theme): string {
   return `'${serif}', Georgia, serif`;
 }
 
-export function GoldText({text, sub, elapsed, duration, theme, size, width, height, sourceTag, haloInset}: {
+export function GoldText({text, sub, elapsed, duration, theme, size, width, height, sourceTag, haloInset, fitSourceTag}: {
   text: string; sub?: string; elapsed: number; duration?: number; theme: Theme; size: number; width: number;
-  height?: number; sourceTag?: string; haloInset?: number;
+  height?: number; sourceTag?: string; haloInset?: number; fitSourceTag?: boolean;
 }) {
   if (elapsed < 0) return null;
   const progress = ease("linear", elapsed / KEYWORD_IN);
@@ -37,7 +37,8 @@ export function GoldText({text, sub, elapsed, duration, theme, size, width, heig
     {sub && <div style={{color: "#ffad67", opacity: ease("out", (progress - 0.5) / 0.5)}}>
       <FittedText copy={sub} font={font} size={size * 0.46} width={width} height={size * 0.8} />
     </div>}
-    {height !== undefined && <SourceTag text={sourceTag} theme={theme} height={height} inline />}
+    {height !== undefined && <SourceTag text={sourceTag} theme={theme} height={height} inline
+      inlineWidth={fitSourceTag ? width : undefined} />}
   </div>;
 }
 
