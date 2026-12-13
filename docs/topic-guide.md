@@ -275,7 +275,7 @@ A short real clip, played muted. In a documentary it plays full screen with an o
 ```
 
 - Name a clip with exactly one of: `file` (a Commons video, `File:...webm`), `ia` (an Internet Archive identifier), `nasa` (a NASA video id), `search` (a query), `local` (a file you downloaded, under `clips/` beside the topic, with `author`, `licence` and `source`), or `youtube` / `youtube_search` (see "Dhruv-style documentary shots").
-- `start`: seconds into the source to begin; leave out to let the compiler skip titles and black frames.
+- `start`: seconds into the source to begin; leave out to let the compiler skip titles and black frames (except a fixed `youtube` id, which needs one; see "YouTube courtesy clips").
 - Optional: `caption` (feeds the footage search; drawn only on a framed clip), `keyword`, `grade` (`warm` or `bw`), `atmosphere`, `frame` (`film` for the media frame), and `at_word` when used in `shows`.
 
 **Split screen**
