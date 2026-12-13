@@ -699,7 +699,7 @@
             },
             {
               "type": "photo",
-              "style": "framed",
+              "style": "full-bleed",
               "file": "File:Building of The Supreme Court of India.jpg",
               "at_word": "courts",
               "keyword": {

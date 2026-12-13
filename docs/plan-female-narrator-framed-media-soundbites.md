@@ -94,7 +94,7 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
 | 4 | Framed media as the documentary default; gate rule for full-bleed (**done**) | Codex (worktree) | free |
 | 5 | Soundbites: `audio: "original"`, narration pause, subtitles, lower-third (**done**, in the media frame) | Codex (worktree, parallel with 4) | free |
 | 6 | Female host as default; rig fixes (**done: host 2**) | Codex | free |
-| 7 | Update the Emergency topic: framed shots, 26 June broadcast soundbite, Vajpayee soundbite | Claude or Codex | free |
+| 7 | Update the Emergency topic: framed shots, 26 June broadcast soundbite, Vajpayee soundbite (**done in the topic**: photos framed except the wide Supreme Court building shot, both soundbites in; contact sheet still to check on the Mac) | Claude or Codex | free |
 | 8 | Pace calibration on the new voice; narrated render | Claude, with your OK | about 15 rupees |
 | 9 | Update the topic JSON Claude Doc (new fields: `audio`, framed default, female host) | Claude | free |
 
