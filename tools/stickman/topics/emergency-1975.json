@@ -268,11 +268,6 @@
           "say": "Raj Narain took Gandhi to court, challenging her election. He had lost Rae Bareli in 1971.",
           "shows": [
             {
-              "type": "host",
-              "framing": "angle",
-              "gesture": "open"
-            },
-            {
               "type": "photo",
               "style": "framed",
               "file": "File:Radj Narain, Bestanddeelnr 929-0812.jpg",
@@ -286,7 +281,7 @@
                   "at": 0.15
                 }
               ],
-              "at_word": "challenging"
+              "at_word": "Raj"
             },
             {
               "type": "clip",
@@ -474,22 +469,14 @@
         {
           "id": "gazette",
           "say": "Internal disturbance was cited. Cabinet met the next morning.",
-          "shows": [
-            {
-              "type": "page",
-              "source": "The Gazette of India Extraordinary | G.S.R. 353(E)",
-              "text": "… I, Fakhruddin Ali Ahmed, President of India, by this Proclamation declare that a grave emergency exists whereby the security of India is threatened by internal disturbance.",
-              "highlight": "internal disturbance",
-              "style": "scan"
-            },
-            {
-              "type": "host",
-              "framing": "medium",
-              "gesture": "open",
-              "at_word": "Cabinet"
-            }
-          ],
-          "hold": 0.2
+          "hold": 0.2,
+          "show": {
+            "type": "page",
+            "source": "The Gazette of India Extraordinary | G.S.R. 353(E)",
+            "text": "… I, Fakhruddin Ali Ahmed, President of India, by this Proclamation declare that a grave emergency exists whereby the security of India is threatened by internal disturbance.",
+            "highlight": "internal disturbance",
+            "style": "scan"
+          }
         },
         {
           "id": "press-power",
@@ -569,31 +556,14 @@
         {
           "id": "broadcast",
           "say": "On 26 June, Gandhi spoke on radio. Emergency had been proclaimed.",
-          "shows": [
-            {
-              "type": "host",
-              "framing": "medium",
-              "gesture": "open"
-            },
-            {
-              "type": "page",
-              "source": "Yojana | All India Radio broadcast transcript",
-              "text": "The President has proclaimed Emergency (June 26). This is nothing to panic about. …",
-              "highlight": "Emergency",
-              "style": "article",
-              "at_word": "Emergency"
-            }
-          ],
           "hold": 0.2,
-          "over": [
-            {
-              "type": "stamp",
-              "style": "chip",
-              "date": "26 JUN 1975",
-              "at_word": "26",
-              "duration": 3
-            }
-          ]
+          "show": {
+            "type": "page",
+            "source": "Yojana | All India Radio broadcast transcript",
+            "text": "The President has proclaimed Emergency (June 26). This is nothing to panic about. …",
+            "highlight": "Emergency",
+            "style": "article"
+          }
         },
         {
           "id": "censorship",
@@ -609,18 +579,12 @@
               "caption": "Indira Gandhi • ITN interview, 1976"
             },
             {
-              "type": "host",
-              "framing": "angle",
-              "gesture": "open",
-              "at_word": "The"
-            },
-            {
               "type": "photo",
               "style": "framed",
               "url": "https://images.indianexpress.com/2025/06/emergency-blank-page-.jpg",
               "courtesy": "The Indian Express Archive",
               "heading": "A blank editorial",
-              "at_word": "with",
+              "at_word": "The",
               "marks": [
                 {
                   "kind": "box",
@@ -823,12 +787,6 @@
               "value": "81.3 lakh",
               "label": "Sterilisations recorded, 1976–77",
               "at_word": "Records"
-            },
-            {
-              "type": "host",
-              "framing": "angle",
-              "gesture": "open",
-              "at_word": "in"
             }
           ],
           "hold": 0.15
@@ -909,21 +867,11 @@
               "type": "clip",
               "youtube": "YFOSkd9BxUo",
               "start": 201,
-              "duration": 3.2,
+              "duration": 4.5,
               "frame": "film",
               "grade": "warm",
               "caption": "Janata victory rally • 1977",
-              "at_word": "as"
-            },
-            {
-              "type": "clip",
-              "youtube": "YFOSkd9BxUo",
-              "start": 12,
-              "duration": 3.15,
-              "frame": "film",
-              "grade": "warm",
-              "caption": "Janata victory rally • 1977",
-              "at_word": "Gandhi"
+              "at_word": "fell"
             }
           ],
           "hold": 0.18
