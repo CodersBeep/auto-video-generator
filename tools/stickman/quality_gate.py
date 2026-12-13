@@ -61,7 +61,8 @@ DOCUMENTARY_AVERAGE_MAX = 3.5
 DOCUMENTARY_BEAT_MIX = 6.0
 BARE_PHOTO_SHARE_MAX = 0.25
 TITLE_SHARE_MAX = 0.05
-# Documentary photos and clips sit in the media frame; full-bleed is for wide atmosphere shots, at most 1 in 4.
+# Documentary photos sit in the media frame; full-bleed photos are for wide atmosphere shots, at most 1 in 4.
+# Footage plays full screen by default (Dhruv Rathee style), so clips are not counted.
 FULL_BLEED_SHARE_MAX = 0.25
 PICTURE_MAX = 6.5   # a documentary picture holds one smooth move at most this long before a new picture or part
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
@@ -313,17 +314,17 @@ def is_documentary(episode):
 
 
 def full_bleed(scene):
-    """Whether a scene is a photo or clip that fills the screen instead of sitting in the media frame, or None when it
-    shows neither."""
+    """Whether a scene is a photo that fills the screen instead of sitting in the media frame, or None when it shows
+    no photo. Footage is full screen by design, so a clip shot is None."""
+    if scene.get("clip") is not None:
+        return None
     if (photo := scene.get("photo")) is not None:
         return photo.get("style") != "framed"
-    if (clip := scene.get("clip")) is not None:
-        return clip.get("frame") != "film"
     return None
 
 
 def full_bleed_share(episode):
-    """(full-bleed picture shots, all photo and clip shots)."""
+    """(full-bleed photo shots, all photo shots)."""
     shots = [full_bleed(scene) for scene in episode["scenes"] if not is_card(scene)]
     shots = [shot for shot in shots if shot is not None]
     return sum(shots), len(shots)
@@ -412,7 +413,7 @@ def documentary_pace(episode):
                         f"{TITLE_SHARE_MAX:.0%} and use keyword overlays on footage or marked photos")
     bleed, pictures = full_bleed_share(episode)
     if pictures and bleed / pictures > FULL_BLEED_SHARE_MAX + 1e-9:
-        warnings.append(f"{bleed} of {pictures} photo and clip shots fill the screen; keep full-bleed for wide "
+        warnings.append(f"{bleed} of {pictures} photo shots fill the screen; keep full-bleed photos for wide "
                         f"atmosphere shots, at most {FULL_BLEED_SHARE_MAX:.0%}, and frame the rest")
     for title, _, members in chapters(episode):
         count = sum(bool(scene.get("kinetic_title")) for scene in members)

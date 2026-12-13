@@ -643,7 +643,7 @@ export const clipLicence = z.string().trim().regex(freeLicence,
   "Use a clip with a public domain, CC0, CC BY or CC BY-SA licence");
 export const clipSource = z.string().trim().url().regex(/^https?:\/\//i, "give the clip's HTTP source URL");
 export const clipGrade = photoLook.grade;
-/** film: the clip sits in the media frame (documentary/MediaFrame.tsx); full-bleed or none: it fills the screen. */
+/** film: the clip sits in the media frame (documentary/MediaFrame.tsx); full-bleed or none: it fills the screen with the old-film finish and a corner credit (the documentary default). */
 export const clipFrameStyle = z.enum(["film", "full-bleed"]);
 export const Clip = z.object({
   ...photoFields,

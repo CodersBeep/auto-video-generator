@@ -56,7 +56,9 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
 
 **Built (2026-12-13), not yet on the Emergency topic.** Framed media is the documentary default in `documentary/MediaFrame.tsx`: the compiler sets photo style `framed` and clip frame `film` unless a topic asks for `full-bleed`, and the quality gate warns when more than 1 picture shot in 4 is full-bleed. The frame is **72%** wide, not 78%: at 78% the credit line under the frame ran into the narration captions. Marks, group labels and parallax are pinned to the picture inside the frame.
 
-**Done when:** the Emergency contact sheet shows framed photos and clips by default, with keywords above and credits below; full-bleed is under 25% of picture shots; the existing photo, marks and parallax tests pass.
+**Changed (2026-12-13): footage plays full screen.** Comparing our Emergency render with Dhruv's videos again, the user asked for footage the way Dhruv shows it: full screen, an old-film vignette, and one small "COURTESY:" line in the corner, instead of a small inset on a dark brown card with captions above and below. So clips now default to `frame: "full-bleed"` in documentaries (`compile_topic.frame_media`): the archival grade, an old-film finish (`OldFilmFinish` in `documentary/Photo.tsx`: a heavy oval vignette, light flicker, grain and a faint scratch now and then), the keyword over the picture as on any full-screen shot, and one small credit line in the top-right corner inside the safe area (`CornerCredit`). No caption box is drawn over full-screen footage; a clip's `caption` still feeds the footage search, and `check` only asks for reading time when the clip is framed. Soundbites play full screen too: the lower-third top left, the subtitles fitted into the lower part of the picture inside the safe area. The quality gate's full-bleed rule now counts photos only. `frame: "film"` still puts a clip in the media frame. Photos, pages and portrait cards are unchanged: photos stay framed by default. The Emergency topic, its preview, the Harshad Mehta topic and the footage preview no longer ask for `frame: "film"`.
+
+**Done when:** the Emergency contact sheet shows framed photos and full-screen clips by default, with keywords above and credits below; full-bleed is under 25% of picture shots; the existing photo, marks and parallax tests pass.
 
 ## 4. Original-audio soundbites for important speeches
 
@@ -68,7 +70,7 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
   - the clip keeps its source audio (today every courtesy clip is muted);
   - subtitles show what is said. The transcript comes from the speech recogniser we already use for alignment (mlx-whisper in `storage/cache/align-venv`); for Hindi speech, Whisper's translate mode gives English subtitles, with the original line shown small above;
   - a lower-third names the speaker and the moment: "Indira Gandhi · radio broadcast · 26 June 1975", plus the courtesy credit;
-  - the frame from section 3 is used, so it reads as archive.
+  - the footage is shown like the rest of the archive footage (full screen with the old-film finish since the change in section 3).
 - In the topic, the beat's `say` holds the narrator's lead-in ("This is how she announced it."), and the soundbite follows as its own beat with `say` left empty. The compiler times the soundbite from the clip, not from narration.
 - Limits: at most 3 soundbites per episode and 15 s each; one source video at most 20 s in total (the existing courtesy rule).
 - Pace gate: soundbites are exempt from the 4.5 s shot limit, but count toward the episode's average.
@@ -78,7 +80,7 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
 
 **Decision (2026-12-13):** the user accepted the higher Content ID risk, at up to 3 soundbites per episode and 15 s each.
 
-**Built (2026-12-13).** `audio: "original"` clips, the narration pause, the music duck, subtitles from the speech recogniser or the topic, and the lower-third are in `tools/stickman/soundbites.py` and `documentary/Soundbite.tsx`. Soundbites sit in the media frame of section 3: the lower-third hangs inside the picture's top-left corner, and the subtitles take the narration captions' place at the bottom, clear of the credit line under the frame. The Emergency topic has both soundbites (the 26 June broadcast at 0:04 and the Vajpayee 1977 speech at 1:43). Both start times are guesses and the broadcast is assumed to be in English, so both need a listen before a render.
+**Built (2026-12-13).** `audio: "original"` clips, the narration pause, the music duck, subtitles from the speech recogniser or the topic, and the lower-third are in `tools/stickman/soundbites.py` and `documentary/Soundbite.tsx`. Soundbites now play full screen like the rest of the footage (see the change in section 3): the lower-third sits top left, the courtesy line top right, and the subtitles in the lower part of the picture, inside the safe area. With `frame: "film"` they still sit in the media frame. The Emergency topic has both soundbites (the 26 June broadcast at 0:04 and the Vajpayee 1977 speech at 1:43). Both start times are guesses and the broadcast is assumed to be in English, so both need a listen before a render.
 
 **Done when:** the Emergency episode has the 26 June broadcast as a soundbite with readable subtitles; narration stops cleanly before it and resumes after; the sources record lists it with its exact seconds.
 
@@ -110,4 +112,4 @@ Steps 4 and 5 can run while you choose the voice and host.
 
 - Set `GOOGLE_TTS_VOICE=Sulafat` (and the documentary `GOOGLE_TTS_STYLE`) in `.env`.
 - Listen to the two Emergency soundbites and correct their `start` (0:04 and 1:43 are guesses) and `language` (the broadcast is assumed to be English).
-- Make the Emergency contact sheet to check framed shots, the female host and both soundbites.
+- Make the Emergency contact sheet to check framed photos, full-screen clips with the old-film look, the female host and both soundbites.

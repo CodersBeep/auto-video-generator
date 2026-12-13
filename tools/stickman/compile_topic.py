@@ -30,10 +30,12 @@ video. courtesy overrides the channel name. For courtesy photos,
 use wikipedia_file with an exact English Wikipedia File: title or url with a courtesy credit. These photo sources
 also work in board photos and cutouts. Courtesy sources appear on screen and in the YouTube description.
 
-In a documentary, photos and clips sit in the media frame by default (photo style "framed", clip frame "film";
-documentary/MediaFrame.tsx): a rounded 16:9 frame at 72% of the width over a blurred backdrop, with the keyword or
-heading above it and the caption and credit below. Set style or frame "full-bleed" for wide atmosphere shots (crowds,
-a city, a parliament); the quality gate warns when more than 1 picture shot in 4 is full-bleed.
+In a documentary, photos sit in the media frame by default (photo style "framed"; documentary/MediaFrame.tsx): a
+rounded 16:9 frame over a blurred backdrop, with the keyword or heading above it and the caption and credit below. Set
+style "full-bleed" for wide atmosphere shots (crowds, a city, a parliament); the quality gate warns when more than 1
+photo shot in 4 is full-bleed. Footage plays full screen (clip frame "full-bleed"), as Dhruv Rathee shows it: an
+old-film vignette over the archival grade and one small "COURTESY:" line in the top-right corner, with no caption
+box. A clip's caption still helps the footage search. Set frame "film" to put a clip in the media frame instead.
 
 A topic file is also a queue job: episode_job.py checks it, preview.py --job compiles and renders it, and the
 render writes the YouTube copy with the chapter list from the real chapter start times (<video>.youtube.json).
@@ -615,11 +617,12 @@ def page_scene(beat, show, resolved, folder):
 
 
 def frame_media(scene):
-    """Put a documentary photo or clip in the media frame unless its topic asked for full-bleed."""
+    """Put a documentary photo in the media frame unless its topic asked for full-bleed; play footage full screen
+    unless its topic asked for the frame ("film")."""
     if photo := scene.get("photo"):
         photo.setdefault("style", "framed")
     if (clip := scene.get("clip")) is not None:
-        clip.setdefault("frame", "film")
+        clip.setdefault("frame", "full-bleed")
 
 
 def clip_look(show):

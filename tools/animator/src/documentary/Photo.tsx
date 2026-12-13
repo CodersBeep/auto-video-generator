@@ -147,7 +147,7 @@ export function ClipGraphic({clip, t, fps, theme, duration, keyword}: {
         style={{width: "100%", height: "100%", objectFit: "cover", filter: archivalFilter(clip.grade)}} />
     </Freeze>
     {clip.atmosphere && <AtmosphereLayer kind={clip.atmosphere} t={t} />}
-    <ArchivalFinish grade={clip.grade} frame={frame} />
+    {framed ? <ArchivalFinish grade={clip.grade} frame={frame} /> : <OldFilmFinish grade={clip.grade} frame={frame} />}
     {!!clip.marks?.length && <ClipMarks clip={clip} t={t} theme={theme} />}
   </>;
   const opacity = ease("out", t / PHOTO_TEXT_IN);
@@ -162,15 +162,75 @@ export function ClipGraphic({clip, t, fps, theme, duration, keyword}: {
       <MarkGroupLabel media={clip} t={t} theme={theme} />
     </AbsoluteFill>
   </MediaFrame>;
-  const safe = `${theme.spacing.safe_x * 100}%`;
-  const bottom = `${Math.max(theme.spacing.safe_y, CAPTION_ZONE) * 100 + 1.8}%`;
+  // Full screen, the way Dhruv Rathee shows footage: the archival grade under an old-film vignette, and one small
+  // credit line in the top-right corner. No caption box: the keyword (drawn by the scene) and the narration carry it.
   return <AbsoluteFill data-clip-full-bleed style={{overflow: "hidden", containerType: "size", background: "#19120e"}}>
     <AbsoluteFill>{footage}</AbsoluteFill>
     <MarkGroupLabel media={clip} t={t} theme={theme} />
-    <ArchivalLabel photo={clip} kind="Video" theme={theme} caption={clip.caption}
-      opacity={opacity} left={safe} right={safe} />
-    <CourtesyCredit photo={clip} right={safe} bottom={bottom} />
+    <CornerCredit clip={clip} theme={theme} opacity={opacity} />
   </AbsoluteFill>;
+}
+
+/** A repeatable 0..1 value for a frame number, so the film flicker and scratches render the same every time. */
+function filmNoise(n: number) {
+  let hash = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Strength of the old-film look on full-screen footage. */
+export const OLD_FILM = {
+  /** Darkest corner of the vignette (alpha). */
+  vignette: 0.9,
+  /** Most the picture dims on a flicker frame. */
+  flicker: 0.07,
+  grain: 0.1,
+  /** Share of scratch periods (3 frames each) that show a faint vertical scratch. */
+  scratch: 0.3,
+} as const;
+
+/**
+ * The old-film finish over full-screen footage: a heavy oval vignette that falls to near black at the corners, a
+ * light frame-to-frame flicker, moving grain and now and then a faint vertical scratch.
+ */
+export function OldFilmFinish({grade, frame}: {grade: ClipSpec["grade"]; frame: number}) {
+  const flicker = OLD_FILM.flicker * filmNoise(frame);
+  const period = Math.floor(frame / 3);
+  const scratch = filmNoise(period * 7 + 3) < OLD_FILM.scratch;
+  const scratchX = 8 + filmNoise(period * 13 + 5) * 84;
+  return <>
+    {grade === "warm" && <AbsoluteFill style={{mixBlendMode: "soft-light", opacity: 0.25,
+      background: "linear-gradient(145deg, #ffd198, transparent 72%)"}} />}
+    <AbsoluteFill data-old-film-vignette style={{background: `radial-gradient(ellipse at 50% 48%, transparent 42%, `
+      + `rgba(14,9,6,${(OLD_FILM.vignette * 0.5).toFixed(2)}) 72%, rgba(6,4,3,${OLD_FILM.vignette}) 100%)`}} />
+    <AbsoluteFill data-old-film-flicker style={{background: "#000", opacity: +flicker.toFixed(3)}} />
+    {scratch && <div data-old-film-scratch style={{position: "absolute", top: 0, bottom: 0, left: `${scratchX.toFixed(2)}%`,
+      width: "0.12cqh", background: "linear-gradient(#f3e6cf00, #f3e6cf55 30%, #f3e6cf33 70%, #f3e6cf00)"}} />}
+    <PaperGrain opacity={OLD_FILM.grain} position={`${frame * 53 % 192}px ${frame * 79 % 192}px`} />
+  </>;
+}
+
+/** Where the corner credit sits over full-screen footage, as percentages of the stage: inside the safe area, top right. */
+export function cornerCreditPlace(theme: Theme) {
+  const pct = (share: number) => Math.round(share * 1e5) / 1e3;
+  return {top: pct(theme.spacing.safe_y), right: pct(theme.spacing.safe_x), maxWidth: 44};
+}
+
+/**
+ * One small line in the top-right corner of full-screen footage: "COURTESY: <source>" for courtesy footage, or the
+ * author, licence and source of a free clip. It sits above any top keyword and clear of the narration captions.
+ */
+export function CornerCredit({clip, theme, opacity = 1}: {clip: ClipSpec; theme: Theme; opacity?: number}) {
+  const place = cornerCreditPlace(theme);
+  const courtesy = clip.licence === "courtesy" ? (clip.courtesy || clip.author).replace(/^courtesy\s*:\s*/i, "") : undefined;
+  return <div data-corner-credit data-courtesy={courtesy ? "" : undefined} style={{position: "absolute",
+    top: `${place.top}%`, right: `${place.right}%`, maxWidth: `${place.maxWidth}%`, opacity, color: "#fff",
+    font: courtesy ? "800 1.6cqh/1.2 Arial, sans-serif" : `600 1.5cqh/1.2 ${theme.fonts.text}, Arial, sans-serif`,
+    textTransform: courtesy ? "uppercase" : undefined, letterSpacing: courtesy ? "0.03em" : undefined, textAlign: "right",
+    whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textShadow: "0 1px 2px #000, 0 1px 6px #000c",
+    pointerEvents: "none"}}>
+    {courtesy ? `COURTESY: ${courtesy}` : <Credit photo={clip} kind="Video" />}
+  </div>;
 }
 
 function ClipMarks({clip, t, theme}: {clip: ClipSpec; t: number; theme: Theme}) {

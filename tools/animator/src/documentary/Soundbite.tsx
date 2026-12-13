@@ -12,16 +12,18 @@ import {ClipGraphic} from "./Photo";
 export const LOWER_THIRD_IN = 0.45;
 export const LOWER_THIRD_AT = 0.3;
 const SUBTITLE_FADE = 0.12;
+/** Over full-screen footage, the highest a soundbite subtitle may reach, as a share of the stage height. */
+export const FULL_SCREEN_SUBTITLE_TOP = 0.6;
 const ORIGINAL_FONT = "'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Devanagari Sangam MN', 'DejaVu Sans', sans-serif";
 const SUBTITLE_FONT = "'DejaVu Sans', 'Helvetica Neue', Arial, sans-serif";
 
 /**
- * The frame a soundbite's footage sits in, so it reads as archive: the media frame of section 3 of
- * docs/plan-female-narrator-framed-media-soundbites.md (clip frame "film", documentary/MediaFrame.tsx), unless the
- * topic asked for full-bleed.
+ * How a soundbite's footage is shown: full screen with the old-film finish, like all documentary footage
+ * (docs/plan-female-narrator-framed-media-soundbites.md, section 3), unless the topic asked for the media frame
+ * (clip frame "film").
  */
 export function soundbiteFrame(clip: ClipSpec): ClipSpec {
-  return {...clip, frame: clip.frame ?? "film"};
+  return {...clip, frame: clip.frame ?? "full-bleed"};
 }
 
 /** The subtitle on screen at `t` seconds into the soundbite, with its fade (0..1), or undefined between lines. */
@@ -34,7 +36,9 @@ export function soundbiteLine(lines: NonNullable<ClipSpec["soundbite"]>["lines"]
 
 /**
  * Where the lower-third and the subtitles sit, as percentages of the stage. In the media frame the lower-third hangs
- * inside the picture's top-left corner. The subtitles use the space between the credit and the bottom safe margin.
+ * inside the picture's top-left corner and the subtitles use the space between the credit and the bottom safe margin.
+ * Over full-screen footage the lower-third sits top left under the safe margin (the courtesy line takes the top-right
+ * corner) and the subtitles fit a band in the lower part of the picture, inside the safe area.
  */
 export function soundbiteLayout(clip: ClipSpec, theme: Theme) {
   if (soundbiteFrame(clip).frame === "film") {
@@ -44,7 +48,9 @@ export function soundbiteLayout(clip: ClipSpec, theme: Theme) {
       subtitleSide: Math.max(theme.spacing.safe_x * 100, 8)};
   }
   return {lowerThird: {left: theme.spacing.safe_x * 100, top: Math.max(theme.spacing.safe_y * 100, 6) + 4, maxWidth: 62},
-    subtitleBottom: Math.max(theme.spacing.safe_y, CAPTION_ZONE / 3) * 100 + 1, subtitleSide: 8};
+    subtitleTop: FULL_SCREEN_SUBTITLE_TOP * 100,
+    subtitleBottom: Math.max(theme.spacing.safe_y, CAPTION_ZONE / 3) * 100 + 1,
+    subtitleSide: Math.max(theme.spacing.safe_x * 100, 8)};
 }
 
 /** An important speech heard in its own voice: the framed footage, a lower-third naming the speaker, and subtitles. */

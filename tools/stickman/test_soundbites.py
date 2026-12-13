@@ -23,8 +23,8 @@ MP4 = "clips/prepared/" + "b" * 64 + ".mp4"
 
 
 def soundbite_show(**extra):
-    return {"type": "clip", "audio": "original", "youtube": VIDEO, "start": 12, "duration": 8, "frame": "film",
-            "grade": "bw", "speaker": "Indira Gandhi", "moment": "radio broadcast · 26 June 1975", "language": "hi",
+    return {"type": "clip", "audio": "original", "youtube": VIDEO, "start": 12, "duration": 8, "grade": "bw",
+            "speaker": "Indira Gandhi", "moment": "radio broadcast · 26 June 1975", "language": "hi",
             "subtitles": [{"at": 0, "text": "The President has proclaimed Emergency.",
                            "original": "राष्ट्रपति जी ने आपातकाल की घोषणा की है।"},
                           {"at": 4.2, "text": "There is no need to panic."}], **extra}

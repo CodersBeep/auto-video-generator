@@ -69,7 +69,7 @@ def test_preview_prepares_credits_and_stages_offline(media, tmp_path):
     scenes = {scene["id"]: scene for scene in episode["scenes"]}
     clip = scenes["news-archive"]["clip"]
     photo = scenes["news-archive-picture-2"]["photo"]
-    assert (clip["display_seconds"], clip["media_seconds"], clip["courtesy"], clip["frame"]) == (4, 4, "AP Archive", "film")
+    assert (clip["display_seconds"], clip["media_seconds"], clip["courtesy"], clip["frame"]) == (4, 4, "AP Archive", "full-bleed")
     assert photo["licence"] == "courtesy"
     assert photo["author"] == "Studio"
     assert photo["courtesy"] == "Manikarnika Films and Zee Studios"
