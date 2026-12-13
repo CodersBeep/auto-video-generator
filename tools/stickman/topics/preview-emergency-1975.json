@@ -1,0 +1,170 @@
+{
+  "version": 2,
+  "subject": "Q2726232",
+  "facts": [
+    {
+      "id": "signing",
+      "claim": "The Shah Commission placed the signing of the internal Emergency proclamation late on the night of 25 June 1975, around 11 to 11:30 p.m.",
+      "value": "25 Jun 1975",
+      "source": "https://library.bjp.org/jspui/bitstream/123456789/742/1/Shah%20Commission%20of%20Inquiry-Interim%20Report-II.pdf#page=144"
+    },
+    {
+      "id": "radio",
+      "claim": "Prime Minister Indira Gandhi announced the Emergency on All India Radio on the morning of 26 June 1975.",
+      "value": "26 Jun 1975",
+      "source": "https://indianexpress.com/article/explained/imposition-of-emergency-1975-the-build-up/"
+    },
+    {
+      "id": "power",
+      "claim": "The power supply to newspaper offices in Delhi was cut on the night of 25–26 June 1975.",
+      "value": "25–26 Jun 1975",
+      "source": "https://library.bjp.org/jspui/bitstream/123456789/742/1/Shah%20Commission%20of%20Inquiry-Interim%20Report-II.pdf#page=144"
+    },
+    {
+      "id": "detention",
+      "claim": "Jayaprakash Narayan, Morarji Desai, Atal Bihari Vajpayee and L. K. Advani were detained during the Emergency. MISA, the Maintenance of Internal Security Act, enabled preventive detention.",
+      "value": "26 Jun 1975",
+      "source": "https://mib.gov.in/sites/default/files/2024-02/Mann_ki_baat_June_2023_English%20%282%29_0.pdf#page=31"
+    },
+    {
+      "id": "hindu-headline",
+      "claim": "The Hindu published the headline President Proclaims National Emergency on 27 June 1975.",
+      "value": "27 Jun 1975",
+      "source": "https://www.thehinducentre.com/multimedia/archive/02923/73__Arena-From_Eme_2923215a.pdf#page=1"
+    },
+    {
+      "id": "backgrounder-footage",
+      "claim": "AP Archive dates its retrospective Emergency backgrounder to 24 June 1995.",
+      "value": "24 Jun 1995",
+      "source": "https://www.youtube.com/watch?v=eBy-11lucFE"
+    },
+    {
+      "id": "opposition-photo",
+      "claim": "The Express Archive identifies the people in this photograph as Jayaprakash Narayan, Raj Narain, Morarji Desai and LK Advani.",
+      "value": "1975",
+      "source": "https://indianexpress.com/article/political-pulse/government-pushed-newsroom-pushed-back-emergency-1975-10086728/"
+    }
+  ],
+  "meta": {
+    "id": "preview-emergency-1975",
+    "title": "The Emergency proclamation",
+    "series": "History Stories",
+    "series_line": false,
+    "publish_at": "2099-01-01T00:00:00+05:30",
+    "youtube": {
+      "title": "The Emergency proclamation",
+      "description": "A preview of the arrests and broadcast sequence from How the 1975 Emergency was declared."
+    }
+  },
+  "chapters": [
+    {
+      "id": "proclamation-preview",
+      "role": "chapter",
+      "title": "The morning after",
+      "beats": [
+        {
+          "id": "press-power",
+          "say": "Delhi’s newspaper offices lost power overnight. Some morning editions never appeared.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "00Wki-f4Ykk",
+              "start": 186,
+              "duration": 3.65,
+              "frame": "film",
+              "grade": "warm",
+              "caption": "Police and crowd • 1975 archive"
+            },
+            {
+              "type": "title",
+              "text": "POWER CUT",
+              "style": "glow",
+              "at_word": "Some"
+            }
+          ],
+          "hold": 0.05
+        },
+        {
+          "id": "detentions",
+          "say": "Police used the Maintenance of Internal Security Act. They detained Jayaprakash Narayan, Morarji Desai, along with Atal Bihari Vajpayee and Lal Krishna Advani.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open"
+            },
+            {
+              "type": "photo",
+              "style": "framed",
+              "url": "https://images.indianexpress.com/2025/06/emergency-1.jpg",
+              "courtesy": "The Indian Express Archive",
+              "marks": [
+                {
+                  "kind": "circle",
+                  "x": 0.151,
+                  "y": 0.431,
+                  "r": 0.052,
+                  "label": "Jayaprakash Narayan",
+                  "at_word": "Jayaprakash"
+                },
+                {
+                  "kind": "circle",
+                  "x": 0.521,
+                  "y": 0.394,
+                  "r": 0.049,
+                  "label": "Morarji Desai",
+                  "at_word": "Morarji"
+                }
+              ],
+              "at_word": "They"
+            },
+            {
+              "type": "headline",
+              "outlet": "The Hindu",
+              "date": "27 JUN 1975",
+              "headline": "President Proclaims National Emergency",
+              "url": "https://www.thehinducentre.com/multimedia/archive/02923/73__Arena-From_Eme_2923215a.pdf#page=1",
+              "at_word": "along"
+            },
+            {
+              "type": "title",
+              "text": "MISA",
+              "style": "slam",
+              "at_word": "Lal"
+            }
+          ],
+          "hold": 0.6
+        },
+        {
+          "id": "broadcast",
+          "say": "On 26 June, Gandhi spoke on radio. Emergency had been proclaimed, she said.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "page",
+              "source": "Yojana | Emergency to Stop Subversion of Democracy and Development",
+              "text": "The President has proclaimed Emergency (June 26). This is nothing to panic about. I am sure you are all conscious of the deep and widespread conspiracy which has been brewing ever since I began introducing certain progressive measures of benefit to the common man and woman of India. In the name of democracy it has been sought to negate the very functioning of democracy.",
+              "highlight": "Emergency",
+              "style": "article",
+              "at_word": "Emergency"
+            }
+          ],
+          "hold": 0.2,
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "26 JUN 1975",
+              "at_word": "26",
+              "duration": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
