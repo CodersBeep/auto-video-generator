@@ -35,8 +35,11 @@ def test_preview_pages_compile_with_credits_and_stage_both_photo_inputs(monkeypa
     assert compile_topic.drawing_problems(episode) == []
     pages = {scene["id"]: scene["page"] for scene in episode["scenes"] if "page" in scene}
     assert "".join(pages["book-page"]["lines"]) == book["text"]
-    assert all(8 <= len(page["lines"]) <= 9 for page in pages.values())
-    assert max(map(len, pages["book-page"]["lines"][:3])) < max(map(len, pages["book-page"]["lines"][3:]))
+    for scene_id, page in pages.items():
+        lengths = [len(row.rstrip()) for row in page["lines"]]
+        first_full = 3 if scene_id == "book-page" else 0
+        assert all(38 <= length <= 48 for length in lengths[first_full:-1])
+        assert all(length <= 34 for length in lengths[:first_full])
     assert pages["book-page"]["photo"]["title"] == credit.title
     assert round(pages["book-page"]["start"], 2) == compile_topic.word_time(
         topic["chapters"][0]["beats"][0]["say"], "rainwater")
@@ -50,6 +53,15 @@ def test_preview_pages_compile_with_credits_and_stage_both_photo_inputs(monkeypa
     assert "COURTESY: Field Notebook — Preview Edition — https://example.com/field-notebook" in description
     assert "COURTESY: Archive Bulletin — Preview Edition" in description
     assert credit.file_url in description and search["file_url"] in description
+
+
+def test_book_wrap_uses_discretionary_hyphens_and_keeps_source_offsets():
+    text = "The margin notes refer to an early archaeolo\u00adgical observation."
+    book = page_card.lines(text, style="book")
+    article = page_card.lines(text, style="article")
+    assert book[0].endswith("\u00ad")
+    assert article[0].endswith("early ")
+    assert "".join(book) == "".join(article) == text
 
 
 def test_page_background_clip_uses_the_clip_resolver_and_staging(monkeypatch, tmp_path):

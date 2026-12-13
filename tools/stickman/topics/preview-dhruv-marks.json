@@ -19,7 +19,7 @@
       "beats": [
         {
           "id": "cabinet",
-          "say": "There's Nehru, then President Rajendra Prasad, then Patel, with other ministers seated beside them.",
+          "say": "Nehru, Rajendra Prasad, and Patel with fellow ministers.",
           "show": {
             "type": "photo",
             "file": "File:The first Cabinet of independent India.jpg",
@@ -37,7 +37,7 @@
         },
         {
           "id": "assembly",
-          "say": "In this earlier photograph, Nehru addresses the Constituent Assembly from the lectern.",
+          "say": "Nehru addresses the Constituent Assembly in Delhi.",
           "show": {
             "type": "photo",
             "file": "File:Jawaharlal Nehru addressing the constituent assembly in 1946.jpg",
@@ -56,7 +56,7 @@
         },
         {
           "id": "title",
-          "say": "The archive preserves the people and the places behind those proceedings.",
+          "say": "The archive preserves both scenes.",
           "show": {"type": "title", "text": "THE ARCHIVE", "style": "glow", "at": 0.5}
         }
       ]
