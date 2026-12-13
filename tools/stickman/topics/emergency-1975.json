@@ -541,20 +541,12 @@
               "gesture": "open"
             },
             {
-              "type": "photo",
-              "style": "framed",
-              "url": "https://images.indianexpress.com/2025/06/emergency-1.jpg",
-              "courtesy": "The Indian Express Archive",
-              "at_word": "detained"
-            },
-            {
               "type": "headline",
               "outlet": "The Hindu",
               "date": "27 JUN 1975",
               "headline": "President Proclaims National Emergency",
               "url": "https://www.thehinducentre.com/multimedia/archive/02923/73__Arena-From_Eme_2923215a.pdf#page=1",
-              "at_word": "along",
-              "at": 0.4
+              "at_word": "detained"
             },
             {
               "type": "clip",
