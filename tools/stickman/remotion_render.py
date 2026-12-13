@@ -586,17 +586,24 @@ def loudness_levels(ffmpeg, audio, target):
     return levels
 
 
+PEAK_MARGIN = 1.0  # dB the fallback limiter sits under the true-peak ceiling (AAC overshoots a little)
+
+
 def normalize_and_mux(ffmpeg, picture, mixed, rendered):
     target = sound.LOUDNESS_TARGET
     levels = loudness_levels(ffmpeg, mixed, target)
     measured = {"I": "input_i", "TP": "input_tp", "LRA": "input_lra", "thresh": "input_thresh"}
     # Encoding can create new intersample peaks. Check the delivered AAC and compensate for its overshoot.
     ceiling = -1.0
-    for _ in range(4):
+    for attempt in range(5):
         normalization = target.replace("TP=-1:", f"TP={ceiling:.2f}:")
         if all(math.isfinite(float(levels[key])) for key in (*measured.values(), "target_offset")):
             normalization += "".join(f":measured_{name}={levels[key]}" for name, key in measured.items())
             normalization += f":offset={levels['target_offset']}:linear=true"
+        if attempt == 4:
+            # loudnorm can stall on a peak it will not lower (archive soundbites with sharp transients): a last pass
+            # puts a lookahead limiter after it, PEAK_MARGIN dB under the ceiling, for the encoder's overshoot.
+            normalization += f",alimiter=limit={10 ** ((ceiling - PEAK_MARGIN) / 20):.4f}:level=0:latency=1"
         subprocess.run(mux_args(ffmpeg, picture, mixed, normalization, rendered), check=True)
         peak = float(loudness_levels(ffmpeg, rendered, target)["input_tp"])
         if peak <= -1:

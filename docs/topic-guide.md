@@ -10,11 +10,12 @@ You are writing one documentary topic file for the History Stories channel. The 
 
 1. **Research.** Open the source pages you take facts from; a search snippet is not a source. Write the `facts` ledger first. Every date, number and name in the narration must match a ledger entry.
 2. **Outline** with the episode shape below. Write `say` lines before choosing pictures.
-3. **Find footage.** List candidates with `yt-dlp "ytsearch10:<query>" --print "%(id)s | %(title)s | %(channel)s | %(duration)s"`. Prefer archive channels: Prasar Bharati Archives, AP Archive, British Pathé, Reuters, ITN. Save the list to `storage/episodes/<id>/footage-candidates.md`. Leave out `start` unless you need a specific moment; the code picks a clean shot. Use `youtube_search` when any matching footage will do.
+3. **Find footage.** List candidates with `yt-dlp "ytsearch10:<query>" --print "%(id)s | %(title)s | %(channel)s | %(duration)s"`. Prefer archive channels: Prasar Bharati Archives, AP Archive, British Pathé, Reuters, ITN. Save the list to `storage/episodes/<id>/footage-candidates.md`. A fixed `youtube` id **must** have a `start`; get one from the code's own clean-shot finder, run from `tools/stickman`: `python3 -c "import clips; c=clips.youtube_candidate(clips.youtube_metadata(clips.youtube_url('ID'))); print(clips.auto_start(c, 3.5))"`. When you use one video twice, start the second use about 9 s later. Use `youtube_search` (no `start`) only for generic footage, and never for a key moment: searches often find nothing, or the wrong thing.
 4. **Check every soundbite by ear, in text.** Download the speech audio (`yt-dlp -f bestaudio -x --audio-format wav`), transcribe it with faster-whisper (`storage/cache/align-venv/bin/python`, model `small`, `word_timestamps=True`), and set `start` from the word times. Confirm the speaker and date from the video's own title card or transcript, not from its YouTube title alone. Write the `subtitles` yourself.
 5. **Write the beats** with the beat rules below.
-6. **Run `check`, fix every problem, run it again.** Repeat until there are no problems. The first run downloads pictures and clips, so it takes minutes. Expect 2 to 4 rounds; the shot times are estimated from word counts, so some cuts only show up as too long after a run. The table "Fixing check problems" gives the fix for each message.
-7. **Stop there.** Do not run `preview.py`: the narrated render costs money and the owner starts it. The contact sheet is made by whoever can launch Chromium.
+6. **Look at the footage.** For every fixed clip, grab one frame 1.5 s after its `start` (`yt-dlp --download-sections "*START-END"`, then `ffmpeg -ss 1.5 -frames:v 1`), put the frames on one contact sheet and look at it. Automatic starts often land on a title card, a burnt-in subtitle, the wrong person or the wrong side's spokesman, or something graphic. For a bad one, download the video at 240p, sample a frame every 10–40 s onto a sheet, and pick the moment yourself. Never show dead bodies.
+7. **Run `check`, fix every problem, run it again.** Repeat until there are no problems. The first run downloads pictures and clips, so it takes minutes. Expect 2 to 4 rounds; the shot times are estimated from word counts, so some cuts only show up as too long after a run. The table "Fixing check problems" gives the fix for each message.
+8. **Stop there.** Do not run `preview.py`: the narrated render costs money and the owner starts it. The contact sheet is made by whoever can launch Chromium.
 
 **Episode shape (every episode)**
 
@@ -62,22 +63,34 @@ Write for the ear: short punchy sentences after long ones, contractions, rhetori
 | `the page needs 5.7s to come in and be read` | Highlight words spoken earlier, shorten the highlight, or move the next cut later. |
 | `a documentary beat over 6 s needs at least two shot types` | Add a host shot or a different picture type to that beat. |
 | `bare photos in a row` | Add `marks` or a `keyword` to one, or swap it for a clip. |
-| `non-host shots average 3.6 s` | Cut more often: more shows per beat, shorter clips. |
+| `non-host shots average 3.6 s` | Shorten the longest clips and pages: move the next cue earlier, or hand the second half of a long clip to the host (a host shot does not count in the average). Adding a cut to a short beat barely helps. |
 | `is not spoken in this shot` | The `at_word` is missing from `say`, or comes before the previous cue. |
 | `no face was found under the name tag` | Move the circle onto the face (use `compile_topic.py marks <topic> <beat>`), or drop the label. |
 | `the date chip must start on a host shot` | Put the chip on a beat whose first show is the host. |
 | `use a period headline or set retrospective` | Use a headline from the time, or set `"retrospective": true`. |
 | `a soundbite lasts 4 to 15` | Change the soundbite's `duration`. |
 | `yt-dlp could not process clip` with `403` | A passing YouTube error. Run `check` again. |
+| render stops: `Picture <id> needs more reading time before its cut` | An overlay (usually a date chip) needs longer than the voice gives that shot. Start the chip on the line's first word, shorten it to 2.5 s, or move the next cut later. Don't change `say`, so the re-run reuses the narration. |
 | `could not find` a picture or file | Copy the exact `File:` title from the Commons page, or pick another picture. |
+| `no unused freely licensed picture found` | The search is too specific ("Srinagar civilian streets 1990 historical photograph"). Use 2–3 words, a fixed `file`, or a clip instead. |
+| `no relevant footage with time left in the 20-second per-video budget` | The `youtube_search` found nothing usable. Pick a fixed `youtube` id with a `start`. |
+| `start is required for a YouTube ID` | Get a `start` from `clips.auto_start` (see Workflow step 3). |
+| `YouTube clip duration must be positive and at most 6 seconds` | The clip covers too many words. Cut to the host or another picture partway through. |
+| `unsourced number` in a caption | Caption text is checked too: write "Refugees on the move", not the source title "1,000,000 Indians On The Move". |
+| `3 clips in a row` | Start one of the beats with a host shot. A soundbite counts as a clip. |
+| `the number reveal runs past the end of the scene` | Give the `number` shot about 6–7 words. |
 
 **Limits that are easy to miss** (found by the first agent test, 2026-12-13)
 
 - Captions are at most 8 words and 48 characters. A longer one fails with only `Invalid input`.
 - Every figure on screen is checked against the ledger, captions included; even `'91` counts as a number.
+- Number words in `say` count as numbers: "two days", "three wars", "five weeks", "four days". Give each its own fact (`"value": "2 days"`), or reword ("a fortnight later" needs no fact). Write dates as digits ("22 October 1947"), like the model topic.
+- `at_word` matches the first matching word after the previous cue, case ignored. A common word such as "The" or "And" can catch an earlier "the" in the same sentence: cue on a word that appears only once.
+- The estimate counts words, not syllables: "nineteen forty-seven" counts as one word. Leave 5 words between cues even when they are long ones.
+- Media problems arrive one per round (the first missing picture stops the check), so fix every risky search before the first run.
 - The YouTube description, with all credits and sources, is at most 5,000 bytes. Use one URL and one source name per document across facts and pages, and keep page-level references in your notes.
 - A `number` shot needs about 2.5 s to count up; give it a few more words than a picture.
-- A date chip can lengthen its host shot; leave it 3 s before the next cut.
+- A date chip can lengthen its host shot. Start it on the first word of the line (`at_word` = that word), give it `"duration": 2.5`, and leave at least 7 spoken words before the next cut. The real voice is faster than the estimate, so a chip that passes `check` can still stop the render with `Picture <id> needs more reading time before its cut`, after the paid narration is made. A re-run with the same `say` lines reuses the recorded narration from the cache, so only change cues and overlays when you fix it.
 - The check stops at the first kind of error (schema, then ledger, then media, then timing), so a clean round can uncover new problems.
 - Shot times are estimated from word counts; the real voice differs a little, and the render refits the cuts to it.
 - In a git worktree, tools use the main checkout's `storage/cache` (speech recogniser, clip cache), so `storage/cache/align-venv/bin/python` means the main checkout's path.
@@ -91,6 +104,9 @@ Write for the ear: short punchy sentences after long ones, contractions, rhetori
 - [ ] Each soundbite's words, speaker and date were confirmed from its transcript.
 - [ ] The episode shape matches the table above: hook, 3 cliffhanger chapters, final blow, echo ending.
 - [ ] No YouTube video is used for more than 20 s in total.
+- [ ] You looked at a frame of every fixed clip (Workflow step 6).
+
+**Who writes topic files.** A chat model without tools (ChatGPT in a browser, for example) cannot search footage, transcribe soundbites, look at frames or run `check`, so its files fail. The 2026-12-13 test failed 13 times, with a date-line hook and no causes for the wars. Topic files are written by an agent that can run the workflow above. A chat model's draft can be used as raw notes for the script only.
 
 The sections below are the field reference. Where an older section gives a different limit, the documentary rules in "Dhruv-style documentary shots" win.
 
@@ -259,7 +275,7 @@ A short real clip, played muted. In a documentary it plays full screen with an o
 ```
 
 - Name a clip with exactly one of: `file` (a Commons video, `File:...webm`), `ia` (an Internet Archive identifier), `nasa` (a NASA video id), `search` (a query), `local` (a file you downloaded, under `clips/` beside the topic, with `author`, `licence` and `source`), or `youtube` / `youtube_search` (see "Dhruv-style documentary shots").
-- `start`: seconds into the source to begin; leave out to let the compiler skip titles and black frames.
+- `start`: seconds into the source to begin; leave out to let the compiler skip titles and black frames (except a fixed `youtube` id, which needs one; see "YouTube courtesy clips").
 - Optional: `caption` (feeds the footage search; drawn only on a framed clip), `keyword`, `grade` (`warm` or `bw`), `atmosphere`, `frame` (`film` for the media frame), and `at_word` when used in `shows`.
 
 **Split screen**
@@ -307,7 +323,7 @@ Clips (footage and soundbites) play full screen by default, the way Dhruv shows 
 {"type": "clip", "youtube_search": "Indira Gandhi 1975 emergency archive"}
 ```
 
-- `youtube` is the 11-character video ID. `start` is seconds into the video; leave it out and the code picks the first clean shot.
+- `youtube` is the 11-character video ID. `start` (seconds into the video) is required with it; get it from `clips.auto_start` or pick it from a frame sheet (Workflow steps 3 and 6).
 - `youtube_search` lets the code find and pick the footage itself.
 - `duration` is at most 6 s per use, and one video gives at most 20 s per episode. Clips are muted.
 - The credit reads "COURTESY: <channel>"; `courtesy` overrides the channel name. Logos of AP, ITN, Reuters and British Pathé are cropped.

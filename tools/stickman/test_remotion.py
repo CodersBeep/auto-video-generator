@@ -73,6 +73,17 @@ class RemotionEngineTests(unittest.TestCase):
         self.assertIn("loudnorm=I=-14:TP=-1.00", first[first.index("-af") + 1])
         self.assertIn("loudnorm=I=-14:TP=-2.40", retry[retry.index("-af") + 1])
 
+    def test_a_stalled_peak_gets_a_limiter_on_the_last_pass(self):
+        original = dict(input_i="-20", input_tp="-2", input_lra="4", input_thresh="-30", target_offset="0")
+        stalled = [{"input_tp": "-0.71"}] * 4
+        with (patch.object(remotion_render, "loudness_levels", side_effect=[original, *stalled, {"input_tp": "-1.6"}]),
+              patch.object(remotion_render.subprocess, "run") as ffmpeg):
+            remotion_render.normalize_and_mux("ffmpeg", Path("video"), Path("mix"), Path("output"))
+        filters = [call.args[0][call.args[0].index("-af") + 1] for call in ffmpeg.call_args_list]
+        self.assertEqual(5, len(filters))
+        self.assertTrue(all("alimiter" not in f for f in filters[:4]))
+        self.assertIn("alimiter=limit=", filters[4])
+
     def test_an_input_is_required(self):
         result = preview("out.mp4")
         self.assertNotEqual(0, result.returncode)

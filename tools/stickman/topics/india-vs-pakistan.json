@@ -1,0 +1,1106 @@
+{
+  "version": 2,
+  "subject": "Q349333",
+  "meta": {
+    "id": "india-vs-pakistan",
+    "title": "India vs Pakistan: Why Every Peace Breaks",
+    "series": "History Stories",
+    "publish_at": "2099-01-01T00:00:00+05:30",
+    "youtube": {
+      "title": "India vs Pakistan: The Treaty That Outlasted Three Wars",
+      "description": "In April 2025 India froze a water treaty that had outlasted three wars with Pakistan. From the midnight of 1947 to Kashmir, 1971, the bomb, Kargil and Operation Sindoor: why the question of 1947 was never answered.",
+      "tags": [
+        "India Pakistan",
+        "Kashmir",
+        "Indus Waters Treaty",
+        "Operation Sindoor",
+        "Indian history"
+      ]
+    }
+  },
+  "facts": [
+    {
+      "id": "iwt-abeyance",
+      "claim": "After a Cabinet Committee on Security meeting on 23 April 2025, India said the Indus Waters Treaty of 1960 would be held in abeyance with immediate effect, until Pakistan credibly and irrevocably abjures its support for cross-border terrorism.",
+      "value": "23 Apr 2025",
+      "source": "https://www.indembassyhanoi.gov.in/page/transcript-of-special-briefing-by-mea/",
+      "publisher": "Ministry of External Affairs"
+    },
+    {
+      "id": "pahalgam",
+      "claim": "In the terrorist attack at Pahalgam on 22 April 2025, 25 Indians and one Nepali citizen were killed.",
+      "value": "22 Apr 2025",
+      "source": "https://www.indembassyhanoi.gov.in/page/transcript-of-special-briefing-by-mea/",
+      "publisher": "Ministry of External Affairs"
+    },
+    {
+      "id": "pahalgam-dead",
+      "claim": "25 Indians and one Nepali citizen, 26 people in all, were killed at Pahalgam.",
+      "value": "26",
+      "source": "https://www.indembassyhanoi.gov.in/page/transcript-of-special-briefing-by-mea/",
+      "publisher": "Ministry of External Affairs"
+    },
+    {
+      "id": "sindoor",
+      "claim": "Under Operation Sindoor, posted 7 May 2025, the Ministry of Defence said: altogether, nine (9) sites have been targeted in Pakistan and Pakistan-occupied Jammu and Kashmir.",
+      "value": "7 May 2025",
+      "source": "https://www.indembassyhanoi.gov.in/page/operation-sindoor-indian-armed-forces-carried-out-precision-strike-at-terrorist-camps/",
+      "publisher": "Press Information Bureau"
+    },
+    {
+      "id": "sindoor-sites",
+      "claim": "Altogether, nine (9) sites have been targeted.",
+      "value": "9",
+      "source": "https://www.indembassyhanoi.gov.in/page/operation-sindoor-indian-armed-forces-carried-out-precision-strike-at-terrorist-camps/",
+      "publisher": "Press Information Bureau"
+    },
+    {
+      "id": "ceasefire-2025",
+      "claim": "India and Pakistan announced a ceasefire after a hotline call between their DGMOs on 10 May 2025; the fighting from 7 to 10 May spanned four days.",
+      "value": "10 May 2025",
+      "source": "https://en.wikipedia.org/wiki/2025_India%E2%80%93Pakistan_conflict"
+    },
+    {
+      "id": "four-days",
+      "claim": "The 2025 fighting ran from 7 May to the ceasefire on 10 May, four days.",
+      "value": "4 days",
+      "source": "https://en.wikipedia.org/wiki/2025_India%E2%80%93Pakistan_conflict"
+    },
+    {
+      "id": "iwt-signed",
+      "claim": "The Indus Waters Treaty was signed in Karachi on 19 September 1960 by Jawaharlal Nehru and Ayub Khan, and stayed in force through the wars of 1965, 1971 and 1999.",
+      "value": "1960",
+      "source": "https://en.wikipedia.org/wiki/Indus_Waters_Treaty"
+    },
+    {
+      "id": "three-wars",
+      "claim": "The Indus Waters Treaty stayed in force through the wars of 1965, 1971 and 1999: three wars.",
+      "value": "3",
+      "source": "https://en.wikipedia.org/wiki/Indus_Waters_Treaty"
+    },
+    {
+      "id": "tryst",
+      "claim": "Jawaharlal Nehru delivered the Tryst with Destiny speech to the Constituent Assembly towards midnight on 14 August 1947.",
+      "value": "14 Aug 1947",
+      "source": "https://en.wikipedia.org/wiki/Tryst_with_Destiny"
+    },
+    {
+      "id": "radcliffe-published",
+      "claim": "The Radcliffe Line was published on 17 August 1947, two days after independence; Radcliffe had been given just five weeks to draw it.",
+      "value": "17 Aug 1947",
+      "source": "https://en.wikipedia.org/wiki/Radcliffe_Line"
+    },
+    {
+      "id": "radcliffe-two-days",
+      "claim": "The line was published two days after independence.",
+      "value": "2 days",
+      "source": "https://en.wikipedia.org/wiki/Radcliffe_Line"
+    },
+    {
+      "id": "radcliffe-five-weeks",
+      "claim": "After arriving in India on 8 July 1947, Radcliffe was given just five weeks to decide on a border.",
+      "value": "5 weeks",
+      "source": "https://en.wikipedia.org/wiki/Radcliffe_Line"
+    },
+    {
+      "id": "displaced",
+      "claim": "The partition displaced between 12 and 20 million people along religious lines.",
+      "value": "12 to 20 million",
+      "source": "https://en.wikipedia.org/wiki/Partition_of_India"
+    },
+    {
+      "id": "deaths",
+      "claim": "As of 2009, estimates of the loss of life varied between two hundred thousand and two million.",
+      "value": "2 million",
+      "source": "https://en.wikipedia.org/wiki/Partition_of_India"
+    },
+    {
+      "id": "raid",
+      "claim": "On 22 October 1947, Pakistan's Frontier tribal militias crossed the border of Jammu and Kashmir.",
+      "value": "22 Oct 1947",
+      "source": "https://en.wikipedia.org/wiki/Indo-Pakistani_war_of_1947%E2%80%931948"
+    },
+    {
+      "id": "accession",
+      "claim": "Maharaja Hari Singh executed the Instrument of Accession on 26 October 1947, four days after the raid began.",
+      "value": "26 Oct 1947",
+      "source": "https://en.wikipedia.org/wiki/Instrument_of_Accession_(Jammu_and_Kashmir)"
+    },
+    {
+      "id": "accession-four-days",
+      "claim": "From the raid of 22 October to the accession of 26 October 1947 was four days.",
+      "value": "4 days",
+      "source": "https://en.wikipedia.org/wiki/Instrument_of_Accession_(Jammu_and_Kashmir)"
+    },
+    {
+      "id": "ceasefire-1949",
+      "claim": "A United Nations-mediated ceasefire came into effect on 1 January 1949; the fronts solidified along what became the Line of Control.",
+      "value": "1949",
+      "source": "https://en.wikipedia.org/wiki/Indo-Pakistani_war_of_1947%E2%80%931948"
+    },
+    {
+      "id": "gibraltar",
+      "claim": "In August 1965, Pakistani army troops, disguised as locals, entered Jammu and Kashmir under Operation Gibraltar.",
+      "value": "Aug 1965",
+      "source": "https://en.wikipedia.org/wiki/Operation_Gibraltar"
+    },
+    {
+      "id": "shastri",
+      "claim": "Lal Bahadur Shastri died in Tashkent on 11 January 1966, one day after signing the Tashkent Declaration.",
+      "value": "11 Jan 1966",
+      "source": "https://en.wikipedia.org/wiki/Lal_Bahadur_Shastri"
+    },
+    {
+      "id": "war-1971",
+      "claim": "The India-Pakistan war of 1971 ran from 3 December 1971 until the Pakistani surrender in Dhaka on 16 December 1971.",
+      "value": "3 Dec 1971",
+      "source": "https://en.wikipedia.org/wiki/Indo-Pakistani_war_of_1971"
+    },
+    {
+      "id": "refugees-1971",
+      "claim": "The Pakistani military's genocide against Bengali citizens led approximately 10 million people to seek refuge in India.",
+      "value": "10 million",
+      "source": "https://en.wikipedia.org/wiki/Indo-Pakistani_war_of_1971"
+    },
+    {
+      "id": "thirteen-days",
+      "claim": "Thirteen days after the war started, Pakistan's Eastern Command signed the instrument of surrender.",
+      "value": "13 days",
+      "source": "https://en.wikipedia.org/wiki/Indo-Pakistani_war_of_1971"
+    },
+    {
+      "id": "pows",
+      "claim": "Approximately 93,000 Pakistani servicemen were taken prisoner by the Indian Army.",
+      "value": "93,000",
+      "source": "https://en.wikipedia.org/wiki/Indo-Pakistani_war_of_1971"
+    },
+    {
+      "id": "simla",
+      "claim": "The Simla Agreement of 2 July 1972 turned the ceasefire line of 17 December 1971 into the Line of Control.",
+      "value": "1972",
+      "source": "https://en.wikipedia.org/wiki/Simla_Agreement"
+    },
+    {
+      "id": "simla-line",
+      "claim": "Paragraph (ii): the line of control resulting from the ceasefire of 17 December 1971 shall be respected by both sides.",
+      "value": "17 Dec 1971",
+      "source": "https://en.wikipedia.org/wiki/Simla_Agreement"
+    },
+    {
+      "id": "smiling-buddha",
+      "claim": "India's first nuclear test, Smiling Buddha, was in May 1974.",
+      "value": "1974",
+      "source": "https://en.wikipedia.org/wiki/Pokhran-II"
+    },
+    {
+      "id": "pokhran",
+      "claim": "Three devices were detonated simultaneously at Pokhran on 11 May 1998 at 15:45 hours; two more followed on 13 May.",
+      "value": "11 May 1998",
+      "source": "https://en.wikipedia.org/wiki/Pokhran-II"
+    },
+    {
+      "id": "pokhran-time",
+      "claim": "Vajpayee: Today, at 15:45 hours, India conducted three underground nuclear tests in the Pokhran range.",
+      "value": "15:45 hours",
+      "source": "https://en.wikipedia.org/wiki/Pokhran-II"
+    },
+    {
+      "id": "pokhran-three",
+      "claim": "Three devices were detonated on 11 May 1998.",
+      "value": "3",
+      "source": "https://en.wikipedia.org/wiki/Pokhran-II"
+    },
+    {
+      "id": "chagai",
+      "claim": "Pakistan conducted five simultaneous underground nuclear tests, Chagai-I, on 28 May 1998.",
+      "value": "28 May 1998",
+      "source": "https://en.wikipedia.org/wiki/Chagai-I"
+    },
+    {
+      "id": "chagai-five",
+      "claim": "Chagai-I was five simultaneous underground nuclear tests.",
+      "value": "5",
+      "source": "https://en.wikipedia.org/wiki/Chagai-I"
+    },
+    {
+      "id": "kargil",
+      "claim": "The Kargil War, triggered by Pakistani troops infiltrating positions on the Indian side of the LoC, was fought from May to July 1999; fighting ceased on 26 July.",
+      "value": "26 Jul 1999",
+      "source": "https://en.wikipedia.org/wiki/Kargil_War"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "frozen-treaty",
+          "say": "In April 2025, India froze a water treaty that had outlasted three wars with Pakistan.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "SqhTr8Vz1rM",
+              "grade": "bw",
+              "caption": "Indus Waters Treaty, Karachi 1960",
+              "at_word": "outlasted",
+              "keyword": {
+                "text": "INDUS WATERS TREATY",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 85.5
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "23 APR 2025",
+              "at_word": "In",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "missiles",
+          "say": "A fortnight later, Indian forces fired missiles at nine sites across the border. Nuclear-armed neighbours were fighting again.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "RaA4_a_-414",
+              "caption": "Indian Army strike video • Reuters",
+              "start": 50.5
+            },
+            {
+              "type": "page",
+              "source": "Ministry of Defence | Operation Sindoor, 7 May 2025",
+              "text": "Indian Armed Forces launched 'OPERATION SINDOOR', hitting terrorist infrastructure in Pakistan and Pakistan-occupied Jammu and Kashmir … Altogether, nine (9) sites have been targeted.",
+              "highlight": "nine (9) sites",
+              "style": "article",
+              "at_word": "missiles"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
+              "at_word": "Nuclear-armed"
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "the-question",
+          "say": "How did nations born on the same night end up here? And why does it always come back to Kashmir?",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "zF6-zkEBTpg",
+              "start": 40.0,
+              "grade": "bw",
+              "caption": "Independence, 1947 • British Pathé",
+              "at_word": "same"
+            },
+            {
+              "type": "clip",
+              "youtube_search": "Kashmir Line of Control soldiers AP Archive",
+              "caption": "Kashmir • AP Archive",
+              "at_word": "why",
+              "keyword": {
+                "text": "KASHMIR",
+                "place": "top",
+                "at": 0.12
+              }
+            }
+          ],
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "midnight",
+      "role": "chapter",
+      "title": "Midnight's Border",
+      "beats": [
+        {
+          "id": "tryst-lead",
+          "say": "Towards midnight on 14 August 1947, Jawaharlal Nehru rose in the Constituent Assembly.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "zF6-zkEBTpg",
+              "grade": "bw",
+              "caption": "India Breaks Free • British Pathé",
+              "at_word": "rose",
+              "start": 24.68
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "14 AUG 1947",
+              "at_word": "Towards",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "tryst-voice",
+          "say": "",
+          "show": {
+            "type": "clip",
+            "audio": "original",
+            "youtube": "VnxirE62Yd8",
+            "start": 27.7,
+            "duration": 8.1,
+            "speaker": "Jawaharlal Nehru",
+            "moment": "Tryst with Destiny · 14 August 1947",
+            "language": "en",
+            "grade": "bw",
+            "subtitles": [
+              {
+                "at": 0,
+                "text": "At the stroke of the midnight hour, when the world sleeps,"
+              },
+              {
+                "at": 5.3,
+                "text": "India will awake to life and freedom."
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-line",
+          "say": "But the border was published two days after freedom. Cyril Radcliffe had five weeks to draw it.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "photo",
+              "search": "Cyril Radcliffe",
+              "heading": "Cyril Radcliffe",
+              "at_word": "Cyril",
+              "keyword": {
+                "text": "RADCLIFFE LINE",
+                "place": "top"
+              }
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "exodus",
+          "say": "Between 12 and 20 million people fled across it. Up to 2 million may have died.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "2ClIajkFSuc",
+              "grade": "bw",
+              "caption": "Refugees on the move • British Pathé",
+              "keyword": {
+                "text": "PARTITION",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 10.3
+            },
+            {
+              "type": "clip",
+              "youtube": "2ClIajkFSuc",
+              "start": 19.3,
+              "grade": "bw",
+              "caption": "Refugees on the move • British Pathé",
+              "at_word": "fled"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "none",
+              "at_word": "Up"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "kashmir-ruler",
+          "say": "Jammu and Kashmir had not chosen. Its ruler, Maharaja Hari Singh, waited.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "wKRNYGajpnM",
+              "grade": "bw",
+              "caption": "Kashmir • British Pathé",
+              "keyword": {
+                "text": "JAMMU AND KASHMIR",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 14.32
+            },
+            {
+              "type": "photo",
+              "search": "Maharaja Hari Singh",
+              "heading": "Maharaja Hari Singh",
+              "at_word": "Its"
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "the-raid",
+          "say": "On 22 October 1947, armed tribesmen from Pakistan crossed into his state.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "zEy20Qba__E",
+              "grade": "bw",
+              "caption": "Villages burning • British Pathé",
+              "at_word": "tribesmen",
+              "start": 84.0
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "22 OCT 1947",
+              "at_word": "On",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "accession",
+          "say": "Four days later, the Maharaja signed the Instrument of Accession to India. Indian troops were flown in to fight.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "page",
+              "source": "Instrument of Accession | Jammu and Kashmir, 26 October 1947",
+              "text": "Now, therefore, I … Shri Hari Singhji, Ruler of Jammu & Kashmir State, in the exercise of my Sovereignty in and over my said State do hereby execute this my Instrument of Accession …",
+              "highlight": "Instrument of Accession",
+              "style": "scan",
+              "at_word": "signed"
+            },
+            {
+              "type": "clip",
+              "youtube": "zEy20Qba__E",
+              "grade": "bw",
+              "caption": "Troops flown to Srinagar • British Pathé",
+              "at_word": "Indian",
+              "start": 15.0
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "split-kashmir",
+          "say": "When the guns stopped in 1949, Kashmir was cut along a ceasefire line. Both sides wanted all of it.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "grade": "bw",
+              "caption": "Kashmir, 1947 • British Pathé",
+              "at_word": "Kashmir",
+              "youtube": "TU5gN2zslCc",
+              "start": 4.1000000000000005
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "point",
+              "at_word": "Both"
+            }
+          ],
+          "hold": 0.7,
+          "music": "swell"
+        }
+      ]
+    },
+    {
+      "id": "breakup",
+      "role": "chapter",
+      "title": "The Breakup",
+      "beats": [
+        {
+          "id": "gibraltar",
+          "say": "In August 1965, Pakistan tried again. Soldiers disguised as locals slipped into Kashmir.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "Xys4HSe65Tc",
+              "grade": "bw",
+              "caption": "Trouble In Kashmir • British Pathé",
+              "at_word": "Soldiers",
+              "keyword": {
+                "text": "OPERATION GIBRALTAR",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 12.3
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "AUG 1965",
+              "at_word": "In",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "tashkent",
+          "say": "It became a full war. Peace was signed at Tashkent, and Lal Bahadur Shastri died there next day.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "rKpWoUFWOXY",
+              "grade": "bw",
+              "caption": "Declaration at Tashkent • British Pathé",
+              "at_word": "Peace",
+              "keyword": {
+                "text": "TASHKENT",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 7.78
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "none",
+              "at_word": "died"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "east-crackdown",
+          "say": "Then, in 1971, Pakistan's army turned on its own Bengali citizens. About 10 million refugees fled into India. By December, India was at war.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "37eWa-8BpVQ",
+              "caption": "East Pakistan, 1971 • AP Archive",
+              "keyword": {
+                "text": "EAST PAKISTAN",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 225.0,
+              "at_word": "turned"
+            },
+            {
+              "type": "clip",
+              "youtube": "37eWa-8BpVQ",
+              "start": 333.0,
+              "caption": "Refugee relief camp • AP Archive",
+              "at_word": "About",
+              "keyword": {
+                "text": "10 MILLION REFUGEES",
+                "place": "top",
+                "at": 0.12
+              }
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
+              "at_word": "By"
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "surrender",
+          "say": "On 3 December, the fighting began. 13 days later, 93,000 Pakistani servicemen surrendered in Dhaka.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "422teIzGvyA",
+              "caption": "Surrender in Dhaka • Prasar Bharati Archives",
+              "at_word": "later",
+              "keyword": {
+                "text": "93,000 PRISONERS",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 142.0
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "3 DEC 1971",
+              "at_word": "On",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "bangladesh",
+          "say": "Pakistan lost its eastern wing, and Bangladesh was born. At Simla, the Line of Control replaced the old ceasefire line.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "422teIzGvyA",
+              "caption": "Dhaka, December 1971 • Prasar Bharati Archives",
+              "start": 231.0
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open",
+              "at_word": "Bangladesh"
+            },
+            {
+              "type": "page",
+              "source": "Simla Agreement | 2 July 1972",
+              "text": "(ii) In Jammu and Kashmir, the line of control resulting from the ceasefire of 17 December 1971, shall be respected by both sides without prejudice to the recognized position of either side …",
+              "highlight": "line of control",
+              "style": "scan",
+              "at_word": "Line"
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "bigger-weapon",
+          "say": "Pakistan had lost a war in a fortnight. Next, both sides would chase a far bigger weapon.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "422teIzGvyA",
+              "start": 196.0,
+              "caption": "Dhaka, December 1971 • Prasar Bharati Archives"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "point",
+              "at_word": "in"
+            }
+          ],
+          "hold": 0.7,
+          "music": "swell"
+        }
+      ]
+    },
+    {
+      "id": "bomb",
+      "role": "chapter",
+      "title": "The Bomb",
+      "beats": [
+        {
+          "id": "pokhran",
+          "say": "India had tested a device in 1974. On 11 May 1998, Prime Minister Atal Bihari Vajpayee faced the press.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "C0fMfqBzvTA",
+              "caption": "Pokhran test site • AP Archive",
+              "at_word": "Atal",
+              "keyword": {
+                "text": "POKHRAN",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 145.5
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "11 MAY 1998",
+              "at_word": "On",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "vajpayee-voice",
+          "say": "",
+          "show": {
+            "type": "clip",
+            "audio": "original",
+            "youtube": "xFuUKVxHOX0",
+            "start": 28.8,
+            "duration": 12.2,
+            "speaker": "Atal Bihari Vajpayee",
+            "moment": "Press statement · 11 May 1998",
+            "language": "en",
+            "subtitles": [
+              {
+                "at": 0,
+                "text": "Today, at 15:45 hours,"
+              },
+              {
+                "at": 6.6,
+                "text": "India conducted three underground nuclear tests in the Pokhran range."
+              }
+            ]
+          }
+        },
+        {
+          "id": "chagai",
+          "say": "On 28 May, Pakistan answered with five tests of its own. Now both had the bomb.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "4mELWsWvntY",
+              "caption": "Pakistan tests completed • AP Archive",
+              "keyword": {
+                "text": "CHAGAI",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 22.32,
+              "at_word": "five"
+            },
+            {
+              "type": "clip",
+              "youtube": "N61TcZGq5u0",
+              "caption": "Pakistanis celebrate • AP Archive",
+              "at_word": "Now",
+              "start": 20.56
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "kargil",
+          "say": "War seemed unthinkable. Then Pakistani soldiers were found dug in on the peaks above Kargil.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "0AmsKHyMqJI",
+              "caption": "Kargil • Prasar Bharati Archives",
+              "at_word": "dug",
+              "keyword": {
+                "text": "KARGIL",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 103.5
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "changed-war",
+          "say": "Indian soldiers fought back and retook the peaks by 26 July 1999. The bomb hadn't stopped war. It had only changed its shape.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "0AmsKHyMqJI",
+              "start": 668.0,
+              "caption": "Kargil • Prasar Bharati Archives",
+              "at_word": "retook"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
+              "at_word": "bomb"
+            },
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "point",
+              "at_word": "only"
+            }
+          ],
+          "hold": 0.7,
+          "music": "swell"
+        }
+      ]
+    },
+    {
+      "id": "final-blow",
+      "role": "chapter",
+      "title": "The Last Thread",
+      "beats": [
+        {
+          "id": "attacks",
+          "say": "After Kargil came attacks instead of wars: Parliament, Mumbai, Pulwama. Each time, India hit back.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "8CCE1t2TB1c",
+              "caption": "Attacks on Mumbai hotels • AP Archive",
+              "keyword": {
+                "text": "MUMBAI",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 18.2,
+              "at_word": "Parliament"
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "water-held",
+          "say": "Through it all, the water kept flowing, under a treaty Nehru and Ayub Khan signed in 1960.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube": "Xv_E94FaNus",
+              "grade": "bw",
+              "caption": "River Indus • British Movietone",
+              "at_word": "flowing",
+              "start": 16.2
+            },
+            {
+              "type": "clip",
+              "youtube": "SqhTr8Vz1rM",
+              "grade": "bw",
+              "caption": "Indus Waters Treaty, Karachi 1960",
+              "at_word": "Ayub",
+              "keyword": {
+                "text": "1960",
+                "sub": "Indus Waters Treaty",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 70.5
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "pahalgam",
+          "say": "Then, on 22 April 2025, gunmen killed 26 people at Pahalgam.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "none"
+            },
+            {
+              "type": "clip",
+              "youtube": "aeCuP7QAsyM",
+              "caption": "Pahalgam attack • AP Archive",
+              "at_word": "killed",
+              "keyword": {
+                "text": "PAHALGAM",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 1.2
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "22 APR 2025",
+              "at_word": "Then",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "abeyance",
+          "say": "The next day, India put the treaty on hold, until Pakistan gives up backing cross-border terrorism.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium",
+              "gesture": "open"
+            },
+            {
+              "type": "page",
+              "source": "Ministry of External Affairs | Special briefing, 23 April 2025",
+              "text": "The Indus Waters Treaty of 1960 will be held in abeyance with immediate effect, until Pakistan credibly and irrevocably abjures its support for cross-border terrorism.",
+              "highlight": "held in abeyance",
+              "style": "article",
+              "at_word": "treaty"
+            }
+          ],
+          "hold": 0.2
+        },
+        {
+          "id": "sindoor",
+          "say": "On 7 May, Operation Sindoor began. For 4 days, missiles and drones crossed the border. A ceasefire came on 10 May.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "RaA4_a_-414",
+              "caption": "Muridke after the strikes • Reuters",
+              "keyword": {
+                "text": "OPERATION SINDOOR",
+                "place": "top",
+                "at": 0.12
+              },
+              "start": 38.5
+            },
+            {
+              "type": "clip",
+              "youtube": "HAmdxpRwyTI",
+              "caption": "After the fighting • Reuters",
+              "at_word": "missiles",
+              "start": 15.34
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "open",
+              "at_word": "A"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "the-answer",
+          "say": "So why Kashmir, every time? Because the question of 1947 was never answered. The ceasefire line became a border nobody accepts.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle",
+              "gesture": "open"
+            },
+            {
+              "type": "clip",
+              "youtube_search": "Line of Control Kashmir fence soldiers patrol AP Archive",
+              "caption": "Line of Control • AP Archive",
+              "at_word": "question"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "point",
+              "at_word": "answered"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "the-water",
+          "say": "Now even the rivers have become a weapon. And the treaty that survived every war is still frozen.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "Xv_E94FaNus",
+              "grade": "bw",
+              "caption": "River Indus • British Movietone",
+              "start": 25.2
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "gesture": "none",
+              "at_word": "And"
+            }
+          ],
+          "music": "low",
+          "hold": 0.8
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "echo",
+          "say": "They were born on the same night. They still share the same rivers, and the same unanswered question."
+        }
+      ]
+    }
+  ]
+}
