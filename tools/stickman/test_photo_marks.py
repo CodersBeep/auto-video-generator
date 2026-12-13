@@ -60,9 +60,13 @@ def test_compile_photo_marks_and_align_them_to_spoken_words(cached_photo):
 
 def test_compile_rejects_crop_and_cues_spoken_in_another_shot(cached_photo):
     raw = topic_for({"type": "photo", "file": FILE, "marks": [{**CIRCLE, "x": 0.09}],
-                     "move": "pan-right"})
+                     "move": "pan-right", "style": "full-bleed"})
     with pytest.raises(ValueError, match=r"beat cabinet: mark 1 .*leaves the picture safe area"):
         compile_topic.compile_topic(normalize(raw), stage=False)
+    # In the media frame no caption shares the picture and the picture holds still, so the same mark fits.
+    del raw["chapters"][0]["beats"][0]["show"]["style"]
+    episode, _ = compile_topic.compile_topic(normalize(raw), stage=False)
+    assert [scene["photo"]["style"] for scene in episode["scenes"] if "photo" in scene] == ["framed"]
 
     beat = raw["chapters"][0]["beats"][0]
     beat["shows"] = [

@@ -729,9 +729,12 @@ LEVEL_RAMP = 0.8  # seconds the bed takes to reach a new level
 
 def music_levels(scenes):
     """The bed's gain for each scene: a scene's `music` holds until a later scene changes it. Cards keep the level
-    before them, except the end card, which comes back to the full bed under the mark."""
+    before them, except the end card, which comes back to the full bed under the mark. A soundbite is silent."""
     levels, level = [], 1.0
     for scene in scenes:
+        if (scene.get("clip") or {}).get("soundbite"):
+            levels.append(0.0)  # the bed ducks out under a soundbite's own voice, then comes back to its level
+            continue
         if scene.get("music") in MUSIC_LEVELS:
             level = MUSIC_LEVELS[scene["music"]]
         elif scene.get("id") == "end" and scene.get("card"):

@@ -1,4 +1,8 @@
-"""Google Cloud Gemini narration with the Orus voice and the Everest delivery prompt."""
+"""Google Cloud Gemini narration. The voice and the delivery prompt come from .env (GOOGLE_TTS_VOICE, GOOGLE_TTS_STYLE).
+
+With neither set, narration keeps the Orus voice and the Everest delivery prompt. Myths always keep the storyteller
+prompt; GOOGLE_TTS_STYLE is for documentaries, and a documentary with a voice set but no style gets DOCUMENTARY_STYLE.
+"""
 import argparse
 import base64
 import hashlib
@@ -27,9 +31,15 @@ SAMPLE_RATE = 24000
 MODEL = "gemini-3.1-flash-tts-preview"
 ENDPOINT = "https://texttospeech.googleapis.com/v1/text:synthesize"
 VOICE = "Orus"
-STYLE = ("Narrate this as a warm, deep-voiced Indian storyteller telling an ancient myth in a "
+MYTH_STYLE = ("Narrate this as a warm, deep-voiced Indian storyteller telling an ancient myth in a "
          "documentary, unhurried and intimate, with natural pauses after sentences and a long "
          "dramatic beat before reveals, with a gentle Indian English accent:")
+STYLE = MYTH_STYLE
+DOCUMENTARY_STYLE = ("Narrate this as a clear, warm female Indian documentary narrator, measured and confident, "
+                     "explaining history to a curious audience, with natural pauses after sentences and a gentle "
+                     "Indian English accent:")
+# An older .env named Cloud TTS voices ("en-IN-Chirp3-HD-Despina"); Gemini takes the bare star name.
+CHIRP_PREFIX = re.compile(r"^[a-z]{2,3}-[A-Z]{2}-Chirp3?-HD-", re.I)
 CHUNK_WORDS = 380
 MAX_BYTES = 4000
 MAX_WAIT = 60
@@ -59,6 +69,22 @@ def _env(names, environ=None):
                 values[key.strip()] = value.strip().strip("\"'")
     values.update({k: v.strip().strip("\"'") for k, v in environ.items() if k in names})
     return values
+
+
+def voice_and_style(myth=False, environ=None):
+    """(Gemini voice name, delivery prompt) for narration, from .env and the environment.
+
+    GOOGLE_TTS_VOICE picks the voice (default Orus). Myths keep MYTH_STYLE. Documentaries use GOOGLE_TTS_STYLE, else
+    DOCUMENTARY_STYLE when a voice is set, else MYTH_STYLE, so an untouched .env changes nothing (and keeps the cache).
+    """
+    config = _env(("GOOGLE_TTS_VOICE", "GOOGLE_TTS_STYLE"), environ)
+    voice = CHIRP_PREFIX.sub("", config.get("GOOGLE_TTS_VOICE", "")).strip()
+    style = config.get("GOOGLE_TTS_STYLE", "").strip()
+    if myth:
+        style = MYTH_STYLE
+    elif not style:
+        style = DOCUMENTARY_STYLE if voice else MYTH_STYLE
+    return voice or VOICE, style
 
 
 @lru_cache(maxsize=1)
@@ -108,10 +134,10 @@ def cloud_auth():
     return headers
 
 
-def request_body(text):
+def request_body(text, voice=VOICE, style=STYLE):
     return {
-        "input": {"prompt": STYLE, "text": text},
-        "voice": {"languageCode": "en-IN", "name": VOICE, "modelName": MODEL},
+        "input": {"prompt": style, "text": text},
+        "voice": {"languageCode": "en-IN", "name": voice, "modelName": MODEL},
         "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": SAMPLE_RATE},
     }
 
@@ -140,9 +166,9 @@ def quota_message(body, delay):
     return f"Gemini narration quota reached{limit}.{retry} Cached audio is available for a retry."
 
 
-def request_pcm(text, *, sleep=time.sleep, opener=urllib.request.urlopen, auth_headers=None):
+def request_pcm(text, *, sleep=time.sleep, opener=urllib.request.urlopen, auth_headers=None, voice=VOICE, style=STYLE):
     """Generate mono 24 kHz PCM with Gemini on Google Cloud Text-to-Speech."""
-    body = json.dumps(request_body(text)).encode("utf-8")
+    body = json.dumps(request_body(text, voice, style)).encode("utf-8")
     headers = auth_headers or cloud_auth()
     waited = False
     problem = "the response contained no audio"
@@ -280,17 +306,19 @@ def write_cache(path, data):
         temporary_path.unlink(missing_ok=True)
 
 
-def take_for(text, ffmpeg, work, name, aligner=None, requester=None):
-    """(wav path, words) for one take of narration text, from the cache or one request. Words are unsqueezed."""
+def take_for(text, ffmpeg, work, name, aligner=None, requester=None, *, voice=VOICE, style=STYLE):
+    """(wav path, words) for one take of narration text, from the cache or one request. Words are unsqueezed.
+
+    The voice and style are part of the cache key, so a new voice records new narration."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    stem = CACHE / cache_key("cloud:" + MODEL, VOICE, STYLE, text)
+    stem = CACHE / cache_key("cloud:" + MODEL, voice, style, text)
     pcm_path, words_path = stem.with_suffix(".pcm"), stem.with_suffix(".words.json")
     if not pcm_path.is_file():
         blocked_path = stem.with_suffix(".blocked")
         if blocked_path.is_file():
             raise NarrationBlocked("Gemini rejected this batch in an earlier render")
         try:
-            pcm = synthesize(text, requester)
+            pcm = synthesize(text, requester, voice=voice, style=style)
         except NarrationBlocked:
             write_cache(blocked_path, b"blocked")
             raise
@@ -312,14 +340,18 @@ def take_for(text, ffmpeg, work, name, aligner=None, requester=None):
     return wav, words
 
 
-def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None, joined=(), cut_durations=None, slices=None):
+def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None, joined=(), cut_durations=None, slices=None,
+                  myth=False):
     """Narrate each batch once and return its aligned MP3 clips by item key.
+
+    `myth` keeps the storyteller prompt; otherwise the documentary voice and style from .env apply (voice_and_style).
 
     `cut_durations` receives each item's slice length; `slices` receives (take path, start, end) for each item, so a
     caller can cut the take again at other times (slot_timing.rebalance_lines)."""
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     out = {}
+    voice, style = voice_and_style(myth)
 
     def build(chunk, wav, words, number):
         counts = [len(t.split()) for _, t in chunk]
@@ -356,7 +388,7 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
         number += 1
         text = chunk[0][1] + "".join((" " if key in joined else "\n\n") + part for key, part in chunk[1:])
         try:
-            wav, words = take_for(text, ffmpeg, work, f"google-take-{number}", aligner, requester)
+            wav, words = take_for(text, ffmpeg, work, f"google-take-{number}", aligner, requester, voice=voice, style=style)
         except NarrationBlocked as error:
             if len(chunk) == 1:
                 raise NarrationBlocked(f"Gemini rejected narration for item {chunk[0][0]}: {error}") from None
@@ -398,9 +430,11 @@ def text_parts(text):
         yield text
 
 
-def synthesize(text, requester=None):
-    request = requester or request_pcm
-    return b"".join(request(part) for part in text_parts(text))
+def synthesize(text, requester=None, *, voice=VOICE, style=STYLE):
+    if requester is None:
+        def requester(part):
+            return request_pcm(part, voice=voice, style=style)
+    return b"".join(requester(part) for part in text_parts(text))
 
 
 def main():
@@ -408,12 +442,14 @@ def main():
     parser.add_argument("--file", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", default="ffmpeg")
+    parser.add_argument("--myth", action="store_true", help="keep the myth storyteller prompt")
     args = parser.parse_args()
     text = args.file.read_text(encoding="utf-8").strip()
     if not text:
         parser.error("narration text is empty")
     try:
-        pcm = synthesize(text)
+        voice, style = voice_and_style(args.myth)
+        pcm = synthesize(text, voice=voice, style=style)
         subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "s16le", "-ar", str(SAMPLE_RATE),
                         "-ac", "1", "-i", "-", "-c:a", "libmp3lame", str(args.output)],
                        input=pcm, check=True)

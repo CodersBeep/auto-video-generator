@@ -9,8 +9,6 @@ export const MARK_STROKE = MARK_STAGE.height * 0.0055;
 export const ARROW_STROKE = MARK_STAGE.height * 0.006;
 export const ARROW_HEAD = MARK_STAGE.height * 0.022;
 export const MARK_TAG = {size: MARK_STAGE.height * 0.024, height: 35, gap: 8, padding: 20};
-export const FILM_FRAME = {inset: 1.1, border: 0.45};
-export const MARK_FOOTER = {credit: 4, caption: 9};
 
 type Point = {x: number; y: number};
 type Bounds = {left: number; right: number; top: number; bottom: number};
@@ -28,22 +26,29 @@ export function markBounds(mark: Mark): Bounds {
   return {left: x - rx, right: x + rx, top: y - ry, bottom: y + ry};
 }
 
+/** Whether the photo or clip is drawn in the media frame (MediaFrame.tsx), at stage size scaled into the frame. */
+export function inMediaFrame(media: Media) {
+  return ("style" in media && media.style === "framed") || ("frame" in media && media.frame === "film");
+}
+
+/** Margin, in stage pixels, that marks keep from the edge of a framed picture. */
+export const FRAMED_MARK_MARGIN = 24;
+
 export function markView(media: Media, spacing: Spacing): View {
   const {width, height} = MARK_STAGE;
   const {safe_x: x, safe_y: y} = spacing;
   const bottom = Math.max(y, 0.14);
   const photo = "move" in media ? media : undefined;
-  // Match the marked PhotoFrame slot, including its fixed footer and mat padding.
-  const film = "frame" in media && media.frame === "film" ? height * (FILM_FRAME.inset + FILM_FRAME.border) / 100 : 0;
-  const frame = photo?.style === "framed" ? {
-    left: (x + 0.01) * width + 0.011 * height, right: (1 - x - 0.01) * width - 0.011 * height,
-    top: (y + (photo.heading ? 0.07 : 0.01) + 0.011) * height,
-    bottom: (1 - bottom - 0.009 - MARK_FOOTER[photo.caption ? "caption" : "credit"] / 100) * height,
-  } : {left: film, right: width - film, top: film, bottom: height - film};
-  const w = frame.right - frame.left, h = frame.bottom - frame.top;
-  const safe = {left: Math.max(frame.left + 8, x * width), right: Math.min(frame.right - 8, (1 - x) * width),
-    top: Math.max(frame.top + 8, (y + (photo?.heading ? 0.055 : 0)) * height),
-    bottom: Math.min(frame.bottom - 8, (1 - bottom - (photo?.style !== "framed" && media.caption ? 0.072 : 0.048)) * height)};
+  const frame = {left: 0, right: width, top: 0, bottom: height};
+  const w = width, h = height;
+  // A framed picture is laid out at stage size and scaled into the media frame, with its heading, caption and credit
+  // outside it, so marks may use the whole picture apart from a thin margin. A full-bleed picture keeps them clear of
+  // the heading, the caption and the narration captions.
+  const m = FRAMED_MARK_MARGIN;
+  const safe = inMediaFrame(media) ? {left: m, right: width - m, top: m, bottom: height - m} : {
+    left: Math.max(8, x * width), right: Math.min(width - 8, (1 - x) * width),
+    top: Math.max(8, (y + (photo?.heading ? 0.055 : 0)) * height),
+    bottom: Math.min(height - 8, (1 - bottom - (media.caption ? 0.072 : 0.048)) * height)};
   const [fx, fy] = FOCI[photo?.focus ?? "center"];
   const [sourceWidth, sourceHeight] = media.source_size ?? [width, height];
   const aspect = (w / h) / (sourceWidth / sourceHeight);
@@ -132,7 +137,8 @@ export function markMotion(media: Media, view: View, progress: number): MarkMoti
   const p = ease("travel", progress);
   const move = "move" in media ? media.move : undefined;
   const still = {origin: view.origin, scale: 1, pan: 0};
-  if (!move) return still;
+  // A framed photo holds still inside its frame (the frame pushes in), unless it moves in depth.
+  if (!move || (inMediaFrame(media) && "move" in media && media.motion !== "parallax")) return still;
   if (move === "pan-left" || move === "pan-right") {
     return {origin: {x: 0.5, y: 0.5}, scale: 1.08, pan: (move === "pan-left" ? -1 : 1) * (p - 0.5) * 0.06};
   }

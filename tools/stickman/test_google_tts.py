@@ -115,6 +115,79 @@ class GoogleTTSTest(unittest.TestCase):
         self.assertEqual(["First.\n\nSecond.", "First.", "Second."], [call.args[0] for call in takes.call_args_list])
         self.assertEqual(["First.", "Second."], [words[0][2] for _, words in clips.values()])
 
+    def voice(self, myth=False, **environ):
+        with mock.patch.object(google_tts.repo_paths, "ENV_FILE", Path("/nonexistent/.env")):
+            return google_tts.voice_and_style(myth, environ)
+
+    def test_untouched_env_keeps_orus_and_the_storyteller_prompt(self):
+        self.assertEqual(("Orus", google_tts.MYTH_STYLE), self.voice())
+        self.assertEqual(("Orus", google_tts.MYTH_STYLE), self.voice(myth=True))
+
+    def test_voice_from_env_gets_the_documentary_style(self):
+        voice, style = self.voice(GOOGLE_TTS_VOICE="Sulafat")
+        self.assertEqual("Sulafat", voice)
+        self.assertEqual(google_tts.DOCUMENTARY_STYLE, style)
+        self.assertIn("female Indian documentary narrator", style)
+
+    def test_style_from_env_wins_for_documentaries_but_myths_keep_theirs(self):
+        env = {"GOOGLE_TTS_VOICE": "Sulafat", "GOOGLE_TTS_STYLE": "Read calmly:"}
+        self.assertEqual(("Sulafat", "Read calmly:"), self.voice(**env))
+        self.assertEqual(("Sulafat", google_tts.MYTH_STYLE), self.voice(myth=True, **env))
+
+    def test_old_cloud_voice_names_become_gemini_names(self):
+        self.assertEqual("Despina", self.voice(GOOGLE_TTS_VOICE="en-IN-Chirp3-HD-Despina")[0])
+
+    def test_env_file_is_read(self):
+        with TemporaryDirectory() as folder:
+            env = Path(folder) / ".env"
+            env.write_text('GOOGLE_TTS_VOICE="Sulafat"\nGOOGLE_TTS_STYLE=Speak slowly:\n', encoding="utf-8")
+            with mock.patch.object(google_tts.repo_paths, "ENV_FILE", env):
+                self.assertEqual(("Sulafat", "Speak slowly:"), google_tts.voice_and_style(environ={}))
+
+    def test_request_carries_the_chosen_voice_and_style(self):
+        body = google_tts.request_body("Hello.", "Sulafat", google_tts.DOCUMENTARY_STYLE)
+        self.assertEqual("Sulafat", body["voice"]["name"])
+        self.assertEqual(google_tts.DOCUMENTARY_STYLE, body["input"]["prompt"])
+
+    def test_voice_and_style_are_part_of_the_cache_key(self):
+        with (TemporaryDirectory() as folder,
+              mock.patch.object(google_tts, "CACHE", Path(folder) / "cache"),
+              mock.patch.object(google_tts.align, "silences", return_value=[]),
+              mock.patch.object(google_tts.subprocess, "run")):
+            requester = mock.Mock(return_value=b"sample")
+            aligner = mock.Mock(return_value=[[0.1, 0.4, "Hello."]])
+            args = ("Hello.", "ffmpeg", folder)
+            google_tts.take_for(*args, "orus", aligner, requester)
+            google_tts.take_for(*args, "sulafat", aligner, requester, voice="Sulafat", style=google_tts.DOCUMENTARY_STYLE)
+            google_tts.take_for(*args, "again", aligner, requester, voice="Sulafat", style=google_tts.DOCUMENTARY_STYLE)
+            google_tts.take_for(*args, "styled", aligner, requester, voice="Sulafat", style="Read calmly:")
+        self.assertEqual(3, requester.call_count)
+
+    def test_synthesize_sends_the_voice_to_the_provider(self):
+        with mock.patch.object(google_tts, "request_pcm", return_value=b"pcm") as request:
+            google_tts.synthesize("Hello.", voice="Sulafat", style="Read calmly:")
+        self.assertEqual({"voice": "Sulafat", "style": "Read calmly:"}, request.call_args.kwargs)
+
+    def test_narrate_items_uses_the_env_voice_unless_myth(self):
+        items = [(1, "First.")]
+        seen = []
+
+        def take(text, *args, voice, style):
+            seen.append((voice, style))
+            return Path("voice.wav"), [[0.1, 0.4, "First."]]
+
+        env = {"GOOGLE_TTS_VOICE": "Sulafat"}
+        with (TemporaryDirectory() as folder,
+              mock.patch.object(google_tts.repo_paths, "ENV_FILE", Path("/nonexistent/.env")),
+              mock.patch.dict(google_tts.os.environ, env),
+              mock.patch.object(google_tts, "take_for", side_effect=take),
+              mock.patch.object(google_tts.align, "silences", return_value=[]),
+              mock.patch.object(google_tts, "squeeze_audio", side_effect=lambda _ffmpeg, _path, words, *_: words),
+              mock.patch.object(google_tts.narration, "slice_audio")):
+            google_tts.narrate_items(items, folder, "ffmpeg", narration.settings({}), probe=lambda *_: 1)
+            google_tts.narrate_items(items, folder, "ffmpeg", narration.settings({}), probe=lambda *_: 1, myth=True)
+        self.assertEqual([("Sulafat", google_tts.DOCUMENTARY_STYLE), ("Sulafat", google_tts.MYTH_STYLE)], seen)
+
 
 if __name__ == "__main__":
     unittest.main()

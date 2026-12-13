@@ -4,6 +4,7 @@ import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boa
   cutoutPortraitFields, evidenceId, evidencePhotoFields, eyeBarProblems} from "./board-spec";
 import {HOOFED_RIGS} from "../rigs/Hoofed";
 import {z} from "zod";
+import {SOUNDBITE_MAX, SOUNDBITE_MIN, SoundbiteSpec} from "./soundbite";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {LIGHTS, MOODS} from "../world/mood";
 import {PRESET_NAMES, expandPreset} from "../rigs/presets";
@@ -642,22 +643,35 @@ export const clipLicence = z.string().trim().regex(freeLicence,
   "Use a clip with a public domain, CC0, CC BY or CC BY-SA licence");
 export const clipSource = z.string().trim().url().regex(/^https?:\/\//i, "give the clip's HTTP source URL");
 export const clipGrade = photoLook.grade;
-export const clipFrameStyle = z.literal("film");
+/** film: the clip sits in the media frame (documentary/MediaFrame.tsx); full-bleed or none: it fills the screen. */
+export const clipFrameStyle = z.enum(["film", "full-bleed"]);
 export const Clip = z.object({
   ...photoFields,
   src: z.string().regex(/^clips\/prepared\/[a-f0-9]{64}\.mp4$/),
   licence: z.union([clipLicence, z.literal("courtesy")]),
   file_url: clipSource,
   source: z.string().trim().min(1),
-  media_seconds: z.number().positive().max(8),
-  display_seconds: z.number().positive().max(6).optional(),
+  media_seconds: z.number().positive().max(SOUNDBITE_MAX + 1),
+  display_seconds: z.number().positive().max(SOUNDBITE_MAX).optional(),
   frame: clipFrameStyle.optional(),
   grade: clipGrade,
   ...stagedMarks,
   caption: overlayCopy(8, 48).optional(),
   atmosphere: Atmosphere.optional(),
+  /** A soundbite plays the excerpt's own sound (soundbite.audio_src) in place of the narration. */
+  audio: z.literal("original").optional(),
+  soundbite: SoundbiteSpec.optional(),
 }).strict().superRefine((clip, ctx) => {
-  if (clip.licence === "courtesy") {
+  if (clip.soundbite || clip.audio) {
+    const seconds = clip.display_seconds ?? 0;
+    if (!clip.soundbite || clip.audio !== "original" || clip.licence !== "courtesy" || !clip.courtesy
+      || seconds < SOUNDBITE_MIN || seconds > SOUNDBITE_MAX) {
+      ctx.addIssue({code: "custom", message: `a soundbite is a credited YouTube excerpt of ${SOUNDBITE_MIN}-${SOUNDBITE_MAX} s ` +
+        "with audio original and its soundbite record"});
+    }
+  } else if (clip.media_seconds > 8 || (clip.display_seconds ?? 0) > 6) {
+    ctx.addIssue({code: "custom", message: "silent clips hold at most 8 seconds of media and show at most 6"});
+  } else if (clip.licence === "courtesy") {
     if (!clip.courtesy || clip.display_seconds === undefined || clip.media_seconds > 6) {
       ctx.addIssue({code: "custom", message: "courtesy clips need a credit and a display limit of at most 6 seconds"});
     }
@@ -952,10 +966,11 @@ export const HostShot = z.object({
 
 export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",
   "the desk host needs a human front-view rig");
+/** The documentary host: a woman with long dark hair in a dark jacket (host 2, picked on 2026-12-13). */
 export const DEFAULT_HOST_LOOK = Look.parse({
-  rig: "man", tradition: "plain", outfit: "casual", colour: "red", accent: "cream",
-  hair: "short", hair_colour: "night", headwear: "none", beard: true, glasses: false,
-  skin: "brown", head: "human", material: "flesh",
+  rig: "woman", tradition: "plain", outfit: "jacket", colour: "ink", accent: "cream",
+  hair: "long", hair_colour: "night", headwear: "none", beard: false, glasses: false,
+  skin: "tan", head: "human", material: "flesh",
 });
 
 const SpokenWord = z.object({t: seconds, text: z.string().min(1), end: seconds.optional()});

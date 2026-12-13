@@ -102,8 +102,14 @@ function FrontHead({look, p, skin, hair, face, gaze, t, indian, trail}: {
       ? <g data-detail="long-locks">{sides.map(side => <path key={side}
         d={`M${side * 20} -22 Q${side * 36} -4 ${side * 32} 28 L${side * (37 + trail * 0.2)} 62 Q${side * 27} 72 ${side * 19} 60
           L${side * 17} 28 Q${side * 15} 6 ${side * 12} -14Z`} fill={hair} {...outline(hair)} />)}</g>
-      : <path d={`M-21 -20 Q-35 0 -30 29 L${-34 + trail * 0.35} 56 Q-20 66 -12 50
-        L12 50 Q25 63 ${33 + trail * 0.35} 56 L30 26 Q35 2 21 -20Z`} fill={hair} {...outline(hair)} />)}
+      : look.hair === "ponytail"
+      // Tied back: from the front only the tail shows, behind one side of the neck.
+      ? <path data-detail="ponytail" d={`M17 -12 Q37 0 ${33 + trail * 0.35} 34 Q30 52 21 47 Q27 24 13 2Z`}
+        fill={hair} {...outline(hair)} />
+      // Loose hair falls behind the shoulders and parts below the chin, so the neck still shows.
+      : <path data-detail="long-hair" d={`M-21 -20 Q-35 0 -30 29 L${-34 + trail * 0.35} 56 Q-20 66 -12 50
+        L-13 28 Q-9 10 0 10 Q9 10 13 28 L12 50 Q25 63 ${33 + trail * 0.35} 56 L30 26 Q35 2 21 -20Z`}
+        fill={hair} {...outline(hair)} />)}
     {!cover && look.hair === "bun" && look.headwear !== "jata" && <g>
       <ellipse cy={-31} rx={17} ry={12} fill={hair} {...outline(hair)} />
       <path d="M-11 -32 Q0 -39 11 -32" stroke={light(hair)} fill="none" strokeWidth={1.5} />

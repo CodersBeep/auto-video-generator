@@ -4,7 +4,7 @@ import {ease} from "../engine/ease";
 import type {ClipSpec, PhotoSpec} from "../spec/schema";
 import type {Mark} from "../spec/marks";
 import type {Theme} from "../theme/themes";
-import {ARROW_HEAD, ARROW_STROKE, MARK_DRAW, MARK_POP, MARK_STROKE, MARK_TAG, layoutMarkTags, markBounds, projectMark,
+import {ARROW_HEAD, ARROW_STROKE, MARK_DRAW, MARK_POP, MARK_STROKE, MARK_TAG, inMediaFrame, layoutMarkTags, markBounds, projectMark,
   type markMotion, type markView} from "./mark-geometry";
 
 const COLORS = {red: "#f33436", white: "#fff", yellow: "#FFD400"};
@@ -84,9 +84,10 @@ export function MarkGroupLabel({media, t, theme}: {media: PhotoSpec | ClipSpec; 
   if (!label || t <= label.start) return null;
   const opacity = ease("out", (t - label.start) / MARK_POP);
   const {safe_x, safe_y} = theme.spacing;
-  const framed = "style" in media && media.style === "framed";
-  const right = safe_x + (framed ? 0.012 : 0);
-  const bottom = Math.max(safe_y, 0.14) + (framed ? 0.014 : 0.09);
+  // In the media frame the label sits in the picture's own corner: no captions or credits share the picture there.
+  const framed = inMediaFrame(media);
+  const right = framed ? 0.03 : safe_x;
+  const bottom = framed ? 0.05 : Math.max(safe_y, 0.14) + 0.09;
   return <div data-mark-group style={{position: "absolute", right: `${right * 100}%`,
     bottom: `${bottom * 100}%`, background: "#1b110ee8", color: COLORS.white,
     padding: "0.5cqh 0.65cqw", borderRight: "2px solid white", fontFamily: "Arial, sans-serif", fontSize: "2.4cqh",

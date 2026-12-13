@@ -25,8 +25,10 @@ test("host topics default to medium and validate the same cast look and gesture 
   const parsed = checkTopic(topic);
   assert.deepEqual(parsed.problems, []);
   assert.equal(parsed.topic?.chapters[0].beats[0].show?.type, "host");
-  assert.equal(DEFAULT_HOST_LOOK.colour, "red");
-  assert.equal(DEFAULT_HOST_LOOK.skin, "brown");
+  assert.equal(DEFAULT_HOST_LOOK.rig, "woman");
+  assert.equal(DEFAULT_HOST_LOOK.hair, "long");
+  assert.equal(DEFAULT_HOST_LOOK.outfit, "jacket");
+  assert.equal(DEFAULT_HOST_LOOK.beard, false);
   const custom = structuredClone(topic);
   custom.meta.host = {rig: "woman", outfit: "casual", colour: "teal"};
   assert.equal(checkTopic(custom).topic?.meta.host?.rig, "woman");

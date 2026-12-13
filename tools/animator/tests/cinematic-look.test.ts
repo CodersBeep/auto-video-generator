@@ -58,7 +58,8 @@ test("cinematic topic shows accept their fields and validate timed keywords and 
   const split = {type: "split", left: {file: archive.title, keyword}, right: {search: "Delhi Iron Pillar"},
     heading: "Delhi", colour: "blue"};
   const parsed = Beat.parse({...beat, show: photo, transition: "leak"});
-  assert.equal(parsed.show?.type === "photo" && parsed.show.style, "full-bleed");
+  // A topic photo leaves its style to the compiler, which frames documentary photos (compile_topic.frame_media).
+  assert.equal(parsed.show?.type === "photo" && parsed.show.style, undefined);
   assert.equal(parsed.show?.type === "photo" && parsed.show.grade, "warm");
   for (const show of [
     {...photo, style: "framed", grade: "bw"}, {type: "map", base: "paper", keyword},
