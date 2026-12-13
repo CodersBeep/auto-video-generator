@@ -3,6 +3,7 @@
 import os
 import subprocess
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 import repo_paths
 
 DEFAULTS = {
@@ -38,6 +39,29 @@ def settings(environ=None):
         except ValueError:
             values[key] = DEFAULTS[key]
     return values
+
+
+def group_items(items, joined):
+    """Group adjacent items that belong to the same spoken line."""
+    groups = []
+    for key, text in items:
+        if groups and key in joined:
+            groups[-1].append((key, text))
+        else:
+            groups.append([(key, text)])
+    return groups
+
+
+def write_cache(path, data):
+    """Publish a cache entry atomically so other renders never see a partial file."""
+    temporary = NamedTemporaryFile(dir=path.parent, delete=False)
+    temporary_path = Path(temporary.name)
+    try:
+        with temporary:
+            temporary.write(data)
+        temporary_path.replace(path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
 
 
 def cut_times(words, firsts, length):

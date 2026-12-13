@@ -806,7 +806,7 @@ def render_episode(source, work, output, args):
                 failing = failures(found)
                 for scene in scenes:
                     if scene["id"] in failing and not scene.get("card"):
-                        base = {key: scene[key] for key in ("id", "narration", "duration")}
+                        base = {key: scene[key] for key in ("id", "narration", "duration", "voice") if key in scene}
                         scene.clear()
                         scene.update(base, setting={"id": "plain"}, transition_in="cut",
                                      camera=[{"t": 0, "shot": "establishing"}])
@@ -846,6 +846,8 @@ def render_episode(source, work, output, args):
     cut_durations, take_slices = {}, {}
     clips = google_tts.narrate_items(wanted, work, args.ffmpeg, pace, finish=finish, joined=joined,
                                     cut_durations=cut_durations, slices=take_slices,
+                                    voice_settings={index: scene["voice"] for index, scene in enumerate(scenes)
+                                                    if "voice" in scene},
                                     myth=bool(episode.get("tradition")))
     narrated = [clips.get(index) for index in range(len(scenes))]
     cta_audio = clips.get("cta")

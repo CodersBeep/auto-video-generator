@@ -979,9 +979,16 @@ const TimedWord = z.union([SpokenWord,
   z.tuple([seconds, seconds, z.string().min(1)]).transform(([t, end, text]) => ({t, end, text})),
 ]);
 
+export const VoiceDelivery = z.object({
+  tone: z.enum(["neutral", "calm", "serious", "empathetic", "surprised", "fear", "sad", "whisper"]).optional(),
+  intensity: z.number().min(0).max(1).optional(),
+  pace: z.enum(["slow", "normal", "quick"]).optional(),
+}).strict();
+
 export const Scene = z.preprocess(arrowsForShots, z.object({
   id,
   narration: z.string().default(""),
+  voice: VoiceDelivery.extend({tone: z.string().min(1).optional()}).optional(),
   planned_blocking: z.boolean().optional(),
   allow_crossing: z.boolean().optional(),
   character_titles: z.array(z.object({

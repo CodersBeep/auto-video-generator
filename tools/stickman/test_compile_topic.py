@@ -2,6 +2,7 @@ import copy
 import json
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import compile_topic
 import explainer_cards as cards
@@ -55,6 +56,19 @@ class SchemaTest(unittest.TestCase):
                          "ravi is not in the cast"):
             self.assertIn(expected, text)
 
+    def test_narration_delivery_is_optional_and_validated(self):
+        raw = read("moon-south-pole.json")
+        beat = raw["chapters"][0]["beats"][0]
+        beat.update(tone="whisper", intensity=0, pace="quick")
+        problems, topic = compile_topic.schema_check(raw)
+        self.assertEqual(problems, [])
+        self.assertEqual(topic["chapters"][0]["beats"][0]["tone"], "whisper")
+        beat.update(tone="angry", intensity=1.01, pace="fast")
+        problems, topic = compile_topic.schema_check(raw)
+        self.assertIsNone(topic)
+        for field in ("tone", "intensity", "pace"):
+            self.assertTrue(any(problem.startswith(f"chapters.0.beats.0.{field}:") for problem in problems), problems)
+
     def test_the_job_check_adds_youtube_rules(self):
         found, _ = episode_job.topic_problems(read("broken-example.json"), draw=False)
         self.assertIn("meta.publish_at 'next friday' is not an ISO 8601 time", found)
@@ -82,6 +96,37 @@ class CompileTest(unittest.TestCase):
         self.assertEqual(end["id"], "end")
         self.assertTrue(end["card"]["calm"])
         self.assertEqual(end["narration"], "Would you have tried again after the crash?")
+
+    def test_voice_defaults_and_overrides_follow_the_original_beat(self):
+        topic = copy.deepcopy(self.topic)
+        topic["chapters"][3]["beats"][2].update(tone="whisper", intensity=0, pace="quick")
+        topic["chapters"][-1]["beats"][0]["intensity"] = 0.2
+        with patch.object(compile_topic, "_env", return_value={"PRAKRITI_DEFAULT_TONE": "empathetic"}):
+            episode, _ = compile_topic.compile_topic(topic, stage=False)
+        scenes = {scene["id"]: scene for scene in episode["scenes"]}
+        serious = {"tone": "serious", "intensity": 0.7, "pace": "slow"}
+        ordinary = {"tone": "empathetic", "intensity": 0.4, "pace": "normal"}
+        self.assertEqual(scenes["b1"]["voice"], serious)
+        self.assertEqual(scenes["b2"]["voice"], serious)
+        self.assertEqual(scenes["c1b3"]["voice"], serious)
+        self.assertEqual(scenes["c2b2"]["voice"], serious)
+        self.assertEqual(scenes["c1b1"]["voice"], ordinary)
+        self.assertEqual(scenes["c3b2"]["voice"], ordinary)
+        self.assertEqual(scenes["end"]["voice"], {"tone": "calm", "intensity": 0.2, "pace": "slow"})
+        self.assertEqual(self.scenes["end"]["voice"], {"tone": "calm", "intensity": 0.6, "pace": "slow"})
+        self.assertEqual(scenes["vikram"]["voice"], {"tone": "whisper", "intensity": 0.0, "pace": "quick"})
+
+    def test_authored_picture_slices_keep_the_beats_voice(self):
+        raw = read("fast-cuts-sample.json")
+        beat = next(beat for chapter in raw["chapters"] for beat in chapter["beats"] if beat.get("shows"))
+        beat.update(tone="surprised", intensity=0.8, pace="quick")
+        problems, topic = compile_topic.schema_check(raw)
+        self.assertEqual(problems, [])
+        episode, _ = compile_topic.compile_topic(topic, stage=False)
+        parts = [scene for scene in episode["scenes"] if scene.get("sequence", {}).get("group") == beat["id"]]
+        self.assertEqual(len(parts), 2)
+        self.assertTrue(all(scene["voice"] == {"tone": "surprised", "intensity": 0.8, "pace": "quick"}
+                            for scene in parts))
 
     def test_story_beats_are_staged_in_library_places(self):
         b1 = self.scenes["b1"]
