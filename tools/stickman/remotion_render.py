@@ -606,8 +606,14 @@ def normalize_and_mux(ffmpeg, picture, mixed, rendered):
 
 
 def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
-    """Mix an already timed episode with its narration stems."""
+    """Mix an already timed episode with its narration stems. A soundbite scene plays its excerpt's own sound in place
+    of a narration stem, with no music, ambience or sound effects under it (soundbites.py)."""
+    import soundbites
+
     scenes = episode["scenes"]
+    voices = list(voices)
+    bites = {i: Path(work) / scene["clip"]["soundbite"]["audio_src"] for i, scene in enumerate(scenes)
+             if soundbites.is_soundbite(scene)}
     fps = episode.get("fps", 24)
     library = sound.render(ffmpeg, work) if sound.enabled() else None
     segments, elapsed = [], 0.0
@@ -616,13 +622,14 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
     music_rng = random.Random(episode.get("title") or title or "")
     track, piece_start, piece_end = None, 0.0, 0
     effect_turns = {}
-    ambiences = sound.ambience_sequence(scenes)
+    ambiences = [() if i in bites else loops for i, loops in enumerate(sound.ambience_sequence(scenes))]
     starts = [0]
     for scene in scenes:
         elapsed += scene["duration"]
         starts.append(round(elapsed * fps))
     lengths = [(b - a) / fps for a, b in zip(starts, starts[1:])]
     cue_lists = sound.cue_sequence(scenes, lengths) if library else [[] for _ in scenes]
+    cue_lists = [[] if i in bites else cues for i, cues in enumerate(cue_lists)]
     if library:
         import name_reveals
 
@@ -635,7 +642,7 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
                    for t, reveal in sound.climaxes(scene, scene.get("id") in headlines) if 0 <= t < lengths[i]]
     speech, levels = [], []
     for i, (scene, voice) in enumerate(zip(scenes, voices)):
-        if voice:
+        if voice and i not in bites:
             level = sound.integrated_level(ffmpeg, voice)
             if level is not None:
                 levels.append(level)
@@ -643,8 +650,14 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
             words = scene.get("words")
             windows = [(a, b) for a, b, _ in words] if words else sound.detect_speech(ffmpeg, voice, lengths[i])
             speech.extend((clock + a, clock + b) for a, b in windows)
-    speech = sound.merge_speech(speech)
     voice_level = median(levels) if levels else sound.VOICE_REFERENCE
+    for i, audio in bites.items():
+        if not audio.is_file():
+            raise ValueError(f"Soundbite {scenes[i]['id']} has no sound file at {scenes[i]['clip']['soundbite']['audio_src']}")
+        voices[i] = soundbites.stem(ffmpeg, audio, work / f"soundbite-{i}.wav", lengths[i], voice_level)
+        clock = starts[i] / fps
+        speech.extend((clock + a, clock + b) for a, b in sound.detect_speech(ffmpeg, voices[i], lengths[i]))
+    speech = sound.merge_speech(speech)
     if library:
         placed = sound.accents(scenes, [s / fps for s in starts[:-1]], lengths, speech, cue_lists, ambiences,
                                episode.get("tradition", ""), library)
@@ -723,6 +736,9 @@ def render_episode(source, work, output, args):
     from editing import transitions
 
     chosen = transitions(episode, manifest().get("transitions"))  # dissolves, double exposures, slides, cuts between places
+    import soundbites
+
+    soundbites.settle(episode)  # plain cuts around soundbites, whatever the transitions chose
     if chosen:
         print("Transitions: " + ", ".join(f"{count} {kind}" for kind, count in sorted(chosen.items())), flush=True)
     chaptered = any(scene.get("card", {}).get("chapter") for scene in episode["scenes"])

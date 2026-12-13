@@ -54,6 +54,8 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
 - Portrait cards (one person) stay as they are: a card with a name strip.
 - Clips: today `frame: "film"` is a thin border almost the size of the screen. It becomes this frame at 78%.
 
+**Built (2026-12-13), not yet on the Emergency topic.** Framed media is the documentary default in `documentary/MediaFrame.tsx`: the compiler sets photo style `framed` and clip frame `film` unless a topic asks for `full-bleed`, and the quality gate warns when more than 1 picture shot in 4 is full-bleed. The frame is **72%** wide, not 78%: at 78% the credit line under the frame ran into the narration captions. Marks, group labels and parallax are pinned to the picture inside the frame.
+
 **Done when:** the Emergency contact sheet shows framed photos and clips by default, with keywords above and credits below; full-bleed is under 25% of picture shots; the existing photo, marks and parallax tests pass.
 
 ## 4. Original-audio soundbites for important speeches
@@ -74,6 +76,10 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
 
 **Risk to decide:** playing the original audio raises the chance of a Content ID match, because audio fingerprints match more easily than cropped, muted video. The claim risk is already accepted for footage; this extends it to audio. Keeping soundbites short (under 15 s) and few (3 per episode) keeps the risk low.
 
+**Decision (2026-12-13):** the user accepted the higher Content ID risk, at up to 3 soundbites per episode and 15 s each.
+
+**Built (2026-12-13).** `audio: "original"` clips, the narration pause, the music duck, subtitles from the speech recogniser or the topic, and the lower-third are in `tools/stickman/soundbites.py` and `documentary/Soundbite.tsx`. Soundbites sit in the media frame of section 3: the lower-third hangs inside the picture's top-left corner, and the subtitles take the narration captions' place at the bottom, clear of the credit line under the frame. The Emergency topic has both soundbites (the 26 June broadcast at 0:04 and the Vajpayee 1977 speech at 1:43). Both start times are guesses and the broadcast is assumed to be in English, so both need a listen before a render.
+
 **Done when:** the Emergency episode has the 26 June broadcast as a soundbite with readable subtitles; narration stops cleanly before it and resumes after; the sources record lists it with its exact seconds.
 
 ---
@@ -85,9 +91,9 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
 | 1 | Read voice and style from `.env`; female voice samples (**done: Sulafat picked**) | Codex for the `.env` reading | samples cost about 1 rupee |
 | 2 | Render 3–4 female host stills | Claude | free |
 | 3 | You pick a voice and a host | You | — |
-| 4 | Framed media as the documentary default; gate rule for full-bleed | Codex (worktree) | free |
-| 5 | Soundbites: `audio: "original"`, narration pause, subtitles, lower-third | Codex (worktree, parallel with 4) | free |
-| 6 | Female host as default; rig fixes | Codex | free |
+| 4 | Framed media as the documentary default; gate rule for full-bleed (**done**) | Codex (worktree) | free |
+| 5 | Soundbites: `audio: "original"`, narration pause, subtitles, lower-third (**done**, in the media frame) | Codex (worktree, parallel with 4) | free |
+| 6 | Female host as default; rig fixes (**done: host 2**) | Codex | free |
 | 7 | Update the Emergency topic: framed shots, 26 June broadcast soundbite, Vajpayee soundbite | Claude or Codex | free |
 | 8 | Pace calibration on the new voice; narrated render | Claude, with your OK | about 15 rupees |
 | 9 | Update the topic JSON Claude Doc (new fields: `audio`, framed default, female host) | Claude | free |
@@ -97,5 +103,11 @@ Steps 4 and 5 can run while you choose the voice and host.
 ## Decisions needed from you
 
 1. ~~Which female voice~~ **Decided: Sulafat.**
-2. Which female host look (from the stills).
-3. Whether to accept the higher Content ID risk of original-audio soundbites, at up to 3 per episode and 15 s each.
+2. ~~Which female host look~~ **Decided: host 2.**
+3. ~~Whether to accept the higher Content ID risk of original-audio soundbites~~ **Accepted**, at up to 3 per episode and 15 s each.
+
+## Left for the Mac
+
+- Set `GOOGLE_TTS_VOICE=Sulafat` (and the documentary `GOOGLE_TTS_STYLE`) in `.env`.
+- Listen to the two Emergency soundbites and correct their `start` (0:04 and 1:43 are guesses) and `language` (the broadcast is assumed to be English).
+- Make the Emergency contact sheet to check framed shots, the female host and both soundbites.

@@ -65,8 +65,8 @@ def scene_media(scene):
 
 def courtesy_record(episode, folder):
     """The per-upload record of borrowed material: one entry per courtesy photo or clip, in order, with where it
-    sits in this video and, for YouTube excerpts, which seconds of which video were used. Kept beside the render so
-    a Content ID claim can be traced to its clip."""
+    sits in this video and, for YouTube excerpts, which seconds of which video were used. Soundbites, which play the
+    excerpt's own sound, are marked as such. Kept beside the render so a Content ID claim can be traced to its clip."""
     import json
 
     entries, at = [], 0.0
@@ -79,6 +79,9 @@ def courtesy_record(episode, folder):
                      "url": item.get("file_url", ""), "source": item.get("source", "")}
             if "display_seconds" in item:
                 entry["seconds"] = item["display_seconds"]
+            if item.get("soundbite"):
+                # Its original audio plays too, so a Content ID audio match traces back to these exact seconds.
+                entry |= {"soundbite": True, "audio": "original", "speaker": item["soundbite"].get("speaker", "")}
             origin = Path(folder) / item.get("src", "")
             origin = origin.with_suffix(".source.json")
             if item.get("src") and origin.is_file():
