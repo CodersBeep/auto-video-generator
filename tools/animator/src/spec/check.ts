@@ -1,3 +1,4 @@
+import {markProblems} from "../documentary/mark-geometry";
 import {EVIDENCE_KINDS, evidenceReveal} from "./evidence";
 import {EVIDENCE_GAP, EVIDENCE_IN} from "./board-spec";
 import {clipsFrame, episodeShots, frameBlocker, type ShotContext} from "../engine/camera";
@@ -365,6 +366,10 @@ export function check(raw: unknown): {episode?: EpisodeSpec; problems: string[]}
   episode.scenes.forEach((scene, index) => {
     const where = `scene ${scene.id}`;
     const existing = problems.length;
+    const media = scene.photo ?? scene.clip;
+    if (theme && media && (media.marks?.length || media.group_label)) {
+      problems.push(...markProblems(media, theme.spacing, scene.duration).map(issue => `${where}: ${issue}`));
+    }
     for (const intro of scene.intros ?? []) {
       if (scene.card || scene.replay || scene.graphic || !Object.hasOwn(episode.cast, intro.person)
           || !scene.actors.some(actor => actor.id === intro.person) || intro.start >= scene.duration) {
@@ -514,8 +519,9 @@ export function manifest() {
       document: "scene.document {kind: treaty|book|newspaper|order|letter|report, title, meta?, lines[] (1-6, 20-120 characters), highlight? (line index), stamp?, start, highlight_at?, stamp_at?}: a paper filling the frame. It slides in, the view leans in on the highlighted line as a highlighter sweeps it and the rest fade back, then the stamp (up to 18 characters) lands. Kind sets the paper and its furniture: a treaty's border and seal, a newspaper's masthead (meta) and columns, a book's running head, an office's reference (meta) and numbered paragraphs. Nothing goes over it.",
       host: "scene.host {framing, gesture?, at_word?}: a front-view desk presenter with timed speech. The episode host look applies to every shot.",
       picture_cuts: "scene.picture_cuts [seconds]: reframes a documentary picture on the same scene clock, while its timed reveals keep running.",
-      photo: "scene.photo {src, title, author, licence, licence_url, file_url, style, grade, caption?, heading?, move, motion?, atmosphere?, focus, start}: full-bleed or framed photo. The heading and caption fade in at start. An adjacent .depth.png enables parallax on full-bleed photos.",
-      clip: "scene.clip {src, title, author, licence, licence_url, file_url, source, media_seconds, grade, caption?, atmosphere?}: silent full-bleed archival footage.",
+      photo: "scene.photo {src, title, author, licence, licence_url, file_url, style, grade, caption?, heading?, move, motion?, atmosphere?, focus, start, marks?, group_label?, dim_previous?, source_size?}: full-bleed or framed photo. The heading and caption fade in at start. An adjacent .depth.png enables parallax on full-bleed photos.",
+      clip: "scene.clip {src, title, author, licence, licence_url, file_url, source, media_seconds, grade, caption?, atmosphere?, marks?, group_label?, dim_previous?, source_size?}: silent full-bleed archival footage.",
+      marks: "Photo and clip marks are {kind: circle|box|arrow, x, y, r or w,h or to_x,to_y, label?, color?, start, at_word?}. Coordinates are fractions of the uncropped source. Include source_size [width,height] when marks are present. Optional group_label {text,start,at_word?} and dim_previous.",
       keyword: "scene.keyword {text, sub?, place, start}: gold serif text typed over a photo, clip, cutout or map.",
       split: "scene.split {left, right (photo source and credit plus optional keyword), heading?, colour}: two photos with a glowing divider.",
       wave: "scene.wave {label, colour, frequency}: a glowing sine wave with travelling lights.",

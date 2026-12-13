@@ -10,7 +10,9 @@ import type {Theme} from "../theme/themes";
 import {PaperGrain} from "../style/texture";
 import {TextHalo} from "./CinematicType";
 import {AtmosphereLayer} from "./Atmosphere";
-import {Parallax} from "./Parallax";
+import {MarkGroupLabel, MarkOverlay} from "./Marks";
+import {MARK_FOOTER, markMotion, markView} from "./mark-geometry";
+import {Parallax, type Foreground} from "./Parallax";
 
 export const PHOTO_MOVE_MAX = 10;
 export const PHOTO_TEXT_IN = 0.45;
@@ -46,18 +48,25 @@ export function fullBleedMotion(photo: Pick<PhotoSpec, "focus" | "move">, t: num
   return {x, y, dx, scale, origin: pan ? "50% 50%" : `${x * 100}% ${y * 100}%`};
 }
 
-export function ArchivalImage({src, grade, focus, move, motion, atmosphere, t, duration, frame}:
+function annotatedStyle({view, motion}: Foreground): React.CSSProperties {
+  return {objectPosition: `${view.focus.x * 100}% ${view.focus.y * 100}%`,
+    transformOrigin: `${motion.origin.x * 100}% ${motion.origin.y * 100}%`,
+    transform: `translateX(${motion.pan * 100}%) scale(${motion.scale})`};
+}
+
+export function ArchivalImage({src, grade, focus, move, motion, atmosphere, t, duration, frame, foreground, over}:
   Pick<PhotoSpec, "src" | "grade" | "focus" | "move" | "motion" | "atmosphere">
-  & {t: number; duration: number; frame: number}) {
+  & {t: number; duration: number; frame: number; foreground?: Foreground; over?: React.ReactNode}) {
   const {x, y, dx, scale, origin} = fullBleedMotion({focus, move}, t, duration);
   return <AbsoluteFill data-photo-full-bleed style={{overflow: "hidden", background: "#19120e"}}>
     <AbsoluteFill style={{filter: archivalFilter(grade)}}>
-      <PhotoImage src={src} style={{objectPosition: `${x * 100}% ${y * 100}%`, transformOrigin: origin,
+      <PhotoImage src={src} style={foreground ? annotatedStyle(foreground) : {objectPosition: `${x * 100}% ${y * 100}%`, transformOrigin: origin,
         transform: `translateX(${dx}%) scale(${scale})`}} />
-      {motion === "parallax" && <Parallax src={src} x={x} y={y} move={move} t={t} duration={duration} />}
+      {motion === "parallax" && <Parallax src={src} x={x} y={y} move={move} t={t} duration={duration} foreground={foreground} />}
     </AbsoluteFill>
     <AtmosphereLayer kind={atmosphere} t={t} />
     <ArchivalFinish grade={grade} frame={frame} />
+    {over}
   </AbsoluteFill>;
 }
 
@@ -106,9 +115,16 @@ export function ClipGraphic({clip, t, fps, theme}: {clip: ClipSpec; t: number; f
     </Freeze>
     {clip.atmosphere && <AtmosphereLayer kind={clip.atmosphere} t={t} />}
     <ArchivalFinish grade={clip.grade} frame={frame} />
+    {!!clip.marks?.length && <ClipMarks clip={clip} t={t} theme={theme} />}
+    <MarkGroupLabel media={clip} t={t} theme={theme} />
     <ArchivalLabel photo={clip} kind="Video" theme={theme} caption={clip.caption}
       opacity={ease("out", t / PHOTO_TEXT_IN)} left={safe} right={safe} />
   </AbsoluteFill>;
+}
+
+function ClipMarks({clip, t, theme}: {clip: ClipSpec; t: number; theme: Theme}) {
+  const view = markView(clip, theme.spacing);
+  return <MarkOverlay media={clip} view={view} motion={markMotion(clip, view, 0)} t={t} />;
 }
 
 /**
@@ -116,8 +132,8 @@ export function ClipGraphic({clip, t, fps, theme}: {clip: ClipSpec; t: number; f
  * area between the heading and the caption, over a blurred, brightened copy of the same picture. Reframing moves
  * (push, pan, crop) happen inside the frame.
  */
-function PhotoFrame({theme, backdrop, heading, footer, children, monochrome = false}: {
-  theme: Theme; backdrop: string; heading?: React.ReactNode; footer: React.ReactNode; children: React.ReactNode; monochrome?: boolean;
+function PhotoFrame({theme, backdrop, heading, footer, children, monochrome = false, footerHeight, over}: {
+  theme: Theme; backdrop: string; heading?: React.ReactNode; footer: React.ReactNode; children: React.ReactNode; monochrome?: boolean; footerHeight?: number; over?: React.ReactNode;
 }) {
   const x = `${theme.spacing.safe_x * 100}%`;
   const y = `${theme.spacing.safe_y * 100}%`;
@@ -136,7 +152,7 @@ function PhotoFrame({theme, backdrop, heading, footer, children, monochrome = fa
         {children}
       </div>
       {/* The caption and credit are a label on the mat, in ink on cream. */}
-      <div style={{paddingTop: "0.8cqh", fontFamily: theme.fonts.text, color: "#2a2230", fontSize: "2.1cqh",
+      <div style={{paddingTop: "0.8cqh", ...(footerHeight && {flex: `0 0 ${footerHeight}cqh`, boxSizing: "border-box"}), fontFamily: theme.fonts.text, color: "#2a2230", fontSize: "2.1cqh",
         lineHeight: 1.2, overflowWrap: "anywhere"}}>
         {footer}
       </div>
@@ -145,6 +161,7 @@ function PhotoFrame({theme, backdrop, heading, footer, children, monochrome = fa
       fontSize: "4cqh", fontWeight: 700, textShadow: "0 2px 6px #100b1c"}}>
       {heading}
     </div>
+    {over}
   </AbsoluteFill>;
 }
 
@@ -153,8 +170,16 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
 }) {
   const opacity = ease("out", (t - photo.start) / PHOTO_TEXT_IN);
   const xSafe = `${theme.spacing.safe_x * 100}%`;
+  let foreground: Foreground | undefined;
+  if (photo.marks?.length) {
+    const view = markView(photo, theme.spacing);
+    foreground = {view, motion: markMotion(photo, view, t / Math.max(duration, 0.01)), marks: photo.marks};
+  }
+  const marks = foreground && <MarkOverlay media={photo} view={foreground.view} motion={foreground.motion} t={t} />;
+  const group = <MarkGroupLabel media={photo} t={t} theme={theme} />;
   if (photo.style !== "framed") return <AbsoluteFill style={{overflow: "hidden", containerType: "size"}}>
-    <ArchivalImage {...photo} t={t} duration={duration} frame={frame} />
+    <ArchivalImage {...photo} t={t} duration={duration} frame={frame} foreground={foreground} over={marks} />
+    {group}
     {photo.heading && <div style={{position: "absolute", left: xSafe, right: xSafe, top: `${theme.spacing.safe_y * 100}%`,
       fontFamily: theme.fonts.display, fontSize: "4cqh", fontWeight: 700, color: "#fff1da",
       textShadow: "0 1px 3px #100b08, 0 2px 10px #100b08", opacity}}>
@@ -167,15 +192,20 @@ export function PhotoGraphic({photo, duration, t, theme, frame}: {
   const {x, y, ox, oy, dx, scale} = photoMotion(photo, t, duration);
   return <PhotoFrame theme={theme} backdrop={photo.src} monochrome={photo.grade === "bw"}
     heading={photo.heading && <div style={{opacity}}>{photo.heading}</div>}
+    footerHeight={foreground ? MARK_FOOTER[photo.caption ? "caption" : "credit"] : undefined} over={group}
     footer={<>
       {photo.caption && <div style={{opacity, fontSize: "3.3cqh", fontWeight: 600, marginBottom: "0.3cqh"}}>{photo.caption}</div>}
       <Credit photo={photo} />
     </>}>
-    <PhotoImage src={photo.src} style={{objectPosition: `${x * 100}% ${y * 100}%`,
-      transformOrigin: `${ox / STAGE.width * 100}% ${oy / STAGE.height * 100}%`,
-      filter: photo.grade === "bw" ? "grayscale(1)" : undefined,
-      transform: `translateX(${dx / STAGE.width * 100}%) scale(${scale})`}} />
+    <AbsoluteFill style={{filter: photo.grade === "bw" ? "grayscale(1)" : undefined}}>
+      <PhotoImage src={photo.src} style={foreground ? annotatedStyle(foreground) : {objectPosition: `${x * 100}% ${y * 100}%`,
+        transformOrigin: `${ox / STAGE.width * 100}% ${oy / STAGE.height * 100}%`,
+        transform: `translateX(${dx / STAGE.width * 100}%) scale(${scale})`}} />
+      {foreground && photo.motion === "parallax" && <Parallax src={photo.src} x={x} y={y} move={photo.move}
+        t={t} duration={duration} foreground={foreground} />}
+    </AbsoluteFill>
     {photo.atmosphere && <AtmosphereLayer kind={photo.atmosphere} t={t} />}
+    {marks}
   </PhotoFrame>;
 }
 

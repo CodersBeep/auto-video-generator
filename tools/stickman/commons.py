@@ -275,7 +275,9 @@ def stage_images(episode, folder, *, source=None):
                     _atomic_write(target, original.read_bytes())
                 except OSError as error:
                     raise CommonsError(f"beat {scene['id']}: cannot stage {photo['title']}: {error}") from error
-            if photo is scene.get("photo") and photo.get("style") != "framed" and photo.get("motion") != "flat":
+            parallax = photo.get("motion") != "flat" and (photo.get("style") != "framed" or
+                        (photo.get("marks") and photo.get("motion") == "parallax"))
+            if photo is scene.get("photo") and parallax:
                 if target not in depths:
                     depths[target] = depth.stage(target)
                 if depths[target]:

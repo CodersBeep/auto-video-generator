@@ -36,6 +36,7 @@ import coverage
 import facts
 import images
 import clips
+import photo_marks
 import wikipedia
 import explainer_cards as cards
 import activities
@@ -457,6 +458,7 @@ def photo_scene(beat, show, resolved):
     if kind == "photo":
         picture.update(show_photo(beat, show, resolved))
         picture.update({key: show[key] for key in ("caption", "focus", "move", "style", "grade", "motion") if key in show})
+        photo_marks.compile_marks(beat, show, picture, word_time)
         default_at = 0.0
     else:
         for side in ("before", "after"):
@@ -468,22 +470,25 @@ def photo_scene(beat, show, resolved):
     return plain_scene(beat, **{kind: picture})
 
 
-def clip_scene(beat, show, folder):
+def clip_scene(beat, show, folder, *, placement=False):
     key = next(key for key in ("file", "ia", "nasa", "search", "local") if key in show)
     value, start = show[key], show.get("start")
+    options = {"preserve_frame": True} if placement or show.get("marks") else {}
     try:
         if key == "local":
             candidate, path = clips.local_candidate(show, folder)
-            clip = clips.prepare(candidate, start=start, local=path)
+            clip = clips.prepare(candidate, start=start, local=path, **options)
         elif key == "search":
-            clip = pick_clip(clips.search(value), set(), clips.terms(beat["say"]), start=start)
+            clip = pick_clip(clips.search(value), set(), clips.terms(beat["say"]), start=start, **options)
             if clip is None:
                 raise clips.ClipError("no relevant, freely licensed clip could be prepared")
         else:
-            clip = clips.prepare(clips.named(key, value), start=start)
+            clip = clips.prepare(clips.named(key, value), start=start, **options)
     except (OSError, ValueError) as error:
         raise ValueError(f"beat {beat['id']} show.{key} ({value}): {error}") from error
     clip.update({key: show[key] for key in ("grade", "caption", "atmosphere") if key in show})
+    if not placement:
+        photo_marks.compile_marks(beat, show, clip, word_time)
     return plain_scene(beat, clip=clip)
 
 
@@ -935,6 +940,9 @@ def fill_photo(beat, show, text, duration, spoken, finder, title):
     """Add new photos to a long slot when there are enough usable pictures for a cut."""
     from quality_gate import PICTURE_MAX
 
+    if show.get("marks") or show.get("group_label"):
+        return [(show, text, duration, False)]
+
     start = word_time(text, show["at_word"]) if show.get("at_word") else show.get("at")
     picture = {"photo": {**show, "start": start or 0}}
     if keyword := show.get("keyword"):
@@ -1036,12 +1044,12 @@ def expand_shows(beats, used, finder, title):
                    "slice_seconds": None if last and not filled else duration, "picture_slot": True}
 
 
-def pick_clip(candidates, used, spoken, *, start=None):
+def pick_clip(candidates, used, spoken, *, start=None, **options):
     for candidate in candidates:
         if candidate.file_url in used or not spoken & clips.terms(f"{candidate.title} {candidate.tags}"):
             continue
         try:
-            return clips.prepare(candidate, start=start)
+            return clips.prepare(candidate, start=start, **options)
         except (OSError, ValueError) as error:
             clips.LOG.warning("%s rejected %s during preparation: %s", candidate.source, candidate.title, error)
     return None
@@ -1277,6 +1285,7 @@ def compile_topic(topic, *, stage=True, folder=None):
         previous = scene
     episode["topic"] = {"id": meta["id"], "roles": roles}
     shot_pacing.pace(episode)
+    photo_marks.check(episode, ANIMATOR)
     return episode, notes
 
 
@@ -1356,11 +1365,38 @@ def youtube_copy(topic, episode):
     return youtube
 
 
+def marks_image(topic, beat_slot, folder):
+    """Find the authored photo or clip and write its source coordinate grid."""
+    beat_id, _, slot = beat_slot.partition(":")
+    if slot and (not slot.isdecimal() or int(slot) < 1):
+        raise ValueError("use beat or beat:shot-number, starting at 1")
+    index = int(slot or "1") - 1
+    beat = next((beat for chapter in topic["chapters"] for beat in chapter["beats"] if beat["id"] == beat_id), None)
+    shows = (beat.get("shows") or [beat["show"]]) if beat else []
+    if index >= len(shows) or shows[index]["type"] not in ("photo", "clip"):
+        raise ValueError(f"beat {beat_slot}: choose a photo or clip shot")
+    show = shows[index]
+    if show["type"] == "clip":
+        if beat.get("shows"):
+            duration = speech_seconds(beat["say"]) + beat.get("hold", DEFAULT_HOLD)
+            text, _ = shot_pacing.authored_parts(beat, duration)[index]
+            beat = {**beat, "say": text}
+        media = clip_scene(beat, show, folder, placement=True)["clip"]
+    elif "file" in show:
+        media = show_photo(beat, show, {})
+    else:
+        media = PhotoFinder(topic).authored[beat_id, index, None]
+    return photo_marks.contact_image(media, topic["meta"]["id"], beat_id, index + 1)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     checking = commands.add_parser("check", help="validate a topic file and the episode it compiles to")
     checking.add_argument("topic", type=Path)
+    marking = commands.add_parser("marks", help="write a 10×10 source grid for a photo or clip shot")
+    marking.add_argument("topic", type=Path)
+    marking.add_argument("beat", help="beat id, or beat:shot-number for a beat with several pictures")
     compiling = commands.add_parser("compile", help="write the staged episode for a topic file")
     compiling.add_argument("topic", type=Path)
     compiling.add_argument("episode", type=Path)
@@ -1379,6 +1415,13 @@ def main(argv=None):
     if found:
         print("\n".join(found), file=sys.stderr)
         return 1
+    if args.command == "marks":
+        try:
+            print(marks_image(topic, args.beat, args.topic.parent))
+        except (OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        return 0
     try:
         episode, notes = compile_topic(topic, stage=not args.no_stage, folder=args.topic.parent)
         commons.stage_images(episode, args.episode.parent, source=args.topic.parent)

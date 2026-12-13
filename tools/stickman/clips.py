@@ -527,7 +527,7 @@ def download(url, target):
             target.write(chunk)
 
 
-def prepare(candidate, *, start=None, local=None):
+def prepare(candidate, *, start=None, local=None, preserve_frame=False):
     """Cache one silent 1080p H.264 segment and return its episode record."""
     if not commons.allowed_licence(candidate.licence, candidate.licence_url):
         raise ClipError(f"licence {candidate.licence!r} is not allowed")
@@ -538,7 +538,8 @@ def prepare(candidate, *, start=None, local=None):
             for chunk in iter(lambda: file.read(1024 * 1024), b""):
                 checksum.update(chunk)
             basis = checksum.hexdigest()
-    name = digest(f"v1\n{basis}\n{start}") + ".mp4"
+    version = "full-source-v2" if preserve_frame else "v1"
+    name = digest(f"{version}\n{basis}\n{start}") + ".mp4"
     CACHE.mkdir(parents=True, exist_ok=True)
     target = CACHE / name
     if not target.is_file():
@@ -563,10 +564,14 @@ def prepare(candidate, *, start=None, local=None):
                 black[-1] = (black[-1][0], seek + scan)
             at, length = segment(duration, black, start=start, scan_end=seek + scan)
             temp = Path(directory) / "segment.mp4"
+            crop = "" if preserve_frame else ",crop=1920:1080"
+            scale = ("scale='if(gte(dar,16/9),1920,ceil(1080*dar/2)*2)':"
+                     "'if(gte(dar,16/9),ceil(1920/dar/2)*2,1080)'" if preserve_frame else
+                     "scale='if(gte(dar,16/9),ceil(1080*dar/2)*2,1920)':"
+                     "'if(gte(dar,16/9),1080,ceil(1920/dar/2)*2)'")
             command(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-ss", str(at), "-i", str(raw),
                      "-map", "0:V:0", "-an", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
-                     "-t", str(length), "-vf", "scale='if(gte(dar,16/9),ceil(1080*dar/2)*2,1920)':"
-                     "'if(gte(dar,16/9),1080,ceil(1920/dar/2)*2)',setsar=1,crop=1920:1080,fps=30",
+                     "-t", str(length), "-vf", f"{scale},setsar=1{crop},fps=30",
                      "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
                      "-movflags", "+faststart", str(temp)], 120)
             _, frames = probe(temp)

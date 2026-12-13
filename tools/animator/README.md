@@ -224,6 +224,15 @@ python3 tools/stickman/quality_gate.py sheet tools/stickman/topics/kailasa-ellor
 
 A `photo` defaults to `"style": "full-bleed"` with a warm grade and one smooth move. Use `"style": "framed"` for the cream mat or `"grade": "bw"` for archival monochrome. A photo takes an optional `caption` and `heading` of up to 8 words and 48 characters each. `focus` accepts `center`, `left`, `right`, `top`, and `bottom`. `move` accepts `push-in` (the default), `pull-out`, `pan-left`, and `pan-right`. The documentary gate allows up to 6.5 seconds per photo. `at_word` or `at` cues the heading and caption.
 
+A `photo` or `clip` accepts up to six timed `marks`. Author coordinates as fractions of the uncropped source, with `(0,0)` in the upper left. A circle uses center `x,y` and radius `r` along both normalized axes. A box uses center `x,y` and size `w,h`. An arrow runs from `x,y` to `to_x,to_y`. Set `at_word` to a word spoken in that shot or give `at` in seconds from the shot's start. Optional fields are `label` and `color` (`red`, `white`, or `yellow`). Set `group_label: {text, at_word}` for a bottom-right label, and `dim_previous: true` to turn earlier marks white. On clips the marks use a fixed position in each source frame.
+
+Marked photos default to a gentle push toward the marks. The compiler checks the complete outlines and name tags against the picture safe area for the whole move. To place marks, use the source grid written under `storage/cache/marks/`. Use `beat:2` to select the second picture in an authored `shows` list. For clips the grid uses the first frame of the prepared segment.
+
+```sh
+python3 tools/stickman/compile_topic.py marks tools/stickman/topics/preview-dhruv-marks.json cabinet
+python3 tools/stickman/compile_topic.py check tools/stickman/topics/preview-dhruv-marks.json
+```
+
 A `photo`, `cutout`, or `map` can also carry a timed gold keyword, for example `"keyword": {"text": "10 July 1856", "sub": "Austrian Empire", "at_word": "July", "place": "left"}`. Positions are `top`, `center`, `bottom`, `left`, and `right`. On a map, `"base": "paper"` gives the map parchment and timed red pins with typed labels.
 
 A `split` takes `left` and `right` objects, each with a Commons `file` or a Commons `search` query and an optional `keyword`. Set a one-word `heading` over the divider and choose its `colour` (`orange` or `blue`). A `wave` takes a `label`, an optional hex `colour`, and an optional `frequency` of 0.5 to 8 cycles across the frame.
