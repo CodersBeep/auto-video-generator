@@ -654,7 +654,6 @@
               "type": "photo",
               "style": "framed",
               "file": "File:Building of The Supreme Court of India.jpg",
-              "heading": "Supreme Court of India",
               "at_word": "Access",
               "keyword": {
                 "text": "ACCESS TO COURTS",
@@ -670,7 +669,7 @@
               "frame": "film",
               "grade": "warm",
               "caption": "Indira Gandhi • ITN interview, 1976",
-              "at_word": "when"
+              "at_word": "sought"
             }
           ],
           "hold": 0.2
@@ -680,13 +679,6 @@
           "say": "On appeal in November, the Supreme Court set aside the finding against her and upheld Gandhi’s election.",
           "shows": [
             {
-              "type": "page",
-              "source": "Supreme Court Reports | Indira Gandhi v. Raj Narain",
-              "text": "As a result of the above, I accept appeal No. 887 of 1975 filed by Shrimati Indira Nehru Gandhi, set aside the judgment of the High Court in so far as it has found the appellant guilty of corrupt practice …",
-              "highlight": "appeal",
-              "style": "scan"
-            },
-            {
               "type": "clip",
               "youtube": "rqUgz9_gC_k",
               "start": 3.5,
@@ -694,13 +686,15 @@
               "frame": "film",
               "grade": "warm",
               "caption": "Supporters celebrate • AP Archive",
-              "at_word": "Supreme"
+              "at_word": "On"
             },
             {
-              "type": "photo",
-              "style": "framed",
-              "file": "File:Premier Indira Gandhi (Congrespartij), Bestanddeelnr 929-0811.jpg",
-              "at_word": "and"
+              "type": "page",
+              "source": "Supreme Court Reports | Indira Gandhi v. Raj Narain",
+              "text": "As a result of the above, I accept appeal No. 887 of 1975 filed by Shrimati Indira Nehru Gandhi, set aside the judgment of the High Court in so far as it has found the appellant guilty of corrupt practice …",
+              "highlight": "set aside the judgment of the High Court",
+              "style": "scan",
+              "at_word": "set"
             }
           ],
           "hold": 0.27
@@ -743,9 +737,12 @@
           "say": "Justice Hans Raj Khanna dissented. No one could lose liberty without the authority of law.",
           "shows": [
             {
-              "type": "host",
-              "framing": "close",
-              "gesture": "open"
+              "type": "photo",
+              "style": "framed",
+              "at_word": "Justice",
+              "heading": "Hans Raj Khanna",
+              "courtesy": "Supreme Court of India",
+              "url": "https://cdnbbsr.s3waas.gov.in/s3ec0490f1f4972d133619a60c30f3559e/uploads/2023/12/2023122223.jpg"
             },
             {
               "type": "page",
@@ -754,14 +751,6 @@
               "highlight": "No one",
               "style": "scan",
               "at_word": "No"
-            },
-            {
-              "type": "photo",
-              "style": "framed",
-              "at_word": "without",
-              "heading": "Hans Raj Khanna",
-              "courtesy": "Supreme Court of India",
-              "url": "https://cdnbbsr.s3waas.gov.in/s3ec0490f1f4972d133619a60c30f3559e/uploads/2023/12/2023122223.jpg"
             }
           ],
           "hold": 0
@@ -892,8 +881,8 @@
               "type": "stamp",
               "style": "chip",
               "date": "18 JAN 1977",
-              "at_word": "January",
-              "duration": 3
+              "at_word": "Gandhi",
+              "duration": 2.5
             }
           ]
         },

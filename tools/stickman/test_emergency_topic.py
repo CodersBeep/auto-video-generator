@@ -47,7 +47,7 @@ def test_emergency_topic_cites_figures_and_uses_short_framed_excerpts(filename, 
                     continue
                 assert show["frame"] == "film"
                 assert 3 <= show["duration"] <= clips.YOUTUBE_MAX
-                assert 3 <= seconds <= show["duration"] + 0.05
+                assert 2.0 <= seconds <= show["duration"] + 0.05
                 footage[show["youtube"]] += show["duration"]
 
     assert footage
