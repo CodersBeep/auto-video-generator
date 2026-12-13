@@ -28,6 +28,7 @@ def test_emergency_topic_cites_figures_and_uses_short_framed_excerpts(filename, 
     assert facts.topic_problems(topic) == ([], [])
 
     footage, keywords, bites = Counter(), set(), 0
+    photos, full_bleed_photos = 0, 0
     for chapter in topic["chapters"]:
         for beat in chapter["beats"]:
             if soundbites.is_soundbite_show(beat.get("show", {})):
@@ -48,6 +49,9 @@ def test_emergency_topic_cites_figures_and_uses_short_framed_excerpts(filename, 
                 if keyword := show.get("keyword"):
                     assert show["type"] in ("clip", "photo")
                     keywords.add(keyword["text"])
+                if show["type"] == "photo":
+                    photos += 1
+                    full_bleed_photos += show.get("style") == "full-bleed"
                 if show["type"] == "headline":
                     assert show["outlet"] and show["date"]
                 if show["type"] != "clip":
@@ -60,6 +64,8 @@ def test_emergency_topic_cites_figures_and_uses_short_framed_excerpts(filename, 
                 footage[show["youtube"]] += show["duration"]
 
     assert footage
+    # Photos sit in the media frame; full-bleed is kept for a few wide atmosphere shots (quality gate, 1 in 4).
+    assert full_bleed_photos <= photos / 4
     assert bites <= soundbites.PER_EPISODE
     assert max(footage.values()) <= clips.YOUTUBE_TOTAL
     assert keywords and all(keyword == keyword.upper() and len(keyword) <= 24 for keyword in keywords)
