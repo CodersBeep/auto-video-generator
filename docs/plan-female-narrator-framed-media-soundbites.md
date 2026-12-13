@@ -21,7 +21,9 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
 - After the switch, run `python3 tools/stickman/pace_calibration.py` on the new voice's takes and put its two lines in `.env`. A new voice has a different pace, and the shot planning depends on it (see known issue 1).
 - The voice and style are part of the narration cache key, so the next render records new narration: about 15 rupees for a 3-minute episode.
 
-**Done when:** a sample sheet exists and you have picked a voice; `.env` holds the voice and style; one narrated render uses it.
+**Decision (2026-12-13): Sulafat.** Five samples were made (Kore, Aoede, Leda, Sulafat, Despina; `storage/episodes/voice-samples/`, same Emergency lines, female documentary style above, normal speed). The user picked **Sulafat** (`female-sulafat.wav`). Set `GOOGLE_TTS_VOICE=Sulafat` and the documentary style in `.env` once `google_tts.py` reads them; keep the rate at 0.85.
+
+**Done when:** `.env` holds `GOOGLE_TTS_VOICE=Sulafat` and the style; one narrated render uses it.
 
 ## 2. Female on-screen host
 
@@ -78,7 +80,7 @@ Reference: Dhruv Rathee, "How Hitler Became a Dictator" (https://youtu.be/HWMCbN
 
 | Step | What | Who | Cost |
 |---|---|---|---|
-| 1 | Read voice and style from `.env`; make 4 female voice samples | Codex, then Claude makes samples | about 1 rupee |
+| 1 | Read voice and style from `.env`; female voice samples (**done: Sulafat picked**) | Codex for the `.env` reading | samples cost about 1 rupee |
 | 2 | Render 3–4 female host stills | Claude | free |
 | 3 | You pick a voice and a host | You | — |
 | 4 | Framed media as the documentary default; gate rule for full-bleed | Codex (worktree) | free |
@@ -92,6 +94,6 @@ Steps 4 and 5 can run while you choose the voice and host.
 
 ## Decisions needed from you
 
-1. Which female voice (from the samples).
+1. ~~Which female voice~~ **Decided: Sulafat.**
 2. Which female host look (from the stills).
 3. Whether to accept the higher Content ID risk of original-audio soundbites, at up to 3 per episode and 15 s each.
