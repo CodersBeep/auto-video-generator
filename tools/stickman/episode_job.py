@@ -14,6 +14,11 @@ staged, so the job holds exactly what was approved; nothing re-stages it at rend
 
     python3 episode_job.py check <job.json>             print {"problems": [...]}, exit 1 if any
     python3 episode_job.py make <episode.json> <job.json> --publish-at ... --title ... [--description ...] [--tag ...]
+    python3 episode_job.py pack <topic.json> <job.json>
+
+`pack` is for a render server: it compiles a topic where the footage, photos and depth model are (the Mac) and writes
+a job that carries the compiled episode, every prepared clip and photo and each photo's depth map beside it, plus the
+topic itself for the YouTube chapter list. The server then downloads nothing and needs no torch.
 """
 
 import argparse
@@ -26,6 +31,7 @@ from pathlib import Path
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 KEYS = {"publish_at", "youtube", "episode"}
+OPTIONAL_KEYS = {"topic"}  # a packed topic job keeps its topic, for the chapter list after the render
 YOUTUBE_KEYS = {"title", "description", "tags"}
 TITLE_LIMIT = 100       # characters, YouTube's limit
 DESCRIPTION_LIMIT = 5000  # bytes, YouTube's limit
@@ -56,7 +62,9 @@ def header_problems(job):
     """Problems with everything but the episode's drawing: the header, the YouTube copy and the episode's shape."""
     if not isinstance(job, dict):
         return ["The job must be a JSON object"]
-    found = [f"Unknown top-level key {key!r}" for key in sorted(set(job) - KEYS)]
+    found = [f"Unknown top-level key {key!r}" for key in sorted(set(job) - KEYS - OPTIONAL_KEYS)]
+    if "topic" in job and not is_topic(job["topic"]):
+        found.append("topic must be the version 2 topic file the episode was compiled from")
     found += [f"Missing {key!r}" for key in sorted(KEYS - set(job))]
     return found + copy_problems(job) + episode_shape_problems(job)
 
@@ -199,6 +207,13 @@ def load(path):
     found = header_problems(job)
     if found:
         raise ValueError(f"The job {path} is invalid: " + "; ".join(found))
+    if "topic" in job:  # a packed topic: its defaults filled in, for the chapter list after the render
+        import compile_topic
+
+        found, topic = compile_topic.schema_check(job["topic"])
+        if found:
+            raise ValueError(f"The topic packed in {path} is invalid: " + "; ".join(found))
+        job = {**job, "topic": topic}
     return job
 
 
@@ -206,6 +221,45 @@ def shot_lines(episode):
     """'scene id | narration' lines for the narrated scenes, the same shape as a planner's .shots file."""
     return "".join(f"{scene.get('id', index)} | {' '.join(str(scene['narration']).split())}\n"
                    for index, scene in enumerate(episode["scenes"]) if str(scene.get("narration") or "").strip())
+
+
+def pack(topic_path, job_path):
+    """Compile a topic and write a self-contained job beside its staged media: (problems, notes)."""
+    import clips
+    import commons
+    import compile_topic
+    import quality_gate
+
+    topic_path, job_path = Path(topic_path), Path(job_path)
+    try:
+        raw = json.loads(topic_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        return [f"Cannot read the topic: {error}"], []
+    found, topic = compile_topic.schema_check(raw)
+    found = found or [f"meta.{problem}" for problem in copy_problems(topic_header(topic))]
+    if found:
+        return found, []
+    folder = job_path.parent
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        episode, notes = compile_topic.compile_topic(topic, folder=folder)
+        compile_topic.youtube_copy(topic, episode)  # the copy's rules, checked before anything is written
+        commons.stage_images(episode, folder, source=topic_path.parent)  # with each photo's depth map
+        clips.stage(episode, folder, source=topic_path.parent)
+    except ValueError as error:
+        return [str(error)], []
+    found = [f"compiled episode: {problem}" for problem in compile_topic.drawing_problems(episode)]
+    found += [f"quality gate: {problem}" for problem in quality_gate.gate(episode)]
+    if found:
+        return found, notes
+    meta = topic["meta"]
+    job = make(episode, meta["publish_at"], meta["youtube"]["title"], meta["youtube"].get("description", ""),
+               meta["youtube"].get("tags", []))
+    job["topic"] = raw
+    temporary = job_path.with_name(job_path.name + ".part")  # the intake ignores files until they are complete
+    temporary.write_text(json.dumps(job, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary.replace(job_path)
+    return [], notes
 
 
 def make(episode, publish_at, title, description="", tags=()):
@@ -226,7 +280,20 @@ def main(argv=None):
     build.add_argument("--title", required=True)
     build.add_argument("--description", default="")
     build.add_argument("--tag", action="append", default=[], dest="tags")
+    packing = commands.add_parser("pack", help="compile a topic into a self-contained job for a render server")
+    packing.add_argument("topic", type=Path)
+    packing.add_argument("job", type=Path)
     args = parser.parse_args(argv)
+
+    if args.command == "pack":
+        found, notes = pack(args.topic, args.job)
+        for note in notes:
+            print(f"Topic note: {note}", file=sys.stderr)
+        if found:
+            print("\n".join(found), file=sys.stderr)
+            return 1
+        print(f"Wrote {args.job}")
+        return 0
 
     if args.command == "check":
         try:

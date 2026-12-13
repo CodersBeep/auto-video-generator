@@ -84,7 +84,8 @@ def test_preview_prepares_credits_and_stages_offline(media, tmp_path):
     [ffmpeg] = [args for args in media if isinstance(args, list) and args[0] == "ffmpeg" and args[-1] != "-"]
     assert ffmpeg[ffmpeg.index("-ss") + 1] == "1.000000000"
     assert ffmpeg[ffmpeg.index("-t") + 1] == "4.000000000"
-    assert ffmpeg[ffmpeg.index("-vf") + 1] == "crop=1280:640:0:40,fps=30"
+    # AP Archive burns its logo into a corner, so the excerpt is cropped in past it.
+    assert ffmpeg[ffmpeg.index("-vf") + 1] == "crop=1280:640:0:40,crop=trunc(iw*0.84/2)*2:trunc(ih*0.84/2)*2,fps=30"
     assert "-an" in ffmpeg and ffmpeg[ffmpeg.index("-map") + 1] == "0:V:0"
     clips.stage(episode, tmp_path / "out")
     commons.stage_images(episode, tmp_path / "out")

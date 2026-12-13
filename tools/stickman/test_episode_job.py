@@ -105,5 +105,24 @@ class AnimatorTest(unittest.TestCase):
             self.assertEqual([p.name for p in out.parent.iterdir()], ["nachiketa.json"])
 
 
+class PackTest(unittest.TestCase):
+    def test_pack_writes_a_self_contained_job_that_keeps_its_topic(self):
+        topic = Path(__file__).with_name("topics") / "dog-over-paradise.json"
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "queued" / "dog.json"
+            self.assertEqual(episode_job.main(["pack", str(topic), str(out)]), 0)
+            packed = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(set(packed), episode_job.KEYS | {"topic"})
+            self.assertEqual(episode_job.header_problems(packed), [])
+            loaded = episode_job.load(out)
+            self.assertIn("role", loaded["topic"]["chapters"][0])  # the schema's defaults, for the chapter list
+            self.assertEqual(loaded["episode"]["scenes"], packed["episode"]["scenes"])
+            self.assertFalse(Path(str(out) + ".part").exists())
+
+    def test_a_packed_topic_must_be_a_topic(self):
+        self.assertIn("topic must be the version 2 topic file the episode was compiled from",
+                      episode_job.header_problems({**job(), "topic": {"version": 1}}))
+
+
 if __name__ == "__main__":
     unittest.main()

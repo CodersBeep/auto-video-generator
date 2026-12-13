@@ -14,8 +14,9 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import quote, unquote, urlencode, urlsplit
 from urllib.request import Request, urlopen
+import repo_paths
 
-CACHE_DIR = Path(__file__).resolve().parents[2] / "storage" / "cache" / "facts"
+CACHE_DIR = repo_paths.CACHE_ROOT / "facts"
 USER_AGENT = "auto-video-generator/1.0 (documentary cards)"
 WIKIDATA = "https://www.wikidata.org"
 WIKIPEDIA = "https://en.wikipedia.org"

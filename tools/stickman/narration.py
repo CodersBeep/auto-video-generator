@@ -3,18 +3,27 @@
 import os
 import subprocess
 from pathlib import Path
+import repo_paths
 
 DEFAULTS = {
     "NARRATION_LINE_GAP": 0.6,  # hold after an ordinary line, in seconds
     "NARRATION_SERIES_GAP": 1.2,  # hold after the series name
     "NARRATION_MAX_PAUSE": 1.8,
+    # The planner's estimate of the voice (compile_topic.speech_seconds). The Google Orus voice, with its pauses
+    # squeezed, ran faster than this in the 1975 Emergency render (docs/known-issues.md item 1 says about 20%), but
+    # the authored topics are timed to 146, so it stays the default until the real takes are measured: run
+    # `python3 pace_calibration.py` where the narration cache is and put the two lines it prints in .env.
+    # Renders no longer depend on it being exact: slot_timing moves cuts inside a take when a shot comes out short.
+    "NARRATION_WPM": 146.0,
+    "NARRATION_SENTENCE_PAUSE": 0.7,
 }
+RANGES = {"NARRATION_WPM": (90.0, 260.0)}  # every other setting is seconds, between 0 and 10
 
 
 def settings(environ=None):
     """Read pacing settings from the repo .env and the environment."""
     values = dict(DEFAULTS)
-    path = Path(__file__).resolve().parents[2] / ".env"
+    path = repo_paths.ENV_FILE
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             key, separator, value = line.partition("=")
@@ -24,7 +33,8 @@ def settings(environ=None):
     for key, value in values.items():
         try:
             number = float(value)
-            values[key] = number if 0 <= number <= 10 else DEFAULTS[key]
+            low, high = RANGES.get(key, (0, 10))
+            values[key] = number if low <= number <= high else DEFAULTS[key]
         except ValueError:
             values[key] = DEFAULTS[key]
     return values

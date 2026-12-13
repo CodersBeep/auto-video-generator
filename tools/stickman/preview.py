@@ -208,7 +208,7 @@ def main():
             args.youtube_copy = False
             topic = job.get("topic")
             if topic:
-                for note in job["notes"]:
+                for note in job.get("notes", []):
                     print(f"Topic note: {note}", flush=True)
                 if args.sheet:
                     import quality_gate

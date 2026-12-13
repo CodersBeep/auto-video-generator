@@ -8,9 +8,10 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+import repo_paths
 
 USER_AGENT = "auto-video-generator/1.0 (documentary cards)"
-CACHE = Path(__file__).resolve().parents[2] / "storage" / "cache" / "data"
+CACHE = repo_paths.CACHE_ROOT / "data"
 WORLD_BANK = "https://api.worldbank.org/v2"
 WIKIDATA = "https://query.wikidata.org/sparql"
 

@@ -4,9 +4,11 @@ from itertools import accumulate
 
 LINE_SWEEP = 1.2
 DEFAULT_START = 0.6
-EXCERPT_MAX = 420
-LINE_WIDTH = 43
-INSET_WIDTH = 30
+# Fewer, larger words per page (Dhruv's pages show a short passage in big type): about 300 characters on lines of up
+# to 36, which tools/animator/src/documentary/Page.tsx sets at up to 6% of the frame height.
+EXCERPT_MAX = 300
+LINE_WIDTH = 36
+INSET_WIDTH = 25
 
 
 def excerpt(text, highlight):

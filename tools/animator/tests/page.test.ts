@@ -80,7 +80,7 @@ test("pages fill the frame and photo-backed pages keep a readable inset card", (
   assert.match(card, /<article[^>]*width:1344px/);
   for (const html of [book, article, card]) {
     assert.match(html, /width:1228\.8px;font-family:Georgia/);
-    assert.ok(Math.abs(Number(html.match(/font-family:Georgia[^>]*font-size:([\d.]+)/)?.[1]) - 54) < 0.01);
+    assert.ok(Math.abs(Number(html.match(/font-family:Georgia[^>]*font-size:([\d.]+)/)?.[1]) - 64.8) < 0.01);
     assert.match(html, /white-space:nowrap;text-align:left;word-spacing:normal/);
     assert.doesNotMatch(html, /text-align-last:justify/);
   }

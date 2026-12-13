@@ -26,6 +26,18 @@ YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 YOUTUBE_MAX, YOUTUBE_TOTAL = 6, 20
 YOUTUBE_EXCLUDE = re.compile(r"\b(?:reactions?|reacts? to|shorts|music video|lyric video|"
                              r"livestream|live stream|explained|explainer|talking[- ]heads?)\b", re.I)
+# Channels that publish raw archive footage, preferred over everything else a YouTube search finds.
+ARCHIVE_CHANNELS = ("prasar bharati archives", "ap archive", "british pathé", "british pathe", "itn source",
+                    "itn archive", "reuters archive", "reuters", "films division", "bfi", "pathé", "pathe",
+                    "nara", "us national archives", "critical past", "criticalpast")
+# Archive channels that burn a logo into a corner of their footage; their excerpts are cropped in by LOGO_TRIM on
+# every side so the corner logos fall outside the picture (text burnt into the middle of a frame is not removed).
+LOGO_CHANNELS = ("ap archive", "itn source", "itn archive", "reuters", "british pathé", "british pathe")
+LOGO_TRIM = 0.08
+# Channels and titles of commentary and explainers, whose footage is someone else's, re-edited with a voice over it.
+EXPLAINER = re.compile(r"\b(?:explained|explainer|analysis|documentary in hindi|full story|untold story|"
+                       r"what happened|why did|history of|top \d+|facts about|ias|upsc|study ?iq|drishti|"
+                       r"dhruv rathee|kurzgesagt|vox|wendover)\b", re.I)
 CLIP_PATH = re.compile(r"clips/prepared/([a-f0-9]{64}\.mp4)")
 LOCAL_PATH = re.compile(r"clips/(?:[\w -][\w .-]*/)*[\w -][\w .-]*\.mp4", re.I)
 IA = "Internet Archive"
@@ -599,16 +611,103 @@ def youtube_candidate(row, *, search=False):
                      author, "courtesy", "", url, "YouTube")
 
 
+def archive_channel(candidate):
+    """True for a channel that publishes raw archive footage."""
+    author = candidate.author.casefold()
+    return any(author == name or author.startswith(name + " ") for name in ARCHIVE_CHANNELS)
+
+
+def explainer(candidate):
+    """True for commentary or an explainer: its pictures are re-edited footage under someone's voice and text."""
+    return not archive_channel(candidate) and bool(EXPLAINER.search(f"{candidate.title} {candidate.author}"))
+
+
 def youtube_search(query):
+    """Footage for a search phrase: archive channels first, explainer and commentary channels skipped."""
     found = []
     for row in youtube_metadata(f"ytsearch{LIMIT}:{query}", search=True):
         try:
             candidate = youtube_candidate(row, search=True)
         except ClipError:
             continue
-        if relevance(query, candidate) >= THRESHOLD:
+        if explainer(candidate):
+            continue
+        if archive_channel(candidate) or relevance(query, candidate) >= THRESHOLD:
             found.append(candidate)
-    return rank(found, query)
+    ranked = rank(found, query)
+    return [clip for clip in ranked if archive_channel(clip)] + [clip for clip in ranked if not archive_channel(clip)]
+
+
+SCENE_CUT = 0.3     # ffmpeg scene score above which two frames belong to different shots
+CUT_MARGIN = 0.2    # seconds kept clear of a cut on each side of a chosen excerpt
+SCAN_LENGTH = 90    # seconds of a video sampled (at low resolution) to choose an excerpt automatically
+
+
+def scene_cuts(path):
+    """Times (seconds) of the shot changes in a video file."""
+    analysis = command(["ffmpeg", "-hide_banner", "-nostdin", "-i", str(path), "-map", "0:V:0", "-an", "-vf",
+                        f"scale=320:-2,select='gt(scene,{SCENE_CUT})',showinfo", "-f", "null", "-"], 120)
+    return sorted({round(float(t), 2) for t in re.findall(r"showinfo[^\n]*pts_time:([\d.]+)", analysis.stderr)})
+
+
+def clean_shot(cuts, dark, length, need, *, skip_first=True):
+    """The start of the first single shot that holds `need` seconds clear of cuts and near-black stretches.
+
+    The first shot is skipped when asked (an opening slate, a title card or an anchor's introduction usually sits
+    there). Returns None when no shot in the sample is long enough."""
+    bounds = [0.0, *cuts, length]
+    if skip_first and len(bounds) > 2:
+        bounds = bounds[1:]
+    for a, b in zip(bounds, bounds[1:]):
+        start, end = a + (CUT_MARGIN if a else 0.0), b - (CUT_MARGIN if b < length else 0.0)
+        for d0, d1 in sorted(dark):
+            if d1 <= start or d0 >= start + need:
+                continue
+            start = d1 + CUT_MARGIN
+        if end - start >= need:
+            return round(start, 2)
+    return None
+
+
+def auto_start(candidate, duration):
+    """Choose where a YouTube excerpt starts: inside one shot, past the opening, away from dark frames.
+
+    Samples SCAN_LENGTH seconds from 10% into the video at low resolution (cached), finds its shot changes and
+    near-black stretches, and returns the start of the first clean shot long enough for `duration`. Falls back to
+    10% in (at most 15 s), the old fixed rule, when the sample cannot be read."""
+    fallback = min(candidate.duration * 0.1, 15) if candidate.duration else 15
+    lo = fallback
+    hi = lo + SCAN_LENGTH if not candidate.duration else min(candidate.duration, lo + SCAN_LENGTH)
+    path = FOOTAGE_CACHE / (digest(f"scan-v1\n{candidate.id}\n{lo:.2f}") + ".json")
+    if path.is_file():
+        found = json.loads(path.read_bytes()).get("start")
+        return fallback if found is None else found
+    try:
+        FOOTAGE_CACHE.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix="scan-", dir=FOOTAGE_CACHE) as directory:
+            sample = Path(directory) / "sample.mp4"
+            youtube_command("--format", "bv[height<=360][ext=mp4]/b[height<=360][ext=mp4]/wv*",
+                            "--download-sections", f"*{lo:.2f}-{hi:.2f}", "--force-keyframes-at-cuts",
+                            "--output", str(sample), "--", candidate.video_url, timeout=180)
+            length, _ = probe(sample)
+            offset = clean_shot(scene_cuts(sample), dark_stretches(sample), length, duration)
+    except (ClipError, OSError, ValueError) as error:
+        LOG.info("Could not sample %s for a clean shot: %s", candidate.id, error)
+        return fallback
+    found = None if offset is None else round(lo + offset, 2)
+    commons._atomic_write(path, json.dumps({"start": found}).encode())
+    return fallback if found is None else found
+
+
+DARK_STRETCH = 0.4  # seconds of near-black picture an excerpt may hold (a fade or a dark cut in the source)
+
+
+def dark_stretches(path, *, longest=DARK_STRETCH):
+    """[(start, end)] of near-black stretches longer than `longest` seconds in a prepared excerpt."""
+    analysis = command(["ffmpeg", "-hide_banner", "-nostdin", "-i", str(path), "-map", "0:V:0", "-an", "-vf",
+                        f"scale=320:-2,blackdetect=d={longest}:pix_th=0.12:pic_th=0.94", "-f", "null", "-"], 60)
+    return [(round(float(a), 2), round(float(b), 2)) for a, b in
+            re.findall(r"black_start:([\d.]+)\s+black_end:([\d.]+)", analysis.stderr)]
 
 
 def prepare_youtube(candidate, *, start, duration, courtesy=None):
@@ -622,7 +721,9 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None):
     if candidate.duration and end > candidate.duration + 1e-6:
         raise ClipError("YouTube excerpt goes past the end of the video")
     key = f"{candidate.id}\n{start:.9f}\n{end:.9f}"
-    name = digest(f"youtube-v2\n{key}") + ".mp4"
+    author = (candidate.author or "").casefold()
+    trim = LOGO_TRIM if any(author == name or author.startswith(name + " ") for name in LOGO_CHANNELS) else 0
+    name = digest(f"youtube-v2\n{key}" if not trim else f"youtube-v3-trim{trim}\n{key}") + ".mp4"
     FOOTAGE_CACHE.mkdir(parents=True, exist_ok=True)
     target = FOOTAGE_CACHE / name
     if not target.is_file():
@@ -641,6 +742,9 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None):
                                 "--output", str(raw), "--", candidate.video_url, timeout=120)
                 offset = start - lo
             crop, _ = content_crop(raw, offset, duration)
+            if trim:
+                keep = 1 - 2 * trim
+                crop += f"crop=trunc(iw*{keep:g}/2)*2:trunc(ih*{keep:g}/2)*2,"
             command(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-ss", f"{offset:.9f}",
                      "-i", str(raw), "-t", f"{duration:.9f}", "-map", "0:V:0", "-an", "-sn", "-dn",
                      "-map_metadata", "-1", "-map_chapters", "-1", "-vf", f"{crop}fps={FPS}",
@@ -649,9 +753,21 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None):
             _, frames = probe(temp)
             if frames < max(1, round(duration * FPS) - 1):
                 raise ClipError("downloaded YouTube excerpt is shorter than requested")
+            if dark := dark_stretches(temp):
+                a, b = dark[0]
+                raise ClipError(f"YouTube excerpt is near-black from {start + a:.1f}s to {start + b:.1f}s of the video; "
+                                "choose another start")
             temp.replace(target)
     else:
         _, frames = probe(target)
+    origin = target.with_suffix(".source.json")
+    if not origin.is_file():
+        # Where the excerpt came from, kept beside it so a render can record exactly which seconds of whose video
+        # it used (the episode spec itself has no place for the start time).
+        commons._atomic_write(origin, json.dumps({"video_id": candidate.id, "url": candidate.video_url,
+                                                  "title": candidate.title, "channel": candidate.author,
+                                                  "courtesy": credit, "start": round(start, 2),
+                                                  "end": round(end, 2)}, ensure_ascii=False).encode())
     return {"src": f"clips/prepared/{name}", "title": candidate.title, "author": candidate.author or credit,
             "licence": "courtesy", "licence_url": "", "file_url": candidate.file_url, "source": candidate.source,
             "courtesy": credit, "media_seconds": min(frames / FPS, YOUTUBE_MAX), "display_seconds": duration}
@@ -745,19 +861,26 @@ def stage(episode, folder, *, source=None):
         if not match:
             raise ClipError(f"beat {scene['id']}: invalid clip path {src}")
         target = Path(folder) / src
-        if target.is_file() and target.stat().st_size:
-            continue
-        original = Path(source) / src if source else target
-        if not original.is_file() or not original.stat().st_size:
-            original = (FOOTAGE_CACHE if clip.get("licence") == "courtesy" else CACHE) / match[1]
-        try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with TemporaryDirectory(prefix="stage-", dir=target.parent) as directory:
-                temp = Path(directory) / target.name
-                shutil.copyfile(original, temp)
-                temp.replace(target)
-        except OSError as error:
-            raise ClipError(f"beat {scene['id']}: cannot stage {clip['title']}: {error}") from error
+        cache = (FOOTAGE_CACHE if clip.get("licence") == "courtesy" else CACHE) / match[1]
+        if not (target.is_file() and target.stat().st_size):
+            original = Path(source) / src if source else target
+            if not original.is_file() or not original.stat().st_size:
+                original = cache
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with TemporaryDirectory(prefix="stage-", dir=target.parent) as directory:
+                    temp = Path(directory) / target.name
+                    shutil.copyfile(original, temp)
+                    temp.replace(target)
+            except OSError as error:
+                raise ClipError(f"beat {scene['id']}: cannot stage {clip['title']}: {error}") from error
+        # The excerpt's origin record travels with it (into a queued job and onto the server) when there is one.
+        origin = target.with_suffix(".source.json")
+        if not origin.is_file():
+            for candidate in ((Path(source) / src) if source else None, cache):
+                if candidate and candidate.with_suffix(".source.json").is_file():
+                    commons._atomic_write(origin, candidate.with_suffix(".source.json").read_bytes())
+                    break
 
 
 def main():
