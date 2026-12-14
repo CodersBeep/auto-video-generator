@@ -1749,8 +1749,11 @@ def plan_moves(scenes, shows, kept=()):
         if year:
             last_year = year
         elapsed += float(scene.get("duration", 0))
-    if chapters and len(chapters) > 1 and scenes[chapters[-1]]["id"] not in kept:
-        scenes[chapters[-1]]["transition_in"] = "fade-black"
+    last = chapters[-1] if chapters else None
+    if (last and len(chapters) > 1 and scenes[last]["id"] not in kept
+            and not scenes[last].get("host") and not scenes[last - 1].get("host")):
+        # Host shots keep a plain cut at both edges (the schema refuses anything else).
+        scenes[last]["transition_in"] = "fade-black"
     for a, b in zip(scenes, scenes[1:]):
         if a.get("photo") and b.get("photo") and a["photo"].get("move", "push-in") == b["photo"].get("move", "push-in"):
             notes.append(f"{a['id']} and {b['id']} both {b['photo'].get('move', 'push-in')}: give one of them another move")

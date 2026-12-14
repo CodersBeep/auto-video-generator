@@ -87,6 +87,56 @@ def voice_and_style(myth=False, environ=None):
     return voice or VOICE, style
 
 
+ELEVEN_ENDPOINT = "https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=pcm_24000"
+ELEVEN_MODEL = "eleven_v4"
+ELEVEN_VOICE = "P7vsEyTOpZ6YUTulin8m"  # Tara, picked by the owner from samples on 14 Dec 2026
+
+
+def engine(myth=False, environ=None):
+    """'elevenlabs' when NARRATION_ENGINE=elevenlabs (documentaries only; myths keep Gemini), else 'google'."""
+    value = _env(("NARRATION_ENGINE",), environ).get("NARRATION_ENGINE", "").strip().lower()
+    return "elevenlabs" if value == "elevenlabs" and not myth else "google"
+
+
+def eleven_settings(environ=None):
+    """(model, voice id, API key) from ELEVENLABS_MODEL, ELEVENLABS_VOICE_ID and ELEVENLABS_API_KEY."""
+    config = _env(("ELEVENLABS_MODEL", "ELEVENLABS_VOICE_ID", "ELEVENLABS_API_KEY"), environ)
+    return (config.get("ELEVENLABS_MODEL") or ELEVEN_MODEL, config.get("ELEVENLABS_VOICE_ID") or ELEVEN_VOICE,
+            config.get("ELEVENLABS_API_KEY", ""))
+
+
+def eleven_request_pcm(text, *, model, voice, key, sleep=time.sleep, opener=urllib.request.urlopen):
+    """Mono 24 kHz 16-bit PCM for text from ElevenLabs text-to-speech (paid: it spends the plan's credits)."""
+    if not key:
+        raise GoogleTTSError("NARRATION_ENGINE=elevenlabs needs ELEVENLABS_API_KEY in .env")
+    body = json.dumps({"text": text, "model_id": model}).encode("utf-8")
+    problem = "the response contained no audio"
+    for attempt in range(3):
+        request = urllib.request.Request(ELEVEN_ENDPOINT.format(voice=voice), data=body, method="POST",
+                                         headers={"Content-Type": "application/json", "xi-api-key": key,
+                                                  "Accept": "audio/pcm"})
+        try:
+            with opener(request, timeout=300) as response:
+                pcm = response.read()
+            if len(pcm) > 1000:
+                return pcm[:len(pcm) // 2 * 2]
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", "replace")
+            if error.code == 429 or "quota_exceeded" in detail:
+                if "quota_exceeded" in detail:
+                    raise GoogleTTSQuotaError(f"ElevenLabs credits ran out: {detail[:300]}") from None
+                problem = "HTTP 429"
+            elif error.code in (400, 401, 403, 404, 422):
+                raise GoogleTTSError(f"ElevenLabs rejected the request (HTTP {error.code}): {detail[:300]}") from None
+            else:
+                problem = f"HTTP {error.code}"
+        except (urllib.error.URLError, OSError) as error:
+            problem = f"network error ({type(error).__name__})"
+        if attempt < 2:
+            sleep(5 * (attempt + 1))
+    raise GoogleTTSError(f"ElevenLabs TTS failed: {problem}")
+
+
 def speaking_rate(environ=None):
     """GOOGLE_TTS_RATE as Cloud TTS speakingRate (0.25 to 4), or None when unset, unreadable or 1 (the voice's own
     speed). Until 14 Dec 2026 the pipeline ignored this setting, so takes made before then are at speed 1."""
@@ -342,12 +392,21 @@ def write_cache(path, data):
         temporary_path.unlink(missing_ok=True)
 
 
-def take_for(text, ffmpeg, work, name, aligner=None, requester=None, *, voice=VOICE, style=STYLE, rate=None):
+def take_for(text, ffmpeg, work, name, aligner=None, requester=None, *, voice=VOICE, style=STYLE, rate=None,
+             eleven=None):
     """(wav path, words) for one take of narration text, from the cache or one request. Words are unsqueezed.
 
-    The voice and style are part of the cache key, so a new voice records new narration."""
+    The voice and style are part of the cache key, so a new voice records new narration. `eleven` is
+    (model, voice id, key) to record with ElevenLabs instead of Gemini."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    stem = CACHE / cache_key("cloud:" + MODEL, voice, style, text, rate)
+    if eleven:
+        model, voice_id, key = eleven
+        stem = CACHE / cache_key("elevenlabs:" + model, voice_id, "", text)
+        if requester is None:
+            def requester(part):
+                return eleven_request_pcm(part, model=model, voice=voice_id, key=key)
+    else:
+        stem = CACHE / cache_key("cloud:" + MODEL, voice, style, text, rate)
     pcm_path, words_path = stem.with_suffix(".pcm"), stem.with_suffix(".words.json")
     if not pcm_path.is_file():
         blocked_path = stem.with_suffix(".blocked")
@@ -395,6 +454,7 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
     out = {}
     voice, style = voice_and_style(myth)
     rate = None if myth else speaking_rate()
+    eleven = eleven_settings() if engine(myth) == "elevenlabs" else None
 
     def build(chunk, wav, words, number):
         counts = [len(t.split()) for _, t in chunk]
@@ -435,7 +495,7 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
         text = chunk[0][1] + "".join((" " if key in joined else "\n\n") + part for key, part in chunk[1:])
         try:
             wav, words = take_for(text, ffmpeg, work, f"google-take-{number}", aligner, requester, voice=voice, style=style,
-                                   rate=rate)
+                                   rate=rate, **({"eleven": eleven} if eleven else {}))
         except NarrationBlocked as error:
             if len(chunk) == 1:
                 raise NarrationBlocked(f"Gemini rejected narration for item {chunk[0][0]}: {error}") from None

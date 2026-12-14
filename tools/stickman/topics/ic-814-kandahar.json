@@ -1,0 +1,1001 @@
+{
+  "version": 2,
+  "subject": "Q2009640",
+  "meta": {
+    "id": "ic-814-kandahar",
+    "title": "IC-814: The Hijack India Is Still Paying For",
+    "series": "History Stories",
+    "publish_at": "2099-01-01T00:00:00+05:30",
+    "youtube": {
+      "title": "IC-814: The Hijack India Is Still Paying For",
+      "description": "Christmas Eve 1999: Indian Airlines flight 814 is hijacked out of Kathmandu. Amritsar, Lahore, Dubai, then Taliban-run Kandahar. To end it, India set three men free. One of them built Jaish-e-Mohammed, the group behind the Parliament attack and Pulwama.",
+      "tags": [
+        "IC 814",
+        "Kandahar hijack",
+        "Masood Azhar",
+        "Jaswant Singh",
+        "Indian history"
+      ]
+    }
+  },
+  "facts": [
+    {
+      "id": "hijack-date",
+      "claim": "Indian Airlines Flight 814, from Kathmandu to Delhi, was hijacked on 24 December 1999 by five members of Harkat-ul-Mujahideen; it carried 190 people, 179 passengers and 11 crew.",
+      "value": "24 Dec 1999",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "on-board",
+      "claim": "The aircraft had 190 occupants: 179 passengers and 11 crew members.",
+      "value": "190",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "flight-number",
+      "claim": "The hijacked flight was Indian Airlines flight IC 814.",
+      "value": "814",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "year",
+      "claim": "The hijacking took place in December 1999.",
+      "value": "1999",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "five-hijackers",
+      "claim": "Five members of Harkat-ul-Mujahideen hijacked the flight; the Ministry of External Affairs identified all five as Pakistani nationals.",
+      "value": "5",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "eight-days",
+      "claim": "The release of the passengers and crew ended an eight-day hijacking crisis that took the hostages to India, Pakistan, the United Arab Emirates and Afghanistan.",
+      "value": "8 days",
+      "source": "https://www.youtube.com/watch?v=XNpMVOj31zo",
+      "publisher": "AP Archive"
+    },
+    {
+      "id": "three-freed",
+      "claim": "India released three prisoners, Masood Azhar, Ahmed Omar Saeed Sheikh and Mushtaq Ahmed Zargar, in exchange for the hostages.",
+      "value": "3",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "pulwama",
+      "claim": "On 14 February 2019 a suicide bomber attacked a CRPF convoy at Pulwama, killing 40 CRPF personnel; Jaish-e-Mohammed claimed responsibility.",
+      "value": "14 Feb 2019",
+      "source": "https://en.wikipedia.org/wiki/2019_Pulwama_attack",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "pulwama-dead",
+      "claim": "The Pulwama attack killed 40 Central Reserve Police Force personnel.",
+      "value": "40",
+      "source": "https://en.wikipedia.org/wiki/2019_Pulwama_attack",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "parliament",
+      "claim": "On 13 December 2001, five Jaish-e-Mohammed militants attacked the Parliament of India in New Delhi.",
+      "value": "13 Dec 2001",
+      "source": "https://en.wikipedia.org/wiki/2001_Indian_Parliament_attack",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "dying",
+      "claim": "The plane left Amritsar at 19:47 without clearance; Captain Sharan told air traffic control, \"We are all dying.\" The NSG arrived at the airport at 20:15, after the aircraft had departed.",
+      "value": "28 minutes",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "dubai",
+      "claim": "In Dubai the hijackers released 27 passengers and the body of 25-year-old Rupin Katyal, who had been stabbed at Amritsar.",
+      "value": "27",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "katyal-age",
+      "claim": "Rupin Katyal, 25, was returning with his bride from their honeymoon in Nepal; his widow was still on the plane.",
+      "value": "25",
+      "source": "https://www.youtube.com/watch?v=-Y1P_rSZkbg",
+      "publisher": "AP Archive"
+    },
+    {
+      "id": "kandahar-landing",
+      "claim": "On 25 December the plane landed at Kandahar, Afghanistan, which was under Taliban control; India did not recognise the Taliban regime.",
+      "value": "25 Dec 1999",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "demands",
+      "claim": "The hijackers demanded the release of 35 prisoners and Masood Azhar, 36 in all, and a 200 million US dollar ransom, which they later dropped.",
+      "value": "36",
+      "source": "https://www.youtube.com/watch?v=SAqvBye9CVM",
+      "publisher": "AP Archive"
+    },
+    {
+      "id": "ransom",
+      "claim": "The hijackers' first demands included a ransom of 200 million US dollars.",
+      "value": "200 million",
+      "source": "https://www.youtube.com/watch?v=SAqvBye9CVM",
+      "publisher": "AP Archive"
+    },
+    {
+      "id": "release-day",
+      "claim": "The hostage crisis ended on 31 December 1999; External Affairs Minister Jaswant Singh went to Kandahar and was later criticised for escorting the freed terrorists there.",
+      "value": "31 Dec 1999",
+      "source": "https://en.wikipedia.org/wiki/Jaswant_Singh",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "ten-hours",
+      "claim": "Instead of arresting the hijackers and the three freed prisoners, the Taliban gave them ten hours to leave the country and drove them to the Durand Line.",
+      "value": "10 hours",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "eight-men",
+      "claim": "The five hijackers and the three freed prisoners, eight men in all, left Kandahar.",
+      "value": "8",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "jem-founded",
+      "claim": "Masood Azhar founded Jaish-e-Mohammed in 2000.",
+      "value": "2000",
+      "source": "https://en.wikipedia.org/wiki/Indian_Airlines_Flight_814",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "parliament-year",
+      "claim": "Jaish-e-Mohammed militants attacked the Parliament of India in 2001.",
+      "value": "2001",
+      "source": "https://en.wikipedia.org/wiki/2001_Indian_Parliament_attack",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "pulwama-year",
+      "claim": "The Pulwama attack, claimed by Jaish-e-Mohammed, took place in 2019.",
+      "value": "2019",
+      "source": "https://en.wikipedia.org/wiki/2019_Pulwama_attack",
+      "publisher": "Wikipedia"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "open",
+      "role": "cold_open",
+      "beats": [
+        {
+          "id": "the-price",
+          "say": "It lasted 8 days. A hijacked plane, 190 people on board, and to end it, India set 3 terrorists free.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium"
+            },
+            {
+              "type": "clip",
+              "youtube": "KMMZd9q83sc",
+              "start": 1.0,
+              "caption": "Kandahar • AP Archive",
+              "at_word": "190"
+            },
+            {
+              "type": "clip",
+              "youtube": "XNpMVOj31zo",
+              "start": 121.0,
+              "caption": "Kandahar, 31 Dec 1999 • AP Archive",
+              "at_word": "India"
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "24 DEC 1999",
+              "at_word": "It",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "the-proof",
+          "say": "Among them was a man who went on to build a terror group. It attacked India's Parliament, and killed 40 soldiers at Pulwama.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close"
+            },
+            {
+              "type": "clip",
+              "youtube": "ltIKj87OyZo",
+              "start": 17.0,
+              "caption": "Parliament, 2001 • AP Archive",
+              "at_word": "It",
+              "keyword": {
+                "text": "PARLIAMENT",
+                "place": "top",
+                "at": 0.15
+              }
+            },
+            {
+              "type": "clip",
+              "youtube": "rGeT1XMD_94",
+              "start": 8.5,
+              "caption": "Pulwama, 2019 • AP Archive",
+              "at_word": "killed"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "the-question",
+          "say": "So how does a flight from Kathmandu end in Taliban country? And who decided to pay that price?",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle"
+            },
+            {
+              "type": "clip",
+              "youtube": "x_6QZ-qFShw",
+              "start": 3.0,
+              "caption": "Kandahar airport • AP Archive",
+              "at_word": "Taliban"
+            },
+            {
+              "type": "clip",
+              "youtube": "HAb_KRpDxfo",
+              "start": 10.0,
+              "caption": "Jaswant Singh, Delhi • AP Archive",
+              "at_word": "who"
+            }
+          ],
+          "hold": 0.75
+        }
+      ]
+    },
+    {
+      "id": "flight",
+      "role": "chapter",
+      "title": "Flight 814",
+      "beats": [
+        {
+          "id": "christmas-eve",
+          "say": "Christmas Eve, 1999. Indian Airlines flight 814 takes off from Kathmandu for Delhi.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium"
+            },
+            {
+              "type": "map",
+              "style": "glow",
+              "view": [
+                73.0,
+                24.0,
+                89.0,
+                33.0
+              ],
+              "zoom_from": "country:India",
+              "heading": "Flight IC-814, 24 Dec 1999",
+              "pins": [
+                {
+                  "label": "Kathmandu",
+                  "lat": 27.697,
+                  "lon": 85.359,
+                  "at_word": "Kathmandu"
+                },
+                {
+                  "label": "Delhi",
+                  "lat": 28.556,
+                  "lon": 77.1,
+                  "at_word": "Delhi."
+                }
+              ],
+              "routes": [
+                {
+                  "from": {
+                    "lat": 27.697,
+                    "lon": 85.359
+                  },
+                  "to": {
+                    "lat": 28.556,
+                    "lon": 77.1
+                  },
+                  "at_word": "takes",
+                  "style": "dashed",
+                  "curve": 0.15
+                }
+              ],
+              "at_word": "814"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "on-board",
+          "say": "Now imagine you're on board. Tea is being served, you're almost home, and a masked man stands up with a grenade.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close"
+            },
+            {
+              "type": "clip",
+              "youtube": "XNpMVOj31zo",
+              "start": 160.5,
+              "caption": "Inside flight 814 • AP Archive",
+              "at_word": "Tea"
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "at_word": "masked"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "five-men",
+          "say": "There were 5 of them, and they wanted Pakistan. But Lahore refused to let the plane land.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "0P-4-OI5PRA",
+              "start": 20.5,
+              "caption": "The 5 hijackers • AP Archive",
+              "keyword": {
+                "text": "HIJACKERS",
+                "place": "top",
+                "at": 0.12
+              }
+            },
+            {
+              "type": "host",
+              "framing": "medium",
+              "at_word": "Pakistan."
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "amritsar",
+          "say": "So, with fuel running out, the captain put the plane down in Amritsar. In India.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "SAqvBye9CVM",
+              "start": 12.5,
+              "caption": "Flight 814 • AP Archive"
+            },
+            {
+              "type": "map",
+              "style": "glow",
+              "view": [
+                72.0,
+                25.0,
+                88.0,
+                34.0
+              ],
+              "zoom_from": "previous",
+              "pins": [
+                {
+                  "label": "Kathmandu",
+                  "lat": 27.697,
+                  "lon": 85.359
+                },
+                {
+                  "label": "Amritsar",
+                  "lat": 31.709,
+                  "lon": 74.797,
+                  "at_word": "Amritsar."
+                }
+              ],
+              "routes": [
+                {
+                  "from": {
+                    "lat": 27.697,
+                    "lon": 85.359
+                  },
+                  "to": {
+                    "lat": 31.709,
+                    "lon": 74.797
+                  },
+                  "at_word": "put",
+                  "curve": 0.12
+                }
+              ],
+              "at_word": "put"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "cliff-one-a",
+          "say": "Think about that. The plane was on Indian soil.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle"
+            },
+            {
+              "type": "clip",
+              "youtube": "rnmTOhN4SNg",
+              "start": 92.5,
+              "caption": "Flight 814 • AP Archive",
+              "at_word": "The"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "cliff-one-b",
+          "say": "All India had to do was stop it from taking off.",
+          "show": {
+            "type": "host",
+            "framing": "close"
+          },
+          "hold": 0.75
+        }
+      ]
+    },
+    {
+      "id": "fumble",
+      "role": "chapter",
+      "title": "Let It Go",
+      "beats": [
+        {
+          "id": "television",
+          "say": "And here's where it gets painful. Home Minister Advani later said he learned of it from television.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium"
+            },
+            {
+              "type": "clip",
+              "youtube": "0P-4-OI5PRA",
+              "start": 33.0,
+              "caption": "L. K. Advani • AP Archive",
+              "at_word": "later"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "fuel-truck",
+          "say": "A fuel truck went out to block the runway. It parked to the side.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "KMMZd9q83sc",
+              "start": 12.5,
+              "caption": "Fuel trucks • AP Archive"
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "at_word": "It"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "dying",
+          "say": "Inside, the hijackers had started stabbing passengers. Then the captain radioed the tower: we are all dying.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "lJ-16LOUEYc",
+              "start": 108.5,
+              "caption": "Watching flight 814 • AP Archive"
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "at_word": "Then"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "too-late",
+          "say": "The plane took off without clearance. India's commandos reached Amritsar 28 minutes too late.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium"
+            },
+            {
+              "type": "process",
+              "heading": "Amritsar, 24 Dec 1999",
+              "at_word": "India's",
+              "steps": [
+                {
+                  "text": "Takes off, no clearance",
+                  "icon": "plane"
+                },
+                {
+                  "text": "Commandos land",
+                  "icon": "soldier",
+                  "at_word": "reached"
+                },
+                {
+                  "text": "28 minutes too late",
+                  "icon": "clock",
+                  "at_word": "28"
+                }
+              ]
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "lahore-dubai",
+          "say": "Lahore switched off its runway lights. Then came Dubai, where 27 passengers were let go, along with a body.",
+          "shows": [
+            {
+              "type": "map",
+              "style": "glow",
+              "view": [
+                52.0,
+                21.0,
+                80.0,
+                35.0
+              ],
+              "pins": [
+                {
+                  "label": "Lahore",
+                  "lat": 31.522,
+                  "lon": 74.403,
+                  "at": 0.2
+                },
+                {
+                  "label": "Dubai",
+                  "lat": 25.027,
+                  "lon": 55.366,
+                  "at": 2.0
+                }
+              ],
+              "routes": [
+                {
+                  "from": {
+                    "lat": 31.709,
+                    "lon": 74.797
+                  },
+                  "to": {
+                    "lat": 31.522,
+                    "lon": 74.403
+                  },
+                  "at": 0.1
+                },
+                {
+                  "from": {
+                    "lat": 31.522,
+                    "lon": 74.403
+                  },
+                  "to": {
+                    "lat": 25.027,
+                    "lon": 55.366
+                  },
+                  "curve": -0.15,
+                  "at": 1.2
+                }
+              ]
+            },
+            {
+              "type": "clip",
+              "youtube": "4EbbaBNZLhM",
+              "start": 4.5,
+              "caption": "Freed passengers, Delhi • AP Archive",
+              "at_word": "where"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "honeymoon",
+          "say": "Rupin Katyal was 25, flying home from his honeymoon. His wife was still on the plane.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "-Y1P_rSZkbg",
+              "start": 41.0,
+              "caption": "Delhi • AP Archive"
+            },
+            {
+              "type": "host",
+              "framing": "medium",
+              "at_word": "His"
+            }
+          ],
+          "hold": 0.4
+        },
+        {
+          "id": "cliff-two",
+          "say": "And by morning, it landed where India had no embassy and no friends. Kandahar, run by the Taliban.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "angle"
+            },
+            {
+              "type": "clip",
+              "youtube": "KMMZd9q83sc",
+              "start": 37.0,
+              "caption": "Taliban at Kandahar • AP Archive",
+              "at_word": "embassy"
+            },
+            {
+              "type": "map",
+              "style": "glow",
+              "view": [
+                52.0,
+                21.0,
+                90.0,
+                36.0
+              ],
+              "zoom_from": "previous",
+              "regions": [
+                "Afghanistan"
+              ],
+              "pins": [
+                {
+                  "label": "Dubai",
+                  "lat": 25.027,
+                  "lon": 55.366
+                },
+                {
+                  "label": "Kandahar",
+                  "lat": 31.506,
+                  "lon": 65.848,
+                  "at_word": "Kandahar,"
+                }
+              ],
+              "routes": [
+                {
+                  "from": {
+                    "lat": 25.027,
+                    "lon": 55.366
+                  },
+                  "to": {
+                    "lat": 31.506,
+                    "lon": 65.848
+                  },
+                  "at_word": "Kandahar,",
+                  "curve": 0.2
+                }
+              ],
+              "at_word": "Kandahar,"
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "25 DEC 1999",
+              "at_word": "And",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.75
+        }
+      ]
+    },
+    {
+      "id": "price",
+      "role": "chapter",
+      "title": "The Price",
+      "beats": [
+        {
+          "id": "launchers",
+          "say": "Now picture where we had to negotiate. The Taliban circled the plane with rocket launchers.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "medium"
+            },
+            {
+              "type": "clip",
+              "youtube": "x_6QZ-qFShw",
+              "start": 31.0,
+              "caption": "Taliban rocket launcher • AP Archive",
+              "at_word": "Taliban"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "demands",
+          "say": "And their opening demand? 36 prisoners, plus 200 million dollars.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close"
+            },
+            {
+              "type": "clip",
+              "youtube": "x_6QZ-qFShw",
+              "start": 61.0,
+              "caption": "Taliban foreign minister • AP Archive",
+              "at_word": "plus"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "families",
+          "say": "Back home, families stormed the briefings. Bring them back, they said, whatever it takes.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "HAb_KRpDxfo",
+              "start": 168.5,
+              "caption": "Delhi • AP Archive",
+              "keyword": {
+                "text": "FAMILIES",
+                "place": "top",
+                "at": 0.12
+              }
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "at_word": "Bring"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "three-names",
+          "say": "So the price came down to 3 men. Masood Azhar, Omar Sheikh and Mushtaq Zargar.",
+          "shows": [
+            {
+              "type": "compare",
+              "heading": "The price",
+              "left": {
+                "title": "Demanded"
+              },
+              "right": {
+                "title": "Paid"
+              },
+              "rows": [
+                {
+                  "label": "Prisoners",
+                  "left": "36",
+                  "right": "3"
+                },
+                {
+                  "label": "Ransom",
+                  "left": "$200 million",
+                  "right": "Dropped",
+                  "at_word": "down"
+                }
+              ]
+            },
+            {
+              "type": "clip",
+              "youtube": "KMMZd9q83sc",
+              "start": 63.5,
+              "caption": "Indian plane lands, Kandahar • AP Archive",
+              "at_word": "Masood"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "minister",
+          "say": "On 31 December, India's foreign minister, Jaswant Singh, flew to Kandahar himself, with all 3 on board.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close"
+            },
+            {
+              "type": "clip",
+              "youtube": "XNpMVOj31zo",
+              "start": 131.0,
+              "caption": "Jaswant Singh, Kandahar • AP Archive",
+              "at_word": "flew"
+            }
+          ],
+          "over": [
+            {
+              "type": "stamp",
+              "style": "chip",
+              "date": "31 DEC 1999",
+              "at_word": "On",
+              "duration": 2.5
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "cliff-three",
+          "say": "The hostages were coming home. Then the minister stood beside the Taliban, and said this.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "UNGWBFG4TJI",
+              "start": 92.5,
+              "caption": "Delhi airport • AP Archive"
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "at_word": "Then"
+            }
+          ],
+          "hold": 0.75
+        },
+        {
+          "id": "singh-voice",
+          "say": "",
+          "show": {
+            "type": "clip",
+            "audio": "original",
+            "youtube": "oiYaGxlwLUc",
+            "start": 92.3,
+            "duration": 8.5,
+            "speaker": "Jaswant Singh",
+            "moment": "Kandahar · 31 December 1999",
+            "language": "en",
+            "subtitles": [
+              {
+                "at": 0,
+                "text": "According to what I have been informed by His Excellency,"
+              },
+              {
+                "at": 3.9,
+                "text": "they have 10 hours within which to go wherever they wish to."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "final-blow",
+      "role": "chapter",
+      "title": "Ten Hours",
+      "beats": [
+        {
+          "id": "border",
+          "say": "10 hours. The Taliban drove all 8 men to the border. And let them go.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close"
+            },
+            {
+              "type": "map",
+              "style": "glow",
+              "view": [
+                60.0,
+                27.0,
+                72.0,
+                35.0
+              ],
+              "regions": [
+                "Pakistan"
+              ],
+              "pins": [
+                {
+                  "label": "Kandahar",
+                  "lat": 31.506,
+                  "lon": 65.848
+                }
+              ],
+              "routes": [
+                {
+                  "from": {
+                    "lat": 31.506,
+                    "lon": 65.848
+                  },
+                  "to": {
+                    "lat": 30.917,
+                    "lon": 66.45
+                  },
+                  "style": "dashed"
+                }
+              ],
+              "at_word": "drove"
+            },
+            {
+              "type": "clip",
+              "youtube": "FpiH7mc0iYE",
+              "start": 57.5,
+              "caption": "Leaving Kandahar • AP Archive",
+              "at_word": "And"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "jaish",
+          "say": "In 2000, Masood Azhar started his own group. Jaish-e-Mohammed.",
+          "show": {
+            "type": "host",
+            "framing": "medium"
+          },
+          "hold": 0.3
+        },
+        {
+          "id": "parliament",
+          "say": "On 13 December 2001, its gunmen stormed India's Parliament.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Sansad Bhavan-1.jpg",
+              "keyword": {
+                "text": "PARLIAMENT",
+                "place": "top"
+              }
+            },
+            {
+              "type": "clip",
+              "youtube": "ltIKj87OyZo",
+              "start": 9.5,
+              "caption": "Parliament, 13 Dec 2001 • AP Archive",
+              "at_word": "gunmen"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "pulwama",
+          "say": "And on 14 February 2019, a Jaish bomber killed 40 soldiers at Pulwama.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "rGeT1XMD_94",
+              "start": 20.5,
+              "caption": "Pulwama, 14 Feb 2019 • AP Archive"
+            },
+            {
+              "type": "host",
+              "framing": "angle",
+              "at_word": "killed"
+            }
+          ],
+          "hold": 0.3
+        },
+        {
+          "id": "still-paying",
+          "say": "India got its hostages back. And we're still paying for them.",
+          "show": {
+            "type": "host",
+            "framing": "close"
+          },
+          "hold": 0.75
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "role": "end",
+      "beats": [
+        {
+          "id": "echo",
+          "say": "8 days, and 3 men set free. The hijack ended in 1999. The price never did."
+        }
+      ]
+    }
+  ]
+}
