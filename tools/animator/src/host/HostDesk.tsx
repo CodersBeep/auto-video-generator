@@ -8,7 +8,7 @@ import type {ActorState} from "../engine/timeline";
 import {POSES, stature, viewJoints, type Pose} from "../rigs/body";
 import {Person} from "../rigs/Person";
 import {outline} from "../rigs/finish";
-import {DEFAULT_HOST_FIGURE, DEFAULT_HOST_LOOK, type EpisodeSpec, type HostGesture, type LookSpec, type SceneSpec} from "../spec/schema";
+import {DEFAULT_HOST_FIGURE, DEFAULT_HOST_ROOM, DEFAULT_HOST_LOOK, type EpisodeSpec, type HostGesture, type LookSpec, type SceneSpec} from "../spec/schema";
 import {FIGURE_LOOKS, HostFigure} from "./HostFigure";
 import {fontStack, type Theme} from "../theme/themes";
 import {imageUrl} from "../world/image-place";
@@ -263,7 +263,7 @@ export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scen
   const desk = angle ? "M-250 532 L1450 570" : "M-250 545 H1450";
   const figure = episode.host_figure ?? DEFAULT_HOST_FIGURE;
   const drawn = figure !== "rig";
-  const room = episode.host_room ?? "bookshelf";
+  const room = episode.host_room ?? DEFAULT_HOST_ROOM;
   const dark = room !== "bookshelf" ? ROOM_TONES[room] : undefined;
   const wood = dark?.wood ?? ["#d4a184", "#c09176", "#9e705f"];
   const transform = `translate(${shift} 0) ${view.transform}`;

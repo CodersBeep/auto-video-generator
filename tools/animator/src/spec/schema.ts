@@ -1004,6 +1004,8 @@ function arrowsForShots(raw: unknown): unknown {
 export const HOST_FRAMINGS = ["wide", "medium", "close", "angle", "screen"] as const;
 /** The host's room: "bookshelf" the bright study, or one of the darker studios that match the archive footage. */
 export const HOST_ROOMS = ["bookshelf", "studio-night", "studio-walnut", "studio-ink"] as const;
+/** The host's room when an episode names none: the warm walnut studio the owner picked (wave 3 A4, 14 Dec 2026). */
+export const DEFAULT_HOST_ROOM = "studio-walnut";
 /**
  * The host's gestures. "open" is one open palm, "both" both palms open, "together" the hands meeting in front,
  * "point" a point toward the picture side, "count" counting fingers, "chop" a small chop on a hard word, "calm" both

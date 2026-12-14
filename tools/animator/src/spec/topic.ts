@@ -740,7 +740,7 @@ export const Topic = z.object({
     host: HostLook.optional(),
     /** Which drawn presenter (schema HOST_FIGURES); left out, the default. */
     host_figure: z.enum(HOST_FIGURES).optional(),
-    /** The host's room (schema HOST_ROOMS); left out, the bright bookshelf study. */
+    /** The host's room (schema HOST_ROOMS); left out, the walnut studio (DEFAULT_HOST_ROOM); "bookshelf" brings back the bright study. */
     host_room: z.enum(HOST_ROOMS).optional(),
     chapter_style: z.literal("dark").optional(),
     /** What the voice says on the series card. Left out: "You're watching <series>." (with the channel when
