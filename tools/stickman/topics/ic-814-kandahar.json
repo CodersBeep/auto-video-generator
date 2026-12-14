@@ -614,10 +614,10 @@
           "say": "Rupin Katyal was 25, flying home from his honeymoon. His wife was still on the plane.",
           "shows": [
             {
-              "type": "clip",
-              "youtube": "-Y1P_rSZkbg",
-              "start": 41.0,
-              "caption": "Delhi • AP Archive"
+              "type": "person",
+              "name": "Rupin Katyal",
+              "role": "Passenger, aged 25",
+              "pose": "profile"
             },
             {
               "type": "host",
@@ -790,11 +790,23 @@
               ]
             },
             {
-              "type": "clip",
-              "youtube": "KMMZd9q83sc",
-              "start": 63.5,
-              "caption": "Indian plane lands, Kandahar • AP Archive",
-              "at_word": "Masood"
+              "type": "person",
+              "name": "The 3 men set free",
+              "at_word": "Masood",
+              "people": [
+                {
+                  "name": "Masood Azhar",
+                  "at_word": "Masood"
+                },
+                {
+                  "name": "Omar Sheikh",
+                  "at_word": "Omar"
+                },
+                {
+                  "name": "Mushtaq Zargar",
+                  "at_word": "Mushtaq"
+                }
+              ]
             }
           ],
           "hold": 0.3
@@ -931,10 +943,12 @@
           "id": "jaish",
           "say": "In 2000, Masood Azhar started his own group. Jaish-e-Mohammed.",
           "show": {
-            "type": "host",
-            "framing": "medium"
+            "type": "person",
+            "name": "Masood Azhar",
+            "role": "Founder, Jaish-e-Mohammed",
+            "years": "2000"
           },
-          "hold": 0.3
+          "hold": 0.1
         },
         {
           "id": "parliament",

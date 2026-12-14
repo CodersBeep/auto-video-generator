@@ -287,7 +287,7 @@ Every picture has a `type`. Real photos carry the cinematic look; cards explain 
 | `cutaway` | Labelled parts of a building | `subject`, `reveal`, `parts` |
 | `quote` | A real quote with its source | `text`, `name`, `source` |
 | `host` | The animated presenter at the desk | `framing` (`medium`, `close`, `angle`), `gesture` (`open`, `point`, `count`, `shrug`, `none`) |
-| `story` / `person` | Drawn scenes and name cards (mostly for myths) | see death-of-baldr |
+| `story` / `person` | Drawn scenes and name cards; a `person` with no `cast` is a silhouette (documentaries) | see "Silhouette name card" |
 
 **Photo with a gold keyword**
 
@@ -342,6 +342,20 @@ A short real clip, played muted. In a documentary it plays full screen with an o
 ```
 
 `view` is `world`, `country:<name>`, `region:<state>` or a box `[west, south, east, north]` in degrees.
+
+**Silhouette name card (someone with no usable picture)**
+
+```json
+{"type": "person", "name": "Rupin Katyal", "role": "Passenger, aged 25", "pose": "profile"}
+{"type": "person", "name": "The 3 men set free", "at_word": "Masood",
+ "people": [{"name": "Masood Azhar", "at_word": "Masood"}, {"name": "Omar Sheikh", "at_word": "Omar"},
+            {"name": "Mushtaq Zargar", "at_word": "Mushtaq"}]}
+```
+
+- With no `cast`, the person is drawn as a black head and shoulders lit from behind, in a gold ring, with the name, `role` and `years` beside it. Use it when no licensed photo or clip of the person exists, instead of holding on the host.
+- `pose`: `front` (default), `profile`, or `masked` (a covered face with an eye slit, for hijackers or unnamed attackers). `unknown: true` puts a question mark over the face.
+- `people`: 2 to 5 names in a row under `name` as the group's title; each rises on its `at_word` (or `at`), at least 0.6 s apart. Each needs about 1.9 s on screen after it arrives, so put the names early in the shot.
+- Numbers in `role` or `years` need facts, like any other text. Example: `tools/stickman/topics/ic-814-kandahar.json` (beats honeymoon, three-names, jaish).
 
 **Counting title, host, wave**
 
