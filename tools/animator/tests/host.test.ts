@@ -163,3 +163,18 @@ test("the host glances toward the next picture only when the shot hands over", (
   assert.ok(handing(2.95).glance > 0.9);
   assert.equal(staying(2.95).glance, 0);
 });
+
+test("wave 3 framings and rooms: the wall screen takes a picture and the room is opt-in", () => {
+  const photo = {src: `images/commons/${"a".repeat(64)}.jpg`, title: "File:Iron Pillar.jpg", author: "Henry Hardy Cole",
+    licence: "Public domain", licence_url: "", file_url: "https://commons.wikimedia.org/wiki/File:Iron.jpg"};
+  const episode = Episode.parse({host_room: "studio-night", scenes: [
+    {id: "wide", duration: 2, host: {framing: "wide"}},
+    {id: "screen", duration: 2, host: {framing: "screen", screen: {photo}}}]});
+  assert.equal(episode.host_room, "studio-night");
+  assert.equal(episode.scenes[1].host?.screen?.photo?.src, photo.src);
+  assert.equal(Episode.parse({scenes: [{id: "a", duration: 2, host: {}}]}).host_room, undefined);
+  assert.throws(() => Episode.parse({host_room: "neon", scenes: [{id: "a", duration: 2, host: {}}]}));
+  for (const framing of ["wide", "medium", "close", "angle", "screen"]) {
+    assert.equal(Episode.parse({scenes: [{id: "a", duration: 2, host: {framing}}]}).scenes[0].host?.framing, framing);
+  }
+});

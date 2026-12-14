@@ -146,9 +146,10 @@ def test_the_timing_table_marks_a_shot_past_its_limit():
 
 
 def test_check_cli_prints_the_timing_table(offline, capsys):
-    assert compile_topic.main(["check", "--quick", str(IC_814)]) == 0
+    # Wave 3 (A1, A2, D1) made the mix of pictures a check: IC-814 was written before it, so the mix is all it reports.
+    compile_topic.main(["check", "--quick", str(IC_814)])
     answer = json.loads(capsys.readouterr().out)
-    assert answer["problems"] == [] and answer["timing"]
+    assert answer["problems"] == topic_timing.mix_problems(ic_814())[0] and answer["timing"]
 
 
 # --- 4. Traps -------------------------------------------------------------------------------------------------------
@@ -215,7 +216,7 @@ def test_a_map_without_zoom_from_opens_on_its_view():
 
 def test_a_documentary_needs_three_graphics_and_one_in_every_chapter():
     topic = ic_814()
-    assert topic_timing.graphics_problems(topic)[0] == []
+    assert topic_timing.graphics_problems(topic)[0] == topic_timing.mix_problems(topic)[0]
     for chapter in topic["chapters"]:
         for beat in chapter["beats"]:
             drop_graphics(beat)

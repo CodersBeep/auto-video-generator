@@ -998,7 +998,12 @@ function arrowsForShots(raw: unknown): unknown {
   return {...scene, props, timeline};
 }
 
-export const HOST_FRAMINGS = ["medium", "close", "angle"] as const;
+/** The host's framings (wave 3 A3): "wide" the whole desk, "medium" waist up with the mic's edge, "close" face and
+ * shoulders, "angle" the desk from the side, "screen" the host to one side with the shot she came from playing on a
+ * wall screen behind her. */
+export const HOST_FRAMINGS = ["wide", "medium", "close", "angle", "screen"] as const;
+/** The host's room: "bookshelf" the bright study, or one of the darker studios that match the archive footage. */
+export const HOST_ROOMS = ["bookshelf", "studio-night", "studio-walnut", "studio-ink"] as const;
 /**
  * The host's gestures. "open" is one open palm, "both" both palms open, "together" the hands meeting in front,
  * "point" a point toward the picture side, "count" counting fingers, "chop" a small chop on a hard word, "calm" both
@@ -1011,12 +1016,14 @@ export const MOUTH_SHAPES = ["A", "B", "C", "D", "E", "F", "G", "H", "X"] as con
 export const hostBesideFields = {name: overlayCopy(6, 48), at_word: z.string().trim().min(1).max(32)};
 /** What a topic writes for a host shot. */
 export const hostShotFields = {
-  framing: z.enum(HOST_FRAMINGS).default("medium"),
+  framing: z.enum(HOST_FRAMINGS).optional(),
   gesture: z.enum(HOST_GESTURES).optional(),
   at_word: z.string().trim().min(1).max(32).optional(),
 };
 export const HostShot = z.object({
   ...hostShotFields,
+  // A topic may leave the framing to the compiler (topic.ts); an episode's shot without one is a medium.
+  framing: z.enum(HOST_FRAMINGS).default("medium"),
   beside: z.object({...hostBesideFields, photo: z.object({...photoFields,
     licence: photoFields.licence.regex(freeLicence, freeLicenceMessage)}).strict(), start: seconds}).strict().optional(),
   /** Timed mouth shapes from the recorded voice (lipsync.py runs Rhubarb Lip Sync): [[seconds, shape], ...]. */
@@ -1025,6 +1032,8 @@ export const HostShot = z.object({
   level: z.object({rate: z.number().positive().max(120), values: z.array(z.number().min(0).max(1))}).strict().optional(),
   /** The next shot is a picture: she glances toward the picture side for its last beat. */
   hand_over: z.boolean().optional(),
+  /** What the wall screen plays in the "screen" framing: a clip or a photo (the shot she came from). */
+  screen: z.object({clip: Clip.optional(), photo: Photo.optional()}).strict().optional(),
 }).strict();
 
 export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",
@@ -1290,6 +1299,7 @@ export const Episode = z.object({
   motion_blur: z.boolean().default(true),
   host: HostLook.optional(),
   host_figure: z.enum(HOST_FIGURES).optional(),
+  host_room: z.enum(HOST_ROOMS).optional(),
   cast: z.record(id, Look).default({}),
   /** SVG for icon props by name, filled in by the Python side from the icon library. */
   icons: z.record(z.string(), z.string()).default({}),

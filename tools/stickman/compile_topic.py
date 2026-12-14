@@ -578,7 +578,11 @@ def host_scene(beat, show, resolved):
             raise ValueError(f"beat {beat['id']}: the host shot does not speak portrait cue {beside['at_word']!r}")
         photo = beside.get("_photo") or resolve_photo(beat, beside["file"], "beside.file", resolved)
         host["beside"] = {"name": beside["name"], "at_word": beside["at_word"], "start": start, "photo": photo}
-    return plain_scene(beat, host=host)
+    if "framing" in host:
+        return plain_scene(beat, host=host)
+    # Left unwritten, the framing is chosen from the line's role once the shots are in order (plan_host_shots); until
+    # then she stands at medium, which is also what a short or a story keeps.
+    return {**plain_scene(beat, host={**host, "framing": "medium"}), AUTO_FRAMING: True}
 
 
 def title_scene(beat, show):
@@ -1602,11 +1606,15 @@ def compile_topic(topic, *, stage=True, folder=None):
     # docs/plan-host-natural-narration.md: the host shots (1e), no dead air (3) and moves and cuts by meaning (4).
     if documentary:
         notes.extend(script_notes(topic))
-        notes.extend(plan_host_shots(scenes))
+        notes.extend(plan_host_shots(scenes, roles))
         notes.extend(apply_pause_rules(scenes))
         notes.extend(plan_moves(scenes, shows, written_transitions))
     if meta.get("host_figure"):
         episode["host_figure"] = meta["host_figure"]
+    if meta.get("host_room"):
+        episode["host_room"] = meta["host_room"]
+    for scene in episode["scenes"]:
+        scene.pop(AUTO_FRAMING, None)
     photo_marks.check(episode, ANIMATOR)
     return episode, notes
 
@@ -1640,8 +1648,9 @@ def script_notes(topic):
     return notes
 
 
-HOST_FRAMINGS = ("medium", "close", "angle")
-HOST_SHARE = 0.30            # warn past this share of the episode's shots on the host (the target is about 25%)
+HOST_FRAMINGS = ("wide", "medium", "close", "screen", "angle")
+AUTO_FRAMING = "_framing_auto"  # set on a host scene whose topic wrote no framing; removed before the episode is written
+HOST_SHARE = 0.30            # warn past this share of the episode's time on the host (the target is about 25%)
 HARD_WORDS = re.compile(r"\b(never|nothing|every|only|war|wars|bomb|missiles?|nuclear|killed|died|dead|surrender(?:ed)?|"
                         r"froze|weapon|attack(?:s|ed)?|lost|broke|cut)\b", re.I)
 POINTING = re.compile(r"\b(this|here|these|look|that's|that is)\b", re.I)
@@ -1664,19 +1673,58 @@ def host_gesture_for(text):
     return None
 
 
-def plan_host_shots(scenes):
-    """Vary the host (plan 1e): never the same framing twice in a row, never the same chosen gesture as her last
-    shot (a written one is kept), a glance to the picture that follows (hand_over), and a warning when she carries more than 30% of the
-    shots. The old default gesture `open` is dropped so the line picks one. Returns notes."""
+def screen_picture(scene):
+    """The clip or photo of an evidence shot, for the wall screen behind the host (framing "screen"), or None."""
+    if scene.get("clip") and not soundbites.is_soundbite(scene):
+        return {"clip": copy.deepcopy(scene["clip"])}
+    if scene.get("photo"):
+        return {"photo": copy.deepcopy(scene["photo"])}
+    return None
+
+
+def host_framing_for(scenes, index, roles, previous):
+    """The host's framing from the line's place in the story (plan wave 3 A3): close for the hook and for a
+    cliffhanger before a chapter card or the ending, wide for a chapter's opening turn, the wall screen (the shot she
+    has just cut from, still playing behind her) when she comes back from evidence, else medium."""
+    scene = scenes[index]
+    following = scenes[index + 1] if index + 1 < len(scenes) else {}
+    before = scenes[index - 1] if index else {}
+    following_card = following.get("card") or {}
+    if previous is None and roles.get(scene["id"]) == "cold_open":
+        return "close"
+    if following_card.get("chapter") or following_card.get("calm") or following.get("id") == "end":
+        return "close"
+    if (before.get("card") or {}).get("chapter") or (before.get("card") or {}).get("series"):
+        return "wide"
+    if screen_picture(before) and previous is not None and previous.get("framing") != "screen":
+        return "screen"
+    return "medium"
+
+
+def plan_host_shots(scenes, roles=None):
+    """Vary the host (plan 1e, wave 3 A3): a framing chosen from the line's role (host_framing_for) unless the topic
+    wrote one, never the same framing twice in a row, never the same chosen gesture as her last
+    shot (a written one is kept), a glance to the picture that follows (hand_over), and a warning when she holds more than 30% of the
+    time. The old default gesture `open` is dropped so the line picks one. Returns notes."""
     notes, previous = [], None
     rotation = ("open", "both", "together", "calm")
+    roles = roles or {}
     for index, scene in enumerate(scenes):
         host = scene.get("host")
         if not isinstance(host, dict):
             continue
-        if previous is not None and host.get("framing", "medium") == previous.get("framing", "medium"):
+        if scene.pop(AUTO_FRAMING, False) or not host.get("framing"):
+            host["framing"] = host_framing_for(scenes, index, roles, previous)
+        if previous is not None and host["framing"] == previous.get("framing", "medium"):
             taken = previous.get("framing", "medium")
-            host["framing"] = HOST_FRAMINGS[(HOST_FRAMINGS.index(taken) + 1) % len(HOST_FRAMINGS)]
+            order = [framing for framing in ("medium", "close", "wide") if framing != taken]
+            host["framing"] = order[0]
+        if host["framing"] == "screen" and not host.get("screen"):
+            screen = screen_picture(scenes[index - 1] if index else {})
+            if screen:
+                host["screen"] = screen
+            else:
+                host["framing"] = "medium" if previous is None or previous.get("framing") != "medium" else "wide"
         gesture = host.get("gesture")
         written = gesture not in (None, "open")  # a writer's own gesture is kept, even a repeat
         if not written:
@@ -1693,9 +1741,12 @@ def plan_host_shots(scenes):
         previous = host
     shots = [scene for scene in scenes if not scene.get("card")]
     hosted = sum(1 for scene in shots if scene.get("host"))
-    if shots and hosted / len(shots) > HOST_SHARE:
-        notes.append(f"The host is on {hosted} of {len(shots)} shots ({100 * hosted / len(shots):.0f}%); about 25% "
-                     "works best: keep her for the hook, cliffhangers, reactions and the ending, and give facts to pictures")
+    total = sum(float(scene.get("duration") or 0) for scene in shots)
+    on_air = sum(float(scene.get("duration") or 0) for scene in shots if scene.get("host"))
+    if total and on_air / total > HOST_SHARE:
+        notes.append(f"The host is on screen {on_air:.0f} s of {total:.0f} s ({100 * on_air / total:.0f}% of the time, "
+                     f"{hosted} of {len(shots)} shots); about 25% works best: keep her for the hook, cliffhangers, "
+                     "reactions and the ending, and give facts to pictures")
     gestures = Counter(scene["host"].get("gesture") for scene in shots if scene.get("host"))
     for gesture, count in gestures.items():
         if gesture not in (None, "none") and hosted >= 6 and count * 3 > hosted:

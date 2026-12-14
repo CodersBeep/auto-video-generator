@@ -15,6 +15,33 @@ def photo(sid, text, **fields):
             "photo": {"src": "images/commons/x.jpg", "move": "push-in", **fields}}
 
 
+class HostFramingTest(unittest.TestCase):
+    """docs/plan-video-quality-wave3.md A3: a host shot left without a framing takes one from its place in the story."""
+
+    def bare(self, sid, text):
+        return {"id": sid, "narration": text, "duration": 3.0, "hold": 0.4, "host": {}}
+
+    def test_role_picks_the_framing_and_screen_shows_the_last_picture(self):
+        scenes = [self.bare("a", "What happened that night?"), photo("p", "A plane on the tarmac."),
+                  self.bare("b", "Nobody knew."), self.bare("c", "And then the phone rang.")]
+        ct.plan_host_shots(scenes, {"a": "cold_open"})
+        framings = [s["host"]["framing"] for s in scenes if "host" in s]
+        self.assertEqual(framings[0], "close")
+        self.assertEqual(framings[1], "screen")
+        self.assertEqual(scenes[2]["host"]["screen"]["photo"]["src"], "images/commons/x.jpg")
+        self.assertNotEqual(framings[1], framings[2])
+
+    def test_screen_falls_back_when_there_is_no_picture(self):
+        scenes = [self.bare("a", "One."), self.bare("b", "Two."), self.bare("c", "Three.")]
+        ct.plan_host_shots(scenes)
+        framings = [s["host"]["framing"] for s in scenes]
+        self.assertNotIn("screen", framings)
+        self.assertTrue(all(a != b for a, b in zip(framings, framings[1:])))
+
+    def test_framings_are_the_animators(self):
+        self.assertEqual(set(ct.HOST_FRAMINGS), {"wide", "medium", "close", "screen", "angle"})
+
+
 class HostShotsTest(unittest.TestCase):
     def test_framing_and_gesture_never_repeat_and_she_glances_to_the_picture(self):
         scenes = [host("a", "So how did it start?", gesture="open"), host("b", "It started with a line."),
@@ -30,7 +57,8 @@ class HostShotsTest(unittest.TestCase):
 
     def test_too_much_host_is_noted(self):
         scenes = [host(f"h{i}", "A line.") for i in range(4)] + [photo("p", "A picture.")]
-        self.assertTrue(any("host is on 4 of 5" in note for note in ct.plan_host_shots(scenes)))
+        self.assertTrue(any("host is on screen 12 s of 15 s" in note and "4 of 5 shots" in note
+                            for note in ct.plan_host_shots(scenes)))
         self.assertEqual(ct.plan_host_shots([host("h", "A line.")] + [photo(f"p{i}", "x") for i in range(4)]), [])
 
     def test_a_gesture_in_more_than_one_host_shot_in_three_is_noted(self):

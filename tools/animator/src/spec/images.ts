@@ -53,6 +53,7 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         ...(scene.headline?.photo ? [scene.headline.photo] : []),
         ...(scene.host?.beside ? [scene.host.beside.photo] : []),
         ...(scene.map_beside?.photo ? [scene.map_beside.photo] : []),
+        ...(scene.host?.screen?.photo ? [scene.host.screen.photo] : []),
       ];
       for (const photo of photos) {
         if (photo && !usable(photo.src, scene.id, true)) {
@@ -60,7 +61,7 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
           throw new Error(`scene ${scene.id}: ${kind} ${photo.src} is missing`);
         }
       }
-      const clip = scene.clip ?? scene.page?.over_clip ?? scene.map_beside?.clip;
+      const clip = scene.clip ?? scene.page?.over_clip ?? scene.map_beside?.clip ?? scene.host?.screen?.clip;
       if (clip && !usable(clip.src, scene.id, true)) {
         throw new Error(`scene ${scene.id}: clip ${clip.src} is missing`);
       }
