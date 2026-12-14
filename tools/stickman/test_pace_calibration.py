@@ -53,3 +53,33 @@ class PlannerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ElevenLabsTakeTest(unittest.TestCase):
+    """Wave 3 B3: an ElevenLabs take is a long chunk that also reads the series line, so it is matched in pieces."""
+
+    TOPIC = {"chapters": [{"beats": [
+        {"say": "The plane left Kathmandu at four in the afternoon with one hundred and seventy six people."},
+        {"say": "Forty minutes later five men stood up and took the cockpit."}]}]}
+
+    def timed(self, text, start=0.0, step=0.3):
+        return [[start + i * step, start + i * step + 0.25, word] for i, word in enumerate(text.split())]
+
+    def test_a_take_with_the_series_line_is_measured_in_pieces(self):
+        take = self.timed("You're watching History Stories. The plane left Kathmandu at four in the afternoon with one "
+                          "hundred and seventy six people. Forty minutes later five men stood up and took the cockpit.")
+        kept = pace_calibration.topic_takes(self.TOPIC, [take])
+        words = [entry[2] for piece in kept for entry in piece]
+        self.assertNotIn("History", words)
+        self.assertIn("Kathmandu", words)
+        self.assertEqual(words[-1], "cockpit.")
+
+    def test_the_newest_reading_of_a_line_wins(self):
+        old = self.timed("The plane left Kathmandu at four in the afternoon", step=0.5)
+        new = self.timed("The plane left Kathmandu at four in the afternoon", step=0.3)
+        kept = pace_calibration.topic_takes(self.TOPIC, [old, new], ages=[1, 2])
+        self.assertEqual(kept, [new])
+
+    def test_other_topics_are_left_out(self):
+        other = self.timed("Indira Gandhi declared the Emergency on the night of the twenty fifth")
+        self.assertEqual(pace_calibration.topic_takes(self.TOPIC, [other]), [])
