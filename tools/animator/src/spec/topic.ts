@@ -456,7 +456,7 @@ export const Beat = z.object({
   /** 1 to 3 sentences of narration. The beat lasts as long as the voice, plus `hold`. Empty for a soundbite. */
   say: z.string().trim().max(600),
   show: Show.optional(),
-  shows: z.array(CutShow).min(2).optional(),
+  shows: z.array(CutShow).min(1).optional(),
   pictures: z.array(pictureQuery).optional(),
   atmosphere: Atmosphere.optional(),
   over: z.array(Over).max(3).default([]),
@@ -871,12 +871,15 @@ export function topicManifest() {
     beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], pictures[] (extra image search queries), atmosphere? (dust|haze|heat|clouds|rain for photos and clips), over[] (stamp, number, person), transition, hold (seconds of " +
       "silence after the line), music (bed|low|silent|swell)}",
     show: SHOW_TYPES,
-    shows: "Give consecutive pictures from show. After the first, at_word optionally names the first spoken word of that picture.",
-    documentary_pace: "Aim for 1.9 s shots and a mix of roughly 35% presenter, 35% footage, 15% highlighted book pages and " +
-      "10% annotated photos. Aim for a human face in about 85% of frames. Every shot either moves (clip), points (marks), " +
+    shows: "Give consecutive pictures from show (one item is fine). Leave at_word out and check places each cut on a " +
+      "word for you (shots of about 2 s, each within its limit); give at_word after the first only to pin a cut to a " +
+      "word.",
+    documentary_pace: "Aim for 1.9 s shots and a mix of roughly 25% presenter, 30% footage, 20% graphics (maps, " +
+      "timelines, compares, charts, processes), 15% photos and highlighted pages, and 10% other. Aim for a human face in about 85% of frames. Every shot either moves (clip), points (marks), " +
       "proves (page/quote/wiki/headline) or is the host. Cut to fresh pictures in shows around 2 s. Average non-host " +
-      "shots should stay at or below 2.6 s and must stay at or below 3.5 s. Each holds at most 4.5 s unless a page, quote " +
-      "or chart has a timed reveal still running. Use at least two shot types in beats over 6 s, never put two bare " +
+      "shots should stay at or below 2.6 s and must stay at or below 3.5 s. Footage and photos hold at most 4.5 s unless a " +
+      "page or quote has a timed reveal still running; graphics (map, timeline, compare, process, chart) hold up to 7 s " +
+      "and a full-frame number up to 5.5 s. Plan graphics first: at least 3 per video and one per chapter. Use at least two shot types in beats over 6 s, never put two bare " +
       "photos in a row, and keep bare photos to at most 25% of runtime. Use at most one full-screen title per chapter " +
       "and 5% of runtime. Put short terms in keyword overlays on footage or marked photos.",
     stamp: "Over a host shot, use {type: stamp, style: chip, date, at_word or at, duration?} for a typed date chip at the top left.",

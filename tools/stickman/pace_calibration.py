@@ -7,6 +7,7 @@ take (storage/cache/tts/*.words.json, from google_tts.take_for) and prints the t
 
     python3 pace_calibration.py                 # every cached take
     python3 pace_calibration.py a.words.json …  # chosen takes
+    python3 pace_calibration.py --topic topics/ic-814-kandahar.json  # only the takes of one topic's narration
 
 No narration is requested: it only reads what earlier renders already paid for.
 """
@@ -56,9 +57,27 @@ def measure(takes, max_pause=None):
     return {"words": count, "wpm": round(60 / word, 1), "sentence_pause": round(pause, 2)}
 
 
+def spoken_words(text):
+    """Casefolded words without punctuation, to match a take's words to a topic's lines."""
+    return re.findall(r"[\w']+", str(text).casefold().replace("’", "'"))
+
+
+def topic_takes(topic, takes, shortest=5):
+    """The takes whose words are part of the topic's narration, read in chapter order (a take can span beats)."""
+    lines = [beat.get("say", "") for chapter in topic.get("chapters", []) for beat in chapter.get("beats", [])]
+    script = " " + " ".join(word for line in lines for word in spoken_words(line)) + " "
+    kept = []
+    for words in takes:
+        said = [word for _, _, text in words for word in spoken_words(text)]
+        if len(said) >= shortest and f" {' '.join(said)} " in script:
+            kept.append(words)
+    return kept
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("files", nargs="*", type=Path, help="aligned takes (default: every cached take)")
+    parser.add_argument("--topic", type=Path, help="measure only the takes that speak this topic's lines")
     args = parser.parse_args(argv)
     files = args.files or sorted(CACHE.glob("*.words.json"))
     takes = []
@@ -67,6 +86,13 @@ def main(argv=None):
             takes.append(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError) as error:
             print(f"skipped {path.name}: {error}", file=sys.stderr)
+    if args.topic:
+        try:
+            topic = json.loads(args.topic.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            print(f"Cannot read the topic: {error}", file=sys.stderr)
+            return 1
+        takes = topic_takes(topic, takes)
     result = measure(takes)
     if result is None:
         print("Not enough aligned narration to measure. Render a topic first (the takes are cached in "

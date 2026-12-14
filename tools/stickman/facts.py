@@ -499,8 +499,6 @@ MAGNITUDE = re.compile(r"\b(thousand|million|billion|trillion)\b", re.I)
 HEDGE = re.compile(r"\b(?:about|around|roughly|estimated|approximately|circa|nearly|almost|approx\.?|c\.)\s+"
                    r"(?:(?:the|an?|as|at|over|under|between|more|less|than|on|early|late)\s+){0,4}$", re.I)
 POST_HEDGE = re.compile(r"^\s*[,()]?\s*(?:or so\b|by (?:one|some) estimates?\b|approximately\b)", re.I)
-NUMBER_AS_PROSE = re.compile(r"^(?:one (?:of|another|day)|first(?: of all| they| we| you|,)|"
-                             r"second (?:of all| they| we| you|,))", re.I)
 
 
 def date_occurrences(line, tokens):
@@ -534,6 +532,22 @@ def date_occurrences(line, tokens):
         yield Occurrence(Number((year, MONTH_NAME[month[1].lower()], day), "date"), line[start:end], start, end)
 
 
+def prose_number(line, token):
+    """True for a spelled "one" or ordinal that reads as plain prose rather than a figure to source: "one plane", "one
+    of them", "the fifth man", "for the second time". A unit after it makes it a figure ("one hour", handled before
+    this), and so do a ratio ("one in five") and a fraction ("a third", "two thirds")."""
+    text = token.text.casefold()
+    words = re.split(r"[\s-]+", text)
+    if text == "one":
+        ratio = re.match(r"\s+(?:in|out of)\s+([\w,]+)", line[token.end:], re.I)
+        return not (ratio and (ratio[1][0].isdigit() or ratio[1].lower() in NUMBER_WORDS))
+    if words[-1] in ORDINALS and all(word in NUMBER_WORDS for word in words):
+        before = re.search(r"(\w+)\s+$", line[:token.start])
+        fraction = before and (before[1].lower() in ("a", "an") or before[1].lower() in SMALL or before[1].isdigit())
+        return not fraction
+    return False
+
+
 def number_occurrences(line):
     """Normalise displayed and spoken figures, keeping ranges, eras and dates intact."""
     tokens = [Occurrence(Number(value, "decade" if decade else "era" if era else ""),
@@ -554,10 +568,7 @@ def number_occurrences(line):
             consumed = end
             token = Occurrence(Number(token.number.value, UNIT_NAMES[unit[1].lower()]),
                                line[token.start:end], token.start, end)
-        elif not token.number.unit and (text in ("one", "first", "second") and
-                (NUMBER_AS_PROSE.match(line[token.start:]) or
-                 re.search(r"\b(?:this|that|the|each|every|any|which)\s+$", line[:token.start], re.I) and
-                 not re.match(r"\s+\w", line[token.end:]))):
+        elif not token.number.unit and prose_number(line, token):
             continue
         units.append(token)
 

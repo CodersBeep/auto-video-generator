@@ -1,21 +1,33 @@
 # How to write a documentary topic JSON
 
-Dec 13, 2026 · copy of the Claude Doc https://claude.ai/artifact/NPvpCM8tpr9F2u2XJ9Bvfw (the doc is the master; update both)
+Dec 14, 2026 · copy of the Claude Doc https://claude.ai/artifact/NPvpCM8tpr9F2u2XJ9Bvfw (the doc is the master; update both). This copy has the fewer-rounds changes (docs/plan-topic-json-fewer-rounds.md); the Claude Doc does not yet.
 
 ## Agent brief: read this first
 
 You are writing one documentary topic file for the History Stories channel. The job is done only when `python3 tools/stickman/compile_topic.py check <topic.json>` prints `"problems": []`. Notes may remain. The code enforces the rules; this doc tells you how to pass them on the first or second try.
 
+**Common first-run failures** (each cost a round on IC-814; avoid them before the first run)
+
+- **Cues by hand.** Leave `at_word` out of `shows`: `check` places every cut itself, each shot between 1.8 s and its limit, on a word that does not split a phrase, and it keeps a date chip's 7 words. Write `at_word` only to pin a cut to one word. If a beat has too many or too few shows, the problem says how many it needs ("9.8 s of speech needs 3 to 5 shots; it has 2").
+- **Limits per shot.** Footage and photos hold at most 4.5 s, graphics (map, timeline, compare, process, chart) 7 s, a full-frame `number` 5.5 s, the host 8 s. A beat over 6 s needs two shot types.
+- **Format.** At most 3 sentences and 60 words a beat. Captions at most 8 words and 48 characters. A one-picture beat may use `show` or a one-item `shows`.
+- **Facts wording.** Number words count as figures: "two days", "three wars". "One" as an article ("one plane", "one of them") and ordinals ("the first demand", "the fifth man") don't count, unless a unit follows ("one hour", "first 3 days"). Captions and labels are checked too.
+- **Licences.** GFDL-only photos are refused (the GFDL wants its whole text beside the picture); many aviation and news photos on Commons are GFDL. Use AP footage or a CC BY or CC BY-SA photo instead.
+- **Footage budget.** One YouTube video gives at most 20 s an episode, and one clip at most 6 s. When you use a video twice, start the second use about 9 s after the first. A written `start` too near a video's end moves back so the clip ends with the video (`check` notes it).
+- **Graphics.** A full episode needs at least 3 and one in every body chapter, or `check` fails (the render queue only notes it, so older episodes still render). Plan them before footage (Workflow step 3).
+- **Run `check --quick` first.** It lists every schema, facts, timing and graphics problem at once in a few seconds, with a table of each beat's shots. The full `check` then adds the media (licences, clip lengths, dark stretches) once at the end.
+
 **Workflow**
 
 1. **Research.** Open the source pages you take facts from; a search snippet is not a source. Write the `facts` ledger first. Every date, number and name in the narration must match a ledger entry.
 2. **Outline** with the episode shape below. Write `say` lines before choosing pictures.
-3. **Find footage.** List candidates with `yt-dlp "ytsearch10:<query>" --print "%(id)s | %(title)s | %(channel)s | %(duration)s"`. Prefer archive channels: Prasar Bharati Archives, AP Archive, British Pathé, Reuters, ITN. Save the list to `storage/episodes/<id>/footage-candidates.md`. A fixed `youtube` id **must** have a `start`; get one from the code's own clean-shot finder, run from `tools/stickman`: `python3 -c "import clips; c=clips.youtube_candidate(clips.youtube_metadata(clips.youtube_url('ID'))); print(clips.auto_start(c, 3.5))"`. When you use one video twice, start the second use about 9 s later. Use `youtube_search` (no `start`) only for generic footage, and never for a key moment: searches often find nothing, or the wrong thing.
-4. **Check every soundbite by ear, in text.** Download the speech audio (`yt-dlp -f bestaudio -x --audio-format wav`), transcribe it with faster-whisper (`storage/cache/align-venv/bin/python`, model `small`, `word_timestamps=True`), and set `start` from the word times. Confirm the speaker and date from the video's own title card or transcript, not from its YouTube title alone. Write the `subtitles` yourself.
-5. **Write the beats** with the beat rules below.
-6. **Look at the footage.** For every fixed clip, grab one frame 1.5 s after its `start` (`yt-dlp --download-sections "*START-END"`, then `ffmpeg -ss 1.5 -frames:v 1`), put the frames on one contact sheet and look at it. Automatic starts often land on a title card, a burnt-in subtitle, the wrong person or the wrong side's spokesman, or something graphic. For a bad one, download the video at 240p, sample a frame every 10–40 s onto a sheet, and pick the moment yourself. Never show dead bodies.
-7. **Run `check`, fix every problem, run it again.** Repeat until there are no problems. The first run downloads pictures and clips, so it takes minutes. Expect 2 to 4 rounds; the shot times are estimated from word counts, so some cuts only show up as too long after a run. The table "Fixing check problems" gives the fix for each message.
-8. **Stop there.** Do not run `preview.py`: the narrated render costs money and the owner starts it. The contact sheet is made by whoever can launch Chromium.
+3. **Plan the graphics.** List each chapter's maps, timelines, compares, charts and processes before you look for footage, using the trigger lines below ("Graphics first"). Search footage only for what is left.
+4. **Find footage.** List candidates with `yt-dlp "ytsearch10:<query>" --print "%(id)s | %(title)s | %(channel)s | %(duration)s"`. Prefer archive channels: Prasar Bharati Archives, AP Archive, British Pathé, Reuters, ITN. Save the list to `storage/episodes/<id>/footage-candidates.md`. A fixed `youtube` id **must** have a `start`; get one from the code's own clean-shot finder, run from `tools/stickman`: `python3 -c "import clips; c=clips.youtube_candidate(clips.youtube_metadata(clips.youtube_url('ID'))); print(clips.auto_start(c, 3.5))"`. When you use one video twice, start the second use about 9 s later. Use `youtube_search` (no `start`) only for generic footage, and never for a key moment: searches often find nothing, or the wrong thing.
+5. **Check every soundbite by ear, in text.** Download the speech audio (`yt-dlp -f bestaudio -x --audio-format wav`), transcribe it with faster-whisper (`storage/cache/align-venv/bin/python`, model `small`, `word_timestamps=True`), and set `start` from the word times. Confirm the speaker and date from the video's own title card or transcript, not from its YouTube title alone. Write the `subtitles` yourself.
+6. **Write the beats** with the beat rules below. List the pictures in `shows` and leave `at_word` out; the cuts are placed for you.
+7. **Look at the footage.** For every fixed clip, grab one frame 1.5 s after its `start` (`yt-dlp --download-sections "*START-END"`, then `ffmpeg -ss 1.5 -frames:v 1`), put the frames on one contact sheet and look at it. Automatic starts often land on a title card, a burnt-in subtitle, the wrong person or the wrong side's spokesman, or something graphic. For a bad one, download the video at 240p, sample a frame every 10–40 s onto a sheet, and pick the moment yourself. Never show dead bodies.
+8. **Run `check --quick`, fix every problem, run it again.** It takes seconds and lists every problem it can find without media, together. Its `timing` table shows each beat's shots with estimated seconds, `*` on any outside 1.8 s to its limit, and `@word` where each cut lands: `the-price  host 3.6 | clip 3.3 @190 | clip 2.4 @India`. When it is clean, run the full `check` once: it downloads pictures and clips (minutes) and adds the media problems. Expect 2 or 3 rounds. The table "Fixing check problems" gives the fix for each message.
+9. **Stop there.** Do not run `preview.py`: the narrated render costs money and the owner starts it. The contact sheet is made by whoever can launch Chromium.
 
 **Episode shape (every episode)**
 
@@ -27,7 +39,7 @@ You are writing one documentary topic file for the History Stories channel. The 
 | End | `end` | 1 | One line echoing the hook, no picture (`say` only). |
 
 - Narration: 380–450 words in total, about 3.5 minutes. Beats: 25–30.
-- Shows across the episode, as a guide: host 25%, clips 35%, photos 20%, pages 10%, other (number, headline, wave) 10%.
+- Shows across the episode, as a guide: host 25%, footage 30%, graphics 20% (maps, timelines, compares, charts, processes), photos and pages 15%, other (number, headline, wave) 10%. At least 3 graphics and one in every body chapter are required.
 - 1–2 soundbites per episode when a real speech exists; never more than 3.
 - `meta`: `id` (kebab case, same as the file name), `title`, `series: "History Stories"`, `publish_at` (`2099-01-01T00:00:00+05:30` until scheduled) and `youtube` (title, description, 5 tags). Top level: `version: 2`, `subject` (the Wikidata id of the topic).
 
@@ -55,7 +67,21 @@ Write for the ear: short punchy sentences after long ones, contractions, rhetori
 - **Give the host the talking, and pictures the facts.** She carries the hook, the cliffhangers, the reactions and the ending; dates, numbers and events go on pictures. Aim for about 25% host shots; `check` notes more than 30%.
 - `tools/stickman/topics/india-vs-pakistan.json` is the model script for these rules.
 
+**Graphics first** (`check` notes a line that calls for one and has none)
+
+Footage and the host carry the feeling; graphics explain. Give each of these lines a graphic:
+
+- A line naming 2 or more places in order: a route map (`map` with `routes` and `pins`). A map without `zoom_from` opens on its view with no zoom, so a short map shot shows its pins at once.
+- A line naming 2 or more years: a `timeline`.
+- Two numbers set against each other: a `compare` or `chart`.
+- A cause and effect, or steps against the clock ("28 minutes later", "too late", "which meant"): a `process`.
+- A person with no usable photo or clip: a silhouette name card (`person` with no `cast`). It counts toward the graphics, but holds 4.5 s like other name cards.
+
+Graphics hold up to 7 s, so a timeline of 4 events fits: give each event its year as `at_word`, about a second apart. IC-814's final chapter ends on one (1999 → 2000 → 2001 → 2019).
+
 **What the compiler now chooses for you** (leave these out unless you want something specific)
+
+- Cuts in `shows`: where each picture starts. Without `at_word`, shots run about 2 s in a documentary, each within its limit, and avoid starting a shot on "the", "of", "and" or the like mid-phrase.
 
 - Host shots: the framing (medium, close, angle, never the same twice in a row), a gesture from the line (a question shrugs, a number counts, "look" points; never the same twice in a row), and a glance toward the picture that follows. A written `gesture` is kept; `"open"` is treated as unset. The mouth follows the voice (Rhubarb lip sync, or the voice's loudness when Rhubarb isn't installed).
 - Photo moves: a pull-out for a reveal or a big number, a pan for crowds, borders and rivers, a zoom to a marked face when its word lands, one fast punch-in on a hard word ("missiles", a date) every 15 s or more, otherwise a push-in. Each move is fastest on its word. A written `move` is kept.
@@ -65,7 +91,7 @@ Write for the ear: short punchy sentences after long ones, contractions, rhetori
 **Beat rules**
 
 - `say`: 1–2 sentences, each under 20 words, one idea each. Write numbers as the narrator should say them ("eighty-one lakh"); the ledger keeps the digits.
-- A beat over about 12 words needs `shows` with 2 or more pictures, cut on `at_word`. Each `at_word` must be a word in that beat's `say`, later than the previous cue, and leave at least 1.8 s for each show.
+- A beat over about 12 words needs `shows` with 2 or more pictures; the cuts are placed for you. A written `at_word` must be a word in that beat's `say`, later than the previous cue, and leave at least 1.8 s for each show; if it doesn't, the problem names a word that works.
 - Put a host shot every 2–3 beats, with `framing` varied: `medium`, `close`, `angle`. Use the host as the cutaway when a picture would hold too long.
 - Never two bare photos in a row: give a photo `marks` or a `keyword`, or use a clip.
 - A page highlight must be words the narrator speaks early in that shot.
@@ -76,8 +102,11 @@ Write for the ear: short punchy sentences after long ones, contractions, rhetori
 
 | Message contains | Fix |
 | --- | --- |
-| `holds 5.2 s; documentary shots hold at most 4.5 s` | Add a show partway through with `at_word`, often a host shot. |
-| `shows need at least 1.8 seconds each` | Move an `at_word` one or two words later, or drop a show. |
+| `needs 3 to 5 shots; it has 2` | Add a show (often a host shot) to that beat; leave its `at_word` out. "has 4, so drop a show" means the reverse. |
+| `the written cues leave a shot outside 1.8 to its limit` | Move the `at_word` to the word the message names, or leave it out. |
+| `holds 5.2 s; documentary shots hold at most 4.5 s` | Add a show to the beat (no `at_word` needed), often a host shot. |
+| `shows need at least 1.8 seconds each` | Drop a show, or lengthen the line. |
+| `has no graphic` or `the video has 2 graphics` | Add a map, timeline, compare, chart, process or silhouette name card (see "Graphics first"). |
 | `the page needs 5.7s to come in and be read` | Highlight words spoken earlier, shorten the highlight, or move the next cut later. |
 | `a documentary beat over 6 s needs at least two shot types` | Add a host shot or a different picture type to that beat. |
 | `bare photos in a row` | Add `marks` or a `keyword` to one, or swap it for a clip. |
@@ -85,31 +114,32 @@ Write for the ear: short punchy sentences after long ones, contractions, rhetori
 | `is not spoken in this shot` | The `at_word` is missing from `say`, or comes before the previous cue. |
 | `no face was found under the name tag` | Move the circle onto the face (use `compile_topic.py marks <topic> <beat>`), or drop the label. |
 | `the date chip must start on a host shot` | Put the chip on a beat whose first show is the host. |
+| note: `the date chip has 4 spoken words before the cut` | Move the next cut to the word it names, or leave that `at_word` out. |
 | `use a period headline or set retrospective` | Use a headline from the time, or set `"retrospective": true`. |
 | `a soundbite lasts 4 to 15` | Change the soundbite's `duration`. |
 | `yt-dlp could not process clip` with `403` | A passing YouTube error. Run `check` again. |
-| render stops: `Picture <id> needs more reading time before its cut` | An overlay (usually a date chip) needs longer than the voice gives that shot. Start the chip on the line's first word, shorten it to 2.5 s, or move the next cut later. Don't change `say`, so the re-run reuses the narration. |
+| render stops: `Picture <id> needs more reading time before its cut` | An overlay (usually a date chip) needs longer than the voice gives that shot. Placed cuts keep 7 words for a chip, so this comes from a written `at_word`: remove it or move it later. Don't change `say`, so the re-run reuses the narration. |
 | `could not find` a picture or file | Copy the exact `File:` title from the Commons page, or pick another picture. |
 | `no unused freely licensed picture found` | The search is too specific ("Srinagar civilian streets 1990 historical photograph"). Use 2–3 words, a fixed `file`, or a clip instead. |
 | `no relevant footage with time left in the 20-second per-video budget` | The `youtube_search` found nothing usable. Pick a fixed `youtube` id with a `start`. |
-| `start is required for a YouTube ID` | Get a `start` from `clips.auto_start` (see Workflow step 3). |
+| `start is required for a YouTube ID` | Get a `start` from `clips.auto_start` (see Workflow step 4). |
 | `YouTube clip duration must be positive and at most 6 seconds` | The clip covers too many words. Cut to the host or another picture partway through. |
 | `unsourced number` in a caption | Caption text is checked too: write "Refugees on the move", not the source title "1,000,000 Indians On The Move". |
 | `3 clips in a row` | Start one of the beats with a host shot. A soundbite counts as a clip. |
-| `the number reveal runs past the end of the scene` | Give the `number` shot about 6–7 words. |
+| `the number reveal runs past the end of the scene` | Give the `number` shot about 6–7 words; it may hold up to 5.5 s. |
 
 **Limits that are easy to miss** (found by the first agent test, 2026-12-13)
 
 - Captions are at most 8 words and 48 characters. A longer one fails with only `Invalid input`.
 - Every figure on screen is checked against the ledger, captions included; even `'91` counts as a number.
 - Number words in `say` count as numbers: "two days", "three wars", "five weeks", "four days". Give each its own fact (`"value": "2 days"`), or reword ("a fortnight later" needs no fact). Write dates as digits ("22 October 1947"), like the model topic.
-- `at_word` matches the first matching word after the previous cue, case ignored. A common word such as "The" or "And" can catch an earlier "the" in the same sentence: cue on a word that appears only once.
-- The estimate counts words, not syllables: "nineteen forty-seven" counts as one word. Leave 5 words between cues even when they are long ones.
-- Media problems arrive one per round (the first missing picture stops the check), so fix every risky search before the first run.
+- A written `at_word` matches the first matching word after the previous cue, case ignored. A common word such as "The" or "And" can catch an earlier "the" in the same sentence: cue on a word that appears only once, or leave it out.
+- The estimate counts words, not syllables: "nineteen forty-seven" counts as one word.
+- Media problems arrive one per round in the full `check` (the first missing picture stops it), so fix every risky search before that run.
 - The YouTube description, with all credits and sources, is at most 5,000 bytes. Use one URL and one source name per document across facts and pages, and keep page-level references in your notes.
-- A `number` shot needs about 2.5 s to count up; give it a few more words than a picture.
-- A date chip can lengthen its host shot. Start it on the first word of the line (`at_word` = that word), give it `"duration": 2.5`, and leave at least 7 spoken words before the next cut. The real voice is faster than the estimate, so a chip that passes `check` can still stop the render with `Picture <id> needs more reading time before its cut`, after the paid narration is made. A re-run with the same `say` lines reuses the recorded narration from the cache, so only change cues and overlays when you fix it.
-- The check stops at the first kind of error (schema, then ledger, then media, then timing), so a clean round can uncover new problems.
+- A `number` shot needs about 2.5 s to count up and may hold up to 5.5 s; give it a few more words than a picture.
+- A date chip can lengthen its host shot. Start it on the first word of the line (`at_word` = that word) and give it `"duration": 2.5`; placed cuts then keep 7 spoken words before the next cut. A written cut closer than that is kept with a note, and can stop the render with `Picture <id> needs more reading time before its cut` after the paid narration is made. A re-run with the same `say` lines reuses the recorded narration from the cache, so only change cues and overlays when you fix it.
+- The full `check` stops at the first kind of error (schema, then ledger, then media, then timing), so a clean round can uncover new problems. `check --quick` runs the schema, ledger, timing and graphics together, so run it first.
 - Shot times are estimated from word counts; the real voice differs a little, and the render refits the cuts to it.
 - In a git worktree, tools use the main checkout's `storage/cache` (speech recogniser, clip cache), so `storage/cache/align-venv/bin/python` means the main checkout's path.
 - The shot mix percentages count shots, as a guide; only the pace rules are enforced.
@@ -122,7 +152,7 @@ Write for the ear: short punchy sentences after long ones, contractions, rhetori
 - [ ] Each soundbite's words, speaker and date were confirmed from its transcript.
 - [ ] The episode shape matches the table above: hook, 3 cliffhanger chapters, final blow, echo ending.
 - [ ] No YouTube video is used for more than 20 s in total.
-- [ ] You looked at a frame of every fixed clip (Workflow step 6).
+- [ ] You looked at a frame of every fixed clip (Workflow step 7).
 
 **Who writes topic files.** A chat model without tools (ChatGPT in a browser, for example) cannot search footage, transcribe soundbites, look at frames or run `check`, so its files fail. The 2026-12-13 test failed 13 times, with a date-line hook and no causes for the wars. Topic files are written by an agent that can run the workflow above. A chat model's draft can be used as raw notes for the script only.
 
@@ -202,7 +232,7 @@ A beat is 1 to 3 sentences (at most 60 words) and the picture or pictures shown 
 
 **Several pictures in one line: `shows`**
 
-Each picture after the first starts when the voice says its `at_word`. The first picture never has an `at_word`; it starts with the line.
+The first picture starts with the line; each later one starts on a word that `check` picks (shots of about 2 s, each within its limit). To pin a cut, give that picture an `at_word`: it starts when the voice says that word. The first picture never has an `at_word`.
 
 ```json
 {
@@ -210,7 +240,7 @@ Each picture after the first starts when the voice says its `at_word`. The first
   "say": "Rain ran off the streets into covered drains, and the drains fed the reservoirs.",
   "shows": [
     {"type": "photo", "search": "Dholavira street drain"},
-    {"type": "photo", "search": "Dholavira reservoir", "move": "pull-out", "at_word": "reservoirs"}
+    {"type": "photo", "search": "Dholavira reservoir", "move": "pull-out"}
   ]
 }
 ```
@@ -219,7 +249,7 @@ Each picture after the first starts when the voice says its `at_word`. The first
 | --- | --- |
 | `id` | Unique in the file; lower-case words joined by hyphens. |
 | `say` | What the voice reads. Short spoken sentences; write numbers the way they should be read. |
-| `show` / `shows` | One picture, or 2 or more pictures cut on words. Use one of them, not both. |
+| `show` / `shows` | One picture, or pictures cut on words (a one-item `shows` is fine). Use one of them, not both. |
 | `pictures` | Extra image search queries; long photo beats are split and filled from these. |
 | `over` | Up to 3 overlays (`stamp`, `number`, `person`) laid over story and map pictures. A `number` with `style: "ring"` and a `person` with `style: "strap"` (red name strap) may also go over a photo, clip or host shot. |
 | `transition` | How this beat comes in: `cut`, `dissolve`, `leak` (warm film burn), `fade-black`, `fade-white`, `whip`, `wipe`, `slide`, `double-exposure`. Leave out for the automatic choice: in a documentary a cut, with a light leak on a jump in years and a whip on "then" or "next" (at most 1 in 4 shots); plain cuts around the host. |
@@ -228,8 +258,8 @@ Each picture after the first starts when the voice says its `at_word`. The first
 
 **Timing rules**
 
-- `at_word` must be a word that appears in `say` after the previous cut, written the same way (case and punctuation are ignored).
-- Every picture needs at least 1.8 seconds of speech, so leave about 5 words between cuts.
+- Cuts without `at_word` are placed for you. A written `at_word` must be a word that appears in `say` after the previous cut, written the same way (case and punctuation are ignored).
+- Every picture needs at least 1.8 seconds of speech, about 5 words.
 - Aim for a new picture every 2 to 4 seconds; that is roughly 6 to 10 spoken words.
 - A beat shorter than 3 seconds flashes by: join it to the next one.
 
@@ -355,7 +385,7 @@ Clips (footage and soundbites) play full screen by default, the way Dhruv shows 
 {"type": "clip", "youtube_search": "Indira Gandhi 1975 emergency archive"}
 ```
 
-- `youtube` is the 11-character video ID. `start` (seconds into the video) is required with it; get it from `clips.auto_start` or pick it from a frame sheet (Workflow steps 3 and 6).
+- `youtube` is the 11-character video ID. `start` (seconds into the video) is required with it; get it from `clips.auto_start` or pick it from a frame sheet (Workflow steps 4 and 7).
 - `youtube_search` lets the code find and pick the footage itself.
 - `duration` is at most 6 s per use, and one video gives at most 20 s per episode. Clips are muted.
 - The credit reads "COURTESY: <channel>"; `courtesy` overrides the channel name. Logos of AP, ITN, Reuters and British Pathé are cropped.
@@ -427,13 +457,14 @@ These are on top of the pacing rules below.
 
 | Rule | Limit | Fix |
 | --- | --- | --- |
-| One shot | at most 4.5 s | Add a second show with `at_word`, often a host cutaway. |
+| One shot | footage and photos at most 4.5 s; graphics (map, timeline, compare, process, chart) 7 s; a full-frame number 5.5 s; the host 8 s | Add a show to the beat, often a host cutaway. |
 | Average non-host shot | aim for 2.6 s; fails over 3.5 s | Cut to fresh pictures about every 2 s. |
 | Beat over 6 s | needs 2 or more shot types | Mix the host with a clip, photo or page. |
 | Bare photos | never two in a row; at most 25% of shots | Add marks or a keyword, or use a clip. |
 | Full-bleed photos | at most 1 in 4 photo shots (clips are full screen and do not count) | Leave photos framed. |
 | Title cards | at most 1 per chapter or 5% of runtime | Use a keyword over footage instead. |
-| Show length | at least 1.8 s each | Move `at_word` to a later word. |
+| Show length | at least 1.8 s each | Drop a show, or move a written `at_word` to a later word. |
+| Graphics | at least 3 a video, one in every body chapter | Add a map, timeline, compare, chart, process or silhouette name card. |
 | Soundbites | 4–15 s, at most 3 | Exempt from the 4.5 s rule, but they count toward the average. |
 
 ## Pictures: where they come from
@@ -494,14 +525,14 @@ Every number, year, date, measurement and percentage in the narration or on scre
 
 ## Pacing rules and common errors
 
-**For documentaries the stricter limits in "Documentary pace rules" apply:** a shot holds at most 4.5 s, not the 6.5 s or 5 s below.
+**For documentaries the stricter limits in "Documentary pace rules" apply:** footage and photos hold at most 4.5 s (graphics 7 s), not the 6.5 s or 5 s below.
 
 The check runs the quality gate on the compiled video. It passes only when every rule below holds.
 
 | Rule | Limit | Fix |
 | --- | --- | --- |
 | Beat length | at least 3 s | Join a short beat to its neighbour. |
-| Photo hold | at most 6.5 s per photo | Add a second picture with `at_word`, add `pictures` queries, or split the line. |
+| Photo hold | at most 6.5 s per photo | Add a second picture to `shows`, add `pictures` queries, or split the line. |
 | Story shot hold | at most 5 s between cuts | Split the line or add a picture. |
 | Nothing new on a card | at most 8 s | Reveal its parts on later words (`at_word` on items) or shorten the line. |
 | Heading alone on a step card | at most 2.5 s before the first part | Time the first item to an earlier word. |
@@ -515,9 +546,9 @@ The check runs the quality gate on the compiled video. It passes only when every
 | --- | --- | --- |
 | `the first picture starts at the first word` | The first entry in `shows` has an `at_word`. | Remove it from the first entry. |
 | `needs its at_word after the preceding cut` | The word is not in `say`, or comes before the previous cut. | Use a word that appears later in the line, spelled the same. |
-| `shows need at least 1.8 seconds each` | Cuts are too close together. | Pick words further apart, or use fewer pictures. |
+| `shows need at least 1.8 seconds each` | Too many pictures for the line. | Use fewer pictures, or lengthen the line. |
 | `use an exact Commons title beginning with File:` | The `file` value is a URL or is missing `File:`. | Copy the title from the Commons page, starting with `File:`. |
-| `... is not allowed` (licence) | The picture is NC, ND or unknown. | Choose another picture. |
+| `... is not allowed` (licence) | The picture is NC, ND, GFDL-only or unknown. | Choose another picture; for GFDL, AP footage or a CC BY or CC BY-SA photo. |
 | unsourced number in beat ... | A figure has no ledger fact. | Add the fact with a source, or remove the figure. |
 | `holds ... s with one move` | One photo is on screen too long. | Add a picture or split the line. |
 | `the end card shows the line itself; leave out show and over` | The `end` beat has a picture. | Remove `show` and `over` from the end beat. |

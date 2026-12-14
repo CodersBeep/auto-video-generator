@@ -153,12 +153,21 @@ def drawing_problems(episode):
     return found
 
 
-def check(topic, *, folder=None):
+def check(topic, *, folder=None, quick=False):
     """(problems, notes): problems stop the job; notes say what the compiler chose for the writer to look at. The
-    same check the job queue runs (episode_job.py): schema, YouTube copy, then the compiled episode's drawing."""
+    same check the job queue runs (episode_job.py): schema, YouTube copy, then the compiled episode's drawing, and a
+    full documentary needs its graphics (the queue only notes those). With quick, every media-free problem at once
+    (episode_job.topic_report)."""
     import episode_job
 
-    return episode_job.topic_problems(topic, folder=folder)
+    return episode_job.topic_problems(topic, folder=folder, quick=quick, graphics=True)
+
+
+def check_report(topic, *, folder=None, quick=False):
+    """check's problems and notes with the per-beat timing table: {"problems", "notes", "timing"}."""
+    import episode_job
+
+    return episode_job.topic_report(topic, folder=folder, quick=quick, graphics=True)
 
 
 def event_dates(text, *, latest=False):
@@ -654,8 +663,9 @@ def clip_look(show):
     return {key: show[key] for key in ("grade", "caption", "atmosphere", "frame") if key in show}
 
 
-def prepare_youtube_scenes(pending):
-    """Reserve explicit IDs first, then choose search results within their remaining budget."""
+def prepare_youtube_scenes(pending, notes=None):
+    """Reserve explicit IDs first, then choose search results within their remaining budget. A written start too
+    near the video's end moves back so the excerpt ends with the video (clips.fit_start), with a note."""
     used = defaultdict(float)
     for scene, show, duration in pending:
         if soundbites.is_soundbite_show(show):
@@ -689,7 +699,12 @@ def prepare_youtube_scenes(pending):
                     candidate = clips.youtube_candidate(metadata[ident], search=key == "youtube_search")
                     if candidate.id != ident:
                         raise clips.ClipError("YouTube returned a different video ID")
-                    start = show["start"] if "start" in show else clips.auto_start(candidate, duration)
+                    if "start" in show:
+                        start, moved = clips.fit_start(candidate, show["start"], duration)
+                        if moved and notes is not None:
+                            notes.append(f"beat {scene['id']}: {moved}")
+                    else:
+                        start = clips.auto_start(candidate, duration)
                     bite = soundbites.is_soundbite_show(show)
                     prepared = clips.prepare_youtube(candidate, start=start, duration=duration,
                                                      courtesy=show.get("courtesy"), audio=bite)
@@ -1265,14 +1280,19 @@ def fill_photo(beat, show, text, duration, spoken, finder, title, *, documentary
             for picture, a, b, begin, end in zip(pictures, marks, marks[1:], times, times[1:])]
 
 
-def expand_shows(beats, used, finder, title, *, documentary=False):
+def expand_shows(beats, used, finder, title, *, documentary=False, notes=None):
     for beat in beats:
         authored = beat.get("shows")
         if not authored and beat["show"]["type"] not in ("photo", "cutout", "split", "page", "host", "map"):
             yield beat
             continue
         duration = speech_seconds(beat["say"]) + beat["hold"]
-        parts = shot_pacing.authored_parts(beat, duration, documentary=documentary) if authored else [(beat["say"], duration)]
+        if authored:
+            parts, _, said = shot_pacing.place_cues(beat, duration, documentary=documentary)
+            if notes is not None:
+                notes += said
+        else:
+            parts = [(beat["say"], duration)]
         spoken = shot_pacing.word_starts({"narration": beat["say"]})
         slots, offset = [], 0
         for index, (show, (text, duration)) in enumerate(zip(authored or [beat["show"]], parts)):
@@ -1411,7 +1431,7 @@ def compile_topic(topic, *, stage=True, folder=None):
             beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
-        for beat in expand_shows(beats, used, finder, meta["title"], documentary=documentary):
+        for beat in expand_shows(beats, used, finder, meta["title"], documentary=documentary, notes=notes):
             show = beat["show"]
             kind = show["type"]
             youtube_clip = kind == "clip" and ("youtube" in show or "youtube_search" in show)
@@ -1507,7 +1527,7 @@ def compile_topic(topic, *, stage=True, folder=None):
             if beat.get("transition"):
                 written_transitions.add(beat["id"])
             scenes.append(scene)
-    prepare_youtube_scenes(youtube)
+    prepare_youtube_scenes(youtube, notes)
     hand_offs(scenes)
     if not any((scene.get("card") or {}).get("series") for scene in scenes):
         scenes.append(series_card(meta, identity))  # a topic with no chapters of its own still names its series
@@ -1893,6 +1913,8 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     checking = commands.add_parser("check", help="validate a topic file and the episode it compiles to")
     checking.add_argument("topic", type=Path)
+    checking.add_argument("--quick", action="store_true",
+                          help="schema, facts, timing and graphics problems all at once, with no media (seconds)")
     marking = commands.add_parser("marks", help="write a 10×10 source grid for a photo or clip shot")
     marking.add_argument("topic", type=Path)
     marking.add_argument("beat", help="beat id, or beat:shot-number for a beat with several pictures")
@@ -1907,9 +1929,9 @@ def main(argv=None):
         print(json.dumps({"problems": [f"Cannot read the topic: {error}"], "notes": []}))
         return 1
     if args.command == "check":
-        found, notes = check(topic, folder=args.topic.parent)
-        print(json.dumps({"problems": found, "notes": notes}, ensure_ascii=False))
-        return 1 if found else 0
+        report = check_report(topic, folder=args.topic.parent, quick=args.quick)
+        print(json.dumps(report, ensure_ascii=False, indent=1))
+        return 1 if report["problems"] else 0
     found, topic = schema_check(topic)
     if found:
         print("\n".join(found), file=sys.stderr)
