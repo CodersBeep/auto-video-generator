@@ -229,6 +229,9 @@ def main():
 
                 # The YouTube copy with the chapter list from the real chapter start times, for the Java app.
                 copy = compile_topic.youtube_copy(topic, rendered)
+                # Wave 3 E3: the upload sheet (title options, chapters, tags, thumbnail words, end-screen timing).
+                output.with_suffix(".upload.txt").write_text(compile_topic.upload_package(topic, rendered, copy),
+                                                             encoding="utf-8")
             else:
                 from episode_packaging import courtesy_sources
                 from youtube_packaging import attributed_description

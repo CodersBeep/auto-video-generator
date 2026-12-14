@@ -769,9 +769,22 @@ export const Topic = z.object({
     /** A multi-war story's years (wave 3 D6), 3 to 7 in order ("1947", "1965", "1971", "1999", "2025"): a strip along
      *  the foot of every chapter card with that chapter's `year` lit. */
     timeline_strip: z.array(z.string().trim().min(1).max(12)).min(3).max(7).optional(),
+    /** The ending (wave 3 E2): the closing line over the strongest picture, then clear space for YouTube's
+     *  end-screen elements while the voice points to the next video. `picture` is a beat id (left out: the last
+     *  photo or clip of the final chapter), `next` the next video's title, `line` the spoken pointer in full;
+     *  `off: true` keeps the plain end card. */
+    end_screen: z.object({picture: z.string().trim().min(1).max(80).optional(), next: z.string().trim().min(3).max(80)
+      .optional(), line: z.string().trim().min(8).max(160).optional(), off: z.literal(true).optional()}).strict()
+      .optional(),
     /** What the voice says on the series card. Left out: "You're watching <series>." (with the channel when
      * CHANNEL_NAME is set); false keeps the card silent. */
     series_line: z.union([z.string().trim().min(8).max(120), z.literal(false)]).optional(),
+    /** The upload sheet beside the video (wave 3 E3): more title options to choose from, and 1-3 thumbnail
+     *  phrases of 2-4 words for the yellow strip. No words like "terrorist" in either. */
+    upload: z.object({titles: z.array(z.string().trim().min(1).max(100)).max(4).optional(),
+      thumbnail_words: z.array(z.string().trim().min(3).max(30)
+        .refine(words => words.split(/\s+/).length >= 2 && words.split(/\s+/).length <= 4, "use 2 to 4 words"))
+        .min(1).max(3).optional()}).strict().optional(),
     publish_at: z.string().trim().min(10).max(40),
     youtube: z.object({
       title: z.string().trim().min(1).max(100),
@@ -952,6 +965,8 @@ export function topicManifest() {
     post: "{name, handle?, date, text, url, portrait? (Commons File: title), replies?, likes?, at_word or at}: sourced post with a timed quote reveal.",
     title: "{text (1–3 words, up to 14 characters per line), sub?, style (glow|slam|type|count), colour (#RRGGBB), at_word or at}: a full-frame kinetic title; count takes numeric text.",
     timeline_strip: "meta.timeline_strip: 3 to 7 years in order (\"1947\", \"1965\", \"1971\", \"1999\", \"2025\") for a multi-war story; each chapter's `year` is lit on its chapter card as a marker slides to it from the last chapter's year.",
+    upload: "meta.upload {titles? (up to 4 more title options), thumbnail_words? (1-3 phrases of 2-4 words for the thumbnail's yellow strip)}: written into <video>.upload.txt with the description, chapters from the real chapter-card times, tags and where the end screen starts. Keep words like \"terrorist\" out of titles and thumbnails.",
+    end_screen: "meta.end_screen {picture? (a beat id), next? (the next video's title), line? (the spoken pointer), off?}: a documentary ends on its closing line over the strongest picture (the last photo or clip of the final chapter unless picture names a beat), then 7 s of clear space for YouTube's end-screen elements while the voice points to the next video.",
     card_style: "chapter.card_style: dark, footage (the title over the chapter's first photo or clip, darkened and held) or map (over the chapter's first map, fully drawn). Left out in a documentary, the compiler rotates the three so no two chapter cards in a row match.",
     chapter_style: "meta.chapter_style: dark gives chapter and legacy cards a dark gradient and a chapter number in order. Default for topics without a tradition and for History Stories.",
     compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +

@@ -22,6 +22,7 @@ CHAPTER_LENGTH = 2.5
 HOOK_BEATS = 2
 CTA_PAUSE = 0.7
 CTA_HOLD = 0.9
+END_SCREEN = 7.0   # wave 3 E2: seconds of clear end-screen space after the closing line (YouTube needs 5-20)
 DOCUMENTARY_CTAS = (
     "If you enjoyed this story, subscribe for more, and tell me in the comments what I should explore next.",
     "For more stories like this one, subscribe, and leave the next topic you want in the comments.",

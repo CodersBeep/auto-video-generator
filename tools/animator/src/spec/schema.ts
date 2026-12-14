@@ -1216,7 +1216,13 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
     emblem: z.string().min(1).max(48).optional(),
     /** The series card after a topic's opening: the series name (the episode's `series`), the title and the mark. */
     series: z.literal(true).optional(),
-    subscribe_at: z.number().nonnegative().optional(), end_at: z.number().nonnegative().optional()}).optional(),
+    subscribe_at: z.number().nonnegative().optional(), end_at: z.number().nonnegative().optional(),
+    /** The end card's picture (wave 3 E2): a scene id whose photo or clip holds still behind the closing line. */
+    picture: id.optional(),
+    /** The end card leaves clear space for YouTube's end-screen elements after the closing line (wave 3 E2). */
+    end_screen: z.literal(true).optional(),
+    /** What the voice says after the call to subscribe, pointing to the next video on the end screen. */
+    pointer: z.string().trim().min(8).max(160).optional()}).optional(),
   /** A date and place stamp laid over this scene. */
   stamp: Stamp.optional(),
   /** A number reveal laid over this scene, or filling it (`layout: "full"`). */

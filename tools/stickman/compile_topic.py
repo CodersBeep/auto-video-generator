@@ -71,6 +71,7 @@ import activities
 import shot_pacing
 import soundbites
 import narration
+import episode_packaging
 import repo_paths
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
@@ -1216,6 +1217,41 @@ def rotate_chapter_cards(scenes, chosen=()):
         previous = card.get("style")
 
 
+END_SCREEN = episode_packaging.END_SCREEN  # wave 3 E2: clear end-screen space after the closing line
+NEXT_LINE = "And there's another story waiting for you, right there on your screen."
+
+
+def end_screen(scenes, topic, notes):
+    """Wave 3 E2: the closing line over the strongest picture of the video instead of a text card, then END_SCREEN
+    seconds of clear space for YouTube's end-screen elements, while the voice points to the next video. The picture
+    is meta.end_screen.picture (a beat id) when written, otherwise the last full-screen photo or clip of the final
+    chapter, otherwise the last one in the video."""
+    settings = topic["meta"].get("end_screen") or {}
+    if settings.get("off"):
+        return
+    end = scenes[-1]
+    pictures = [scene for scene in scenes if (scene.get("photo") or scene.get("clip")) and not scene.get("host")
+                and not scene.get("card")]
+    chosen = None
+    if written := settings.get("picture"):
+        chosen = next((scene for scene in pictures if scene["id"] == written
+                       or (scene.get("sequence") or {}).get("group") == written or scene["id"].startswith(f"{written}-")), None)
+        if chosen is None:
+            notes.append(f"meta.end_screen.picture {written} is not a beat with a photo or clip; the ending uses the "
+                         "last picture of the video")
+    if chosen is None:
+        last_card = max((i for i, scene in enumerate(scenes) if (scene.get("card") or {}).get("chapter")), default=-1)
+        final = [scene for scene in pictures if scenes.index(scene) > last_card]
+        chosen = (final or pictures or [None])[-1]
+    card = end["card"]
+    if chosen is not None:
+        card["picture"] = chosen["id"]
+    card["end_screen"] = True
+    card["pointer"] = settings.get("line") or (f"And if you want to keep going, {settings['next']} is right there on "
+                                               "your screen." if settings.get("next") else NEXT_LINE)
+    end["duration"] = max(end["duration"], END_SCREEN + 2.5)
+
+
 def end_scene(end_beat, meta):
     """The end card: the closing question, then (after the call to subscribe that preview.py narrates) the channel
     mark and SUBSCRIBE; with no question, the mark and SUBSCRIBE alone."""
@@ -1667,6 +1703,8 @@ def compile_topic(topic, *, stage=True, folder=None):
     if not any((scene.get("card") or {}).get("series") for scene in scenes):
         scenes.append(series_card(meta, identity))  # a topic with no chapters of its own still names its series
     scenes.append(end_scene(end_beat, meta))
+    if documentary and end_beat:
+        end_screen(scenes, topic, notes)
 
     episode = {"version": 1, "fps": 24, "palette": topic.get("palette", "aegean"), "theme": topic.get("theme", "myth-dark"),
                "format": "story", "title": meta["title"], "cast": cast, "scenes": scenes}
@@ -2053,10 +2091,63 @@ def chapter_list(episode, intro="Introduction"):
     return [f"{clock(start)} {title}" for start, title, _ in chapters]
 
 
+WORDS_TO_AVOID = ("terror",)  # wave 3 E3: no "terrorist(s)" or "terrorism" in titles or thumbnail words
+
+
+def copy_word_problems(topic):
+    """Titles and thumbnail words that use a word the channel keeps out of them (YouTube limits ads on these)."""
+    meta = topic["meta"]
+    upload = meta.get("upload") or {}
+    lines = [("meta.youtube.title", meta["youtube"]["title"])]
+    lines += [(f"meta.upload.titles[{i}]", title) for i, title in enumerate(upload.get("titles", []))]
+    lines += [(f"meta.upload.thumbnail_words[{i}]", words) for i, words in enumerate(upload.get("thumbnail_words", []))]
+    return [f"{where} uses \"{word}\"; keep words like it out of titles and thumbnails"
+            for where, text in lines for word in WORDS_TO_AVOID if word in text.lower()]
+
+
+def end_screen_start(episode):
+    """Seconds into the video where the end-screen space starts (the closing line has ended), or None."""
+    elapsed = 0.0
+    for scene in episode["scenes"]:
+        card = scene.get("card") or {}
+        if card.get("end_screen"):
+            duration = float(scene.get("duration", 0))
+            at = card.get("end_at")
+            if at is None:
+                at = max(1.5, min(2.5, duration - episode_packaging.END_SCREEN))
+            return elapsed + float(at)
+        elapsed += float(scene.get("duration", 0))
+    return None
+
+
+def upload_package(topic, episode, copy):
+    """The upload sheet beside the video (wave 3 E3): title options, the description with its chapter list, tags,
+    thumbnail words and where to put YouTube's end-screen elements, so uploading is copy and paste."""
+    meta = topic["meta"]
+    upload = meta.get("upload") or {}
+    titles = [copy["title"]] + [title for title in upload.get("titles", []) if title != copy["title"]]
+    parts = ["Title options\n" + "\n".join(titles), "Description\n" + copy["description"].strip()]
+    if copy.get("tags"):
+        parts.append("Tags\n" + ", ".join(copy["tags"]))
+    if upload.get("thumbnail_words"):
+        parts.append("Thumbnail words\n" + "\n".join(words.upper() for words in upload["thumbnail_words"]))
+    start, total = end_screen_start(episode), sum(float(scene.get("duration", 0)) for scene in episode["scenes"])
+    if start is not None:
+        nxt = (meta.get("end_screen") or {}).get("next")
+        parts.append("End screen\n" + f"Starts at {clock(start)} and runs {total - start:.0f} s to the end. "
+                     "Put the video element over the WATCH NEXT frame on the left and the subscribe element over "
+                     "the round mark on the right."
+                     + (f" The voice points to: {nxt}." if nxt else " Pick the video it points to in YouTube Studio."))
+    return "\n\n".join(parts) + "\n"
+
+
 def youtube_copy(topic, episode):
     """The topic's YouTube copy, with the chapter list appended to the description when YouTube would show it."""
     from youtube_packaging import attributed_description
 
+    problems = copy_word_problems(topic)
+    if problems:
+        raise ValueError("; ".join(problems))
     youtube = dict(topic["meta"]["youtube"])
     intro = next((chapter.get("title") for chapter in topic["chapters"] if chapter["role"] == "cold_open"), None)
     lines = chapter_list(episode, intro or "Introduction")

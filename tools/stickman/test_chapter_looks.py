@@ -62,3 +62,33 @@ class ChapterLooksTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EndScreenTest(unittest.TestCase):
+    def scenes(self):
+        return [{"id": "o1", "photo": {"src": "a.jpg"}},
+                {"id": "chapter-c1", "card": {"chapter": True}}, {"id": "p1", "photo": {"src": "b.jpg"}},
+                {"id": "h1", "host": {}}, {"id": "c1", "clip": {"src": "c.mp4"}}, {"id": "h2", "host": {}},
+                {"id": "end", "duration": 5.0, "card": {"title": "Will it end?", "calm": True}}]
+
+    def test_the_ending_holds_the_last_picture_of_the_final_chapter_and_leaves_end_screen_space(self):
+        scenes, notes = self.scenes(), []
+        compile_topic.end_screen(scenes, {"meta": {}}, notes)
+        card = scenes[-1]["card"]
+        self.assertEqual(card["picture"], "c1")
+        self.assertTrue(card["end_screen"])
+        self.assertEqual(card["pointer"], compile_topic.NEXT_LINE)
+        self.assertGreaterEqual(scenes[-1]["duration"], compile_topic.END_SCREEN)
+
+    def test_a_written_picture_and_next_title_are_used_and_off_keeps_the_plain_card(self):
+        scenes = self.scenes()
+        compile_topic.end_screen(scenes, {"meta": {"end_screen": {"picture": "p1", "next": "The Kargil War"}}}, [])
+        self.assertEqual(scenes[-1]["card"]["picture"], "p1")
+        self.assertIn("The Kargil War", scenes[-1]["card"]["pointer"])
+        scenes, notes = self.scenes(), []
+        compile_topic.end_screen(scenes, {"meta": {"end_screen": {"picture": "nowhere"}}}, notes)
+        self.assertEqual(scenes[-1]["card"]["picture"], "c1")
+        self.assertTrue(notes)
+        scenes = self.scenes()
+        compile_topic.end_screen(scenes, {"meta": {"end_screen": {"off": True}}}, [])
+        self.assertNotIn("end_screen", scenes[-1]["card"])

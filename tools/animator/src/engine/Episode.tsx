@@ -24,6 +24,7 @@ import {QuoteGraphic} from "../documentary/QuoteCard";
 import {PersonCard, PersonGraphic} from "../documentary/PersonCard";
 import {TimelineGraphic} from "../documentary/Timeline";
 import {EraStrip} from "../documentary/EraStrip";
+import {EndScreenGraphic} from "../documentary/EndScreen";
 import {CornerLogo, SeriesCard} from "../documentary/Series";
 import {PageGraphic} from "../documentary/Page";
 import {DocumentGraphic} from "../documentary/Document";
@@ -256,6 +257,13 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
   );
   if (scene.card?.series) return <SeriesCard title={scene.card.title} series={episode.series?.name}
     channel={episode.series?.channel} theme={theme} />;
+  if (scene.card?.end_screen) {
+    const behind = episode.scenes.find(other => other.id === scene.card?.picture);
+    return <EndScreenGraphic title={scene.card.title} t={frame / fps} duration={scene.duration} endAt={scene.card.end_at}
+      theme={theme} width={width} height={height} series={episode.series}
+      picture={behind ? <Freeze frame={0}>{documentaryPicture(episode, behind, theme, 0, fps, width, height)}</Freeze>
+        : null} />;
+  }
   if (scene.card) return <Card title={scene.card.title} p={palette(episode.palette)} calm={scene.card.calm}
     subscribeAt={scene.card.subscribe_at} endAt={scene.card.end_at} tradition={episode.tradition} theme={theme}
     series={episode.series} />;
