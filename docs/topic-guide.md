@@ -1,6 +1,6 @@
 # How to write a documentary topic JSON
 
-Dec 14, 2026 · copy of the Claude Doc https://claude.ai/artifact/NPvpCM8tpr9F2u2XJ9Bvfw (the doc is the master; update both). This copy has the fewer-rounds changes (docs/plan-topic-json-fewer-rounds.md); the Claude Doc does not yet.
+Dec 14, 2026 · copy of the Claude Doc https://claude.ai/artifact/NPvpCM8tpr9F2u2XJ9Bvfw (the doc is the master; update both). This copy has the fewer-rounds changes (docs/plan-topic-json-fewer-rounds.md) and the wave 3 changes (docs/plan-video-quality-wave3.md, section "Wave 3 additions"); the Claude Doc has neither yet.
 
 ## Agent brief: read this first
 
@@ -64,7 +64,7 @@ Write for the ear: short punchy sentences after long ones, contractions, rhetori
 - **React, rarely.** One reaction per chapter, so it lands: "They still do.", "13 days.", "Think about what that means."
 - **Use questions as hooks**, and answer them within two lines: "And do you know how long it lasted? 13 days."
 - **No textbook phrasing.** Avoid "was born", "came into being", "it is believed", "it is said that", "played a pivotal role"; `check` notes them. Say it the way you'd tell a friend: "which became Bangladesh".
-- **Give the host the talking, and pictures the facts.** She carries the hook, the cliffhangers, the reactions and the ending; dates, numbers and events go on pictures. Aim for about 25% host shots; `check` notes more than 30%.
+- **Give the host the talking, and pictures the facts.** She carries the hook, the cliffhangers, the reactions and the ending; dates, numbers and events go on pictures. Aim for about 25% of the running time on the host; `check` counts her seconds, not her shots, and fails over 30%. Don't alternate host and evidence strictly; `check` flags three host returns in a row after only one or two pictures each.
 - `tools/stickman/topics/india-vs-pakistan.json` is the model script for these rules.
 
 **Graphics first** (`check` notes a line that calls for one and has none)
@@ -92,7 +92,7 @@ Graphics hold up to 7 s, so a timeline of 4 events fits: give each event its yea
 
 - `say`: 1–2 sentences, each under 20 words, one idea each. Write numbers as the narrator should say them ("eighty-one lakh"); the ledger keeps the digits.
 - A beat over about 12 words needs `shows` with 2 or more pictures; the cuts are placed for you. A written `at_word` must be a word in that beat's `say`, later than the previous cue, and leave at least 1.8 s for each show; if it doesn't, the problem names a word that works.
-- Put a host shot every 2–3 beats, with `framing` varied: `medium`, `close`, `angle`. Use the host as the cutaway when a picture would hold too long.
+- Put a host shot every 2–3 beats. Leave `framing` out and the compiler picks one from the line's role (`close` for the hook and cliffhangers, `wide` after a chapter card, `screen` coming back from evidence, else `medium`), or write `wide`, `medium`, `close`, `angle` or `screen`. Use the host as the cutaway when a picture would hold too long.
 - Never two bare photos in a row: give a photo `marks` or a `keyword`, or use a clip.
 - A page highlight must be words the narrator speaks early in that shot.
 - Name tags (`marks` with `label`) go only on group photos, never on a portrait of one person.
@@ -522,6 +522,67 @@ Every number, year, date, measurement and percentage in the narration or on scre
 - Prefer primary or official sources, then Wikipedia.
 - When sources disagree, say so or give the range, never one invented exact year.
 - If you cannot confirm a number, cut it or hedge it. Never guess.
+
+## Wave 3 additions
+
+What wave 3 (docs/plan-video-quality-wave3.md) added for topic writers. Everything here is optional unless it says
+otherwise; left out, the compiler picks.
+
+**Host**
+- `meta.host_room`: the walnut studio is the default room; `studio-night`, `studio-ink` or `bookshelf` change it.
+- The `screen` framing puts the last picture on the wall screen behind her, so the evidence stays in view.
+- `check` notes a run of more than five shots without a graphic.
+
+**Pace**
+- Holds after lines are 0.25 s (cliffhanger 0.75 s, final blow 0.8 s); chapter cards 1.2 s; the series card 1.5 s
+  or its line plus 0.3 s.
+- Aim for one beat = one line of 8–14 words with 2 pictures.
+- A line that runs past 4 s on one photo or clip gets a second picture from the compiler, and `check` notes one
+  that has nothing to cut to. Give such beats two pictures.
+- `python3 tools/stickman/pace_report.py --topic <topic.json>` estimates the silent time; aim under 15% before
+  the end card. After a render, pass the `<video>.audio.json` instead for the real figure.
+
+**Footage**
+- When you pin a clip's `start` from the frame sheet (Workflow step 7), skip any part with burnt-in text,
+  subtitles, a channel logo or a watermark: pick another start or another source. Cover boxes (below) are for
+  what you can't avoid.
+- Sources under 360p are refused and under 480p noted; under 720p they play in the film frame, not full
+  screen, so softness reads as archive.
+- Flat or dark clips are lifted gently when they are prepared.
+- `cover: [{box: [x, y, w, h], kind: "blur"|"crop"}]` (shares of the frame, up to 3) hides a watermark or a
+  logo on a clip. `text_ok: ["AP", "1975"]` lists words that may show on screen; any other text the check reads
+  (Tesseract) is noted.
+
+**Maps**
+- A region takes `side` (`gold` or `red`) and `changes_hands: {label?, at_word}`: on that word its shade turns to
+  the other side and takes the new label.
+- `fronts: [{through: [{lat, lon}, ...], push?, label?, side?, at_word?}]` (up to 3) draws a front line with
+  arrows pushing toward a compass bearing.
+- `place_label` types a place name in as the camera settles.
+- Maps are brighter; `quality_gate.py maps <video>.episode.json <video>.mp4` checks that map frames stay bright enough.
+- `check` notes a chapter that names two or more places and has no map, and a body chapter with no marked photo.
+
+**People**
+- A `person` name card uses a real face photo: the compiler searches by name and keeps one with a clear face.
+  Give `face: {file|wikipedia_file|url|search}` to choose it, or `face: false` for the silhouette.
+
+**Chapter cards and the ending**
+- Chapter cards rotate between over the chapter's map, over its first picture and dark. `card_style` (`map`,
+  `footage`, `dark`) on a chapter or legacy chapter fixes one.
+- `meta.timeline_strip: ["1999", "2000", ...]` (3 to 7 years) draws a strip along each chapter card; a chapter's
+  `year` (one of them) is lit on its card.
+- The documentary ends on its closing line over the last photo or clip of the final chapter, then about 7 s of
+  clear space for YouTube's end-screen elements while the voice points to the next video.
+  `meta.end_screen: {picture?, next?, line?, off?}`: `picture` a beat id, `next` the next video's title, `line` the
+  spoken pointer, `off: true` the plain end card.
+
+**Upload**
+- `meta.upload: {titles?, thumbnail_words?}`: more title options and 1 to 3 thumbnail phrases of 2 to 4 words.
+  The render writes `<video>.upload.txt` with them, the description with chapters from the real chapter-card
+  times, the tags and when the end screen starts. Keep words like "terrorist" out of titles and thumbnail words;
+  `check` refuses them.
+- Thumbnails: `python3 tools/stickman/thumbnail.py photo.jpg "STILL PAYING" out.png --circle 0.62,0.40,0.16`
+  (or `--arrow x1,y1,x2,y2`, `--focus x,y`, `--side right`). Use a real photo, never a silhouette.
 
 ## Pacing rules and common errors
 
