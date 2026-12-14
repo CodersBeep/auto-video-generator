@@ -6,6 +6,7 @@ import {ease} from "../engine/ease";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {presence} from "../theme/motion";
 import {Portrait} from "./Portrait";
+import {Silhouette} from "./Silhouette";
 
 export function PersonCard({person, episode, theme}: {person: PersonSpec; episode: EpisodeSpec; theme: Theme}) {
   const frame = useCurrentFrame();
@@ -77,16 +78,17 @@ export function PersonGraphic({person, episode, theme, t, fps, width, height}: {
   const role = ease("out", (local - times.role) / motion.enter);
   const years = ease("out", (local - times.years) / motion.enter);
   const portrait = full && person.portrait && episode.cast[person.portrait] ? person.portrait : undefined;
+  const beside = !!portrait || (full && !!person.silhouette && !person.people);
   const scale = full ? 1.35 : 1;
   const block = (
-    <div style={{display: "flex", flexDirection: "column", alignItems: full && !portrait ? "center" : "flex-start",
-      textAlign: full && !portrait ? "center" : "left",
+    <div style={{display: "flex", flexDirection: "column", alignItems: full && !beside ? "center" : "flex-start",
+      textAlign: full && !beside ? "center" : "left",
       transform: `translateY(${px(motion.slide) * (1 - entered) + (full ? 0 : px(motion.slide * 0.6) * ease("in", left))}px)`,
       textShadow: full ? `0 2px 14px ${c.background_edge}` : "0 2px 12px rgba(0,0,0,0.6)"}}>
       <div style={{fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: px(58 * scale), lineHeight: 1.08,
         letterSpacing: "0.03em", color: c.ink, maxWidth: full ? px(1100) : px(820)}}>{person.name}</div>
       <div style={{marginTop: px(theme.spacing.unit * 1.5), height: px(3), width: px(300 * scale) * rule,
-        background: full && !portrait ? `linear-gradient(90deg, transparent, ${c.accent} 20%, ${c.accent} 80%, transparent)`
+        background: full && !beside ? `linear-gradient(90deg, transparent, ${c.accent} 20%, ${c.accent} 80%, transparent)`
           : `linear-gradient(90deg, ${c.accent} 0%, ${c.accent} 75%, transparent 100%)`}} />
       {person.role && <div style={{marginTop: px(theme.spacing.unit * 1.5), fontFamily: fontStack(theme, "text"),
         fontWeight: 600, fontSize: px(38 * scale), lineHeight: 1.15, color: c.ink, maxWidth: full ? px(1000) : px(760),
@@ -96,20 +98,28 @@ export function PersonGraphic({person, episode, theme, t, fps, width, height}: {
         fontVariantNumeric: "tabular-nums"}}>{person.years}</div>}
     </div>
   );
+  if (full && person.people) return <SilhouetteRow person={person} theme={theme} local={local} width={width}
+    height={height} />;
   if (full) {
     const middle = height * (1 - CAPTION_ZONE) * 0.5;
+    const shadow = !portrait && !!person.silhouette;
     const medallion = ease("out", t / motion.enter);
     return (
-      <AbsoluteFill style={{background: `radial-gradient(ellipse at ${portrait ? 32 : 50}% 45%, ${c.background} 0%, ${c.background_edge} 120%)`,
+      <AbsoluteFill style={{background: `radial-gradient(ellipse at ${portrait || shadow ? 32 : 50}% 45%, ${c.background} 0%, ${c.background_edge} 120%)`,
         overflow: "hidden"}}>
+        {shadow && <div style={{position: "absolute", left: width * 0.3 - height * 0.29, top: middle - height * 0.29}}>
+          <Silhouette pose={person.silhouette} unknown={person.unknown} size={height * 0.58} t={local} theme={theme}
+            id="person-silhouette" />
+        </div>}
         {portrait && <div style={{position: "absolute", inset: 0, opacity: medallion,
           transform: `scale(${0.94 + 0.06 * medallion})`, transformOrigin: `${width * 0.3}px ${middle}px`}}>
           <Portrait episode={episode} who={portrait} x={width * 0.3} y={middle} radius={height * 0.29} ring={c.accent}
             t={t} fps={fps} />
         </div>}
         <div style={{position: "absolute", top: height * theme.spacing.safe_y, bottom: height * (CAPTION_ZONE + 0.02),
-          left: portrait ? width * 0.53 : width * theme.spacing.safe_x, right: width * theme.spacing.safe_x,
-          display: "flex", flexDirection: "column", justifyContent: "center", alignItems: portrait ? "flex-start" : "center",
+          left: portrait || shadow ? width * 0.53 : width * theme.spacing.safe_x, right: width * theme.spacing.safe_x,
+          display: "flex", flexDirection: "column", justifyContent: "center",
+          alignItems: portrait || shadow ? "flex-start" : "center",
           opacity: entered}}>
           {block}
         </div>
@@ -126,4 +136,47 @@ export function PersonGraphic({person, episode, theme, t, fps, width, height}: {
       </div>
     </AbsoluteFill>
   );
+}
+
+/**
+ * A row of 2 to 5 people with no pictures (the five hijackers, the men set free): the group's title at the top, then
+ * a silhouette for each, rising at its `start`, with its name beneath.
+ */
+function SilhouetteRow({person, theme, local, width, height}: {person: PersonSpec; theme: Theme; local: number;
+  width: number; height: number}) {
+  const px = scaled(height);
+  const {palette: c, motion} = theme;
+  const people = person.people ?? [];
+  const title = ease("out", local / motion.enter);
+  const rule = ease("entrance", (local - motion.enter * 0.5) / 0.7);
+  const span = width * (1 - theme.spacing.safe_x * 2);
+  const slot = span / people.length;
+  const size = Math.min(height * 0.36, slot * 0.78);
+  const top = height * theme.spacing.safe_y;
+  // The row sits centred between the title and the captions, its names included.
+  const rowY = Math.max(top + px(130), (top + px(130) + height * (1 - CAPTION_ZONE) - size - px(80)) / 2);
+  return <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, ${c.background} 0%, ${c.background_edge} 120%)`,
+    overflow: "hidden"}}>
+    <div style={{position: "absolute", top, left: 0, right: 0, display: "flex", flexDirection: "column",
+      alignItems: "center", opacity: title, textShadow: `0 2px 14px ${c.background_edge}`}}>
+      <div style={{fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: px(60), letterSpacing: "0.03em",
+        color: c.ink}}>{person.name}</div>
+      <div style={{marginTop: px(theme.spacing.unit), height: px(3), width: px(360) * rule,
+        background: `linear-gradient(90deg, transparent, ${c.accent} 20%, ${c.accent} 80%, transparent)`}} />
+    </div>
+    {people.map((member, i) => {
+      const t = local - member.start;
+      const label = ease("out", (t - 0.35) / motion.enter);
+      const x = width * theme.spacing.safe_x + slot * (i + 0.5);
+      return <div key={i} style={{position: "absolute", left: x - slot / 2, width: slot, top: rowY, display: "flex",
+        flexDirection: "column", alignItems: "center"}}>
+        <Silhouette pose={person.silhouette} unknown={person.unknown} size={size} t={t} theme={theme}
+          id={`row-silhouette-${i}`} />
+        <div style={{marginTop: px(24), fontFamily: fontStack(theme, "text"), fontWeight: 700, fontSize: px(42),
+          lineHeight: 1.15, color: c.ink, textAlign: "center", maxWidth: slot * 0.95, opacity: label,
+          transform: `translateY(${px(10) * (1 - label)}px)`, textShadow: `0 2px 12px ${c.background_edge}`}}>
+          {member.name}</div>
+      </div>;
+    })}
+  </AbsoluteFill>;
 }

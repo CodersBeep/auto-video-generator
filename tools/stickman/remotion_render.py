@@ -213,6 +213,28 @@ OPENING_TITLE = 3.0  # seconds a story's title holds its first scene (Episode.ts
 SERIES_CARD = 2.5    # the series card holds at least this long (compile_topic.SERIES_CARD)
 
 
+SILHOUETTE_RISE = 0.7  # Silhouette.tsx
+READ_HOLD = 1.2        # check.ts
+PERSON_GAP = 0.6       # compile_topic.PERSON_GAP
+
+
+def fit_people(scenes, index, person):
+    scene, moved, last = scenes[index], [], -PERSON_GAP
+    for member in person.get("people", ()):
+        wanted = spoken_token(member.get("at_word", ""))
+        hit = next((start for start, _, word in scene.get("words") or [] if spoken_token(word) == wanted),
+                   None) if wanted else None
+        if hit is not None:
+            member["start"] = round(max(hit - 0.1 - person.get("start", 0), 0.0), 2)
+            moved.append(f"{scene['id']} {member['name']} on \"{member['at_word']}\" at {member['start']:.2f}s")
+        member["start"] = round(max(member["start"], last + PERSON_GAP), 2)
+        last = member["start"]
+    if person.get("people") and line_end(scenes, index) == index:
+        needed = person.get("start", 0) + last + SILHOUETTE_RISE + READ_HOLD + 0.05
+        scene["duration"] = round(max(scene["duration"], needed), 3)
+    return moved
+
+
 def fit_overlays(scenes, title=False):
     """After the voice: move each date stamp or number with an `at_word` onto the moment that word is spoken, and
     lengthen a line's last shot when an overlay would run past the line. Overlays are never shortened below what the
@@ -232,6 +254,11 @@ def fit_overlays(scenes, title=False):
                     earliest = OPENING_TITLE if title and index == 0 and not chip else 0.0
                     spec["start"] = round(max(earliest, hit - 0.1), 2)
                     moved.append(f"{scene['id']} {kind} on \"{spec['at_word']}\" at {spec['start']:.2f}s")
+            if kind == "person" and spec.get("layout") == "full":
+                # A full-frame name card is the shot itself: never trimmed. A row of silhouettes moves each name onto
+                # its spoken word, and the line's last shot holds until the last name can be read.
+                moved += fit_people(scenes, index, spec)
+                continue
             last = index if chip else line_end(scenes, index)
             room = sum(scenes[i]["duration"] for i in range(index, last + 1))
             needed = spec.get("start", 0) + spec.get("duration", 0) + 0.05

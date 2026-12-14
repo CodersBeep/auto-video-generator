@@ -1,3 +1,4 @@
+import {SILHOUETTE_POSES} from "../documentary/silhouette-poses";
 import {stagedMarks} from "./marks";
 import {evidenceText, headlineFields, postFields, searchFields, wikiHighlight, wikiSource, wikiTitle, pageFields, pageHighlightProblem, PAGE_TEXT_MAX, pageText} from "./evidence";
 import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
@@ -522,6 +523,13 @@ export const Person = z.object({
   role: overlayCopy(8, 48).optional(),
   years: z.string().trim().min(1).max(24).optional(),
   portrait: id.optional(),
+  /** Drawn as a backlit black head and shoulders when there is no picture of them (documentary/Silhouette.tsx). */
+  silhouette: z.enum(SILHOUETTE_POSES).optional(),
+  /** A question mark over the silhouette's face: someone whose identity is disputed or unknown. */
+  unknown: z.boolean().optional(),
+  /** A row of 2 to 5 silhouettes, each name arriving at its `start`; `name` is then the group's title. */
+  people: z.array(z.object({name: overlayCopy(4, 28), start: seconds.default(0),
+    at_word: z.string().trim().min(1).max(32).optional()}).strict()).min(2).max(5).optional(),
   layout: z.enum(["over", "full"]).default("over"),
   /** card: the name card lower left; strap: a news-style red name strap, which may sit over footage. */
   style: z.enum(PERSON_STYLES).default("card"),

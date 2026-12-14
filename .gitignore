@@ -63,3 +63,4 @@ skills-lock.json
 
 # Rhubarb Lip Sync binary (download from GitHub releases; see tools/stickman/lipsync.py)
 tools/rhubarb/
+.remotion/

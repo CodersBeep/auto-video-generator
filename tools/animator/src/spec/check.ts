@@ -24,6 +24,7 @@ import {resolveTheme, THEMES, type Theme} from "../theme/themes";
 import {stampTimes} from "../documentary/Stamp";
 import {quoteShown} from "../documentary/QuoteCard";
 import {personTimes} from "../documentary/PersonCard";
+import {SILHOUETTE_RISE} from "../documentary/Silhouette";
 import {chronologyDone, overlappingLabels, timelineLayout, TRAVEL} from "../documentary/Timeline";
 import {pageSweepSeconds} from "./page";
 import {documentDone, documentLayout} from "../documentary/Document";
@@ -293,6 +294,12 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     } else if (person.start + personTimes(person, theme).settled + READ_HOLD > scene.duration + 0.05) {
       problems.push("the full-frame name card cannot be read before the scene ends; start it earlier or lengthen the beat");
     }
+    for (const member of person.people ?? []) {
+      if (person.start + member.start + SILHOUETTE_RISE + READ_HOLD > scene.duration + 0.05) {
+        problems.push(`${member.name} arrives at ${(person.start + member.start).toFixed(1)}s and cannot be read before the scene ends at ${scene.duration}s`);
+      }
+    }
+    if (person.people && person.layout !== "full") problems.push("a row of silhouettes fills the frame (layout full)");
   }
   if (scene.chronology) {
     const {chronology} = scene;

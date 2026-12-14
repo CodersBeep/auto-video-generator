@@ -1,3 +1,4 @@
+import {SILHOUETTE_POSES} from "../documentary/silhouette-poses";
 import {topicMarks} from "./marks";
 import {evidenceKind, headlineFields, postFields, searchFields, wikiHighlight, wikiLang, wikiTitle, pageFields, pageHighlightProblem, PAGE_TEXT_MAX, pageText} from "./evidence";
 import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boardReferences, cutoutFields,
@@ -306,7 +307,16 @@ export const QuoteShow = z.object({
 }).strict();
 
 /** A real person's name card filling the frame, beside their drawn portrait when they are in the cast. */
-export const PersonShow = z.object({type: z.literal("person"), ...personFields}).strict();
+/**
+ * A full-frame name card (documentary/PersonCard.tsx). With no `cast` drawing of them the person is a backlit black
+ * silhouette in a medallion: `pose` front (the default), profile or masked, `unknown` for a question mark over the face.
+ * `people` (2 to 5 names, each on its `at_word` or `at`) draws a row of silhouettes, with `name` as the group's title.
+ */
+export const PersonShow = z.object({type: z.literal("person"), ...personFields,
+  pose: z.enum(SILHOUETTE_POSES).optional(),
+  unknown: z.boolean().optional(),
+  people: z.array(z.object({name: overlayCopy(4, 28), ...timing}).strict()).min(2).max(5).optional(),
+}).strict();
 
 const pictureQuery = z.string().trim().min(1).max(240);
 const photoFileInput = {file: CommonsTitle.optional(), wikipedia_file: CommonsTitle.optional(),

@@ -69,6 +69,15 @@ The owner's point after IC-814: the video leans on footage and the host, and the
 - **Plan graphics before footage.** In the workflow, after the outline: list the graphics per chapter first, then search footage for what is left.
 - IC-814 now has 5 route maps (Kathmandu → Delhi, → Amritsar, Lahore → Dubai, → Kandahar, → the border), a process (the 28 minutes at Amritsar) and a compare (36 prisoners and $200 million demanded, 3 and nothing paid). Its timeline (1999 freed → 2000 Jaish → 2001 Parliament → 2019 Pulwama) was dropped only because of the 4.5 s cap; add it back once graphics get 7 s.
 
+### 8. A silhouette card for people without a picture (owner, 14 Dec 2026) — built 14 Dec 2026
+
+When no usable photo or clip of a person exists, show them as a dark, rounded silhouette figure (head and shoulders, black with a soft rim light) in a medallion, with their name, role and years beside it. Today a `person` card without a drawn cast member shows only text, so writers fall back on the host instead.
+
+- **Schema:** `person` show gets `figure: "silhouette"` (the default when there is no `cast` and no photo). Optional `pose`: `front`, `profile`, `masked` (a covered face, for hijackers or unnamed attackers).
+- **Drawing:** a new `Silhouette.tsx` in `tools/animator/src/documentary/`: a filled head-and-shoulders shape with a thin accent rim light, it fades up from black, then the name card slides in as now. Groups: `people: 2–5` draws a row of silhouettes (the five hijackers, the three freed men), each name arriving on its `at_word`.
+- **Rules:** counts as a graphic for part 7's mix; holds up to 4.5 s; a "?" over the face for people whose identity is disputed.
+- **In IC-814 it would show:** the five hijackers (masked row), the three freed men (Masood Azhar, Omar Sheikh, Mushtaq Zargar), Captain Devi Sharan, and Rupin Katyal where the footage is thin.
+
 ## Also seen in this session (not about the JSON)
 
 - **Chapter cards are dead air.** Every render warns of 2.4–3 s with no voice at each chapter card. If this is the unnatural pause the owner heard, shorten cards to 1.6 s, or start the next line 0.6 s before the card ends.

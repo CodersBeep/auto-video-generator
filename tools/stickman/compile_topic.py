@@ -82,6 +82,7 @@ CHAPTER_CARD = 2.2           # seconds a chapter card holds (the next line start
 NUMBER_LEAD = 0.3            # a full-frame number starts this far into its beat
 NUMBER_SCENE = 5.5           # the shortest beat a full-frame number gets
 OVERLAY_LENGTH = {"stamp": 4.5, "number": 5.0, "person": 5.0}
+SILHOUETTE_RISE = 0.7        # seconds a silhouette takes to rise (Silhouette.tsx)
 READ_HOLD = 1.2              # seconds a card's text stays fully on screen to be read (check.ts READ_HOLD)
 QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its scene
 # The travelling cursor of a timeline (documentary/Timeline.tsx): seconds to move between events, to read one, to
@@ -825,9 +826,34 @@ def person_fields(spec):
     return out
 
 
+PERSON_GAP = 0.6             # silhouettes in a row arrive at least this far apart
+
+
 def person_scene(beat, show):
+    """A full-frame name card. With no `cast` drawing, the person is a silhouette (`pose`, default front); `people`
+    makes a row of silhouettes, each arriving on its word (or `at`), or spread over the line."""
     person = {**person_fields(show), "layout": "full", "start": 0.3,
               "duration": round(min(12.0, max(OVERLAY_LENGTH["person"], speech_seconds(beat["say"]))), 2)}
+    if show.get("cast") and (show.get("pose") or show.get("people")):
+        raise ValueError(f"beat {beat['id']}: a drawn cast member has no silhouette pose or people row")
+    if not show.get("cast"):
+        person["silhouette"] = show.get("pose", "front")
+        if show.get("unknown"):
+            person["unknown"] = True
+    if show.get("people"):
+        members, spoken = show["people"], speech_seconds(beat["say"])
+        step = max(PERSON_GAP, min(1.2, spoken * 0.6 / len(members)))
+        starts, last = [], -PERSON_GAP
+        for index, member in enumerate(members):
+            found = word_time(beat["say"], member["at_word"]) if member.get("at_word") else None
+            if member.get("at_word") and found is None:
+                raise ValueError(f"beat {beat['id']}: the line does not say {member['at_word']!r}")
+            at = found if found is not None else member.get("at", 0.2 + index * step)
+            at = max(at - person["start"], last + PERSON_GAP, 0.0)
+            starts.append(round(at, 2))
+            last = at
+        person["people"] = [{"name": m["name"], "start": at, **({"at_word": m["at_word"]} if m.get("at_word") else {})}
+                            for m, at in zip(members, starts)]
     return plain_scene(beat, person=person)
 
 
@@ -1086,6 +1112,8 @@ def estimate(scene):
     person = scene.get("person")
     if person and person.get("layout") == "full":
         seconds = max(seconds, person["start"] + 1.5 + READ_HOLD)
+        for member in person.get("people", ()):
+            seconds = max(seconds, person["start"] + member["start"] + SILHOUETTE_RISE + READ_HOLD)
     return round(max(2.0, seconds), 2)
 
 
