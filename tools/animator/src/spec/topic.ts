@@ -6,7 +6,7 @@ import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase, MapStyle, NUMBER_STYLES, PERSON_STYLES,
-  CommonsTitle, HostLook, HostShot, hostBesideFields, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
+  CommonsTitle, HostLook, hostShotFields, hostBesideFields, HOST_FIGURES, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
   Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle,
   courtesyText, splitFields, waveFields} from "./schema";
 import {checkSoundbiteBeat, checkSoundbiteTopic, SILENT_CLIP_MAX, SOUNDBITE_MAX, soundbiteInput} from "./soundbite";
@@ -412,7 +412,8 @@ export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
 
 export const TitleShow = z.object({type: z.literal("title"), ...titleFields, ...timing}).strict();
 
-export const HostShow = HostShot.extend({
+export const HostShow = z.object({
+  ...hostShotFields,
   type: z.literal("host"),
   beside: z.object({...pictureInput, ...hostBesideFields}).strict().optional(),
 });
@@ -727,6 +728,8 @@ export const Topic = z.object({
     /** The series named on the series card and the end card ("History Stories"). */
     series: z.string().trim().min(1).max(60).optional(),
     host: HostLook.optional(),
+    /** Which drawn presenter (schema HOST_FIGURES); left out, the default. */
+    host_figure: z.enum(HOST_FIGURES).optional(),
     chapter_style: z.literal("dark").optional(),
     /** What the voice says on the series card. Left out: "You're watching <series>." (with the channel when
      * CHANNEL_NAME is set); false keeps the card silent. */
@@ -882,7 +885,7 @@ export function topicManifest() {
     document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
-    host: "{framing?: medium|close|angle, gesture?: open|point|count|shrug|none, at_word?, beside?: {file or search, " +
+    host: "{framing?: medium|close|angle, gesture?: open|both|together|point|count|chop|calm|shrug|none (left out, the line picks one), at_word?, beside?: {file or search, " +
       "name, at_word}}: the desk presenter. beside slides in a credited portrait with a name tag on the spoken cue. " +
       "Set meta.host once using a cast look, or use the default presenter.",
     photo: "{file (exact Commons File: title), search (image query), wikipedia_file (exact English Wikipedia File: title), or url (direct image URL with required courtesy); courtesy?, style? (framed|full-bleed; documentaries frame photos by default, keep full-bleed for wide atmosphere shots, at most 1 picture shot in 4), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, marks?, group_label?, dim_previous?, at_word or at}: credited photo. Wikipedia defaults to its author or Wikipedia. Use real images only. Full-bleed photos use parallax when depth is available.",

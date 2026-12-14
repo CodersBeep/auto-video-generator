@@ -76,7 +76,8 @@ def rebalance_lines(scenes, lines, slices, *, minimum, fits, ffmpeg, voices=None
 
     `lines` are [(first, last)] scene indices, `slices[index]` is (take path, start, end) from the narration, scene
     durations are as fitted after the voice (the last picture's includes its hold). Changes the scenes' words,
-    narration text and durations, cuts the audio again into the same voice files, and returns a log line for each
+    narration text and durations, cuts the audio again into the same voice files, moves the line's `slices` to the
+    new cut times (the mix lays the line's take on the timeline whole from them), and returns a log line for each
     line that moved. `lengths` (scene index to slice length), when given, takes the new lengths of the moved
     pictures that are not the last of their line.
     """
@@ -110,10 +111,12 @@ def rebalance_lines(scenes, lines, slices, *, minimum, fits, ffmpeg, voices=None
                 lengths[i] = scene["duration"]
             if captions and "captions" in scene:
                 scene["captions"] = captions(words, scene.get("narration"))
+        cuts = [*new_starts, max(slices[last][2], new_starts[-1] + 0.05)]
+        for k, i in enumerate(indices):
+            slices[i] = (take, cuts[k], cuts[k + 1])
         if voices is not None:
             paths = [voices[i] for i in indices]
-            audio_end = slices[last][2]
-            slicer(ffmpeg, take, [*new_starts, max(audio_end, new_starts[-1] + 0.05)], paths)
+            slicer(ffmpeg, take, cuts, paths)
         moves = [f"{scenes[i]['id']} {a - b:+.2f}s" for i, a, b in zip(indices[1:], new_starts[1:], starts[1:])
                  if abs(a - b) > 1e-3]
         if new_end > end + 1e-3:

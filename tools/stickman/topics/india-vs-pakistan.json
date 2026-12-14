@@ -270,7 +270,7 @@
         },
         {
           "id": "missiles",
-          "say": "A fortnight later, Indian forces fired missiles at nine sites across the border. Nuclear-armed neighbours were fighting again.",
+          "say": "A fortnight later, Indian forces fired missiles at nine sites across the border. Yes, nuclear-armed neighbours were fighting again.",
           "shows": [
             {
               "type": "clip",
@@ -290,7 +290,7 @@
               "type": "host",
               "framing": "close",
               "gesture": "open",
-              "at_word": "Nuclear-armed"
+              "at_word": "Yes"
             }
           ],
           "hold": 0.2
@@ -335,7 +335,7 @@
       "beats": [
         {
           "id": "tryst-lead",
-          "say": "Towards midnight on 14 August 1947, Jawaharlal Nehru rose in the Constituent Assembly.",
+          "say": "Towards midnight on 14 August 1947, Jawaharlal Nehru rose in the Constituent Assembly. Listen.",
           "shows": [
             {
               "type": "host",
@@ -389,7 +389,7 @@
         },
         {
           "id": "the-line",
-          "say": "But the border was published two days after freedom. Cyril Radcliffe had five weeks to draw it.",
+          "say": "But here's the strange part. The border was published two days after freedom, and Cyril Radcliffe had just five weeks to draw it.",
           "shows": [
             {
               "type": "host",
@@ -411,7 +411,7 @@
         },
         {
           "id": "exodus",
-          "say": "Between 12 and 20 million people fled across it. Up to 2 million may have died.",
+          "say": "Now imagine you're on the wrong side. Between 12 and 20 million people fled, and up to 2 million may have died.",
           "shows": [
             {
               "type": "clip",
@@ -431,20 +431,20 @@
               "start": 19.3,
               "grade": "bw",
               "caption": "Refugees on the move • British Pathé",
-              "at_word": "fled"
+              "at_word": "Between"
             },
             {
               "type": "host",
               "framing": "close",
               "gesture": "none",
-              "at_word": "Up"
+              "at_word": "up"
             }
           ],
           "hold": 0.3
         },
         {
           "id": "kashmir-ruler",
-          "say": "Jammu and Kashmir had not chosen. Its ruler, Maharaja Hari Singh, waited.",
+          "say": "And Kashmir still hadn't chosen a side. Its ruler, Maharaja Hari Singh, decided to wait.",
           "shows": [
             {
               "type": "clip",
@@ -469,7 +469,7 @@
         },
         {
           "id": "the-raid",
-          "say": "On 22 October 1947, armed tribesmen from Pakistan crossed into his state.",
+          "say": "He didn't get to wait long. On 22 October 1947, armed tribesmen from Pakistan crossed into his state.",
           "shows": [
             {
               "type": "host",
@@ -498,7 +498,7 @@
         },
         {
           "id": "accession",
-          "say": "Four days later, the Maharaja signed the Instrument of Accession to India. Indian troops were flown in to fight.",
+          "say": "So, four days later, the Maharaja signed the Instrument of Accession to India, and Indian troops were flown in to fight.",
           "shows": [
             {
               "type": "host",
@@ -526,7 +526,7 @@
         },
         {
           "id": "split-kashmir",
-          "say": "When the guns stopped in 1949, Kashmir was cut along a ceasefire line. Both sides wanted all of it.",
+          "say": "When the guns finally stopped in 1949, Kashmir was cut along a ceasefire line. And both sides wanted all of it. They still do.",
           "shows": [
             {
               "type": "host",
@@ -545,7 +545,7 @@
               "type": "host",
               "framing": "close",
               "gesture": "point",
-              "at_word": "Both"
+              "at_word": "And"
             }
           ],
           "hold": 0.7,
@@ -560,7 +560,7 @@
       "beats": [
         {
           "id": "gibraltar",
-          "say": "In August 1965, Pakistan tried again. Soldiers disguised as locals slipped into Kashmir.",
+          "say": "In August 1965, Pakistan tried again. This time, soldiers disguised as locals slipped into Kashmir.",
           "shows": [
             {
               "type": "host",
@@ -572,7 +572,7 @@
               "youtube": "Xys4HSe65Tc",
               "grade": "bw",
               "caption": "Trouble In Kashmir • British Pathé",
-              "at_word": "Soldiers",
+              "at_word": "soldiers",
               "keyword": {
                 "text": "OPERATION GIBRALTAR",
                 "place": "top",
@@ -594,7 +594,7 @@
         },
         {
           "id": "tashkent",
-          "say": "It became a full war. Peace was signed at Tashkent, and Lal Bahadur Shastri died there next day.",
+          "say": "It turned into a full war. Peace was signed at Tashkent, and then, the very next day, Lal Bahadur Shastri died there.",
           "shows": [
             {
               "type": "host",
@@ -618,14 +618,14 @@
               "type": "host",
               "framing": "close",
               "gesture": "none",
-              "at_word": "died"
+              "at_word": "then"
             }
           ],
           "hold": 0.3
         },
         {
           "id": "east-crackdown",
-          "say": "Then, in 1971, Pakistan's army turned on its own Bengali citizens. About 10 million refugees fled into India. By December, India was at war.",
+          "say": "Then came 1971, and this is where it gets dark: Pakistan's army turned on its own Bengali citizens. About 10 million refugees poured into India. By December, India was at war.",
           "shows": [
             {
               "type": "host",
@@ -667,7 +667,7 @@
         },
         {
           "id": "surrender",
-          "say": "On 3 December, the fighting began. 13 days later, 93,000 Pakistani servicemen surrendered in Dhaka.",
+          "say": "On 3 December, the fighting began, and do you know how long it lasted? 13 days. Then 93,000 Pakistani servicemen surrendered in Dhaka.",
           "shows": [
             {
               "type": "host",
@@ -678,7 +678,7 @@
               "type": "clip",
               "youtube": "422teIzGvyA",
               "caption": "Surrender in Dhaka • Prasar Bharati Archives",
-              "at_word": "later",
+              "at_word": "Then",
               "keyword": {
                 "text": "93,000 PRISONERS",
                 "place": "top",
@@ -700,7 +700,7 @@
         },
         {
           "id": "bangladesh",
-          "say": "Pakistan lost its eastern wing, and Bangladesh was born. At Simla, the Line of Control replaced the old ceasefire line.",
+          "say": "Pakistan lost its eastern wing, which became Bangladesh. And then at Simla, the Line of Control replaced the old ceasefire line.",
           "shows": [
             {
               "type": "clip",
@@ -727,7 +727,7 @@
         },
         {
           "id": "bigger-weapon",
-          "say": "Pakistan had lost a war in a fortnight. Next, both sides would chase a far bigger weapon.",
+          "say": "Pakistan had lost a war in a fortnight. And that's when both sides started chasing a far bigger weapon.",
           "shows": [
             {
               "type": "clip",
@@ -754,7 +754,7 @@
       "beats": [
         {
           "id": "pokhran",
-          "say": "India had tested a device in 1974. On 11 May 1998, Prime Minister Atal Bihari Vajpayee faced the press.",
+          "say": "India had already tested a device back in 1974. Then, on 11 May 1998, Prime Minister Atal Bihari Vajpayee faced the press.",
           "shows": [
             {
               "type": "host",
@@ -811,7 +811,7 @@
         },
         {
           "id": "chagai",
-          "say": "On 28 May, Pakistan answered with five tests of its own. Now both had the bomb.",
+          "say": "Pakistan didn't wait long. On 28 May, it answered with five tests of its own. Now both of them had the bomb.",
           "shows": [
             {
               "type": "host",
@@ -842,7 +842,7 @@
         },
         {
           "id": "kargil",
-          "say": "War seemed unthinkable. Then Pakistani soldiers were found dug in on the peaks above Kargil.",
+          "say": "So you'd think war was now unthinkable. Then Pakistani soldiers were found dug in on the peaks above Kargil.",
           "shows": [
             {
               "type": "host",
@@ -866,7 +866,7 @@
         },
         {
           "id": "changed-war",
-          "say": "Indian soldiers fought back and retook the peaks by 26 July 1999. The bomb hadn't stopped war. It had only changed its shape.",
+          "say": "Indian soldiers fought their way back and retook the peaks by 26 July 1999. Think about what that means: the bomb hadn't stopped war. It had only changed its shape.",
           "shows": [
             {
               "type": "host",
@@ -884,13 +884,7 @@
               "type": "host",
               "framing": "close",
               "gesture": "open",
-              "at_word": "bomb"
-            },
-            {
-              "type": "host",
-              "framing": "medium",
-              "gesture": "point",
-              "at_word": "only"
+              "at_word": "Think"
             }
           ],
           "hold": 0.7,
@@ -929,7 +923,7 @@
         },
         {
           "id": "water-held",
-          "say": "Through it all, the water kept flowing, under a treaty Nehru and Ayub Khan signed in 1960.",
+          "say": "But here's what most of us forget. Through all of it, the water kept flowing, under a treaty Nehru and Ayub Khan signed in 1960.",
           "shows": [
             {
               "type": "host",
@@ -996,7 +990,7 @@
         },
         {
           "id": "abeyance",
-          "say": "The next day, India put the treaty on hold, until Pakistan gives up backing cross-border terrorism.",
+          "say": "The very next day, India put that treaty on hold, until Pakistan gives up backing cross-border terrorism.",
           "shows": [
             {
               "type": "host",
@@ -1016,7 +1010,7 @@
         },
         {
           "id": "sindoor",
-          "say": "On 7 May, Operation Sindoor began. For 4 days, missiles and drones crossed the border. A ceasefire came on 10 May.",
+          "say": "On 7 May, Operation Sindoor began. For 4 days, missiles and drones crossed the border, until a ceasefire came on 10 May.",
           "shows": [
             {
               "type": "clip",
@@ -1033,21 +1027,21 @@
               "type": "clip",
               "youtube": "HAmdxpRwyTI",
               "caption": "After the fighting • Reuters",
-              "at_word": "missiles",
+              "at_word": "For",
               "start": 15.34
             },
             {
               "type": "host",
               "framing": "close",
               "gesture": "open",
-              "at_word": "A"
+              "at_word": "until"
             }
           ],
           "hold": 0.3
         },
         {
           "id": "the-answer",
-          "say": "So why Kashmir, every time? Because the question of 1947 was never answered. The ceasefire line became a border nobody accepts.",
+          "say": "So why Kashmir, every single time? Because the question of 1947 was never answered. That ceasefire line became a border nobody accepts.",
           "shows": [
             {
               "type": "host",
@@ -1071,7 +1065,7 @@
         },
         {
           "id": "the-water",
-          "say": "Now even the rivers have become a weapon. And the treaty that survived every war is still frozen.",
+          "say": "Now even the rivers are a weapon. And the treaty that survived every war is still frozen.",
           "shows": [
             {
               "type": "clip",

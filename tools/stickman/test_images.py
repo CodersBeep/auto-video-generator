@@ -288,7 +288,8 @@ def test_auto_fill_uses_beat_pool_then_topic_and_cuts_on_words(monkeypatch):
     scenes = [scene for scene in episode["scenes"] if scene.get("photo")]
     assert [scene["photo"]["file_url"] for scene in scenes] == [first.file_url, new.file_url, fallback.file_url, last.file_url]
     assert [scene["photo"]["move"] for scene in scenes] == ["push-in", "pan-left", "pull-out", "pan-right"]
-    assert [scene["transition_in"] for scene in scenes[1:]] == ["leak"] * 3
+    # Documentary pictures cut by default; a light leak only marks a jump in years (plan 4: transitions by meaning).
+    assert [scene["transition_in"] for scene in scenes[1:]] == ["cut"] * 3
     # Added pictures follow the first one into the documentary media frame.
     assert all(scene["photo"]["style"] == "framed" for scene in scenes)
     assert " ".join(scene["narration"] for scene in scenes) == SAY

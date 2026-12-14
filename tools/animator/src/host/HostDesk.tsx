@@ -7,7 +7,8 @@ import type {ActorState} from "../engine/timeline";
 import {POSES, stature, viewJoints, type Pose} from "../rigs/body";
 import {Person} from "../rigs/Person";
 import {outline} from "../rigs/finish";
-import {DEFAULT_HOST_LOOK, type EpisodeSpec, type LookSpec, type SceneSpec} from "../spec/schema";
+import {DEFAULT_HOST_FIGURE, DEFAULT_HOST_LOOK, type EpisodeSpec, type HostGesture, type LookSpec, type SceneSpec} from "../spec/schema";
+import {FIGURE_LOOKS, HostFigure} from "./HostFigure";
 import {fontStack, type Theme} from "../theme/themes";
 import {imageUrl} from "../world/image-place";
 import {mix, palette, type Palette} from "../world/palette";
@@ -121,6 +122,9 @@ const GESTURE_ARMS = {
   shrug: {armB: [-37, -89], armF: [37, 89]},
   none: REST,
 } satisfies Record<string, Pick<Pose, "armB" | "armF">>;
+/** The stick rig draws fewer gestures than the drawn presenter: the nearest one it has. */
+const RIG_GESTURE: Record<HostGesture, keyof typeof GESTURE_ARMS> = {open: "open", both: "shrug", together: "none",
+  point: "point", count: "count", chop: "point", calm: "none", shrug: "shrug", none: "none"};
 
 function GestureHand({kind, colour}: {kind: "open" | "point" | "count"; colour: string}) {
   const fingers = {
@@ -134,13 +138,14 @@ function GestureHand({kind, colour}: {kind: "open" | "point" | "count"; colour: 
 function Presenter({scene, look, p, t, x, clip}: {
   scene: SceneSpec; look: LookSpec; p: Palette; t: number; x: number; clip: string;
 }) {
-  const {mouth, stress, gesture, amount} = hostPerformance(scene).at(t);
+  const {mouth, stress, gesture: drawn, amount, blink, tilt, nod} = hostPerformance(scene).at(t);
+  const gesture = RIG_GESTURE[drawn];
   const body = stature(look.rig, look.stature);
   const arms = GESTURE_ARMS[gesture];
   const pose: Pose = {...REST,
     armB: [lerp(REST.armB[0], arms.armB[0], amount), lerp(REST.armB[1], arms.armB[1], amount)],
     armF: [lerp(REST.armF[0], arms.armF[0], amount), lerp(REST.armF[1], arms.armF[1], amount)],
-    head: 2 * Math.sin(t * 1.15) - 6 * stress + (gesture === "shrug" ? 8 * amount : 0),
+    head: tilt - 6 * stress - 4 * nod + (gesture === "shrug" ? 8 * amount : 0),
   };
   const joints = viewJoints(body, pose, true);
   const scale = 380 / (joints.hip.y - joints.head.y);
@@ -148,7 +153,7 @@ function Presenter({scene, look, p, t, x, clip}: {
     id: "desk-host", x, y: 555 - joints.hip.y * scale - 4 * stress, scale,
     view: "front", facing: 1, tilt: 0, mode: "stand", flight: "hover", pose, body, mouth,
     talking: mouth > 0 ? 1 : 0, gaitKind: "walk", gaitAmount: 0, gaitPhase: 0, lookAt: null,
-    emotion: "neutral", emotionFrom: "neutral", emotionAt: 0, eyesClosed: 0, holding: null,
+    emotion: "neutral", emotionFrom: "neutral", emotionAt: 0, eyesClosed: blink, holding: null,
     bothHands: false, seat: null, wingLoss: 0, smear: 0, smearFrom: null, smearTip: 0,
     squash: 0, vx: 0, vy: 0, blur: 0, blurDir: 0, shake: 0, opacity: 1, turn: 0,
   };
@@ -171,6 +176,18 @@ function Presenter({scene, look, p, t, x, clip}: {
         <GestureHand kind="open" colour={skin} />
       </g>}
     </g>}
+  </g>;
+}
+
+/** The finer drawn presenter (HostFigure), placed so her desk edge meets the desk. */
+function DrawnPresenter({scene, figure, t, x, clip, id}: {
+  scene: SceneSpec; figure: keyof typeof FIGURE_LOOKS; t: number; x: number; clip: string; id: string;
+}) {
+  const pose = hostPerformance(scene).at(t);
+  return <g clipPath={clip}>
+    <g data-host-gesture={pose.amount > 0.22 ? pose.gesture : undefined} transform={`translate(${x} 347) scale(1.25)`}>
+      <HostFigure look={FIGURE_LOOKS[figure]} pose={pose} id={`${id}-fig`} />
+    </g>
   </g>;
 }
 
@@ -214,6 +231,7 @@ export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scen
   const beside = scene.host?.beside;
   const shift = beside ? hostPortraitShift(x, zoom, theme.spacing.safe_x) * ease("inOut", 1 + (t - beside.start) / 0.35) : 0;
   const desk = angle ? "M-250 532 L1450 570" : "M-250 545 H1450";
+  const drawn = (episode.host_figure ?? DEFAULT_HOST_FIGURE) !== "rig";
   return <svg width="100%" height="100%" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
     <defs>
       <radialGradient id={`${id}-wall`} cx=".48" cy=".44" r=".78">
@@ -236,12 +254,15 @@ export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scen
     <g transform={`translate(${x + shift} 210) scale(${zoom}) translate(${-x} -210)`}>
       <Shelves id={id} angle={angle} />
       <Lamp id={id} angle={angle} />
-      <Presenter scene={scene} look={episode.host ?? DEFAULT_HOST_LOOK} p={palette(episode.palette)} t={t}
-        x={x} clip={`url(#${id}-waist)`} />
+      {(episode.host_figure ?? DEFAULT_HOST_FIGURE) === "rig"
+        ? <Presenter scene={scene} look={episode.host ?? DEFAULT_HOST_LOOK} p={palette(episode.palette)} t={t}
+          x={x} clip={`url(#${id}-waist)`} />
+        : <DrawnPresenter scene={scene} figure={(episode.host_figure ?? DEFAULT_HOST_FIGURE) as keyof typeof FIGURE_LOOKS}
+          t={t} x={x} clip={`url(#${id}-waist)`} id={id} />}
       <path d={`${desk} V785 H-250Z`} fill={`url(#${id}-wood)`} />
       <path d={desk} fill="none" stroke="#edbd96" strokeWidth={5} />
       <path d={desk} transform="translate(0 22)" fill="none" stroke="#936653" opacity={0.32} strokeWidth={3} />
-      <Microphone id={id} x={x + 118} y={angle ? 286 : 280} deskY={angle ? 552 : 545} angle={angle} />
+      <Microphone id={id} x={x + (drawn ? 150 : 118)} y={(angle ? 286 : 280) + (drawn ? 34 : 0)} deskY={angle ? 552 : 545} angle={angle} />
     </g>
   </svg>;
 }

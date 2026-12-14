@@ -27,7 +27,7 @@ You are writing one documentary topic file for the History Stories channel. The 
 | End | `end` | 1 | One line echoing the hook, no picture (`say` only). |
 
 - Narration: 380–450 words in total, about 3.5 minutes. Beats: 25–30.
-- Shows across the episode, as a guide: host 30%, clips 30%, photos 20%, pages 10%, other (number, headline, wave) 10%.
+- Shows across the episode, as a guide: host 25%, clips 35%, photos 20%, pages 10%, other (number, headline, wave) 10%.
 - 1–2 soundbites per episode when a real speech exists; never more than 3.
 - `meta`: `id` (kebab case, same as the file name), `title`, `series: "History Stories"`, `publish_at` (`2099-01-01T00:00:00+05:30` until scheduled) and `youtube` (title, description, 5 tags). Top level: `version: 2`, `subject` (the Wikidata id of the topic).
 
@@ -43,6 +43,24 @@ Every script follows this arc. A list of events in order is not a script.
 Weak hooks to avoid: a date on its own ("On 25 June 1975, a proclamation was signed"), background ("India became independent in 1947"), or a vague question ("What really happened?").
 
 Write for the ear: short punchy sentences after long ones, contractions, rhetorical questions, a dash before a reveal.
+
+**Talk to the viewer, don't read a textbook** (`check` notes the ones code can see)
+
+- **Talk to the viewer.** At least one "you" or "we" per chapter: "Now imagine you're on the wrong side.", "But here's what most of us forget." `check` notes a chapter without one.
+- **Vary sentence length.** Follow a long, flowing sentence with a short punch. `check` notes five lines in a row that are all under 14 words.
+- **Join the lines.** Start about every second line from the one before it: "But…", "So…", "And that's when…", "Here's the strange part." A list of separate facts is not a script.
+- **React, rarely.** One reaction per chapter, so it lands: "They still do.", "13 days.", "Think about what that means."
+- **Use questions as hooks**, and answer them within two lines: "And do you know how long it lasted? 13 days."
+- **No textbook phrasing.** Avoid "was born", "came into being", "it is believed", "it is said that", "played a pivotal role"; `check` notes them. Say it the way you'd tell a friend: "which became Bangladesh".
+- **Give the host the talking, and pictures the facts.** She carries the hook, the cliffhangers, the reactions and the ending; dates, numbers and events go on pictures. Aim for about 25% host shots; `check` notes more than 30%.
+- `tools/stickman/topics/india-vs-pakistan.json` is the model script for these rules.
+
+**What the compiler now chooses for you** (leave these out unless you want something specific)
+
+- Host shots: the framing (medium, close, angle, never the same twice in a row), a gesture from the line (a question shrugs, a number counts, "look" points; never the same twice in a row), and a glance toward the picture that follows. A written `gesture` is kept; `"open"` is treated as unset. The mouth follows the voice (Rhubarb lip sync, or the voice's loudness when Rhubarb isn't installed).
+- Photo moves: a pull-out for a reveal or a big number, a pan for crowds, borders and rivers, a zoom to a marked face when its word lands, one fast punch-in on a hard word ("missiles", a date) every 15 s or more, otherwise a push-in. Each move is fastest on its word. A written `move` is kept.
+- Transitions between pictures: a cut by default, a light leak on a jump in years, a whip on "then" or "next", a dip to black into the last chapter, and never more than one non-cut in four shots. A written `transition` is kept.
+- Pauses: 0.4 s after a line, 0.75 s before a chapter card or a soundbite; chapter cards last 2.2 s and the next line starts 0.3 s before the card ends.
 
 **Beat rules**
 
@@ -114,7 +132,7 @@ The sections below are the field reference. Where an older section gives a diffe
 
 A topic file is one JSON file that describes a whole documentary: what the voice says, line by line, and what the screen shows while it says it. The pipeline turns it into a finished video with no other input. Files live in `tools/stickman/topics/<id>.json`.
 
-This guide matches the `main` branch as of 2026-12-13.
+This guide matches the `main` branch as of 2026-12-14, with the natural host and narration plan (docs/plan-host-natural-narration.md).
 
 The workflow is in the agent brief above. For the owner only: the narrated render is `IMAGE_GENERATOR_URL= python3 tools/stickman/preview.py storage/episodes/<id>/<id>.mp4 --job tools/stickman/topics/<id>.json` (paid voice, about 15 rupees a video).
 
@@ -204,8 +222,8 @@ Each picture after the first starts when the voice says its `at_word`. The first
 | `show` / `shows` | One picture, or 2 or more pictures cut on words. Use one of them, not both. |
 | `pictures` | Extra image search queries; long photo beats are split and filled from these. |
 | `over` | Up to 3 overlays (`stamp`, `number`, `person`) laid over story and map pictures. A `number` with `style: "ring"` and a `person` with `style: "strap"` (red name strap) may also go over a photo, clip or host shot. |
-| `transition` | How this beat comes in: `cut`, `dissolve`, `leak` (warm film burn), `fade-black`, `fade-white`, `whip`, `wipe`, `slide`, `double-exposure`. Leave out for the automatic choice: film burns between photos, plain cuts around the host. |
-| `hold` | Seconds of silence after the line; default 0.4, 1.0 at a chapter's end. |
+| `transition` | How this beat comes in: `cut`, `dissolve`, `leak` (warm film burn), `fade-black`, `fade-white`, `whip`, `wipe`, `slide`, `double-exposure`. Leave out for the automatic choice: in a documentary a cut, with a light leak on a jump in years and a whip on "then" or "next" (at most 1 in 4 shots); plain cuts around the host. |
+| `hold` | Seconds of silence after the line; 0.4 at most, 0.75 before a chapter card or a soundbite (longer written holds are cut to these, except on the ending). |
 | `music` | `bed`, `low`, `silent` or `swell`. |
 
 **Timing rules**

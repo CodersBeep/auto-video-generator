@@ -11,6 +11,9 @@ OPEN_SIZES = {"extreme-wide", "establishing", "wide"}
 JOINERS = {"and", "but", "then", "when", "while", "because", "after", "before"}
 UNSTRESSED = JOINERS | {"a", "an", "the", "in", "of", "to", "for", "its", "is", "was", "at", "on", "by"}
 RHYTHM = (3.5, 2.25, 3.9, 2.8)
+# Words a phrase cannot end on: a cut right after one falls in the middle of a clause (plan 4: cut on the sound).
+DANGLING = {"a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "with", "from", "into", "his", "her", "its",
+            "their", "our", "my", "your", "this", "that", "these", "those"}
 
 
 def exempt(scene, roles):
@@ -63,6 +66,8 @@ def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
                         prior = spoken[end - 1][1].rstrip('\"\'’”)]')
                         word = re.sub(r'^\W+|\W+$', '', spoken[end][1].lower())
                         score -= 0.55 if prior.endswith(('.', '!', '?')) else 0.32 if prior.endswith((',', ';', ':', '—')) else 0
+                        if re.sub(r'^\W+|\W+$', '', prior.lower()) in DANGLING:
+                            score += 0.8  # never "At Simla, the | Line of Control": a cut after "the" splits a phrase
                         if word in JOINERS:
                             score -= 0.12
                         elif word not in UNSTRESSED and len(word) >= 5:

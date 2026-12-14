@@ -15,6 +15,7 @@ import subprocess
 
 import episode_packaging
 import google_tts
+import lipsync
 import explainer_cards
 import narration
 import quality
@@ -209,7 +210,7 @@ def line_end(scenes, index):
 
 
 OPENING_TITLE = 3.0  # seconds a story's title holds its first scene (Episode.tsx "Opening title")
-SERIES_CARD = 3.6    # the series card holds at least this long (compile_topic.SERIES_CARD)
+SERIES_CARD = 2.5    # the series card holds at least this long (compile_topic.SERIES_CARD)
 
 
 def fit_overlays(scenes, title=False):
@@ -612,18 +613,93 @@ def normalize_and_mux(ffmpeg, picture, mixed, rendered):
     raise ValueError(f"Final AAC true peak is {peak:.2f} dBTP after normalization")
 
 
-def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
-    """Mix an already timed episode with its narration stems. A soundbite scene plays its excerpt's own sound in place
-    of a narration stem, with no music, ambience or sound effects under it (soundbites.py)."""
+LEAD_CLEAR = 0.05  # seconds a voice that leads its scene (voice_lead) keeps clear of the voice before it
+
+
+def voice_pieces(scenes, voices, starts, fps, spans=None, bites=None):
+    """Where each voice plays on the episode timeline: ([sound.Placed], {scene index: episode time of the scene's
+    voice clock 0}).
+
+    A narrated line is one piece of its take, laid whole at the line's first shot: the shots after it only change the
+    picture, so the voice is never cut inside the line. Shots join the piece while their slices of the take
+    (`spans`, scene id to (take, start, end)) follow on and their scenes follow on by the same time. Anything else
+    is a piece of its own: a slice of the take at its scene's start, or the scene's voice file (a soundbite's stem,
+    the closing question with its call to subscribe). A scene's `voice_lead` starts its voice that many seconds
+    before its picture, never over the voice before it.
+    """
+    spans, bites = spans or {}, bites or {}
+    clocks = [start / fps for start in starts[:-1]]
+    exact, elapsed = [], 0.0
+    for scene in scenes:
+        exact.append(elapsed)
+        elapsed += scene["duration"]
+    pieces, voice_at, run = [], {}, None
+    last_end = 0.0  # where the last voice placed so far stops speaking
+
+    def close():
+        nonlocal run
+        if run:
+            pieces.append(sound.Placed(Path(run["take"]), run["at"], run["a"], run["b"]))
+        run = None
+
+    for i, scene in enumerate(scenes):
+        voice = bites.get(i) if i in bites else voices[i]
+        if not voice:
+            close()
+            continue
+        span = None if i in bites else spans.get(scene.get("id"))
+        if (span and run and span[0] == run["take"] and abs(span[1] - run["b"]) < 1e-3
+                and abs((exact[i] - run["exact"]) - (span[1] - run["a"])) < .01):
+            run["b"] = span[2]
+            voice_at[i] = run["at"] + span[1] - run["a"]
+        else:
+            close()
+            at = clocks[i]
+            lead = float(scene.get("voice_lead") or 0) if i not in bites else 0.0
+            if lead > 0:
+                at = min(at, max(at - lead, last_end + LEAD_CLEAR, 0.0))
+            if span:
+                run = {"take": span[0], "a": span[1], "b": span[2], "at": at, "exact": exact[i]}
+            else:
+                pieces.append(sound.Placed(Path(voice), at))
+            voice_at[i] = at
+        words = scene.get("words") if i not in bites else None
+        spoken = words[-1][1] if words else (span[2] - span[1] if span else scene["duration"])
+        last_end = max(last_end, voice_at[i] + spoken)
+    close()
+    return pieces, voice_at
+
+
+def trim_overlaps(ffmpeg, pieces):
+    """Each piece ends where the next one starts, if it would run on into it (with its fade, inside the silence)."""
+    out = sorted(pieces, key=lambda piece: piece.at)
+    for k, (piece, following) in enumerate(zip(out, out[1:])):
+        end = piece.end if piece.end is not None else sound.audio_length(ffmpeg, piece.path)
+        if piece.at + end - piece.start > following.at + 1e-6:
+            out[k] = piece._replace(end=piece.start + max(0.0, following.at - piece.at))
+    return out
+
+
+def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None, spans=None):
+    """Mix an already timed episode with its narration once over the whole timeline. A soundbite scene plays its
+    excerpt's own sound in place of a narration stem, with no music, ambience or sound effects under it (soundbites.py).
+
+    The voice is one track: each narrated line's take laid whole at its start (voice_pieces), never cut per shot.
+    The bed (score and ambience) is rendered per scene against the episode clock and each scene's bed overlaps the
+    next by sound.JOIN, crossfaded; every effect, clip and voice piece fades in and out. Voice, bed and effects are
+    mixed in one pass. `spans` (scene id to (take, start, end)) says which slice of a take each scene's voice is.
+    Also writes work/voice.wav (the voice track with the soundbites) and work/audio.json, the timing record the quality
+    gate's click and silence checks read (cuts, speech, effects, ending)."""
     import soundbites
 
+    work = Path(work)
     scenes = episode["scenes"]
     voices = list(voices)
-    bites = {i: Path(work) / scene["clip"]["soundbite"]["audio_src"] for i, scene in enumerate(scenes)
+    bites = {i: work / scene["clip"]["soundbite"]["audio_src"] for i, scene in enumerate(scenes)
              if soundbites.is_soundbite(scene)}
     fps = episode.get("fps", 24)
     library = sound.render(ffmpeg, work) if sound.enabled() else None
-    segments, elapsed = [], 0.0
+    elapsed = 0.0
     music_moods = sound.slow_ending(scenes, sound.moods(scenes), (episode.get("topic") or {}).get("roles") or {})
     music_levels = sound.music_levels(scenes)
     music_rng = random.Random(episode.get("title") or title or "")
@@ -635,6 +711,7 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
         elapsed += scene["duration"]
         starts.append(round(elapsed * fps))
     lengths = [(b - a) / fps for a, b in zip(starts, starts[1:])]
+    total = starts[-1] / fps
     cue_lists = sound.cue_sequence(scenes, lengths) if library else [[] for _ in scenes]
     cue_lists = [[] if i in bites else cues for i, cues in enumerate(cue_lists)]
     if library:
@@ -647,23 +724,28 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
                     cue_lists[i] = sorted([cue for cue in cue_lists[i] if abs(cue[0] - t) >= 1.2] + [(t, name)])
     music_beats = [(starts[i] / fps + t, reveal) for i, scene in enumerate(scenes)
                    for t, reveal in sound.climaxes(scene, scene.get("id") in headlines) if 0 <= t < lengths[i]]
-    speech, levels = [], []
-    for i, (scene, voice) in enumerate(zip(scenes, voices)):
+    levels = []
+    for i, voice in enumerate(voices):
         if voice and i not in bites:
             level = sound.integrated_level(ffmpeg, voice)
             if level is not None:
                 levels.append(level)
-            clock = starts[i] / fps
-            words = scene.get("words")
-            windows = [(a, b) for a, b, _ in words] if words else sound.detect_speech(ffmpeg, voice, lengths[i])
-            speech.extend((clock + a, clock + b) for a, b in windows)
     voice_level = median(levels) if levels else sound.VOICE_REFERENCE
     for i, audio in bites.items():
         if not audio.is_file():
             raise ValueError(f"Soundbite {scenes[i]['id']} has no sound file at {scenes[i]['clip']['soundbite']['audio_src']}")
         voices[i] = soundbites.stem(ffmpeg, audio, work / f"soundbite-{i}.wav", lengths[i], voice_level)
-        clock = starts[i] / fps
-        speech.extend((clock + a, clock + b) for a, b in sound.detect_speech(ffmpeg, voices[i], lengths[i]))
+    pieces, voice_at = voice_pieces(scenes, voices, starts, fps, spans,
+                                    {i: voices[i] for i in bites})
+    pieces = trim_overlaps(ffmpeg, pieces)
+    speech = []
+    for i, (scene, voice) in enumerate(zip(scenes, voices)):
+        if not voice or i not in voice_at:
+            continue
+        clock = voice_at[i]
+        words = scene.get("words") if i not in bites else None
+        windows = [(a, b) for a, b, _ in words] if words else sound.detect_speech(ffmpeg, voice, lengths[i])
+        speech.extend((clock + a, clock + b) for a, b in windows)
     speech = sound.merge_speech(speech)
     if library:
         placed = sound.accents(scenes, [s / fps for s in starts[:-1]], lengths, speech, cue_lists, ambiences,
@@ -671,9 +753,10 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
         for i, extra in enumerate(placed):
             cue_lists[i] = sorted(cue_lists[i] + extra)
     count = len(scenes)
-    for index, (scene, voice) in enumerate(zip(scenes, voices)):
+    beds, effects = [], []
+    bite_starts = sorted(starts[i] / fps for i in bites)
+    for index, scene in enumerate(scenes):
         start, length = starts[index] / fps, lengths[index]
-        segment = work / f"audio-{index}.wav"
         if index == piece_end:
             piece_start = start
             piece_end = next((i for i in range(index + 1, count) if music_moods[i] != music_moods[index]), count)
@@ -681,6 +764,7 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
         previous = ambiences[index - 1] if index else ()
         following = ambiences[index + 1] if index + 1 < count else ()
         fade = min(sound.AMBIENCE_FADE, length / 2)
+        extra = sound.JOIN if index + 1 < count else 0.0
         bed, music_mood = sound.bed(
             ffmpeg, work, index, count, start, length, scene, music_moods[index], start - piece_start,
             speech=sound.nearby_speech(speech, start, length),
@@ -689,34 +773,57 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None):
             surroundings=(previous, ambiences[index], following), fade_in=fade, fade_out=fade, track=track,
             voice_level=voice_level, music_end=index + 1 == piece_end,
             piece_duration=starts[piece_end] / fps - piece_start,
-            bed_levels=(music_levels[index - 1] if index else music_levels[0], music_levels[index]))
+            bed_levels=(music_levels[index - 1] if index else music_levels[0], music_levels[index]), extra=extra)
+        # The beds of two scenes overlap by JOIN and crossfade there: complementary fades over the same span.
+        beds.append(sound.Placed(bed, start, 0.0, length + extra, fade=sound.JOIN))
         cues = cue_lists[index]
-        if voice:
-            inputs = ["-i", str(voice), "-i", str(bed)]
-            extra, graph, sfx = sound.mix_inputs(cues, library, 2, effect_turns)
-            mixing = ("[0:a]aresample=48000,apad[v];"
-                      + (f"{graph};[v][1:a]{sfx}amix=inputs=3:normalize=0[out]" if sfx else
-                         "[v][1:a]amix=inputs=2:normalize=0[out]"))
-        else:
-            inputs = ["-i", str(bed)]
-            extra, graph, sfx = sound.mix_inputs(cues, library, 1, effect_turns)
-            mixing = f"{graph};[0:a]{sfx}amix=inputs=2:normalize=0[out]" if sfx else "[0:a]anull[out]"
-        inputs += extra
-        subprocess.run([ffmpeg, "-v", "error", "-y", *inputs, "-filter_complex", mixing, "-map", "[out]",
-                        "-t", f"{length:.6f}", "-ar", "48000", "-ac", "2", "-c:a", "pcm_f32le", str(segment)],
-                       check=True)
-        segments.append(segment)
+        for t, name in cues:
+            paths, gain = library[name]
+            effect_turns[name] = effect_turns.get(name, -1) + 1
+            path = paths[effect_turns[name] % len(paths)]
+            at = start + t
+            # An effect may ring on past its cut, but never into a soundbite or past the end.
+            stop = min([b for b in bite_starts if b > at + 1e-6] + [total])
+            effects.append(sound.Placed(path, at, 0.0, min(sound.audio_length(ffmpeg, path), stop - at), gain))
         print(f"Mixed audio for scene {scene['id']}: {length:.2f}s, {music_mood} music, "
               + f"ambience {', '.join(ambiences[index]) or 'none'}"
               + (f", sounds {', '.join(name for _, name in cues)}" if cues else ""), flush=True)
 
-    manifest = work / "audio.txt"
-    manifest.write_text("".join(f"file '{segment.name}'\n" for segment in segments))
+    voice_track = sound.place(ffmpeg, pieces, total, work / "voice.wav")
     mixed = work / "sound.wav"
-    subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "concat", "-i", str(manifest), "-c", "copy", str(mixed)],
-                   check=True)
-
+    sound.place(ffmpeg, [sound.Placed(voice_track, 0.0, fade=0), *beds, *effects], total, mixed, channels=2)
+    ending = starts[-2] / fps if count and (scenes[-1].get("card") or scenes[-1].get("id") == "end") else total
+    record = {"fps": fps, "duration": round(total, 6), "cuts": [round(s / fps, 6) for s in starts[1:-1]],
+              "speech": [[round(a, 3), round(b, 3)] for a, b in speech],
+              "effects": [[round(e.at, 3), round(e.end - e.start, 3)] for e in effects],
+              "ending": round(ending, 6)}
+    (work / "audio.json").write_text(json.dumps(record), encoding="utf-8")
     return mixed
+
+
+def check_audio(ffmpeg, work, rendered, output):
+    """The quality gate's audio checks on the rendered video: a click at a picture cut fails the render (it lists the
+    times; AUDIO_CLICKS=warn makes it a warning); a span over quality_gate.SILENCE_MAX seconds with no voice,
+    soundbite or sound effect is a warning. The timing record is kept beside the video as <name>.audio.json, so
+    `quality_gate.py clicks|silence` can be run on it again later."""
+    import quality_gate
+
+    record_path = Path(work) / "audio.json"
+    if not record_path.is_file():
+        return
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    Path(output).with_suffix(".audio.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+    voice = Path(work) / "voice.wav"
+    heard = quality_gate.voice_windows(ffmpeg, voice) if voice.is_file() else ()
+    for warning in quality_gate.silence_warnings(record, heard):
+        quality.warn(f"Dead air: {warning}")
+    clicks = quality_gate.clicks(quality_gate.read_audio(ffmpeg, rendered), record["cuts"])
+    if clicks and os.environ.get("AUDIO_CLICKS", "fail") == "warn":
+        quality.warn(quality_gate.click_problem(clicks))
+    elif clicks:
+        raise ValueError(quality_gate.click_problem(clicks) + " (AUDIO_CLICKS=warn renders anyway)")
+    else:
+        print(f"Audio checked: no clicks at {len(record['cuts'])} picture cuts", flush=True)
 
 
 def establishing_only(scene):
@@ -879,6 +986,7 @@ def render_episode(source, work, output, args):
                             "[question][1:a]concat=n=2:v=0:a=1[out]",
                             "-map", "[out]", "-c:a", "pcm_s16le", str(combined)], check=True)
             voices[index] = combined
+            take_slices.pop(index, None)  # the voice is now the question and the call together, not a take's slice
             if words and cta_words:
                 end["words"] = words + [[a + offset, b + offset, word] for a, b, word in cta_words]
             # The question is shown once, while it is spoken; the call to subscribe gets its own end card.
@@ -961,6 +1069,22 @@ def render_episode(source, work, output, args):
         scenes[i]["duration"] = length
     if timed:
         print("Overlays on their words: " + "; ".join(timed), flush=True)
+    # A photo's move peaks on its stressed word (compile_topic.plan_moves), a frame or two before the word starts.
+    for scene in scenes:
+        photo = scene.get("photo") or {}
+        if photo.get("peak_word") and scene.get("words"):
+            said = next((start for start, _, word in scene["words"]
+                         if spoken_token(word) == spoken_token(photo["peak_word"])), None)
+            if said is not None and said < scene["duration"]:
+                photo["peak"] = round(max(0.0, said - 1.5 / fps), 3)
+    # The host's mouth from the recorded voice (Rhubarb where installed, else its loudness), on the final slices.
+    synced = lipsync.sync_hosts(scenes, voices)
+    if synced:
+        print("Lip sync: " + "; ".join(synced), flush=True)
+    # Which slice of which take each scene's voice is (moved by rebalance_lines), by scene id: the mix lays a line's
+    # take whole from these, so the packaging below can add scenes without losing track.
+    spans = {scenes[i]["id"]: take_slices[i] for i in take_slices
+             if isinstance(i, int) and i < len(scenes) and voices[i] is not None}
     if episode.get("format") != "story" and os.environ.get("PACKAGING", "1") != "0":
         # A cold open on the climax and a bright end card; both are silent under the music bed.
         by_id = {scene["id"]: voice for scene, voice in zip(scenes, voices)}
@@ -998,10 +1122,11 @@ def render_episode(source, work, output, args):
     picture = work / "picture.mp4"
     animator("video", staged, picture)
 
-    mixed = mix_episode_audio(episode, voices, work, args.ffmpeg, headlines, getattr(args, "title", None))
+    mixed = mix_episode_audio(episode, voices, work, args.ffmpeg, headlines, getattr(args, "title", None), spans)
 
     rendered = work / "preview.mp4"
     normalize_and_mux(args.ffmpeg, picture, mixed, rendered)
+    check_audio(args.ffmpeg, work, rendered, output)
     rendered.replace(output)
     borrowed = episode_packaging.courtesy_record(episode, Path(source).parent)
     if borrowed:

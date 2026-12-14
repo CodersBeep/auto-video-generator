@@ -45,7 +45,7 @@ render writes the YouTube copy with the chapter list from the real chapter start
 """
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import copy
 from dataclasses import asdict
 import difflib
@@ -77,8 +77,8 @@ ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 WORDS_PER_SECOND = narration.settings()["NARRATION_WPM"] / 60
 SENTENCE_PAUSE = narration.settings()["NARRATION_SENTENCE_PAUSE"]
 DEFAULT_HOLD = 0.4           # silence after a line
-CHAPTER_END_HOLD = 1.0       # after a chapter's last line
-CHAPTER_CARD = 3.5           # seconds a chapter card holds
+CHAPTER_END_HOLD = 0.75      # after a chapter's last line, before its card (plan 3: 0.7 to 0.8 s)
+CHAPTER_CARD = 2.2           # seconds a chapter card holds (the next line starts 0.3 s before it ends)
 NUMBER_LEAD = 0.3            # a full-frame number starts this far into its beat
 NUMBER_SCENE = 5.5           # the shortest beat a full-frame number gets
 OVERLAY_LENGTH = {"stamp": 4.5, "number": 5.0, "person": 5.0}
@@ -89,7 +89,7 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
 FULL_FRAME = ("map", "quote", "chronology", "host", *cards.FULL_FRAME)
-SERIES_CARD = 3.6            # the series card holds at least this long (longer while the series line is spoken)
+SERIES_CARD = 2.5            # the series card holds at least this long (longer while the series line is spoken)
 LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
 END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
 END_PRESS = 2.2              # ... and when its SUBSCRIBE button is pressed
@@ -1092,6 +1092,8 @@ def estimate(scene):
 # --- The whole topic -----------------------------------------------------------------------------------------------
 
 PHOTO_MOVES = ("push-in", "pan-left", "pull-out", "pan-right")
+# The two fast moves plan_moves picks from what a line says (the animator's Photo.tsx draws all six).
+FAST_MOVES = ("punch-in", "detail")
 
 
 def named_picture_fields(show):
@@ -1548,8 +1550,211 @@ def compile_topic(topic, *, stage=True, folder=None):
     episode["topic"] = {"id": meta["id"], "roles": roles}
     soundbites.settle(episode)
     shot_pacing.pace(episode)
+    # docs/plan-host-natural-narration.md: the host shots (1e), no dead air (3) and moves and cuts by meaning (4).
+    if documentary:
+        notes.extend(script_notes(topic))
+        notes.extend(plan_host_shots(scenes))
+        notes.extend(apply_pause_rules(scenes))
+        notes.extend(plan_moves(scenes, shows, written_transitions))
+    if meta.get("host_figure"):
+        episode["host_figure"] = meta["host_figure"]
     photo_marks.check(episode, ANIMATOR)
     return episode, notes
+
+
+# --- The host, pauses, moves and cuts (docs/plan-host-natural-narration.md parts 1e, 3 and 4) --------------------
+
+TEXTBOOK = ("was born", "came into being", "it is believed", "it is said that", "is considered to be",
+            "played a pivotal role", "in the annals of")
+SHORT_LINE = 14              # words; five shorter lines in a row read as a list of facts
+TALKING = re.compile(r"\b(you|your|you're|we|we're|us|our|let's)\b", re.I)
+
+
+def script_notes(topic):
+    """The script rules (docs/topic-guide.md, plan 2b) a program can see: five short lines in a row, textbook phrases,
+    and a chapter that never talks to the viewer. Returns notes for the writer."""
+    notes, run = [], []
+    for chapter in topic["chapters"]:
+        said = [beat for beat in chapter.get("beats", []) if beat.get("say", "").strip()]
+        if chapter["role"] in ("chapter", "legacy") and said and not any(TALKING.search(b["say"]) for b in said):
+            notes.append(f"chapter {chapter['id']}: no line says \"you\" or \"we\"; talk to the viewer at least once")
+        for beat in said:
+            text = beat["say"]
+            for phrase in TEXTBOOK:
+                if phrase in text.casefold():
+                    notes.append(f"beat {beat['id']}: \"{phrase}\" sounds like a textbook; say it the way you'd tell a friend")
+            run = run + [beat["id"]] if words(text) < SHORT_LINE else []
+            if len(run) == 5:
+                notes.append(f"beats {run[0]} to {run[-1]}: five short lines in a row; join two with \"but\", \"so\" "
+                             "or \"and that's when\", or let one run long")
+                run = []
+    return notes
+
+
+HOST_FRAMINGS = ("medium", "close", "angle")
+HOST_SHARE = 0.30            # warn past this share of the episode's shots on the host (the target is about 25%)
+HARD_WORDS = re.compile(r"\b(never|nothing|every|only|war|wars|bomb|missiles?|nuclear|killed|died|dead|surrender(?:ed)?|"
+                        r"froze|weapon|attack(?:s|ed)?|lost|broke|cut)\b", re.I)
+POINTING = re.compile(r"\b(this|here|these|look|that's|that is)\b", re.I)
+
+
+def host_gesture_for(text):
+    """The gesture a host line asks for (the animator varies the rest of its sentences): a question shrugs, a
+    number counts, "this" or "here" points, a hard word chops, a short line calms; None leaves it to the line."""
+    text = str(text or "")
+    if "?" in text:
+        return "shrug"
+    if re.search(r"\d", text):
+        return "count"
+    if POINTING.search(text):
+        return "point"
+    if HARD_WORDS.search(text):
+        return "chop"
+    if 0 < words(text) <= 5:
+        return "calm"
+    return None
+
+
+def plan_host_shots(scenes):
+    """Vary the host (plan 1e): never the same framing twice in a row, never the same chosen gesture as her last
+    shot (a written one is kept), a glance to the picture that follows (hand_over), and a warning when she carries more than 30% of the
+    shots. The old default gesture `open` is dropped so the line picks one. Returns notes."""
+    notes, previous = [], None
+    rotation = ("open", "both", "together", "calm")
+    for index, scene in enumerate(scenes):
+        host = scene.get("host")
+        if not isinstance(host, dict):
+            continue
+        if previous is not None and host.get("framing", "medium") == previous.get("framing", "medium"):
+            taken = previous.get("framing", "medium")
+            host["framing"] = HOST_FRAMINGS[(HOST_FRAMINGS.index(taken) + 1) % len(HOST_FRAMINGS)]
+        gesture = host.get("gesture")
+        written = gesture not in (None, "open")  # a writer's own gesture is kept, even a repeat
+        if not written:
+            gesture = host_gesture_for(scene.get("narration"))
+        if gesture != "none":
+            last = previous.get("gesture") if previous else None
+            following_host = next((s["host"] for s in scenes[index + 1:] if isinstance(s.get("host"), dict)), {})
+            ahead = following_host.get("gesture") if following_host.get("gesture") not in (None, "open") else None
+            if gesture is None or (not written and gesture in (last, ahead)):
+                gesture = next(g for g in rotation[index % len(rotation):] + rotation if g not in (last, ahead))
+            host["gesture"] = gesture
+        following = scenes[index + 1] if index + 1 < len(scenes) else {}
+        host["hand_over"] = bool(following) and not following.get("host") and not following.get("card")
+        previous = host
+    shots = [scene for scene in scenes if not scene.get("card")]
+    hosted = sum(1 for scene in shots if scene.get("host"))
+    if shots and hosted / len(shots) > HOST_SHARE:
+        notes.append(f"The host is on {hosted} of {len(shots)} shots ({100 * hosted / len(shots):.0f}%); about 25% "
+                     "works best: keep her for the hook, cliffhangers, reactions and the ending, and give facts to pictures")
+    gestures = Counter(scene["host"].get("gesture") for scene in shots if scene.get("host"))
+    for gesture, count in gestures.items():
+        if gesture not in (None, "none") and hosted >= 6 and count * 3 > hosted:
+            notes.append(f"the host gestures \"{gesture}\" in {count} of {hosted} host shots; keep each gesture to 1 shot in 3")
+    return notes
+
+
+LINE_HOLD = 0.4              # the most silence after a line's last word
+BIG_HOLD = CHAPTER_END_HOLD  # ... before a chapter card or a soundbite
+CHAPTER_LEAD = 0.3           # the first line after a chapter card starts this far before the card ends
+LONG_SHOT = 5.0              # a narrated shot on one picture longer than this should be two pictures
+
+
+def apply_pause_rules(scenes):
+    """No dead air (plan 3): cap each line's end hold at 0.4 s, or 0.75 s before a chapter card or a soundbite; start
+    the voice of the first line after a chapter card 0.3 s early (not on a host shot, whose mouth must match); and
+    note narrated shots longer than 5 s on one picture. The ending keeps its slower holds. Returns notes."""
+    notes = []
+    for index, scene in enumerate(scenes):
+        following = scenes[index + 1] if index + 1 < len(scenes) else {}
+        if scene.get("hold") is not None and scene.get("narration") and not scene.get("card"):
+            ending = following.get("id") == "end" or (following.get("card") or {}).get("calm")
+            big = (following.get("card") or {}).get("chapter") or soundbites.is_soundbite(following)
+            if not ending:
+                cap = BIG_HOLD if big else LINE_HOLD
+                scene["hold"] = min(scene["hold"], cap)  # the render fits each shot to its voice plus this hold
+        if (scene.get("card") or {}).get("chapter") and following.get("narration") and not following.get("host"):
+            following["voice_lead"] = CHAPTER_LEAD
+        if (scene.get("narration") and not scene.get("card") and not scene.get("host")
+                and not scene.get("picture_slot") and scene.get("duration", 0) > LONG_SHOT
+                and (scene.get("photo") or scene.get("clip"))):
+            notes.append(f"{scene['id']}: one picture for {scene['duration']:.1f} s of narration; split it into two "
+                         "pictures (shows) so nothing sits still past 5 s")
+    return notes
+
+
+TIME_JUMP = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
+WHIP_WORDS = re.compile(r"^\W*(then|next|and then|meanwhile)\b", re.I)
+WIDE_WORDS = re.compile(r"\b(crowds?|mountains?|peaks?|valley|rivers?|border|line|map|across|refugees|millions?|"
+                        r"thousands?|fled|march(?:ed)?|camps?)\b", re.I)
+REVEAL_WORDS = re.compile(r"\b(\d{1,3}(?:,\d{3})+|\d{4,}|million|billion|surrender(?:ed)?|born|revealed?|turned out)\b", re.I)
+PUNCH_WORDS = re.compile(r"\b(\d{1,3}(?:,\d{3})+|\d+|missiles?|bomb|nuclear|killed|war|froze|tests?)\b", re.I)
+PUNCH_GAP = 15.0             # at most one punch-in this often
+NON_CUT_EVERY = 4            # at most one transition other than a cut in this many shots
+
+
+def stressed_word(text, pattern):
+    """The first word of a line that matches `pattern`, as spoken (for a move's peak), or None."""
+    for word in str(text or "").split():
+        if pattern.search(word):
+            return re.sub(r"^[^\w]+|[^\w]+$", "", word)
+    return None
+
+
+def plan_moves(scenes, shows, kept=()):
+    """Moves and cuts by meaning (plan 4). A photo nobody gave a move gets one from its line: a pull-out for a reveal
+    or a big number, a pan across wide pictures, a punch-in on a hard word (one per 15 s), a detail zoom when it has
+    marks, else a push-in; no two photos in a row with the same move, and each move peaks on its stressed word.
+    Transitions between archival pictures: cut by default, a light leak on a jump in years, a whip on "then" / "next", a dip to black into the
+    last chapter, and never more than one non-cut transition in four shots (written ones are kept). Returns notes."""
+    notes, elapsed, last_punch, last_move = [], 0.0, -PUNCH_GAP, None
+    last_year, since_fancy = None, NON_CUT_EVERY
+    chapters = [i for i, scene in enumerate(scenes) if (scene.get("card") or {}).get("chapter")]
+    for index, scene in enumerate(scenes):
+        text = scene.get("narration", "")
+        photo = scene.get("photo")
+        authored = "move" in shows.get(scene["id"], {})
+        if photo and not authored:
+            move, word = "push-in", stressed_word(text, PUNCH_WORDS) or stressed_word(text, REVEAL_WORDS)
+            if photo.get("marks") and word:
+                move = "detail"
+            elif REVEAL_WORDS.search(text):
+                move, word = "pull-out", stressed_word(text, REVEAL_WORDS)
+            elif WIDE_WORDS.search(text):
+                move, word = ("pan-right" if last_move != "pan-right" else "pan-left"), stressed_word(text, WIDE_WORDS)
+            elif PUNCH_WORDS.search(text) and elapsed - last_punch >= PUNCH_GAP:
+                move, last_punch = "punch-in", elapsed
+            if move == last_move:
+                move = next(m for m in ("push-in", "pull-out", "pan-right", "pan-left") if m != last_move)
+            photo["move"] = move
+            if word and word_time(text, word) is not None:
+                photo["peak_word"] = word
+        if photo:
+            last_move = photo.get("move", "push-in")
+        elif scene.get("narration") or scene.get("card"):
+            last_move = None
+        year = (TIME_JUMP.findall(text) or [None])[0]
+        if scene["id"] not in kept and not scene.get("card") and index:
+            wanted = scene.get("transition_in", "cut")
+            if wanted in ("leak", "dissolve") and cards.photo_like(scenes[index - 1]) and cards.photo_like(scene):
+                jump = year and last_year and year != last_year
+                wanted = "whip" if WHIP_WORDS.search(text) else "leak" if jump else "cut"
+                if wanted != "cut" and since_fancy < NON_CUT_EVERY - 1:
+                    wanted = "cut"
+                scene["transition_in"] = wanted
+            if scene.get("transition_in", "cut") != "cut":
+                since_fancy = 0
+            else:
+                since_fancy += 1
+        if year:
+            last_year = year
+        elapsed += float(scene.get("duration", 0))
+    if chapters and len(chapters) > 1 and scenes[chapters[-1]]["id"] not in kept:
+        scenes[chapters[-1]]["transition_in"] = "fade-black"
+    for a, b in zip(scenes, scenes[1:]):
+        if a.get("photo") and b.get("photo") and a["photo"].get("move", "push-in") == b["photo"].get("move", "push-in"):
+            notes.append(f"{a['id']} and {b['id']} both {b['photo'].get('move', 'push-in')}: give one of them another move")
+    return notes
 
 
 def hand_offs(scenes):

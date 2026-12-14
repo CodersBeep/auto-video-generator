@@ -62,7 +62,9 @@ def media(tmp_path, monkeypatch):
 
 def test_preview_prepares_credits_and_stages_offline(media, tmp_path):
     raw = json.loads(PREVIEW.read_text())
-    assert compile_topic.check(raw) == ([], [])
+    problems, notes = compile_topic.check(raw)
+    assert problems == []
+    assert all("talk to the viewer" in note or "The host is on" in note for note in notes), notes
     problems, topic = compile_topic.schema_check(raw)
     assert not problems
     episode, _ = compile_topic.compile_topic(topic)
