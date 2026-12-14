@@ -167,7 +167,7 @@ def check_report(topic, *, folder=None, quick=False):
     """check's problems and notes with the per-beat timing table: {"problems", "notes", "timing"}."""
     import episode_job
 
-    return episode_job.topic_report(topic, folder=folder, quick=quick)
+    return episode_job.topic_report(topic, folder=folder, quick=quick, graphics=True)
 
 
 def event_dates(text, *, latest=False):

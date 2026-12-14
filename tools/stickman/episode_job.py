@@ -149,7 +149,7 @@ def topic_problems(topic, draw=True, *, folder=None, quick=False, graphics=False
     return report["problems"], report["notes"]
 
 
-def topic_report(topic, draw=True, *, folder=None, quick=False, graphics=True):
+def topic_report(topic, draw=True, *, folder=None, quick=False, graphics=False):
     """{"problems", "notes", "timing"} for a topic file. "timing" is the per-beat table of estimated shot seconds
     (topic_timing.timing_report).
 
@@ -195,7 +195,7 @@ def topic_report(topic, draw=True, *, folder=None, quick=False, graphics=True):
     return {"problems": found, "notes": list(dict.fromkeys(research_notes + notes + graphic_notes)), "timing": table}
 
 
-def quick_report(topic, found, *, graphics=True):
+def quick_report(topic, found, *, graphics=False):
     """topic_report's quick check: each media-free stage on what it can read, every problem in one list."""
     import compile_topic
     import facts

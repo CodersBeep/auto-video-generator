@@ -1001,29 +1001,28 @@
                 {
                   "year": 1999,
                   "label": "Azhar freed at Kandahar",
-                  "at_word": "1999"
+                  "at_word": "Freed"
                 },
                 {
                   "year": 2000,
                   "label": "Jaish-e-Mohammed founded",
-                  "at_word": "2000"
+                  "at_word": "Jaish"
                 },
                 {
                   "year": 2001,
                   "label": "Parliament attacked",
-                  "at_word": "2001"
+                  "at_word": "Parliament"
                 },
                 {
                   "year": 2019,
                   "label": "Pulwama bombing",
-                  "at_word": "2019"
+                  "at_word": "Pulwama"
                 }
               ]
             },
             {
               "type": "host",
-              "framing": "close",
-              "at_word": "India"
+              "framing": "close"
             }
           ],
           "hold": 0.75

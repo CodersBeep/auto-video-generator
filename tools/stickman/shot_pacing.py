@@ -72,11 +72,12 @@ def shot_limit(kind, documentary=True):
 
 def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
                first_min=MIN_SHOT, max_span=float("inf"), target=None, hosts=(), limits=None,
-               forbidden=(), contains=None):
+               forbidden=(), contains=None, needs=None):
     """Return indices of words that start subsequent shots. Authored anchors must fit in order.
 
-    `limits` gives each shot's longest hold (1-based by position), `forbidden` word indices no cut may land on, and
-    `contains` {word index: shots it must fall in} (a date chip's word stays on the host)."""
+    `limits` gives each shot's longest hold (1-based by position), `forbidden` word indices no cut may land on,
+    `contains` {word index: shots it must fall in} (a date chip's word stays on the host), and `needs` {shot (1-based):
+    function (first word, end word) -> the seconds that shot needs for what it says} (a timeline's events)."""
     offsets = [0.0, *(time for time, _ in spoken[1:]), length]
     final = len(offsets) - 1
     fixed = anchors or {}
@@ -103,6 +104,8 @@ def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
                     if end <= start or span < minimum - 1e-9 or span > longest + 1e-9:
                         continue
                     if any(start <= word < end and step not in steps for word, steps in contains.items()):
+                        continue
+                    if needs and step in needs and span < needs[step](start, end) - 1e-9:
                         continue
                     score = cost + 0.32 * (span - ideal) ** 2 + 2.4 * max(0, span - ceiling) ** 2
                     if end < final:
@@ -210,9 +213,15 @@ def place_cues(beat, length, *, documentary=False):
         if host_steps:
             contains[word] = host_steps
 
-    def solve(fixed, *, chips=True, caps=limits):
+    # A timeline holds until its last event has been read (compile_topic.chronology_seconds): its shot must be at
+    # least that long, or the compiled scene ends before the timeline does.
+    needs = {index: timeline_need(show, script) for index, show in enumerate(shows, 1)
+             if show.get("type") == "timeline" and show.get("events")}
+
+    def solve(fixed, *, chips=True, caps=limits, timed=True):
         return boundaries(spoken, length, count=count, anchors=fixed, target=target, hosts=hosts, limits=caps,
-                          forbidden=forbidden if chips else (), contains=contains if chips else None)
+                          forbidden=forbidden if chips else (), contains=contains if chips else None,
+                          needs=needs if timed else None)
 
     # A photo past its limit gets a second picture from the beat's searches (compile_topic.fill_photo), and a page or
     # quote may hold while its highlight is still coming in (quality_gate.timed_reveal): when the cuts cannot keep
@@ -244,6 +253,12 @@ def place_cues(beat, length, *, documentary=False):
                 raise CueError(f"beat {beat_id}: the written cues leave a shot outside {MIN_SHOT:g} to its limit "
                                f"(shows need at least {MIN_SHOT:g} seconds each); move " + "; ".join(moves)
                                + ", or leave at_word out and the cut is placed for you")
+        if needs and solve({}, timed=False) is not None:
+            shown = [(index, timeline_need(shows[index - 1], script)(0, len(script))) for index in needs]
+            raise CueError(f"beat {beat_id}: the timeline (show {shown[0][0]}) needs about {shown[0][1]:.1f} s to bring in "
+                           f"its events and read the last one, and no cut on a word gives it that within "
+                           f"{GRAPHIC_SHOT_MAX:g} s; put its events' at_word on earlier words, give it fewer events, "
+                           "or let it fill the beat")
         if forbidden and solve(anchors, chips=False) is not None:
             raise CueError(f"beat {beat_id}: the date chip needs {CHIP_WORDS} spoken words on its host shot before "
                            "the next cut; start the host on the chip's word and cut later, or move the chip")
@@ -254,6 +269,19 @@ def place_cues(beat, length, *, documentary=False):
     parts = [(" ".join(script[a:b]), round(end - start, 3))
              for a, b, start, end in zip(marks, marks[1:], times, times[1:])]
     return parts, [cut_word(index) for index in cuts], notes
+
+
+def timeline_need(show, script):
+    """A function (first word, end word) -> the seconds a timeline shot over those words needs: its events placed on
+    the words it speaks, the last one read, the cursor back on its focus (compile_topic.chronology_seconds)."""
+    from compile_topic import chronology_seconds, event_starts
+
+    def need(start, end):
+        text = " ".join(script[start:end])
+        events = [{"start": at} for at in event_starts(text, show["events"])]
+        return chronology_seconds({"events": events, "focus": show.get("focus", len(events) - 1)})
+
+    return need
 
 
 def authored_parts(beat, length, *, documentary=False):

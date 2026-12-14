@@ -117,7 +117,7 @@ def test_quick_check_lists_problems_from_every_stage_at_once(offline):
     final = next(chapter for chapter in topic["chapters"] if chapter["id"] == "final-blow")
     for beat in final["beats"]:                                              # graphics: a chapter with none
         drop_graphics(beat)
-    report = episode_job.topic_report(topic, quick=True)
+    report = episode_job.topic_report(topic, quick=True, graphics=True)
     problems = "\n".join(report["problems"])
     assert "colour" in problems
     assert "4321" in problems
@@ -249,3 +249,33 @@ def test_ic_814_has_its_timeline_back_within_seven_seconds():
     assert [event["year"] for event in timeline["events"]] == [1999, 2000, 2001, 2019]
     parts, _, _ = shot_pacing.place_cues(copy.deepcopy(beat), seconds(beat["say"], beat["hold"]), documentary=True)
     assert topic_timing.graphic_seconds(timeline, parts[0][0], parts[0][1]) <= 7.0
+
+
+def test_the_queue_check_only_notes_missing_graphics(offline):
+    topic = ic_814()
+    for chapter in topic["chapters"]:
+        for beat in chapter["beats"]:
+            drop_graphics(beat)
+    queue = episode_job.topic_report(copy.deepcopy(topic), quick=True)
+    writer = episode_job.topic_report(copy.deepcopy(topic), quick=True, graphics=True)
+    rule = ("has no graphic", "a documentary shows at least")
+    assert not any(words in problem for problem in queue["problems"] for words in rule)
+    assert any(words in note for note in queue["notes"] for words in rule)
+    assert any(words in problem for problem in writer["problems"] for words in rule)
+
+
+def test_a_timeline_shot_is_cut_no_earlier_than_its_events_need():
+    # The cut placement must give the timeline the time it needs (compile_topic.chronology_seconds) in the shot itself,
+    # or check --quick passes a beat that the full check then refuses.
+    beat = copy.deepcopy(beat_of(ic_814(), "still-paying"))
+    parts, _, _ = shot_pacing.place_cues(beat, seconds(beat["say"], beat["hold"]), documentary=True)
+    need = shot_pacing.timeline_need(beat["shows"][0], beat["say"].split())(0, len(parts[0][0].split()))
+    assert parts[0][1] >= need - 1e-6
+
+
+def test_a_timeline_that_cannot_fit_says_so():
+    beat = copy.deepcopy(beat_of(ic_814(), "still-paying"))
+    for event, word in zip(beat["shows"][0]["events"], ("1999", "2000", "2001", "2019")):
+        event["at_word"] = word  # the years come late in the line: the timeline would need a cut past 7 s
+    with pytest.raises(shot_pacing.CueError, match="the timeline .* needs about"):
+        shot_pacing.place_cues(beat, seconds(beat["say"], beat["hold"]), documentary=True)
