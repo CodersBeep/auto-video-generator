@@ -98,3 +98,13 @@ def test_split_photo_search_caches_only_successful_queries_and_rejects_flagged_i
 def test_doubled_template_text_is_printed_once():
     assert commons._undoubled("Unknown authorUnknown author") == "Unknown author"
     assert commons._undoubled("Henry Hardy Cole") == "Henry Hardy Cole"
+
+
+def test_host_screen_and_name_card_faces_are_staged_and_credited():
+    import clips
+    beside, screen, face, clip = ({"src": f"images/{n}.jpg"} for n in ("beside", "screen", "face", "clip"))
+    assert commons.photos({"host": {"beside": {"photo": beside}, "screen": {"photo": screen}}}) == (beside, screen)
+    assert commons.photos({"host": {"screen": {"photo": screen}}}) == (screen,)
+    assert commons.photos({"person": {"name": "A", "photo": face}}) == (face,)
+    assert commons.photos({"person": {"name": "A", "silhouette": "front"}}) == ()
+    assert clips.scene_clip({"host": {"screen": {"clip": clip}}}) is clip

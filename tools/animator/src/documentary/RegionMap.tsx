@@ -29,6 +29,18 @@ type View = {cx: number; cy: number; w: number};
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
+/** How long a region takes to change hands (maps.py TURN_SECONDS). */
+export const TURN_SECONDS = 0.9;
+/** How long a typed place label takes to type in (maps.py typing_seconds). */
+export const typingSeconds = (text: string) => Math.min(1.4, 0.07 * [...text].length);
+/** Where along a front its arrows stand: three on one line (two when its label takes the middle), two on each of
+ *  several. */
+export const frontArrowShares = (paths: number, labelled = false) =>
+  paths > 1 || labelled ? [0.22, 0.78] : [0.2, 0.5, 0.8];
+/** A side's colour on this map: gold is the accent, red the action colour. */
+export const sideColour = (side: "gold" | "red", c: {accent: string; action: string}) =>
+  side === "red" ? c.action : c.accent;
+
 /** The glowing map's colours: a night-dark satellite ground, gold-lit regions and a hot red for pins and lines. */
 export const GLOW = {background: "#06142a", background_edge: "#010409", muted: "#a9c2e0", ink: "#f6f8fc",
   accent: "#ffcc2e", action: "#ff4a3a", highlight: "#ff6a3d", pool: "#050d1ad9"};
@@ -222,24 +234,69 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
   map.regions.forEach((region, i) => {
     const shown = ease("out", (t - region.start) / 0.7);
     if (shown <= 0) return;
+    // Wave 3 D2: a region changing hands crossfades to the other side's colour, with a brief swell of its border.
+    const turning = region.turn ? ease("inOut", (t - region.turn.start) / TURN_SECONDS) : 0;
+    const tone = mix(sideColour(region.side, c), sideColour(region.side === "red" ? "gold" : "red", c), turning);
+    const swell = Math.sin(Math.PI * turning) * px(5);
     if (glow) {
       // Lit from within: a soft halo, a warm fill that breathes slowly once it is in, and a bright rim.
       const breath = 0.85 + 0.15 * Math.sin((t - region.start) * 2.4);
       marks.push(<g key={`region-${i}`} data-map-glow>
-        <g filter={`url(#${id}-halo)`}><path d={shapes.regions[i]} transform={transform} fill="none" stroke={c.accent}
+        <g filter={`url(#${id}-halo)`}><path d={shapes.regions[i]} transform={transform} fill="none" stroke={tone}
           strokeOpacity={0.9 * shown * breath} strokeWidth={px(18)} vectorEffect="non-scaling-stroke"
           strokeLinejoin="round" /></g>
-        <path d={shapes.regions[i]} transform={transform} fill={c.accent} fillOpacity={0.3 * shown * breath}
-          stroke="#fff6c8" strokeOpacity={shown} strokeWidth={px(3.5)} vectorEffect="non-scaling-stroke"
+        <path d={shapes.regions[i]} transform={transform} fill={tone} fillOpacity={0.3 * shown * breath}
+          stroke={mix(tone, "#ffffff", 0.75)} strokeOpacity={shown} strokeWidth={px(3.5) + swell} vectorEffect="non-scaling-stroke"
           strokeLinejoin="round" />
       </g>);
     } else {
-      marks.push(<path key={`region-${i}`} d={shapes.regions[i]} transform={transform} fill={c.accent}
-        fillOpacity={0.36 * shown} stroke={c.accent} strokeOpacity={shown} strokeWidth={px(3)}
+      marks.push(<path key={`region-${i}`} d={shapes.regions[i]} transform={transform} fill={tone}
+        fillOpacity={0.36 * shown} stroke={tone} strokeOpacity={shown} strokeWidth={px(3) + swell}
         vectorEffect="non-scaling-stroke" strokeLinejoin="round" />);
     }
-    if (region.label) overlays.push(pill(`region-label-${i}`, region.label, toScreen(region.at as LonLat), c.accent,
-      ease("out", (t - region.start - 0.3) / 0.5)));
+    const labelIn = ease("out", (t - region.start - 0.3) / 0.5);
+    const relabel = region.turn?.label !== undefined;
+    if (region.label) overlays.push(pill(`region-label-${i}`, region.label, toScreen(region.at as LonLat), tone,
+      labelIn * (relabel ? 1 - turning : 1)));
+    if (relabel && turning > 0) overlays.push(pill(`region-turn-${i}`, region.turn!.label!, toScreen(region.at as LonLat),
+      tone, turning));
+  });
+
+  map.fronts.forEach((front, i) => {
+    const share = ease("inOut", (t - front.start) / front.duration);
+    if (share <= 0) return;
+    const tone = sideColour(front.side, c);
+    const paths = front.paths.map(path => (path as LonLat[]).map(toScreen));
+    for (const [j, points] of paths.entries()) {
+      const d = line(partOf(points, share));
+      marks.push(<path key={`front-${i}-${j}-case`} d={d} fill="none" stroke={c.background_edge} strokeOpacity={0.75}
+        strokeWidth={px(15)} strokeLinecap="round" strokeLinejoin="round" />);
+      marks.push(<path key={`front-${i}-${j}`} d={d} fill="none" stroke={tone} strokeWidth={px(8)} strokeLinecap="round"
+        strokeLinejoin="round" />);
+    }
+    // Once most of the line is down, arrows push off it toward the bearing, creeping forward while the map holds.
+    const pushing = ease("out", (t - front.start - front.duration * 0.7) / 0.6);
+    const bearing = front.push * Math.PI / 180;
+    const [dx, dy] = [Math.sin(bearing), -Math.cos(bearing)];
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    const creep = Math.min(1, Math.max(0, t - front.start - front.duration - 0.6) / 4);
+    for (const [j, points] of pushing > 0 ? paths.entries() : []) {
+      for (const at of frontArrowShares(paths.length, !!front.label)) {
+        const base = partOf(points, at).at(-1)!;
+        const reach = px(22) + px(46) * pushing + px(26) * creep;
+        const [x, y] = [base[0] + dx * reach, base[1] + dy * reach];
+        const L = px(78), W = px(36);
+        marks.push(<path key={`front-${i}-${j}-arrow-${at}`} opacity={pushing}
+          d={`M ${L / 2} 0 L ${L / 2 - W * 0.9} ${-W} L ${L / 2 - W * 0.9} ${-W * 0.42} L ${-L / 2} ${-W * 0.42}
+            L ${-L / 2} ${W * 0.42} L ${L / 2 - W * 0.9} ${W * 0.42} L ${L / 2 - W * 0.9} ${W} Z`}
+          transform={`translate(${x} ${y}) rotate(${angle})`} fill={tone} fillOpacity={0.92} stroke={c.background_edge}
+          strokeWidth={px(3)} strokeLinejoin="round" />);
+      }
+    }
+    // The label sits on the line's middle, between the arrows.
+    const [lx, ly] = front.label_at ? toScreen(front.label_at as LonLat) : [0, 0];
+    if (front.label && front.label_at) overlays.push(pill(`front-label-${i}`, front.label, [lx, ly], tone,
+      ease("out", (t - front.start - front.duration * 0.6) / 0.5)));
   });
 
   map.lines.forEach((entry, i) => {
@@ -339,6 +396,26 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
     }
   });
 
+  if (map.typed) {
+    // Wave 3 D2: the place's name types itself onto the place as the camera arrives, a caret blinking behind it.
+    const {text, start} = map.typed;
+    const local = t - start;
+    if (local > 0) {
+      const [w, s, e, n] = map.camera.to;
+      const [x, y] = toScreen([(w + e) / 2, (s + n) / 2]);
+      const typed = [...text].slice(0, Math.ceil(clamp01(local / typingSeconds(text)) * [...text].length)).join("");
+      const caret = local < typingSeconds(text) + 0.8 && Math.floor(local * 3) % 2 === 0;
+      const size = px(66);
+      overlays.push(<div key="typed" data-map-typed style={{position: "absolute", left: x, top: y - px(120),
+        transform: "translate(-50%, -50%)", padding: `${px(10)}px ${px(26)}px`, borderRadius: px(10),
+        background: c.pool, fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: size,
+        letterSpacing: "0.12em", textTransform: "uppercase", whiteSpace: "nowrap", color: c.ink,
+        boxShadow: "0 6px 26px rgba(0,0,0,0.45)", opacity: clamp01(local / 0.15)}}>
+        {typed}<span style={{opacity: caret ? 1 : 0, color: c.accent}}>|</span>
+      </div>);
+    }
+  }
+
   const heading = map.heading;
   const headingIn = ease("out", (t - 0.2) / theme.motion.enter);
   return (
@@ -391,7 +468,7 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
             strokeWidth={px(1.8)} strokeDasharray={`${px(6)} ${px(5)}`} vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>}
-      {glow && <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 46%, transparent 38%, ${c.background_edge}d0 100%)`}} />}
+      {glow && <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 46%, transparent 48%, ${c.background_edge}99 100%)`}} />}
       {relief && <svg width={width} height={height} style={{position: "absolute", inset: 0}}>
         {glow && <defs><filter id={`${id}-halo`} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation={px(9)} />

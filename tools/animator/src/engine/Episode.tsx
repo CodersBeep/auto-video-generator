@@ -2,7 +2,7 @@ import {HeadlineGraphic, PostGraphic, SearchGraphic, WikiGraphic} from "../docum
 import {BoardGraphic} from "../documentary/Board";
 import {CutoutGraphic} from "../documentary/Cutout";
 import React, {useMemo} from "react";
-import {AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig} from "remotion";
+import {AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec} from "../spec/schema";
 import {Captions} from "./Captions";
 import {ease} from "./ease";
@@ -23,6 +23,7 @@ import {MapBesideGraphic} from "../documentary/MapBeside";
 import {QuoteGraphic} from "../documentary/QuoteCard";
 import {PersonCard, PersonGraphic} from "../documentary/PersonCard";
 import {TimelineGraphic} from "../documentary/Timeline";
+import {EraStrip} from "../documentary/EraStrip";
 import {CornerLogo, SeriesCard} from "../documentary/Series";
 import {PageGraphic} from "../documentary/Page";
 import {DocumentGraphic} from "../documentary/Document";
@@ -225,9 +226,22 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
 }) {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
-  if (scene.card?.chapter && scene.card.style === "dark") {
-    return <ChapterCard title={scene.card.title} p={palette(episode.palette)} theme={theme}
-      number={chapterNumber} style="dark" />;
+  if (scene.card?.chapter && scene.card.style) {
+    const era = scene.card.era;
+    const ground = chapterGround(episode, scene, scene.card.style);
+    const t = frame / fps;
+    return <AbsoluteFill style={{background: "#0b0908"}}>
+      {ground && <AbsoluteFill data-chapter-ground={scene.card.style} style={{filter: scene.card.style === "map" ? "brightness(1.05)" : "brightness(0.55) saturate(0.85)",
+        transform: `scale(${1.03 + 0.03 * ease("inOut", t / scene.duration)})`}}>
+        <Freeze frame={ground.frame}>
+          {documentaryPicture(episode, ground.scene, theme, ground.frame / fps, fps, width, height)}
+        </Freeze>
+      </AbsoluteFill>}
+      <ChapterCard title={scene.card.title} p={palette(episode.palette)} theme={theme} number={chapterNumber}
+        style="dark" over={Boolean(ground)} />
+      {era && <EraStrip years={era.years} current={era.current} from={era.from} t={t} theme={theme} width={width}
+        height={height} />}
+    </AbsoluteFill>;
   }
   if (scene.card?.chapter) return (
     <AbsoluteFill style={{background: "#39323b"}}>
@@ -270,6 +284,25 @@ function Shot({episode, scene, context, nextScene, nextContext, ground, groundCo
         context={episodeShots(episode, sceneGround)[episode.scenes.indexOf(source)]} />
     </AbsoluteFill>
   );
+}
+
+/**
+ * The picture a footage or map chapter card sits over (wave 3 E1): for footage the chapter's first shot (a photo or
+ * clip) held on its first frame; for a map the chapter's first map, held once it has drawn. Null for a dark card,
+ * or when the chapter has no such picture (the card is then dark).
+ */
+export function chapterGround(episode: EpisodeSpec, card: EpisodeSpec["scenes"][number], style: string):
+  {scene: EpisodeSpec["scenes"][number]; frame: number} | null {
+  const index = episode.scenes.indexOf(card);
+  if (index < 0 || style === "dark") return null;
+  const end = episode.scenes.findIndex((scene, i) => i > index && scene.card?.chapter);
+  const chapter = episode.scenes.slice(index + 1, end < 0 ? undefined : end);
+  if (style === "footage") {
+    const first = chapter.find(scene => !scene.card);
+    return first && (first.photo || first.clip) && !first.host ? {scene: first, frame: 0} : null;
+  }
+  const map = chapter.find(scene => scene.map && !scene.map_beside);
+  return map ? {scene: map, frame: Math.max(0, Math.round((map.duration - 0.2) * episode.fps))} : null;
 }
 
 function hasCourtesyMedia(scene: EpisodeSpec["scenes"][number]): boolean {

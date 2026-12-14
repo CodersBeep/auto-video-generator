@@ -53,3 +53,16 @@ class SecondPictureTest(unittest.TestCase):
     def test_aim(self):
         self.assertEqual(topic_timing.SECOND_PICTURE_AFTER, 4.0)
         self.assertEqual(topic_timing.SHOT_AIM, (1.9, 2.4))
+
+
+class ChapterAidTest(unittest.TestCase):
+    def test_a_chapter_without_marks_or_a_map_for_its_places_gets_a_note(self):
+        chapter = {"id": "c1", "title": "The border", "role": "chapter", "beats": [
+            {"id": "b1", "say": "The raiders crossed from Lahore toward Srinagar.", "show": {"type": "photo",
+                                                                                             "search": "raiders"}}]}
+        notes = topic_timing.chapter_aid_notes({"chapters": [chapter]})
+        self.assertTrue(any("no marked photo" in note for note in notes))
+        self.assertTrue(any("Lahore" in note and "no map" in note for note in notes))
+        chapter["beats"][0]["show"]["marks"] = [{"kind": "circle", "at": [0.5, 0.5]}]
+        chapter["beats"].append({"id": "b2", "say": "Here.", "show": {"type": "map", "view": "country:India"}})
+        self.assertEqual(topic_timing.chapter_aid_notes({"chapters": [chapter]}), [])

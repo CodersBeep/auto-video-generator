@@ -34,6 +34,10 @@ const TILE_PPD = 30;
  * borders, pins and labels, so the theme's colours stay and the mountains read as light and shadow. The layer blurs
  * as the camera closes in past the raster's own detail, so its pixels never show as blocks.
  */
+/** How far the satellite imagery is dimmed under a glowing map. Wave 3 D3 lifted it from 0.5: the opening maps read
+ *  as too dark (quality_gate.py measures map frames against MAP_MIN_LUMA). */
+export const SATELLITE_BRIGHTNESS = 0.64;
+
 export function MapRelief({bounds, toScreen, satellite = false}: {bounds: Box; toScreen: (at: Point) => Point;
   /** Draw the imagery in its own colours, darkened, as the ground of a glowing map, in place of a hillshade. */
   satellite?: boolean}) {
@@ -50,7 +54,7 @@ export function MapRelief({bounds, toScreen, satellite = false}: {bounds: Box; t
   };
   const soften = blur > 0.05 ? ` blur(${blur.toFixed(2)}px)` : "";
   const look: React.CSSProperties = satellite
-    ? {opacity: 1, filter: `saturate(1.15) brightness(0.5) contrast(1.2) hue-rotate(-8deg)${soften}`}
+    ? {opacity: 1, filter: `saturate(1.15) brightness(${SATELLITE_BRIGHTNESS}) contrast(1.2) hue-rotate(-8deg)${soften}`}
     : {opacity: 0.9, mixBlendMode: "soft-light", filter: `grayscale(1) contrast(1.35) brightness(1.05)${soften}`};
   return <AbsoluteFill aria-hidden="true" data-map-satellite={satellite || undefined} style={{overflow: "hidden", ...look}}>
     {detail < 1 && draw("world.jpg", [-180, -90, 180, 90])}

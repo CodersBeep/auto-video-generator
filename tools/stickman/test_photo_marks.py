@@ -40,6 +40,13 @@ def topic_for(show):
     return topic
 
 
+@pytest.fixture(autouse=True)
+def no_face_detector(monkeypatch):
+    """These pictures are blank test cards with no faces: run the mark rules as on a machine with no face detector
+    (the face rules have their own tests with known face boxes)."""
+    monkeypatch.setattr(photo_marks, "face_boxes", lambda path: None)
+
+
 def test_compile_photo_marks_and_align_them_to_spoken_words(cached_photo):
     raw = topic_for({"type": "photo", "file": FILE, "marks": [CIRCLE, {"kind": "box", "x": .5, "y": .5,
                      "w": .1, "h": .1, "at": 2}], "group_label": GROUP, "dim_previous": True})

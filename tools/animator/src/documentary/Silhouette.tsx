@@ -3,6 +3,10 @@ import {ease} from "../engine/ease";
 import type {Theme} from "../theme/themes";
 import type {SilhouettePose} from "./silhouette-poses";
 
+/** The silhouette's warm paper ground, centre to edge, and the deep brown it is drawn in (wave 3 D4). */
+export const SILHOUETTE_PAPER = ["#f4e6c8", "#dcc297", "#9b7650"] as const;
+export const SILHOUETTE_INK = "#24170f";
+
 /** Seconds a silhouette takes to come up out of the dark. */
 export const SILHOUETTE_RISE = 0.7;
 
@@ -41,11 +45,16 @@ export function Silhouette({pose = "front", unknown = false, size, t, theme, id}
   return <svg width={size} height={size} viewBox="0 0 200 200" style={{display: "block", overflow: "visible",
     opacity: rise, transform: `scale(${0.94 + 0.06 * rise})`}} data-silhouette={pose}>
     <defs>
-      <radialGradient id={`${id}-haze`} cx="50%" cy="38%" r="62%">
-        <stop offset="0%" stopColor={c.accent} stopOpacity={0.55} />
-        <stop offset="45%" stopColor={c.accent} stopOpacity={0.16} />
-        <stop offset="100%" stopColor={c.background_edge} stopOpacity={1} />
+      {/* Wave 3 D4: a lit, warm paper ground instead of the navy dark, so the card reads as designed, not missing. */}
+      <radialGradient id={`${id}-haze`} cx="50%" cy="38%" r="66%">
+        <stop offset="0%" stopColor={SILHOUETTE_PAPER[0]} />
+        <stop offset="55%" stopColor={SILHOUETTE_PAPER[1]} />
+        <stop offset="100%" stopColor={SILHOUETTE_PAPER[2]} />
       </radialGradient>
+      <filter id={`${id}-grain`} x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" />
+        <feColorMatrix type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.2  0 0 0 0 0.1  0 0 0 0.55 0" />
+      </filter>
       <filter id={`${id}-glow`} x="-30%" y="-30%" width="160%" height="160%">
         <feGaussianBlur stdDeviation="3.2" />
       </filter>
@@ -53,8 +62,9 @@ export function Silhouette({pose = "front", unknown = false, size, t, theme, id}
     </defs>
     <g clipPath={`url(#${id}-clip)`}>
       <rect x="0" y="0" width="200" height="200" fill={`url(#${id}-haze)`} />
-      <g fill={c.accent} filter={`url(#${id}-glow)`} opacity={0.85 * rim} transform="translate(0 -2.5)">{figure}</g>
-      <g fill="#050506">{figure}</g>
+      <rect x="0" y="0" width="200" height="200" filter={`url(#${id}-grain)`} opacity={0.45} data-silhouette-paper />
+      <g fill={c.accent} filter={`url(#${id}-glow)`} opacity={0.6 * rim} transform="translate(0 -2.5)">{figure}</g>
+      <g fill={SILHOUETTE_INK}>{figure}</g>
       {pose === "masked" && <>
         <rect x="78" y="70" width="44" height="11" rx="5.5" fill="#1c1b1f" />
         <circle cx="90" cy="75.5" r="2.4" fill={c.ink} opacity={0.75} />
@@ -63,6 +73,7 @@ export function Silhouette({pose = "front", unknown = false, size, t, theme, id}
       {unknown && <text x={profile ? 98 : 100} y="96" textAnchor="middle" fontSize="54" fontWeight={700}
         fontFamily="Georgia, serif" fill={c.accent} opacity={0.9 * ask}>?</text>}
     </g>
-    <circle cx="100" cy="100" r="97" fill="none" stroke={c.accent} strokeWidth="3.5" />
+    <circle cx="100" cy="100" r="97" fill="none" stroke={c.accent} strokeWidth="4.5" />
+    <circle cx="100" cy="100" r="92.5" fill="none" stroke={c.accent} strokeOpacity={0.45} strokeWidth="1" />
   </svg>;
 }

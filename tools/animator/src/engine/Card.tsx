@@ -96,13 +96,14 @@ const withAlpha = (colour: string, alpha: number) => /^#[0-9a-f]{6}$/i.test(colo
  * the figures face, a rule drawing out, then the title in the display face. Without a number it is the title and
  * the rule alone, as chapter cards were before.
  */
-export function ChapterCard({title, p, tradition, theme = resolveTheme(undefined), number, emblem, style}: {
+export function ChapterCard({title, p, tradition, theme = resolveTheme(undefined), number, emblem, style, over}: {
   title: string; p: Palette; tradition?: Tradition; theme?: Theme; number?: number; emblem?: string; style?: "dark";
+  over?: boolean;
 }) {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   if (style === "dark") return <DarkChapter title={chapterName(title, number)} number={number ?? 1} t={frame / fps}
-    theme={theme} width={width} height={height} />;
+    theme={theme} width={width} height={height} over={over} />;
   return <ChapterCardGraphic title={title} p={p} tradition={tradition} theme={theme} number={number} emblem={emblem}
     t={frame / fps} />;
 }

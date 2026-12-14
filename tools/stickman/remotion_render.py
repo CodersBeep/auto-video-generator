@@ -363,6 +363,9 @@ def fit_map(scene):
         if hit is not None:
             entry["start"] = round(max(0.0, hit - 0.1, settle - 0.4), 2)
             moved.append(f"{scene['id']} map {kind[:-1]} on \"{entry['at_word']}\" at {entry['start']:.2f}s")
+    for region in record.get("regions") or []:
+        if turn := region.get("turn"):  # a region changes hands only after it has shaded
+            turn["start"] = round(max(turn["start"], region["start"] + 0.7), 2)
     needed = round(maps.last_moment(record), 3)
     if needed > scene["duration"]:
         scene["duration"] = needed

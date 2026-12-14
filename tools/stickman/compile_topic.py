@@ -393,8 +393,16 @@ def map_scene(beat, show, previous, notes, resolved=None, folder=None):
             out["start"] = entry["at"]
         return out
 
-    spec["regions"] = [timed({"name": entry}) if isinstance(entry, str) else timed(entry)
-                       for entry in show.get("regions") or []]
+    def region(entry):
+        out = timed({"name": entry} if isinstance(entry, str) else entry)
+        if out.get("changes_hands") is not None:
+            out["changes_hands"] = timed(out["changes_hands"])
+        return out
+
+    spec["regions"] = [region(entry) for entry in show.get("regions") or []]
+    spec["fronts"] = [timed(entry) for entry in show.get("fronts") or []]
+    if show.get("place_label"):
+        spec["place_label"] = show["place_label"]
     spec["pins"] = [timed(entry) for entry in show.get("pins") or []]
     spec["routes"] = [timed(entry) for entry in show.get("routes") or []]
     spec["lines"] = [timed(entry) for entry in show.get("lines") or []]
@@ -865,14 +873,79 @@ def person_fields(spec):
 PERSON_GAP = 0.6             # silhouettes in a row arrive at least this far apart
 
 
-def person_scene(beat, show):
-    """A full-frame name card. With no `cast` drawing, the person is a silhouette (`pose`, default front); `people`
-    makes a row of silhouettes, each arriving on its word (or `at`), or spread over the line."""
+FACE_SEARCH_TRIES = 5        # search results looked at for a name card's face
+FACE_MIN = 0.015             # the largest face covers at least this share of the picture to fill a medallion
+
+
+def face_focus(path):
+    """(found, focus): whether a picture shows a usable face, and where its largest face sits as [x, y] fractions.
+    found is None when no face detector is installed (photo_marks.face_boxes)."""
+    import photo_marks
+
+    boxes = photo_marks.face_boxes(path)
+    if boxes is None:
+        return None, None
+    usable = [box for box in boxes if box[2] * box[3] >= FACE_MIN]
+    if not usable:
+        return False, None
+    x, y, w, h = max(usable, key=lambda box: box[2] * box[3])
+    return True, [round(x + w / 2, 3), round(y + h / 2, 3)]
+
+
+def picture_path(photo):
+    cache = commons.CACHE if photo["src"].startswith("images/commons/") else images.CACHE
+    return cache / Path(photo["src"]).name
+
+
+def person_face(beat, show, finder, resolved, notes):
+    """Wave 3 D4: a real photo for a full name card, or None for the silhouette. A written `face` is used as given; with
+    none, the person's name is searched and the first result with one clear face is taken (only with the face
+    detector installed, so a search never puts a stranger's photo on the card)."""
+    face = show.get("face")
+    if show.get("cast") or face is False or show.get("unknown") or show.get("people") or finder is None:
+        return None
+    where = f"beat {beat['id']}"
+    if face and "search" not in face:
+        photo = dict(show_photo(beat, face, resolved))
+        found, focus = face_focus(picture_path(photo))
+        if found is False:
+            notes.append(f"{where}: no face was found in the name card's photo; check it shows {show['name']}")
+        if focus:
+            photo["focus"] = focus
+        return photo
+    query = face["search"] if face else show["name"]
+    rejected = []
+    for _ in range(FACE_SEARCH_TRIES):
+        choice = finder.pick(query, rejected)
+        if choice is None:
+            break
+        found, focus = face_focus(picture_path(choice[0]))
+        if found is None and not face:
+            notes.append(f"{where}: {show['name']} is shown as a silhouette; install the face check (pip install "
+                         "opencv-python-headless) to search for a real photo, or give the card a face")
+            return None
+        if found is not False:
+            finder.use(choice)
+            return {**choice[0], **({"focus": focus} if focus else {})}
+        rejected.append(choice)
+    if face:
+        raise ValueError(f"{where} face.search ({query}): no freely licensed photo with a clear face was found")
+    notes.append(f"{where}: no free photo of {show['name']} with a clear face was found, so the card shows a "
+                 "silhouette; give a face (file, url or search) if one exists")
+    return None
+
+
+def person_scene(beat, show, finder=None, resolved=None, notes=None):
+    """A full-frame name card. A real face comes first (person_face); with no face and no `cast` drawing, the person is
+    a silhouette (`pose`, default front); `people` makes a row of silhouettes, each arriving on its word (or `at`), or
+    spread over the line."""
     person = {**person_fields(show), "layout": "full", "start": 0.3,
               "duration": round(min(12.0, max(OVERLAY_LENGTH["person"], speech_seconds(beat["say"]))), 2)}
     if show.get("cast") and (show.get("pose") or show.get("people")):
         raise ValueError(f"beat {beat['id']}: a drawn cast member has no silhouette pose or people row")
-    if not show.get("cast"):
+    if photo := person_face(beat, show, finder, resolved if resolved is not None else {}, notes if notes is not None else []):
+        person["photo"] = photo
+    elif not show.get("cast"):
         person["silhouette"] = show.get("pose", "front")
         if show.get("unknown"):
             person["unknown"] = True
@@ -1118,6 +1191,29 @@ def opening_stamp(chapter):
     else:
         stamp["at"] = 0.2
     return stamp
+
+
+def rotate_chapter_cards(scenes, chosen=()):
+    """Wave 3 E1: vary a documentary's chapter cards. Each card the topic left to the compiler goes over the chapter's
+    first map (map), over its first photo or clip (footage) or on the dark gradient (dark): the first of those the
+    chapter can show that differs from the card before it. A card whose chapter has no map or picture stays dark."""
+    previous = None
+    cards = [i for i, scene in enumerate(scenes) if (scene.get("card") or {}).get("chapter")]
+    for n, index in enumerate(cards):
+        card = scenes[index]["card"]
+        if scenes[index]["id"] not in chosen:
+            chapter = scenes[index + 1:cards[n + 1] if n + 1 < len(cards) else None]
+            first = next((scene for scene in chapter if not scene.get("card")), {})
+            options = []
+            if any("map" in scene and "map_beside" not in scene for scene in chapter):
+                options.append("map")
+            if (first.get("photo") or first.get("clip")) and not first.get("host"):
+                options.append("footage")
+            options.append("dark")
+            if n == 0 and "footage" in options:
+                options.insert(0, options.pop(options.index("footage")))  # open the story on a picture
+            card["style"] = next((style for style in options if style != previous), options[0])
+        previous = card.get("style")
 
 
 def end_scene(end_beat, meta):
@@ -1424,6 +1520,7 @@ def compile_topic(topic, *, stage=True, folder=None):
     held = None
     last_view = None
     number = 0
+    chosen_looks, era_at = set(), None
     end_beat = None
     identity = series_identity(meta)
     groups = {}
@@ -1441,6 +1538,18 @@ def compile_topic(topic, *, stage=True, folder=None):
             card = {"title": chapter["title"], "chapter": True, "number": number}
             if dark_chapters:
                 card["style"] = "dark"
+            if chapter.get("card_style"):
+                card["style"] = chapter["card_style"]
+                chosen_looks.add(f"chapter-{chapter['id']}")
+            if strip := meta.get("timeline_strip"):
+                # Wave 3 D6: the strip returns on every chapter card; the marker slides on from the last chapter's year.
+                current = strip.index(chapter["year"]) if chapter.get("year") in strip else era_at
+                card["era"] = {"years": list(strip), "current": current}
+                if era_at is not None and era_at != current:
+                    card["era"]["from"] = era_at
+                if current is None:
+                    card.pop("era")
+                era_at = current
             if chapter.get("emblem"):
                 card["emblem"] = chapter["emblem"]
             scenes.append({"id": f"chapter-{chapter['id']}", "narration": "", "duration": CHAPTER_CARD,
@@ -1465,7 +1574,7 @@ def compile_topic(topic, *, stage=True, folder=None):
             elif kind == "quote":
                 scene = quote_scene(beat, show, cast, notes)
             elif kind == "person":
-                scene = person_scene(beat, show)
+                scene = person_scene(beat, show, finder, resolved_photos, notes)
             elif kind == "timeline":
                 scene = chronology_scene(beat, show)
             elif kind == "number":
@@ -1553,6 +1662,8 @@ def compile_topic(topic, *, stage=True, folder=None):
             scenes.append(scene)
     prepare_youtube_scenes(youtube, notes)
     hand_offs(scenes)
+    if documentary and dark_chapters:
+        rotate_chapter_cards(scenes, chosen_looks)
     if not any((scene.get("card") or {}).get("series") for scene in scenes):
         scenes.append(series_card(meta, identity))  # a topic with no chapters of its own still names its series
     scenes.append(end_scene(end_beat, meta))

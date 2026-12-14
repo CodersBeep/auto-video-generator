@@ -236,7 +236,28 @@ def graphics_problems(topic):
         problems.append(f"the video has {total} graphic{'s' if total != 1 else ''}; a documentary shows at least "
                         f"{MIN_GRAPHICS} (maps, timelines, compares, charts or processes) to explain the story")
     mixed, mix_notes = mix_problems(topic)
-    return problems + mixed, notes + mix_notes + second_picture_notes(topic)
+    return problems + mixed, notes + mix_notes + second_picture_notes(topic) + chapter_aid_notes(topic)
+
+
+def chapter_aid_notes(topic):
+    """Notes for body chapters (plan wave 3 D2 and D5): one with no marked photo or clip (a circle, arrow or name tag
+    on a group photo or document), and one whose lines name two or more places with no map."""
+    notes = []
+    for chapter in topic.get("chapters", []):
+        if chapter.get("role") not in BODY_ROLES:
+            continue
+        title = chapter.get("title") or chapter.get("id")
+        shows = [show for beat in chapter.get("beats", []) for show in show_list(beat)]
+        if shows and not any(show.get("marks") for show in shows):
+            notes.append(f'chapter "{title}" has no marked photo; circle a face, point an arrow or tag a name on one '
+                         "group photo or document (`marks`)")
+        places = []
+        for beat in chapter.get("beats", []):
+            if isinstance(beat.get("say"), str):
+                places += [place for place in places_named(beat["say"]) if place not in places]
+        if len(places) >= 2 and not any(show.get("type") == "map" for show in shows):
+            notes.append(f'chapter "{title}" names {", ".join(places[:3])} and has no map; a map shows where it happens')
+    return notes
 
 
 def topic_shots(topic):

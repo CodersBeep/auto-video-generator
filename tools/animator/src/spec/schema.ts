@@ -461,6 +461,8 @@ const mapLabel = overlayCopy(5, 32);
 export const MapBase = z.enum(["flat", "relief", "paper"]);
 /** glow: a dark satellite look with the shaded regions lit up, glowing at their edges. */
 export const MapStyle = z.enum(["plain", "glow"]);
+/** The two sides a map can show: gold (the map's accent) and red (its action colour). */
+export const MapSide = z.enum(["gold", "red"]);
 
 /**
  * A region map filling the frame (documentary/RegionMap.tsx), as built by tools/stickman/maps.py from a compact spec
@@ -479,7 +481,10 @@ export const RegionMap = z.object({
   detail: z.object({clip: mapBox, land: mapLand}).optional(),
   /** State and province borders inside the countries in focus. */
   states: z.array(mapRing).max(3000).default([]),
+  /** A region shades in its `side` colour; with a `turn` it changes hands, taking the other side's colour and the
+   *  turn's label (wave 3 D2). */
   regions: z.array(z.object({name: z.string(), label: mapLabel.optional(), at: lonLat, rings: z.array(mapRing).min(1),
+    side: MapSide.default("gold"), turn: z.object({label: mapLabel.optional(), ...mapTiming}).strict().optional(),
     ...mapTiming})).max(6).default([]),
   labels: z.array(z.object({text: z.string().min(1).max(60), at: lonLat})).max(8).default([]),
   pins: z.array(z.object({label: mapLabel, at: lonLat, ...mapTiming})).max(8).default([]),
@@ -489,6 +494,12 @@ export const RegionMap = z.object({
   lines: z.array(z.object({paths: z.array(z.array(lonLat).min(2)).min(1).max(60), label: mapLabel.optional(),
     label_at: lonLat.optional(), style: z.enum(["solid", "dashed"]).default("dashed"),
     duration: z.number().min(0.3).max(6).default(1.8), ...mapTiming})).max(4).default([]),
+  /** Front lines that draw themselves, then arrows push from them toward the compass bearing `push` (wave 3 D2). */
+  fronts: z.array(z.object({paths: z.array(z.array(lonLat).min(2)).min(1).max(4), push: z.number().min(0).max(360),
+    side: MapSide.default("red"), label: mapLabel.optional(), label_at: lonLat.optional(),
+    duration: z.number().min(0.3).max(6).default(1.6), ...mapTiming})).max(3).default([]),
+  /** The place's name, typed onto it as the camera arrives (wave 3 D2). */
+  typed: z.object({text: mapLabel, start: seconds}).strict().optional(),
   heading: overlayCopy(8, 48).optional(),
   style: MapStyle.optional(),
 }).strict();
@@ -523,6 +534,10 @@ export const Person = z.object({
   role: overlayCopy(8, 48).optional(),
   years: z.string().trim().min(1).max(24).optional(),
   portrait: id.optional(),
+  /** A real photo of their face in the medallion (wave 3 D4): it comes first; the silhouette only when there is none.
+   *  `focus` is where the face sits in the photo, as fractions [x, y] (default the upper middle). */
+  photo: z.lazy(() => z.object({...photoFields, focus: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])
+    .optional()}).strict()).optional(),
   /** Drawn as a backlit black head and shoulders when there is no picture of them (documentary/Silhouette.tsx). */
   silhouette: z.enum(SILHOUETTE_POSES).optional(),
   /** A question mark over the silhouette's face: someone whose identity is disputed or unknown. */
@@ -537,6 +552,9 @@ export const Person = z.object({
   duration: z.number().min(2.5).max(12).default(5),
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
+
+/** Chapter card looks (wave 3 E1). */
+export const CHAPTER_CARD_STYLES = ["dark", "footage", "map"] as const;
 
 /** Most events a timeline holds. */
 export const MAX_EVENTS = 8;
@@ -1183,7 +1201,15 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** A cold open: replays another scene's frames from `from` seconds, pushing in to `push` zoom. */
   replay: z.object({scene: id, from: z.number().min(0), push: z.number().min(1).max(2).default(1.25)}).optional(),
   card: z.object({title: z.string().default(""), calm: z.boolean().optional(), chapter: z.literal(true).optional(),
-    style: z.literal("dark").optional(),
+    /** A chapter card's look (wave 3 E1): dark (the dark gradient), footage (the title over the chapter's first
+     *  picture, darkened and held still) or map (over the chapter's first map, fully drawn). */
+    style: z.enum(CHAPTER_CARD_STYLES).optional(),
+    /** The timeline strip along the foot of a chapter card (wave 3 D6): the story's years, the chapter's year lit
+     *  (`current`) after a slide from the last chapter's (`from`). */
+    era: z.object({years: z.array(z.string().trim().min(1).max(12)).min(3).max(7),
+      current: z.number().int().min(0), from: z.number().int().min(0).optional()}).strict()
+      .refine(era => era.current < era.years.length && (era.from ?? 0) < era.years.length,
+        "the strip's current and from years are places in its list").optional(),
     /** A chapter card's number, drawn large above the title ("01"). */
     number: z.number().int().min(1).max(99).optional(),
     /** A chapter card's emblem: an icon name from the episode's `icons`, drawn above the number. */

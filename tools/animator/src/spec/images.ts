@@ -54,6 +54,7 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         ...(scene.host?.beside ? [scene.host.beside.photo] : []),
         ...(scene.map_beside?.photo ? [scene.map_beside.photo] : []),
         ...(scene.host?.screen?.photo ? [scene.host.screen.photo] : []),
+        ...(scene.person?.photo ? [scene.person.photo] : []),
       ];
       for (const photo of photos) {
         if (photo && !usable(photo.src, scene.id, true)) {

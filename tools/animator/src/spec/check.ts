@@ -108,7 +108,8 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     if (scene.stamp || scene.number || scene.person) problems.push("a card scene cannot carry a stamp, a number reveal or a name card");
     if (scene.card.number !== undefined && !scene.card.chapter) problems.push("only chapter cards take a number");
     if (scene.card.style && (!scene.card.chapter || scene.card.series)) problems.push("only chapter cards take a dark style");
-    if (scene.card.style === "dark" && !scene.card.title.trim()) problems.push("a dark chapter card needs a title");
+    if (scene.card.style && !scene.card.title.trim()) problems.push("a dark chapter card needs a title");
+    if (scene.card.era && !scene.card.chapter) problems.push("only chapter cards carry the timeline strip");
     if (scene.card.emblem && !episode.icons[scene.card.emblem]) {
       problems.push(`chapter emblem ${scene.card.emblem} is not in the episode's icons`);
     }
