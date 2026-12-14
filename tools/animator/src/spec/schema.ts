@@ -677,6 +677,17 @@ export const clipSource = z.string().trim().url().regex(/^https?:\/\//i, "give t
 export const clipGrade = photoLook.grade;
 /** film: the clip sits in the media frame (documentary/MediaFrame.tsx); full-bleed or none: it fills the screen with the old-film finish and a corner credit (the documentary default). */
 export const clipFrameStyle = z.enum(["film", "full-bleed"]);
+/** A box over a logo or caption we have to keep (wave 3 C5), in fractions of the frame: blur it, or crop past it. */
+export const CoverBox = z.object({
+  box: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1), z.number().gt(0).max(1), z.number().gt(0).max(1)])
+    .refine(([x, y, w, h]) => x + w <= 1.0001 && y + h <= 1.0001, "a cover box stays inside the frame: [x, y, width, height]"),
+  kind: z.enum(["blur", "crop"]).default("blur"),
+}).strict();
+export type CoverBoxSpec = z.infer<typeof CoverBox>;
+/** Words we want on screen (a newspaper headline), so the on-screen text check lets them through (wave 3 C2). */
+export const clipTextOk = z.array(z.string().trim().min(1).max(40)).max(12);
+/** A flat or dark excerpt's lift before the grade, measured when it was prepared (wave 3 C4). */
+export const ClipLift = z.object({brightness: z.number().min(1).max(1.6), contrast: z.number().min(1).max(1.6)}).strict();
 export const Clip = z.object({
   ...photoFields,
   src: z.string().regex(/^clips\/prepared\/[a-f0-9]{64}\.mp4$/),
@@ -687,6 +698,9 @@ export const Clip = z.object({
   display_seconds: z.number().positive().max(SOUNDBITE_MAX).optional(),
   frame: clipFrameStyle.optional(),
   grade: clipGrade,
+  lift: ClipLift.optional(),
+  cover: z.array(CoverBox).max(3).optional(),
+  text_ok: clipTextOk.optional(),
   ...stagedMarks,
   caption: overlayCopy(8, 48).optional(),
   atmosphere: Atmosphere.optional(),

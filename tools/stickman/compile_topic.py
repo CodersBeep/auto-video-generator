@@ -62,6 +62,7 @@ import coverage
 import facts
 import images
 import clips
+import footage_check
 import photo_marks
 import wikipedia
 import page_card
@@ -629,7 +630,7 @@ def resolve_clip(beat, show, folder, field="", *, placement=False):
     except (OSError, ValueError) as error:
         raise ValueError(f"beat {beat['id']} show.{field}{key} ({value}): {error}") from error
     clip.update(clip_look(show))
-    return clip
+    return settle_height(clip, show)
 
 
 def clip_scene(beat, show, folder, *, placement=False):
@@ -665,7 +666,19 @@ def frame_media(scene):
 
 
 def clip_look(show):
-    return {key: show[key] for key in ("grade", "caption", "atmosphere", "frame") if key in show}
+    return {key: show[key] for key in ("grade", "caption", "atmosphere", "frame", "cover", "text_ok") if key in show}
+
+
+def settle_height(clip, show, notes=None, where=""):
+    """Wave 3 C3: a source under 720 lines plays in the media frame (unless the topic chose), with a note under 480."""
+    height = clip.pop("_height", None)
+    verdict = footage_check.resolution(height)
+    if verdict in ("warn", "frame") and "frame" not in show:
+        clip["frame"] = "film"
+    if verdict == "warn" and notes is not None:
+        notes.append(f"{where}the clip is only {height}p; it plays in the media frame, but a sharper source would "
+                     "look better")
+    return clip
 
 
 def prepare_youtube_scenes(pending, notes=None):
@@ -713,10 +726,13 @@ def prepare_youtube_scenes(pending, notes=None):
                     bite = soundbites.is_soundbite_show(show)
                     prepared = clips.prepare_youtube(candidate, start=start, duration=duration,
                                                      courtesy=show.get("courtesy"), audio=bite)
+                    height = prepared.pop("_height", None)
                     if bite:
                         soundbites.attach(scene, show, prepared, clips.FOOTAGE_CACHE)
                     else:
                         scene["clip"].update(prepared)
+                        scene["clip"]["_height"] = height
+                        settle_height(scene["clip"], show, notes, f"beat {scene['id']}: ")
                 except (OSError, ValueError) as error:
                     if key == "youtube":
                         raise

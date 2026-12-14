@@ -94,6 +94,8 @@ def test_compile_carries_authored_atmosphere_and_motion_into_media(monkeypatch):
 
     monkeypatch.setattr(commons, "get", get)
     monkeypatch.setattr(images, "search", lambda query: [])
+    # Wave 3 B4 looks for a second picture on long one-picture lines, which fingerprints the named photos.
+    monkeypatch.setattr(images, "fingerprints", lambda path: (Path(path).name, None))
     raw = json.loads(EXAMPLE.read_text())
     authored = next(beat for chapter in raw["chapters"] for beat in chapter["beats"]
                     if beat["id"] == "courtyard-photo")

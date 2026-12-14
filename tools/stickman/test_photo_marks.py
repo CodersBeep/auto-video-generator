@@ -100,7 +100,7 @@ def test_marked_clip_preserves_its_source_frame_and_accepts_a_grid(tmp_path, mon
     monkeypatch.setattr(commons, "CACHE", tmp_path / "cache" / "commons")
     original = tmp_path / "clips" / "archive.mp4"
     original.parent.mkdir()
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:size=320x240:rate=30",
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:size=640x480:rate=30",
                     "-t", "4", "-c:v", "libx264", str(original)], check=True)
     show = {"type": "clip", "local": "clips/archive.mp4", "author": "Archive", "licence": "Public domain",
             "source": "https://example.org/archive", "start": 0, "marks": [CIRCLE]}
