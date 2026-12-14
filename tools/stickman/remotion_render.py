@@ -824,6 +824,9 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None, s
               "speech": [[round(a, 3), round(b, 3)] for a, b in speech],
               "effects": [[round(e.at, 3), round(e.end - e.start, 3)] for e in effects],
               "ending": round(ending, 6)}
+    import pace_report
+
+    record["scenes"] = pace_report.scene_records(episode)  # for pace_report.py's breakdown of the silent time
     (work / "audio.json").write_text(json.dumps(record), encoding="utf-8")
     return mixed
 

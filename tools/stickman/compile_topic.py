@@ -76,9 +76,9 @@ ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 # The narration's measured pace (narration.DEFAULTS, overridable in .env; pace_calibration.py measures it).
 WORDS_PER_SECOND = narration.settings()["NARRATION_WPM"] / 60
 SENTENCE_PAUSE = narration.settings()["NARRATION_SENTENCE_PAUSE"]
-DEFAULT_HOLD = 0.4           # silence after a line
+DEFAULT_HOLD = 0.25          # silence after a line (wave 3 B2: at most 0.25 s)
 CHAPTER_END_HOLD = 0.75      # after a chapter's last line, before its card (plan 3: 0.7 to 0.8 s)
-CHAPTER_CARD = 2.2           # seconds a chapter card holds (the next line starts 0.3 s before it ends)
+CHAPTER_CARD = 1.2           # seconds a chapter card holds (wave 3 B2; the next line starts 0.3 s before it ends)
 NUMBER_LEAD = 0.3            # a full-frame number starts this far into its beat
 NUMBER_SCENE = 5.5           # the shortest beat a full-frame number gets
 OVERLAY_LENGTH = {"stamp": 4.5, "number": 5.0, "person": 5.0}
@@ -90,8 +90,9 @@ QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its sc
 TRAVEL, EVENT_READ, RETURN_WAIT, HAND_OFF = 0.9, 1.6, 1.2, 1.1
 EVENT_GAP = 1.3              # events nobody times share the line at least this far apart
 FULL_FRAME = ("map", "quote", "chronology", "host", *cards.FULL_FRAME)
-SERIES_CARD = 2.5            # the series card holds at least this long (longer while the series line is spoken)
-LEGACY_END_HOLD = 2.0        # the pause after the legacy chapter's last line, before the end card
+SERIES_CARD = 1.5            # the series card holds at least this long (longer while the series line is spoken)
+SERIES_TAIL = 0.3            # ... and this long after its line
+LEGACY_END_HOLD = 0.8        # the pause after the legacy chapter's last line, before the end (wave 3 B2: final blow)
 END_CARD = 5.0               # a silent end card (no closing question): the mark, the series, SUBSCRIBE
 END_PRESS = 2.2              # ... and when its SUBSCRIBE button is pressed
 YOUTUBE_CHAPTER_MIN = 10     # YouTube ignores a chapter list with a chapter shorter than this, or fewer than three
@@ -1075,8 +1076,8 @@ def series_card(meta, identity):
     scene = {"id": "series", "narration": line, "duration": SERIES_CARD, "transition_in": "dissolve",
              "card": {"title": meta["title"], "series": True}, "chapter_role": "question"}
     if line:
-        scene["duration"] = round(max(SERIES_CARD, speech_seconds(line) + 1.2), 2)
-        scene["hold"] = 0.6
+        scene["duration"] = round(max(SERIES_CARD, speech_seconds(line) + SERIES_TAIL), 2)
+        scene["hold"] = SERIES_TAIL
     return scene
 
 
@@ -1702,25 +1703,26 @@ def plan_host_shots(scenes):
     return notes
 
 
-LINE_HOLD = 0.4              # the most silence after a line's last word
-BIG_HOLD = CHAPTER_END_HOLD  # ... before a chapter card or a soundbite
+LINE_HOLD = DEFAULT_HOLD     # the most silence after a line's last word
+BIG_HOLD = CHAPTER_END_HOLD  # ... before a chapter card or a soundbite (a cliffhanger)
+FINAL_HOLD = LEGACY_END_HOLD # ... after the final blow, before the ending
 CHAPTER_LEAD = 0.3           # the first line after a chapter card starts this far before the card ends
 LONG_SHOT = 5.0              # a narrated shot on one picture longer than this should be two pictures
 
 
 def apply_pause_rules(scenes):
-    """No dead air (plan 3): cap each line's end hold at 0.4 s, or 0.75 s before a chapter card or a soundbite; start
+    """No dead air (plan 3, wave 3 B2): cap each line's end hold at 0.25 s, 0.75 s before a chapter card or a soundbite
+    (a cliffhanger) and 0.8 s before the ending (the final blow); start
     the voice of the first line after a chapter card 0.3 s early (not on a host shot, whose mouth must match); and
-    note narrated shots longer than 5 s on one picture. The ending keeps its slower holds. Returns notes."""
+    note narrated shots longer than 5 s on one picture. Returns notes."""
     notes = []
     for index, scene in enumerate(scenes):
         following = scenes[index + 1] if index + 1 < len(scenes) else {}
         if scene.get("hold") is not None and scene.get("narration") and not scene.get("card"):
             ending = following.get("id") == "end" or (following.get("card") or {}).get("calm")
             big = (following.get("card") or {}).get("chapter") or soundbites.is_soundbite(following)
-            if not ending:
-                cap = BIG_HOLD if big else LINE_HOLD
-                scene["hold"] = min(scene["hold"], cap)  # the render fits each shot to its voice plus this hold
+            cap = FINAL_HOLD if ending else BIG_HOLD if big else LINE_HOLD
+            scene["hold"] = min(scene["hold"], cap)  # the render fits each shot to its voice plus this hold
         if (scene.get("card") or {}).get("chapter") and following.get("narration") and not following.get("host"):
             following["voice_lead"] = CHAPTER_LEAD
         if (scene.get("narration") and not scene.get("card") and not scene.get("host")

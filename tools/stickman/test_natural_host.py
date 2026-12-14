@@ -60,9 +60,11 @@ class PauseTest(unittest.TestCase):
         self.assertEqual(scenes[0]["hold"], ct.LINE_HOLD)
         self.assertEqual(scenes[1]["hold"], ct.BIG_HOLD)
         self.assertEqual(scenes[3]["voice_lead"], ct.CHAPTER_LEAD)
-        self.assertEqual(scenes[4]["hold"], 2.0)  # the ending keeps its slower hold
-        self.assertEqual(ct.CHAPTER_CARD, 2.2)
-        self.assertEqual(ct.SERIES_CARD, 2.5)
+        self.assertEqual(scenes[4]["hold"], ct.FINAL_HOLD)  # the final blow keeps a longer hold, at most 0.8 s
+        self.assertLessEqual(ct.FINAL_HOLD, 0.8)
+        self.assertLessEqual(ct.LINE_HOLD, 0.25)
+        self.assertLessEqual(ct.CHAPTER_CARD, 1.2)  # wave 3 B2
+        self.assertLessEqual(ct.SERIES_CARD, 1.5)
 
     def test_a_host_shot_after_a_chapter_card_keeps_its_voice_on_the_picture(self):
         scenes = [{"id": "chapter-1", "narration": "", "duration": 2.2, "card": {"chapter": True}}, host("h", "Hi.")]

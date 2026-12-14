@@ -14,9 +14,9 @@ export function DarkChapter({title, number, t, theme, width, height}: {
   const px = scaled(height);
   const safeWidth = width * (1 - 2 * theme.spacing.safe_x);
   const safeHeight = height * (1 - 2 * theme.spacing.safe_y);
-  const label = ease("out", t / 0.5);
-  const rule = ease("inOut", (t - 0.18) / 0.68);
-  const name = ease("out", (t - 0.22) / 0.65);
+  const label = ease("out", t / 0.3);
+  const rule = ease("inOut", (t - 0.08) / 0.4);
+  const name = ease("out", (t - 0.1) / 0.35); // read in full by 0.45 s of a 1.2 s card (wave 3 B2)
   return <AbsoluteFill style={{alignItems: "center", justifyContent: "center", overflow: "hidden"}}>
     <CinematicGround tones={TONES} sweep={-67 + 169 * ease("inOut", t / 3.5)} bloom={0.12} />
     <div style={{position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center"}}>
