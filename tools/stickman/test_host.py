@@ -22,7 +22,7 @@ def test_host_shots_survive_coverage_and_cut_to_cards():
         assert episode["host"] == topic["meta"]["host"]
         scenes = episode["scenes"]
         hosts = [(i, scene) for i, scene in enumerate(scenes) if scene.get("host")]
-        assert [scene["host"]["framing"] for _, scene in hosts] == ["medium", "close", "angle"]
+        assert [scene["host"]["framing"] for _, scene in hosts] == ["wide", "close", "angle"]  # the first, left unset, follows a chapter card (wave 3 A3)
         # A written "open" was the old default, so the line picks instead, never the gesture of the next host shot;
         # the written "point" and "count" are kept (docs/plan-host-natural-narration.md 1b).
         assert [scene["host"]["gesture"] for _, scene in hosts] == ["together", "point", "count"]

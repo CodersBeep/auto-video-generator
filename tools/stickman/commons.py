@@ -297,8 +297,11 @@ def courtesy_photo(*, wikipedia_file=None, url=None, courtesy=None):
 
 def photos(scene):
     """The photo records carried by a compiled scene, in display order."""
-    if beside := scene.get("host", {}).get("beside"):
-        return (beside["photo"],)
+    host = scene.get("host") or {}
+    if host.get("beside") or (host.get("screen") or {}).get("photo"):
+        # Wave 3 A3: the wall screen behind the host shows the last shot's photo again; it is staged and credited too.
+        return tuple(photo for photo in ((host.get("beside") or {}).get("photo"), (host.get("screen") or {}).get("photo"))
+                     if photo)
     if photo := (scene.get("map_beside") or {}).get("photo"):
         return (photo,)
     if scene.get("photo"):
@@ -316,7 +319,9 @@ def photos(scene):
     if page := scene.get("page"):
         return tuple(page[field] for field in ("photo", "over_photo") if field in page)
     extras = tuple(photo for photo in ((scene.get("wiki") or {}).get("photo"), (scene.get("post") or {}).get("portrait"),
-                                       (scene.get("headline") or {}).get("photo")) if photo)
+                                       (scene.get("headline") or {}).get("photo"),
+                                       # Wave 3 D4: a real face on a name card is staged and credited too.
+                                       (scene.get("person") or {}).get("photo")) if photo)
     return extras
 
 

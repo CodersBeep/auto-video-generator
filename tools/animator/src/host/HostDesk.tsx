@@ -1,13 +1,14 @@
 import React from "react";
-import {Img} from "remotion";
-import {Credit} from "../documentary/Photo";
+import {Img, useVideoConfig} from "remotion";
+import {ClipGraphic, Credit, PhotoGraphic} from "../documentary/Photo";
+import {DarkRoomBack, DarkRoomFinish, ROOM_TONES, type DarkRoom} from "./rooms";
 import {CAPTION_ZONE} from "../engine/Captions";
 import {ease, lerp} from "../engine/ease";
 import type {ActorState} from "../engine/timeline";
 import {POSES, stature, viewJoints, type Pose} from "../rigs/body";
 import {Person} from "../rigs/Person";
 import {outline} from "../rigs/finish";
-import {DEFAULT_HOST_FIGURE, DEFAULT_HOST_LOOK, type EpisodeSpec, type HostGesture, type LookSpec, type SceneSpec} from "../spec/schema";
+import {DEFAULT_HOST_FIGURE, DEFAULT_HOST_ROOM, DEFAULT_HOST_LOOK, type EpisodeSpec, type HostGesture, type LookSpec, type SceneSpec} from "../spec/schema";
 import {FIGURE_LOOKS, HostFigure} from "./HostFigure";
 import {fontStack, type Theme} from "../theme/themes";
 import {imageUrl} from "../world/image-place";
@@ -222,47 +223,108 @@ export function hostPortraitShift(x: number, zoom: number, safe: number) {
   return Math.min(0, portraitLeft - 16 - micRight);
 }
 
+/** Where each framing looks (wave 3 A3), in the desk's 1200 x 675 view: the zoom, and the point it centres on. */
+const FRAMING_VIEW: Record<string, {zoom: number; focusY?: number; focusX?: number}> = {
+  wide: {zoom: 1}, angle: {zoom: 1}, medium: {zoom: 1.45, focusY: 330}, close: {zoom: 2.15, focusY: 268},
+  screen: {zoom: 1.06, focusY: 330, focusX: 600},
+};
+/** The wall screen of the "screen" framing, in the room's own coordinates. */
+const SCREEN = {x: 640, y: 92, width: 480, height: 270};
+
+function hostView(framing: string, x: number, t: number, duration: number) {
+  const {zoom, focusY, focusX = x} = FRAMING_VIEW[framing] ?? FRAMING_VIEW.wide;
+  const z = zoom * (1 + 0.045 * ease("linear", t / duration));
+  // The wide view pushes in on the desk as it always has; the tighter ones centre the point they frame.
+  const map = focusY === undefined
+    ? (px: number, py: number) => ({x: x + z * (px - x), y: 210 + z * (py - 210)})
+    : (px: number, py: number) => ({x: 600 + z * (px - focusX), y: 337.5 + z * (py - focusY)});
+  const origin = map(0, 0);
+  return {zoom: z, map, transform: `translate(${origin.x} ${origin.y}) scale(${z})`};
+}
+
+function WallScreen({screen, theme, t, fps, duration}: {screen: NonNullable<NonNullable<SceneSpec["host"]>["screen"]>;
+  theme: Theme; t: number; fps: number; duration: number}) {
+  if (screen.clip) return <ClipGraphic clip={{...screen.clip, frame: "full-bleed", marks: []}} theme={theme} t={t} fps={fps} duration={duration} />;
+  if (screen.photo) return <PhotoGraphic photo={{...screen.photo, style: "full-bleed"}} theme={theme} t={t} duration={duration}
+    frame={Math.round(t * fps)} />;
+  return null;
+}
+
 export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scene: SceneSpec; t: number; theme: Theme}) {
   const id = `host-${React.useId().replace(/[^\w-]/g, "")}`;
+  const {fps} = useVideoConfig();
   const framing = scene.host?.framing ?? "medium";
   const angle = framing === "angle";
-  const x = angle ? 695 : 600;
-  const zoom = (framing === "close" ? 1.36 : 1) + 0.045 * ease("linear", t / scene.duration);
+  const screen = framing === "screen";
+  const x = angle ? 695 : screen ? 390 : 600;
+  const view = hostView(framing, x, t, scene.duration);
   const beside = scene.host?.beside;
-  const shift = beside ? hostPortraitShift(x, zoom, theme.spacing.safe_x) * ease("inOut", 1 + (t - beside.start) / 0.35) : 0;
+  const shift = beside ? hostPortraitShift(x, view.zoom, theme.spacing.safe_x) * ease("inOut", 1 + (t - beside.start) / 0.35) : 0;
   const desk = angle ? "M-250 532 L1450 570" : "M-250 545 H1450";
-  const drawn = (episode.host_figure ?? DEFAULT_HOST_FIGURE) !== "rig";
-  return <svg width="100%" height="100%" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <radialGradient id={`${id}-wall`} cx=".48" cy=".44" r=".78">
-        <stop stopColor="#fff0c9" /><stop offset=".64" stopColor="#edc4a6" /><stop offset="1" stopColor="#b68f83" />
-      </radialGradient>
-      <radialGradient id={`${id}-glow`}>
-        <stop stopColor="#fff4b3" stopOpacity=".85" /><stop offset="1" stopColor="#ffdd81" stopOpacity="0" />
-      </radialGradient>
-      <linearGradient id={`${id}-shade`} x2="100%" y2="15%">
-        <stop stopColor="#eab86c" /><stop offset=".5" stopColor="#ffe1a1" /><stop offset="1" stopColor="#edb967" />
-      </linearGradient>
-      <linearGradient id={`${id}-wood`} x2="0%" y2="100%">
-        <stop stopColor="#d4a184" /><stop offset=".23" stopColor="#c09176" /><stop offset="1" stopColor="#9e705f" />
-      </linearGradient>
-      <linearGradient id={`${id}-mic`} x2="0%" y2="100%">
-        <stop stopColor="#76737e" /><stop offset=".45" stopColor="#4b4955" /><stop offset="1" stopColor="#272932" />
-      </linearGradient>
-      <clipPath id={`${id}-waist`}><path d={`${desk} V-150 H-250Z`} /></clipPath>
-    </defs>
-    <g transform={`translate(${x + shift} 210) scale(${zoom}) translate(${-x} -210)`}>
-      <Shelves id={id} angle={angle} />
-      <Lamp id={id} angle={angle} />
-      {(episode.host_figure ?? DEFAULT_HOST_FIGURE) === "rig"
-        ? <Presenter scene={scene} look={episode.host ?? DEFAULT_HOST_LOOK} p={palette(episode.palette)} t={t}
-          x={x} clip={`url(#${id}-waist)`} />
-        : <DrawnPresenter scene={scene} figure={(episode.host_figure ?? DEFAULT_HOST_FIGURE) as keyof typeof FIGURE_LOOKS}
-          t={t} x={x} clip={`url(#${id}-waist)`} id={id} />}
-      <path d={`${desk} V785 H-250Z`} fill={`url(#${id}-wood)`} />
-      <path d={desk} fill="none" stroke="#edbd96" strokeWidth={5} />
-      <path d={desk} transform="translate(0 22)" fill="none" stroke="#936653" opacity={0.32} strokeWidth={3} />
-      <Microphone id={id} x={x + (drawn ? 150 : 118)} y={(angle ? 286 : 280) + (drawn ? 34 : 0)} deskY={angle ? 552 : 545} angle={angle} />
-    </g>
-  </svg>;
+  const figure = episode.host_figure ?? DEFAULT_HOST_FIGURE;
+  const drawn = figure !== "rig";
+  const room = episode.host_room ?? DEFAULT_HOST_ROOM;
+  const dark = room !== "bookshelf" ? ROOM_TONES[room] : undefined;
+  const wood = dark?.wood ?? ["#d4a184", "#c09176", "#9e705f"];
+  const transform = `translate(${shift} 0) ${view.transform}`;
+  const topLeft = view.map(SCREEN.x, SCREEN.y), bottomRight = view.map(SCREEN.x + SCREEN.width, SCREEN.y + SCREEN.height);
+  const percent = (value: number, of: number) => `${(100 * value / of).toFixed(3)}%`;
+  return <div style={{position: "absolute", inset: 0, overflow: "hidden"}}>
+    <svg width="100%" height="100%" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" style={{position: "absolute", inset: 0}}>
+      <defs>
+        <radialGradient id={`${id}-wall`} cx=".48" cy=".44" r=".78">
+          <stop stopColor="#fff0c9" /><stop offset=".64" stopColor="#edc4a6" /><stop offset="1" stopColor="#b68f83" />
+        </radialGradient>
+        <radialGradient id={`${id}-glow`}>
+          <stop stopColor="#fff4b3" stopOpacity=".85" /><stop offset="1" stopColor="#ffdd81" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${id}-shade`} x2="100%" y2="15%">
+          <stop stopColor="#eab86c" /><stop offset=".5" stopColor="#ffe1a1" /><stop offset="1" stopColor="#edb967" />
+        </linearGradient>
+      </defs>
+      <g transform={transform}>
+        {dark ? <DarkRoomBack id={id} room={room as DarkRoom} /> : <>
+          <Shelves id={id} angle={angle} />
+          <Lamp id={id} angle={angle} />
+        </>}
+        {screen && <g>
+          <rect x={SCREEN.x - 14} y={SCREEN.y - 14} width={SCREEN.width + 28} height={SCREEN.height + 28} rx={8}
+            fill="#0d0d10" stroke="#3a3a42" strokeWidth={3} />
+          <rect x={SCREEN.x} y={SCREEN.y} width={SCREEN.width} height={SCREEN.height} fill="#1b1d22" />
+        </g>}
+      </g>
+    </svg>
+    {screen && scene.host?.screen && <div data-host-screen style={{position: "absolute", overflow: "hidden",
+      left: percent(topLeft.x + shift, 1200), top: percent(topLeft.y, 675),
+      width: percent(bottomRight.x - topLeft.x, 1200), height: percent(bottomRight.y - topLeft.y, 675),
+      containerType: "size", filter: "brightness(.92)"}}>
+      <WallScreen screen={scene.host.screen} theme={theme} t={t} fps={fps} duration={scene.duration} />
+      <div style={{position: "absolute", inset: 0, background: "linear-gradient(160deg, #ffffff14, transparent 40%)"}} />
+    </div>}
+    <svg width="100%" height="100%" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" style={{position: "absolute", inset: 0}}>
+      <defs>
+        <linearGradient id={`${id}-wood`} x2="0%" y2="100%">
+          <stop stopColor={wood[0]} /><stop offset=".23" stopColor={wood[1]} /><stop offset="1" stopColor={wood[2]} />
+        </linearGradient>
+        <linearGradient id={`${id}-mic`} x2="0%" y2="100%">
+          <stop stopColor="#76737e" /><stop offset=".45" stopColor="#4b4955" /><stop offset="1" stopColor="#272932" />
+        </linearGradient>
+        <clipPath id={`${id}-waist`}><path d={`${desk} V-150 H-250Z`} /></clipPath>
+      </defs>
+      <g transform={transform}>
+        <g style={dark ? {filter: `drop-shadow(-2px -1px 1.5px ${dark.rim}80)`} : undefined}>
+          {figure === "rig"
+            ? <Presenter scene={scene} look={episode.host ?? DEFAULT_HOST_LOOK} p={palette(episode.palette)} t={t}
+              x={x} clip={`url(#${id}-waist)`} />
+            : <DrawnPresenter scene={scene} figure={figure as keyof typeof FIGURE_LOOKS}
+              t={t} x={x} clip={`url(#${id}-waist)`} id={id} />}
+        </g>
+        <path d={`${desk} V785 H-250Z`} fill={`url(#${id}-wood)`} />
+        <path d={desk} fill="none" stroke={dark?.edge ?? "#edbd96"} strokeWidth={5} />
+        <path d={desk} transform="translate(0 22)" fill="none" stroke="#936653" opacity={0.32} strokeWidth={3} />
+        <Microphone id={id} x={x + (drawn ? 150 : 118)} y={(angle ? 286 : 280) + (drawn ? 34 : 0)} deskY={angle ? 552 : 545} angle={angle} />
+      </g>
+    </svg>
+    {dark && <DarkRoomFinish />}
+  </div>;
 }

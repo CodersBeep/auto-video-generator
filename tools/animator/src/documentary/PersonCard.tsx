@@ -1,12 +1,14 @@
 import React from "react";
-import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
+import {AbsoluteFill, Img, useCurrentFrame, useVideoConfig} from "remotion";
 import type {EpisodeSpec, PersonSpec} from "../spec/schema";
 import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {presence} from "../theme/motion";
 import {Portrait} from "./Portrait";
-import {Silhouette} from "./Silhouette";
+import {SILHOUETTE_PAPER, SILHOUETTE_RISE, Silhouette} from "./Silhouette";
+import {imageUrl} from "../world/image-place";
+import {mix} from "../world/palette";
 
 export function PersonCard({person, episode, theme}: {person: PersonSpec; episode: EpisodeSpec; theme: Theme}) {
   const frame = useCurrentFrame();
@@ -63,6 +65,27 @@ function NameStrap({person, theme, t, height}: {person: PersonSpec; theme: Theme
   </AbsoluteFill>;
 }
 
+/**
+ * A real face in the name card's medallion (wave 3 D4): the photo cropped to a circle round its `focus`, a slow
+ * push-in, a warm archival grade and the gold ring, rising in like the silhouette does.
+ */
+export function FaceMedallion({photo, x, y, radius, ring, t}: {photo: NonNullable<PersonSpec["photo"]>; x: number;
+  y: number; radius: number; ring: string; t: number}) {
+  const rise = ease("out", t / SILHOUETTE_RISE);
+  if (rise <= 0.001) return null;
+  const [fx, fy] = photo.focus ?? [0.5, 0.32];
+  const push = 1.04 + 0.06 * Math.min(1, Math.max(0, t / 6));
+  return <div data-person-face style={{position: "absolute", left: x - radius, top: y - radius, width: radius * 2,
+    height: radius * 2, borderRadius: "50%", overflow: "hidden", opacity: rise, transform: `scale(${0.94 + 0.06 * rise})`,
+    boxShadow: `0 0 0 ${radius * 0.045}px ${ring}, 0 0 0 ${radius * 0.07}px ${ring}55, 0 ${radius * 0.06}px ${radius * 0.3}px rgba(0,0,0,0.55)`}}>
+    <Img src={imageUrl(photo.src)} alt="" style={{width: "100%", height: "100%", objectFit: "cover",
+      objectPosition: `${fx * 100}% ${fy * 100}%`, transform: `scale(${push})`, transformOrigin: `${fx * 100}% ${fy * 100}%`,
+      filter: "sepia(0.18) contrast(1.06) saturate(0.9)"}} />
+    <div style={{position: "absolute", inset: 0, borderRadius: "50%",
+      background: "radial-gradient(circle at 50% 40%, transparent 58%, rgba(20,12,6,0.45) 100%)"}} />
+  </div>;
+}
+
 export function PersonGraphic({person, episode, theme, t, fps, width, height}: {person: PersonSpec;
   episode: EpisodeSpec; theme: Theme; t: number; fps: number; width: number; height: number}) {
   if (person.layout === "over" && person.style === "strap") return <NameStrap person={person} theme={theme} t={t}
@@ -78,7 +101,8 @@ export function PersonGraphic({person, episode, theme, t, fps, width, height}: {
   const role = ease("out", (local - times.role) / motion.enter);
   const years = ease("out", (local - times.years) / motion.enter);
   const portrait = full && person.portrait && episode.cast[person.portrait] ? person.portrait : undefined;
-  const beside = !!portrait || (full && !!person.silhouette && !person.people);
+  const face = full && !portrait ? person.photo : undefined;
+  const beside = !!portrait || !!face || (full && !!person.silhouette && !person.people);
   const scale = full ? 1.35 : 1;
   const block = (
     <div style={{display: "flex", flexDirection: "column", alignItems: full && !beside ? "center" : "flex-start",
@@ -102,11 +126,15 @@ export function PersonGraphic({person, episode, theme, t, fps, width, height}: {
     height={height} />;
   if (full) {
     const middle = height * (1 - CAPTION_ZONE) * 0.5;
-    const shadow = !portrait && !!person.silhouette;
+    const shadow = !portrait && !face && !!person.silhouette;
+    const pictured = !!portrait || !!face || shadow;
     const medallion = ease("out", t / motion.enter);
     return (
-      <AbsoluteFill style={{background: `radial-gradient(ellipse at ${portrait || shadow ? 32 : 50}% 45%, ${c.background} 0%, ${c.background_edge} 120%)`,
+      <AbsoluteFill style={{background: `radial-gradient(ellipse at ${pictured ? 32 : 50}% 45%, ${shadow || face
+        ? mix(c.background, SILHOUETTE_PAPER[2], 0.35) : c.background} 0%, ${c.background_edge} 120%)`,
         overflow: "hidden"}}>
+        {face && <FaceMedallion photo={face} x={width * 0.3} y={middle} radius={height * 0.29} ring={c.accent}
+          t={local} />}
         {shadow && <div style={{position: "absolute", left: width * 0.3 - height * 0.29, top: middle - height * 0.29}}>
           <Silhouette pose={person.silhouette} unknown={person.unknown} size={height * 0.58} t={local} theme={theme}
             id="person-silhouette" />
@@ -117,9 +145,9 @@ export function PersonGraphic({person, episode, theme, t, fps, width, height}: {
             t={t} fps={fps} />
         </div>}
         <div style={{position: "absolute", top: height * theme.spacing.safe_y, bottom: height * (CAPTION_ZONE + 0.02),
-          left: portrait || shadow ? width * 0.53 : width * theme.spacing.safe_x, right: width * theme.spacing.safe_x,
+          left: pictured ? width * 0.53 : width * theme.spacing.safe_x, right: width * theme.spacing.safe_x,
           display: "flex", flexDirection: "column", justifyContent: "center",
-          alignItems: portrait || shadow ? "flex-start" : "center",
+          alignItems: pictured ? "flex-start" : "center",
           opacity: entered}}>
           {block}
         </div>

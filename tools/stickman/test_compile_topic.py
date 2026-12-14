@@ -239,6 +239,26 @@ class ChapterListTest(unittest.TestCase):
         self.assertEqual(compile_topic.youtube_copy(topic, episode)["description"],
                          "About.\n\nChapters\n0:00 The landing\n0:20 Part 1\n1:03 Part 3")
 
+    def test_the_upload_sheet_lists_titles_chapters_thumbnail_words_and_the_end_screen_start(self):
+        topic = {"meta": {"youtube": {"title": "The landing", "description": "About.", "tags": ["moon"]},
+                          "upload": {"titles": ["Why the Moon?"], "thumbnail_words": ["they landed"]},
+                          "end_screen": {"next": "The Kargil War"}},
+                 "chapters": [{"role": "cold_open", "title": "The landing"}]}
+        episode = self.scenes([("line", 20), ("card", 3), ("line", 40), ("card", 3), ("line", 40), ("end", 5)])
+        episode["scenes"][-1].update(duration=10.0, card={"title": "Will it end?", "end_screen": True, "end_at": 3.0})
+        sheet = compile_topic.upload_package(topic, episode, compile_topic.youtube_copy(topic, episode))
+        self.assertIn("Title options\nThe landing\nWhy the Moon?", sheet)
+        self.assertIn("1:03 Part 3", sheet)
+        self.assertIn("THEY LANDED", sheet)
+        self.assertIn("Starts at 1:49 and runs 7 s", sheet)
+        self.assertIn("The Kargil War", sheet)
+
+    def test_titles_and_thumbnail_words_keep_out_words_like_terrorist(self):
+        topic = {"meta": {"youtube": {"title": "The landing", "description": "", "tags": []},
+                          "upload": {"thumbnail_words": ["the terrorists won"]}}, "chapters": []}
+        with self.assertRaises(ValueError):
+            compile_topic.youtube_copy(topic, self.scenes([("line", 20), ("end", 5)]))
+
 
 class RenderTimingTest(unittest.TestCase):
     def test_overlays_move_onto_their_spoken_word_and_the_line_makes_room(self):
@@ -345,7 +365,9 @@ class SeriesOpeningAndEndingTest(unittest.TestCase):
         scenes = {scene["id"]: scene for scene in self.moon["scenes"]}
         self.assertEqual(scenes["c3b1"]["music"], "low")
         self.assertEqual(scenes["c3b2"]["hold"], compile_topic.LEGACY_END_HOLD)
-        self.assertEqual(scenes["end"]["duration"], compile_topic.END_CARD)
+        # The closing line now runs into end-screen space for YouTube's elements.
+        self.assertEqual(scenes["end"]["duration"], compile_topic.END_SCREEN + 2.5)
+        self.assertTrue(scenes["end"]["card"]["end_screen"])
         self.assertEqual(self.moon["topic"]["roles"]["end"], "end")
 
     def test_a_topic_without_a_question_ends_on_the_silent_mark(self):

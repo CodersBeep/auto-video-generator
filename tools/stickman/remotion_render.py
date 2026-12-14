@@ -363,6 +363,9 @@ def fit_map(scene):
         if hit is not None:
             entry["start"] = round(max(0.0, hit - 0.1, settle - 0.4), 2)
             moved.append(f"{scene['id']} map {kind[:-1]} on \"{entry['at_word']}\" at {entry['start']:.2f}s")
+    for region in record.get("regions") or []:
+        if turn := region.get("turn"):  # a region changes hands only after it has shaded
+            turn["start"] = round(max(turn["start"], region["start"] + 0.7), 2)
     needed = round(maps.last_moment(record), 3)
     if needed > scene["duration"]:
         scene["duration"] = needed
@@ -824,6 +827,9 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None, s
               "speech": [[round(a, 3), round(b, 3)] for a, b in speech],
               "effects": [[round(e.at, 3), round(e.end - e.start, 3)] for e in effects],
               "ending": round(ending, 6)}
+    import pace_report
+
+    record["scenes"] = pace_report.scene_records(episode)  # for pace_report.py's breakdown of the silent time
     (work / "audio.json").write_text(json.dumps(record), encoding="utf-8")
     return mixed
 
@@ -977,6 +983,8 @@ def render_episode(source, work, output, args):
     cta = (episode_packaging.story_cta(episode.get("title"), myth=bool(episode.get("tradition")))
            if episode.get("format") == "story" and end.get("id") == "end"
            and (end.get("card") or {}).get("calm") and end.get("narration", "").strip() else None)
+    if cta and (pointer := (end.get("card") or {}).get("pointer")):
+        cta = f"{cta} {pointer}"  # wave 3 E2: the voice points to the next video over the end-screen space
     headlines = {scenes[i]["id"] for i in sound.headline_turns(scenes)} if episode.get("format") == "story" else set()
     lines = [group for group in narration.line_groups(scenes) if not (cta and scenes[group[1]] is end)]
     continuing = {index for first, last in lines for index in range(first, last)}  # all but a line's last shot
@@ -1020,6 +1028,9 @@ def render_episode(source, work, output, args):
             end["card"]["end_at"] = round(offset, 3)
             end["card"]["subscribe_at"] = offset + cta_length
             end["duration"] = max(episode_packaging.END_LENGTH, end["card"]["subscribe_at"] + episode_packaging.CTA_HOLD)
+            if end["card"].get("end_screen"):
+                # Wave 3 E2: at least END_SCREEN seconds of clear space after the closing line, for YouTube's elements.
+                end["duration"] = max(end["duration"], round(offset + episode_packaging.END_SCREEN, 3))
             end["captions"] = []
             if args.subtitles:
                 pages = word_captions(cta_words, cta) if cta_words else captions(cta_voice.with_suffix(".tsv"))

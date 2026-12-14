@@ -461,6 +461,8 @@ const mapLabel = overlayCopy(5, 32);
 export const MapBase = z.enum(["flat", "relief", "paper"]);
 /** glow: a dark satellite look with the shaded regions lit up, glowing at their edges. */
 export const MapStyle = z.enum(["plain", "glow"]);
+/** The two sides a map can show: gold (the map's accent) and red (its action colour). */
+export const MapSide = z.enum(["gold", "red"]);
 
 /**
  * A region map filling the frame (documentary/RegionMap.tsx), as built by tools/stickman/maps.py from a compact spec
@@ -479,7 +481,10 @@ export const RegionMap = z.object({
   detail: z.object({clip: mapBox, land: mapLand}).optional(),
   /** State and province borders inside the countries in focus. */
   states: z.array(mapRing).max(3000).default([]),
+  /** A region shades in its `side` colour; with a `turn` it changes hands, taking the other side's colour and the
+   *  turn's label (wave 3 D2). */
   regions: z.array(z.object({name: z.string(), label: mapLabel.optional(), at: lonLat, rings: z.array(mapRing).min(1),
+    side: MapSide.default("gold"), turn: z.object({label: mapLabel.optional(), ...mapTiming}).strict().optional(),
     ...mapTiming})).max(6).default([]),
   labels: z.array(z.object({text: z.string().min(1).max(60), at: lonLat})).max(8).default([]),
   pins: z.array(z.object({label: mapLabel, at: lonLat, ...mapTiming})).max(8).default([]),
@@ -489,6 +494,12 @@ export const RegionMap = z.object({
   lines: z.array(z.object({paths: z.array(z.array(lonLat).min(2)).min(1).max(60), label: mapLabel.optional(),
     label_at: lonLat.optional(), style: z.enum(["solid", "dashed"]).default("dashed"),
     duration: z.number().min(0.3).max(6).default(1.8), ...mapTiming})).max(4).default([]),
+  /** Front lines that draw themselves, then arrows push from them toward the compass bearing `push` (wave 3 D2). */
+  fronts: z.array(z.object({paths: z.array(z.array(lonLat).min(2)).min(1).max(4), push: z.number().min(0).max(360),
+    side: MapSide.default("red"), label: mapLabel.optional(), label_at: lonLat.optional(),
+    duration: z.number().min(0.3).max(6).default(1.6), ...mapTiming})).max(3).default([]),
+  /** The place's name, typed onto it as the camera arrives (wave 3 D2). */
+  typed: z.object({text: mapLabel, start: seconds}).strict().optional(),
   heading: overlayCopy(8, 48).optional(),
   style: MapStyle.optional(),
 }).strict();
@@ -523,6 +534,10 @@ export const Person = z.object({
   role: overlayCopy(8, 48).optional(),
   years: z.string().trim().min(1).max(24).optional(),
   portrait: id.optional(),
+  /** A real photo of their face in the medallion (wave 3 D4): it comes first; the silhouette only when there is none.
+   *  `focus` is where the face sits in the photo, as fractions [x, y] (default the upper middle). */
+  photo: z.lazy(() => z.object({...photoFields, focus: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])
+    .optional()}).strict()).optional(),
   /** Drawn as a backlit black head and shoulders when there is no picture of them (documentary/Silhouette.tsx). */
   silhouette: z.enum(SILHOUETTE_POSES).optional(),
   /** A question mark over the silhouette's face: someone whose identity is disputed or unknown. */
@@ -537,6 +552,9 @@ export const Person = z.object({
   duration: z.number().min(2.5).max(12).default(5),
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
+
+/** Chapter card looks (wave 3 E1). */
+export const CHAPTER_CARD_STYLES = ["dark", "footage", "map"] as const;
 
 /** Most events a timeline holds. */
 export const MAX_EVENTS = 8;
@@ -677,6 +695,17 @@ export const clipSource = z.string().trim().url().regex(/^https?:\/\//i, "give t
 export const clipGrade = photoLook.grade;
 /** film: the clip sits in the media frame (documentary/MediaFrame.tsx); full-bleed or none: it fills the screen with the old-film finish and a corner credit (the documentary default). */
 export const clipFrameStyle = z.enum(["film", "full-bleed"]);
+/** A box over a logo or caption we have to keep (wave 3 C5), in fractions of the frame: blur it, or crop past it. */
+export const CoverBox = z.object({
+  box: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1), z.number().gt(0).max(1), z.number().gt(0).max(1)])
+    .refine(([x, y, w, h]) => x + w <= 1.0001 && y + h <= 1.0001, "a cover box stays inside the frame: [x, y, width, height]"),
+  kind: z.enum(["blur", "crop"]).default("blur"),
+}).strict();
+export type CoverBoxSpec = z.infer<typeof CoverBox>;
+/** Words we want on screen (a newspaper headline), so the on-screen text check lets them through (wave 3 C2). */
+export const clipTextOk = z.array(z.string().trim().min(1).max(40)).max(12);
+/** A flat or dark excerpt's lift before the grade, measured when it was prepared (wave 3 C4). */
+export const ClipLift = z.object({brightness: z.number().min(1).max(1.6), contrast: z.number().min(1).max(1.6)}).strict();
 export const Clip = z.object({
   ...photoFields,
   src: z.string().regex(/^clips\/prepared\/[a-f0-9]{64}\.mp4$/),
@@ -687,6 +716,9 @@ export const Clip = z.object({
   display_seconds: z.number().positive().max(SOUNDBITE_MAX).optional(),
   frame: clipFrameStyle.optional(),
   grade: clipGrade,
+  lift: ClipLift.optional(),
+  cover: z.array(CoverBox).max(3).optional(),
+  text_ok: clipTextOk.optional(),
   ...stagedMarks,
   caption: overlayCopy(8, 48).optional(),
   atmosphere: Atmosphere.optional(),
@@ -998,7 +1030,14 @@ function arrowsForShots(raw: unknown): unknown {
   return {...scene, props, timeline};
 }
 
-export const HOST_FRAMINGS = ["medium", "close", "angle"] as const;
+/** The host's framings (wave 3 A3): "wide" the whole desk, "medium" waist up with the mic's edge, "close" face and
+ * shoulders, "angle" the desk from the side, "screen" the host to one side with the shot she came from playing on a
+ * wall screen behind her. */
+export const HOST_FRAMINGS = ["wide", "medium", "close", "angle", "screen"] as const;
+/** The host's room: "bookshelf" the bright study, or one of the darker studios that match the archive footage. */
+export const HOST_ROOMS = ["bookshelf", "studio-night", "studio-walnut", "studio-ink"] as const;
+/** The host's room when an episode names none: the warm walnut studio the owner picked (wave 3 A4, 14 Dec 2026). */
+export const DEFAULT_HOST_ROOM = "studio-walnut";
 /**
  * The host's gestures. "open" is one open palm, "both" both palms open, "together" the hands meeting in front,
  * "point" a point toward the picture side, "count" counting fingers, "chop" a small chop on a hard word, "calm" both
@@ -1011,12 +1050,14 @@ export const MOUTH_SHAPES = ["A", "B", "C", "D", "E", "F", "G", "H", "X"] as con
 export const hostBesideFields = {name: overlayCopy(6, 48), at_word: z.string().trim().min(1).max(32)};
 /** What a topic writes for a host shot. */
 export const hostShotFields = {
-  framing: z.enum(HOST_FRAMINGS).default("medium"),
+  framing: z.enum(HOST_FRAMINGS).optional(),
   gesture: z.enum(HOST_GESTURES).optional(),
   at_word: z.string().trim().min(1).max(32).optional(),
 };
 export const HostShot = z.object({
   ...hostShotFields,
+  // A topic may leave the framing to the compiler (topic.ts); an episode's shot without one is a medium.
+  framing: z.enum(HOST_FRAMINGS).default("medium"),
   beside: z.object({...hostBesideFields, photo: z.object({...photoFields,
     licence: photoFields.licence.regex(freeLicence, freeLicenceMessage)}).strict(), start: seconds}).strict().optional(),
   /** Timed mouth shapes from the recorded voice (lipsync.py runs Rhubarb Lip Sync): [[seconds, shape], ...]. */
@@ -1025,6 +1066,8 @@ export const HostShot = z.object({
   level: z.object({rate: z.number().positive().max(120), values: z.array(z.number().min(0).max(1))}).strict().optional(),
   /** The next shot is a picture: she glances toward the picture side for its last beat. */
   hand_over: z.boolean().optional(),
+  /** What the wall screen plays in the "screen" framing: a clip or a photo (the shot she came from). */
+  screen: z.object({clip: Clip.optional(), photo: Photo.optional()}).strict().optional(),
 }).strict();
 
 export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",
@@ -1158,14 +1201,28 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   /** A cold open: replays another scene's frames from `from` seconds, pushing in to `push` zoom. */
   replay: z.object({scene: id, from: z.number().min(0), push: z.number().min(1).max(2).default(1.25)}).optional(),
   card: z.object({title: z.string().default(""), calm: z.boolean().optional(), chapter: z.literal(true).optional(),
-    style: z.literal("dark").optional(),
+    /** A chapter card's look (wave 3 E1): dark (the dark gradient), footage (the title over the chapter's first
+     *  picture, darkened and held still) or map (over the chapter's first map, fully drawn). */
+    style: z.enum(CHAPTER_CARD_STYLES).optional(),
+    /** The timeline strip along the foot of a chapter card (wave 3 D6): the story's years, the chapter's year lit
+     *  (`current`) after a slide from the last chapter's (`from`). */
+    era: z.object({years: z.array(z.string().trim().min(1).max(12)).min(3).max(7),
+      current: z.number().int().min(0), from: z.number().int().min(0).optional()}).strict()
+      .refine(era => era.current < era.years.length && (era.from ?? 0) < era.years.length,
+        "the strip's current and from years are places in its list").optional(),
     /** A chapter card's number, drawn large above the title ("01"). */
     number: z.number().int().min(1).max(99).optional(),
     /** A chapter card's emblem: an icon name from the episode's `icons`, drawn above the number. */
     emblem: z.string().min(1).max(48).optional(),
     /** The series card after a topic's opening: the series name (the episode's `series`), the title and the mark. */
     series: z.literal(true).optional(),
-    subscribe_at: z.number().nonnegative().optional(), end_at: z.number().nonnegative().optional()}).optional(),
+    subscribe_at: z.number().nonnegative().optional(), end_at: z.number().nonnegative().optional(),
+    /** The end card's picture (wave 3 E2): a scene id whose photo or clip holds still behind the closing line. */
+    picture: id.optional(),
+    /** The end card leaves clear space for YouTube's end-screen elements after the closing line (wave 3 E2). */
+    end_screen: z.literal(true).optional(),
+    /** What the voice says after the call to subscribe, pointing to the next video on the end screen. */
+    pointer: z.string().trim().min(8).max(160).optional()}).optional(),
   /** A date and place stamp laid over this scene. */
   stamp: Stamp.optional(),
   /** A number reveal laid over this scene, or filling it (`layout: "full"`). */
@@ -1290,6 +1347,7 @@ export const Episode = z.object({
   motion_blur: z.boolean().default(true),
   host: HostLook.optional(),
   host_figure: z.enum(HOST_FIGURES).optional(),
+  host_room: z.enum(HOST_ROOMS).optional(),
   cast: z.record(id, Look).default({}),
   /** SVG for icon props by name, filled in by the Python side from the icon library. */
   icons: z.record(z.string(), z.string()).default({}),

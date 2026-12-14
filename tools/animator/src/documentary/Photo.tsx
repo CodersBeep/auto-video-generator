@@ -4,7 +4,7 @@ import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
 import {setpieceMotion} from "../engine/setpiece";
 import {imageUrl} from "../world/image-place";
-import {DEFAULT_PHOTO_SOURCE, slowMove, type BeforeAfterSpec, type ClipSpec, type KeywordSpec, type PhotoSpec} from "../spec/schema";
+import {DEFAULT_PHOTO_SOURCE, slowMove, type BeforeAfterSpec, type ClipSpec, type CoverBoxSpec, type KeywordSpec, type PhotoSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {PaperGrain} from "../style/texture";
 import {TextHalo} from "./CinematicType";
@@ -153,6 +153,31 @@ export function clipShownFrame(frame: number, fps: number, displaySeconds?: numb
   return Math.max(0, Math.floor((displaySeconds ?? 0) * fps + 1e-9) - 1);
 }
 
+/** The most a crop cover may zoom the footage before it blurs the box instead (wave 3 C5). */
+export const COVER_CROP_MAX = 1.35;
+
+/** How a clip's cover boxes are drawn: one crop (a zoom that pushes its box off the nearest edge) and blurred boxes. */
+export function coverLayout(cover: CoverBoxSpec[] = []) {
+  let zoom = {scale: 1, origin: "50% 50%"};
+  const blurs: CoverBoxSpec["box"][] = [];
+  for (const {box, kind} of cover) {
+    const [x, y, w, h] = box;
+    // Zooming from the far side keeps 1/scale of the frame: the box leaves when that share ends where it starts.
+    const options = [
+      {scale: 1 / Math.max(0.01, y), origin: "50% 0%"}, {scale: 1 / Math.max(0.01, 1 - y - h), origin: "50% 100%"},
+      {scale: 1 / Math.max(0.01, x), origin: "0% 50%"}, {scale: 1 / Math.max(0.01, 1 - x - w), origin: "100% 50%"},
+    ].sort((a, b) => a.scale - b.scale);
+    if (kind === "crop" && zoom.scale === 1 && options[0].scale <= COVER_CROP_MAX) zoom = options[0];
+    else blurs.push(box);
+  }
+  return {zoom, blurs};
+}
+
+/** A flat or dark clip's lift, applied before the archival grade (wave 3 C4). */
+export function liftFilter(lift?: {brightness: number; contrast: number}) {
+  return lift ? `brightness(${lift.brightness}) contrast(${lift.contrast}) ` : "";
+}
+
 export function ClipGraphic({clip, t, fps, theme, duration, keyword}: {
   clip: ClipSpec; t: number; fps: number; theme: Theme; duration?: number; keyword?: KeywordSpec;
 }) {
@@ -162,11 +187,18 @@ export function ClipGraphic({clip, t, fps, theme, duration, keyword}: {
   // near-black flash whenever the voice or the transition ran a little past the excerpt.
   const videoFrame = clipFrame(clipShownFrame(frame, fps, clip.display_seconds), fps, clip.media_seconds);
   const framed = clip.frame === "film";
+  const {zoom, blurs} = coverLayout(clip.cover);
   const footage = <>
-    <Freeze frame={videoFrame} active={current !== videoFrame}>
-      <OffthreadVideo muted src={imageUrl(clip.src)}
-        style={{width: "100%", height: "100%", objectFit: "cover", filter: archivalFilter(clip.grade)}} />
-    </Freeze>
+    <AbsoluteFill style={{transform: zoom.scale > 1 ? `scale(${zoom.scale.toFixed(4)})` : undefined,
+      transformOrigin: zoom.origin}}>
+      <Freeze frame={videoFrame} active={current !== videoFrame}>
+        <OffthreadVideo muted src={imageUrl(clip.src)}
+          style={{width: "100%", height: "100%", objectFit: "cover", filter: liftFilter(clip.lift) + archivalFilter(clip.grade)}} />
+      </Freeze>
+      {blurs.map(([x, y, w, h], index) => <div key={index} data-clip-cover style={{position: "absolute",
+        left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`,
+        backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)", background: "#19120e33", borderRadius: 6}} />)}
+    </AbsoluteFill>
     {clip.atmosphere && <AtmosphereLayer kind={clip.atmosphere} t={t} />}
     {framed ? <ArchivalFinish grade={clip.grade} frame={frame} /> : <OldFilmFinish grade={clip.grade} frame={frame} />}
     {!!clip.marks?.length && <ClipMarks clip={clip} t={t} theme={theme} />}

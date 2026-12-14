@@ -22,10 +22,12 @@ FACE_RING = 0.62       # a snapped circle's radius, as a share of the face's lar
 def face_boxes(path):
     """Faces in a picture or a clip's first frame as (x, y, w, h) fractions of the picture, or None when no face
     detector is installed. Uses OpenCV's bundled frontal-face detector (classical, offline, no model download):
-    install it with `pip install opencv-python-headless` to turn the check on."""
+    install it with `pip install "opencv-python-headless<5"` to turn the check on (OpenCV 5 dropped that detector)."""
     try:
         import cv2
     except ImportError:
+        return None
+    if not hasattr(cv2, "CascadeClassifier"):
         return None
     path = Path(path)
     with TemporaryDirectory(prefix="faces-") as directory:

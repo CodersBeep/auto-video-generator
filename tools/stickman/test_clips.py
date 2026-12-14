@@ -209,8 +209,8 @@ def test_prepare_uses_ffmpeg_strips_audio_and_stages(tmp_path):
     folder = tmp_path / "clips"
     folder.mkdir()
     source = folder / "sample.mp4"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=black:s=160x240:r=30:d=2",
-                    "-f", "lavfi", "-i", "color=green:s=160x240:r=30:d=8",
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=black:s=240x480:r=30:d=2",
+                    "-f", "lavfi", "-i", "color=green:s=240x480:r=30:d=8",
                     "-f", "lavfi", "-i", "sine=d=10", "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]",
                     "-map", "[v]", "-map", "2:a", "-c:v", "libx264", "-c:a", "aac", str(source)], check=True)
     candidate, path = clips.local_candidate({"local": "clips/sample.mp4", "source": "https://example.org/video",

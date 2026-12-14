@@ -17,6 +17,7 @@ from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 import commons
+import footage_check
 import images
 
 CACHE = commons.CACHE.parent / "clips"
@@ -724,6 +725,43 @@ def dark_stretches(path, *, longest=DARK_STRETCH):
             re.findall(r"black_start:([\d.]+)\s+black_end:([\d.]+)", analysis.stderr)]
 
 
+def frame_height(path, region=None):
+    """The picture's height in lines once its bars are cropped (region from content_crop), or 0 if unknown."""
+    try:
+        result = command(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height",
+                          "-of", "csv=p=0", str(path)], 30)
+        height = int(float(result.stdout.strip().splitlines()[0]))
+    except (ClipError, ValueError, IndexError):
+        return 0
+    return round(height * (region[3] if region else 1))
+
+
+def quality(target, height=None):
+    """{"height", "lift"} of a prepared excerpt (wave 3 C3 and C4), kept beside it as <name>.quality.json. A height
+    under 360 lines is refused before the excerpt is kept (footage_check.check_resolution)."""
+    import footage_check
+
+    record = target.with_suffix(".quality.json")
+    if record.is_file():
+        try:
+            return json.loads(record.read_text(encoding="utf-8"))
+        except ValueError:
+            pass
+    found = {"height": height or 0, "lift": footage_check.lift(footage_check.signal_stats(target))}
+    commons._atomic_write(record, json.dumps(found).encode())
+    return found
+
+
+def with_quality(record, target, height=None):
+    """The episode record with its measured lift, and its source height as `_height` for the compiler."""
+    found = quality(target, height)
+    if found.get("lift"):
+        record["lift"] = found["lift"]
+    if found.get("height"):
+        record["_height"] = found["height"]
+    return record
+
+
 def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False):
     """Download a padded section and cache the exact silent excerpt. With `audio` (a soundbite) the excerpt's own sound
     is cached beside it as a mono WAV of the same seconds, and the record names it as `_audio_src`."""
@@ -763,7 +801,9 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False):
                                 "--download-sections", f"*{lo:.9f}-{hi:.9f}", "--force-keyframes-at-cuts",
                                 "--output", str(raw), "--", candidate.video_url, timeout=120)
                 offset = start - lo
-            crop, _ = content_crop(raw, offset, duration)
+            crop, region = content_crop(raw, offset, duration)
+            height = frame_height(raw, region)
+            footage_check.check_resolution(height, "this YouTube excerpt")
             if trim:
                 keep = 1 - 2 * trim
                 crop += f"crop=trunc(iw*{keep:g}/2)*2:trunc(ih*{keep:g}/2)*2,"
@@ -791,6 +831,7 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False):
             temp.replace(target)
     else:
         _, frames = probe(target)
+        height = None
     origin = target.with_suffix(".source.json")
     if not origin.is_file():
         # Where the excerpt came from, kept beside it so a render can record exactly which seconds of whose video
@@ -805,7 +846,7 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False):
               "display_seconds": duration}
     if audio:
         record["_audio_src"] = f"clips/prepared/{sound.name}"
-    return record
+    return with_quality(record, target, height)
 
 
 def download(url, target):
@@ -859,6 +900,8 @@ def prepare(candidate, *, start=None, local=None, preserve_frame=False):
             at, length = segment(duration, black, start=start, scan_end=seek + scan)
             temp = Path(directory) / "segment.mp4"
             bars, source_region = content_crop(raw, at, length)
+            height = frame_height(raw, source_region)
+            footage_check.check_resolution(height, "this clip's source")
             crop = "" if preserve_frame else ",crop=1920:1080"
             scale = ("scale='if(gte(dar,16/9),1920,ceil(1080*dar/2)*2)':"
                      "'if(gte(dar,16/9),ceil(1920/dar/2)*2,1080)'" if preserve_frame else
@@ -877,14 +920,16 @@ def prepare(candidate, *, start=None, local=None, preserve_frame=False):
             temp.replace(target)
     else:
         _, frames = probe(target)
-    return {"src": f"clips/prepared/{name}", "title": candidate.title, "author": candidate.author,
-            "licence": candidate.licence, "licence_url": candidate.licence_url, "file_url": candidate.file_url,
-            "source": candidate.source, "media_seconds": frames / FPS}
+        height = None
+    return with_quality({"src": f"clips/prepared/{name}", "title": candidate.title, "author": candidate.author,
+                         "licence": candidate.licence, "licence_url": candidate.licence_url,
+                         "file_url": candidate.file_url, "source": candidate.source, "media_seconds": frames / FPS},
+                        target, height)
 
 
 def scene_clip(scene):
     return (scene.get("clip") or (scene.get("page") or {}).get("over_clip")
-            or (scene.get("map_beside") or {}).get("clip"))
+            or (scene.get("map_beside") or {}).get("clip") or ((scene.get("host") or {}).get("screen") or {}).get("clip"))
 
 
 def stage(episode, folder, *, source=None):

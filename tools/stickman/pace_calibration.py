@@ -62,15 +62,56 @@ def spoken_words(text):
     return re.findall(r"[\w']+", str(text).casefold().replace("’", "'"))
 
 
-def topic_takes(topic, takes, shortest=5):
-    """The takes whose words are part of the topic's narration, read in chapter order (a take can span beats)."""
+def script_words(topic):
+    """The topic's spoken words, in chapter order."""
     lines = [beat.get("say", "") for chapter in topic.get("chapters", []) for beat in chapter.get("beats", [])]
-    script = " " + " ".join(word for line in lines for word in spoken_words(line)) + " "
-    kept = []
-    for words in takes:
-        said = [word for _, _, text in words for word in spoken_words(text)]
-        if len(said) >= shortest and f" {' '.join(said)} " in script:
-            kept.append(words)
+    return [word for line in lines for word in spoken_words(line)]
+
+
+def segments(words, script, shortest=5):
+    """[(script position, entries)] for each run of at least `shortest` words of a take that the topic says in that
+    order. A take is a chunk of up to a few hundred words that the voice read in one go (ElevenLabs takes also carry
+    the series line and run across beats), so it is matched piece by piece rather than whole."""
+    text = " " + " ".join(script) + " "
+    said = []  # (word, entry index)
+    for index, (_, _, token) in enumerate(words):
+        said += [(word, index) for word in spoken_words(token)]
+    found, i = [], 0
+    while i < len(said):
+        j = i
+        while j < len(said) and f" {' '.join(word for word, _ in said[i:j + 1])} " in text:
+            j += 1
+        if j - i >= shortest:
+            first, last = said[i][1], said[j - 1][1]
+            # Keep only entries whose every word falls inside the run.
+            if i and said[i - 1][1] == first:
+                first += 1
+            if j < len(said) and said[j][1] == last:
+                last -= 1
+            if last - first + 1 >= shortest:
+                start = text.index(f" {' '.join(word for word, _ in said[i:j])} ")
+                found.append((len(text[:start].split()), words[first:last + 1]))
+            i = j
+        else:
+            i += 1
+    return found
+
+
+def topic_takes(topic, takes, shortest=5, ages=None):
+    """The parts of the takes that speak the topic's narration, each line measured once: where two takes read the
+    same words (a re-voice, or an older voice), the newest wins. `ages` gives each take's modification time."""
+    script = script_words(topic)
+    ages = ages or [0] * len(takes)
+    pieces = []
+    for age, words in zip(ages, takes):
+        pieces += [(age, position, entries) for position, entries in segments(words, script, shortest)]
+    kept, covered = [], set()
+    for age, position, entries in sorted(pieces, key=lambda piece: -piece[0]):
+        span = set(range(position, position + sum(len(spoken_words(entry[2])) for entry in entries)))
+        if span & covered:
+            continue
+        covered |= span
+        kept.append(entries)
     return kept
 
 
@@ -80,10 +121,11 @@ def main(argv=None):
     parser.add_argument("--topic", type=Path, help="measure only the takes that speak this topic's lines")
     args = parser.parse_args(argv)
     files = args.files or sorted(CACHE.glob("*.words.json"))
-    takes = []
+    takes, ages = [], []
     for path in files:
         try:
             takes.append(json.loads(path.read_text(encoding="utf-8")))
+            ages.append(path.stat().st_mtime)
         except (OSError, ValueError) as error:
             print(f"skipped {path.name}: {error}", file=sys.stderr)
     if args.topic:
@@ -92,14 +134,14 @@ def main(argv=None):
         except (OSError, ValueError) as error:
             print(f"Cannot read the topic: {error}", file=sys.stderr)
             return 1
-        takes = topic_takes(topic, takes)
+        takes = topic_takes(topic, takes, ages=ages)
     result = measure(takes)
     if result is None:
         print("Not enough aligned narration to measure. Render a topic first (the takes are cached in "
               f"{CACHE.relative_to(ROOT)}).", file=sys.stderr)
         return 1
     current = narration.settings()
-    print(f"Measured {result['words']} words in {len(takes)} takes.")
+    print(f"Measured {result['words']} words in {len(takes)} {'pieces of takes' if args.topic else 'takes'}.")
     print(f"Voice: {result['wpm']:g} words a minute, {result['sentence_pause']:g} s between sentences.")
     print(f"Planner now: {current['NARRATION_WPM']:g} words a minute, {current['NARRATION_SENTENCE_PAUSE']:g} s.")
     print("To match, put these in .env:")

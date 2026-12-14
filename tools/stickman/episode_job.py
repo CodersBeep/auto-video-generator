@@ -192,6 +192,13 @@ def topic_report(topic, draw=True, *, folder=None, quick=False, graphics=False):
         found += [f"quality gate: {problem}" for problem in quality_gate.gate(episode)]
         if quality_gate.is_documentary(episode):
             notes += quality_gate.documentary_pace(episode)[1]
+        if graphics:
+            # Wave 3 C2: text in the footage that isn't ours (watermarks, burnt-in captions), read with local OCR.
+            import footage_check
+
+            text_found, text_notes = footage_check.text_problems(episode, folder)
+            found += [f"footage text: {problem}" for problem in text_found]
+            notes += text_notes
     return {"problems": found, "notes": list(dict.fromkeys(research_notes + notes + graphic_notes)), "timing": table}
 
 

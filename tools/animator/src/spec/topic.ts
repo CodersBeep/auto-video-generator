@@ -6,10 +6,10 @@ import {boardClippingFields, boardFields, boardNoteFields, boardPhotoFields, boa
 import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
-  MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase, MapStyle, NUMBER_STYLES, PERSON_STYLES,
-  CommonsTitle, HostLook, hostShotFields, hostBesideFields, HOST_FIGURES, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
-  Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle,
-  courtesyText, splitFields, waveFields} from "./schema";
+  MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase, MapSide, MapStyle, NUMBER_STYLES, PERSON_STYLES,
+  CommonsTitle, HostLook, hostShotFields, hostBesideFields, HOST_FIGURES, HOST_ROOMS, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
+  Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle, CoverBox, clipTextOk,
+  courtesyText, splitFields, waveFields, CHAPTER_CARD_STYLES} from "./schema";
 import {checkSoundbiteBeat, checkSoundbiteTopic, SILENT_CLIP_MAX, SOUNDBITE_MAX, soundbiteInput} from "./soundbite";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
@@ -186,8 +186,19 @@ export const MapShow = z.object({
   zoom_from: z.union([mapArea, z.literal("previous")]).optional(),
   /** Countries or states to shade: "Pakistan", "region:Punjab, India", or {name, label, at_word}. */
   regions: z.array(z.union([z.string().trim().min(2).max(60),
-    z.object({name: z.string().trim().min(2).max(60), label: label(4, 32).optional(), ...timing}).strict()]))
+    z.object({name: z.string().trim().min(2).max(60), label: label(4, 32).optional(),
+      /** The colour it shades in: gold (default) or red. */
+      side: MapSide.optional(),
+      /** Territory changing hands: on this word the shade turns to the other side's colour and takes the new label. */
+      changes_hands: z.object({label: label(4, 32).optional(), ...timing}).strict().optional(),
+      ...timing}).strict()]))
     .max(6).optional(),
+  /** Front lines that draw themselves through places, with arrows pushing toward `push` (1947, 1965, 1971, Kargil). */
+  fronts: z.array(z.object({through: z.array(mapPoint).min(2).max(12),
+    push: z.enum(["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]),
+    label: label(4, 32).optional(), side: MapSide.optional(), ...timing}).strict()).max(3).optional(),
+  /** The place's name, typed onto it as the camera arrives from `zoom_from`. */
+  place_label: label(3, 32).optional(),
   /** A place by name ({label: "Srinagar"}), or a label at {lat, lon} for a place the gazetteer lacks. */
   pins: z.array(z.object({label: label(4, 32), place: mapPlace.optional(), lat: z.number().min(-90).max(90).optional(),
     lon: z.number().min(-180).max(180).optional(), ...timing}).strict()
@@ -312,7 +323,7 @@ export const QuoteShow = z.object({
  * silhouette in a medallion: `pose` front (the default), profile or masked, `unknown` for a question mark over the face.
  * `people` (2 to 5 names, each on its `at_word` or `at`) draws a row of silhouettes, with `name` as the group's title.
  */
-export const PersonShow = z.object({type: z.literal("person"), ...personFields,
+export const PersonShow = z.object({type: z.literal("person"), ...personFields, face: z.lazy(() => personFace).optional(),
   pose: z.enum(SILHOUETTE_POSES).optional(),
   unknown: z.boolean().optional(),
   people: z.array(z.object({name: overlayCopy(4, 28), ...timing}).strict()).min(2).max(5).optional(),
@@ -322,6 +333,12 @@ const pictureQuery = z.string().trim().min(1).max(240);
 const photoFileInput = {file: CommonsTitle.optional(), wikipedia_file: CommonsTitle.optional(),
   url: clipSource.optional(), courtesy: courtesyText.optional()};
 const pictureInput = {...photoFileInput, search: pictureQuery.optional()};
+
+/** A face for a name card: a Commons `file`, a `search`, or a `url` with its `courtesy` line; false keeps the
+ *  silhouette (someone whose photo should not be shown). Left out, the compiler searches for the person's name. */
+const personFace = z.union([z.literal(false), z.object({...pictureInput}).strict()
+  .refine(face => [face.file, face.wikipedia_file, face.url, face.search].filter(Boolean).length === 1,
+    "give one of file, wikipedia_file, url or search")]);
 
 export const PhotoShow = z.object({
   type: z.literal("photo"),
@@ -364,6 +381,7 @@ const mapBeside = z.object({
 }).strict().refine(beside => [beside.file, beside.search, beside.clip].filter(Boolean).length === 1,
   "beside a map goes one photo (file or search) or one clip");
 export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, ...soundbiteInput, frame: clipFrameStyle.optional(), grade: clipGrade,
+  cover: z.array(CoverBox).max(3).optional(), text_ok: clipTextOk.optional(),
   ...topicMarks, caption: label(8, 48).optional(), atmosphere: Atmosphere.optional(), keyword}).strict();
 
 const pagePicture = z.union([z.object({file: CommonsTitle}).strict(), z.object({search: pictureQuery}).strict()]);
@@ -715,6 +733,11 @@ export const Chapter = z.object({
   role: z.enum(ROLES),
   /** A thing in plain words drawn above the chapter number ("moon", "sword"). */
   emblem: z.string().trim().min(1).max(48).optional(),
+  /** The card's look (wave 3 E1): dark, footage (over the chapter's first photo or clip) or map (over its first map).
+   *  Left out in a documentary, the compiler rotates them so no two cards in a row look the same. */
+  card_style: z.enum(CHAPTER_CARD_STYLES).optional(),
+  /** The chapter's year on the timeline strip (wave 3 D6): one of meta.timeline_strip, lit on this chapter's card. */
+  year: z.string().trim().min(1).max(12).optional(),
   /** cold_open only: the date and place stamped on its first beat, as the voice first says the date. */
   stamp: OpeningStamp.optional(),
   beats: z.array(Beat).max(40).default([]),
@@ -740,10 +763,28 @@ export const Topic = z.object({
     host: HostLook.optional(),
     /** Which drawn presenter (schema HOST_FIGURES); left out, the default. */
     host_figure: z.enum(HOST_FIGURES).optional(),
+    /** The host's room (schema HOST_ROOMS); left out, the walnut studio (DEFAULT_HOST_ROOM); "bookshelf" brings back the bright study. */
+    host_room: z.enum(HOST_ROOMS).optional(),
     chapter_style: z.literal("dark").optional(),
+    /** A multi-war story's years (wave 3 D6), 3 to 7 in order ("1947", "1965", "1971", "1999", "2025"): a strip along
+     *  the foot of every chapter card with that chapter's `year` lit. */
+    timeline_strip: z.array(z.string().trim().min(1).max(12)).min(3).max(7).optional(),
+    /** The ending (wave 3 E2): the closing line over the strongest picture, then clear space for YouTube's
+     *  end-screen elements while the voice points to the next video. `picture` is a beat id (left out: the last
+     *  photo or clip of the final chapter), `next` the next video's title, `line` the spoken pointer in full;
+     *  `off: true` keeps the plain end card. */
+    end_screen: z.object({picture: z.string().trim().min(1).max(80).optional(), next: z.string().trim().min(3).max(80)
+      .optional(), line: z.string().trim().min(8).max(160).optional(), off: z.literal(true).optional()}).strict()
+      .optional(),
     /** What the voice says on the series card. Left out: "You're watching <series>." (with the channel when
      * CHANNEL_NAME is set); false keeps the card silent. */
     series_line: z.union([z.string().trim().min(8).max(120), z.literal(false)]).optional(),
+    /** The upload sheet beside the video (wave 3 E3): more title options to choose from, and 1-3 thumbnail
+     *  phrases of 2-4 words for the yellow strip. No words like "terrorist" in either. */
+    upload: z.object({titles: z.array(z.string().trim().min(1).max(100)).max(4).optional(),
+      thumbnail_words: z.array(z.string().trim().min(3).max(30)
+        .refine(words => words.split(/\s+/).length >= 2 && words.split(/\s+/).length <= 4, "use 2 to 4 words"))
+        .min(1).max(3).optional()}).strict().optional(),
     publish_at: z.string().trim().min(10).max(40),
     youtube: z.object({
       title: z.string().trim().min(1).max(100),
@@ -789,6 +830,12 @@ export const Topic = z.object({
     if (role === "end" && i !== roles.length - 1) issue("the end comes last", [...path, "role"]);
     if ((role === "chapter" || role === "legacy") && !chapter.title) issue(`a ${role} needs a title for its card`, [...path, "title"]);
     if (chapter.emblem && role !== "chapter" && role !== "legacy") issue("only chapter and legacy cards take an emblem", [...path, "emblem"]);
+    if ((chapter.card_style || chapter.year) && role !== "chapter" && role !== "legacy") {
+      issue("only chapter and legacy cards take a card_style or a year", [...path, chapter.card_style ? "card_style" : "year"]);
+    }
+    if (chapter.year && !topic.meta.timeline_strip?.includes(chapter.year)) {
+      issue(`year ${chapter.year} is not on meta.timeline_strip`, [...path, "year"]);
+    }
     if (chapter.stamp && role !== "cold_open") issue("only the cold open takes a stamp of its own; put others in a beat's over", [...path, "stamp"]);
     const openingBeat = chapter.beats[0];
     const openingShow = (openingBeat?.show ?? openingBeat?.shows?.[0])?.type;
@@ -898,7 +945,7 @@ export function topicManifest() {
     document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +
       "highlight (a line, counted from 0), stamp (up to 18 characters), heading, at_word or at (when the highlight " +
       "sweeps)}: a paper slides in, the highlighted line is marked as the voice reaches it, then the stamp lands",
-    host: "{framing?: medium|close|angle, gesture?: open|both|together|point|count|chop|calm|shrug|none (left out, the line picks one), at_word?, beside?: {file or search, " +
+    host: "{framing?: wide|medium|close|angle|screen (left out, the line's role picks one: close for the hook and cliffhangers, wide after a chapter card, screen coming back from a clip or photo), gesture?: open|both|together|point|count|chop|calm|shrug|none (left out, the line picks one), at_word?, beside?: {file or search, " +
       "name, at_word}}: the desk presenter. beside slides in a credited portrait with a name tag on the spoken cue. " +
       "Set meta.host once using a cast look, or use the default presenter.",
     photo: "{file (exact Commons File: title), search (image query), wikipedia_file (exact English Wikipedia File: title), or url (direct image URL with required courtesy); courtesy?, style? (framed|full-bleed; documentaries frame photos by default, keep full-bleed for wide atmosphere shots, at most 1 picture shot in 4), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, marks?, group_label?, dim_previous?, at_word or at}: credited photo. Wikipedia defaults to its author or Wikipedia. Use real images only. Full-bleed photos use parallax when depth is available.",
@@ -917,6 +964,10 @@ export function topicManifest() {
     headline: "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), retrospective? (boolean), at_word or at}: use a sourced period headline. Set retrospective: true to label later coverage. The topic check warns when an unlabelled headline is more than five years after the latest topic event.",
     post: "{name, handle?, date, text, url, portrait? (Commons File: title), replies?, likes?, at_word or at}: sourced post with a timed quote reveal.",
     title: "{text (1–3 words, up to 14 characters per line), sub?, style (glow|slam|type|count), colour (#RRGGBB), at_word or at}: a full-frame kinetic title; count takes numeric text.",
+    timeline_strip: "meta.timeline_strip: 3 to 7 years in order (\"1947\", \"1965\", \"1971\", \"1999\", \"2025\") for a multi-war story; each chapter's `year` is lit on its chapter card as a marker slides to it from the last chapter's year.",
+    upload: "meta.upload {titles? (up to 4 more title options), thumbnail_words? (1-3 phrases of 2-4 words for the thumbnail's yellow strip)}: written into <video>.upload.txt with the description, chapters from the real chapter-card times, tags and where the end screen starts. Keep words like \"terrorist\" out of titles and thumbnails.",
+    end_screen: "meta.end_screen {picture? (a beat id), next? (the next video's title), line? (the spoken pointer), off?}: a documentary ends on its closing line over the strongest picture (the last photo or clip of the final chapter unless picture names a beat), then 7 s of clear space for YouTube's end-screen elements while the voice points to the next video.",
+    card_style: "chapter.card_style: dark, footage (the title over the chapter's first photo or clip, darkened and held) or map (over the chapter's first map, fully drawn). Left out in a documentary, the compiler rotates the three so no two chapter cards in a row match.",
     chapter_style: "meta.chapter_style: dark gives chapter and legacy cards a dark gradient and a chapter number in order. Default for topics without a tradition and for History Stories.",
     compare: "{left, right ({title, sub, emblem, text}), rows[] ({label, left, right, at_word or at}; 1-5), heading}: " +
       "two sides with matching facts face each other across a centre rule; give rows, or one text per side",

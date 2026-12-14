@@ -166,6 +166,56 @@ least 2 styles, and its upload package comes from `/youtube metadata`.
 
 No paid API calls. The only spend is ElevenLabs credits for test renders, on request.
 
+## Built (Dec 14, 2026, branch claude/project-thread-hkm6f7)
+
+Everything that runs without a render or a paid call is built and tested. The owner picked the Walnut room
+from the stills (`/mnt/project-files/wave3-host-room-stills/`); graphics stills are in
+`/mnt/project-files/wave3-graphics-stills/`. The topic guide has a "Wave 3 additions" section.
+
+- **A1–A2.** The writer's check counts the host's seconds (a problem over 30%, 25% the aim), a run of
+  strict host/evidence alternation, and a run of more than five shots without a graphic.
+- **A3–A4.** A host shot with no framing gets one from its line's role (close, wide, medium, or `screen`: the last
+  picture on the wall screen behind her). Three darker rooms; Walnut is the default.
+- **B1.** `pace_report.py` splits the silent time by cause from a render's `audio.json` (which now names its
+  scenes), or estimates it from a topic. IC-814 estimated from its topic after B2: 209.7 s, speech 173.0 s,
+  silent 31.6 s (16% before the end card; chapter cards 3.6 s, holds 10.2 s, pauses inside lines 17.5 s).
+  The 65 s figure came from the real audio; re-measure on the Mac after a render.
+- **B2.** Holds 0.25 s, cliffhanger 0.75 s, final blow 0.8 s; chapter cards 1.2 s; series card 1.5 s.
+- **B3.** `pace_calibration.py` reads ElevenLabs takes in pieces, run by run against the script.
+- **B4.** A documentary line past 4 s gets a second picture; the check notes one with nothing to cut to.
+- **C1.** Frame-sheet rules are in the topic guide.
+- **C2.** Tesseract reads 3 frames of each prepared excerpt; text outside the corners is a problem, with
+  `text_ok` for wanted words. Apple Vision was not built.
+- **C3–C5.** Under 360p refused, under 480p noted, under 720p framed; flat or dark excerpts lifted before the
+  grade; `cover` blur or crop boxes per clip.
+- **D1.** The graphic-density check (more than five shots without one).
+- **D2–D3.** Regions with `side` and `changes_hands`, `fronts` with arrows, a typed `place_label`; a brighter
+  satellite base and lighter vignette; `quality_gate.py maps` checks map frames stay above luma 95.
+- **D4.** Name cards use a real face photo (searched by name, kept only with a clear face), or a chosen `face`;
+  the silhouette is the fallback, restyled. The face check needs OpenCV 4 (`opencv-python-headless<5`);
+  OpenCV 5 dropped the face detector, so on 5 the check is off.
+- **D5.** The check notes a body chapter with no marked photo, and a chapter that names places with no map.
+  Marks themselves are still written by hand.
+- **D6.** `meta.timeline_strip` and a chapter `year`: a strip along each chapter card with that year lit.
+- **E1.** Documentary chapter cards rotate between over the map, over the first picture and dark;
+  `card_style` fixes one.
+- **E2.** The ending holds the closing line over the last photo or clip of the final chapter, then about 7 s of
+  clear end-screen space (a WATCH NEXT frame left, the channel mark right) while the voice points to the next
+  video. `meta.end_screen` picks the picture, the next title or the line, or turns it off.
+- **E3.** The `/youtube` skill isn't available where this was built, so the render writes its own upload sheet,
+  `<video>.upload.txt`: title options (`meta.upload.titles`), the description with chapters from the real
+  chapter-card times, tags, thumbnail words and when the end screen starts. Titles and thumbnail words with
+  words like "terrorist" are refused.
+- **E4.** `thumbnail.py`: a photo, a dark grade, a yellow strip of 2–4 words and a red ring or arrow, 1280x720.
+  Three `/youtube thumbnail` variants were not made (no skill here).
+
+**Left for the Mac**
+1. `brew install tesseract` and `pip install "opencv-python-headless<5"`.
+2. After the next render: `python3 tools/stickman/pace_report.py <video>.audio.json` for the real silent time,
+   then `pace_calibration.py` and the `NARRATION_WPM` / `NARRATION_SENTENCE_PAUSE` lines it prints into `.env`.
+3. `python3 tools/stickman/quality_gate.py maps <video>.episode.json <video>.mp4` on the render.
+4. The test render (step 7 above, ElevenLabs credits) and the owner's side-by-side look.
+
 ## Open questions for the owner
 
 1. Host room: a new darker room, or keep today's room and only add framings? (Stills first.)

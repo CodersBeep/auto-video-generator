@@ -15,6 +15,12 @@ the bundled gazetteer ("Srinagar", "Leh, India") or {"lat", "lon"}. A line follo
 control, a disputed border) or runs `through` places and points. Every element starts at `start` seconds, or on its
 `at_word` once the voice is recorded (remotion_render.fit_overlays).
 
+Wave 3 D2 adds three map moves. A region starts in its `side` colour ("gold", the default, or "red") and, with
+`changes_hands` ({label, at_word or start}), turns to the other side's colour on that word, its label changing to the
+new one: territory changing hands. `fronts` are front lines ({through, push, label, side}) that draw themselves with
+arrows pushing toward a compass `push` ("north-east"). `place_label` is typed onto the place the camera zooms to as it
+arrives.
+
 Set `base` to "relief" for Natural Earth terrain or "paper" for parchment. The default is flat shading.
 
 Geometry is Natural Earth 1:10m (public domain), rebuilt by build_assets.py. Countries are drawn as Natural Earth
@@ -30,7 +36,7 @@ ASSETS = Path(__file__).with_name("assets") / "maps"
 WORLD_BOX = (-180.0, -58.0, 180.0, 80.0)
 ASPECT = 16 / 9
 FRAME_WIDTH = 1920
-MAX_REGIONS, MAX_PINS, MAX_ROUTES, MAX_LINES = 6, 8, 4, 4
+MAX_REGIONS, MAX_PINS, MAX_ROUTES, MAX_LINES, MAX_FRONTS = 6, 8, 4, 4, 3
 LABEL_LIMIT = 32
 COUNTRY_ALIASES = {
     "usa": "United States of America", "us": "United States of America", "u.s.": "United States of America",
@@ -43,7 +49,13 @@ COUNTRY_ALIASES = {
 # Seconds the camera takes, and when map elements come in when no word or time is given.
 ZOOM_START = 0.3
 ELEMENT_GAP = 0.45
-DRAW_SECONDS = {"routes": 1.6, "lines": 1.8}
+DRAW_SECONDS = {"routes": 1.6, "lines": 1.8, "fronts": 1.6}
+SIDES = ("gold", "red")
+TURN_AFTER = 2.0       # seconds after a region shades that it changes hands, when no word or time is given
+TURN_SECONDS = 0.9     # how long the shade takes to change colour
+# Compass words for a front's push, as bearings in degrees (0 north, 90 east).
+PUSHES = {"north": 0, "north-east": 45, "east": 90, "south-east": 135, "south": 180, "south-west": 225, "west": 270,
+          "north-west": 315}
 
 
 class MapError(ValueError):
@@ -446,8 +458,10 @@ def build(spec):
     pins_in = list(spec.get("pins") or [])
     routes_in = list(spec.get("routes") or [])
     lines_in = list(spec.get("lines") or [])
+    fronts_in = list(spec.get("fronts") or [])
     for name, items, limit in (("regions", regions_in, MAX_REGIONS), ("pins", pins_in, MAX_PINS),
-                               ("routes", routes_in, MAX_ROUTES), ("lines", lines_in, MAX_LINES)):
+                               ("routes", routes_in, MAX_ROUTES), ("lines", lines_in, MAX_LINES),
+                               ("fronts", fronts_in, MAX_FRONTS)):
         if len(items) > limit:
             raise MapError(f"a map takes at most {limit} {name}")
 
@@ -480,12 +494,23 @@ def build(spec):
                 raise MapError("a line needs a boundary or at least two points to run through")
             paths = [[[lon, lat] for _, lon, lat in through]]
         lines.append((entry, paths))
+    fronts = []
+    for entry in fronts_in:
+        through = [point(p, pinned, prefer) for p in entry.get("through") or []]
+        if len(through) < 2:
+            raise MapError("a front needs at least two points to run through")
+        if entry.get("push") not in PUSHES:
+            raise MapError(f"a front's push is one of {', '.join(PUSHES)}")
+        if entry.get("side", "red") not in SIDES:
+            raise MapError("a front's side is gold or red")
+        fronts.append((entry, [[lon, lat] for _, lon, lat in through]))
 
     # The camera ends on the view and everything drawn on it.
     drawn = [main_box(r["rings"]) for _, r in shaded]
     drawn += [box_of([p["at"]]) for p in pinned]
     drawn += [box_of([[lon, lat] for _, lon, lat in pts]) for _, pts in routes]
     drawn += [box_of([pt for path in paths for pt in path]) for _, paths in lines]
+    drawn += [box_of(points) for _, points in fronts]
     target = union(view, *drawn)
     width, height = target[2] - target[0], target[3] - target[1]
     # Pins and route ends need room for the marker and its label, not only their point.
@@ -547,6 +572,7 @@ def build(spec):
     # What labels keep clear of: pins, and the points of lines and routes.
     avoid = [p["at"] for p in pinned] + [[lon, lat] for _, pts in routes for _, lon, lat in pts]
     avoid += [pt for _, paths in lines for path in paths for pt in path[::max(1, len(path) // 80)]]
+    avoid += [pt for _, points in fronts for pt in points] + [along([points], 0.5) for _, points in fronts]
     order = 0
     settle = camera["start"] + camera["duration"] if start else 0.4
     floor = max(0.0, settle - 0.4) if start else 0.0
@@ -557,7 +583,16 @@ def build(spec):
                "at": interior(shaded_record["rings"], avoid, shaded_record["label"])}
         if label:
             out["label"] = _label(label, "region label")
-        regions.append(_timing(entry, out, settle + ELEMENT_GAP * order, floor))
+        side = entry.get("side", "gold")
+        if side not in SIDES:
+            raise MapError("a region's side is gold or red")
+        if side != "gold":
+            out["side"] = side
+        _timing(entry, out, settle + ELEMENT_GAP * order, floor)
+        if (turn := entry.get("changes_hands")) is not None:
+            turned = {"label": _label(turn["label"], "region label")} if turn.get("label") else {}
+            out["turn"] = _timing(turn, turned, out["start"] + TURN_AFTER, out["start"] + 0.7)
+        regions.append(out)
         order += 1
     record["regions"] = regions
     record["lines"] = []
@@ -589,6 +624,20 @@ def build(spec):
             out["label_at"] = along([path], 0.5)
         record["routes"].append(_timing(entry, out, settle + ELEMENT_GAP * order, floor))
         order += 1
+    record["fronts"] = []
+    for entry, points in fronts:
+        path = rounded(points, 4)
+        out = {"paths": [path], "push": PUSHES[entry["push"]],
+               "duration": float(entry.get("duration", DRAW_SECONDS["fronts"]))}
+        if entry.get("side", "red") != "red":
+            out["side"] = entry["side"]
+        if entry.get("label"):
+            out["label"] = _label(entry["label"], "front label")
+            out["label_at"] = along([path], 0.5)
+        record["fronts"].append(_timing(entry, out, settle + ELEMENT_GAP * order, floor))
+        order += 1
+    if spec.get("place_label"):
+        record["typed"] = {"text": _label(spec["place_label"], "place label"), "start": round(settle, 2)}
     record["labels"] = labels(to, lat0, focus_isos, [r for _, r in shaded], avoid)
     if spec.get("heading"):
         record["heading"] = str(spec["heading"])[:48]
@@ -673,9 +722,11 @@ def inside(point, ring):
 
 def timed_elements(record):
     """Every element of a built map that comes in on a word or a time: (kind, entry)."""
-    for kind in ("regions", "lines", "pins", "routes"):
+    for kind in ("regions", "lines", "pins", "routes", "fronts"):
         for entry in record.get(kind) or []:
             yield kind, entry
+            if kind == "regions" and entry.get("turn"):
+                yield "turns", entry["turn"]
 
 
 def last_moment(record):
@@ -683,9 +734,16 @@ def last_moment(record):
     camera = record.get("camera") or {}
     end = camera.get("start", 0) + camera.get("duration", 0)
     for kind, entry in timed_elements(record):
-        entrance = 0.82 if kind == "pins" and record.get("base") == "paper" else 0.6
+        entrance = 0.82 if kind == "pins" and record.get("base") == "paper" else TURN_SECONDS if kind == "turns" else 0.6
         end = max(end, entry["start"] + entry.get("duration", entrance) + 1.2)
+    if typed := record.get("typed"):
+        end = max(end, typed["start"] + typing_seconds(typed["text"]) + 1.0)
     return end
+
+
+def typing_seconds(text):
+    """How long a typed place label takes to type in (RegionMap.tsx types it at the same rate)."""
+    return min(1.4, 0.07 * len(text))
 
 
 def check(spec):

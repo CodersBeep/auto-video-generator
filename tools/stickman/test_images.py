@@ -242,7 +242,7 @@ def test_search_shows_reserve_named_photos_and_skip_duplicate_downloads(tmp_path
     duplicate = candidate("duplicate", "Roof from the ground")
     second = candidate("second", "Courtyard in spring")
     sources = {"courtyard": [original, first, duplicate, second]}
-    monkeypatch.setattr(images, "search", sources.__getitem__)
+    monkeypatch.setattr(images, "search", lambda query: sources.get(query, []))  # wave 3 B4 may search the title too
     monkeypatch.setattr(commons, "CACHE", tmp_path)
     file = tmp_path / ("a" * 64 + ".jpg")
     file.write_bytes(JPEG_HEADER + b"same")

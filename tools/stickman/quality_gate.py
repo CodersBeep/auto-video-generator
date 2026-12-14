@@ -636,6 +636,46 @@ def timing(episode):
             "ending": ending}
 
 
+MAP_MIN_LUMA = 95.0    # mean luma (0-255) a map frame keeps at least; wave 3 D3 (the IC-814 openers sat near 80)
+MAP_SAMPLES = (0.1, 0.5, 0.9)
+
+
+def map_windows(episode):
+    """[(scene id, start, length)] for every scene that shows a full-frame map or a map beside a picture."""
+    fps = episode.get("fps", 24)
+    out, elapsed = [], 0.0
+    for scene in episode.get("scenes", []):
+        length = round(float(scene.get("duration", 0)) * fps) / fps
+        if "map" in scene or "map_beside" in scene:
+            out.append((scene["id"], elapsed, length))
+        elapsed += length
+    return out
+
+
+def frame_luma(ffmpeg, video, at):
+    """The mean luma (YAVG) of the video's frame at `at` seconds, or None."""
+    result = subprocess.run([ffmpeg, "-hide_banner", "-nostdin", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
+                             "-vf", "scale=480:-2,signalstats,metadata=print", "-f", "null", "-"],
+                            capture_output=True, text=True, check=False)
+    found = re.findall(r"lavfi\.signalstats\.YAVG=([\d.]+)", result.stderr)
+    return float(found[0]) if found else None
+
+
+def map_brightness(episode, video, ffmpeg="ffmpeg", floor=MAP_MIN_LUMA):
+    """(readings, warnings): each map scene's darkest sampled frame, and a warning for each under the floor."""
+    readings, warnings = [], []
+    for scene_id, start, length in map_windows(episode):
+        values = [v for share in MAP_SAMPLES if (v := frame_luma(ffmpeg, video, start + length * share)) is not None]
+        if not values:
+            continue
+        darkest = round(min(values), 1)
+        readings.append({"scene": scene_id, "at": clock(start), "luma": darkest})
+        if darkest < floor:
+            warnings.append(f"{scene_id} at {clock(start)}: the map is dark (mean brightness {darkest:g} of 255, aim for "
+                            f"{floor:g} or more); use a lighter base or style, or check the render")
+    return readings, warnings
+
+
 def record_of(data):
     """A timing record from either an audio.json record (as is) or an episode JSON (estimated)."""
     return data if "cuts" in data and "scenes" not in data else timing(data)
@@ -757,8 +797,20 @@ def main(argv=None):
     silent = commands.add_parser("silence", help="find spans of dead air (no voice, soundbite or effect)")
     silent.add_argument("file", type=Path, help="the rendered episode JSON or its <video>.audio.json")
     silent.add_argument("audio", type=Path, nargs="?", help="an isolated voice track (optional)")
+    lighting = commands.add_parser("maps", help="measure how bright each map scene is in a rendered video")
+    lighting.add_argument("file", type=Path, help="the rendered episode JSON")
+    lighting.add_argument("video", type=Path, help="the rendered video")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     args = parser.parse_args(argv)
+    if args.command == "maps":
+        try:
+            readings, warnings = map_brightness(json.loads(args.file.read_text(encoding="utf-8")), args.video,
+                                                args.ffmpeg)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, KeyError) as error:
+            print(json.dumps({"problems": [f"Cannot check {args.file}: {error}"]}, indent=2))
+            return 1
+        print(json.dumps({"maps": readings, "warnings": warnings}, indent=2, ensure_ascii=False))
+        return 0
     if args.command in ("clicks", "silence"):
         try:
             record = record_of(json.loads(args.file.read_text(encoding="utf-8")))
