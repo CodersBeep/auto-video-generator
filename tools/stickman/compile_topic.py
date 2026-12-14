@@ -1225,6 +1225,7 @@ class PhotoFinder:
 def fill_photo(beat, show, text, duration, spoken, finder, title, *, documentary=False):
     """Add new photos to a long slot when there are enough usable pictures for a cut."""
     from quality_gate import DOCUMENTARY_SHOT_MAX, PICTURE_MAX
+    from topic_timing import SECOND_PICTURE_AFTER
 
     if show.get("marks") or show.get("group_label"):
         return [(show, text, duration, False)]
@@ -1236,7 +1237,9 @@ def fill_photo(beat, show, text, duration, spoken, finder, title, *, documentary
     readable = cards.seconds(picture)
     limit = DOCUMENTARY_SHOT_MAX if documentary else PICTURE_MAX
     target = shot_pacing.DOCUMENTARY_TARGET if documentary else None
-    if max(duration, readable) <= PICTURE_MAX:
+    # Wave 3 B4: in a documentary a line that has only this picture gets a second one past about 4 s.
+    alone = len(beat.get("shows") or [beat.get("show")]) == 1
+    if max(duration, readable) <= (SECOND_PICTURE_AFTER if documentary and alone else PICTURE_MAX):
         return [(show, text, duration, False)]
     first_min = max(shot_pacing.MIN_SHOT, readable)
     targets = range(max(2, ceil(duration / (target or shot_pacing.TARGET_MAX))), 1, -1)

@@ -31,3 +31,25 @@ class MixTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SecondPictureTest(unittest.TestCase):
+    def test_a_long_line_on_one_photo_gets_a_note(self):
+        topic = json.loads((TOPICS / "ic-814-kandahar.json").read_text())
+        beat = next(beat for chapter in topic["chapters"] if chapter.get("role") not in ("cold_open", "end")
+                    for beat in chapter["beats"] if len(topic_timing.show_list(beat)) > 1
+                    and topic_timing.show_list(beat)[0].get("type") in ("photo", "clip"))
+        beat["say"] = " ".join(["The hijackers kept the passengers waiting on the tarmac."] * 2)
+        first = topic_timing.show_list(beat)[0]
+        first.pop("marks", None)
+        beat.pop("pictures", None)
+        if "shows" in beat:
+            beat["shows"] = [first]
+        else:
+            beat["show"] = first
+        notes = topic_timing.second_picture_notes(topic)
+        self.assertTrue(any(note.startswith(f"beat {beat['id']}: one ") and "second picture" in note for note in notes))
+
+    def test_aim(self):
+        self.assertEqual(topic_timing.SECOND_PICTURE_AFTER, 4.0)
+        self.assertEqual(topic_timing.SHOT_AIM, (1.9, 2.4))

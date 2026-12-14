@@ -236,7 +236,7 @@ def graphics_problems(topic):
         problems.append(f"the video has {total} graphic{'s' if total != 1 else ''}; a documentary shows at least "
                         f"{MIN_GRAPHICS} (maps, timelines, compares, charts or processes) to explain the story")
     mixed, mix_notes = mix_problems(topic)
-    return problems + mixed, notes + mix_notes
+    return problems + mixed, notes + mix_notes + second_picture_notes(topic)
 
 
 def topic_shots(topic):
@@ -259,6 +259,28 @@ def topic_shots(topic):
             for show, (kind, seconds, _) in zip(shows, rows):
                 out.append((chapter, beat, show, kind, seconds))
     return out
+
+
+SECOND_PICTURE_AFTER = 4.0  # plan wave 3 B4: a line longer than this gets a second picture
+SHOT_AIM = (1.9, 2.4)       # the planner's aim for a documentary shot, in seconds
+
+
+def second_picture_notes(topic):
+    """Notes for documentary lines that hold one photo or clip longer than SECOND_PICTURE_AFTER and give the compiler
+    nothing to cut to (plan wave 3 B4: 2 to 3 pictures a line)."""
+    if not is_documentary(topic):
+        return []
+    notes, counts = [], {}
+    shots = topic_shots(topic)
+    for _, beat, _, _, _ in shots:
+        counts[beat["id"]] = counts.get(beat["id"], 0) + 1
+    for _, beat, show, kind, seconds in shots:
+        if (counts[beat["id"]] == 1 and kind in ("photo", "clip") and seconds and seconds > SECOND_PICTURE_AFTER
+                and not beat.get("pictures") and not show.get("marks")):
+            notes.append(f"beat {beat['id']}: one {kind} holds {seconds:.1f} s; give the line a second picture (another "
+                         "clip, a mark on the photo, a keyword or `pictures` queries) so shots land near "
+                         f"{SHOT_AIM[0]:g}-{SHOT_AIM[1]:g} s")
+    return notes
 
 
 def is_visual_aid(show, beat=None, first=False):
