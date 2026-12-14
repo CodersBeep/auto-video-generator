@@ -75,6 +75,7 @@ Footage and the host carry the feeling; graphics explain. Give each of these lin
 - A line naming 2 or more years: a `timeline`.
 - Two numbers set against each other: a `compare` or `chart`.
 - A cause and effect, or steps against the clock ("28 minutes later", "too late", "which meant"): a `process`.
+- A person with no usable photo or clip: a silhouette name card (`person` with no `cast`). It counts toward the graphics, but holds 4.5 s like other name cards.
 
 Graphics hold up to 7 s, so a timeline of 4 events fits: give each event its year as `at_word`, about a second apart. IC-814's final chapter ends on one (1999 → 2000 → 2001 → 2019).
 
@@ -105,7 +106,7 @@ Graphics hold up to 7 s, so a timeline of 4 events fits: give each event its yea
 | `the written cues leave a shot outside 1.8 to its limit` | Move the `at_word` to the word the message names, or leave it out. |
 | `holds 5.2 s; documentary shots hold at most 4.5 s` | Add a show to the beat (no `at_word` needed), often a host shot. |
 | `shows need at least 1.8 seconds each` | Drop a show, or lengthen the line. |
-| `has no graphic` or `the video has 2 graphics` | Add a map, timeline, compare, chart or process (see "Graphics first"). |
+| `has no graphic` or `the video has 2 graphics` | Add a map, timeline, compare, chart, process or silhouette name card (see "Graphics first"). |
 | `the page needs 5.7s to come in and be read` | Highlight words spoken earlier, shorten the highlight, or move the next cut later. |
 | `a documentary beat over 6 s needs at least two shot types` | Add a host shot or a different picture type to that beat. |
 | `bare photos in a row` | Add `marks` or a `keyword` to one, or swap it for a clip. |
@@ -463,7 +464,7 @@ These are on top of the pacing rules below.
 | Full-bleed photos | at most 1 in 4 photo shots (clips are full screen and do not count) | Leave photos framed. |
 | Title cards | at most 1 per chapter or 5% of runtime | Use a keyword over footage instead. |
 | Show length | at least 1.8 s each | Drop a show, or move a written `at_word` to a later word. |
-| Graphics | at least 3 a video, one in every body chapter | Add a map, timeline, compare, chart or process. |
+| Graphics | at least 3 a video, one in every body chapter | Add a map, timeline, compare, chart, process or silhouette name card. |
 | Soundbites | 4–15 s, at most 3 | Exempt from the 4.5 s rule, but they count toward the average. |
 
 ## Pictures: where they come from

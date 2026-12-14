@@ -99,6 +99,15 @@ def offline(monkeypatch):
     monkeypatch.setattr(commons, "get", no_lookup)
 
 
+def drop_graphics(beat):
+    """Swap a beat's graphics (silhouette name cards included) for the host."""
+    if "shows" in beat:
+        beat["shows"] = [show for show in beat["shows"] if not topic_timing.is_graphic(show)] or [{"type": "host"}]
+        beat["shows"][0].pop("at_word", None)
+    elif topic_timing.is_graphic(beat.get("show", {"type": "host"})):
+        beat["show"] = {"type": "host"}
+
+
 def test_quick_check_lists_problems_from_every_stage_at_once(offline):
     topic = ic_814()
     beat_of(topic, "jaish")["colour"] = "red"                                # schema
@@ -107,8 +116,7 @@ def test_quick_check_lists_problems_from_every_stage_at_once(offline):
     families["shows"] = families["shows"][:1]
     final = next(chapter for chapter in topic["chapters"] if chapter["id"] == "final-blow")
     for beat in final["beats"]:                                              # graphics: a chapter with none
-        if "shows" in beat:
-            beat["shows"] = [show for show in beat["shows"] if show["type"] not in topic_timing.GRAPHIC_SHOWS]
+        drop_graphics(beat)
     report = episode_job.topic_report(topic, quick=True)
     problems = "\n".join(report["problems"])
     assert "colour" in problems
@@ -210,13 +218,16 @@ def test_a_documentary_needs_three_graphics_and_one_in_every_chapter():
     assert topic_timing.graphics_problems(topic)[0] == []
     for chapter in topic["chapters"]:
         for beat in chapter["beats"]:
-            if "shows" in beat:
-                beat["shows"] = [show for show in beat["shows"] if show["type"] not in topic_timing.GRAPHIC_SHOWS]
-                if not beat["shows"]:
-                    beat["shows"] = [{"type": "host"}]
+            drop_graphics(beat)
     problems, _ = topic_timing.graphics_problems(topic)
     assert any("the video has 0 graphics" in problem for problem in problems)
     assert sum("has no graphic" in problem for problem in problems) == 4
+
+
+def test_a_silhouette_name_card_counts_as_a_graphic_but_a_drawn_one_does_not():
+    assert topic_timing.is_graphic({"type": "person", "name": "Masood Azhar", "pose": "profile"})
+    assert not topic_timing.is_graphic({"type": "person", "name": "Ravi", "cast": "ravi"})
+    assert not topic_timing.is_graphic({"type": "clip"})
 
 
 @pytest.mark.parametrize("say, graphic", [

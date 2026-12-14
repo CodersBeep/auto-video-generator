@@ -199,6 +199,13 @@ def timing_report(topic):
     return problems, notes, table
 
 
+def is_graphic(show):
+    """An explainer graphic for the mix: a map, timeline, compare, process or chart, or a silhouette name card (a
+    person show with no drawn cast member, plan part 8)."""
+    kind = show.get("type")
+    return kind in GRAPHIC_SHOWS or (kind == "person" and not show.get("cast"))
+
+
 def graphics_problems(topic):
     """(problems, notes): enough explainer graphics, one in every body chapter, and notes on the lines that call for
     one (plan fix 7). Only full documentary episodes (a cold open and an end); previews and samples are left alone."""
@@ -209,16 +216,16 @@ def graphics_problems(topic):
     for chapter in topic.get("chapters", []):
         count = 0
         for beat in chapter.get("beats", []):
-            kinds = [show.get("type") for show in show_list(beat)]
-            graphic = any(kind in GRAPHIC_SHOWS for kind in kinds)
-            count += sum(kind in GRAPHIC_SHOWS for kind in kinds)
+            found = sum(is_graphic(show) for show in show_list(beat))
+            graphic = found > 0
+            count += found
             if not graphic and chapter.get("role") != "end" and isinstance(beat.get("say"), str):
                 notes += trigger_notes(beat)
         total += count
         if chapter.get("role") in BODY_ROLES and not count:
             title = chapter.get("title") or chapter.get("id")
             problems.append(f'chapter "{title}" has no graphic; give each chapter at least one map, timeline, compare, '
-                            "chart or process")
+                            "chart, process or silhouette name card")
     if total < MIN_GRAPHICS:
         problems.append(f"the video has {total} graphic{'s' if total != 1 else ''}; a documentary shows at least "
                         f"{MIN_GRAPHICS} (maps, timelines, compares, charts or processes) to explain the story")
