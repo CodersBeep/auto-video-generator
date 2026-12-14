@@ -607,7 +607,14 @@ export const DocumentReveal = z.object({
 /** Most rows a comparison holds. */
 export const MAX_COMPARE_ROWS = 5;
 export const COMMONS_FOCUS = ["center", "left", "right", "top", "bottom"] as const;
-export const PHOTO_MOVES = ["push-in", "pull-out", "pan-left", "pan-right"] as const;
+/** push-in, pull-out (a reveal or a big number), pans across wide pictures, punch-in (a fast 9% scale in 4 frames on a
+ *  hard word, at most once every 15 s) and detail (ease in to the focus, on a keyword). */
+export const PHOTO_MOVES = ["push-in", "pull-out", "pan-left", "pan-right", "punch-in", "detail"] as const;
+/** The four slow moves that framed photos, parallax and set pieces draw; punch-in and detail fall back to push-in there. */
+export const SLOW_PHOTO_MOVES = ["push-in", "pull-out", "pan-left", "pan-right"] as const;
+export function slowMove(move: (typeof PHOTO_MOVES)[number]): (typeof SLOW_PHOTO_MOVES)[number] {
+  return move === "punch-in" || move === "detail" ? "push-in" : move;
+}
 export const PhotoMotion = z.enum(["flat", "parallax"]);
 export const Atmosphere = z.enum(["dust", "haze", "heat", "clouds", "rain"]);
 export type AtmosphereKind = z.infer<typeof Atmosphere>;
@@ -714,6 +721,10 @@ export const Photo = z.object({
   heading: overlayCopy(8, 48).optional(),
   focus: z.enum(COMMONS_FOCUS).default("center"),
   move: z.enum(PHOTO_MOVES).default("push-in"),
+  /** The stressed word the move peaks on (compile_topic.plan_moves), and its time from the scene start (the render
+   *  fills it from the voice): the move is fastest there, and a punch-in or detail lands there. */
+  peak_word: z.string().trim().min(1).max(32).optional(),
+  peak: z.number().nonnegative().optional(),
   motion: PhotoMotion.optional(),
   atmosphere: Atmosphere.optional(),
   start: z.number().nonnegative().default(0),
@@ -980,18 +991,42 @@ function arrowsForShots(raw: unknown): unknown {
 }
 
 export const HOST_FRAMINGS = ["medium", "close", "angle"] as const;
-export const HOST_GESTURES = ["open", "point", "count", "shrug", "none"] as const;
+/**
+ * The host's gestures. "open" is one open palm, "both" both palms open, "together" the hands meeting in front,
+ * "point" a point toward the picture side, "count" counting fingers, "chop" a small chop on a hard word, "calm" both
+ * palms down, "shrug" a shrug; "none" keeps the hands down.
+ */
+export const HOST_GESTURES = ["open", "both", "together", "point", "count", "chop", "calm", "shrug", "none"] as const;
+export type HostGesture = typeof HOST_GESTURES[number];
+/** Mouth shapes from Rhubarb Lip Sync: A closed (m, b, p) ... H (l), X rest. */
+export const MOUTH_SHAPES = ["A", "B", "C", "D", "E", "F", "G", "H", "X"] as const;
 export const hostBesideFields = {name: overlayCopy(6, 48), at_word: z.string().trim().min(1).max(32)};
-export const HostShot = z.object({
+/** What a topic writes for a host shot. */
+export const hostShotFields = {
   framing: z.enum(HOST_FRAMINGS).default("medium"),
   gesture: z.enum(HOST_GESTURES).optional(),
   at_word: z.string().trim().min(1).max(32).optional(),
+};
+export const HostShot = z.object({
+  ...hostShotFields,
   beside: z.object({...hostBesideFields, photo: z.object({...photoFields,
     licence: photoFields.licence.regex(freeLicence, freeLicenceMessage)}).strict(), start: seconds}).strict().optional(),
+  /** Timed mouth shapes from the recorded voice (lipsync.py runs Rhubarb Lip Sync): [[seconds, shape], ...]. */
+  mouth: z.array(z.tuple([seconds, z.enum(MOUTH_SHAPES)])).optional(),
+  /** The voice's loudness, 0 to 1, `rate` values a second from the scene start: the mouth's fallback without `mouth`. */
+  level: z.object({rate: z.number().positive().max(120), values: z.array(z.number().min(0).max(1))}).strict().optional(),
+  /** The next shot is a picture: she glances toward the picture side for its last beat. */
+  hand_over: z.boolean().optional(),
 }).strict();
 
 export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",
   "the desk host needs a human front-view rig");
+/**
+ * How the desk host is drawn: "rig" is the stick rig with a face (host 2, picked on 2026-12-13); "a" to "d" are the
+ * finer drawn presenters of host/HostFigure.tsx (docs/plan-host-natural-narration.md 1d), waiting for the owner's pick.
+ */
+export const HOST_FIGURES = ["rig", "a", "b", "c", "d"] as const;
+export const DEFAULT_HOST_FIGURE: typeof HOST_FIGURES[number] = "c";  // Look C, picked by the owner on 14 Dec 2026; "rig" brings back Host 2
 /** The documentary host: a woman with long dark hair in a dark jacket (host 2, picked on 2026-12-13). */
 export const DEFAULT_HOST_LOOK = Look.parse({
   rig: "woman", tradition: "plain", outfit: "jacket", colour: "ink", accent: "cream",
@@ -1246,6 +1281,7 @@ export const Episode = z.object({
   /** Smear fast moves (throws, leaps, flights, quick camera moves) along their path. */
   motion_blur: z.boolean().default(true),
   host: HostLook.optional(),
+  host_figure: z.enum(HOST_FIGURES).optional(),
   cast: z.record(id, Look).default({}),
   /** SVG for icon props by name, filled in by the Python side from the icon library. */
   icons: z.record(z.string(), z.string()).default({}),

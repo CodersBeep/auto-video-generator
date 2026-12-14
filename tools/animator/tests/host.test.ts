@@ -122,3 +122,44 @@ test("host portraits need one source and one spoken cue, and chips are date-only
   assert.match(problems, /at_word "missing" is not a word of say/);
   assert.match(problems, /a date chip takes only a date/);
 });
+
+const spoken = (text: string, gap = 0.32) => text.split(" ").map((word, i) => [0.2 + i * gap, 0.2 + i * gap + 0.26, word]);
+
+test("gestures change between sentences, she blinks and breathes, and a question lifts the brows", () => {
+  const scene = Episode.parse({scenes: [{id: "lively", duration: 9, host: {}, words: spoken(
+    "Pakistan had lost a war in a fortnight. Then both sides chased a bigger weapon. Why would they stop now?")}]}).scenes[0];
+  const {accents, at} = hostPerformance(scene);
+  assert.ok(accents.length >= 2);
+  for (const [a, b] of accents.slice(1).map((accent, i) => [accents[i], accent])) assert.notEqual(a.gesture, b.gesture);
+  const frames = Array.from({length: 9 * 24}, (_, i) => at(i / 24));
+  assert.ok(frames.some(frame => frame.blink > 0.9), "blinks");
+  assert.ok(Math.max(...frames.map(frame => frame.breathe)) > 0.9 && Math.min(...frames.map(frame => frame.breathe)) < 0.1);
+  assert.ok(frames.some(frame => frame.nod > 0.5), "nods on a stressed word");
+  const question = scene.words!.find(word => word.text === "Why")!.t;
+  assert.ok(at(question + 0.3).brow >= 0.8);
+  assert.ok(frames.some(frame => frame.arms.left.x !== frames[0].arms.left.x) && frames.some(frame => frame.arms.right.y !== frames[0].arms.right.y),
+    "both arms move");
+});
+
+test("Rhubarb mouth cues drive the lips, and loudness shuts the mouth in pauses", () => {
+  const cues = Episode.parse({scenes: [{id: "rhubarb", duration: 2, words: spoken("map see"),
+    host: {mouth: [[0, "X"], [0.2, "A"], [0.3, "D"], [0.6, "B"], [0.9, "X"]]}}]}).scenes[0];
+  const lips = hostPerformance(cues).at;
+  assert.equal(lips(0.1).mouth, 0);
+  assert.ok(lips(0.45).mouth > lips(0.7).mouth && lips(0.7).mouth > 0);
+  assert.equal(lips(1.4).mouth, 0);
+  const loud = Episode.parse({scenes: [{id: "loud", duration: 2, words: [[0.2, 0.5, "map"], [1.4, 1.7, "see"]],
+    host: {level: {rate: 24, values: Array.from({length: 48}, () => 0.9)}}}]}).scenes[0];
+  const level = hostPerformance(loud).at;
+  assert.ok(level(0.35).mouth > 0.3);
+  assert.equal(level(0.95).mouth, 0, "the pause between words stays shut even with room noise");
+});
+
+test("the host glances toward the next picture only when the shot hands over", () => {
+  const base = {id: "glance", duration: 3, words: spoken("look at this")};
+  const handing = hostPerformance(Episode.parse({scenes: [{...base, host: {hand_over: true}}]}).scenes[0]).at;
+  const staying = hostPerformance(Episode.parse({scenes: [{...base, host: {}}]}).scenes[0]).at;
+  assert.equal(handing(1).glance, 0);
+  assert.ok(handing(2.95).glance > 0.9);
+  assert.equal(staying(2.95).glance, 0);
+});

@@ -28,6 +28,11 @@ The rules (stage 7 of the upgrade plan), checked on the episode a topic compiles
   drifting over a still picture does not count.
 - Safe areas. All text stays inside the theme's safe area. That needs the real layout, so it is measured in the
   browser while the contact sheet renders (tools/animator render.ts sheet): the sheet check below.
+- Clicks (rendered audio). A sample-to-sample jump more than CLICK_RATIO times the local median jump and over
+  CLICK_MIN (full scale 1.0), within CLICK_NEAR seconds of a picture cut, fails the render with its times
+  (remotion_render.check_audio runs it on every mix).
+- Dead air (a warning). No span longer than SILENCE_MAX seconds has no narration, soundbite or sound effect, outside
+  the end card: from the word times, soundbite scenes and effect cues, and from an isolated voice track when given.
 
 Times come from the episode as given: estimated from word counts at intake (compile_topic.estimate), or fitted to the
 voice after narration. episode_job.topic_problems runs gate() on every topic file, so a file that breaks a rule goes to
@@ -36,11 +41,18 @@ belongs to) before it narrates, so text outside the safe area stops the job befo
 
     python3 quality_gate.py check <topic.json>                      print {"problems": [...]}, exit 1 if any
     python3 quality_gate.py sheet <topic.json|episode.json> <out>   write <out>.sheet-N.png and <out>.sheet.json
+    python3 quality_gate.py clicks <timing> <audio-or-video>        list clicks at cuts, exit 1 if any
+    python3 quality_gate.py silence <timing> [voice-audio]          list spans of dead air (warnings)
+
+<timing> is a rendered episode JSON or the <video>.audio.json record a render writes beside the video (exact cuts,
+speech and effects). The silence check's audio, if given, is an isolated voice track (a render's work/voice.wav).
 """
 
 import argparse
+import array
 import copy
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -530,6 +542,142 @@ def gate(episode):
     return problems
 
 
+# --- Audio: clicks at cuts and dead air ----------------------------------------------------------------------------
+
+CLICK_RATIO = 8.0     # a jump this many times the local median jump ...
+CLICK_MIN = 0.08      # ... and over this (full scale 1.0) is a click
+CLICK_NEAR = 0.001    # seconds either side of a cut where a click counts
+CLICK_WINDOW = 0.02   # seconds either side of a cut the local median is taken over
+SILENCE_MAX = 1.5     # seconds with no narration, soundbite or sound effect before it is dead air
+EFFECT_SECONDS = 0.5  # an effect cue counted from the episode JSON alone is heard for about this long
+AUDIO_RATE = 48000
+
+
+def read_audio(ffmpeg, path, rate=AUDIO_RATE):
+    """(mono samples as array('f') at `rate`, rate) of any audio or video file, decoded by ffmpeg."""
+    done = subprocess.run([ffmpeg, "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(rate),
+                           "-f", "f32le", "-"], capture_output=True, check=True)
+    samples = array.array("f")
+    samples.frombytes(done.stdout[:len(done.stdout) // 4 * 4])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    return samples, rate
+
+
+def clicks(audio, cuts, *, ratio=CLICK_RATIO, minimum=CLICK_MIN, near=CLICK_NEAR, window=CLICK_WINDOW):
+    """Seconds of the clicks at cuts: for each cut, the biggest sample-to-sample jump within `near` of it that is more
+    than `ratio` times the median jump over `window` either side and over `minimum`. `audio` is (samples, rate)."""
+    samples, rate = audio
+    found = []
+    for cut in cuts:
+        centre = round(cut * rate)
+        low, high = max(0, centre - round(window * rate)), min(len(samples) - 1, centre + round(window * rate))
+        if high - low < 4:
+            continue
+        jumps = [abs(samples[k + 1] - samples[k]) for k in range(low, high)]
+        local = sorted(jumps)[len(jumps) // 2]
+        reach = max(1, round(near * rate))
+        worst = max((jumps[k - low] for k in range(max(low, centre - reach), min(high, centre + reach + 1))),
+                    default=0.0)
+        if worst > minimum and worst > ratio * local:
+            found.append(round(cut, 3))
+    return found
+
+
+def clock(seconds):
+    return f"{int(seconds // 60)}:{seconds % 60:04.1f}"
+
+
+def click_problem(times):
+    return (f"{len(times)} click{'s' if len(times) != 1 else ''} in the audio at picture cuts: "
+            + ", ".join(clock(t) for t in times))
+
+
+def timing(episode):
+    """The audio timing record (as remotion_render.mix_episode_audio writes it) estimated from an episode JSON: picture
+    cuts on the frame clock, speech from the word times (or the narrated part of a scene without them) and soundbite
+    scenes, the effect cues the mix would place, and where the end card starts."""
+    import sound
+
+    scenes = episode.get("scenes", [])
+    fps = episode.get("fps", 24)
+    starts, elapsed = [0], 0.0
+    for scene in scenes:
+        elapsed += float(scene.get("duration", 0))
+        starts.append(round(elapsed * fps))
+    clocks = [s / fps for s in starts]
+    lengths = [b - a for a, b in zip(clocks, clocks[1:])]
+    speech = []
+    for i, scene in enumerate(scenes):
+        start, length = clocks[i], lengths[i]
+        if is_soundbite(scene):
+            speech.append((start, start + length))
+        elif scene.get("words"):
+            lead = float(scene.get("voice_lead") or 0)
+            speech.extend((max(0.0, start - lead + a), max(0.0, start - lead + b)) for a, b, _ in scene["words"])
+        elif str(scene.get("narration") or "").strip():
+            speech.append((start, start + max(0.0, length - float(scene.get("hold") or 0))))
+    effects = []
+    if sound.enabled() and scenes:
+        import name_reveals
+
+        for i, cues in enumerate(sound.cue_sequence(scenes, lengths)):
+            if is_soundbite(scenes[i]):
+                continue
+            hits = [t for t, _ in name_reveals.hits(scenes[i]) if t < lengths[i]]
+            effects.extend([clocks[i] + t, EFFECT_SECONDS] for t in sorted({t for t, _ in cues} | set(hits)))
+    last = scenes[-1] if scenes else {}
+    ending = clocks[-2] if scenes and (last.get("card") or last.get("id") == "end") else clocks[-1]
+    return {"fps": fps, "duration": clocks[-1], "cuts": clocks[1:-1], "speech": sorted(speech), "effects": effects,
+            "ending": ending}
+
+
+def record_of(data):
+    """A timing record from either an audio.json record (as is) or an episode JSON (estimated)."""
+    return data if "cuts" in data and "scenes" not in data else timing(data)
+
+
+def voice_windows(ffmpeg, path, noise="-40dB", length=0.25):
+    """[(start, end)] where an isolated voice track (voice, soundbites) is not silent."""
+    done = subprocess.run([ffmpeg, "-hide_banner", "-i", str(path), "-af", f"silencedetect=noise={noise}:d={length}",
+                           "-f", "null", "-"], capture_output=True, text=True, check=True)
+    durations = re.findall(r"time=(\d+):(\d+):([\d.]+)", done.stderr)
+    h, m, sec = durations[-1] if durations else (0, 0, 0)
+    end = int(h) * 3600 + int(m) * 60 + float(sec)
+    windows, cursor = [], 0.0
+    for edge, value in re.findall(r"silence_(start|end): ([-.\d]+)", done.stderr):
+        if edge == "start":
+            if float(value) > cursor:
+                windows.append((cursor, float(value)))
+            cursor = None
+        else:
+            cursor = float(value)
+    if cursor is not None and cursor < end:
+        windows.append((cursor, end))
+    return windows
+
+
+def silences(record, heard=(), longest=SILENCE_MAX):
+    """[(start, end)] longer than `longest` seconds before the end card with no speech, soundbite or effect. `heard`
+    adds windows found in audio (voice_windows)."""
+    sounds = sorted([(a, b) for a, b in record.get("speech", [])] + [(t, t + d) for t, d in record.get("effects", [])]
+                    + list(heard))
+    ending = record.get("ending", record.get("duration", 0.0))
+    found, cursor = [], 0.0
+    for a, b in sounds:
+        if a - cursor > longest and cursor < ending:
+            found.append((round(cursor, 2), round(min(a, ending), 2)))
+        cursor = max(cursor, b)
+    if ending - cursor > longest:
+        found.append((round(cursor, 2), round(ending, 2)))
+    return [(a, b) for a, b in found if b - a > longest]
+
+
+def silence_warnings(record, heard=()):
+    return [f"no narration, soundbite or sound effect from {clock(a)} to {clock(b)} ({b - a:.1f} s)"
+            for a, b in silences(record, heard)]
+
+
 # --- The contact sheet ---------------------------------------------------------------------------------------------
 
 def sheet(episode, out, *, base=None):
@@ -599,7 +747,29 @@ def main(argv=None):
     sheeting = commands.add_parser("sheet", help="render the contact sheet and measure text against the safe area")
     sheeting.add_argument("file", type=Path)
     sheeting.add_argument("out", type=Path, help="output prefix: writes <out>.sheet-1.png ... and <out>.sheet.json")
+    clicking = commands.add_parser("clicks", help="find clicks at picture cuts in a rendered episode's audio")
+    clicking.add_argument("file", type=Path, help="the rendered episode JSON or its <video>.audio.json")
+    clicking.add_argument("audio", type=Path, help="the mixed audio or the rendered video")
+    silent = commands.add_parser("silence", help="find spans of dead air (no voice, soundbite or effect)")
+    silent.add_argument("file", type=Path, help="the rendered episode JSON or its <video>.audio.json")
+    silent.add_argument("audio", type=Path, nargs="?", help="an isolated voice track (optional)")
+    parser.add_argument("--ffmpeg", default="ffmpeg")
     args = parser.parse_args(argv)
+    if args.command in ("clicks", "silence"):
+        try:
+            record = record_of(json.loads(args.file.read_text(encoding="utf-8")))
+            if args.command == "clicks":
+                times = clicks(read_audio(args.ffmpeg, args.audio), record["cuts"])
+                print(json.dumps({"cuts": len(record["cuts"]), "clicks": times,
+                                  "problems": [click_problem(times)] if times else []}, indent=2))
+                return 1 if times else 0
+            heard = voice_windows(args.ffmpeg, args.audio) if args.audio else ()
+            print(json.dumps({"warnings": silence_warnings(record, heard)}, indent=2, ensure_ascii=False))
+            return 0
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, KeyError,
+                subprocess.CalledProcessError) as error:
+            print(json.dumps({"problems": [f"Cannot check {args.file}: {error}"]}, indent=2))
+            return 1
     try:
         episode, found = compiled(args.file)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
@@ -616,6 +786,9 @@ def main(argv=None):
         report["shots"] = shot_summary(episode)
         if is_documentary(episode):
             report["documentary_pace"], report["warnings"], _ = documentary_pace(episode)
+        quiet = silence_warnings(timing(episode))
+        if quiet:
+            report["warnings"] = report.get("warnings", []) + quiet
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 1 if found else 0
 

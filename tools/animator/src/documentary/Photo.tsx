@@ -4,7 +4,7 @@ import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
 import {setpieceMotion} from "../engine/setpiece";
 import {imageUrl} from "../world/image-place";
-import {DEFAULT_PHOTO_SOURCE, type BeforeAfterSpec, type ClipSpec, type KeywordSpec, type PhotoSpec} from "../spec/schema";
+import {DEFAULT_PHOTO_SOURCE, slowMove, type BeforeAfterSpec, type ClipSpec, type KeywordSpec, type PhotoSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {PaperGrain} from "../style/texture";
 import {TextHalo} from "./CinematicType";
@@ -23,8 +23,9 @@ const FOCUS = {center: [0.5, 0.5], left: [0, 0.5], right: [1, 0.5], top: [0.5, 0
 export function photoMotion(photo: Pick<PhotoSpec, "focus" | "move">, t: number, duration: number) {
   const [x, y] = FOCUS[photo.focus];
   const length = Math.min(duration, PHOTO_MOVE_MAX);
-  const elapsed = photo.move === "pull-out" ? length - t : t;
-  const move = photo.move === "pull-out" ? "push-in" : photo.move;
+  const slow = slowMove(photo.move);
+  const elapsed = slow === "pull-out" ? length - t : t;
+  const move = slow === "pull-out" ? "push-in" : slow;
   return {...setpieceMotion(move, {x, y}, elapsed, length), x, y};
 }
 
@@ -52,12 +53,32 @@ export function CourtesyCredit({photo, source, right = "5%", bottom = "5%"}: {
   </div>;
 }
 
-export function fullBleedMotion(photo: Pick<PhotoSpec, "focus" | "move">, t: number, duration: number) {
-  const p = ease("travel", t / Math.max(duration, 0.01));
+/** Progress 0 to 1 over the shot, fastest at `peak` seconds when given (a move that lands on the stressed word). */
+export function peakProgress(t: number, duration: number, peak?: number) {
+  const length = Math.max(duration, 0.01);
+  if (peak === undefined || peak <= 0 || peak >= length) return ease("travel", t / length);
+  const width = Math.max(0.35, length * 0.22);
+  const s = (time: number) => 1 / (1 + Math.exp(-(time - peak) / width));
+  return (s(Math.min(Math.max(t, 0), length)) - s(0)) / (s(length) - s(0));
+}
+
+export const PUNCH_SECONDS = 4 / 24;
+export const PUNCH_SCALE = 0.09;
+export const DETAIL_SCALE = 0.3;
+
+export function fullBleedMotion(photo: Pick<PhotoSpec, "focus" | "move"> & {peak?: number}, t: number, duration: number) {
+  const p = peakProgress(t, duration, photo.peak);
   const [x, y] = FOCUS[photo.focus];
   const pan = photo.move === "pan-left" || photo.move === "pan-right";
   const dx = pan ? (photo.move === "pan-left" ? -1 : 1) * (p - 0.5) * 6 : 0;
-  const scale = 1 + 0.08 * (pan ? 1 : photo.move === "pull-out" ? 1 - p : p);
+  let scale = 1 + 0.08 * (pan ? 1 : photo.move === "pull-out" ? 1 - p : p);
+  if (photo.move === "punch-in") {
+    // A slow 3% drift, then a fast 9% punch over 4 frames on the hard word (40% into the shot without one).
+    const at = photo.peak ?? Math.min(duration * 0.4, 1.5);
+    scale = 1 + 0.03 * ease("travel", t / Math.max(duration, 0.01)) + PUNCH_SCALE * ease("out", (t - at) / PUNCH_SECONDS);
+  } else if (photo.move === "detail") {
+    scale = 1 + DETAIL_SCALE * p;
+  }
   return {x, y, dx, scale, origin: pan ? "50% 50%" : `${x * 100}% ${y * 100}%`};
 }
 
@@ -71,16 +92,16 @@ function annotatedStyle({view, motion}: Foreground): React.CSSProperties {
  * A photo filling the stage, with its grade, grain and vignette. `still` keeps the picture itself from moving (a
  * framed photo: the frame pushes in instead); parallax still moves its depth layers.
  */
-export function ArchivalImage({src, grade, focus, move, motion, atmosphere, t, duration, frame, foreground, over, still = false}:
-  Pick<PhotoSpec, "src" | "grade" | "focus" | "move" | "motion" | "atmosphere">
+export function ArchivalImage({src, grade, focus, move, peak, motion, atmosphere, t, duration, frame, foreground, over, still = false}:
+  Pick<PhotoSpec, "src" | "grade" | "focus" | "move" | "motion" | "atmosphere"> & {peak?: number}
   & {t: number; duration: number; frame: number; foreground?: Foreground; over?: React.ReactNode; still?: boolean}) {
-  const {x, y, dx, scale, origin} = fullBleedMotion({focus, move}, t, duration);
+  const {x, y, dx, scale, origin} = fullBleedMotion({focus, move, peak}, t, duration);
   const moved = still && motion !== "parallax" ? {objectPosition: `${x * 100}% ${y * 100}%`} : {objectPosition: `${x * 100}% ${y * 100}%`,
     transformOrigin: origin, transform: `translateX(${dx}%) scale(${scale})`};
   return <AbsoluteFill data-photo-full-bleed style={{overflow: "hidden", background: "#19120e"}}>
     <AbsoluteFill style={{filter: archivalFilter(grade)}}>
       <PhotoImage src={src} style={foreground ? annotatedStyle(foreground) : moved} />
-      {motion === "parallax" && <Parallax src={src} x={x} y={y} move={move} t={t} duration={duration} foreground={foreground} />}
+      {motion === "parallax" && <Parallax src={src} x={x} y={y} move={slowMove(move)} t={t} duration={duration} foreground={foreground} />}
     </AbsoluteFill>
     <AtmosphereLayer kind={atmosphere} t={t} />
     <ArchivalFinish grade={grade} frame={frame} />

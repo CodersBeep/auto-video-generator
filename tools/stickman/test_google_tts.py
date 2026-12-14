@@ -166,17 +166,46 @@ class GoogleTTSTest(unittest.TestCase):
     def test_synthesize_sends_the_voice_to_the_provider(self):
         with mock.patch.object(google_tts, "request_pcm", return_value=b"pcm") as request:
             google_tts.synthesize("Hello.", voice="Sulafat", style="Read calmly:")
-        self.assertEqual({"voice": "Sulafat", "style": "Read calmly:"}, request.call_args.kwargs)
+        self.assertEqual({"voice": "Sulafat", "style": "Read calmly:", "rate": None}, request.call_args.kwargs)
+
+    def test_the_speaking_rate_from_env_reaches_the_request_and_the_cache_key(self):
+        self.assertEqual(0.95, google_tts.speaking_rate({"GOOGLE_TTS_RATE": "0.95"}))
+        self.assertIsNone(google_tts.speaking_rate({"GOOGLE_TTS_RATE": "1.0"}))
+        self.assertIsNone(google_tts.speaking_rate({"GOOGLE_TTS_RATE": "fast"}))
+        with mock.patch.object(google_tts.repo_paths, "ENV_FILE", Path("/nonexistent/.env")):
+            self.assertIsNone(google_tts.speaking_rate({}))
+        self.assertEqual(0.95, google_tts.request_body("Hi.", rate=0.95)["audioConfig"]["speakingRate"])
+        self.assertNotIn("speakingRate", google_tts.request_body("Hi.")["audioConfig"])
+        same = google_tts.cache_key("m", "v", "s", "t")
+        self.assertEqual(same, google_tts.cache_key("m", "v", "s", "t", None))
+        self.assertNotEqual(same, google_tts.cache_key("m", "v", "s", "t", 0.95))
+
+    def test_pauses_inside_a_line_over_the_limit_are_cut_to_the_set_length(self):
+        pace = narration.settings({})
+        self.assertEqual((.6, .45), (pace["NARRATION_PAUSE_LIMIT"], pace["NARRATION_PAUSE_TO"]))
+        words = [[0.0, 1.0, "One."], [1.55, 2.0, "two"], [2.8, 3.5, "three."], [4.6, 5.0, "Next."]]
+        quiet = [(1.0, 1.55), (2.0, 2.8), (3.5, 4.6)]  # 0.55 s and 0.8 s inside the line, 1.1 s before the next line
+        keep, moved = google_tts.squeeze(words, quiet, [3], .3, pace["NARRATION_PAUSE_LIMIT"],
+                                         pace["NARRATION_PAUSE_TO"])
+        lengths = {round(b - a, 3) for a, b in zip([w[1] for w in moved], [w[0] for w in moved[1:]])}
+        self.assertEqual({.55, .45, .3}, lengths)  # 0.55 left alone, 0.8 cut to 0.45, the line start to its own limit
+        self.assertEqual(3, len(keep))
+
+    def test_a_pause_at_the_limit_is_left_alone(self):
+        words = [[0.0, 1.0, "One,"], [1.6, 2.0, "two."]]
+        keep, moved = google_tts.squeeze(words, [(1.0, 1.6)], [], .3, .6, .45)
+        self.assertEqual([(0.0, None)], keep)
+        self.assertEqual(words, moved)
 
     def test_narrate_items_uses_the_env_voice_unless_myth(self):
         items = [(1, "First.")]
         seen = []
 
-        def take(text, *args, voice, style):
-            seen.append((voice, style))
+        def take(text, *args, voice, style, rate):
+            seen.append((voice, style, rate))
             return Path("voice.wav"), [[0.1, 0.4, "First."]]
 
-        env = {"GOOGLE_TTS_VOICE": "Sulafat"}
+        env = {"GOOGLE_TTS_VOICE": "Sulafat", "GOOGLE_TTS_RATE": "0.95"}
         with (TemporaryDirectory() as folder,
               mock.patch.object(google_tts.repo_paths, "ENV_FILE", Path("/nonexistent/.env")),
               mock.patch.dict(google_tts.os.environ, env),
@@ -186,7 +215,7 @@ class GoogleTTSTest(unittest.TestCase):
               mock.patch.object(google_tts.narration, "slice_audio")):
             google_tts.narrate_items(items, folder, "ffmpeg", narration.settings({}), probe=lambda *_: 1)
             google_tts.narrate_items(items, folder, "ffmpeg", narration.settings({}), probe=lambda *_: 1, myth=True)
-        self.assertEqual([("Sulafat", google_tts.DOCUMENTARY_STYLE), ("Sulafat", google_tts.MYTH_STYLE)], seen)
+        self.assertEqual([("Sulafat", google_tts.DOCUMENTARY_STYLE, 0.95), ("Sulafat", google_tts.MYTH_STYLE, None)], seen)
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ import subprocess
 import wave
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple, Optional
 
 # Real recordings override the synthesized sounds: a CC0 file named after a sound (impact.wav, step.ogg ...) in
 # SOUND_DIR, or tracks in MUSIC_DIR/<mood>/, are used instead of the formula, with no code change.
@@ -231,6 +232,12 @@ def cues(scene):
     if scene.get("card"):
         return []
     found = []
+    # A soft whoosh on a whip cut and on a photo's punch-in only (plan 4: keep sounds sparse).
+    if scene.get("transition_in") == "whip" and (scene.get("photo") or scene.get("clip") is not None or scene.get("page")):
+        found.append((0.0, "whoosh"))
+    photo = scene.get("photo") or {}
+    if photo.get("move") == "punch-in":
+        found.append((max(0.0, float(photo.get("peak", min(float(scene.get("duration", 0)) * 0.4, 1.5))) - 0.1), "whoosh"))
     actions = scene.get("cue_timeline", scene.get("timeline", []))
     narration = scene.get("narration", "")
     fighting = any(a.get("do") in COMBAT | {"knock-back"} for a in actions)
@@ -1066,9 +1073,11 @@ def wave_length(path):
 
 def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=None, *,
         speech=(), beats=(), surroundings=None, fade_in=AMBIENCE_FADE, fade_out=AMBIENCE_FADE, track=None,
-        voice_level=VOICE_REFERENCE, music_end=False, piece_duration=None, span=None, bed_levels=(1.0, 1.0)):
+        voice_level=VOICE_REFERENCE, music_end=False, piece_duration=None, span=None, bed_levels=(1.0, 1.0),
+        extra=0.0):
     """Render a scene's score and ambience against the episode clock. `bed_levels` is the bed's gain (music_levels) at the
-    end of the scene before and in this one; a change ramps in over LEVEL_RAMP seconds."""
+    end of the scene before and in this one; a change ramps in over LEVEL_RAMP seconds. `extra` seconds run on past
+    the scene's end, so the mix can crossfade this scene's bed into the next one's (JOIN) instead of butting them."""
     name = name or mood(scene)
     offset = start if offset is None else offset
     track = track or music_track(name)
@@ -1084,7 +1093,7 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
             finally:
                 source.unlink(missing_ok=True)
         inputs = ["-i", str(loop)]
-        segment = loop_segment(loop, offset, length)
+        segment = loop_segment(loop, offset, length + extra)
         # Match the excerpt being played. Some full recordings build from a quiet opening.
         excerpt = f"atrim=duration={piece_duration:.6f}" if piece_duration else None
         gain = level_gain(integrated_level(ffmpeg, loop, excerpt), voice_level - MUSIC_BELOW_VOICE)
@@ -1096,8 +1105,8 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
                          for ratio, phase in zip(chord, (0, .8 * period / 1.6, .4 * period / 1.6, 1.2 * period / 1.6)))
         if drone:
             notes += f"+0.8*sin(2*PI*{root / 2:.4f}*{clock})*(0.6+0.4*sin(2*PI*0.7*{clock}))"
-        inputs = ["-f", "lavfi", "-i", tone(notes, length)]
-        segment = f"atrim=duration={length:.6f}"
+        inputs = ["-f", "lavfi", "-i", tone(notes, length + extra)]
+        segment = f"atrim=duration={length + extra:.6f}"
         gain = level * 10 ** ((voice_level - VOICE_REFERENCE) / 20)
     before, now = bed_levels
     shift = f"({before:.6f}+{now - before:.6f}*{ramp(0, LEVEL_RAMP)})" if abs(now - before) > 1e-6 else f"{now:.6f}"
@@ -1118,7 +1127,7 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
         inputs += ["-i", str(path)]
         label = f"[amb{i}]"
         if loop in incoming:
-            graph.append(f"[{i}:a]{loop_segment(path, start, length)},aresample=48000,"
+            graph.append(f"[{i}:a]{loop_segment(path, start, length + extra)},aresample=48000,"
                          f"volume='{loop_gain:.8f}*{ramp(length - bridge, bridge)}':eval=frame{label}")
             labels.append(label)
             continue
@@ -1130,28 +1139,84 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
         if arrived and bridged_in:
             gaps = [(a, b) for a, b in gaps if not a <= 0 <= b]  # the pause the place arrived in stays open
         quiet = f"*(1-{1 - PAUSE_FLOOR:.6f}*{gate_of(gaps)})" if gaps else ""
-        graph.append(f"[{i}:a]{loop_segment(path, start, length)},aresample=48000,"
+        graph.append(f"[{i}:a]{loop_segment(path, start, length + extra)},aresample=48000,"
                      f"volume='{loop_gain:.8f}*{head}*{tail}{quiet}':eval=frame{label}")
         labels.append(label)
     graph.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0[out]")
     path = folder / f"bed-{index}.wav"
     subprocess.run([ffmpeg, "-v", "error", "-y", *inputs, "-filter_complex", ";".join(graph), "-map", "[out]",
-                    "-t", f"{length:.6f}", "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", str(path)], check=True)
+                    "-t", f"{length + extra:.6f}", "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", str(path)], check=True)
     return path, name
 
 
-def mix_inputs(scene_cues, library, first_input, turn=None):
-    """FFmpeg inputs and a filter graph fragment that lays the cues on one track labelled [sfx]."""
-    if not scene_cues:
-        return [], "", None
+# --- One mix over the whole episode -----------------------------------------------------------------------------
+#
+# Sounds are laid on one timeline and mixed once (remotion_render.mix_episode_audio), never mixed per shot and glued:
+# a glued join turns any difference between two shots' audio into a step, heard as a click on the picture cut.
+
+RATE = 48000
+EDGE_FADE = 0.005  # every placed sound fades in and out over at least this long, so none starts or stops on a step
+JOIN = 0.01  # seconds one scene's bed overlaps the next one's, crossfaded
+
+
+class Placed(NamedTuple):
+    """One sound on the episode timeline: `path` from `start` to `end` seconds of the file (None: its end), starting
+    at `at` seconds, at `gain`, faded in and out over `fade` seconds (0: no fade)."""
+    path: Path
+    at: float
+    start: float = 0.0
+    end: Optional[float] = None
+    gain: float = 1.0
+    fade: float = EDGE_FADE
+
+
+def audio_length(ffmpeg, path):
+    """Seconds of audio in a file: from the WAV header when it has one, else from ffmpeg decoding it."""
+    try:
+        return wave_length(path)
+    except (OSError, EOFError, wave.Error):
+        pass
+    done = subprocess.run([ffmpeg, "-hide_banner", "-i", str(path), "-f", "null", "-"], capture_output=True, text=True)
+    found = re.findall(r"time=(\d+):(\d+):([\d.]+)", done.stderr)
+    if not found:
+        raise ValueError(f"Cannot read the length of {path}")
+    h, m, sec = found[-1]
+    return int(h) * 3600 + int(m) * 60 + float(sec)
+
+
+def place(ffmpeg, items, total, out, channels=1):
+    """Write one track of `total` seconds at 48 kHz with every Placed item laid at its time, in one FFmpeg pass.
+    Items are summed (overlaps add), so two items with complementary fades over the same span crossfade."""
     inputs, parts = [], []
-    turn = {} if turn is None else turn
-    for i, (t, sound) in enumerate(scene_cues):
-        paths, gain = library[sound]
-        turn[sound] = turn.get(sound, -1) + 1
-        inputs += ["-i", str(paths[turn[sound] % len(paths)])]
-        delay = round(t * 48000)
-        parts.append(f"[{first_input + i}:a]aresample=48000,adelay={delay}S:all=1,volume={gain}[c{i}]")
-    labels = "".join(f"[c{i}]" for i in range(len(scene_cues)))
-    graph = ";".join(parts) + f";{labels}amix=inputs={len(scene_cues)}:normalize=0[sfx]"
-    return inputs, graph, "[sfx]"
+    for item in items:
+        length = None
+        if item.fade > 0 or item.end is not None:
+            length = (item.end if item.end is not None else audio_length(ffmpeg, item.path)) - item.start
+            if length <= 0:
+                continue
+        index = len(parts)
+        inputs += ["-i", str(item.path)]
+        chain = []
+        if item.start > 0 or item.end is not None:
+            chain.append(f"atrim=start={item.start:.6f}" + (f":end={item.end:.6f}" if item.end is not None else "")
+                         + ",asetpts=PTS-STARTPTS")
+        chain.append(f"aresample={RATE},aformat=sample_fmts=fltp:channel_layouts=mono")
+        if abs(item.gain - 1) > 1e-9:
+            chain.append(f"volume={item.gain:.6f}")
+        if item.fade > 0:
+            fade = min(item.fade, length / 2)
+            chain.append(f"afade=t=in:d={fade:.6f},afade=t=out:st={max(0.0, length - fade):.6f}:d={fade:.6f}")
+        chain.append(f"adelay={max(0, round(item.at * RATE))}S:all=1")
+        parts.append(f"[{index}:a]{','.join(chain)}[p{index}]")
+    if not parts:
+        subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", f"anullsrc=r={RATE}:cl=mono",
+                        "-t", f"{total:.6f}", "-ac", str(channels), "-c:a", "pcm_f32le", str(out)], check=True)
+        return out
+    labels = "".join(f"[p{i}]" for i in range(len(parts)))
+    mixing = (f"{labels}amix=inputs={len(parts)}:normalize=0:dropout_transition=0" if len(parts) > 1
+              else f"{labels}anull")
+    graph = ";".join(parts) + f";{mixing},apad[out]"
+    subprocess.run([ffmpeg, "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[out]",
+                    "-t", f"{total:.6f}", "-ar", str(RATE), "-ac", str(channels), "-c:a", "pcm_f32le", str(out)],
+                   check=True)
+    return out

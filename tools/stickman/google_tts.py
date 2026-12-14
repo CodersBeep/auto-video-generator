@@ -87,6 +87,17 @@ def voice_and_style(myth=False, environ=None):
     return voice or VOICE, style
 
 
+def speaking_rate(environ=None):
+    """GOOGLE_TTS_RATE as Cloud TTS speakingRate (0.25 to 4), or None when unset, unreadable or 1 (the voice's own
+    speed). Until 14 Dec 2026 the pipeline ignored this setting, so takes made before then are at speed 1."""
+    value = _env(("GOOGLE_TTS_RATE",), environ).get("GOOGLE_TTS_RATE", "").strip()
+    try:
+        rate = round(min(4.0, max(0.25, float(value))), 3)
+    except ValueError:
+        return None
+    return None if rate == 1 else rate
+
+
 @lru_cache(maxsize=1)
 def cloud_auth():
     config = _env(("GOOGLE_CLOUD_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS"))
@@ -134,11 +145,14 @@ def cloud_auth():
     return headers
 
 
-def request_body(text, voice=VOICE, style=STYLE):
+def request_body(text, voice=VOICE, style=STYLE, rate=None):
+    audio = {"audioEncoding": "LINEAR16", "sampleRateHertz": SAMPLE_RATE}
+    if rate is not None:
+        audio["speakingRate"] = rate
     return {
         "input": {"prompt": style, "text": text},
         "voice": {"languageCode": "en-IN", "name": voice, "modelName": MODEL},
-        "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": SAMPLE_RATE},
+        "audioConfig": audio,
     }
 
 
@@ -166,9 +180,10 @@ def quota_message(body, delay):
     return f"Gemini narration quota reached{limit}.{retry} Cached audio is available for a retry."
 
 
-def request_pcm(text, *, sleep=time.sleep, opener=urllib.request.urlopen, auth_headers=None, voice=VOICE, style=STYLE):
+def request_pcm(text, *, sleep=time.sleep, opener=urllib.request.urlopen, auth_headers=None, voice=VOICE, style=STYLE,
+                rate=None):
     """Generate mono 24 kHz PCM with Gemini on Google Cloud Text-to-Speech."""
-    body = json.dumps(request_body(text, voice, style)).encode("utf-8")
+    body = json.dumps(request_body(text, voice, style, rate)).encode("utf-8")
     headers = auth_headers or cloud_auth()
     waited = False
     problem = "the response contained no audio"
@@ -208,8 +223,9 @@ def request_pcm(text, *, sleep=time.sleep, opener=urllib.request.urlopen, auth_h
     raise GoogleTTSError(f"Cloud Gemini TTS failed: {problem}")
 
 
-def cache_key(model, voice, style, text):
-    payload = json.dumps([model, voice, style, text], ensure_ascii=False)
+def cache_key(model, voice, style, text, rate=None):
+    """The take's cache name. A speaking rate joins the key only when set, so takes made at speed 1 keep their names."""
+    payload = json.dumps([model, voice, style, text] + ([] if rate is None else [rate]), ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
 
 
@@ -241,18 +257,27 @@ def chunk_items(items, max_words, joined=()):
     return chunks
 
 
-def squeeze(words, quiet, starts, line_limit, default):
+def squeeze(words, quiet, starts, line_limit, default, to=None, snap=None):
     """Shorten the audio's own over-long silences: ([(from, to)] to keep, the words moved to match).
 
     `quiet` is [(start, end)] of detected silences; one that lies at a line start (the first word of a line, from
-    `starts`, begins near it) may last `line_limit` seconds, any other `default`. A longer silence keeps its first
-    and last half-allowance and loses the middle. `to` is None for the last piece (to the end of the audio).
+    `starts`, begins near it) may last `line_limit` seconds and is cut down to that. Any other silence (a pause inside
+    a line) is left alone up to `default` seconds; a longer one is cut down to `to` (default: to `default`). A cut
+    keeps the silence's first and last half and loses the middle. `snap` moves each cut edge (a time) to a zero
+    crossing of the audio. `to` is None for the last piece (to the end of the audio).
     """
     cuts = []
     for low, high in quiet:
-        allowed = line_limit if any(low - .4 <= words[i][0] <= high + .4 for i in starts) else default
-        if high - low > allowed:
-            cuts.append((low + allowed / 2, high - allowed / 2))
+        if any(low - .4 <= words[i][0] <= high + .4 for i in starts):
+            limit = keep = line_limit
+        else:
+            limit, keep = default, default if to is None else min(to, default)
+        if high - low > limit + 1e-6:
+            a, b = low + keep / 2, high - keep / 2
+            if snap:
+                a, b = snap(a), snap(b)
+            if b > a:
+                cuts.append((a, b))
 
     def moved(t):
         return t - sum(max(0.0, min(t, b) - a) for a, b in cuts)
@@ -264,16 +289,27 @@ def squeeze(words, quiet, starts, line_limit, default):
     return keep + [(cursor, None)], [[round(moved(a), 3), round(moved(b), 3), w] for a, b, w in words]
 
 
-def squeeze_audio(ffmpeg, source, words, quiet, starts, line_limit, default, out):
-    """Write `source` with its over-long silences shortened to `out`; returns the words moved to match."""
-    keep, shifted = squeeze(words, quiet, starts, line_limit, default)
+def snapper(path):
+    """A function moving a time in a mono 16-bit WAV to its nearest zero crossing (unchanged if unreadable)."""
+    pcm = narration.read_pcm(path)
+    if pcm is None:
+        return None
+    samples, rate = pcm
+    reach = max(1, round(narration.SNAP_REACH * rate))
+    return lambda t: narration.zero_crossing(samples, round(t * rate), reach) / rate
+
+
+def squeeze_audio(ffmpeg, source, words, quiet, starts, line_limit, default, out, to=None):
+    """Write `source` with its over-long silences shortened to `out`; returns the words moved to match. Each join
+    lands on zero crossings inside the silence, so it leaves no step."""
+    keep, shifted = squeeze(words, quiet, starts, line_limit, default, to, snapper(source))
     if len(keep) == 1:
         subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(source), "-c:a", "pcm_s16le", str(out)], check=True)
         return words
     graph = []
     for i, (a, b) in enumerate(keep):
-        end = f":end={b:.4f}" if b is not None else ""
-        graph.append(f"[0:a]atrim=start={a:.4f}{end},asetpts=PTS-STARTPTS[s{i}]")
+        end = f":end={b:.6f}" if b is not None else ""
+        graph.append(f"[0:a]atrim=start={a:.6f}{end},asetpts=PTS-STARTPTS[s{i}]")
     graph.append("".join(f"[s{i}]" for i in range(len(keep))) + f"concat=n={len(keep)}:v=0:a=1[out]")
     subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(source), "-filter_complex", ";".join(graph),
                     "-map", "[out]", "-c:a", "pcm_s16le", str(out)], check=True)
@@ -306,19 +342,19 @@ def write_cache(path, data):
         temporary_path.unlink(missing_ok=True)
 
 
-def take_for(text, ffmpeg, work, name, aligner=None, requester=None, *, voice=VOICE, style=STYLE):
+def take_for(text, ffmpeg, work, name, aligner=None, requester=None, *, voice=VOICE, style=STYLE, rate=None):
     """(wav path, words) for one take of narration text, from the cache or one request. Words are unsqueezed.
 
     The voice and style are part of the cache key, so a new voice records new narration."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    stem = CACHE / cache_key("cloud:" + MODEL, voice, style, text)
+    stem = CACHE / cache_key("cloud:" + MODEL, voice, style, text, rate)
     pcm_path, words_path = stem.with_suffix(".pcm"), stem.with_suffix(".words.json")
     if not pcm_path.is_file():
         blocked_path = stem.with_suffix(".blocked")
         if blocked_path.is_file():
             raise NarrationBlocked("Gemini rejected this batch in an earlier render")
         try:
-            pcm = synthesize(text, requester, voice=voice, style=style)
+            pcm = synthesize(text, requester, voice=voice, style=style, rate=rate)
         except NarrationBlocked:
             write_cache(blocked_path, b"blocked")
             raise
@@ -340,9 +376,15 @@ def take_for(text, ffmpeg, work, name, aligner=None, requester=None, *, voice=VO
     return wav, words
 
 
+CUT_LEAD = 1.5 / 24  # seconds a picture cut inside a line comes before its first word (plan 4: cut on the sound)
+
+
 def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, requester=None, probe=None, joined=(), cut_durations=None, slices=None,
                   myth=False):
-    """Narrate each batch once and return its aligned MP3 clips by item key.
+    """Narrate each batch once and return its aligned WAV clips by item key: {key: (path, words)}.
+
+    The clips are slices of one take per batch, cut at zero crossings inside the silences between lines with a short
+    fade (narration.slice_audio). They feed captions, levels and lengths; the mix lays each line's take whole.
 
     `myth` keeps the storyteller prompt; otherwise the documentary voice and style from .env apply (voice_and_style).
 
@@ -352,29 +394,33 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
     work.mkdir(parents=True, exist_ok=True)
     out = {}
     voice, style = voice_and_style(myth)
+    rate = None if myth else speaking_rate()
 
     def build(chunk, wav, words, number):
         counts = [len(t.split()) for _, t in chunk]
         firsts = [sum(counts[:i]) for i in range(len(counts))]
-        # A line start keeps a short natural beat (the picture adds its own hold); other pauses are capped.
+        # A line start keeps a short natural beat (the picture adds its own hold). A pause inside a line longer than
+        # NARRATION_PAUSE_LIMIT is cut down to NARRATION_PAUSE_TO; shorter ones are left as the voice made them.
         line_limit = max(.1, pace["NARRATION_LINE_GAP"] / 2)
         squeezed = work / f"google-take-{number}-tight.wav"
         words = squeeze_audio(ffmpeg, wav, words, align.silences(ffmpeg, wav), [f for (key, _), f in zip(chunk, firsts) if f and key not in joined], line_limit,
-                              pace["NARRATION_MAX_PAUSE"], squeezed)
+                              pace["NARRATION_PAUSE_LIMIT"], squeezed, pace["NARRATION_PAUSE_TO"])
         length = (probe or _probe)(ffmpeg, squeezed)
         quiet = align.silences(ffmpeg, squeezed)
         words = align.snap_words(words, quiet)
         cuts = refine_cuts(narration.cut_times(words, firsts, length), quiet)
         for i, ((key, _), first) in enumerate(zip(chunk, firsts)):
             if i and key in joined:
-                cuts[i] = words[first][0]
+                # A picture cut inside a line lands 1 to 2 frames before its first word, never inside the word before.
+                cuts[i] = max(words[first - 1][1] if first else 0.0, words[first][0] - CUT_LEAD)
+        cuts = narration.snap_cuts(squeezed, cuts)  # every cut on a zero crossing, so a slice edge has no step
         if cut_durations is not None:
             cut_durations.update({key: cuts[i + 1] - cuts[i] for i, (key, _) in enumerate(chunk)})
         if slices is not None:
             slices.update({key: (squeezed, cuts[i], cuts[i + 1]) for i, (key, _) in enumerate(chunk)})
         words = [[max(a, cuts[i]), max(b, cuts[i]), w] for i, (first, end) in enumerate(zip(firsts, firsts[1:] + [len(words)]))
                  for a, b, w in words[first:end]]
-        paths = [work / f"voice-{k}.mp3" for k, _ in chunk]
+        paths = [work / f"voice-{k}.wav" for k, _ in chunk]
         narration.slice_audio(ffmpeg, squeezed, cuts, paths)
         for (k, t), path, shot_words in zip(chunk, paths, narration.slice_words(words, firsts, cuts)):
             out[k] = (path, shot_words)
@@ -388,7 +434,8 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
         number += 1
         text = chunk[0][1] + "".join((" " if key in joined else "\n\n") + part for key, part in chunk[1:])
         try:
-            wav, words = take_for(text, ffmpeg, work, f"google-take-{number}", aligner, requester, voice=voice, style=style)
+            wav, words = take_for(text, ffmpeg, work, f"google-take-{number}", aligner, requester, voice=voice, style=style,
+                                   rate=rate)
         except NarrationBlocked as error:
             if len(chunk) == 1:
                 raise NarrationBlocked(f"Gemini rejected narration for item {chunk[0][0]}: {error}") from None
@@ -430,10 +477,10 @@ def text_parts(text):
         yield text
 
 
-def synthesize(text, requester=None, *, voice=VOICE, style=STYLE):
+def synthesize(text, requester=None, *, voice=VOICE, style=STYLE, rate=None):
     if requester is None:
         def requester(part):
-            return request_pcm(part, voice=voice, style=style)
+            return request_pcm(part, voice=voice, style=style, rate=rate)
     return b"".join(requester(part) for part in text_parts(text))
 
 
@@ -449,7 +496,7 @@ def main():
         parser.error("narration text is empty")
     try:
         voice, style = voice_and_style(args.myth)
-        pcm = synthesize(text, voice=voice, style=style)
+        pcm = synthesize(text, voice=voice, style=style, rate=None if args.myth else speaking_rate())
         subprocess.run([args.ffmpeg, "-v", "error", "-y", "-f", "s16le", "-ar", str(SAMPLE_RATE),
                         "-ac", "1", "-i", "-", "-c:a", "libmp3lame", str(args.output)],
                        input=pcm, check=True)

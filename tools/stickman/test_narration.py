@@ -1,3 +1,5 @@
+import math
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -22,12 +24,34 @@ class SingleTakeTests(unittest.TestCase):
         self.assertEqual([0, .6, 1.5], cuts)
         self.assertEqual([[[.1, .4, "First."]], [[.2, .6, "Second."]]], narration.slice_words(words, [0, 1], cuts))
 
-    def test_slicing_cuts_one_file_per_shot(self):
+    def test_slicing_cuts_one_wav_per_shot_sample_exact_with_faded_edges(self):
+        rate = 24000
+        tone = [int(10000 * math.sin(2 * math.pi * 200 * i / rate + .4)) for i in range(rate)]  # 1 s, loud
+        with tempfile.TemporaryDirectory() as folder:
+            take = Path(folder) / "take.wav"
+            narration.write_pcm(take, tone, rate)
+            cuts = narration.snap_cuts(take, [0, .3013, 1.0])
+            # The inner cut moved by at most 5 ms, onto a zero crossing of the take.
+            self.assertLessEqual(abs(cuts[1] - .3013), narration.SNAP_REACH + 1 / rate)
+            at = round(cuts[1] * rate)
+            self.assertTrue(tone[at] == 0 or (tone[at - 1] < 0) != (tone[at] < 0))
+            paths = [Path(folder) / "a.wav", Path(folder) / "b.wav"]
+            narration.slice_audio("ffmpeg", take, cuts, paths)
+            first, second = (narration.read_pcm(path)[0] for path in paths)
+        self.assertEqual(rate, len(first) + len(second))  # nothing lost or doubled at the cut
+        fade = round(narration.EDGE_FADE * rate)
+        for piece in (first, second):
+            self.assertEqual(0, piece[0])
+            self.assertLess(abs(piece[-1]), 10000 / fade + 1)
+            self.assertLess(max(abs(x) for x in piece[:fade // 2]), 10000 * .6)  # rising, not a step
+
+    def test_a_take_that_is_not_a_wav_is_cut_by_ffmpeg_to_wav_with_fades(self):
         with patch.object(narration.subprocess, "run") as ffmpeg:
-            narration.slice_audio("ffmpeg", Path("take.mp3"), [0, 3.2, 9], [Path("a.mp3"), Path("b.mp3")])
+            narration.slice_audio("ffmpeg", Path("take.mp3"), [0, 3.2, 9], [Path("a.wav"), Path("b.wav")])
         calls = [call.args[0] for call in ffmpeg.call_args_list]
-        self.assertEqual(["0.000", "3.200"], [c[c.index("-ss") + 1] for c in calls])
-        self.assertEqual(["3.200", "9.000"], [c[c.index("-to") + 1] for c in calls])
+        self.assertIn("atrim=start=3.200000:end=9.000000", calls[1][calls[1].index("-af") + 1])
+        self.assertIn("afade=t=in:d=0.005000", calls[0][calls[0].index("-af") + 1])
+        self.assertEqual("pcm_s16le", calls[0][calls[0].index("-c:a") + 1])
 
     def test_line_groups_are_runs_of_shots_sharing_a_group(self):
         def shot(sid, group, text="Words."):

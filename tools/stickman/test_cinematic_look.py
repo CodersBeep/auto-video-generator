@@ -92,10 +92,10 @@ def test_archival_cards_compile_stage_and_credit(tmp_path, monkeypatch):
         assert scenes["wave"]["wave"] == {"label": "Current in 2026", "colour": "#77aaff", "frequency": 2.5,
                                           "source_tag": "City Archive"}
         assert [scenes[key]["transition_in"] for key in ("split", "cutout", "host", "next-split", "map")] == [
-            "leak", "cut", "cut", "cut", "leak"]
+            "cut", "cut", "cut", "cut", "leak"]
         editing.transitions(episode)
         assert [scenes[key]["transition_in"] for key in ("split", "cutout", "host", "next-split", "map")] == [
-            "leak", "cut", "cut", "cut", "leak"]
+            "cut", "cut", "cut", "cut", "leak"]
         assert not any(coverage.is_story(scenes[key]) for key in ("split", "wave"))
         assert quality_gate.kinds_shown([scenes[key] for key in ("photo", "split", "wave")]) == {"photo", "split", "wave"}
         assert quality_gate.moving(scenes["wave"])
@@ -113,7 +113,7 @@ def test_archival_cards_compile_stage_and_credit(tmp_path, monkeypatch):
     assert scenes["split"]["duration"] >= 5.1
 
 
-def test_consecutive_authored_photo_slots_default_to_a_leak(tmp_path):
+def test_consecutive_authored_photo_slots_cut_unless_the_years_jump(tmp_path):
     topic = {"version": 2, "meta": {"id": "slots", "title": "Slots", "publish_at": "2027-02-07T18:30:00+05:30",
                                     "youtube": {"title": "Slots"}}, "chapters": [
         {"id": "look", "role": "chapter", "title": "The archive", "beats": [{
@@ -131,5 +131,5 @@ def test_consecutive_authored_photo_slots_default_to_a_leak(tmp_path):
     with patch.object(commons, "get", side_effect=get):
         episode, _ = compile_topic.compile_topic(checked)
     second = next(scene for scene in episode["scenes"] if scene["id"] == "photos-picture-2")
-    assert second["transition_in"] == "leak"
+    assert second["transition_in"] == "cut"  # plan 4: a light leak only on a jump in years
     assert second["keyword"]["start"] == compile_topic.word_time(second["narration"], "today")

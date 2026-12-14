@@ -40,6 +40,8 @@ The host stays in documentaries. The work is lip sync, gestures and small signs 
 
 ### 1a. Lip sync from the audio
 
+**Built:** `lipsync.py` runs Rhubarb (`RHUBARB_PATH`, `PATH`, `tools/rhubarb/rhubarb` or `~/tools/rhubarb/rhubarb`) on each host shot's voice at render time, caches the cues next to the take (`*.mouth.json`), and always adds the loudness levels as the fallback. `performance.ts` eases between the drawn shapes (closed, slightly open, open, wide, rounded, teeth, rest) and shuts the mouth in pauses.
+
 - Make mouth shapes from the narration audio itself with **Rhubarb Lip Sync** (MIT, offline, runs on the Mac and in Docker). It reads the WAV and the line's text and gives timed mouth shapes A–H and X (rest).
 - Run it once per narrated line when the narration is recorded, cache the result next to the audio, and ship it with queued jobs (like the depth maps).
 - Map Rhubarb's shapes to our mouth: closed (M/B/P), slightly open, open, wide (A/O), rounded (U/W), teeth (F/V), and rest. The rig has a single `mouth` amount today, so add 3 drawn shapes (closed-lips, rounded, teeth) to the front and angle heads.
@@ -49,6 +51,8 @@ The host stays in documentaries. The work is lip sync, gestures and small signs 
 
 ### 1b. Gestures that don't repeat
 
+**Built:** nine gestures over both arms (`open`, `both`, `together`, `point`, `count`, `chop`, `calm`, `shrug`, `none`); one-hand ones use the arm away from the microphone. At most one accent a sentence on its stressed word, seeded angle (±12°), reach and speed, and never the same gesture twice running inside a shot. `compile_topic.plan_host_shots` picks a shot's gesture from its line when none is written (the old default `open` counts as none), never the gesture of the host shot before or after, and notes a gesture used in more than 1 host shot in 3.
+
 - **Use both arms.** Add front-arm and both-arm versions of the gestures (open palm out, both hands open, hands together, a small chop on a hard word, palm down to calm it).
 - **Vary each move:** randomise the target angle (±12°) and the speed for each accent, using a seed from the shot id so renders stay the same each time.
 - **Fewer, meaningful accents.** At most one gesture per sentence, on the stressed word (a number, a name, "never", "every"). Between gestures, hands rest on the desk or stay loosely together, not snapping back to the same pose.
@@ -57,6 +61,8 @@ The host stays in documentaries. The work is lip sync, gestures and small signs 
 
 ### 1c. Signs of life
 
+**Built:** seeded blinks every 2.5–5 s plus at the end of most sentences, a nod on each accent, irregular head drift and a tilt on questions, breathing every 3–4 s, brows up on questions, and a glance toward the picture in the last 0.7 s of a shot that hands over to one (`hand_over`).
+
 - Blink every 2.5–5 s (random, seeded), plus a blink at the end of most sentences.
 - A small head nod on stressed words, and a head tilt on questions. Replace the fixed sine sway with slow, irregular drift.
 - Breathing: a slight shoulder rise every 3–4 s.
@@ -64,6 +70,8 @@ The host stays in documentaries. The work is lip sync, gestures and small signs 
 - She looks toward the picture side for a beat before a cut-in, as if handing over to it.
 
 ### 1d. A more attractive host
+
+**Built:** `host/HostFigure.tsx`, four looks (a–d). The owner picked **Look C** (shoulder-length brown hair, cream blazer, rust top, green eyes) on 14 Dec 2026 after two redraws of the face and body; it is `DEFAULT_HOST_FIGURE`. `meta.host_figure: "rig"` brings back Host 2.
 
 **What she looks like today** (frame at 0:01): the art is the plain stick rig with a face on it, so she looks stiff and blocky.
 - **Head and face:** a long, rectangular head with a narrow chin. The eyes are tiny, with heavy black outlines, the mouth is a short line, and there's no nose. Dark edges down the cheeks read like sideburns.
@@ -83,6 +91,8 @@ The host stays in documentaries. The work is lip sync, gestures and small signs 
 
 ### 1e. Fewer host shots, better used
 
+**Built:** framing rotates (never twice in a row), and `check` notes a host share over 30%. The India vs Pakistan rewrite is at 31 of 70 shots (44%): getting to 25% needs about 13 more pictures, chosen and frame-checked on the Mac (Workflow steps 3 and 6 of the topic guide).
+
 - Today 32 of 77 shots (42%) are the host. Cut that to **about 25%**: she carries the hook, the chapter cliffhangers, reactions and the ending, while facts and events go to pictures.
 - Vary framing between host shots (medium, close, angle) and never use the same framing twice in a row.
 
@@ -93,6 +103,8 @@ The host stays in documentaries. The work is lip sync, gestures and small signs 
 This is the other half of "make it normal": the host's voice and words should sound like a person talking to you, not a storybook.
 
 ### 2a. Voice delivery (needs samples; the owner picks)
+
+**Built:** `voice_samples.py` (paid, the owner runs it). Note: `GOOGLE_TTS_RATE` in `.env` was never read before, so today's narration is at speed 1, not 0.85. It is now sent as Cloud TTS `speakingRate` and is part of the cache key when set (unset or 1 keeps the old cache).
 
 - New style text to try in place of today's:
   "Talk like a sharp Indian YouTuber telling a friend a gripping true story: conversational, curious, a little dramatic on reveals, natural speed, short pauses only where a person would breathe. Not a teacher, not reading to a child."
@@ -106,6 +118,8 @@ This is the other half of "make it normal": the host's voice and words should so
 - After the owner picks, run `pace_calibration.py` on the new takes and update `.env`. Shot timing depends on the pace.
 
 ### 2b. Script rules (topic guide, and `check`)
+
+**Built:** the rules are in the topic guide's agent brief; `compile_topic.script_notes` notes a chapter with no "you"/"we", five short lines in a row and textbook phrases. India vs Pakistan is rewritten (facts and sources unchanged) and passes the timing rules with media faked offline; a real `check` on the Mac is still needed.
 
 Add to the topic guide's script section, and check them where code can:
 
@@ -121,6 +135,8 @@ Add to the topic guide's script section, and check them where code can:
 
 ## Part 3: no dead air
 
+**Built:** inner pauses over 0.6 s cut to 0.45 s; holds capped at 0.4 s, 0.75 s before a chapter card or soundbite (`apply_pause_rules`); chapter cards 2.2 s, series card 2.5 s, and the first line after a chapter card starts 0.3 s early (`voice_lead`); a note on any narrated photo or clip shot over 5 s; `quality_gate.py silence` warns on gaps.
+
 - **Find the pause:** ask the owner for the timestamp. Until then, fix all four places listed above.
 - **Gemini pauses:** the new style text asks only for breathing pauses. After TTS, cut any silence inside a line that is longer than **0.6 s** down to 0.45 s (ffmpeg `silenceremove`, or our own trim on the word times). Leave the gaps between sentences alone if they are 0.6 s or less.
 - **Holds:** cap a line's end hold at 0.4 s. Keep 0.7 to 0.8 s only before a chapter card or a soundbite.
@@ -132,6 +148,8 @@ Add to the topic guide's script section, and check them where code can:
 **Done when:** a scan of the new render's audio finds no voice gap over 1.5 s except the soundbite edges and the ending.
 
 ## Part 4: better cuts and zooms
+
+**Built:** `plan_moves` picks pull-out, pan, detail, punch-in (once in 15 s) or push-in from the line, never the same move on two photos in a row, and sets `peak_word`; the render turns it into `peak` from the word times and `Photo.tsx` makes the move fastest there. Cuts inside a line land 1.5 frames before the word (`google_tts.CUT_LEAD`) and the cut planner avoids cutting after "the", "of" and the like. Transitions between documentary pictures follow meaning (at most 1 non-cut in 4; the last chapter card dips to black), and `sound.cues` adds a whoosh on a whip or punch-in only.
 
 Keep what works: a new picture every 2 to 4 s, light-leak transitions, one smooth move per picture.
 
@@ -152,6 +170,8 @@ Keep what works: a new picture every 2 to 4 s, light-leak transitions, one smoot
 ---
 
 ## Part 5: clicks ("flickers") in the narration
+
+**Built:** the mix lays each line's take whole (`remotion_render.voice_pieces`) and mixes voice, bed and effects in one pass (`sound.place`; beds crossfade over 10 ms, every sound fades over 5 ms); other voice cuts snap to zero crossings and stay WAV (`narration.snap_cuts`, `slice_audio`); `quality_gate.py clicks` fails a render with a click at a cut, and `quality_gate.py silence` warns on dead air. Inner pauses over 0.6 s are cut to 0.45 s (`NARRATION_PAUSE_LIMIT`, `NARRATION_PAUSE_TO`), and a scene's `voice_lead` starts its voice before its picture.
 
 **What it is.** Short clicks heard during the voice. Measured on the India vs Pakistan audio:
 - The strongest clicks are single-sample jumps in the middle of loud speech (36.04 s, 106.33 s, 117.67 s, 124.38 s, 179.58 s, 204.54 s).
