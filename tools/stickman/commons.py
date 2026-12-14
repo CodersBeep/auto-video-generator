@@ -114,7 +114,7 @@ def _candidate(page):
 
     licence = field("LicenseShortName")
     if not allowed_licence(licence, field("LicenseUrl")):
-        raise CommonsError(f"{title}: licence {licence or 'unknown'} is not allowed")
+        raise CommonsError(f"{title}: licence {licence or 'unknown'} is not allowed" + licence_fallback(licence))
     if any(GENERATED.search(text) for text in (title, field("Categories"), field("ImageDescription"), field("Credit"))):
         raise CommonsError(f"{title}: AI-generated images are not allowed")
     thumbnail = urlsplit(info.get("thumburl") or info.get("url", ""))
@@ -128,6 +128,15 @@ def _candidate(page):
     author = _undoubled(field("Artist")) or "Unknown author"
     credit = Credit(title, author, licence, field("LicenseUrl") or _licence_url(licence), info["descriptionurl"])
     return Candidate(credit, width, height, thumbnail)
+
+
+def licence_fallback(licence):
+    """What to use instead when a file's licence is refused. GFDL-only files are common among aviation and older
+    news photos on Commons, and the GFDL asks for its whole text beside the picture, which a video cannot carry."""
+    if "gfdl" in (licence or "").casefold() or "gnu free documentation" in (licence or "").casefold():
+        return ("; the GFDL needs its full text shown with the picture, so use AP footage (a clip) or a CC BY or "
+                "CC BY-SA photo of the same subject instead")
+    return "; use a public domain, CC0, CC BY or CC BY-SA file, or a clip, instead"
 
 
 def _undoubled(text):

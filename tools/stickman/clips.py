@@ -25,6 +25,7 @@ YT_DLP = shutil.which("yt-dlp") or "/opt/homebrew/bin/yt-dlp"
 YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 YOUTUBE_MAX, YOUTUBE_TOTAL = 6, 20
 SOUNDBITE_MIN, SOUNDBITE_MAX = 4, 15  # an excerpt that keeps its own sound (soundbites.py)
+MIN_LEFT = 1.8  # seconds of a video left after a written start for fit_start to move it back (shot_pacing.MIN_SHOT)
 YOUTUBE_EXCLUDE = re.compile(r"\b(?:reactions?|reacts? to|shorts|music video|lyric video|"
                              r"livestream|live stream|explained|explainer|talking[- ]heads?)\b", re.I)
 # Channels that publish raw archive footage, preferred over everything else a YouTube search finds.
@@ -668,6 +669,18 @@ def clean_shot(cuts, dark, length, need, *, skip_first=True):
         if end - start >= need:
             return round(start, 2)
     return None
+
+
+def fit_start(candidate, start, duration):
+    """(start, note): a written start whose excerpt would run past the video's end moves back so the excerpt ends with
+    the video, and the note says so. When less than MIN_LEFT seconds of the video are left after the written start,
+    the start is too late to be what the writer meant, so it stays and prepare_youtube says the excerpt runs past."""
+    length = candidate.duration
+    if not length or start + duration <= length + 1e-6 or length - start < MIN_LEFT or duration > length:
+        return start, None
+    moved = round(length - duration, 2)
+    return moved, (f"clip {candidate.id} is {length:.1f} s long, so its {duration:.1f} s excerpt starts at {moved:g} s "
+                   f"instead of {start:g} s to end with the video")
 
 
 def auto_start(candidate, duration):

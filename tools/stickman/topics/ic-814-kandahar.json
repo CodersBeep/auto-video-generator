@@ -978,11 +978,40 @@
         },
         {
           "id": "still-paying",
-          "say": "India got its hostages back. And we're still paying for them.",
-          "show": {
-            "type": "host",
-            "framing": "close"
-          },
+          "say": "Freed in 1999, Jaish in 2000, Parliament in 2001, Pulwama in 2019. India got its hostages back. And we're still paying for them.",
+          "shows": [
+            {
+              "type": "timeline",
+              "heading": "What the deal cost",
+              "events": [
+                {
+                  "year": 1999,
+                  "label": "Azhar freed at Kandahar",
+                  "at_word": "1999"
+                },
+                {
+                  "year": 2000,
+                  "label": "Jaish-e-Mohammed founded",
+                  "at_word": "2000"
+                },
+                {
+                  "year": 2001,
+                  "label": "Parliament attacked",
+                  "at_word": "2001"
+                },
+                {
+                  "year": 2019,
+                  "label": "Pulwama bombing",
+                  "at_word": "2019"
+                }
+              ]
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "at_word": "India"
+            }
+          ],
           "hold": 0.75
         }
       ]

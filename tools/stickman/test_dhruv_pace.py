@@ -36,18 +36,22 @@ def test_non_host_average_warns_then_fails(duration, warn, fail):
     assert bool(problems) == fail
 
 
-def test_only_pages_quotes_and_charts_with_late_reveals_exceed_the_single_shot_limit():
+def test_only_pages_and_quotes_with_late_reveals_exceed_the_single_shot_limit():
+    # Graphics (charts, processes, maps, timelines, compares) hold up to 7 s on their own
+    # (docs/plan-topic-json-fewer-rounds.md fix 7), so only past that does a chart need a late reveal.
     series = [{"start": 0.5}, {"start": 4.2}]
     episode = documentary(picture("chart", 5.5, chart={"series": series}),
                           picture("page", 5.5, page={"highlights": [{"start": 1}, {"start": 4.7}]}),
                           picture("quote", 5.5, quote={"text": "Here is the reading at the end", "read": True,
                                                       "start": 0.5, "reveal": 4.4}),
-                          picture("settled-chart", 5.5, chart={"series": [{"start": 1}, {"start": 2}]}),
-                          picture("process", 5.5, process={"steps": series}))
-    summary, _, _ = quality_gate.documentary_pace(episode)
-    assert summary["timed_reveal_exceptions"] == ["chart", "page", "quote"]
-    assert summary["long_shots"] == ["settled-chart", "process"]
-    assert summary["non_host_count"] == 5
+                          picture("settled-chart", 7.5, chart={"series": [{"start": 1}, {"start": 2}]}),
+                          picture("process", 5.5, process={"steps": series}),
+                          picture("long-process", 7.5, process={"steps": series}))
+    summary, _, problems = quality_gate.documentary_pace(episode)
+    assert summary["timed_reveal_exceptions"] == ["page", "quote"]
+    assert summary["long_shots"] == ["settled-chart", "long-process"]
+    assert summary["non_host_count"] == 6
+    assert any("graphics hold at most 7 s" in problem for problem in problems)
 
 
 def test_documentary_title_warnings_check_chapter_count_and_runtime_independently():

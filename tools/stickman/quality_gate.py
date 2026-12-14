@@ -60,14 +60,14 @@ from pathlib import Path
 
 from explainer_cards import (DATA_IN, EVIDENCE_KINDS, FULL_FRAME, PHOTO_MOVE_MAX, STAMP_LAND, SWEEP, WIPE_SECONDS,
                              document_times, evidence_reveal, title_settled)
-from shot_pacing import exempt
+from shot_pacing import GRAPHIC_SHOT_MAX, NUMBER_SHOT_MAX, exempt, shot_limit
 from page_card import sweep_seconds
 from soundbites import is_soundbite, limit_problems as soundbite_problems
 
 ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
 SHOT_MAX = 5.0      # maximum hold between picture cuts in an ordinary beat
-DOCUMENTARY_SHOT_MAX = 4.5
+DOCUMENTARY_SHOT_MAX = 4.5  # footage and photos; graphics GRAPHIC_SHOT_MAX, a full-frame number NUMBER_SHOT_MAX
 DOCUMENTARY_AVERAGE_WARN = 2.6
 DOCUMENTARY_AVERAGE_MAX = 3.5
 DOCUMENTARY_BEAT_MIX = 6.0
@@ -384,15 +384,18 @@ def documentary_pace(episode):
         if not is_card(scene) and not scene.get("host"):
             cuts = shot_lengths(scene, include_reveals=False)
             lengths.extend(cuts)  # a soundbite counts toward the average
-            if max(cuts) > DOCUMENTARY_SHOT_MAX + 0.005:
+            limit = shot_limit(full_frame_kind(scene) or "")
+            if max(cuts) > limit + 0.005:
                 if is_soundbite(scene):
                     bites.append(scene["id"])  # a speech heard in its own voice runs as long as it is said
                 elif len(cuts) == 1 and timed_reveal(scene):
                     exceptions.append(scene["id"])
                 else:
                     long_shots.append(scene["id"])
+                    what = ("graphics hold" if limit == GRAPHIC_SHOT_MAX else "a full-frame number holds"
+                            if limit == NUMBER_SHOT_MAX else "documentary shots hold")
                     problems.append(f"shot {scene['id']}: the {picture(scene)} holds {max(cuts):.1f} s; "
-                                    f"documentary shots hold at most {DOCUMENTARY_SHOT_MAX:g} s")
+                                    f"{what} at most {limit:g} s")
         if bare_photo(scene):
             bare_seconds += scene["duration"]
             if previous:
@@ -434,7 +437,8 @@ def documentary_pace(episode):
     summary = {"non_host_count": len(lengths), "non_host_average_seconds": round(average, 2),
                "non_host_longest_seconds": round(max(lengths, default=0.0), 2),
                "warn_average_seconds": DOCUMENTARY_AVERAGE_WARN, "max_average_seconds": DOCUMENTARY_AVERAGE_MAX,
-               "max_shot_seconds": DOCUMENTARY_SHOT_MAX, "long_shots": long_shots, "timed_reveal_exceptions": exceptions,
+               "max_shot_seconds": DOCUMENTARY_SHOT_MAX, "max_graphic_seconds": GRAPHIC_SHOT_MAX,
+               "max_number_seconds": NUMBER_SHOT_MAX, "long_shots": long_shots, "timed_reveal_exceptions": exceptions,
                "soundbite_exceptions": bites,
                "bare_photo_share": round(share, 4), "max_bare_photo_share": BARE_PHOTO_SHARE_MAX,
                "consecutive_bare_photos": pairs, "mix_required_over_seconds": DOCUMENTARY_BEAT_MIX,

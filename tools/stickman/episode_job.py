@@ -141,35 +141,87 @@ def topic_header(topic):
             if value is not None}
 
 
-def topic_problems(topic, draw=True, *, folder=None):
+def topic_problems(topic, draw=True, *, folder=None, quick=False, graphics=False):
     """(problems, notes) for a topic file: its schema, its YouTube copy, then the episode it compiles to (its drawing
-    and the quality gate's pacing and variety rules, quality_gate.py)."""
+    and the quality gate's pacing and variety rules, quality_gate.py). With quick, every stage that needs no media
+    runs and all their problems come back together (topic_report)."""
+    report = topic_report(topic, draw, folder=folder, quick=quick, graphics=graphics)
+    return report["problems"], report["notes"]
+
+
+def topic_report(topic, draw=True, *, folder=None, quick=False, graphics=True):
+    """{"problems", "notes", "timing"} for a topic file. "timing" is the per-beat table of estimated shot seconds
+    (topic_timing.timing_report).
+
+    graphics makes a full episode with too few graphics a problem (topic_timing.graphics_problems), as the writer's
+    `check` does. The job queue and render leave it a note, so episodes written before the rule still render.
+
+    The full check stops at the first failing stage, since each needs the one before it: schema and copy, then the
+    facts ledger, then the compiled episode with its media, drawing and quality gate. quick runs the schema, copy,
+    facts ledger, estimated timing and graphics rules side by side on what each can read, collects every problem in
+    one list, and downloads no media; licences, clip lengths and dark stretches wait for the full check."""
     import compile_topic
     import facts
+    import topic_timing
 
     found, parsed = compile_topic.schema_check(topic)
     # YouTube's own rules on the copy (an offset on the publish time, no < or >), beside the schema's problems.
     found += [f"meta.{problem}" for problem in copy_problems(topic_header(topic))]
+    if quick:
+        return quick_report(topic if parsed is None else parsed, found, graphics=graphics)
     if found:
-        return found, []
+        return {"problems": found, "notes": [], "timing": []}
+    _, _, table = topic_timing.timing_report(parsed)  # its problems come from the compiled episode's gate below
     found, research_notes = facts.topic_problems(parsed)
     research_notes += compile_topic.headline_date_warnings(parsed)
     if found:
-        return found, research_notes
+        return {"problems": found, "notes": research_notes, "timing": table}
     try:
         episode, notes = compile_topic.compile_topic(parsed, stage=draw, folder=folder)
         compile_topic.youtube_copy(parsed, episode)
     except ValueError as error:
-        return [str(error)], research_notes
+        return {"problems": [str(error)], "notes": research_notes, "timing": table}
+    graphic_problems, graphic_notes = topic_timing.graphics_problems(parsed)
+    found = list(graphic_problems) if graphics else []
+    graphic_notes = graphic_notes if graphics else graphic_problems + graphic_notes
     if draw:
         import quality_gate
 
-        found = [f"compiled episode: {problem}" for problem in compile_topic.drawing_problems(episode)]
+        found += [f"compiled episode: {problem}" for problem in compile_topic.drawing_problems(episode)]
         # Pacing and variety (stage 7): beat lengths, repeats and kinds of picture per chapter, on the staged shots.
         found += [f"quality gate: {problem}" for problem in quality_gate.gate(episode)]
         if quality_gate.is_documentary(episode):
             notes += quality_gate.documentary_pace(episode)[1]
-    return found, research_notes + notes
+    return {"problems": found, "notes": list(dict.fromkeys(research_notes + notes + graphic_notes)), "timing": table}
+
+
+def quick_report(topic, found, *, graphics=True):
+    """topic_report's quick check: each media-free stage on what it can read, every problem in one list."""
+    import compile_topic
+    import facts
+    import topic_timing
+
+    problems, notes, table = list(found), [], []
+    stages = (("facts", lambda: facts.topic_problems(topic)),
+              ("timing", lambda: topic_timing.timing_report(topic)),
+              ("graphics", lambda: topic_timing.graphics_problems(topic)),
+              ("dates", lambda: ([], compile_topic.headline_date_warnings(topic))))
+    for name, stage in stages:
+        try:
+            result = stage()
+        except (KeyError, TypeError, AttributeError, IndexError, ValueError) as error:
+            # A topic the schema refused can be missing what a stage reads; the schema problem already says why.
+            if not found:
+                problems.append(f"{name} check could not run: {error!r}")
+            continue
+        if name == "graphics" and not graphics:
+            notes += result[0] + result[1]
+            continue
+        problems += result[0]
+        notes += result[1]
+        if name == "timing":
+            table = result[2]
+    return {"problems": list(dict.fromkeys(problems)), "notes": list(dict.fromkeys(notes)), "timing": table}
 
 
 def problems(job, draw=True):
@@ -273,6 +325,8 @@ def main(argv=None):
     check = commands.add_parser("check", help="validate a job file")
     check.add_argument("job", type=Path)
     check.add_argument("--no-draw", action="store_true", help="skip the animator check")
+    check.add_argument("--quick", action="store_true",
+                       help="a topic's schema, facts, timing and graphics problems all at once, with no media")
     build = commands.add_parser("make", help="wrap a staged episode into a job file and check it")
     build.add_argument("episode", type=Path)
     build.add_argument("job", type=Path)
@@ -301,12 +355,15 @@ def main(argv=None):
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
             found = [f"Cannot read the job: {error}"]
         else:
-            notes = []
+            notes, timing = [], []
             if is_topic(job):
-                found, notes = topic_problems(job, draw=not args.no_draw, folder=args.job.parent)
+                report = topic_report(job, draw=not args.no_draw, folder=args.job.parent, quick=args.quick)
+                found, notes, timing = report["problems"], report["notes"], report["timing"]
             else:
                 found = problems(job, draw=not args.no_draw)
-        print(json.dumps({"problems": found, "notes": notes} if notes else {"problems": found}, ensure_ascii=False))
+        answer = {"problems": found}
+        answer.update({key: value for key, value in (("notes", notes), ("timing", timing)) if value})
+        print(json.dumps(answer, ensure_ascii=False, indent=1 if timing else None))
         return 1 if found else 0
 
     episode = json.loads(args.episode.read_text(encoding="utf-8"))
