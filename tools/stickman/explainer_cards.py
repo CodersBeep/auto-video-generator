@@ -135,6 +135,14 @@ def cutaway_open(cutaway):
     return max(0.0, min(OPEN_AT, cutaway["parts"][0]["start"] - OPEN))
 
 
+def time_page(page, spoken):
+    """page_card.time, but a captured real page never hurries: the whole page shows, then the camera moves to the quote.
+    When the voice says the quote sooner than that, the marker follows a moment later, at the spoken pace."""
+    page_card.time(page, spoken)
+    if page.get("real"):
+        page["start"] = max(page["start"], REAL_PAGE_LEAD)
+
+
 def explain_seconds(explain):
     """The explanation has played its last step and been read."""
     return explain["steps"][-1]["start"] + EXPLAIN_STEP + READ_HOLD
@@ -234,7 +242,7 @@ def fit(scene):
         before = page["start"], page.get("word_times")
         spans = [(start, raw[1] if not isinstance(raw, dict) else raw.get("end", start + 0.35), text)
                  for (start, text), raw in zip(words, scene["words"])]
-        page_card.time(page, spans)
+        time_page(page, spans)
         if before != (page["start"], page.get("word_times")):
             moved.append(f"{scene['id']} page sweep at {page['start']:.2f}s")
         # docs/plan-effects-and-script.md: the extra marks and swapping pictures move onto their spoken words too

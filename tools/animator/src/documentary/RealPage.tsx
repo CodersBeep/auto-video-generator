@@ -20,7 +20,7 @@ import {ExtraMark} from "./Page";
 export const REAL_PAGE_WHOLE = 1.5;
 export const REAL_PAGE_MOVE = 1.0;
 const WORD_SWEEP = 0.3;
-const DIM = 0.3;
+const DIM = 0.22;
 const YELLOW = "#FFE500";
 const RED = "#D81E1E";
 type Rect = [number, number, number, number];
@@ -62,17 +62,31 @@ export function quoteBox(real: Real) {
   return {left, top, right, bottom, lineHeight};
 }
 
-/** The camera at progress p (0 whole page, 1 on the quote): the picture's scale and its top-left on the frame. */
-export function realCamera(real: Real, width: number, height: number, p: number) {
-  const whole = Math.min(width * 0.9 / real.width, height * 0.88 / real.height);
+/** The whole printed lines the quote and the extra marks sit on (capture_page.line_box), in picture pixels: what the
+ *  camera frames, so the sentence round the quote is read whole. */
+export function lineBox(real: Real) {
   const quote = quoteBox(real);
-  // The quote's line reaches about 5% of the frame height, but the whole quote still fits in 70% of the width, so
-  // the lines around it stay in view.
-  const close = Math.max(whole, Math.min(height * 0.05 / quote.lineHeight, width * 0.7 / (quote.right - quote.left),
-    whole * 6));
+  const lines = [real.line, ...(real.marks ?? []).map(mark => mark.line)].filter((line): line is Rect => !!line);
+  return {top: quote.top, bottom: quote.bottom, lineHeight: quote.lineHeight,
+    left: Math.min(quote.left, ...lines.map(line => line[0] * real.width)),
+    right: Math.max(quote.right, ...lines.map(line => (line[0] + line[2]) * real.width))};
+}
+
+/** A long web page would be an unreadable strip if it were shown whole: it opens on its masthead and headline. */
+export const tallPage = (real: Real) => real.height / real.width > 1.6;
+
+/** The camera at progress p (0 whole page, or a long page's top; 1 on the quote): the picture's scale and its top-left
+ *  on the frame. */
+export function realCamera(real: Real, width: number, height: number, p: number) {
+  const tall = tallPage(real);
+  const whole = tall ? width * 0.62 / real.width : Math.min(width * 0.9 / real.width, height * 0.88 / real.height);
+  const line = lineBox(real);
+  // As close as the whole line allows, with the print at most 5.5% of the frame height, or 10% for a headline.
+  const print = line.lineHeight / real.width > 0.03 ? 0.1 : 0.055;
+  const close = Math.max(tall ? 0 : whole, Math.min(height * print / line.lineHeight, width * 0.9 / (line.right - line.left)));
   const scale = whole + (close - whole) * p;
-  const from = {x: real.width / 2, y: real.height / 2};
-  const to = {x: (quote.left + quote.right) / 2, y: (quote.top + quote.bottom) / 2};
+  const from = {x: real.width / 2, y: tall ? height * 0.44 / whole : real.height / 2};
+  const to = {x: (line.left + line.right) / 2, y: (line.top + line.bottom) / 2};
   const cx = from.x + (to.x - from.x) * p;
   const cy = from.y + (to.y - from.y) * p;
   return {scale, x: width / 2 - cx * scale, y: height / 2 - cy * scale};
@@ -100,17 +114,21 @@ export function RealPageGraphic({page, t, duration, width, height}: {
 }) {
   const real = page.real!;
   const {leave, arrive} = realPageMove(page.start);
-  const p = ease("inOut", (t - leave) / (arrive - leave));
+  const travel = ease("inOut", (t - leave) / (arrive - leave));
+  // A long page's quote can be screens below its headline. Racing down there would blur past, so it dissolves instead.
+  const tall = tallPage(real);
+  const p = tall ? 1 : travel;
+  const opening = realCamera(real, width, height, 0);
   // A slow drift once the camera has arrived keeps the held page alive without a second move.
   const drift = 1 + 0.02 * ease("inOut", (t - arrive) / Math.max(0.5, duration - arrive));
   const camera = realCamera(real, width, height, p);
   const scale = camera.scale * drift;
-  const quote = quoteBox(real);
+  const quote = lineBox(real);
   const cx = width / 2 - (width / 2 - camera.x) * drift;
   const cy = height / 2 - (height / 2 - camera.y) * drift;
   const times = realWordTimes(page, real.words.length);
   const pad = quote.lineHeight * 0.6;
-  const dim = DIM * p;
+  const dim = DIM * travel;
   return <AbsoluteFill style={{background: "radial-gradient(ellipse at center, #2b2a28 0%, #0d0d0c 85%)",
     opacity: Math.min(1, t / 0.25)}}>
     <div style={{position: "absolute", left: cx, top: cy, width: real.width, height: real.height,
@@ -145,6 +163,13 @@ export function RealPageGraphic({page, t, duration, width, height}: {
         <rect width={real.width} height={real.height} fill="#000" opacity={dim} mask="url(#real-page-quote)" />
       </svg>}
     </div>
-    <CourtesyCredit source={page.source} />
+    {tall && travel < 1 && <AbsoluteFill data-page-top style={{opacity: 1 - travel,
+      background: "radial-gradient(ellipse at center, #2b2a28 0%, #0d0d0c 85%)"}}>
+      <div style={{position: "absolute", left: opening.x, top: opening.y - 12 * t, width: real.width, height: real.height,
+        transform: `scale(${opening.scale})`, transformOrigin: "0 0"}}>
+        <Img src={imageUrl(real.src)} style={{position: "absolute", inset: 0, width: real.width, height: real.height}} />
+      </div>
+    </AbsoluteFill>}
+    <CourtesyCredit source={page.source} plate />
   </AbsoluteFill>;
 }

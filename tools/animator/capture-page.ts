@@ -35,7 +35,13 @@ const PREPARE = (hide: string[], quotes: string[]) => `(async () => {
   }
   for (const el of document.querySelectorAll("body *")) {
     const style = getComputedStyle(el);
-    if ((style.position === "fixed" || style.position === "sticky") && el.getBoundingClientRect().height > 0) hideEl(el);
+    if (style.position !== "fixed" && style.position !== "sticky") continue;
+    const box = el.getBoundingClientRect();
+    if (box.height <= 0) continue;
+    // A masthead that sticks to the top names the paper: it stays, at the top of the page. Other sticky bars go.
+    if (box.top < 120 && box.height < 260 && box.width > innerWidth * 0.6 && el.querySelector("img, svg")) {
+      el.style.setProperty("position", style.position === "fixed" ? "absolute" : "static", "important");
+    } else hideEl(el);
   }
   for (const el of [document.documentElement, document.body]) {
     el.style.setProperty("overflow", "visible", "important");
@@ -44,6 +50,16 @@ const PREPARE = (hide: string[], quotes: string[]) => `(async () => {
   const step = innerHeight * 0.8;
   for (let y = 0; y < Math.min(document.body.scrollHeight, 20000); y += step) { scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); }
   scrollTo(0, 0);
+  // Late pictures get up to 8 s; one that never loads leaves a broken icon or a grey box, so its empty slot is hidden.
+  const shown = img => img.complete && img.naturalWidth > 1;
+  for (let i = 0; i < 40 && [...document.images].some(img => img.getClientRects().length && !shown(img)); i++) {
+    await new Promise(r => setTimeout(r, 200));
+  }
+  for (const img of [...document.images].filter(img => img.getClientRects().length && !shown(img))) {
+    let slot = img;
+    while (slot.parentElement && !keep.has(slot.parentElement.tagName) && !norm(slot.parentElement.innerText)) slot = slot.parentElement;
+    hideEl(slot);
+  }
   await new Promise(r => setTimeout(r, 600));
   return {hidden: hidden.length, height: Math.ceil(document.documentElement.scrollHeight)};
 })()`;
@@ -87,15 +103,16 @@ function args(argv: string[]) {
 
 async function main() {
   const {url, png, json, quotes, hide, width} = args(process.argv.slice(2));
-  const scale = 2;
   const maxHeight = 8000;
   const browser = await openBrowser("chrome", {chromiumOptions: {gl: "angle"}});
   try {
     const page = await browser.newPage({context: () => null, logLevel: "error", indent: false, pageIndex: 0,
       onBrowserLog: null, onLog: () => undefined});
     const client = page._client();
-    await client.send("Emulation.setDeviceMetricsOverride", {width, height: 900, deviceScaleFactor: scale, mobile: false});
-    await page.goto({url, timeout: 60000});
+    await client.send("Emulation.setDeviceMetricsOverride", {width, height: 900, deviceScaleFactor: 2, mobile: false});
+    // A news page's trackers can keep it "loading" for ever; carry on once the article is there. A page that never came
+    // has no words, so the quote is not found and the capture fails.
+    await page.goto({url, timeout: 45000}).catch(error => { if (!/timeout/i.test(String(error))) throw error; });
     const run = async <T>(expression: string): Promise<T> => {
       const {value} = await client.send("Runtime.evaluate", {expression, returnByValue: true, awaitPromise: true});
       if (value.exceptionDetails) throw new Error(`page script failed: ${value.exceptionDetails.text}`);
@@ -104,6 +121,8 @@ async function main() {
     const {hidden, height} = await run<{hidden: number; height: number}>(PREPARE([...HIDE, ...hide], quotes));
     const words = await run<{t: string; r: number[][]}[]>(WORDS);
     const shot = Math.min(height, maxHeight);
+    // Three times the page's own size keeps the print sharp under the close camera; Chrome's pictures stop at 16384 px.
+    const scale = Math.min(3, Math.floor(160 * 100 / shot * 10) / 10);
     await client.send("Emulation.setDeviceMetricsOverride", {width, height: shot, deviceScaleFactor: scale, mobile: false});
     const {value} = await client.send("Page.captureScreenshot", {format: "png", captureBeyondViewport: true,
       clip: {x: 0, y: 0, width, height: shot, scale: 1}});

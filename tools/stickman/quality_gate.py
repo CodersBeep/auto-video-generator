@@ -71,7 +71,8 @@ BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
 SHOT_MAX = 5.0      # maximum hold between picture cuts in an ordinary beat
 DOCUMENTARY_SHOT_MAX = 4.5  # footage and photos; graphics GRAPHIC_SHOT_MAX, a full-frame number NUMBER_SHOT_MAX
 DOCUMENTARY_AVERAGE_WARN = 2.6
-DOCUMENTARY_AVERAGE_MAX = 3.5
+# 3.8 since version 3 (15 December 2026): the owner found 3.5 s too fast to react and think.
+DOCUMENTARY_AVERAGE_MAX = 3.8
 DOCUMENTARY_BEAT_MIX = 6.0
 BARE_PHOTO_SHARE_MAX = 0.25
 TITLE_SHARE_MAX = 0.05
@@ -430,7 +431,8 @@ def documentary_pace(episode):
     for scene in scenes:
         if not is_card(scene) and not scene.get("host"):
             cuts = shot_lengths(scene, include_reveals=False)
-            if full_frame_kind(scene) not in READ_SHOWS:  # an article is read, not flashed past
+            # An article is read and an animated explanation plays out; neither is flashed past.
+            if full_frame_kind(scene) not in READ_SHOWS and not scene.get("explain"):
                 lengths.extend(cuts)  # a soundbite counts toward the average
             limit = shot_limit("real_page" if real_page(scene) else full_frame_kind(scene) or "")
             if max(cuts) > limit + 0.005:
@@ -483,7 +485,7 @@ def documentary_pace(episode):
                         f"{TITLE_SHARE_MAX:.0%} and use keyword overlays on footage or marked photos")
     bleed, pictures = full_bleed_share(episode)
     framed = pictures - bleed
-    if pictures and framed / pictures > FRAMED_SHARE_MAX + 1e-9:
+    if pictures > 1 and framed / pictures > FRAMED_SHARE_MAX + 1e-9:  # one photo alone is no pattern
         warnings.append(f"{framed} of {pictures} photo shots sit in the photo frame; frame at most half and let the "
                         "rest fill the screen (style: full-bleed)")
     for scene in scenes:

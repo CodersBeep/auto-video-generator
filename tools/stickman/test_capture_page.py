@@ -48,9 +48,15 @@ class LocateTests(unittest.TestCase):
         words = [("Masthead", [[100, 50, 300, 60]]), ("quote", [[100, 300, 80, 20]]), ("footer", [[100, 3000, 80, 20]])]
         found = [capture_page.locate(words, "quote")]
         web = capture_page.crop_box(words, found, 1000, 4000, whole=False)
-        self.assertEqual(web[1], 20)
-        self.assertLess(web[3], 600)
-        self.assertEqual(capture_page.crop_box(words, found, 1000, 4000, whole=True)[3], 3050)
+        self.assertEqual(web[1], 0)  # from the very top: the masthead stays
+        self.assertLess(web[3], 1000)
+        self.assertEqual(tuple(capture_page.crop_box(words, found, 1000, 4000, whole=True)), (0, 0, 1000, 4000))
+
+    def test_the_camera_line_covers_the_paragraph_and_not_the_next_column(self):
+        words = [("before", [[100, 100, 80, 20]]), ("quote", [[190, 100, 80, 20]]), ("after", [[280, 100, 80, 20]]),
+                 ("wider", [[100, 130, 300, 20]]), ("sidebar", [[600, 100, 80, 20]])]
+        left, top, width, height = capture_page.line_box(words, capture_page.locate(words, "quote"))
+        self.assertEqual((left, top, width, height), (100, 100, 300, 20))
 
 
 @unittest.skipUnless(HAS_POPPLER, "poppler is not installed")
@@ -119,7 +125,7 @@ class WebTests(unittest.TestCase):
         colours = {image.getpixel((x, y)) for x in range(0, image.width, 7) for y in range(0, image.height, 7)}
         self.assertNotIn((255, 0, 0), colours)
         self.assertNotIn((255, 0, 255), colours)
-        self.assertLess(image.height, 1200)
+        self.assertLess(image.height, image.width * 1.5)  # cropped a little past the quote, not the 3,000 px below it
         self.assertEqual(len(record["quotes"][0]["words"]), 2)
 
 

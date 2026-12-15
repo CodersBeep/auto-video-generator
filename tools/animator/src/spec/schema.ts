@@ -857,9 +857,12 @@ export const RealPageCapture = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   words: z.array(z.array(z.tuple([fraction, fraction, fraction, fraction])).min(1)).min(1).max(40),
+  /** The whole printed line or lines the quote sits on, which the camera frames. */
+  line: z.tuple([fraction, fraction, fraction, fraction]).optional(),
   /** Where each of page.marks sits on the picture, by its text (docs/plan-effects-and-script.md's extra marks). */
   marks: z.array(z.object({text: z.string().min(1).max(120),
-    words: z.array(z.array(z.tuple([fraction, fraction, fraction, fraction])).min(1)).min(1).max(40)}).strict())
+    words: z.array(z.array(z.tuple([fraction, fraction, fraction, fraction])).min(1)).min(1).max(40),
+    line: z.tuple([fraction, fraction, fraction, fraction]).optional()}).strict())
     .max(2).optional(),
 }).strict();
 export const Page = z.object({
@@ -884,7 +887,7 @@ export const Page = z.object({
   const text = page.lines.join("");
   if (page.photo && page.photos) ctx.addIssue({code: "custom", path: ["photos"], message: "Give one inset photo or swapping photos, not both"});
   page.marks?.forEach((mark, i) => {
-    if (!text.includes(mark.text)) ctx.addIssue({code: "custom", path: ["marks", i, "text"], message: "Use an exact substring of the page text"});
+    if (!text.includes(mark.text) && !page.real?.marks?.some(found => found.text === mark.text)) ctx.addIssue({code: "custom", path: ["marks", i, "text"], message: "Use an exact substring of the page text"});
   });
   page.photos?.forEach((photo, i) => {
     if (i && photo.start < page.photos![i - 1].start) ctx.addIssue({code: "custom", path: ["photos", i, "start"], message: "The swapping photos come in order"});

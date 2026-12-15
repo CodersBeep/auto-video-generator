@@ -99,8 +99,9 @@ const AIR = {ground: 780, perMetre: 2, low: "300 ft", lowMetres: 91.44, high: "3
 function AirDrop({at, label}: Draw) {
   const lowY = AIR.ground - AIR.lowMetres * AIR.perMetre;
   const highY = AIR.ground - AIR.highMetres * AIR.perMetre;
-  const plan = at("plan"), real = at("real");
-  // Each plane reaches the drop point DROP_AT s into its step, so the crates are down within EXPLAIN_STEP.
+  // Each plane reaches the drop point DROP_AT s into its step, so the crates are down within EXPLAIN_STEP, then
+  // both are slowed so the eye can follow the fall: the last crate lands as the step's reading time ends.
+  const plan = at("plan") * 0.75, real = at("real") * 0.65;
   const speed = (AIR.dropX + 100) / DROP_AT;
   const planX = -100 + speed * plan, planDrop = DROP_AT;
   const realX = -100 + speed * real, realDrop = DROP_AT;
@@ -225,7 +226,8 @@ function FalseLabel({at, label}: Draw) {
   const total = count(label("count"));
   const loaded = Math.round(total * run(load, 0.2, EXPLAIN_STEP - 0.2, "linear"));
   const slide = run(load, 0, 0.6);
-  const cx = 560 - 260 * slide, scale = 1 - 0.55 * slide;
+  // The labelled crate stays in view beside the plane, so the label can still be read when the voice names it.
+  const cx = 560 - 190 * slide, scale = 1 - 0.15 * slide;
   const hold = {x: 760, y: 300, w: 720, h: 380};
   const columns = Math.max(1, Math.ceil(Math.sqrt(total * hold.w / hold.h)));
   const cell = Math.min((hold.w - 40) / columns, (hold.h - 40) / Math.max(1, Math.ceil(total / columns)));
@@ -240,7 +242,7 @@ function FalseLabel({at, label}: Draw) {
       <text x={hold.x + hold.w / 2} y={hold.y - 60} textAnchor="middle" fill={YELLOW}
         style={{font: FONT, fontSize: 96}} stroke="#0008" strokeWidth={8} paintOrder="stroke">{loaded}</text>
     </g>}
-    <g transform={`translate(${cx} 540) scale(${scale})`} opacity={1 - run(load, 1.2, 0.5)}>
+    <g transform={`translate(${cx} 540) scale(${scale})`}>
       {/* The rifles sink into the crate as the lid closes, so none shows once it is shut. */}
       <clipPath id="explain-crate"><rect x={-200} y={-400} width={400} height={530} /></clipPath>
       <g clipPath="url(#explain-crate)">{[-120, -60, 0, 60, 120].map(dx => <g key={dx} transform={`translate(${dx} ${110 * close}) rotate(-8)`}>

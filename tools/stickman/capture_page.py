@@ -33,14 +33,14 @@ from PIL import Image
 
 from repo_paths import ROOT
 
-CAPTURE_VERSION = 1
+CAPTURE_VERSION = 3
 ANIMATOR = ROOT / "tools" / "animator"
-PDF_DPI = 150
+PDF_DPI = 300  # the camera goes close to the quote, so the print has to stay sharp
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff")
 # Room kept around the text when the margins are cropped, as a share of the picture's width.
 MARGIN = 0.03
 # A web capture keeps the page from its masthead to a little past the quote.
-BELOW_QUOTE = 0.30
+BELOW_QUOTE = 0.60
 
 
 class CaptureError(Exception):
@@ -74,6 +74,45 @@ def locate(words, quote):
     return found
 
 
+def line_box(words, quote):
+    """The quote's own lines at the full width of their paragraph or headline, as one box: the words beside it up to a
+    gap wider than a column's word spacing. The camera frames this, so a viewer reads the sentence and not half of it."""
+    boxes = [box for _, rects in words for box in rects]
+    found = [box for word in quote for box in word]
+    left = min(x for x, _, _, _ in found)
+    right = max(x + w for x, _, w, _ in found)
+    def printed_line(x, y, w, h):
+        row = sorted(box for box in boxes if abs(box[1] + box[3] / 2 - y - h / 2) < h * 0.5)
+        near, far = x, x + w
+        for box in reversed([box for box in row if box[0] < x]):
+            if near - box[0] - box[2] > 2 * h:
+                break
+            near = min(near, box[0])
+        for box in row:
+            if box[0] > x:
+                if box[0] - far > 2 * h:
+                    break
+                far = max(far, box[0] + box[2])
+        return near, far
+
+    for x, y, w, h in found:
+        near, far = printed_line(x, y, w, h)
+        left, right = min(left, near), max(right, far)
+    # The lines of the same paragraph or headline above and below can be wider; the camera has to fit them too.
+    for start, step in ((min(found, key=lambda box: box[1]), -1), (max(found, key=lambda box: box[1]), 1)):
+        at = start
+        for _ in range(3):
+            beside = [box for box in boxes if abs(box[3] - at[3]) < at[3] * 0.15 and left - box[2] < box[0] < right
+                      and 0.5 * at[3] < step * (box[1] - at[1]) < 2.2 * at[3]]
+            if not beside:
+                break
+            at = min(beside, key=lambda box: abs(box[1] - at[1]))
+            near, far = printed_line(*at)
+            left, right = min(left, near), max(right, far)
+    top = min(y for _, y, _, _ in found)
+    return [left, top, right - left, max(y + h for _, y, _, h in found) - top]
+
+
 def content_box(words, width, height):
     boxes = [box for _, rects in words for box in rects]
     if not boxes:
@@ -87,12 +126,15 @@ def content_box(words, width, height):
 
 
 def crop_box(words, quotes, width, height, *, whole):
-    """The part of the picture to keep: the text block with a margin, and for a web page only down to a little past
-    the last quote, so the masthead and the quote are both in the capture but the comments and footer are not."""
-    left, top, right, bottom = content_box(words, width, height)
-    if not whole:
-        last = max(y + h for quote in quotes for word in quote for _, y, _, h in word)
-        bottom = min(bottom, last + max(BELOW_QUOTE * (right - left), MARGIN * width))
+    """The part of the picture to keep: all of a document's page, its white margins included, so it reads as a sheet.
+    A web page keeps its top (a masthead is often a picture with no words), loses its empty sides, and ends a little
+    past the last quote, so the comments and footer are not in it."""
+    left, _, right, bottom = content_box(words, width, height)
+    top = 0
+    if whole:
+        return 0, 0, round(width), round(height)
+    last = max(y + h for quote in quotes for word in quote for _, y, _, h in word)
+    bottom = min(bottom, last + max(BELOW_QUOTE * (right - left), MARGIN * width))
     return tuple(round(value) for value in (left, top, right, bottom))
 
 
@@ -212,7 +254,8 @@ def capture(source, quotes, out, *, page=None, hide=(), now=None):
     record = {"capture": CAPTURE_VERSION, "source": source, **({"page": page} if page else {}),
               "captured": (now or datetime.date.today()).isoformat(), "width": cropped.width, "height": cropped.height,
               "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
-              "quotes": [{"text": quote, "words": words} for quote, words in zip(quotes, fractions(found, box))]}
+              "quotes": [{"text": quote, "words": boxes, "line": line[0][0]} for quote, boxes, line in
+                         zip(quotes, fractions(found, box), fractions([[[line_box(words, quote)]] for quote in found], box))]}
     sidecar(out).write_text(json.dumps(record, ensure_ascii=False) + "\n")
     return record
 
@@ -235,7 +278,7 @@ def read(image, quote):
         raise CaptureError(f"{image.name} was changed after it was captured; capture it again")
     for entry in record["quotes"]:
         if letters(entry["text"]) == letters(quote):
-            return record, entry["words"]
+            return {**record, "line": entry["line"]}, entry["words"]
     raise CaptureError(f"{image.name} was captured for other words, not {quote!r}; capture it again")
 
 

@@ -742,12 +742,14 @@ def real_page(beat, show, folder, notes=None):
     if not target.is_file():
         PAGE_CACHE.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(image, target)
-    real = {"src": f"images/pages/{name}", "width": record["width"], "height": record["height"], "words": words}
+    real = {"src": f"images/pages/{name}", "width": record["width"], "height": record["height"], "words": words,
+            "line": record["line"]}
     marks = []
     for mark in show.get("marks") or []:
         # docs/plan-effects-and-script.md's extra marks, drawn where the capture found their words
         try:
-            marks.append({"text": mark["text"], "words": capture_page.read(image, mark["text"])[1]})
+            found, boxes = capture_page.read(image, mark["text"])
+            marks.append({"text": mark["text"], "words": boxes, "line": found["line"]})
         except capture_page.CaptureError as error:
             if notes is not None:
                 notes.append(f"beat {beat['id']}: the mark on {mark['text']!r} is left off the real page: {error}")
@@ -771,7 +773,7 @@ def page_scene(beat, show, resolved, folder, notes=None, finder=None, documentar
               for at, word in shot_pacing.word_starts({"narration": beat["say"]})]
     if page.get("real"):
         page["start"] = cards.REAL_PAGE_LEAD  # the whole page shows, then the camera reaches the quote
-    page_card.time(page, spoken)
+    cards.time_page(page, spoken)
     for field in ("photo", "over_photo"):
         if picture := show.get(field):
             page[field] = picture.get("_photo") or resolve_photo(beat, picture["file"], f"{field}.file", resolved)

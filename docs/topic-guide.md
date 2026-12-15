@@ -143,7 +143,7 @@ Graphics hold up to 7 s, so a timeline of 4 events fits: give each event its yea
 | `the page needs 5.7s to come in and be read` | Highlight words spoken earlier, shorten the highlight, or move the next cut later. |
 | `a documentary beat over 6 s needs at least two shot types` | Add a host shot or a different picture type to that beat. |
 | `bare photos in a row` | Add `marks` or a `keyword` to one, or swap it for a clip. |
-| `non-host shots average 3.6 s` | Shorten the longest clips and pages: move the next cue earlier, or hand the second half of a long clip to the host (a host shot does not count in the average). Adding a cut to a short beat barely helps. |
+| `non-host shots average 3.9 s` | Shorten the longest clips and pages: move the next cue earlier, or hand the second half of a long clip to the host (a host shot does not count in the average). Adding a cut to a short beat barely helps. |
 | `is not spoken in this shot` | The `at_word` is missing from `say`, or comes before the previous cue. |
 | `no face was found under the name tag` | Move the circle onto the face (use `compile_topic.py marks <topic> <beat>`), or drop the label. |
 | `the date chip must start on a host shot` | Put the chip on a beat whose first show is the host. |
@@ -502,7 +502,7 @@ Put the narrator's lead-in in one beat, then the speech as its own beat with `sa
 
 **Real pages: the document itself**
 
-A court judgment, article or statement is shown as the real page: the whole page with its masthead or court heading for 1.5 s, then a slow push to the quoted line, which is highlighted as Tara says it. A real page holds 6 to 8 s.
+A court judgment, article or statement is shown as the real page: the whole page with its masthead or court heading for 1.5 s, then a slow push to the quoted sentence, framed at its full width, where the words are highlighted as Tara says them. A long web page opens on its masthead and headline and dissolves to the quote. A real page holds 6 to 8 s.
 
 ```json
 {"type": "page", "source": "Calcutta High Court judgment, 2000", "text": "…dropped by parachutes…",
@@ -512,7 +512,8 @@ A court judgment, article or statement is shown as the real page: the whole page
 
 - `image` is the saved capture, beside the topic; `capture` says where it came from: `from` (a web page or PDF address), `page` (PDF page number) and `hide` (CSS selectors of overlays to remove, such as an advert box).
 - Make the captures with `python3 tools/stickman/capture_page.py --topic <topic.json>`. It saves each page as a picture and finds the highlighted words on it; it fails if the words are not on the page, so a quote can never be wrong. Adverts, cookie boxes and empty slots are cropped out; the article itself is never altered. PDFs need `poppler` (`brew install poppler`); picture-only scans also need `tesseract`.
-- The extra `marks` of "Page 2.0" work on a real page too: the capture also finds each mark's words, so capture the page again after adding a mark (`--force`). A mark it cannot find is left off with a note.
+- The extra `marks` of "Page 2.0" work on a real page too: the capture also finds each mark's words, so capture the page again after adding a mark (`--force`). A mark it cannot find is left off with a note. The mark may sit anywhere on the page, not only in `text`.
+- Give a real page the last or only show of its beat: as the first show the next cue cuts it short. An old PDF on archive.org needs `id_` after the date in its address (`/web/20110121081225id_/http://…`), or the capture gets the archive's wrapper page.
 - Captures live in `topics/captures/`, which git ignores, so run the capture on the machine that renders.
 - A page with `image` but no `capture` still renders as typed text, and `check` notes that its source is missing. Typed pages (no `image`) remain for documents with no page to capture.
 
@@ -566,7 +567,7 @@ These are on top of the pacing rules below.
 | Rule | Limit | Fix |
 | --- | --- | --- |
 | One shot | footage and photos at most 4.5 s; articles and documents 5.5 s; a real page 6 to 8 s; an `explain` animation 10 s; graphics (map, timeline, compare, process, chart) 7 s; a full-frame number 5.5 s; the host 8 s | Add a show to the beat, often a host cutaway. |
-| Average non-host shot | aim for 2.6 s; fails over 3.5 s (articles and documents are not counted) | Cut to fresh pictures about every 2 s. |
+| Average non-host shot | aim for 2.6 s; fails over 3.8 s (articles, documents and `explain` animations are not counted) | Cut to fresh pictures about every 2 s. |
 | Beat over 6 s | needs 2 or more shot types | Mix the host with a clip, photo or page. |
 | Bare photos | never two in a row; at most 25% of shots | Add marks or a keyword, or use a clip. |
 | Framed photos | at most half the photo shots (clips are full screen and do not count) | Set `"style": "full-bleed"` on places and wide shots. |

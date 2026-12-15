@@ -41,14 +41,14 @@
    "id": "year",
    "claim": "The arms drop took place in December 1995.",
    "value": "1995",
-   "source": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+   "source": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
    "publisher": "Calcutta court judgment"
   },
   {
    "id": "rifles-asked",
    "claim": "On 18 August 1995 in Copenhagen, Bleach was asked to supply 2,500 assault rifles.",
    "value": "2,500",
-   "source": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+   "source": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
    "publisher": "Calcutta court judgment"
   },
   {
@@ -69,7 +69,7 @@
    "id": "loaded",
    "claim": "The arms were loaded at Burgas, Bulgaria, on 10 December 1995.",
    "value": "10 December 1995",
-   "source": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+   "source": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
    "publisher": "Calcutta court judgment"
   },
   {
@@ -83,7 +83,7 @@
    "id": "hours",
    "claim": "The plane landed at Varanasi at 17:34 and left at 22:00 local time, over four hours later.",
    "value": "4 hours",
-   "source": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+   "source": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
    "publisher": "Calcutta court judgment",
    "estimate": true
   },
@@ -91,28 +91,28 @@
    "id": "takeoff",
    "claim": "The plane left Varanasi at 22:00 local time.",
    "value": "10 p.m.",
-   "source": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+   "source": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
    "publisher": "Calcutta court judgment"
   },
   {
    "id": "landed-time",
    "claim": "The plane landed at Bombay at 01:39 hours on 22 December 1995.",
    "value": "1:39",
-   "source": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+   "source": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
    "publisher": "Calcutta court judgment"
   },
   {
    "id": "landed-date",
    "claim": "The plane landed at Bombay on 22 December 1995.",
    "value": "22 December 1995",
-   "source": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+   "source": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
    "publisher": "Calcutta court judgment"
   },
   {
    "id": "crew",
    "claim": "Five Latvian crew were arrested with Peter Bleach.",
    "value": "5",
-   "source": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+   "source": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
    "publisher": "Calcutta court judgment"
   },
   {
@@ -262,53 +262,35 @@
     {
      "id": "haul",
      "say": "By morning, cowherds had found huge parachutes in the fields, and the villagers were breaking open crates of rifles and carrying them away.",
-     "shows": [
-      {
-       "type": "page",
-       "style": "scan",
-       "source": "Calcutta trial court | Judgment",
-       "text": "On 18.12.95 in the morning some cow-boy of the locality to their utter surprise detected big size of parachutes with a number of wooden boxes …",
-       "highlight": "parachutes",
-       "image": "captures/court-parachutes.png",
-       "capture": {
-        "from": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
-        "page": 2
-       }
+     "show": {
+      "type": "page",
+      "style": "scan",
+      "source": "Calcutta trial court | Judgment",
+      "text": "On 18.12.95 in the morning some cow-boy of the locality to their utter surprise detected big size of parachutes with a number of wooden boxes and some other containers containing arms and ammunition. Initially the villagers after breaking open the wooden boxes started taking away as many arms as they could",
+      "highlight": "parachutes",
+      "image": "captures/court-parachutes.png",
+      "capture": {
+       "from": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
+       "page": 2
       },
-      {
-       "type": "clip",
-       "youtube": "VEjgn1GAU8A",
-       "start": 40.6,
-       "caption": "The weapons seized at Purulia",
-       "grade": "warm",
-       "at_word": "were",
-       "cover": [
-        {
-         "box": [
-          0.02,
-          0.72,
-          0.11,
-          0.25
-         ],
-         "kind": "crop"
-        }
-       ]
-      }
-     ]
+      "marks": [
+       {
+        "text": "breaking open the wooden boxes",
+        "kind": "underline",
+        "at_word": "breaking"
+       }
+      ]
+     }
     },
     {
      "id": "question",
      "say": "India had been warned weeks before, so why did nobody stop the plane? And why has the man who admits it never faced an Indian court?",
      "shows": [
       {
-       "type": "host"
-      },
-      {
        "type": "photo",
-       "search": "Purulia district West Bengal village",
-       "caption": "Purulia district, West Bengal",
+       "caption": "Countryside in Purulia district",
        "style": "full-bleed",
-       "at_word": "so"
+       "file": "File:Jhalda town in Purulia district 12.jpg"
       },
       {
        "type": "page",
@@ -337,9 +319,9 @@
      "shows": [
       {
        "type": "photo",
-       "search": "Copenhagen Nyhavn",
        "caption": "Copenhagen, Denmark",
-       "style": "full-bleed"
+       "style": "full-bleed",
+       "file": "File:Nyhavn, Copenhagen, 20220618 1728 7354.jpg"
       },
       {
        "type": "number",
@@ -476,16 +458,16 @@
        "steps": [
         {
          "step": "crate",
-         "at_word": "weapons"
+         "at_word": "Bulgaria,"
         },
         {
          "step": "label",
-         "at_word": "labelled"
+         "at_word": "weapons"
         },
         {
          "step": "count",
          "label": "77 cases",
-         "at_word": "technical"
+         "at_word": "go"
         }
        ]
       },
@@ -498,7 +480,7 @@
        "at_word": "and",
        "image": "captures/court-seal.png",
        "capture": {
-        "from": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+        "from": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
         "page": 3
        }
       }
@@ -507,70 +489,62 @@
     {
      "id": "route",
      "say": "The plane flies to Karachi, then crosses into India and lands at Varanasi to refuel.",
-     "shows": [
-      {
-       "type": "map",
-       "style": "glow",
-       "view": [
-        24.0,
-        12.0,
-        92.0,
-        48.0
-       ],
-       "pins": [
-        {
-         "label": "Burgas",
+     "show": {
+      "type": "map",
+      "style": "glow",
+      "view": [
+       24.0,
+       12.0,
+       92.0,
+       48.0
+      ],
+      "pins": [
+       {
+        "label": "Burgas",
+        "lat": 42.57,
+        "lon": 27.52,
+        "at": 0.2
+       },
+       {
+        "label": "Karachi",
+        "lat": 24.91,
+        "lon": 67.16,
+        "at_word": "Karachi,"
+       },
+       {
+        "label": "Varanasi",
+        "lat": 25.45,
+        "lon": 82.86,
+        "at_word": "India"
+       }
+      ],
+      "routes": [
+       {
+        "from": {
          "lat": 42.57,
-         "lon": 27.52,
-         "at": 0.2
+         "lon": 27.52
         },
-        {
-         "label": "Karachi",
+        "to": {
          "lat": 24.91,
-         "lon": 67.16,
-         "at_word": "Karachi,"
+         "lon": 67.16
         },
-        {
-         "label": "Varanasi",
+        "at": 0.4,
+        "curve": -0.12
+       },
+       {
+        "from": {
+         "lat": 24.91,
+         "lon": 67.16
+        },
+        "to": {
          "lat": 25.45,
-         "lon": 82.86,
-         "at_word": "India"
-        }
-       ],
-       "routes": [
-        {
-         "from": {
-          "lat": 42.57,
-          "lon": 27.52
-         },
-         "to": {
-          "lat": 24.91,
-          "lon": 67.16
-         },
-         "at": 0.4,
-         "curve": -0.12
+         "lon": 82.86
         },
-        {
-         "from": {
-          "lat": 24.91,
-          "lon": 67.16
-         },
-         "to": {
-          "lat": 25.45,
-          "lon": 82.86
-         },
-         "at_word": "crosses",
-         "curve": -0.12
-        }
-       ]
-      },
-      {
-       "type": "photo",
-       "file": "File:Russian Air Force Antonov An-26 Dvurekov-3.jpg",
-       "caption": "The same type of plane, an Antonov",
-       "at_word": "lands"
-      }
-     ]
+        "at_word": "India",
+        "curve": -0.12
+       }
+      ]
+     }
     },
     {
      "id": "runway",
@@ -581,13 +555,11 @@
       },
       {
        "type": "photo",
-       "search": "Varanasi airport Lal Bahadur Shastri",
-       "caption": "Varanasi airport today",
-       "at_word": "sits"
+       "file": "File:Russian Air Force Antonov An-26 Dvurekov-3.jpg",
+       "caption": "The same type of plane, an Antonov"
       },
       {
        "type": "number",
-       "at_word": "around",
        "value": "4 hours",
        "label": "On the runway at Varanasi"
       }
@@ -635,84 +607,67 @@
          "at_word": "metres"
         }
        ]
-      },
-      {
-       "type": "photo",
-       "file": "File:Jhalda town in Purulia district 12.jpg",
-       "caption": "Countryside in Purulia district",
-       "at_word": "guns",
-       "style": "full-bleed"
       }
      ]
     },
     {
      "id": "phuket",
      "say": "The plane just keeps going, to Calcutta for fuel, and then to Phuket, a beach resort in Thailand.",
-     "shows": [
-      {
-       "type": "map",
-       "style": "glow",
-       "view": [
-        78.0,
-        5.0,
-        104.0,
-        28.0
-       ],
-       "pins": [
-        {
-         "label": "Purulia",
+     "show": {
+      "type": "map",
+      "style": "glow",
+      "view": [
+       78.0,
+       5.0,
+       104.0,
+       28.0
+      ],
+      "pins": [
+       {
+        "label": "Purulia",
+        "lat": 23.36,
+        "lon": 85.97,
+        "at": 0.1
+       },
+       {
+        "label": "Calcutta",
+        "lat": 22.65,
+        "lon": 88.45,
+        "at": 0.8
+       },
+       {
+        "label": "Phuket",
+        "lat": 8.11,
+        "lon": 98.31,
+        "at": 1.6
+       }
+      ],
+      "routes": [
+       {
+        "from": {
          "lat": 23.36,
-         "lon": 85.97,
-         "at": 0.1
+         "lon": 85.97
         },
-        {
-         "label": "Calcutta",
+        "to": {
          "lat": 22.65,
-         "lon": 88.45,
-         "at": 0.8
+         "lon": 88.45
         },
-        {
-         "label": "Phuket",
+        "at": 0.3
+       },
+       {
+        "from": {
+         "lat": 22.65,
+         "lon": 88.45
+        },
+        "to": {
          "lat": 8.11,
-         "lon": 98.31,
-         "at": 1.6
-        }
-       ],
-       "routes": [
-        {
-         "from": {
-          "lat": 23.36,
-          "lon": 85.97
-         },
-         "to": {
-          "lat": 22.65,
-          "lon": 88.45
-         },
-         "at": 0.3
+         "lon": 98.31
         },
-        {
-         "from": {
-          "lat": 22.65,
-          "lon": 88.45
-         },
-         "to": {
-          "lat": 8.11,
-          "lon": 98.31
-         },
-         "at": 1.0,
-         "curve": 0.15
-        }
-       ]
-      },
-      {
-       "type": "clip",
-       "youtube": "narymTYg8a8",
-       "start": 10.0,
-       "caption": "Phuket, Thailand",
-       "grade": "warm",
-       "at_word": "Phuket,"
-      }
-     ]
+        "at": 1.0,
+        "curve": 0.15
+       }
+      ]
+     }
     },
     {
      "id": "hotel",
@@ -1012,9 +967,9 @@
       },
       {
        "type": "photo",
-       "search": "India Post red letter box",
-       "caption": "An Indian post box",
-       "at_word": "one"
+       "caption": "A post box in Calcutta",
+       "at_word": "one",
+       "file": "File:Red Postoffice box in Kolkata.jpg"
       }
      ]
     }
@@ -1035,6 +990,24 @@
        "caption": "West Bengal's government offices, Calcutta"
       },
       {
+       "type": "page",
+       "style": "scan",
+       "source": "CPI(M) Polit Bureau statement | 2011",
+       "text": "The RAW had alerted the Home Ministry and other authorities. Yet, the West Bengal Government was sent this information by registered post which reached after the arms drop.",
+       "highlight": "registered post",
+       "image": "captures/cpim-registered-post.png",
+       "capture": {
+        "from": "https://cpim.org/investigate-new-revelations-purulia-arms-drop/"
+       },
+       "at_word": "but"
+      }
+     ]
+    },
+    {
+     "id": "too-late",
+     "say": "That registered post reached them after the arms drop. The guns flew in all the way from Bulgaria, and they still beat a letter from Delhi.",
+     "shows": [
+      {
        "type": "clip",
        "youtube": "D2cINfeyHZQ",
        "start": 170.5,
@@ -1051,20 +1024,6 @@
          "kind": "crop"
         }
        ]
-      }
-     ]
-    },
-    {
-     "id": "too-late",
-     "say": "That registered post reached them after the arms drop. The guns flew in all the way from Bulgaria, and they still beat a letter from Delhi.",
-     "shows": [
-      {
-       "type": "page",
-       "style": "scan",
-       "source": "CPI(M) Polit Bureau statement | 2011",
-       "text": "The RAW had alerted the Home Ministry and other authorities. Yet, the West Bengal Government was sent this information by registered post which reached after the arms drop.",
-       "highlight": "registered post",
-       "image": "captures/cpim-registered-post.png"
       },
       {
        "type": "explain",
@@ -1141,7 +1100,7 @@
        "at_word": "religious",
        "image": "captures/court-too-much.png",
        "capture": {
-        "from": "https://web.archive.org/web/20110121081225/http://cbi.gov.in/dop/judgements/padc.pdf",
+        "from": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
         "page": 34
        }
       }
@@ -1150,36 +1109,17 @@
     {
      "id": "refused",
      "say": "As for Davy, Danish courts refused to hand him over in 2011, and again in 2024, fearing how he'd be treated in India.",
-     "shows": [
-      {
-       "type": "timeline",
-       "heading": "Will Denmark hand him over?",
-       "events": [
-        {
-         "year": 2011,
-         "label": "Refused",
-         "at": 0.4
-        },
-        {
-         "year": 2024,
-         "label": "Refused again",
-         "at": 1.8
-        }
-       ]
-      },
-      {
-       "type": "page",
-       "style": "article",
-       "source": "DR | 29 August 2024",
-       "text": "Domstol: Niels Holck skal ikke udleveres til retsforfølgelse i Indien",
-       "highlight": "skal ikke udleveres",
-       "at_word": "and",
-       "image": "captures/dr-refused.png",
-       "capture": {
-        "from": "https://www.dr.dk/nyheder/indland/domstol-niels-holck-skal-ikke-udleveres-til-retsforfoelgelse-i-indien"
-       }
+     "show": {
+      "type": "page",
+      "style": "article",
+      "source": "DR | 29 August 2024",
+      "text": "Domstol: Niels Holck skal ikke udleveres til retsforfølgelse i Indien",
+      "highlight": "skal ikke udleveres",
+      "image": "captures/dr-refused.png",
+      "capture": {
+       "from": "https://www.dr.dk/nyheder/indland/domstol-niels-holck-skal-ikke-udleveres-til-retsforfoelgelse-i-indien"
       }
-     ]
+     }
     },
     {
      "id": "ruling",
@@ -1212,10 +1152,10 @@
       },
       {
        "type": "photo",
-       "search": "Calcutta High Court building",
        "caption": "The Calcutta High Court",
        "style": "full-bleed",
-       "at_word": "front"
+       "at_word": "front",
+       "file": "File:Building of Calcutta High Court 05.jpg"
       }
      ]
     }
