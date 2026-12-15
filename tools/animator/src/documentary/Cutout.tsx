@@ -58,6 +58,19 @@ function SubjectPhoto({cutout, bar}: {
   </div>;
 }
 
+/** The object row's slots (docs/plan-effects-and-script.md step 2): things side by side, evenly across the area and
+ *  level in its middle, each as wide as the room allows up to 420 pixels, slightly tilted in turn. */
+export function rowSlots(count: number, area: {left: number; right: number; top: number; bottom: number}) {
+  const gap = 34;
+  const width = Math.min(420, (area.right - area.left - gap * (count - 1)) / count, (area.bottom - area.top) / 1.3);
+  const height = width * 1.22;
+  const used = width * count + gap * (count - 1);
+  const left = area.left + (area.right - area.left - used) / 2;
+  const y = (area.top + area.bottom) / 2;
+  return Array.from({length: count}, (_, i) => ({x: left + width / 2 + i * (width + gap), y, width, height,
+    angle: [-2, 2, -1, 3, -2][i]}));
+}
+
 export function CutoutGraphic({cutout, episode, theme, t, width, height}: {
   cutout: CutoutSpec; episode: EpisodeSpec; theme: Theme; t: number; width: number; height: number;
 }) {
@@ -67,7 +80,8 @@ export function CutoutGraphic({cutout, episode, theme, t, width, height}: {
     top: safe.top + (cutout.label ? 116 : 14), bottom: safe.bottom - 12};
   const contentWidth = area.right - area.left;
   const slots = cutout.layout === "wall" ? evidenceSlots(tilts.slice(0, cutout.items.length),
-    {...area, top: area.top + 12, bottom: area.bottom - 18}, 548, 565, 22) : [];
+    {...area, top: area.top + 12, bottom: area.bottom - 18}, 548, 565, 22)
+    : cutout.layout === "row" ? rowSlots(cutout.items.length, {...area, top: area.top + 12, bottom: area.bottom - 18}) : [];
   return <EvidenceStage width={width} height={height}
     style={{background: `radial-gradient(ellipse at 50% 44%, ${c.glow}, ${c.field} 59%, ${c.shade} 100%)`}}>
     <div aria-hidden style={{position: "absolute", inset: 0, opacity: .30,
@@ -111,9 +125,12 @@ export function CutoutGraphic({cutout, episode, theme, t, width, height}: {
       const slot = slots[i];
       const p = ease("out", (t - item.start) / EVIDENCE_IN);
       if (p <= 0) return null;
-      return <div key={i} style={{position: "absolute", left: slot.x - slot.width / 2, top: slot.y - slot.height / 2,
-        width: slot.width, height: slot.height, opacity: p,
-        transform: `translateY(${(1 - p) * 14}px) rotate(${slot.angle}deg) scale(${.9 + .1 * p})`,
+      // A row pops each thing in with a small overshoot as it is named; a wall lays its photos down.
+      const linear = Math.min(1, Math.max(0, (t - item.start) / EVIDENCE_IN));
+      const scale = cutout.layout === "row" ? .55 + .45 * (1 + 3.3 * (linear - 1) ** 3 + 2.3 * (linear - 1) ** 2) : .9 + .1 * p;
+      return <div key={i} data-cutout-item={cutout.layout} style={{position: "absolute", left: slot.x - slot.width / 2, top: slot.y - slot.height / 2,
+        width: slot.width, height: slot.height, opacity: cutout.layout === "row" ? ease("out", linear * 3) : p,
+        transform: `translateY(${(1 - p) * 14}px) rotate(${slot.angle}deg) scale(${scale})`,
         filter: "drop-shadow(0 0 31px #fff5d6b0) drop-shadow(7px 13px 5px #472a2360)"}}>
         <Polaroid seed={`wall/${i}/${item.photo.title}`} photo={item.photo} tone={item.tone} caption={item.caption} />
       </div>;

@@ -1,6 +1,6 @@
 import React from "react";
 import {Img, useVideoConfig} from "remotion";
-import {ClipGraphic, Credit, PhotoGraphic} from "../documentary/Photo";
+import {ClipGraphic, CourtesyCredits, Credit, PhotoGraphic} from "../documentary/Photo";
 import {DarkRoomBack, DarkRoomFinish, ROOM_TONES, type DarkRoom} from "./rooms";
 import {CAPTION_ZONE} from "../engine/Captions";
 import {ease, lerp} from "../engine/ease";
@@ -250,6 +250,29 @@ function WallScreen({screen, theme, t, fps, duration}: {screen: NonNullable<NonN
   return null;
 }
 
+/** How each backdrop tone treats the photo behind the host (docs/plan-effects-and-script.md step 1): grey for the
+ *  past, colour for today, and grey under red for the one shock line of a video. Always blurred and darkened, so the
+ *  host stays the subject and her captions stay readable. */
+export const HOST_BACKDROP_LOOK = {
+  past: {filter: "blur(12px) grayscale(1) contrast(1.05) brightness(.46)", tint: undefined},
+  today: {filter: "blur(12px) saturate(1.15) brightness(.5)", tint: undefined},
+  shock: {filter: "blur(12px) grayscale(1) contrast(1.1) brightness(.55)", tint: "#c0121c"},
+} as const;
+
+function Backdrop({backdrop, t, duration}: {backdrop: NonNullable<NonNullable<SceneSpec["host"]>["backdrop"]>;
+  t: number; duration: number}) {
+  const look = HOST_BACKDROP_LOOK[backdrop.tone];
+  // A slow push keeps the picture alive behind a still host; the tint fades up over the first half second.
+  const scale = lerp(1.08, 1.15, Math.min(1, t / Math.max(1, duration)));
+  const tint = ease("out", Math.min(1, t / 0.5));
+  return <div data-host-backdrop={backdrop.tone} style={{position: "absolute", inset: 0, overflow: "hidden", background: "#0b0b0d"}}>
+    <Img src={imageUrl(backdrop.photo.src)} alt="" style={{position: "absolute", inset: 0, width: "100%", height: "100%",
+      objectFit: "cover", filter: look.filter, transform: `scale(${scale.toFixed(4)})`}} />
+    {look.tint && <div style={{position: "absolute", inset: 0, background: look.tint, mixBlendMode: "multiply", opacity: 0.85 * tint}} />}
+    <div style={{position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 42%, transparent 35%, #000000a8 100%)"}} />
+  </div>;
+}
+
 export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scene: SceneSpec; t: number; theme: Theme}) {
   const id = `host-${React.useId().replace(/[^\w-]/g, "")}`;
   const {fps} = useVideoConfig();
@@ -269,7 +292,9 @@ export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scen
   const transform = `translate(${shift} 0) ${view.transform}`;
   const topLeft = view.map(SCREEN.x, SCREEN.y), bottomRight = view.map(SCREEN.x + SCREEN.width, SCREEN.y + SCREEN.height);
   const percent = (value: number, of: number) => `${(100 * value / of).toFixed(3)}%`;
+  const backdrop = scene.host?.backdrop;
   return <div style={{position: "absolute", inset: 0, overflow: "hidden"}}>
+    {backdrop && <Backdrop backdrop={backdrop} t={t} duration={scene.duration} />}
     <svg width="100%" height="100%" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" style={{position: "absolute", inset: 0}}>
       <defs>
         <radialGradient id={`${id}-wall`} cx=".48" cy=".44" r=".78">
@@ -283,7 +308,7 @@ export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scen
         </linearGradient>
       </defs>
       <g transform={transform}>
-        {dark ? <DarkRoomBack id={id} room={room as DarkRoom} /> : <>
+        {backdrop ? null : dark ? <DarkRoomBack id={id} room={room as DarkRoom} /> : <>
           <Shelves id={id} angle={angle} />
           <Lamp id={id} angle={angle} />
         </>}
@@ -294,6 +319,7 @@ export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scen
         </g>}
       </g>
     </svg>
+    <CourtesyCredits photos={[backdrop?.photo]} right={`${theme.spacing.safe_x * 100}%`} />
     {screen && scene.host?.screen && <div data-host-screen style={{position: "absolute", overflow: "hidden",
       left: percent(topLeft.x + shift, 1200), top: percent(topLeft.y, 675),
       width: percent(bottomRight.x - topLeft.x, 1200), height: percent(bottomRight.y - topLeft.y, 675),

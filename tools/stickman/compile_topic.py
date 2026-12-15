@@ -59,6 +59,7 @@ from pathlib import Path
 
 import commons
 import coverage
+import doc_effects
 import facts
 import images
 import clips
@@ -367,7 +368,10 @@ def story_scene(beat, show, cast, catalog, held, tradition, notes):
     return scene
 
 
-def map_scene(beat, show, previous, notes, resolved=None, folder=None):
+PICTURE_KEYS = ("file", "wikipedia_file", "url", "courtesy", "search", "_photo")
+
+
+def map_scene(beat, show, previous, notes, resolved=None, folder=None, finder=None):
     """A full-frame region map (documentary/RegionMap.tsx), written in the compact form maps.build expands in
     remotion_render.prepare. Elements with an `at_word` start where the word is estimated to fall, and move onto the
     spoken word once the voice is recorded. `previous` is the last map's view, for zoom_from "previous"."""
@@ -399,9 +403,24 @@ def map_scene(beat, show, previous, notes, resolved=None, folder=None):
         out = timed({"name": entry} if isinstance(entry, str) else entry)
         if out.get("changes_hands") is not None:
             out["changes_hands"] = timed(out["changes_hands"])
+        if flag := out.get("flag"):
+            # docs/plan-effects-and-script.md step 2: the country's flag fills its shape as it shades
+            doc_effects.check_flag_region(beat["id"], out["name"])
+            title = f"File:Flag of {out['name']}.svg" if flag is True else flag
+            out["flag"] = doc_effects.photo_record(resolve_photo(beat, title, "regions.flag", finder.files if finder
+                                                                 else resolved if resolved is not None else {}))
+            doc_effects.check_flag_licence(beat["id"], out["flag"])
+        return out
+
+    def face(index, entry):
+        out = timed({key: value for key, value in entry.items() if key not in PICTURE_KEYS})
+        out["photo"] = doc_effects.photo_record(resolve_picture(beat, entry, f"faces[{index}]", finder))
         return out
 
     spec["regions"] = [region(entry) for entry in show.get("regions") or []]
+    spec["faces"] = [face(index, entry) for index, entry in enumerate(show.get("faces") or [])]
+    if show.get("bubble"):
+        spec["bubble"] = timed(show["bubble"])
     spec["fronts"] = [timed(entry) for entry in show.get("fronts") or []]
     if show.get("place_label"):
         spec["place_label"] = show["place_label"]
@@ -540,9 +559,12 @@ def data_scene(beat, show):
     return plain_scene(beat, **{kind: card})
 
 
-def number_scene(beat, show):
+def number_scene(beat, show, finder=None):
     number = {**number_parts(show), "layout": "full", "start": NUMBER_LEAD,
               "duration": round(max(OVERLAY_LENGTH["number"], speech_seconds(beat["say"])), 2)}
+    if show.get("behind"):
+        # docs/plan-effects-and-script.md step 2: the figure over a dimmed picture; left out, number_backdrops borrows one
+        number["behind"] = {"photo": doc_effects.photo_record(resolve_picture(beat, show["behind"], "behind", finder))}
     return {"id": beat["id"], "narration": beat["say"], "setting": {"id": "plain"}, "actors": [], "props": [],
             "timeline": [], "camera": [{"t": 0, "shot": "wide"}], "number": number}
 
@@ -581,6 +603,22 @@ def show_photo(beat, show, resolved):
         raise ValueError(f"beat {beat['id']} show.{field} ({value}): {error}") from error
 
 
+def resolve_picture(beat, entry, field, finder):
+    """One picture from a topic: `_photo` (searched earlier), a Commons file, a wikipedia_file, a url with courtesy, or
+    a search the finder answers with an unused freely licensed picture."""
+    if "_photo" in entry:
+        return entry["_photo"]
+    if query := entry.get("search"):
+        choice = finder.pick(query)
+        if choice is None:
+            raise ValueError(f"beat {beat['id']} show.{field}.search ({query}): no unused freely licensed picture found")
+        finder.use(choice)
+        return choice[0]
+    if "file" in entry:
+        return resolve_photo(beat, entry["file"], f"{field}.file", finder.files)
+    return show_photo(beat, entry, finder.files)
+
+
 def host_scene(beat, show, resolved):
     host = {key: show[key] for key in ("framing", "gesture", "at_word") if key in show}
     if beside := show.get("beside"):
@@ -594,6 +632,21 @@ def host_scene(beat, show, resolved):
     # Left unwritten, the framing is chosen from the line's role once the shots are in order (plan_host_shots); until
     # then she stands at medium, which is also what a short or a story keeps.
     return {**plain_scene(beat, host={**host, "framing": "medium"}), AUTO_FRAMING: True}
+
+
+def host_backdrop(beat, show, chapter, finder, found):
+    """docs/plan-effects-and-script.md step 1: the blurred photo behind a host shot, its own or its chapter's, with its
+    tone; None keeps the studio. A chapter's photo is found once for all its host shots (`found` keeps it by chapter)."""
+    spec = doc_effects.backdrop_spec(show, chapter)
+    if spec is None:
+        return None
+    shared = spec is chapter.get("backdrop")
+    photo = found.get(chapter["id"]) if shared else None
+    if photo is None:
+        photo = doc_effects.photo_record(resolve_picture(beat, spec, "backdrop", finder))
+        if shared:
+            found[chapter["id"]] = photo
+    return {"photo": photo, "tone": doc_effects.backdrop_tone(spec, chapter["role"])}
 
 
 def title_scene(beat, show):
@@ -650,10 +703,11 @@ def clip_scene(beat, show, folder, *, placement=False):
     return plain_scene(beat, clip=clip)
 
 
-def page_scene(beat, show, resolved, folder):
+def page_scene(beat, show, resolved, folder, notes=None, finder=None):
     page = {key: show[key] for key in ("source", "url", "highlight", "mark", "style", "at_word") if key in show}
     excerpt = page_card.excerpt(show["text"], show["highlight"])
-    page["lines"] = page_card.lines(excerpt, inset="photo" in show, style=show.get("style", "book"))
+    inset = "photo" in show or "photos" in show
+    page["lines"] = page_card.lines(excerpt, inset=inset, style=show.get("style", "book"))
     page["start"] = page_card.DEFAULT_START
     spoken = [(at, at + 1 / WORDS_PER_SECOND, word)
               for at, word in shot_pacing.word_starts({"narration": beat["say"]})]
@@ -661,6 +715,13 @@ def page_scene(beat, show, resolved, folder):
     for field in ("photo", "over_photo"):
         if picture := show.get(field):
             page[field] = picture.get("_photo") or resolve_photo(beat, picture["file"], f"{field}.file", resolved)
+    if photos := show.get("photos"):
+        # docs/plan-effects-and-script.md step 2: the inset swaps as each thing is named
+        page["photos"] = [{**doc_effects.photo_record(resolve_picture(beat, entry, f"photos[{index}]", finder)),
+                           "at_word": entry["at_word"]} for index, entry in enumerate(photos)]
+    if photos or show.get("marks"):
+        doc_effects.time_page_extras(page, show, beat["say"], word_time, page_card.sweep_seconds,
+                                     notes if notes is not None else [], f"beat {beat['id']}")
     if clip := show.get("over_clip"):
         page["over_clip"] = resolve_clip(beat, clip, folder, "over_clip.")
     return plain_scene(beat, page=page)
@@ -803,7 +864,7 @@ def evidence_scene(beat, show, photos, articles):
     return plain_scene(beat, **{kind: picture})
 
 
-def board_scene(beat, show, resolved):
+def board_scene(beat, show, resolved, finder=None):
     kind = show["type"]
     key = cards.evidence_key(kind, show)
     fields = ("strings", "circles", "film") if kind == "board" else ("layout", "colour", "label")
@@ -819,8 +880,10 @@ def board_scene(beat, show, resolved):
     card[key] = []
     for i, (entry, start) in enumerate(zip(entries, starts)):
         item = {field: value for field, value in entry.items()
-                if field not in ("at", "file", "wikipedia_file", "url", "courtesy")}
-        if "file" in entry:
+                if field not in ("at", "file", "wikipedia_file", "url", "courtesy", "search")}
+        if "search" in entry:
+            item["photo"] = resolve_picture(beat, entry, f"{key}[{i}]", finder)
+        elif "file" in entry:
             item["photo"] = resolve_photo(beat, entry["file"], f"{key}[{i}].file", resolved)
         elif "wikipedia_file" in entry or "url" in entry:
             item["photo"] = show_photo(beat, entry, resolved)
@@ -988,11 +1051,14 @@ def event_starts(say, events):
     return starts
 
 
-def chronology_scene(beat, show):
-    """A full-frame timeline (documentary/Timeline.tsx): a long axis and a cursor travelling event to event."""
+def chronology_scene(beat, show, finder=None):
+    """A full-frame timeline (documentary/Timeline.tsx): a long axis and a cursor travelling event to event. With a
+    photo on every event it is a photo timeline: each photo hangs from its year as the camera slides along."""
     events = []
-    for event, start in zip(show["events"], event_starts(beat["say"], show["events"])):
+    for index, (event, start) in enumerate(zip(show["events"], event_starts(beat["say"], show["events"]))):
         out = {"year": str(event["year"]), "label": event["label"], "start": start}
+        if event.get("photo"):
+            out["photo"] = doc_effects.photo_record(resolve_picture(beat, event["photo"], f"events[{index}].photo", finder))
         if event.get("emblem"):
             out["emblem"] = event["emblem"]
         if event.get("at_word"):
@@ -1043,6 +1109,26 @@ def overlay(spec, ledger=()):
     if spec.get("at_word"):
         out["at_word"] = spec["at_word"]
     return kind, out, spec.get("at")
+
+
+def name_tags(entries, scene, beat_id, tagged, notes):
+    """docs/plan-effects-and-script.md step 1: over a photo, clip or host shot a name card with no style is a bold name
+    tag, and each person gets one tag, the first time they appear. A later tag for the same name is dropped and noted;
+    `tagged` maps each tagged name to the beat that tagged it."""
+    footage = bool(scene.get("photo") or scene.get("clip") or scene.get("host"))
+    kept = []
+    for kind, out, at in entries:
+        if kind == "person" and out.get("layout") == "over" and footage and not out.get("style"):
+            out["style"] = "tag"
+        if kind == "person" and out.get("style") == "tag":
+            name = out["name"].casefold()
+            if name in tagged:
+                notes.append(f"{beat_id}: {out['name']} already has a name tag in {tagged[name]}; a person gets one "
+                             "tag, the first time they appear, so this one is left out")
+                continue
+            tagged[name] = beat_id
+        kept.append((kind, out, at))
+    return kept
 
 
 def line_room(scenes, index):
@@ -1359,7 +1445,20 @@ def named_picture_fields(show):
         for field in ("photo", "over_photo"):
             if file := show.get(field, {}).get("file"):
                 yield f"{field}.file", file
+        for index, entry in enumerate(show.get("photos") or []):
+            if entry.get("file"):
+                yield f"photos[{index}].file", entry["file"]
         return
+    # docs/plan-effects-and-script.md: the pictures the new effects name, so a search never repeats one of them
+    for field in ("backdrop", "behind"):
+        if isinstance(show.get(field), dict) and show[field].get("file"):
+            yield f"{field}.file", show[field]["file"]
+    for index, entry in enumerate(show.get("faces") or []):
+        if entry.get("file"):
+            yield f"faces[{index}].file", entry["file"]
+    for index, entry in enumerate(show.get("events") or []):
+        if isinstance(entry, dict) and (entry.get("photo") or {}).get("file"):
+            yield f"events[{index}].photo.file", entry["photo"]["file"]
     for field in ("file", "photo", "portrait"):
         if show.get(field):
             yield field, show[field]
@@ -1380,6 +1479,8 @@ class PhotoFinder:
                  for beat in chapter["beats"] for index, show in enumerate(beat.get("shows") or [beat["show"]])]
         self.named = [(beat, field, file) for beat, _, show in shows
                       if show["type"] != "clip" for field, file in named_picture_fields(show)]
+        self.named += [({"id": f"chapter-{chapter['id']}"}, "backdrop.file", chapter["backdrop"]["file"])
+                       for chapter in topic["chapters"] if (chapter.get("backdrop") or {}).get("file")]
         self.authored = {}
         for beat, index, show in shows:
             if show["type"] == "clip":
@@ -1613,6 +1714,8 @@ def compile_topic(topic, *, stage=True, folder=None):
     dark_chapters = (meta.get("chapter_style") == "dark" or not tradition
                      or meta.get("series", "").casefold() == "history stories")
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
+    tagged = {}  # name -> the beat that gave the person their name tag
+    chapter_backdrops = {}  # chapter id -> the photo behind its host shots
     sound_specs = {}
     youtube = []
     finder, resolved_articles = PhotoFinder(topic), {}
@@ -1680,11 +1783,11 @@ def compile_topic(topic, *, stage=True, folder=None):
             elif kind == "person":
                 scene = person_scene(beat, show, finder, resolved_photos, notes)
             elif kind == "timeline":
-                scene = chronology_scene(beat, show)
+                scene = chronology_scene(beat, show, finder)
             elif kind == "number":
-                scene = number_scene(beat, show)
+                scene = number_scene(beat, show, finder)
             elif kind == "map":
-                scene = map_scene(beat, show, last_view, notes, resolved_photos, folder)
+                scene = map_scene(beat, show, last_view, notes, resolved_photos, folder, finder)
                 last_view = scene["map"]["view"]
                 beside_clip = (show.get("beside") or {}).get("clip") or {}
                 if "youtube" in beside_clip or "youtube_search" in beside_clip:
@@ -1698,13 +1801,15 @@ def compile_topic(topic, *, stage=True, folder=None):
                 scene = process_scene(beat, show)
             elif kind == "host":
                 scene = host_scene(beat, show, resolved_photos)
+                if backdrop := host_backdrop(beat, show, chapter, finder, chapter_backdrops):
+                    scene["host"]["backdrop"] = backdrop
             elif kind in ("photo", "before_after"):
                 scene = photo_scene(beat, show, resolved_photos)
             elif kind == "clip":
                 scene = (plain_scene(beat, clip=clip_look(show)) if youtube_clip
                          else clip_scene(beat, show, folder or Path.cwd()))
             elif kind == "page":
-                scene = page_scene(beat, show, resolved_photos, folder or Path.cwd())
+                scene = page_scene(beat, show, resolved_photos, folder or Path.cwd(), notes, finder)
             elif kind == "split":
                 scene = split_scene(beat, show, resolved_photos, ledger)
             elif kind == "wave":
@@ -1714,7 +1819,7 @@ def compile_topic(topic, *, stage=True, folder=None):
             elif kind == "title":
                 scene = title_scene(beat, show)
             elif kind in ("board", "cutout"):
-                scene = board_scene(beat, show, resolved_photos)
+                scene = board_scene(beat, show, resolved_photos, finder)
             elif kind in cards.DATA_ITEMS:
                 scene = data_scene(beat, show)
             else:
@@ -1758,7 +1863,8 @@ def compile_topic(topic, *, stage=True, folder=None):
             if beside := scene.get("host", {}).get("beside"):
                 scene["duration"] = max(scene["duration"], round(beside["start"] + 0.35, 2))
             if beat.get("over"):
-                overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
+                overlays[beat["id"]] = name_tags([overlay(spec, ledger) for spec in beat["over"]], scene, beat["id"],
+                                                 tagged, notes)
             if youtube_clip:
                 youtube.append((scene, show, show.get("duration", scene["duration"])))
             beats_of[beat["id"]] = role
@@ -1767,6 +1873,8 @@ def compile_topic(topic, *, stage=True, folder=None):
                 written_transitions.add(beat["id"])
             scenes.append(scene)
     prepare_youtube_scenes(youtube, notes)
+    if documentary:
+        doc_effects.number_backdrops(scenes, shows)
     hand_offs(scenes)
     if documentary and dark_chapters:
         rotate_chapter_cards(scenes, chosen_looks)
@@ -1849,6 +1957,7 @@ def compile_topic(topic, *, stage=True, folder=None):
     # docs/plan-host-natural-narration.md: the host shots (1e), no dead air (3) and moves and cuts by meaning (4).
     if documentary:
         notes.extend(script_notes(topic))
+        notes.extend(doc_effects.script_checks(topic, sentences))
         notes.extend(plan_host_shots(scenes, roles))
         notes.extend(apply_pause_rules(scenes))
         notes.extend(plan_moves(scenes, shows, written_transitions))
@@ -2034,6 +2143,8 @@ WIDE_WORDS = re.compile(r"\b(crowds?|mountains?|peaks?|valley|rivers?|border|lin
 REVEAL_WORDS = re.compile(r"\b(\d{1,3}(?:,\d{3})+|\d{4,}|million|billion|surrender(?:ed)?|born|revealed?|turned out)\b", re.I)
 PUNCH_WORDS = re.compile(r"\b(\d{1,3}(?:,\d{3})+|\d+|missiles?|bomb|nuclear|killed|war|froze|tests?)\b", re.I)
 PUNCH_GAP = 15.0             # at most one punch-in this often
+MAX_LEAKS = 6                # docs/plan-effects-and-script.md: a light leak on every jump in time, at most 6 a video
+LATER_WORDS = re.compile(r"\b(?:years|decades|a century|centuries|months) later\b", re.I)
 NON_CUT_EVERY = 4            # at most one transition other than a cut in this many shots
 
 
@@ -2049,10 +2160,11 @@ def plan_moves(scenes, shows, kept=()):
     """Moves and cuts by meaning (plan 4). A photo nobody gave a move gets one from its line: a pull-out for a reveal
     or a big number, a pan across wide pictures, a punch-in on a hard word (one per 15 s), a detail zoom when it has
     marks, else a push-in; no two photos in a row with the same move, and each move peaks on its stressed word.
-    Transitions between archival pictures: cut by default, a light leak on a jump in years, a whip on "then" / "next", a dip to black into the
-    last chapter, and never more than one non-cut transition in four shots (written ones are kept). Returns notes."""
+    Transitions: a light leak on every jump in time (a new year, or "years later"), at most MAX_LEAKS a video and never
+    at a host shot's edge; between archival pictures otherwise a cut, or a whip on "then" / "next" no more than once
+    in four shots; a dip to black into the last chapter (written ones are kept). Returns notes."""
     notes, elapsed, last_punch, last_move = [], 0.0, -PUNCH_GAP, None
-    last_year, since_fancy = None, NON_CUT_EVERY
+    last_year, since_fancy, leaks = None, NON_CUT_EVERY, 0
     chapters = [i for i, scene in enumerate(scenes) if (scene.get("card") or {}).get("chapter")]
     for index, scene in enumerate(scenes):
         text = scene.get("narration", "")
@@ -2078,18 +2190,29 @@ def plan_moves(scenes, shows, kept=()):
         elif scene.get("narration") or scene.get("card"):
             last_move = None
         year = (TIME_JUMP.findall(text) or [None])[0]
+        jump = bool((year and last_year and year != last_year) or LATER_WORDS.search(text))
         if scene["id"] not in kept and not scene.get("card") and index:
             wanted = scene.get("transition_in", "cut")
-            if wanted in ("leak", "dissolve") and cards.photo_like(scenes[index - 1]) and cards.photo_like(scene):
-                jump = year and last_year and year != last_year
-                wanted = "whip" if WHIP_WORDS.search(text) else "leak" if jump else "cut"
-                if wanted != "cut" and since_fancy < NON_CUT_EVERY - 1:
-                    wanted = "cut"
-                scene["transition_in"] = wanted
+            # A timeline handing off pushes into the next shot under a dissolve (hand_offs), which stays.
+            edge = (scene.get("host") or scenes[index - 1].get("host") or scenes[index - 1].get("card")
+                    or (scenes[index - 1].get("chronology") or {}).get("hand_off"))
+            if jump and not edge and leaks < MAX_LEAKS:
+                # docs/plan-effects-and-script.md step 1: the light leak marks every jump in time, at most 6 a video.
+                wanted = "leak"
+            elif scene.get("host") or scenes[index - 1].get("host"):
+                wanted = "cut"  # host shots keep a plain cut at both edges
+            elif wanted in ("leak", "dissolve") and cards.photo_like(scenes[index - 1]) and cards.photo_like(scene):
+                wanted = "whip" if WHIP_WORDS.search(text) and since_fancy >= NON_CUT_EVERY - 1 else "cut"
+            scene["transition_in"] = wanted
+            if wanted == "leak":
+                leaks += 1
+                scene.pop("lead", None)
             if scene.get("transition_in", "cut") != "cut":
                 since_fancy = 0
             else:
                 since_fancy += 1
+        elif jump and scene["id"] in kept and scene.get("transition_in") == "leak":
+            leaks += 1
         if year:
             last_year = year
         elapsed += float(scene.get("duration", 0))
@@ -2267,6 +2390,10 @@ def main(argv=None):
     marking = commands.add_parser("marks", help="write a 10×10 source grid for a photo or clip shot")
     marking.add_argument("topic", type=Path)
     marking.add_argument("beat", help="beat id, or beat:shot-number for a beat with several pictures")
+    outlining = commands.add_parser("outline", help="the one-page outline (person, want, obstacle, question for each "
+                                    "chapter) to show the owner before any footage is searched")
+    outlining.add_argument("topic", type=Path)
+    outlining.add_argument("--out", type=Path, help="also write the outline to this Markdown file")
     compiling = commands.add_parser("compile", help="write the staged episode for a topic file")
     compiling.add_argument("topic", type=Path)
     compiling.add_argument("episode", type=Path)
@@ -2285,6 +2412,14 @@ def main(argv=None):
     if found:
         print("\n".join(found), file=sys.stderr)
         return 1
+    if args.command == "outline":
+        text, missing = doc_effects.outline(topic)
+        print(text, end="")
+        if args.out:
+            args.out.write_text(text, encoding="utf-8")
+        if missing:
+            print(f"note: write an outline for {', '.join(missing)} before the footage search", file=sys.stderr)
+        return 0
     if args.command == "marks":
         try:
             print(marks_image(topic, args.beat, args.topic.parent))

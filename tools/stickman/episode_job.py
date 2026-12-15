@@ -205,6 +205,7 @@ def topic_report(topic, draw=True, *, folder=None, quick=False, graphics=False):
 def quick_report(topic, found, *, graphics=False):
     """topic_report's quick check: each media-free stage on what it can read, every problem in one list."""
     import compile_topic
+    import doc_effects
     import facts
     import topic_timing
 
@@ -212,7 +213,9 @@ def quick_report(topic, found, *, graphics=False):
     stages = (("facts", lambda: facts.topic_problems(topic)),
               ("timing", lambda: topic_timing.timing_report(topic)),
               ("graphics", lambda: topic_timing.graphics_problems(topic)),
-              ("dates", lambda: ([], compile_topic.headline_date_warnings(topic))))
+              ("dates", lambda: ([], compile_topic.headline_date_warnings(topic))),
+              # docs/plan-effects-and-script.md part 2: the script rules a program can see
+              ("script", lambda: ([], doc_effects.script_checks(topic, compile_topic.sentences))))
     for name, stage in stages:
         try:
             result = stage()

@@ -37,6 +37,10 @@ WORLD_BOX = (-180.0, -58.0, 180.0, 80.0)
 ASPECT = 16 / 9
 FRAME_WIDTH = 1920
 MAX_REGIONS, MAX_PINS, MAX_ROUTES, MAX_LINES, MAX_FRONTS = 6, 8, 4, 4, 3
+MAX_FACES = 3                # docs/plan-effects-and-script.md step 2: faces in circles pinned to places
+VEHICLES = ("plane", "ship")
+BUBBLE_SECONDS = 3.5         # a speech bubble stays this long
+BUBBLE_WORDS = 8
 LABEL_LIMIT = 32
 COUNTRY_ALIASES = {
     "usa": "United States of America", "us": "United States of America", "u.s.": "United States of America",
@@ -459,9 +463,10 @@ def build(spec):
     routes_in = list(spec.get("routes") or [])
     lines_in = list(spec.get("lines") or [])
     fronts_in = list(spec.get("fronts") or [])
+    faces_in = list(spec.get("faces") or [])
     for name, items, limit in (("regions", regions_in, MAX_REGIONS), ("pins", pins_in, MAX_PINS),
                                ("routes", routes_in, MAX_ROUTES), ("lines", lines_in, MAX_LINES),
-                               ("fronts", fronts_in, MAX_FRONTS)):
+                               ("fronts", fronts_in, MAX_FRONTS), ("faces", faces_in, MAX_FACES)):
         if len(items) > limit:
             raise MapError(f"a map takes at most {limit} {name}")
 
@@ -504,6 +509,18 @@ def build(spec):
         if entry.get("side", "red") not in SIDES:
             raise MapError("a front's side is gold or red")
         fronts.append((entry, [[lon, lat] for _, lon, lat in through]))
+    faces = []
+    for entry in faces_in:
+        if not entry.get("photo"):
+            raise MapError("a face on a map needs its photo")
+        _, lon, lat = point(entry if "lat" in entry else entry.get("place") or entry["name"], pinned, prefer)
+        faces.append((entry, [round(lon, 4), round(lat, 4)]))
+    bubble = None
+    if said := spec.get("bubble"):
+        if len(str(said.get("text", "")).split()) > BUBBLE_WORDS:
+            raise MapError(f"a speech bubble holds at most {BUBBLE_WORDS} words")
+        _, lon, lat = point(said if "lat" in said else said.get("place"), pinned, prefer)
+        bubble = (said, [round(lon, 4), round(lat, 4)])
 
     # The camera ends on the view and everything drawn on it.
     drawn = [main_box(r["rings"]) for _, r in shaded]
@@ -511,10 +528,11 @@ def build(spec):
     drawn += [box_of([[lon, lat] for _, lon, lat in pts]) for _, pts in routes]
     drawn += [box_of([pt for path in paths for pt in path]) for _, paths in lines]
     drawn += [box_of(points) for _, points in fronts]
+    drawn += [box_of([at]) for _, at in faces] + ([box_of([bubble[1]])] if bubble else [])
     target = union(view, *drawn)
     width, height = target[2] - target[0], target[3] - target[1]
     # Pins and route ends need room for the marker and its label, not only their point.
-    pad = (0.18 if pinned or routes else 0.1) if requested_view != "world" else 0.0
+    pad = (0.18 if pinned or routes or faces or bubble else 0.1) if requested_view != "world" else 0.0
     to = grow(target, pad) if pad else target
     to = (to[0], max(-85.0, to[1]), to[2], min(85.0, to[3]))
     # Keep intentional site-scale boxes. A small named region needs more geographic context.
@@ -573,6 +591,7 @@ def build(spec):
     avoid = [p["at"] for p in pinned] + [[lon, lat] for _, pts in routes for _, lon, lat in pts]
     avoid += [pt for _, paths in lines for path in paths for pt in path[::max(1, len(path) // 80)]]
     avoid += [pt for _, points in fronts for pt in points] + [along([points], 0.5) for _, points in fronts]
+    avoid += [at for _, at in faces] + ([bubble[1]] if bubble else [])
     order = 0
     settle = camera["start"] + camera["duration"] if start else 0.4
     floor = max(0.0, settle - 0.4) if start else 0.0
@@ -588,6 +607,8 @@ def build(spec):
             raise MapError("a region's side is gold or red")
         if side != "gold":
             out["side"] = side
+        if entry.get("flag"):
+            out["flag"] = entry["flag"]  # a staged photo record: the flag fills the shape as it shades
         _timing(entry, out, settle + ELEMENT_GAP * order, floor)
         if (turn := entry.get("changes_hands")) is not None:
             turned = {"label": _label(turn["label"], "region label")} if turn.get("label") else {}
@@ -622,6 +643,10 @@ def build(spec):
         if entry.get("label"):
             out["label"] = _label(entry["label"], "route label")
             out["label_at"] = along([path], 0.5)
+        if vehicle := entry.get("vehicle"):
+            if vehicle not in VEHICLES:
+                raise MapError("a route's vehicle is plane or ship")
+            out["vehicle"] = vehicle
         record["routes"].append(_timing(entry, out, settle + ELEMENT_GAP * order, floor))
         order += 1
     record["fronts"] = []
@@ -635,6 +660,16 @@ def build(spec):
             out["label"] = _label(entry["label"], "front label")
             out["label_at"] = along([path], 0.5)
         record["fronts"].append(_timing(entry, out, settle + ELEMENT_GAP * order, floor))
+        order += 1
+    record["faces"] = []
+    for entry, at in faces:
+        out = {"name": _label(entry.get("name"), "face name"), "at": at, "photo": entry["photo"]}
+        record["faces"].append(_timing(entry, out, settle + ELEMENT_GAP * order, floor))
+        order += 1
+    if bubble:
+        said, at = bubble
+        out = {"text": str(said["text"]).strip(), "at": at, "duration": float(said.get("duration", BUBBLE_SECONDS))}
+        record["bubble"] = _timing(said, out, settle + ELEMENT_GAP * order, floor)
         order += 1
     if spec.get("place_label"):
         record["typed"] = {"text": _label(spec["place_label"], "place label"), "start": round(settle, 2)}
@@ -722,11 +757,13 @@ def inside(point, ring):
 
 def timed_elements(record):
     """Every element of a built map that comes in on a word or a time: (kind, entry)."""
-    for kind in ("regions", "lines", "pins", "routes", "fronts"):
+    for kind in ("regions", "lines", "pins", "routes", "fronts", "faces"):
         for entry in record.get(kind) or []:
             yield kind, entry
             if kind == "regions" and entry.get("turn"):
                 yield "turns", entry["turn"]
+    if record.get("bubble"):
+        yield "bubbles", record["bubble"]
 
 
 def last_moment(record):
@@ -735,6 +772,9 @@ def last_moment(record):
     end = camera.get("start", 0) + camera.get("duration", 0)
     for kind, entry in timed_elements(record):
         entrance = 0.82 if kind == "pins" and record.get("base") == "paper" else TURN_SECONDS if kind == "turns" else 0.6
+        if kind == "bubbles":
+            end = max(end, entry["start"] + entry.get("duration", BUBBLE_SECONDS))  # read while it stays
+            continue
         end = max(end, entry["start"] + entry.get("duration", entrance) + 1.2)
     if typed := record.get("typed"):
         end = max(end, typed["start"] + typing_seconds(typed["text"]) + 1.0)

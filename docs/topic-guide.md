@@ -28,7 +28,7 @@ You are writing one documentary topic file for the History Stories channel. The 
 **Workflow**
 
 1. **Research.** Open the source pages you take facts from; a search snippet is not a source. Write the `facts` ledger first. Every date, number and name in the narration must match a ledger entry.
-2. **Outline** with the episode shape below. Write `say` lines before choosing pictures.
+2. **Outline** with the episode shape below. Give each chapter an `outline` (who we follow, what they want, what stands in the way, the open question), run `python3 tools/stickman/compile_topic.py outline <topic.json> --out outline.md`, and show that page to the owner **before** any footage is searched. Then write `say` lines before choosing pictures.
 3. **Plan the graphics.** List each chapter's maps, timelines, compares, charts and processes before you look for footage, using the trigger lines below ("Graphics first"). Search footage only for what is left.
 4. **Find footage.** List candidates with `yt-dlp "ytsearch10:<query>" --print "%(id)s | %(title)s | %(channel)s | %(duration)s"`. Prefer archive channels: Prasar Bharati Archives, AP Archive, British Pathé, Reuters, ITN. Save the list to `storage/episodes/<id>/footage-candidates.md`. A fixed `youtube` id **must** have a `start`; get one from the code's own clean-shot finder, run from `tools/stickman`: `python3 -c "import clips; c=clips.youtube_candidate(clips.youtube_metadata(clips.youtube_url('ID'))); print(clips.auto_start(c, 3.5))"`. When you use one video twice, start the second use about 9 s later. Use `youtube_search` (no `start`) only for generic footage, and never for a key moment: searches often find nothing, or the wrong thing.
 5. **Check every soundbite by ear, in text.** Download the speech audio (`yt-dlp -f bestaudio -x --audio-format wav`), transcribe it with faster-whisper (`storage/cache/align-venv/bin/python`, model `small`, `word_timestamps=True`), and set `start` from the word times. Confirm the speaker and date from the video's own title card or transcript, not from its YouTube title alone. Write the `subtitles` yourself.
@@ -63,6 +63,29 @@ Every script follows this arc. A list of events in order is not a script.
 Weak hooks to avoid: a date on its own ("On 25 June 1975, a proclamation was signed"), background ("India became independent in 1947"), or a vague question ("What really happened?").
 
 Write for the ear: short punchy sentences after long ones, contractions, rhetorical questions, a dash before a reveal.
+
+**Script rules (December 2026, docs/plan-effects-and-script.md part 2)**
+
+1. **Hook in three moves:** a contrast, one small human detail, the question. Never open on a date: "A cowherd walks into his field in Bengal, and finds a parachute." beats "On a December night in 1995…".
+2. **One person to follow.** By the end of chapter 1 say who they are, what they want and what they could lose.
+3. **"But" and "so", not "and then".** Each beat is caused by the one before or gets in its way. If two beats can swap places, rewrite them.
+4. **One open question at all times.** Answer a question only when the next one is open.
+5. **One guessing moment a video:** give the clues, ask, pause, reveal.
+6. **Say the viewer's doubt once,** just before the twist.
+7. **One idea a line,** and a comparison for every big number ("660,000 American cars against 1,600 Japanese").
+8. **Why it matters today,** in one or two sourced lines.
+9. **The last line turns the first one around.**
+10. Accuracy rules stay: every fact in the ledger, every contested claim with its denial.
+
+`check` notes (they never fail the check) when the first beat opens on a date, the cold open asks no question, three
+beats in a row have no "but", "so" or "because", or one line reads out more than two figures (years don't count).
+
+A chapter's `outline` is four short lines, used only for the outline page:
+
+```json
+"outline": {"person": "Peter Bleach", "want": "to sell the guns and stay out of prison",
+  "obstacle": "the buyer wants to arm a militia", "question": "Why did the deal go on after he reported it?"}
+```
 
 **Talk to the viewer, don't read a textbook** (`check` notes the ones code can see)
 
@@ -259,7 +282,7 @@ The first picture starts with the line; each later one starts on a word that `ch
 | `say` | What the voice reads. Short spoken sentences; write numbers the way they should be read. |
 | `show` / `shows` | One picture, or pictures cut on words (a one-item `shows` is fine). Use one of them, not both. |
 | `pictures` | Extra image search queries; long photo beats are split and filled from these. |
-| `over` | Up to 3 overlays (`stamp`, `number`, `person`) laid over story and map pictures. A `number` with `style: "ring"` and a `person` with `style: "strap"` (red name strap) may also go over a photo, clip or host shot. |
+| `over` | Up to 3 overlays (`stamp`, `number`, `person`) laid over story and map pictures. A `number` with `style: "ring"` and a `person` (a bold name tag by default, or `style: "strap"` for the red name strap) may also go over a photo, clip or host shot. |
 | `transition` | How this beat comes in: `cut`, `dissolve`, `leak` (warm film burn), `fade-black`, `fade-white`, `whip`, `wipe`, `slide`, `double-exposure`. Leave out for the automatic choice: in a documentary a cut, with a light leak on a jump in years and a whip on "then" or "next" (at most 1 in 4 shots); plain cuts around the host. |
 | `hold` | Seconds of silence after the line; 0.4 at most, 0.75 before a chapter card or a soundbite (longer written holds are cut to these, except on the ending). |
 | `music` | `bed`, `low`, `silent` or `swell`. |
@@ -630,6 +653,53 @@ otherwise; left out, the compiler picks.
   `check` refuses them.
 - Thumbnails: `python3 tools/stickman/thumbnail.py photo.jpg "STILL PAYING" out.png --circle 0.62,0.40,0.16`
   (or `--arrow x1,y1,x2,y2`, `--focus x,y`, `--side right`). Use a real photo, never a silhouette.
+
+## Effects (December 2026)
+
+What docs/plan-effects-and-script.md, steps 1 and 2, added. All optional; one main effect a shot, and it must explain
+something. A picture field below takes one of `file`, `wikipedia_file`, `url` (with `courtesy`) or `search`, as
+everywhere else; every picture is credited like any photo.
+
+**Host backdrops.** A blurred, darkened photo of the subject behind the host in place of the studio.
+- On a chapter: `"backdrop": {"search": "rural Purulia village"}` puts it behind every host shot of that chapter.
+- On one host show: `{"type": "host", "backdrop": {"file": "File:…", "tone": "shock"}}`, or `"backdrop": "studio"` to
+  keep the studio for that shot.
+- `tone`: `past` (grey, the default), `today` (full colour, the default in the `legacy` chapter) or `shock` (red).
+  `shock` is for one host line a video, never a whole chapter; `check` refuses a second one.
+- Left out everywhere, the host stays in the studio as before.
+
+**Name tags.** A `person` in `over` on a photo, clip or host shot with no `style` is now a bold, slightly tilted name
+tag (`style: "tag"`); `style: "strap"` keeps the red news strap. Each person gets one tag, the first time they appear;
+`check` notes and drops a later one.
+
+**Page 2.0.** Every page now opens blurred and sharpens, and the camera leans toward each mark as it draws.
+- `marks`: up to two more marks after the `highlight`, each an exact phrase of `text`:
+  `{"text": "not acted upon", "colour": "red", "kind": "circle", "at_word": "acted"}`. `colour` is `yellow` or `red`
+  (red by default), `kind` is `highlight`, `underline` (the default) or `circle` (one or two words only). Without
+  `at_word` a mark follows the one before it by a second. A mark cut from the excerpt is noted and left out.
+- `photos`: 2 or 3 pictures that swap in the inset as each thing is named, in place of `photo`:
+  `"photos": [{"search": "rice husks", "at_word": "husks"}, {"search": "coconut shells", "at_word": "shells"}]`.
+  Each is `{file}` or `{search}` with an optional `at_word`; the first shows from the start.
+
+**Light leaks.** Automatic: the film-burn transition now runs on every jump in time (a new year, "N years later"),
+at most 6 a video, never into or out of the host or a chapter card, and never after a timeline that hands off.
+
+**Living map.** On a `map` show:
+- a region's `flag: true` fills it with "File:Flag of <name>.svg" (or give a Commons flag
+  file). The file must be public domain or CC0, and the flag must be the one of the period. India, Pakistan and China
+  take **no flag** until the owner decides how their borders are drawn: the compiler refuses it;
+- a route's `vehicle: "plane"` or `"ship"` rides along it as it draws;
+- `faces`: up to 3 `{name, place (or lat and lon), <picture>, at_word?}`, a face in a circle pinned to the place;
+- `bubble`: `{text, place (or lat and lon), at_word?}`, a speech bubble of 8 words at most, on screen 3.5 s.
+
+**Photo timeline.** Give every event of a `timeline` (2 to 5 events) a `photo` picture: the photos hang above the
+axis, the labels go under it and the camera slides from year to year. All events have a photo or none.
+
+**Object row.** A `cutout` with `layout: "row"` and 2 to 5 `items` (each a picture with a caption and an optional
+`at_word`) puts things side by side, each popping in as it is named.
+
+**Number backdrops.** A full-screen `number` now shows the chapter's last photo (or freely licensed clip) before it,
+dimmed, behind the figure. A courtesy or YouTube clip is never played again this way. `behind: <picture>` chooses one; `behind: false` keeps the plain card.
 
 ## Pacing rules and common errors
 

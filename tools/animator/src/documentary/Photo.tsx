@@ -53,6 +53,17 @@ export function CourtesyCredit({photo, source, right = "5%", bottom = "5%"}: {
   </div>;
 }
 
+/** One corner credit for the courtesy pictures an effect adds (host backdrop, map faces, photo timeline), clear of the
+ *  captions. Nothing is drawn when every picture is freely licensed: the description credits those. */
+export function CourtesyCredits({photos, right = "5%"}: {
+  photos: (Pick<PhotoSpec, "author" | "licence" | "courtesy"> | undefined)[]; right?: string;
+}) {
+  const names = photos.flatMap(photo => photo?.licence === "courtesy"
+    ? [(photo.courtesy || photo.author).replace(/^courtesy\s*:\s*/i, "")] : []);
+  return names.length ? <CourtesyCredit source={[...new Set(names)].join(" · ")} right={right}
+    bottom={`${100 * CAPTION_ZONE + 1.8}%`} /> : null;
+}
+
 /** Progress 0 to 1 over the shot, fastest at `peak` seconds when given (a move that lands on the stressed word). */
 export function peakProgress(t: number, duration: number, peak?: number) {
   const length = Math.max(duration, 0.01);

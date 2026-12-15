@@ -2,7 +2,8 @@ import React, {useLayoutEffect, useRef, useState} from "react";
 import {AbsoluteFill, Freeze, OffthreadVideo, useCurrentFrame} from "remotion";
 import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
-import {LINE_SWEEP, PAGE_CLIP_MAX, pageDisplayText, pageRows, pageSpokenPosition, pageWordSpacing} from "../spec/page";
+import {LINE_SWEEP, PAGE_CLIP_MAX, PAGE_FOCUS_IN, PAGE_MARK_IN, pageDisplayText, pageInset, pageRows, pageSpokenPosition,
+  pageWordSpacing, phraseRows} from "../spec/page";
 import {DEFAULT_PHOTO_SOURCE, type PageSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {imageUrl} from "../world/image-place";
@@ -16,7 +17,54 @@ const YELLOW = "#FFE500";
 const RED = "#D81E1E";
 const EDGE = "polygon(0 7%, 11% 2%, 28% 6%, 41% 0, 57% 6%, 72% 3%, 91% 7%, 100% 3%, 99% 94%, 84% 98%, 67% 94%, 52% 100%, 35% 95%, 22% 99%, 9% 94%, 0 98%)";
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
+const lerpNumber = (a: number, b: number, k: number) => a + (b - a) * k;
 type Box = {left: number; top: number; width: number; height: number};
+/** How far the camera leans in on the line being marked, and how long it takes to get there. */
+const MARK_ZOOM = 0.08;
+const MARK_TRAVEL = 0.8;
+
+/** A hand-drawn ring round one or two words: an ellipse a little wider than the words, drawn in one stroke that
+ *  overshoots its start, as a pen would. */
+export function circlePath(box: Box) {
+  const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+  const rx = box.width / 2 + box.height * 0.45, ry = box.height * 0.78;
+  const points = Array.from({length: 33}, (_, i) => {
+    const a = -Math.PI * 0.85 + (i / 32) * Math.PI * 2.18;
+    const wobble = 1 + 0.045 * Math.sin(i * 1.7);
+    return `${(cx + rx * wobble * Math.cos(a)).toFixed(1)} ${(cy + ry * wobble * Math.sin(a) - (i / 32) * ry * 0.12).toFixed(1)}`;
+  });
+  return `M${points.join(" L")}`;
+}
+
+/** An extra mark (page.marks): a highlight, an underline or a ring, drawing itself from its start. */
+function ExtraMark({mark, boxes, t, unit}: {mark: NonNullable<PageSpec["marks"]>[number]; boxes: Box[]; t: number; unit: number}) {
+  const progress = ease("out", clamp((t - mark.start) / PAGE_MARK_IN));
+  if (progress <= 0 || !boxes.length) return null;
+  const colour = mark.colour === "yellow" ? YELLOW : RED;
+  if (mark.kind === "circle") {
+    const box = {left: Math.min(...boxes.map(b => b.left)), top: Math.min(...boxes.map(b => b.top)),
+      width: Math.max(...boxes.map(b => b.left + b.width)) - Math.min(...boxes.map(b => b.left)),
+      height: Math.max(...boxes.map(b => b.top + b.height)) - Math.min(...boxes.map(b => b.top))};
+    return <svg data-page-mark="circle" style={{position: "absolute", left: 0, top: 0, overflow: "visible"}} width={1} height={1}>
+      <path d={circlePath(box)} fill="none" stroke={colour} strokeWidth={5 * unit} strokeLinecap="round"
+        strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - progress} />
+    </svg>;
+  }
+  const highlight = mark.kind === "highlight";
+  const total = boxes.reduce((sum, box) => sum + box.width, 0);
+  let before = 0;
+  return <>{boxes.map((box, index) => {
+    const share = clamp((progress * total - before) / box.width);
+    before += box.width;
+    if (share <= 0) return null;
+    return <div key={index} data-page-mark={mark.kind} style={{position: "absolute", left: box.left - unit, width: box.width + 2 * unit,
+      top: box.top + box.height * (highlight ? 0.12 : 0.9), height: box.height * (highlight ? 0.8 : 0.12),
+      clipPath: `inset(0 ${(1 - share) * 100}% 0 0)`, opacity: highlight ? (mark.colour === "yellow" ? 0.7 : 0.45) : 1,
+      mixBlendMode: highlight ? "multiply" : "normal"}}>
+      <AbsoluteFill style={{background: colour, clipPath: highlight ? EDGE : undefined}} />
+    </div>;
+  })}</>;
+}
 
 function PageClip({clip, t, fps, blur}: {clip: NonNullable<PageSpec["over_clip"]>; t: number; fps: number; blur: number}) {
   const current = useCurrentFrame();
@@ -42,7 +90,8 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
   const bodyWidth = width * Math.min(0.64, (1 - 2 * theme.spacing.safe_x - 0.014) / (1 + PAPER_PUSH));
   const insetWidth = bodyWidth * 0.265;
   const padding = (paperWidth - bodyWidth) / 2;
-  const textWidth = (index: number) => page.photo && index < 3 ? bodyWidth * 0.71 : bodyWidth;
+  const inset = page.photo ?? page.photos?.[0];
+  const textWidth = (index: number) => inset && index < 3 ? bodyWidth * 0.71 : bodyWidth;
   const marked = rows.flatMap((row, index) => row.mark ? [index] : []);
   const focus = ((marked[0] ?? 0) + (marked.at(-1) ?? 0) + 1) / 2;
   const top = Math.max(card ? 0.15 : 0.10, theme.spacing.safe_y + 0.035) * height;
@@ -55,6 +104,7 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
   const textTop = bodyTop - paperTop;
   const body = useRef<HTMLDivElement>(null);
   const [boxes, setBoxes] = useState<(Box | undefined)[]>([]);
+  const [markBoxes, setMarkBoxes] = useState<Box[][]>([]);
 
   useLayoutEffect(() => {
     if (!body.current) return;
@@ -83,18 +133,31 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
     const base = element.getBoundingClientRect();
     const scale = bodyWidth / base.width;
     const range = document.createRange();
-    setBoxes(rows.map((row, index) => {
-      const node = lines[index].firstChild;
-      if (!row.mark || !node) return undefined;
-      range.setStart(node, row.mark.start);
-      range.setEnd(node, row.mark.end);
+    const measure = (index: number, start: number, end: number): Box | undefined => {
+      const node = lines[index]?.firstChild;
+      if (!node) return undefined;
+      range.setStart(node, start);
+      range.setEnd(node, end);
       const box = range.getBoundingClientRect();
       return {left: (box.left - base.left) * scale, top: (box.top - base.top) * scale,
         width: box.width * scale, height: box.height * scale};
-    }));
-  }, [page.style, rows, bodyWidth, lineHeight, fontSize]);
+    };
+    setBoxes(rows.map((row, index) => row.mark ? measure(index, row.mark.start, row.mark.end) : undefined));
+    setMarkBoxes((page.marks ?? []).map(mark => phraseRows(page.lines, mark.text)
+      .map(([index, start, end]) => measure(index, start, end)).filter((box): box is Box => !!box)));
+  }, [page.style, page.marks, page.lines, rows, bodyWidth, lineHeight, fontSize]);
 
   const push = ease("inOut", t / Math.max(0.1, duration));
+  // Page 2.0 (docs/plan-effects-and-script.md): the page opens soft and sharpens, then the camera leans in on the line
+  // being marked, the highlight first and each extra mark as it draws.
+  const focusBlur = 6 * unit * (1 - ease("out", clamp(t / PAGE_FOCUS_IN)));
+  const targets = [{at: page.start, box: boxes.find(Boolean)},
+    ...(page.marks ?? []).map((mark, i) => ({at: mark.start, box: markBoxes[i]?.[0]}))]
+    .filter((target): target is {at: number; box: Box} => !!target.box && t >= target.at - MARK_TRAVEL);
+  const aim = targets.reduce((y, target) => lerpNumber(y, target.box.top + target.box.height / 2,
+    ease("inOut", clamp((t - target.at + MARK_TRAVEL) / MARK_TRAVEL))), bodyHeight / 2);
+  const lean = targets.length ? MARK_ZOOM * ease("inOut", clamp((t - targets[0].at + MARK_TRAVEL) / MARK_TRAVEL)) : 0;
+  const shown = pageInset(page, t);
   const elapsed = t - page.start;
   const spoken = pageSpokenPosition(page, elapsed);
   const creditBottom = `${100 * Math.max(CAPTION_ZONE, theme.spacing.safe_y) + 1.8}%`;
@@ -106,24 +169,31 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
     {page.over_clip && <PageClip clip={page.over_clip} t={t} fps={fps} blur={4 * unit} />}
     <article style={{position: "absolute", width: paperWidth, left: (width - paperWidth) / 2, top: paperTop,
       height: card ? bodyHeight + 2 * padding : height * 1.2, color: "#292119", isolation: "isolate",
-      transform: `scale(${1 + PAPER_PUSH * push})`,
-      transformOrigin: `50% ${textTop + bodyHeight / 2}px`,
-      filter: card ? `drop-shadow(0 ${12 * unit}px ${24 * unit}px #110d0b88)` : undefined}}>
+      transform: `translateY(${((bodyHeight / 2 - aim) * lean / MARK_ZOOM * 0.5).toFixed(2)}px) scale(${1 + PAPER_PUSH * push + lean})`,
+      transformOrigin: `50% ${textTop + aim}px`,
+      filter: [card ? `drop-shadow(0 ${12 * unit}px ${24 * unit}px #110d0b88)` : "",
+        focusBlur > 0.05 ? `blur(${focusBlur.toFixed(2)}px)` : ""].filter(Boolean).join(" ") || undefined}}>
       {card || page.style === "scan" ? <Paper seed={page.source} colour={paper} />
         : <><Paper seed={page.source} colour={paper} />
           {page.style === "book" && <AbsoluteFill style={{background: "linear-gradient(90deg, #b9a77f66, transparent 6%, transparent 95%, #cdb98f55)",
             mixBlendMode: "multiply"}} />}</>}
       {page.style === "article" && <div style={{position: "absolute", top: Math.max(height * 0.105, textTop - padding * 0.45), left: padding, right: padding,
         borderTop: `${2 * unit}px solid #655b4a`}} />}
-      {page.photo && <figure style={{position: "absolute", margin: 0, right: padding, top: textTop,
+      {shown && <figure data-page-inset={page.photos ? page.photos.indexOf(shown.current as never) : 0}
+        style={{position: "absolute", margin: 0, right: padding, top: textTop,
         width: insetWidth, height: lineHeight * 2.85, padding: 4 * unit, boxSizing: "border-box",
         display: "grid", gridTemplateRows: "minmax(0, 1fr) auto", gap: 3 * unit,
         background: "#fffdf3", transform: "rotate(2deg)", boxShadow: "0 2px 5px #35261877"}}>
-        <EvidencePhoto photo={page.photo} style={{width: "100%", height: "100%", objectFit: "cover"}} />
+        <div style={{position: "relative", minHeight: 0}}>
+          {shown.previous && shown.fade < 1 && <EvidencePhoto photo={shown.previous} style={{position: "absolute",
+            width: "100%", height: "100%", objectFit: "cover"}} />}
+          <EvidencePhoto photo={shown.current} style={{position: "absolute", width: "100%", height: "100%", objectFit: "cover",
+            opacity: shown.fade, transform: `scale(${(1.06 - 0.06 * ease("out", shown.fade)).toFixed(4)})`}} />
+        </div>
         <div style={{position: "absolute", top: -4 * unit, left: "50%", width: 8 * unit, height: 8 * unit,
           borderRadius: "50%", background: "#a02e26", boxShadow: "0 1px 2px #332116"}} />
         <figcaption style={{maxHeight: lineHeight, overflow: "hidden"}}>
-          <EvidenceCredit photo={page.photo} size={11 * unit} />
+          <EvidenceCredit photo={shown.current} size={11 * unit} />
         </figcaption>
       </figure>}
       <div ref={body} style={{position: "absolute", left: padding, top: textTop, width: bodyWidth,
@@ -149,6 +219,8 @@ export function PageGraphic({page, theme, t, duration, width, height, fps}: {
             <AbsoluteFill style={{background: yellow ? YELLOW : RED, clipPath: yellow ? EDGE : undefined}} />
           </div>;
         })}
+        {(page.marks ?? []).map((mark, index) =>
+          <ExtraMark key={index} mark={mark} boxes={markBoxes[index] ?? []} t={t} unit={unit} />)}
       </div>
     </article>
     {/* A full-frame page is lit like a page under a desk lamp: warm in the middle, falling off to dark at the edges. */}

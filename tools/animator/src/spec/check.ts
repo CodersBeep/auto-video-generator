@@ -6,7 +6,7 @@ import {evaluate, revealStandIn} from "../engine/timeline";
 import {STAGE} from "../engine/layout";
 import {Recipe, RECIPE_OPTIONS} from "../world/recipe";
 import {ACTOR_VIEWS, AIRBORNE_POSES, Action, EFFECTS, EMOTIONS, Episode, type EpisodeSpec, type SceneSpec, FRONT_HEADS, HAIR, HEADS, HEADWEAR, HUMAN_RIGS, OUTFITS, PATHS, POSES, RIGS, SHOTS, SKINS,
-  KEYWORD_IN, TRANSITIONS} from "./schema";
+  KEYWORD_IN, TRANSITIONS, FOOTAGE_PERSON_STYLES} from "./schema";
 
 /** Every action name, read from the schema so the list never drifts. */
 const ACTIONS = Action.options.flatMap((o) => {
@@ -26,7 +26,7 @@ import {quoteShown} from "../documentary/QuoteCard";
 import {personTimes} from "../documentary/PersonCard";
 import {SILHOUETTE_RISE} from "../documentary/Silhouette";
 import {chronologyDone, overlappingLabels, timelineLayout, TRAVEL} from "../documentary/Timeline";
-import {pageSweepSeconds} from "./page";
+import {PAGE_MARK_IN, pageSweepSeconds} from "./page";
 import {documentDone, documentLayout} from "../documentary/Document";
 import {PHOTO_TEXT_IN, WIPE_SECONDS} from "../documentary/Photo";
 import {TITLE_ENTRANCE} from "./kinetic-title";
@@ -165,7 +165,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   // A vote-share ring and a red name strap are made for footage, so they may sit over a photo, clip or host shot.
   const footage = !!(scene.photo || (scene.clip && !scene.clip.soundbite) || scene.host);
   const ringOver = footage && scene.number?.layout === "over" && scene.number.style === "ring";
-  const strapOver = footage && scene.person?.layout === "over" && scene.person.style === "strap";
+  const strapOver = footage && scene.person?.layout === "over" && FOOTAGE_PERSON_STYLES.includes(scene.person.style);
   if (card && ((scene.stamp && !(scene.host && scene.stamp.style === "chip")) || (scene.number && !ringOver)
     || (scene.person && !strapOver))) {
     problems.push(`nothing goes over ${card}; give the stamp, number or name card its own beat`);
@@ -208,6 +208,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   };
   if (scene.board) reveals("the evidence board", scene.board.items, EVIDENCE_GAP, EVIDENCE_IN);
   if (scene.cutout?.layout === "wall") reveals("the photo wall", scene.cutout.items, EVIDENCE_GAP, EVIDENCE_IN);
+  if (scene.cutout?.layout === "row") reveals("the object row", scene.cutout.items, EVIDENCE_GAP, EVIDENCE_IN);
   if (scene.cutout?.layout === "subject") {
     reveals("the cutout icons", scene.cutout.icons, EVIDENCE_GAP, EVIDENCE_IN, false);
     for (const {icon} of scene.cutout.icons) {
@@ -229,6 +230,8 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     }
   }
   if (scene.page) late("the page", scene.page.start + pageSweepSeconds(scene.page) + READ_HOLD);
+  scene.page?.marks?.forEach((mark, i) => late(`the page's mark ${i + 2}`, mark.start + PAGE_MARK_IN + READ_HOLD));
+  if (scene.map?.bubble) late("the map's speech bubble", scene.map.bubble.start + Math.min(scene.map.bubble.duration, 1.5));
   if (scene.document) {
     const {document} = scene;
     late("the document", documentDone(document));
@@ -557,7 +560,7 @@ export function manifest() {
       board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
       cutout: "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
-      page: "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, over_photo?, over_clip?}: compiled excerpt rows with a narration-timed sweep and courtesy credit.",
+      page: "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, photos[]?, marks[]?, over_photo?, over_clip?}: compiled excerpt rows with a narration-timed sweep and courtesy credit; photos swap in the inset from their start, marks ({text, colour, kind, start}) draw after the highlight.",
       wiki: "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
       search: "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",
       headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, retrospective?, start}: sourced headline and timed highlight or reveal. retrospective: true displays a RETROSPECTIVE tag.",

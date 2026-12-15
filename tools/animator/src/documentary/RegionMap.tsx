@@ -1,5 +1,6 @@
 import React, {useMemo} from "react";
-import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
+import {AbsoluteFill, Img, useCurrentFrame, useVideoConfig} from "remotion";
+import {imageUrl} from "../world/image-place";
 import type {RegionMapSpec} from "../spec/schema";
 import {ease} from "../engine/ease";
 import {mix} from "../world/palette";
@@ -8,6 +9,7 @@ import {MapRelief} from "./MapRelief";
 import {GoldText} from "./Keyword";
 import {PaperGrain} from "../style/texture";
 import {CAPTION_ZONE} from "../engine/Captions";
+import {CourtesyCredits} from "./Photo";
 
 /**
  * A region map filling the frame, drawn from the Natural Earth outlines that tools/stickman/maps.py cut for the scene.
@@ -72,6 +74,28 @@ export function cameraAt(map: RegionMapSpec, t: number, duration: number, aspect
   const settled = map.camera.from ? start + moving : 0;
   const pushed = ease("inOut", (t - settled) / Math.max(0.5, duration - settled));
   return {...view, w: view.w * (1 - push * pushed)};
+}
+
+/** How long a face on a map takes to pop in, and how long a speech bubble takes to open and close. */
+export const FACE_IN = 0.45;
+export const BUBBLE_IN = 0.3;
+
+/** A small plane or ship travelling along a route (docs/plan-effects-and-script.md step 2), nose along +x. */
+export function vehiclePath(vehicle: "plane" | "ship", size: number) {
+  const s = size / 2;
+  return vehicle === "plane"
+    ? `M ${s} 0 L ${s * 0.55} ${-s * 0.12} L ${s * 0.1} ${-s * 0.12} L ${-s * 0.35} ${-s * 0.9} L ${-s * 0.55} ${-s * 0.9} ` +
+      `L ${-s * 0.25} ${-s * 0.12} L ${-s * 0.75} ${-s * 0.12} L ${-s * 0.95} ${-s * 0.42} L ${-s * 1.05} ${-s * 0.42} ` +
+      `L ${-s * 0.92} 0 L ${-s * 1.05} ${s * 0.42} L ${-s * 0.95} ${s * 0.42} L ${-s * 0.75} ${s * 0.12} L ${-s * 0.25} ${s * 0.12} ` +
+      `L ${-s * 0.55} ${s * 0.9} L ${-s * 0.35} ${s * 0.9} L ${s * 0.1} ${s * 0.12} L ${s * 0.55} ${s * 0.12} Z`
+    : `M ${s} 0 L ${s * 0.45} ${-s * 0.42} L ${-s * 0.9} ${-s * 0.42} L ${-s * 0.9} ${s * 0.42} L ${s * 0.45} ${s * 0.42} Z ` +
+      `M ${-s * 0.4} ${-s * 0.42} L ${-s * 0.4} ${-s * 0.75} L ${s * 0.05} ${-s * 0.75} L ${s * 0.05} ${-s * 0.42} Z`;
+}
+
+/** The box of a region's rings in plane units, for its flag to fill. */
+function planeBox(rings: LonLat[][], k: number) {
+  const xs = rings.flat().map(([lon]) => lon * k), ys = rings.flat().map(([, lat]) => -lat);
+  return {x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys)};
 }
 
 /** SVG path data for rings in plane units. */
@@ -234,6 +258,16 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
   map.regions.forEach((region, i) => {
     const shown = ease("out", (t - region.start) / 0.7);
     if (shown <= 0) return;
+    if (region.flag) {
+      // A flag-filled country: the flag, cropped to the country's shape, fades in under its shade.
+      const box = planeBox(region.rings as LonLat[][], k);
+      marks.push(<g key={`region-${i}-flag`} data-map-flag>
+        <defs><clipPath id={`${id}-flag-${i}`}><path d={shapes.regions[i]} transform={transform} /></clipPath></defs>
+        <image href={imageUrl(region.flag.src)} clipPath={`url(#${id}-flag-${i})`} preserveAspectRatio="xMidYMid slice"
+          opacity={0.88 * shown} x={(box.x - view.cx) * scale + width / 2} y={(box.y - view.cy) * scale + height / 2}
+          width={box.width * scale} height={box.height * scale} />
+      </g>);
+    }
     // Wave 3 D2: a region changing hands crossfades to the other side's colour, with a brief swell of its border.
     const turning = region.turn ? ease("inOut", (t - region.turn.start) / TURN_SECONDS) : 0;
     const tone = mix(sideColour(region.side, c), sideColour(region.side === "red" ? "gold" : "red", c), turning);
@@ -338,8 +372,15 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
     const tip = drawn[drawn.length - 1];
     const before = drawn.length > 1 ? drawn[drawn.length - 2] : points[0];
     const angle = Math.atan2(tip[1] - before[1], tip[0] - before[0]) * 180 / Math.PI;
+    if (route.vehicle) {
+      // The plane or ship rides the tip of the line, and settles on the end once it has drawn.
+      const parked = done ? clamp01(1 - (t - route.start - route.duration - 0.6) / 0.4) : 1;
+      if (parked > 0) marks.push(<path key={`route-${i}-vehicle`} data-map-vehicle={route.vehicle}
+        d={vehiclePath(route.vehicle, px(46))} transform={`translate(${tip[0]} ${tip[1]}) rotate(${angle})`}
+        fill={c.ink} stroke={c.background_edge} strokeWidth={px(2.5)} strokeLinejoin="round" opacity={parked} />);
+    }
     if (!done) {
-      marks.push(<circle key={`route-${i}-head`} cx={tip[0]} cy={tip[1]} r={px(10)} fill={c.highlight}
+      if (!route.vehicle) marks.push(<circle key={`route-${i}-head`} cx={tip[0]} cy={tip[1]} r={px(10)} fill={c.highlight}
         stroke={c.background_edge} strokeWidth={px(3)} />);
     } else {
       const size = px(26);
@@ -395,6 +436,55 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
       overlays.push(pill(`pin-label-${i}`, pin.label, [x, y], c.highlight, ease("out", (local - 0.35) / 0.45), spot));
     }
   });
+
+  // Faces in circles pinned to their places, popping in with a name under them.
+  map.faces.forEach((face, i) => {
+    const local = t - face.start;
+    if (local <= 0) return;
+    const [x, y] = toScreen(face.at as LonLat);
+    const grown = clamp01(local / FACE_IN);
+    const pop = ease("entrance", grown) * (1 + 0.1 * Math.sin(Math.PI * grown));
+    const size = px(150);
+    overlays.push(<div key={`face-${i}`} data-map-face style={{position: "absolute", left: x - size / 2, top: y - size * 1.15,
+      width: size, opacity: clamp01(local / 0.15), transform: `scale(${pop})`, transformOrigin: "50% 100%",
+      display: "flex", flexDirection: "column", alignItems: "center"}}>
+      <div style={{width: size, height: size, borderRadius: "50%", overflow: "hidden", border: `${px(5)}px solid ${c.accent}`,
+        boxShadow: "0 6px 22px rgba(0,0,0,0.55)", background: c.background_edge}}>
+        <Img src={imageUrl(face.photo.src)} alt="" style={{width: "100%", height: "100%", objectFit: "cover",
+          filter: "grayscale(1) contrast(1.08)"}} />
+      </div>
+      <div style={{marginTop: px(8), padding: `${px(4)}px ${px(14)}px`, borderRadius: px(6), background: c.pool,
+        color: c.ink, fontFamily: fontStack(theme, "text"), fontWeight: 700, fontSize: px(28), whiteSpace: "nowrap"}}>
+        {face.name}</div>
+    </div>);
+    taken.push({x: x - size / 2, y: y - size * 1.15, w: size, h: size * 1.4});
+  });
+
+  if (map.bubble) {
+    // A short speech bubble at a place: what someone said there, opening on its word and closing after it is read.
+    const {text, start, duration: held} = map.bubble;
+    const local = t - start;
+    const open = clamp01(local / BUBBLE_IN) * clamp01((held - local) / BUBBLE_IN);
+    if (local > 0 && open > 0) {
+      const [x, y] = toScreen(map.bubble.at as LonLat);
+      const size = px(38);
+      // Open away from the nearest face, so the bubble never covers its name.
+      const near = map.faces.map(face => toScreen(face.at as LonLat)[0] - x).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+      const tail = near !== undefined && near >= 0 ? 82 : near !== undefined ? 18 : 30;
+      overlays.push(<div key="bubble" data-map-bubble style={{position: "absolute", left: x, top: y - px(40),
+        transform: `translate(-${tail}%, -100%) scale(${0.6 + 0.4 * ease("out", open)})`, transformOrigin: `${tail}% 100%`,
+        opacity: open}}>
+        <div style={{position: "relative", padding: `${px(16)}px ${px(26)}px`, borderRadius: px(26), background: "#fffdf6",
+          color: "#16130f", fontFamily: fontStack(theme, "text"), fontWeight: 700, fontSize: size, maxWidth: width * 0.42,
+          lineHeight: 1.2, boxShadow: "0 8px 26px rgba(0,0,0,0.5)"}}>
+          “{text}”
+          <div style={{position: "absolute", left: `${tail - 4}%`, bottom: -px(22), width: 0, height: 0,
+            borderLeft: `${px(14)}px solid transparent`, borderRight: `${px(14)}px solid transparent`,
+            borderTop: `${px(24)}px solid #fffdf6`}} />
+        </div>
+      </div>);
+    }
+  }
 
   if (map.typed) {
     // Wave 3 D2: the place's name types itself onto the place as the camera arrives, a caret blinking behind it.
@@ -491,6 +581,7 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
           textShadow: paper ? "0 1px 4px #f3dfb9" : `0 2px 10px ${c.background_edge}`}}>{label.text}</div>;
       })}
       {overlays}
+      <CourtesyCredits photos={map.faces.map(face => face.photo)} right={`${theme.spacing.safe_x * 100}%`} />
       {heading && <div style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`,
         top: `${theme.spacing.safe_y * 100}%`, opacity: headingIn, transform: `translateY(${px(theme.motion.slide) * (1 - headingIn)}px)`}}>
         <div style={{fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: px(54), letterSpacing: "0.08em",

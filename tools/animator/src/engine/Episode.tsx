@@ -318,7 +318,16 @@ function hasCourtesyMedia(scene: EpisodeSpec["scenes"][number]): boolean {
   return scene.clip?.licence === "courtesy" || scene.photo?.licence === "courtesy" ||
     (cutout?.layout === "subject" && cutout.photo.licence === "courtesy") ||
     Boolean(scene.board?.items.some(item => item.kind === "photo" && item.photo.licence === "courtesy") ||
-      (cutout?.layout === "wall" && cutout.items.some(item => item.photo.licence === "courtesy")));
+      (cutout && cutout.layout !== "subject" && cutout.items.some(item => item.photo.licence === "courtesy"))) ||
+    effectPictures(scene).some(picture => picture.licence === "courtesy");
+}
+
+/** The pictures the effects of docs/plan-effects-and-script.md add to a scene (commons.effect_photos in Python). */
+export function effectPictures(scene: EpisodeSpec["scenes"][number]): {licence: string}[] {
+  const behind = scene.number?.behind;
+  const found: ({licence: string} | undefined)[] = [scene.host?.backdrop?.photo, ...(scene.page?.photos ?? []),
+    behind?.photo, behind?.clip, ...(scene.chronology?.events.map(event => event.photo) ?? [])];
+  return found.filter((picture): picture is {licence: string} => !!picture);
 }
 
 /** Full-frame pictures that can sit over the story's place (a scene's `backdrop`) instead of a flat card. */
