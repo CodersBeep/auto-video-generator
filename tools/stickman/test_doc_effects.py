@@ -145,14 +145,25 @@ class MapTest(unittest.TestCase):
 
     def test_the_compiler_names_the_flag_and_finds_the_faces(self):
         finder = Finder()
-        beat = {"id": "route", "say": "The plane flew from Pakistan to Kolkata, where Kim Davy waited."}
-        show = {"type": "map", "view": "country:India", "regions": [{"name": "Pakistan", "flag": True, "at_word": "Pakistan"}],
+        beat = {"id": "route", "say": "The plane flew from Nepal to Kolkata, where Kim Davy waited."}
+        show = {"type": "map", "view": "country:India", "regions": [{"name": "Nepal", "flag": True, "at_word": "Nepal"}],
                 "faces": [{"name": "Kim Davy", "place": "Kolkata", "search": "Kim Davy", "at_word": "Davy"}]}
         with mock.patch.object(ct, "resolve_photo", fake_photo):
             scene = ct.map_scene(beat, show, None, [], {}, None, finder)
-        self.assertEqual(scene["map"]["regions"][0]["flag"]["title"], "File:Flag of Pakistan.svg")
+        self.assertEqual(scene["map"]["regions"][0]["flag"]["title"], "File:Flag of Nepal.svg")
         self.assertEqual(scene["map"]["faces"][0]["photo"]["title"], "Search: Kim Davy")
         self.assertNotIn("search", scene["map"]["faces"][0])
+
+    def test_disputed_borders_take_no_flag_and_a_flag_is_public_domain(self):
+        beat = {"id": "route", "say": "The plane flew on."}
+        for name in ("India", "Pakistan", "China"):
+            with self.assertRaisesRegex(ValueError, "no flag on"):
+                ct.map_scene(beat, {"type": "map", "view": "country:India", "regions": [{"name": name, "flag": True}]},
+                             None, [], {}, None, Finder())
+        show = {"type": "map", "view": "country:Nepal", "regions": [{"name": "Nepal", "flag": True}]}
+        with mock.patch.object(ct, "resolve_photo", lambda *args: {**PHOTO, "licence": "CC BY-SA 4.0"}), \
+                self.assertRaisesRegex(ValueError, "public domain or CC0"):
+            ct.map_scene(beat, show, None, [], {}, None, Finder())
 
 
 class TimelineAndNumberTest(unittest.TestCase):
@@ -182,6 +193,12 @@ class TimelineAndNumberTest(unittest.TestCase):
         self.assertNotIn("behind", scenes[7]["number"])
         import clips
         self.assertEqual(clips.scene_clip(scenes[3])["src"], "clips/x.mp4")
+
+    def test_a_number_never_replays_a_courtesy_clip(self):
+        scenes = [{"id": "p", "photo": PHOTO}, {"id": "c", "clip": {"src": "clips/y.mp4", "licence": "courtesy"}},
+                  {"id": "n", "number": {"layout": "full", "value": 2500}}]
+        doc_effects.number_backdrops(scenes, {})
+        self.assertEqual(scenes[2]["number"]["behind"], {"photo": PHOTO})
 
     def test_a_written_behind_is_resolved(self):
         beat = {"id": "n", "say": "Two and a half thousand rifles."}

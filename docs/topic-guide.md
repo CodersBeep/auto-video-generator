@@ -685,7 +685,9 @@ tag (`style: "tag"`); `style: "strap"` keeps the red news strap. Each person get
 at most 6 a video, never into or out of the host or a chapter card, and never after a timeline that hands off.
 
 **Living map.** On a `map` show:
-- a region's `flag: true` fills it with "File:Flag of <name>.svg" (or give a Commons flag file);
+- a region's `flag: true` fills it with "File:Flag of <name>.svg" (or give a Commons flag
+  file). The file must be public domain or CC0, and the flag must be the one of the period. India, Pakistan and China
+  take **no flag** until the owner decides how their borders are drawn: the compiler refuses it;
 - a route's `vehicle: "plane"` or `"ship"` rides along it as it draws;
 - `faces`: up to 3 `{name, place (or lat and lon), <picture>, at_word?}`, a face in a circle pinned to the place;
 - `bubble`: `{text, place (or lat and lon), at_word?}`, a speech bubble of 8 words at most, on screen 3.5 s.
@@ -696,8 +698,8 @@ axis, the labels go under it and the camera slides from year to year. All events
 **Object row.** A `cutout` with `layout: "row"` and 2 to 5 `items` (each a picture with a caption and an optional
 `at_word`) puts things side by side, each popping in as it is named.
 
-**Number backdrops.** A full-screen `number` now shows the chapter's last photo or clip before it, dimmed, behind the
-figure. `behind: <picture>` chooses one; `behind: false` keeps the plain card.
+**Number backdrops.** A full-screen `number` now shows the chapter's last photo (or freely licensed clip) before it,
+dimmed, behind the figure. A courtesy or YouTube clip is never played again this way. `behind: <picture>` chooses one; `behind: false` keeps the plain card.
 
 ## Pacing rules and common errors
 

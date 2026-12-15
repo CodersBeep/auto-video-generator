@@ -4,6 +4,7 @@ import {AbsoluteFill, Img, useCurrentFrame, useVideoConfig} from "remotion";
 import {imageUrl} from "../world/image-place";
 import type {ChronologySpec, EpisodeSpec} from "../spec/schema";
 import {CAPTION_ZONE} from "../engine/Captions";
+import {CourtesyCredits} from "./Photo";
 import {ease} from "../engine/ease";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
 import {Icon} from "../world/icon";
@@ -329,6 +330,7 @@ export function TimelineGraphic({chronology, episode, theme, t, duration, width,
           background: c.accent}} />
       </div>}
       <SourceTag text={chronology.source_tag} theme={theme} height={height} />
+      <CourtesyCredits photos={chronology.events.map(event => event.photo)} right={`${theme.spacing.safe_x * 100}%`} />
       {/* Keep the captions' band clear: nothing of the timeline reaches below this line. */}
       <div data-caption-floor={height * (1 - CAPTION_ZONE)} />
     </AbsoluteFill>

@@ -1,6 +1,6 @@
 import React from "react";
 import {Img, useVideoConfig} from "remotion";
-import {ClipGraphic, Credit, PhotoGraphic} from "../documentary/Photo";
+import {ClipGraphic, CourtesyCredits, Credit, PhotoGraphic} from "../documentary/Photo";
 import {DarkRoomBack, DarkRoomFinish, ROOM_TONES, type DarkRoom} from "./rooms";
 import {CAPTION_ZONE} from "../engine/Captions";
 import {ease, lerp} from "../engine/ease";
@@ -319,6 +319,7 @@ export function HostDesk({episode, scene, t, theme}: {episode: EpisodeSpec; scen
         </g>}
       </g>
     </svg>
+    <CourtesyCredits photos={[backdrop?.photo]} right={`${theme.spacing.safe_x * 100}%`} />
     {screen && scene.host?.screen && <div data-host-screen style={{position: "absolute", overflow: "hidden",
       left: percent(topLeft.x + shift, 1200), top: percent(topLeft.y, 675),
       width: percent(bottomRight.x - topLeft.x, 1200), height: percent(bottomRight.y - topLeft.y, 675),

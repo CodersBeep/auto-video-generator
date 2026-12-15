@@ -37,7 +37,7 @@ export function phraseRows(lines: readonly string[], phrase: string): [number, n
 export const PAGE_MARK_IN = 0.6;
 export const PAGE_SWAP = 0.4;
 /** The page opens blurred and sharpens over this long (docs/plan-effects-and-script.md, page 2.0). */
-export const PAGE_FOCUS_IN = 0.6;
+export const PAGE_FOCUS_IN = 0.4;
 
 /** The swapping inset on screen at t, and how far the next one has faded in over it. */
 export function pageInset(page: Pick<PageSpec, "photo" | "photos">, t: number) {

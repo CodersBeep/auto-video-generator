@@ -9,6 +9,7 @@ import {MapRelief} from "./MapRelief";
 import {GoldText} from "./Keyword";
 import {PaperGrain} from "../style/texture";
 import {CAPTION_ZONE} from "../engine/Captions";
+import {CourtesyCredits} from "./Photo";
 
 /**
  * A region map filling the frame, drawn from the Natural Earth outlines that tools/stickman/maps.py cut for the scene.
@@ -467,14 +468,17 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
     if (local > 0 && open > 0) {
       const [x, y] = toScreen(map.bubble.at as LonLat);
       const size = px(38);
+      // Open away from the nearest face, so the bubble never covers its name.
+      const near = map.faces.map(face => toScreen(face.at as LonLat)[0] - x).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+      const tail = near !== undefined && near >= 0 ? 82 : near !== undefined ? 18 : 30;
       overlays.push(<div key="bubble" data-map-bubble style={{position: "absolute", left: x, top: y - px(40),
-        transform: `translate(-30%, -100%) scale(${0.6 + 0.4 * ease("out", open)})`, transformOrigin: "30% 100%",
+        transform: `translate(-${tail}%, -100%) scale(${0.6 + 0.4 * ease("out", open)})`, transformOrigin: `${tail}% 100%`,
         opacity: open}}>
         <div style={{position: "relative", padding: `${px(16)}px ${px(26)}px`, borderRadius: px(26), background: "#fffdf6",
           color: "#16130f", fontFamily: fontStack(theme, "text"), fontWeight: 700, fontSize: size, maxWidth: width * 0.42,
           lineHeight: 1.2, boxShadow: "0 8px 26px rgba(0,0,0,0.5)"}}>
           “{text}”
-          <div style={{position: "absolute", left: "26%", bottom: -px(22), width: 0, height: 0,
+          <div style={{position: "absolute", left: `${tail - 4}%`, bottom: -px(22), width: 0, height: 0,
             borderLeft: `${px(14)}px solid transparent`, borderRight: `${px(14)}px solid transparent`,
             borderTop: `${px(24)}px solid #fffdf6`}} />
         </div>
@@ -577,6 +581,7 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
           textShadow: paper ? "0 1px 4px #f3dfb9" : `0 2px 10px ${c.background_edge}`}}>{label.text}</div>;
       })}
       {overlays}
+      <CourtesyCredits photos={map.faces.map(face => face.photo)} right={`${theme.spacing.safe_x * 100}%`} />
       {heading && <div style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`,
         top: `${theme.spacing.safe_y * 100}%`, opacity: headingIn, transform: `translateY(${px(theme.motion.slide) * (1 - headingIn)}px)`}}>
         <div style={{fontFamily: fontStack(theme, "display"), fontWeight: 700, fontSize: px(54), letterSpacing: "0.08em",

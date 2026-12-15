@@ -15,6 +15,14 @@ import {RELIEF_DIR} from "../documentary/MapRelief";
 import type {EpisodeSpec} from "./schema";
 import {IMAGE_ROOT} from "./images-root";
 
+/** The photos the effects of docs/plan-effects-and-script.md add to a scene (commons.effect_photos in Python). */
+export function effectPhotos(scene: EpisodeSpec["scenes"][number]) {
+  const found = [scene.host?.backdrop?.photo, ...(scene.page?.photos ?? []),
+    ...(scene.map?.regions.map(region => region.flag) ?? []), ...(scene.map?.faces.map(face => face.photo) ?? []),
+    ...(scene.chronology?.events.map(event => event.photo) ?? []), scene.number?.behind?.photo];
+  return found.filter((photo): photo is NonNullable<typeof photo> => !!photo);
+}
+
 export function stageImages(episode: EpisodeSpec, folder: string, warn: (message: string) => void = console.warn):
   {episode: EpisodeSpec; publicDir: string} {
   const publicDir = mkdtempSync(path.join(os.tmpdir(), "animator-public-"));
@@ -55,6 +63,7 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         ...(scene.map_beside?.photo ? [scene.map_beside.photo] : []),
         ...(scene.host?.screen?.photo ? [scene.host.screen.photo] : []),
         ...(scene.person?.photo ? [scene.person.photo] : []),
+        ...effectPhotos(scene),
       ];
       for (const photo of photos) {
         if (photo && !usable(photo.src, scene.id, true)) {
@@ -62,7 +71,8 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
           throw new Error(`scene ${scene.id}: ${kind} ${photo.src} is missing`);
         }
       }
-      const clip = scene.clip ?? scene.page?.over_clip ?? scene.map_beside?.clip ?? scene.host?.screen?.clip;
+      const clip = scene.clip ?? scene.page?.over_clip ?? scene.map_beside?.clip ?? scene.host?.screen?.clip
+        ?? scene.number?.behind?.clip;
       if (clip && !usable(clip.src, scene.id, true)) {
         throw new Error(`scene ${scene.id}: clip ${clip.src} is missing`);
       }

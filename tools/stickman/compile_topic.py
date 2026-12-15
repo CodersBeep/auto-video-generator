@@ -405,9 +405,11 @@ def map_scene(beat, show, previous, notes, resolved=None, folder=None, finder=No
             out["changes_hands"] = timed(out["changes_hands"])
         if flag := out.get("flag"):
             # docs/plan-effects-and-script.md step 2: the country's flag fills its shape as it shades
+            doc_effects.check_flag_region(beat["id"], out["name"])
             title = f"File:Flag of {out['name']}.svg" if flag is True else flag
             out["flag"] = doc_effects.photo_record(resolve_photo(beat, title, "regions.flag", finder.files if finder
                                                                  else resolved if resolved is not None else {}))
+            doc_effects.check_flag_licence(beat["id"], out["flag"])
         return out
 
     def face(index, entry):
@@ -1871,7 +1873,8 @@ def compile_topic(topic, *, stage=True, folder=None):
                 written_transitions.add(beat["id"])
             scenes.append(scene)
     prepare_youtube_scenes(youtube, notes)
-    doc_effects.number_backdrops(scenes, shows)
+    if documentary:
+        doc_effects.number_backdrops(scenes, shows)
     hand_offs(scenes)
     if documentary and dark_chapters:
         rotate_chapter_cards(scenes, chosen_looks)

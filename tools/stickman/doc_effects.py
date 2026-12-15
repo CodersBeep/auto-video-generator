@@ -29,6 +29,24 @@ def backdrop_tone(spec, role):
     return spec.get("tone") or ("today" if role == "legacy" else "past")
 
 
+# docs/plan-effects-and-script.md, "Flags and borders": the map shapes are de facto borders, which differ from India's
+# official map, so these countries take the gold glow and no flag until the owner decides how India is drawn.
+NO_FLAG = {"india", "pakistan", "china", "people's republic of china"}
+FLAG_LICENCE = re.compile(r"^\s*(?:public domain|pd\b|cc0\b)", re.I)
+
+
+def check_flag_region(beat_id, name):
+    if name.strip().casefold() in NO_FLAG:
+        raise ValueError(f"beat {beat_id}: no flag on {name}: the map's borders differ from India's official map, and "
+                         "the owner has not decided how to draw them; leave flag out and the country glows gold")
+
+
+def check_flag_licence(beat_id, flag):
+    if not FLAG_LICENCE.match(flag.get("licence", "")):
+        raise ValueError(f"beat {beat_id}: the flag {flag.get('title')} is {flag.get('licence') or 'unlicensed'}; use a "
+                         "public domain or CC0 flag file")
+
+
 def photo_record(photo):
     """A staged photo record with only its source and credit, for a picture borrowed from another shot."""
     return {key: photo[key] for key in PHOTO_KEYS if key in photo}
@@ -70,14 +88,16 @@ def page_extras_seconds(page):
 
 
 def borrowed_backdrop(scenes, index):
-    """{"photo"} or {"clip"} for the number at scenes[index]: the last photo or clip before it in its chapter."""
+    """{"photo"} or {"clip"} for the number at scenes[index]: the last photo, or freely licensed clip, before it in its
+    chapter."""
     for scene in reversed(scenes[:index]):
         if (scene.get("card") or {}).get("chapter"):
             return None
         if photo := scene.get("photo"):
             return {"photo": photo_record(photo)}
         clip = scene.get("clip")
-        if clip and not clip.get("soundbite"):
+        # A courtesy clip is never played again here: its seconds count toward the 20 a YouTube video may lend.
+        if clip and not clip.get("soundbite") and clip.get("licence") != "courtesy":
             return {"clip": {key: value for key, value in clip.items() if key not in CLIP_SCENE_KEYS}}
     return None
 

@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import {existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {test} from "node:test";
 import {rowSlots} from "../src/documentary/Cutout";
 import {circlePath} from "../src/documentary/Page";
 import {HANGING_PHOTO, labelBoxes, overlappingLabels, PHOTO_GAP, photoTimeline, timelineLayout} from "../src/documentary/Timeline";
+import {stageImages} from "../src/spec/images";
 import {PAGE_SWAP, pageInset, phraseRows} from "../src/spec/page";
-import {Chronology, HostShot, NumberReveal, Page, RegionMap} from "../src/spec/schema";
+import {Chronology, type EpisodeSpec, HostShot, NumberReveal, Page, RegionMap} from "../src/spec/schema";
 import {Beat} from "../src/spec/topic";
 
 const photo = {src: `images/commons/${"a".repeat(64)}.jpg`, title: "File:A.jpg", author: "A", licence: "CC0",
@@ -103,4 +107,29 @@ test("writer checks: one circle rings two words at most, marks quote the page", 
   assert.ok(beat({marks: [{text: "not acted upon", at_word: "state"}]}).success);
   assert.match(beat({marks: [{text: "not acted upon", kind: "circle"}]}).error!.message, /one or two words/);
   assert.match(beat({marks: [{text: "never acted"}]}).error!.message, /exact substring/);
+});
+
+test("every picture an effect adds is staged for the browser, and a missing one stops the render", t => {
+  const named = (name: string) => ({...photo, src: `images/commons/${name.repeat(64)}.jpg`});
+  const clip = {src: "clips/behind.mp4"};
+  const scenes = [
+    {id: "host", setting: {}, host: {backdrop: {photo: named("1"), tone: "past"}}},
+    {id: "page", setting: {}, page: {photos: [named("2"), named("3")]}},
+    {id: "map", setting: {}, map: {regions: [{flag: named("4")}, {}], faces: [{photo: named("5")}]}},
+    {id: "years", setting: {}, chronology: {events: [{photo: named("6")}, {photo: named("7")}]}},
+    {id: "number", setting: {}, number: {behind: {photo: named("8")}}},
+    {id: "clip", setting: {}, number: {behind: {clip}}},
+  ];
+  const episode = {scenes} as unknown as EpisodeSpec;
+  const folder = mkdtempSync(path.join(os.tmpdir(), "effects-test-"));
+  t.after(() => rmSync(folder, {recursive: true, force: true}));
+  mkdirSync(path.join(folder, "images/commons"), {recursive: true});
+  mkdirSync(path.join(folder, "clips"));
+  const files = [...["1", "2", "3", "4", "5", "6", "7", "8"].map(name => named(name).src), clip.src];
+  files.forEach(file => writeFileSync(path.join(folder, file), "picture"));
+  const staged = stageImages(episode, folder);
+  t.after(() => rmSync(staged.publicDir, {recursive: true, force: true}));
+  files.forEach(file => assert.ok(existsSync(path.join(staged.publicDir, "episode-assets", file)), file));
+  rmSync(path.join(folder, named("5").src));
+  assert.throws(() => stageImages(episode, folder), /scene map: Commons image .* is missing/);
 });
