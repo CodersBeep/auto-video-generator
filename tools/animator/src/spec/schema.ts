@@ -749,6 +749,9 @@ export const Clip = z.object({
   media_seconds: z.number().positive().max(SOUNDBITE_MAX + 1),
   display_seconds: z.number().positive().max(SOUNDBITE_MAX).optional(),
   frame: clipFrameStyle.optional(),
+  /** A source under 720 lines: it still fills the screen, under the old-film finish with a slow push-in of at most
+   * 5% (docs/plan-purulia-version-3.md part 3). */
+  soft: z.boolean().optional(),
   grade: clipGrade,
   lift: ClipLift.optional(),
   cover: z.array(CoverBox).max(3).optional(),
@@ -845,6 +848,15 @@ export const PAGE_MARK_COLOURS = ["yellow", "red"] as const;
 export const PAGE_MARK_KINDS = ["highlight", "underline", "circle"] as const;
 /** Most pictures that swap in a page's inset. */
 export const PAGE_PHOTOS_MAX = 3;
+const fraction = z.number().min(0).max(1);
+/** A captured real page (tools/stickman/capture_page.py, docs/plan-purulia-version-3.md part 2): the picture and, for
+ * each marked word, its boxes as [left, top, width, height] fractions of the picture. RealPage.tsx draws it. */
+export const RealPageCapture = z.object({
+  src: z.string().regex(/^images\/pages\/[a-f0-9]{64}\.png$/u, "Use a page staged by compile_topic"),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  words: z.array(z.array(z.tuple([fraction, fraction, fraction, fraction])).min(1)).min(1).max(40),
+}).strict();
 export const Page = z.object({
   ...pageFields,
   lines: z.array(z.string().min(1)).min(1).max(30),
@@ -862,6 +874,7 @@ export const Page = z.object({
     at_word: z.string().trim().min(1).max(32).optional()}).strict()).max(PAGE_MARKS_MAX - 1).optional(),
   over_photo: pagePhoto.optional(),
   over_clip: Clip.optional(),
+  real: RealPageCapture.optional(),
 }).strict().superRefine((page, ctx) => {
   const text = page.lines.join("");
   if (page.photo && page.photos) ctx.addIssue({code: "custom", path: ["photos"], message: "Give one inset photo or swapping photos, not both"});

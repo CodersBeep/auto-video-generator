@@ -149,6 +149,15 @@ DOC_PER_FOUR_MINUTES = 25    # at most this many sounds in four minutes
 NUMBER_LAND = 1.6            # seconds from a number's start to its count landing (theme motion.count)
 CHAPTER_BOOM_AT = .25
 HAND, CHAPTER, AUTO, OTHER = range(4)  # who chose a documentary sound, strongest first
+# Version 3 (docs/plan-purulia-version-3.md part 6): the synthesized documentary sounds and the four synthesized beds
+# are placeholders. A documentary plays only real recordings: one of the five kinds below (plane, paper, jet, rubber
+# stamp, camera shutter), and only once a file named after it is in SOUND_DIR; its score comes from the recorded music
+# folders. SOUND_PLACEHOLDERS=1 brings the synthesized sounds and beds back.
+PLACEHOLDERS = os.environ.get("SOUND_PLACEHOLDERS", "0") == "1"
+RECORDED_DOC_SOUNDS = ("propeller-plane", "propeller-hum", "cabin-hum", "paper-slide", "paper-hit", "jet-flyover",
+                       "rubber-stamp", "camera-shutter")
+# The recorded folder each synthesized bed borrows while it has no recordings of its own.
+RECORDED_MOOD = {"tense-pulse": "tense", "quiet-mystery": "mystery", "slow-build": "mystery", "sad-sparse": "sad"}
 DOC_PAPERS = ("page", "document", "wiki")
 VIOLENT_SOUNDS = {"boom", "impact", "thunder", "clang", "roar", "growl", "rumble", "thud", "gasp", "crowd-gasp"}
 
@@ -239,9 +248,24 @@ def is_soundbite(scene):
     return bool((scene.get("clip") or {}).get("soundbite"))
 
 
+def doc_playable(name):
+    """Whether a documentary may play this sound: always with SOUND_PLACEHOLDERS=1, otherwise only one of the
+    RECORDED_DOC_SOUNDS that has a real recording in SOUND_DIR."""
+    return PLACEHOLDERS or (name in RECORDED_DOC_SOUNDS and bool(recordings(SOUND_DIR, name)))
+
+
+def recorded_mood(name):
+    """The score folder a documentary plays for a mood: a synthesized bed with no recordings of its own borrows a
+    recorded folder (RECORDED_MOOD) unless SOUND_PLACEHOLDERS=1."""
+    if PLACEHOLDERS or name not in RECORDED_MOOD or music_track(name):
+        return name
+    return RECORDED_MOOD[name]
+
+
 def doc_candidates(scene):
     """Every sound a documentary shot could play: [(t, name, priority)]. A beat's `sound: none` silences the automatic
-    ones; a soundbite plays nothing at all."""
+    ones; a soundbite plays nothing at all. Placeholder sounds are left out here (doc_playable), except hand-chosen
+    ones, which doc_sequence reports as left out."""
     if is_soundbite(scene):
         return []  # nothing under a real person's voice (plan rule 4)
     hand = [(t, name, HAND) for t, name, _ in hand_sounds(scene)]
@@ -253,7 +277,7 @@ def doc_candidates(scene):
         (t, name, OTHER) for t, name in cues(scene)
         if (MINOR_EFFECTS or not (name.startswith("step-") or name in MINOR_SOUNDS))
         and not (real and name in VIOLENT_SOUNDS)]  # nothing violent invented over real footage (plan rule 5)
-    return hand + auto + other
+    return hand + [cue for cue in auto + other if doc_playable(cue[1])]
 
 
 def doc_limit(total):
@@ -278,7 +302,9 @@ def doc_sequence(scenes, lengths):
             dropped.append((scenes[item[1]]["id"], item[3], reason))
 
     for item in sorted(found, key=lambda cue: (cue[4], cue[0])):
-        if any(abs(item[0] - other[0]) < DOC_SPACING - 1e-9 for other in kept):
+        if not doc_playable(item[3]):
+            drop(item, "it has no real recording yet (placeholder sounds are off; SOUND_PLACEHOLDERS=1 plays them)")
+        elif any(abs(item[0] - other[0]) < DOC_SPACING - 1e-9 for other in kept):
             drop(item, f"it is less than {DOC_SPACING:g} s from another sound")
         else:
             kept.append(item)
@@ -1026,7 +1052,7 @@ def score_moods(scenes, roles=None, documentary=False):
     for i in range(len(scenes) - 2, -1, -1):
         if (scenes[i].get("card") or {}).get("chapter"):
             out[i] = out[i + 1]
-    return out
+    return [recorded_mood(name) for name in out] if documentary else out
 
 
 def music_track(name, tradition="", rng=None, previous=None):

@@ -60,7 +60,9 @@ from pathlib import Path
 
 from explainer_cards import (DATA_IN, EVIDENCE_KINDS, FULL_FRAME, PHOTO_MOVE_MAX, STAMP_LAND, SWEEP, WIPE_SECONDS,
                              document_times, evidence_reveal, title_settled)
-from shot_pacing import GRAPHIC_SHOT_MAX, NUMBER_SHOT_MAX, READ_SHOT_MAX, READ_SHOWS, exempt, shot_limit
+from shot_pacing import (GRAPHIC_SHOT_MAX, NUMBER_SHOT_MAX, READ_SHOT_MAX, READ_SHOWS, REAL_PAGE_MIN, exempt,
+                         shot_limit)
+from explainer_cards import REAL_PAGE_LEAD
 from page_card import sweep_seconds
 from soundbites import is_soundbite, limit_problems as soundbite_problems
 
@@ -373,6 +375,27 @@ def timed_reveal(scene):
     return any(READ_SHOT_MAX < at <= length for at in times)
 
 
+def real_page(scene):
+    return (scene.get("page") or {}).get("real")
+
+
+def real_page_problems(scene):
+    """(problems, warnings) for a captured real page shot (docs/plan-purulia-version-3.md part 2): 6 to 8 s, with the
+    whole page on screen before the camera moves to the quote."""
+    if not real_page(scene):
+        return [], []
+    length, start = scene["duration"], scene["page"]["start"]
+    problems, warnings = [], []
+    if length < REAL_PAGE_MIN - 0.005:
+        problems.append(f"shot {scene['id']}: the real page holds {length:.1f} s; a document holds at least "
+                        f"{REAL_PAGE_MIN:g} s so it can be read")
+    if start < REAL_PAGE_LEAD - 0.005:
+        warnings.append(f"shot {scene['id']}: the quote is spoken {start:.1f} s into the real page, before the whole "
+                        f"page has shown and the camera has reached it ({REAL_PAGE_LEAD:g} s); open the line with "
+                        "other words or cut to the page earlier")
+    return problems, warnings
+
+
 def documentary_pace(episode):
     """Return the documentary shot metrics, warnings and failures for the gate."""
     scenes = episode["scenes"]
@@ -385,7 +408,7 @@ def documentary_pace(episode):
             cuts = shot_lengths(scene, include_reveals=False)
             if full_frame_kind(scene) not in READ_SHOWS:  # an article is read, not flashed past
                 lengths.extend(cuts)  # a soundbite counts toward the average
-            limit = shot_limit(full_frame_kind(scene) or "")
+            limit = shot_limit("real_page" if real_page(scene) else full_frame_kind(scene) or "")
             if max(cuts) > limit + 0.005:
                 if is_soundbite(scene):
                     bites.append(scene["id"])  # a speech heard in its own voice runs as long as it is said
@@ -398,6 +421,9 @@ def documentary_pace(episode):
                             if limit == READ_SHOT_MAX else "documentary shots hold")
                     problems.append(f"shot {scene['id']}: the {picture(scene)} holds {max(cuts):.1f} s; "
                                     f"{what} at most {limit:g} s")
+        found, warned = real_page_problems(scene)
+        problems += found
+        warnings += warned
         if bare_photo(scene):
             bare_seconds += scene["duration"]
             if previous:
@@ -410,7 +436,10 @@ def documentary_pace(episode):
     for beat, members in beats(episode):
         length = sum(scene["duration"] for scene in members)
         kinds = {full_frame_kind(scene) or story_kind(scene)[0] for scene in members}
-        if length > DOCUMENTARY_BEAT_MIX + 0.005 and len(kinds) < 2 and not all(map(is_soundbite, members)):
+        # A real page is one 6 to 8 s shot by design (docs/plan-purulia-version-3.md part 2).
+        alone = len(members) == 1 and real_page(members[0])
+        if (length > DOCUMENTARY_BEAT_MIX + 0.005 and len(kinds) < 2 and not all(map(is_soundbite, members))
+                and not alone):
             unmixed.append(beat)
             problems.append(f"beat {beat} lasts {length:.1f} s; a documentary beat over {DOCUMENTARY_BEAT_MIX:g} s "
                             "needs at least two shot types")

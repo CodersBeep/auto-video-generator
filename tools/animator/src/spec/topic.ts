@@ -432,6 +432,13 @@ export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, ...soun
 const pagePicture = z.union([z.object({file: CommonsTitle}).strict(), z.object({search: pictureQuery}).strict()]);
 const swapPicture = z.union([z.object({file: CommonsTitle, at_word: timing.at_word}).strict(),
   z.object({search: pictureQuery, at_word: timing.at_word}).strict()]);
+/** Where capture_page.py takes a real page from: a web address, a PDF (with its page number) or a picture, and any
+ * extra overlays to hide (CSS selectors). */
+const PageCapture = z.object({
+  from: z.string().trim().min(1).max(400),
+  page: z.number().int().positive().optional(),
+  hide: z.array(z.string().trim().min(1).max(120)).max(8).optional(),
+}).strict();
 export const PageShow = z.object({
   type: z.literal("page"), ...pageFields, text: pageText, at_word: timing.at_word,
   photo: pagePicture.optional(),
@@ -443,6 +450,10 @@ export const PageShow = z.object({
     kind: z.enum(PAGE_MARK_KINDS).optional(), at_word: timing.at_word}).strict()).max(PAGE_MARKS_MAX - 1).optional(),
   over_photo: pagePicture.optional(),
   over_clip: z.object(clipInput).strict().optional(),
+  // Version 3: the captured real page (topics/captures/, out of git). `text` stays as the typed stand-in until it is
+  // captured.
+  image: z.string().regex(/^captures\/[\w.-]+\.png$/u, "Save captures as captures/NAME.png beside the topic").optional(),
+  capture: PageCapture.optional(),
 }).strict();
 
 const splitSide = z.union([
@@ -667,6 +678,7 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
       timed.push({over: mark, path: ["show", "marks", i]});
     });
     page.photos?.forEach((photo, i) => timed.push({over: photo, path: ["show", "photos", i]}));
+    if (page.capture && !page.image) issue("say where the capture is saved (image: captures/NAME.png)", ["show", "image"]);
   }
   if (beat.show?.type === "map") {
     const map = beat.show;

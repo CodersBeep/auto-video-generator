@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "render.ts", "tests"]
+  "include": ["src", "render.ts", "capture-page.ts", "tests"]
 }

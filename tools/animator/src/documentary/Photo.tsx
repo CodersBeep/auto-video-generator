@@ -199,8 +199,9 @@ export function ClipGraphic({clip, t, fps, theme, duration, keyword}: {
   const videoFrame = clipFrame(clipShownFrame(frame, fps, clip.display_seconds), fps, clip.media_seconds);
   const framed = clip.frame === "film";
   const {zoom, blurs} = coverLayout(clip.cover);
+  const push = softPush(clip, t, duration ?? clip.display_seconds ?? clip.media_seconds);
   const footage = <>
-    <AbsoluteFill style={{transform: zoom.scale > 1 ? `scale(${zoom.scale.toFixed(4)})` : undefined,
+    <AbsoluteFill style={{transform: zoom.scale * push > 1 ? `scale(${(zoom.scale * push).toFixed(4)})` : undefined,
       transformOrigin: zoom.origin}}>
       <Freeze frame={videoFrame} active={current !== videoFrame}>
         <OffthreadVideo muted src={imageUrl(clip.src)}
@@ -233,6 +234,15 @@ export function ClipGraphic({clip, t, fps, theme, duration, keyword}: {
     <MarkGroupLabel media={clip} t={t} theme={theme} />
     <CornerCredit clip={clip} theme={theme} opacity={opacity} />
   </AbsoluteFill>;
+}
+
+/** The most a soft clip pushes in over its shot (docs/plan-purulia-version-3.md part 3: at most 5%). */
+export const SOFT_PUSH = 0.05;
+
+/** The scale of a soft (under 720p) clip at `t`: a slow, eased push-in from 1 to 1 + SOFT_PUSH over the shot. */
+export function softPush(clip: Pick<ClipSpec, "soft">, t: number, duration: number) {
+  if (!clip.soft) return 1;
+  return 1 + SOFT_PUSH * ease("inOut", Math.max(0, Math.min(1, t / Math.max(0.5, duration))));
 }
 
 /** A repeatable 0..1 value for a frame number, so the film flicker and scratches render the same every time. */

@@ -27,6 +27,7 @@ import {EraStrip} from "../documentary/EraStrip";
 import {EndScreenGraphic} from "../documentary/EndScreen";
 import {CornerLogo, SeriesCard} from "../documentary/Series";
 import {PageGraphic} from "../documentary/Page";
+import {RealPageGraphic} from "../documentary/RealPage";
 import {DocumentGraphic} from "../documentary/Document";
 import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
@@ -92,6 +93,8 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.chronology) return <TimelineGraphic chronology={scene.chronology} episode={episode} theme={theme} t={t}
     duration={scene.duration} width={width} height={height} />;
+  if (scene.page?.real) return <RealPageGraphic page={scene.page} t={t} duration={scene.duration} width={width}
+    height={height} />;
   if (scene.page) return <PageGraphic page={scene.page} theme={theme} t={t} duration={scene.duration}
     width={width} height={height} fps={fps} />;
   if (scene.document) return <DocumentGraphic document={scene.document} theme={theme} t={t} width={width} height={height} />;

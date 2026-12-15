@@ -5,8 +5,8 @@
   the seconds and the words. A clip's `text_ok` lists words we want on screen (a newspaper headline), and text inside
   one of its `cover` boxes is already hidden. Without Tesseract the check is skipped with a note
   (`brew install tesseract` on a Mac).
-- `resolution`: refuse sources under 360p, warn under 480p, and show anything under 720p in the media frame instead of
-  full screen, so softness reads as archive rather than a bad upscale.
+- `resolution`: refuse sources under 360p, warn under 480p, and mark anything under 720p soft. Every clip fills the
+  screen (docs/plan-purulia-version-3.md part 3); a soft one gets the old-film finish and a slow push-in of at most 5%.
 - `lift`: each excerpt's brightness and contrast (ffmpeg signalstats); a flat or dark clip gets a brightness and
   contrast lift that the animator applies before the warm grade.
 
@@ -22,7 +22,7 @@ from tempfile import TemporaryDirectory
 
 REFUSE_BELOW = 360
 WARN_BELOW = 480
-FRAME_BELOW = 720
+SOFT_BELOW = 720  # under this a clip is soft: full screen, old-film finish, slow push-in
 SAMPLES = (0.2, 0.5, 0.8)       # where in the shown seconds the frames are read
 CORNER = 0.18                    # a word inside the outer 18% on both axes sits in a corner
 MIN_CONFIDENCE = 70
@@ -37,14 +37,15 @@ class FootageError(ValueError):
 
 
 def resolution(height):
-    """("refuse" | "warn" | "frame" | "ok") for a source of this many lines (0 or None: unknown, "ok")."""
+    """("refuse" | "warn" | "frame" | "ok") for a source of this many lines (0 or None: unknown, "ok"). "frame" is the
+    old name for a soft source between 480 and 720 lines; it no longer puts the clip in the media frame."""
     if not height:
         return "ok"
     if height < REFUSE_BELOW:
         return "refuse"
     if height < WARN_BELOW:
         return "warn"
-    if height < FRAME_BELOW:
+    if height < SOFT_BELOW:
         return "frame"
     return "ok"
 
@@ -55,7 +56,7 @@ def check_resolution(height, what):
     if verdict == "refuse":
         raise FootageError(f"{what} is only {height}p; sources under {REFUSE_BELOW}p are refused, choose another")
     if verdict == "warn":
-        return f"{what} is only {height}p; it shows in the media frame, but a sharper source would look better"
+        return f"{what} is only {height}p; it fills the screen soft, but a sharper source or a photo would look better"
     return None
 
 

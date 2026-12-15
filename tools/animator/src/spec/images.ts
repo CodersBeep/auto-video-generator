@@ -56,6 +56,7 @@ export function stageImages(episode: EpisodeSpec, folder: string, warn: (message
         ...(scene.cutout?.layout === "subject" ? [scene.cutout.photo] : scene.cutout?.items.map(item => item.photo) ?? []),
         ...(scene.page?.photo ? [scene.page.photo] : []),
         ...(scene.page?.over_photo ? [scene.page.over_photo] : []),
+        ...(scene.page?.real ? [scene.page.real] : []),
         ...(scene.wiki?.photo ? [scene.wiki.photo] : []),
         ...(scene.post?.portrait ? [scene.post.portrait] : []),
         ...(scene.headline?.photo ? [scene.headline.photo] : []),

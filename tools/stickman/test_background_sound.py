@@ -22,7 +22,16 @@ def ts_list(name):
     return re.findall(r'"([^"]+)"', body)
 
 
-class AutomaticSoundTests(unittest.TestCase):
+class PlaceholderCase(unittest.TestCase):
+    """These tests describe the synthesized sounds and beds of docs/plan-background-sound.md, which version 3 keeps
+    behind SOUND_PLACEHOLDERS=1 (PlaceholdersOffTests covers the default)."""
+    def setUp(self):
+        patcher = unittest.mock.patch.object(sound, "PLACEHOLDERS", True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
+class AutomaticSoundTests(PlaceholderCase):
     def test_each_kind_of_picture_gets_its_sound(self):
         cases = [
             ({"page": {"start": .4}}, [(.4, "paper-slide")]),
@@ -71,7 +80,7 @@ class AutomaticSoundTests(unittest.TestCase):
         self.assertFalse(set(sound.DOC_SOUNDS) & sound.VIOLENT_SOUNDS)
 
 
-class LimitTests(unittest.TestCase):
+class LimitTests(PlaceholderCase):
     @staticmethod
     def flat(cues, lengths):
         out, clock = [], 0.0
@@ -124,7 +133,7 @@ class LimitTests(unittest.TestCase):
         self.assertFalse(sound.is_documentary({"tradition": "Norse", "scenes": [{"map": {"view": "india"}}]}))
 
 
-class ScoreTests(unittest.TestCase):
+class ScoreTests(PlaceholderCase):
     def test_documentary_moods_follow_the_chapters(self):
         scenes = [{"id": "open"}, {"id": "q"}, {"id": "c1", "card": {"chapter": 1}}, {"id": "b1"},
                   {"id": "c2", "card": {"chapter": 2}}, {"id": "b2"}, {"id": "legacy"}, {"id": "end"}]
@@ -190,7 +199,7 @@ class TopicTests(unittest.TestCase):
         self.assertEqual(3.7, scenes[0]["sounds"][0]["until"])
 
 
-class CheckTests(unittest.TestCase):
+class CheckTests(PlaceholderCase):
     def episode(self, *scenes):
         return {"documentary": True, "fps": 24, "topic": {"id": "t", "roles": {}}, "scenes": list(scenes)}
 
@@ -221,7 +230,7 @@ class CheckTests(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
-class RenderTests(unittest.TestCase):
+class RenderTests(PlaceholderCase):
     def test_every_documentary_sound_renders_and_is_heard(self):
         names = set(sound.DOC_SOUNDS)
         with tempfile.TemporaryDirectory() as folder, \
@@ -248,3 +257,44 @@ class RenderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlaceholdersOffTests(unittest.TestCase):
+    """Version 3 (docs/plan-purulia-version-3.md part 6): real recordings only, and the recorded music folders."""
+    def setUp(self):
+        patcher = unittest.mock.patch.object(sound, "PLACEHOLDERS", False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+
+    def test_synthesized_sounds_are_left_out(self):
+        with unittest.mock.patch.object(sound, "SOUND_DIR", self.folder):
+            scenes = [{"id": "a", "card": {"chapter": 1, "title": "One"}}, {"id": "b", "page": {"start": .4}},
+                      {"id": "c", "number": {"start": .3}, "sounds": [{"name": "rubber-stamp", "start": 1.0}]}]
+            cues, dropped = sound.doc_sequence(scenes, [4.0, 6.0, 6.0])
+        self.assertEqual([[], [], []], cues)
+        self.assertEqual([("c", "rubber-stamp")], [(scene, name) for scene, name, _ in dropped])
+        self.assertIn("no real recording", dropped[0][2])
+
+    def test_a_recording_of_one_of_the_five_kinds_plays(self):
+        (self.folder / "paper-slide.ogg").write_bytes(b"x")
+        (self.folder / "chapter-boom.ogg").write_bytes(b"x")  # not one of the five kinds the plan allows yet
+        with unittest.mock.patch.object(sound, "SOUND_DIR", self.folder):
+            scenes = [{"id": "a", "card": {"chapter": 1, "title": "One"}}, {"id": "b", "page": {"start": .4}}]
+            cues, _ = sound.doc_sequence(scenes, [4.0, 6.0])
+        self.assertEqual([[], [(.4, "paper-slide")]], cues)
+
+    def test_documentary_beds_come_from_the_recorded_folders(self):
+        roles = {"open": "cold_open", "q": "question", "c1": "chapter", "c2": "chapter", "end": "end"}
+        scenes = [{"id": "open"}, {"id": "q"}, {"id": "c1", "card": {"chapter": 1, "title": "One"}}, {"id": "c1"},
+                  {"id": "c2", "card": {"chapter": 2, "title": "Two"}}, {"id": "c2"}, {"id": "end"}]
+        with unittest.mock.patch.object(sound, "MUSIC_DIR", self.folder):
+            for mood in ("tense", "mystery", "calm"):
+                (self.folder / mood).mkdir()
+                (self.folder / mood / f"{mood}-piece.ogg").write_bytes(b"x")
+            moods = sound.score_moods(scenes, roles, documentary=True)
+            self.assertEqual(["tense", "mystery", "mystery", "mystery", "mystery", "mystery", "calm"], moods)
+            (self.folder / "slow-build").mkdir()
+            (self.folder / "slow-build" / "recorded.ogg").write_bytes(b"x")
+            self.assertEqual("slow-build", sound.score_moods(scenes, roles, documentary=True)[4])

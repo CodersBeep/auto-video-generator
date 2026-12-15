@@ -86,6 +86,7 @@ function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, co
 
 /** Seconds a reader needs after the last line of an overlay has arrived. */
 const READ_HOLD = 1.2;
+const REAL_PAGE_HOLD = 2.0; // explainer_cards.REAL_PAGE_HOLD
 
 /** Timing and placement rules for the themed overlays (stamp, number reveal) and chapter cards. */
 export function overlayRoom(episode: EpisodeSpec, index: number): number {
@@ -229,7 +230,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
       if (item.icon && !episode.icons[item.icon]) problems.push(`facts icon ${item.icon} is not in the episode's icons`);
     }
   }
-  if (scene.page) late("the page", scene.page.start + pageSweepSeconds(scene.page) + READ_HOLD);
+  if (scene.page) late("the page", scene.page.start + pageSweepSeconds(scene.page) + (scene.page.real ? REAL_PAGE_HOLD : READ_HOLD));
   scene.page?.marks?.forEach((mark, i) => late(`the page's mark ${i + 2}`, mark.start + PAGE_MARK_IN + READ_HOLD));
   if (scene.map?.bubble) late("the map's speech bubble", scene.map.bubble.start + Math.min(scene.map.bubble.duration, 1.5));
   if (scene.document) {
@@ -560,7 +561,7 @@ export function manifest() {
       board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
       cutout: "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
-      page: "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, photos[]?, marks[]?, over_photo?, over_clip?}: compiled excerpt rows with a narration-timed sweep and courtesy credit; photos swap in the inset from their start, marks ({text, colour, kind, start}) draw after the highlight.",
+      page: "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, photos[]?, marks[]?, over_photo?, over_clip?, real?}: compiled excerpt rows with a narration-timed sweep and courtesy credit; photos swap in the inset from their start, marks ({text, colour, kind, start}) draw after the highlight; with real {src, width, height, words} it draws the captured page instead (RealPage.tsx).",
       wiki: "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
       search: "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",
       headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, retrospective?, start}: sourced headline and timed highlight or reveal. retrospective: true displays a RETROSPECTIVE tag.",

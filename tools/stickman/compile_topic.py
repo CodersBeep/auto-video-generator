@@ -55,6 +55,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import shutil
 from pathlib import Path
 
 import commons
@@ -67,6 +68,7 @@ import footage_check
 import photo_marks
 import wikipedia
 import page_card
+import capture_page
 import explainer_cards as cards
 import activities
 import shot_pacing
@@ -703,14 +705,43 @@ def clip_scene(beat, show, folder, *, placement=False):
     return plain_scene(beat, clip=clip)
 
 
-def page_scene(beat, show, resolved, folder, notes=None, finder=None):
+PAGE_CACHE = repo_paths.CACHE_ROOT / "pages"
+
+
+def real_page(beat, show, folder, notes=None):
+    """The captured page for a page show with `image` (docs/plan-purulia-version-3.md part 2), copied into the shared
+    cache by its hash so the episode can stage it, or None with a note when it is not captured yet or does not hold
+    the highlight (the typed page stands in until then)."""
+    image = Path(folder) / show["image"]
+    try:
+        record, words = capture_page.read(image, show["highlight"])
+    except capture_page.CaptureError as error:
+        if notes is not None:
+            notes.append(f"beat {beat['id']}: {error}. The typed page stands in until it is")
+        return None
+    name = f"{record['sha256']}.png"
+    target = PAGE_CACHE / name
+    if not target.is_file():
+        PAGE_CACHE.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(image, target)
+    return {"src": f"images/pages/{name}", "width": record["width"], "height": record["height"], "words": words}
+
+
+def page_scene(beat, show, resolved, folder, notes=None, finder=None, documentary=False):
     page = {key: show[key] for key in ("source", "url", "highlight", "mark", "style", "at_word") if key in show}
+    if show.get("image") and (real := real_page(beat, show, folder, notes)):
+        page["real"] = real
+    elif documentary and notes is not None and not show.get("image"):
+        notes.append(f"beat {beat['id']}: this documentary shows a typed page; capture the real one "
+                     "(page.image and page.capture, then python3 capture_page.py --topic)")
     excerpt = page_card.excerpt(show["text"], show["highlight"])
     inset = "photo" in show or "photos" in show
     page["lines"] = page_card.lines(excerpt, inset=inset, style=show.get("style", "book"))
     page["start"] = page_card.DEFAULT_START
     spoken = [(at, at + 1 / WORDS_PER_SECOND, word)
               for at, word in shot_pacing.word_starts({"narration": beat["say"]})]
+    if page.get("real"):
+        page["start"] = cards.REAL_PAGE_LEAD  # the whole page shows, then the camera reaches the quote
     page_card.time(page, spoken)
     for field in ("photo", "over_photo"):
         if picture := show.get(field):
@@ -741,14 +772,16 @@ def clip_look(show):
 
 
 def settle_height(clip, show, notes=None, where=""):
-    """Wave 3 C3: a source under 720 lines plays in the media frame (unless the topic chose), with a note under 480."""
+    """Version 3 (docs/plan-purulia-version-3.md part 3): every clip fills the screen. A source under 720 lines is
+    marked soft, so it plays with the old-film finish and a slow push-in of at most 5%, with a note under 480 (the
+    clip may look better replaced by a photo). Sources under 360 lines were refused when they were prepared."""
     height = clip.pop("_height", None)
     verdict = footage_check.resolution(height)
-    if verdict in ("warn", "frame") and "frame" not in show:
-        clip["frame"] = "film"
+    if verdict in ("warn", "frame"):
+        clip["soft"] = True
     if verdict == "warn" and notes is not None:
-        notes.append(f"{where}the clip is only {height}p; it plays in the media frame, but a sharper source would "
-                     "look better")
+        notes.append(f"{where}the clip is only {height}p; it fills the screen soft, under the old-film finish. If it "
+                     "looks bad at full size, use a photo instead")
     return clip
 
 
@@ -1809,7 +1842,7 @@ def compile_topic(topic, *, stage=True, folder=None):
                 scene = (plain_scene(beat, clip=clip_look(show)) if youtube_clip
                          else clip_scene(beat, show, folder or Path.cwd()))
             elif kind == "page":
-                scene = page_scene(beat, show, resolved_photos, folder or Path.cwd(), notes, finder)
+                scene = page_scene(beat, show, resolved_photos, folder or Path.cwd(), notes, finder, documentary)
             elif kind == "split":
                 scene = split_scene(beat, show, resolved_photos, ledger)
             elif kind == "wave":

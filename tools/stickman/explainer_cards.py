@@ -9,6 +9,7 @@ import re
 
 import photo_marks
 import page_card
+from shot_pacing import REAL_PAGE_MIN
 
 READ_HOLD = 1.2              # seconds the card's last words stay whole on screen (check.ts READ_HOLD)
 # documentary/Document.tsx
@@ -39,6 +40,10 @@ PHOTO_LIKE = ("photo", "clip", "before_after", "split", "cutout")
 FULL_FRAME = ("document", "page", "compare", "process", "cutaway", *PHOTO_LIKE, "wave", "board", "kinetic_title",
               *DATA_ITEMS, *EVIDENCE_KINDS)
 KEYWORD_IN = 0.6
+# A captured real page (RealPage.tsx): the whole page holds 1.5 s, the camera moves once to the quote (1 s), and the
+# page holds at least 2 s after the marker stops (docs/plan-purulia-version-3.md part 2).
+REAL_PAGE_WHOLE, REAL_PAGE_MOVE, REAL_PAGE_HOLD = 1.5, 1.0, 2.0
+REAL_PAGE_LEAD = REAL_PAGE_WHOLE + REAL_PAGE_MOVE
 # Keep in sync with tools/animator/src/spec/kinetic-title.ts.
 TITLE_ENTRANCE = {"glow": 0.7, "slam": 0.55, "type": 1.0, "count": 1.15}
 # documentary/Board.tsx and Cutout.tsx
@@ -178,6 +183,8 @@ def seconds(scene):
 
 def card_seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
+    if (page := scene.get("page")) and page.get("real"):
+        return max(REAL_PAGE_MIN, page["start"] + page_card.sweep_seconds(page) + REAL_PAGE_HOLD)
     if page := scene.get("page"):
         import doc_effects
 
