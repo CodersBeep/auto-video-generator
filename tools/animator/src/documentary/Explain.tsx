@@ -206,7 +206,7 @@ function LetterRace({at, label}: Draw) {
     </g>}
     <Label x={RACE.left - 20} y={RACE.top - 50} text={label("plane")} since={plane} />
     <Label x={RACE.left - 20} y={RACE.bottom - 60} text={label("letter")} since={letter} />
-    <Label x={RACE.right} y={RACE.top + 190} text={label("landed")} since={landed} color={RED} anchor="middle" />
+    <Label x={RACE.right + 80} y={RACE.top + 190} text={label("landed")} since={landed} color={RED} anchor="end" />
     <Label x={RACE.right} y={RACE.bottom - 60} text={label("arrived")} since={arrived} color={RED} size={46}
       anchor="end" />
   </Night>;

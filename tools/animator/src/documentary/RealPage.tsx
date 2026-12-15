@@ -11,6 +11,7 @@
  */
 import React from "react";
 import {AbsoluteFill, Img} from "remotion";
+import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
 import type {PageSpec} from "../spec/schema";
 import {imageUrl} from "../world/image-place";
@@ -170,6 +171,6 @@ export function RealPageGraphic({page, t, duration, width, height}: {
         <Img src={imageUrl(real.src)} style={{position: "absolute", inset: 0, width: real.width, height: real.height}} />
       </div>
     </AbsoluteFill>}
-    <CourtesyCredit source={page.source} plate />
+    <CourtesyCredit source={page.source} right="7%" bottom={`${CAPTION_ZONE * 100 + 3}%`} plate />
   </AbsoluteFill>;
 }

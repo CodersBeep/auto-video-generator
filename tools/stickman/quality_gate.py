@@ -672,6 +672,7 @@ def sound_report(episode):
 CLICK_RATIO = 8.0     # a jump this many times the local median jump ...
 CLICK_MIN = 0.08      # ... and over this (full scale 1.0) is a click
 CLICK_NEAR = 0.001    # seconds either side of a cut where a click counts
+CLICK_OVER_VOICE = 1.5  # ... and this many times the biggest jump beside it: a voice's own pulses repeat, a click does not
 CLICK_WINDOW = 0.02   # seconds either side of a cut the local median is taken over
 SILENCE_MAX = 1.5     # seconds with no narration, soundbite or sound effect before it is dead air
 EFFECT_SECONDS = 0.5  # an effect cue counted from the episode JSON alone is heard for about this long
@@ -691,7 +692,8 @@ def read_audio(ffmpeg, path, rate=AUDIO_RATE):
 
 def clicks(audio, cuts, *, ratio=CLICK_RATIO, minimum=CLICK_MIN, near=CLICK_NEAR, window=CLICK_WINDOW):
     """Seconds of the clicks at cuts: for each cut, the biggest sample-to-sample jump within `near` of it that is more
-    than `ratio` times the median jump over `window` either side and over `minimum`. `audio` is (samples, rate)."""
+    than `ratio` times the median jump over `window` either side, over `minimum`, and clearly over the biggest jump
+    beside it (a cut inside a spoken word lands on the voice's own pulses). `audio` is (samples, rate)."""
     samples, rate = audio
     found = []
     for cut in cuts:
@@ -704,7 +706,9 @@ def clicks(audio, cuts, *, ratio=CLICK_RATIO, minimum=CLICK_MIN, near=CLICK_NEAR
         reach = max(1, round(near * rate))
         worst = max((jumps[k - low] for k in range(max(low, centre - reach), min(high, centre + reach + 1))),
                     default=0.0)
-        if worst > minimum and worst > ratio * local:
+        apart = 3 * reach  # a click rings a little in the compressed audio
+        beside = max((jump for k, jump in enumerate(jumps, low) if abs(k - centre) > apart), default=0.0)
+        if worst > minimum and worst > ratio * local and worst > CLICK_OVER_VOICE * beside:
             found.append(round(cut, 3))
     return found
 

@@ -22,6 +22,7 @@ function intersect(a: Rect, b: Rect): Rect {
 /**
  * The visible boxes of the text inside `root`, in frame pixels. The host's wall screen is a prop: it replays the shot
  * just before it, whose own credit was already on screen at full size, so its miniature text isn't measured.
+ * A chapter card's dimmed picture is the next shot, which shows its own text at full size, so it isn't measured either.
  */
 export function measureText(root: HTMLElement): TextBox[] {
   const origin = root.getBoundingClientRect();
@@ -33,7 +34,7 @@ export function measureText(root: HTMLElement): TextBox[] {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
     const parent = node.parentElement;
-    if (!text || !parent || parent.closest("[data-layer='world'], [data-host-screen], style, script, defs")) continue;
+    if (!text || !parent || parent.closest("[data-layer='world'], [data-host-screen], [data-chapter-ground], style, script, defs")) continue;
     let opacity = 1;
     let clip: Rect | undefined;
     let hidden = false;
