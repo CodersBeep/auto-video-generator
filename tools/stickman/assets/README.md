@@ -14,6 +14,7 @@ with a -1 dBTP ceiling.
 | Sounds | Source | Licence | Where |
 |---|---|---|---|
 | step-wood/snow/grass/stone-1..5, impact-1..5 (impactPunch_heavy), thud-1..3 (impactSoft_heavy) | Kenney, Impact Sounds | CC0 (KENNEY-LICENSE.txt) | https://kenney.nl/assets/impact-sounds |
+| rubber-stamp-1.ogg (impactSoft_heavy, a copy of thud-1; stands in for a rubber stamp hitting paper, not checked by ear) | Kenney, Impact Sounds | CC0 (KENNEY-LICENSE.txt) | https://kenney.nl/assets/impact-sounds |
 | thunder.ogg (6.9-9.9 s, low-passed) | Thunder and rain on a v.ogg | Public domain | https://commons.wikimedia.org/wiki/File:Thunder_and_rain_on_a_v.ogg |
 | chew.ogg (1.85-3.05 s) | Chewing gum mouth close.ogg | Public domain | https://commons.wikimedia.org/wiki/File:Chewing_gum_mouth_close.ogg |
 | whoosh-1.ogg (whoosh2_0.wav, whole file, 5.2 s) | OGA "Air whoosh" | CC0 | https://opengameart.org/content/air-whoosh |
@@ -75,6 +76,22 @@ above): `paper-slide`, `paper-hit`, `low-hit`, `propeller-hum`, `typewriter`, `c
 `cell-door` (hand-picked by a topic beat's `sound`). `crickets` uses the bundled `crickets.ogg`, cut to 5 s. Peak-
 normalise them to -3 dBFS like the rest; the mixer sets each one's level (low, very low for the map hum, medium for
 the chapter boom). Long ones (`cabin-hum`, `propeller-plane`, `jet-flyover`) are cut with a half-second fade.
+
+Version 4 (docs/plan-purulia-version-4.md part 6): a documentary plays a hand-picked sound only once its real
+recording is here (`sound.RECORDED_DOC_SOUNDS`), so a missing one is left out rather than synthesized. The Purulia
+video asks for these, each a short CC0 or public-domain recording under the name given (one file, or `-1`, `-2` ...):
+
+| Name | What to find | Where to look |
+|---|---|---|
+| `rubber-stamp` | a better one than the bundled soft thud: one firm rubber stamp on paper, under 1 s | Freesound (licence filter: Creative Commons 0), OpenGameArt |
+| `paper-slide` | a sheet sliding over a desk, about 1 s | Freesound CC0, Kenney "UI Audio" |
+| `propeller-plane` | a propeller plane passing at night, 6 to 10 s | Freesound CC0, Wikimedia Commons |
+| `crate-land` | a wooden crate dropped on earth, a dull thump | Freesound CC0, Kenney "Impact Sounds" |
+| `camera-shutter` | one film camera shutter | Freesound CC0 |
+| `low-hit` | a deep cinematic hit, under 2 s | OpenGameArt CC0 packs |
+| `cell-door` | a heavy metal door closing with a clank | Freesound CC0 |
+
+`crickets` already plays the bundled `crickets.ogg`. Add a row to the effects table above for each new file.
 
 
 | Mood | Recording | Licence | Where |

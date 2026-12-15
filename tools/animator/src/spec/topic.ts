@@ -7,7 +7,7 @@ import {z} from "zod";
 import {isCountTitle, titleFields} from "./kinetic-title";
 import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS, MAX_EVENTS, overlayCopy, DOCUMENT_KINDS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase, MapSide, MapStyle, NUMBER_STYLES, PERSON_STYLES,
-  CommonsTitle, HostLook, hostShotFields, hostBesideFields, HOST_FIGURES, HOST_ROOMS, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
+  CommonsTitle, HostLook, hostShotFields, hostBesideFields, HOST_FIGURES, HOST_ROOMS, stampStyle, VERDICT_COLOURS, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
   Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle, CoverBox, clipTextOk,
   courtesyText, splitFields, waveFields, CHAPTER_CARD_STYLES, BACKDROP_TONES, MAP_VEHICLES, PAGE_MARK_COLOURS,
   PAGE_MARK_KINDS, PAGE_MARKS_MAX, PAGE_PHOTOS_MAX, MAX_PHOTO_EVENTS, ROW_ITEMS_MAX} from "./schema";
@@ -95,15 +95,23 @@ const numberFields = {
   style: z.enum(NUMBER_STYLES).optional(),
 };
 
+/** A stamp over the picture: a date and place (typewriter, stencil, or a chip on a host shot), or with style verdict
+ * one to three words of the source's verdict in red or green ("Denied", "Pardoned"; docs/plan-purulia-version-4.md
+ * part 1), which takes `text` and `colour` instead of a date. */
 export const StampOver = z.object({
   type: z.literal("stamp"),
-  date: overlayCopy(6, 32),
+  date: overlayCopy(6, 32).optional(),
   place: overlayCopy(8, 48).optional(),
   sub: overlayCopy(10, 60).optional(),
-  style: stampStyle.optional(),
-  duration: z.number().min(2.5).max(10).optional(),
+  style: z.union([stampStyle, z.literal("verdict")]).optional(),
+  text: z.string().trim().min(2).max(28).optional(),
+  colour: z.enum(VERDICT_COLOURS).optional(),
+  duration: z.number().min(1.5).max(10).optional(),
   ...timing,
 }).strict();
+const isVerdict = (over: {type: string; style?: string}) => over.type === "stamp" && over.style === "verdict";
+/** Where a verdict may be stamped: over a document, a picture of the story, a map, a split screen or the host. */
+const VERDICT_SHOWS = ["timeline", "board", "page", "photo", "clip", "map", "split", "host"];
 
 export const NumberOver = z.object({
   type: z.literal("number"),
@@ -442,6 +450,8 @@ const mapBeside = z.object({
   "beside a map goes one photo (file or search) or one clip");
 export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, ...soundbiteInput, frame: clipFrameStyle.optional(), grade: clipGrade,
   cover: z.array(CoverBox).max(3).optional(), text_ok: clipTextOk.optional(),
+  /** The excerpt runs past a cut on purpose: someone looked at every shot in it and each one fits the line. */
+  cuts_ok: z.literal(true).optional(),
   ...topicMarks, caption: label(8, 48).optional(), atmosphere: Atmosphere.optional(), keyword}).strict();
 
 const pagePicture = z.union([z.object({file: CommonsTitle}).strict(), z.object({search: pictureQuery}).strict()]);
@@ -449,6 +459,7 @@ const swapPicture = z.union([z.object({file: CommonsTitle, at_word: timing.at_wo
   z.object({search: pictureQuery, at_word: timing.at_word}).strict()]);
 /** Where capture_page.py takes a real page from: a web address, a PDF (with its page number) or a picture, and any
  * extra overlays to hide (CSS selectors). */
+const unit01 = z.number().min(0).max(1);
 const PageCapture = z.object({
   from: z.string().trim().min(1).max(400),
   page: z.number().int().positive().optional(),
@@ -469,11 +480,16 @@ export const PageShow = z.object({
   // captured.
   image: z.string().regex(/^captures\/[\w.-]+\.png$/u, "Save captures as captures/NAME.png beside the topic").optional(),
   capture: PageCapture.optional(),
+  /** Version 4: the box of the captured page's own top for the masthead strip, as fractions [x, y, w, h], when the
+   *  capture's own choice misses it. */
+  masthead: z.tuple([unit01, unit01, unit01, unit01]).optional(),
 }).strict();
 
 const splitSide = z.union([
   z.object({file: CommonsTitle, keyword}).strict(),
   z.object({search: pictureQuery, keyword}).strict(),
+  // A named person rarely has a free photo: a press photo with its credit, as a photo show takes.
+  z.object({url: clipSource, courtesy: courtesyText, keyword}).strict(),
 ]);
 export const SplitShow = z.object({type: z.literal("split"), ...splitFields, left: splitSide, right: splitSide}).strict();
 export const WaveShow = z.object({type: z.literal("wave"), ...waveFields}).strict();
@@ -602,6 +618,37 @@ export const Beat = z.object({
     && !pictures.some(({show}) => show.type === "host")) {
     issue("a date chip needs a host shot", ["over"]);
   }
+  beat.over.forEach((over, index) => {
+    if (over.type !== "stamp") return;
+    if (isVerdict(over)) {
+      if (!over.text) issue("a verdict stamp takes text: the source's verdict in 1 to 3 words", ["over", index, "text"]);
+      else if (over.text.split(/\s+/).length > 3) issue("a verdict stamp is 1 to 3 words", ["over", index, "text"]);
+      if (over.date || over.place || over.sub) issue("a verdict stamp takes text and colour, not a date, place or sub", ["over", index]);
+      if (!pictures.some(({show}) => VERDICT_SHOWS.includes(show.type))) {
+        issue("a verdict stamp goes over a page, photo, clip, map, split screen, timeline, board or host shot", ["over", index]);
+      }
+      if (isSoundbiteBeat(beat)) issue("no verdict stamp over a real person's voice clip", ["over", index]);
+    } else {
+      if (!over.date) issue("a stamp takes a date (or style verdict with text)", ["over", index, "date"]);
+      if (over.text || over.colour) issue("text and colour belong to a verdict stamp (style verdict)", ["over", index]);
+      if (over.duration !== undefined && over.duration < 2.5) issue("a date stamp stays at least 2.5 s", ["over", index, "duration"]);
+    }
+  });
+  if (beat.over.filter(isVerdict).length > 2) issue("a shot takes at most 2 verdict stamps", ["over"]);
+  // In a beat of several shots, an overlay timed by its word sits on the shot that speaks that word (as the compiler
+  // places it), and one with no timing on the first shot: only that shot's picture decides what may go over it.
+  const sayWords = tokens(beat.say);
+  const starts = beat.shows?.map((show, index) => index === 0 || !("at_word" in show) || !show.at_word ? (index === 0 ? 0 : -1)
+    : sayWords.indexOf(tokens(show.at_word)[0] ?? "")) ?? [];
+  const landing = (over: z.infer<typeof Over>): number | undefined => {
+    if (!beat.shows) return undefined;
+    if ("at" in over && over.at !== undefined) return undefined;
+    const at = "at_word" in over && over.at_word ? sayWords.indexOf(tokens(over.at_word)[0] ?? "") : 0;
+    if (at < 0) return undefined;
+    let shot = 0;
+    starts.forEach((start, index) => { if (start >= 0 && start <= at) shot = index; });
+    return shot;
+  };
   for (const {show, path} of pictures) {
     if (beat.shows && "at_word" in show && show.at_word) {
       if (path[1] === 0 && tokens(beat.say)[0] !== tokens(show.at_word)[0]) {
@@ -611,8 +658,10 @@ export const Beat = z.object({
         issue(`at_word "${show.at_word}" must be one word of say`, [...path, "at_word"]);
       }
     }
+    const here = beat.shows ? path[1] as number : undefined;
     checkBeatPicture({...beat, show: beat.shows ? {...show, at_word: undefined} as z.infer<typeof Show> : show}, (message, field) =>
-      issue(message, field[0] === "show" ? [...path, ...field.slice(1)] : field));
+      issue(message, field[0] === "show" ? [...path, ...field.slice(1)] : field),
+    over => here === undefined || landing(over) === undefined || landing(over) === here);
   }
 });
 
@@ -629,7 +678,8 @@ function checkPhotoSource(input: {file?: string; search?: string; wikipedia_file
 }
 
 function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: z.infer<typeof Over>[]},
-  issue: (message: string, path: (string | number)[]) => void) {
+  issue: (message: string, path: (string | number)[]) => void,
+  onThisShot: (over: z.infer<typeof Over>) => boolean = () => true) {
   const spoken = new Set(tokens(beat.say));
   const timed: {over: {at_word?: string; at?: number}; path: (string | number)[]}[] = [
     ...beat.over.map((over, index) => ({over, path: ["over", index]})),
@@ -835,27 +885,30 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     if (over.at_word !== undefined && "at" in over && over.at !== undefined) issue("give at_word or at, not both", path);
   }
   const kinds = beat.over.map(over => over.type);
-  if (kinds.filter(kind => kind === "stamp").length > 1) issue("a beat takes one stamp", ["over"]);
+  if (beat.over.filter(over => over.type === "stamp" && !isVerdict(over)).length > 1) issue("a beat takes one stamp", ["over"]);
   if (kinds.filter(kind => kind === "number").length > 1) issue("a beat takes one number over the picture", ["over"]);
+  // What may go over the picture is decided by the overlays that land on this shot.
+  const shown = beat.over.filter(onThisShot);
+  const shownKinds = shown.map(over => over.type);
   // A vote-share ring and a red name strap are made to sit over footage; the other overlays need a story picture.
   const onFootage = !!beat.show && FOOTAGE_SHOWS.includes(beat.show.type)
     && !(beat.show.type === "clip" && "audio" in beat.show && beat.show.audio === "original");
-  const ring = beat.over.some(over => over.type === "number" && over.style === "ring");
+  const ring = shown.some(over => over.type === "number" && over.style === "ring");
   // On footage a name card is the red strap or, by default, the bold name tag for a person's first appearance.
-  const strap = beat.over.some(over => over.type === "person" && (over.style === undefined || over.style === "strap"
+  const strap = shown.some(over => over.type === "person" && (over.style === undefined || over.style === "strap"
     || over.style === "tag"));
-  if (kinds.includes("number") && beat.show && beat.show.type !== "story" && !(ring && onFootage)) {
+  if (shownKinds.includes("number") && beat.show && beat.show.type !== "story" && !(ring && onFootage)) {
     issue("a number goes over a story picture only; a ring (style ring) may also go over a photo, clip or host shot", ["over"]);
   }
   if (kinds.filter(kind => kind === "person").length > 1) issue("a beat takes one name card", ["over"]);
-  if (kinds.includes("person") && beat.show && beat.show.type !== "story" && !(strap && onFootage)) {
+  if (shownKinds.includes("person") && beat.show && beat.show.type !== "story" && !(strap && onFootage)) {
     issue("a name card goes over a story shot of the person only; a name tag (style tag, the default there) or a red " +
       "name strap (style strap) may also go over a photo, clip or host shot", ["over"]);
   }
-  if (kinds.includes("person") && kinds.includes("stamp")) {
+  if (kinds.includes("person") && beat.over.some(over => over.type === "stamp" && !isVerdict(over))) {
     issue("the stamp and the name card both sit lower left; give them separate beats", ["over"]);
   }
-  const standardOver = beat.over.some(over => !(over.type === "stamp" && over.style === "chip")
+  const standardOver = shown.some(over => !(over.type === "stamp" && over.style === "chip") && !isVerdict(over)
     && !(onFootage && ((over.type === "number" && over.style === "ring") || (over.type === "person" && over.style !== "card"))));
   if (standardOver && !["story", "map"].includes(beat.show.type)) {
     issue(`text goes over story and map pictures only, not over a ${beat.show.type}`, ["over"]);
@@ -996,7 +1049,7 @@ export const Topic = z.object({
     if (chapter.stamp && (openingShow === "photo" || openingShow === "clip" || openingShow === "before_after" || openingShow === "board" || openingShow === "cutout" || openingShow === "host" || openingShow === "title" || openingShow === "page" || openingShow === "split" || openingShow === "wave" || (openingShow && evidenceKind(openingShow)))) {
       issue("the cold open stamp needs a story or map picture", [...path, "stamp"]);
     }
-    if (chapter.stamp && chapter.beats[0]?.over.some(over => over.type === "stamp" || over.type === "person")) {
+    if (chapter.stamp && chapter.beats[0]?.over.some(over => (over.type === "stamp" && !isVerdict(over)) || over.type === "person")) {
       issue("the cold open's first beat already has a stamp or a name card; give the stamp once", [...path, "stamp"]);
     }
     if (role === "end") {
@@ -1095,7 +1148,9 @@ export function topicManifest() {
       "and a full-frame number up to 5.5 s. Plan graphics first: at least 3 per video and one per chapter. Use at least two shot types in beats over 6 s, never put two bare " +
       "photos in a row, and keep bare photos to at most 25% of runtime. Use at most one full-screen title per chapter " +
       "and 5% of runtime. Put short terms in keyword overlays on footage or marked photos.",
-    stamp: "Over a host shot, use {type: stamp, style: chip, date, at_word or at, duration?} for a typed date chip at the top left.",
+    stamp: "Over a host shot, use {type: stamp, style: chip, date, at_word or at, duration?} for a typed date chip at the top left. " +
+      "A verdict is {type: stamp, style: verdict, text (1-3 words the source says: Denied, Refused 2011), colour (red for no, green for yes), at_word}: " +
+      "it lands with a rubber-stamp sound over a page, photo, clip, map, split or host shot, at most 2 a shot and 8 a video.",
     map: "{base? (flat|relief|paper), keyword?, view (world | country:<name> | region:<state> | [w,s,e,n]), zoom_from (the same, or previous), regions[] " +
       "(names, or {name, label, at_word}), pins[] ({label, place} or {label, lat, lon}), routes[] ({from, to, via, label, " +
       "style}), lines[] ({boundary, between} or {through}, dashed), heading, style? (glow: a dark satellite map with " +
@@ -1116,7 +1171,7 @@ export function topicManifest() {
       "name, at_word}}: the desk presenter. beside slides in a credited portrait with a name tag on the spoken cue. " +
       "Set meta.host once using a cast look, or use the default presenter.",
     photo: "{file (exact Commons File: title), search (image query), wikipedia_file (exact English Wikipedia File: title), or url (direct image URL with required courtesy); courtesy?, style? (framed|full-bleed; documentaries frame photos by default, keep full-bleed for wide atmosphere shots, at most 1 picture shot in 4), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, marks?, group_label?, dim_previous?, at_word or at}: credited photo. Wikipedia defaults to its author or Wikipedia. Use real images only. Full-bleed photos use parallax when depth is available.",
-    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (free archive video query), local (clips/name.mp4 with author, licence and source URL), youtube (11-character ID), or youtube_search (footage query); start? (seconds into the source, required with youtube), duration? (YouTube only, defaults to shot length, max 6 s), courtesy? (YouTube only, defaults to channel), frame? (full-bleed|film; footage plays full screen with an old-film vignette and one corner courtesy line by default, film puts it in the media frame), caption?, keyword?, grade? (warm|bw), atmosphere?, marks?, group_label?, dim_previous?}: silent archival footage. Limit YouTube to 20 s per video per episode. Courtesy credits appear on screen and in the YouTube description.",
+    clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (free archive video query), local (clips/name.mp4 with author, licence and source URL), youtube (11-character ID), or youtube_search (footage query); start? (seconds into the source, required with youtube), duration? (YouTube only, defaults to shot length, max 6 s), courtesy? (YouTube only, defaults to channel), frame? (full-bleed|film; footage plays full screen with an old-film vignette and one corner courtesy line by default, film puts it in the media frame), caption?, keyword?, grade? (warm|bw), atmosphere?, marks?, group_label?, dim_previous?}: silent archival footage. Limit YouTube to 20 s per video per episode; a film's trailer credited \"re-enactment\" in courtesy gives up to 25 s, in pieces of at most 3 s. No excerpt plays twice, and none may run past a cut. Courtesy credits appear on screen and in the YouTube description.",
     soundbite: "A famous speech heard in its own voice: its own beat with say left empty, after a beat whose say is the narrator's lead-in. show: {type: clip, audio: original, youtube, start (when the speech begins), duration (4-15 s), speaker (for the lower-third), moment? (\"radio broadcast · 26 June 1975\"), language? (en|hi; Hindi gets English subtitles with the spoken line above), subtitles? ([{at, text, original?}], replaces the speech recogniser), courtesy?, frame?, grade?}. The narration pauses and the music ducks out. At most 3 per episode.",
     marks: "On photo or clip, up to six {kind: circle|box|arrow, x, y, r (circle) or w,h (box) or to_x,to_y (arrow), label?, color?: red|white|yellow, at_word or at}. All coordinates use the uncropped source, 0–1 from upper left. Circle radii use the fraction on both source axes; boxes are centered at x,y. Cues are relative to the shot. Optional group_label {text, at_word} and dim_previous (turn older marks white). Keep the whole mark in the safe area throughout the move.",
     keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",
@@ -1126,7 +1181,7 @@ export function topicManifest() {
     cutout: "{colour, label?, keyword?, layout: subject|wall}. Subject: same sources as photo, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, wikipedia_file, or url with courtesy (see photo), caption?, tone?, at_word or at}; 3-6).",
     before_after: "{before, after ({file, label}), heading?, at_word or at}: Commons photos with a timed wipe and both credits.",
     wiki: "{article, lang? (en by default), highlight (exact intro substring), photo? (Commons File: title), at_word or at}: fetched encyclopedia intro with a timed marker sweep and Wikipedia credit.",
-    page: `{source (book/article citation), url?, text (up to ${PAGE_TEXT_MAX} characters), highlight (exact substring, up to 160 characters), mark? (highlight|underline|redact), style? (book|article|scan), at_word?, photo? and over_photo? ({file} or {search}), over_clip? (clip source fields and optional start)}: keep the highlighted sentence and its neighbours where they fit. Indicate cuts with …. Books use bounded justification. Articles and scans are left-aligned. Give one background for an aged-paper card.`,
+    page: `{source (book/article citation), url?, text (up to ${PAGE_TEXT_MAX} characters), highlight (exact substring, up to 160 characters), translation? (the marked sentence in English, under it, for a captured page in another language), masthead? ([x, y, w, h] fractions of the captured page for the strip at the top of the frame), mark? (highlight|underline|redact), style? (book|article|scan), at_word?, photo? and over_photo? ({file} or {search}), over_clip? (clip source fields and optional start)}: keep the highlighted sentence and its neighbours where they fit. Indicate cuts with …. Books use bounded justification. Articles and scans are left-aligned. Give one background for an aged-paper card.`,
     search: "{query (up to 48 characters), suggestions? (3-4 rows), at_word or at}: query finishes typing at the cue and suggestions slide in.",
     headline: "{outlet, date, headline, dek?, highlight? (exact headline substring), url, style? (print|web), retrospective? (boolean), at_word or at}: use a sourced period headline. Set retrospective: true to label later coverage. The topic check warns when an unlabelled headline is more than five years after the latest topic event.",
     post: "{name, handle?, date, text, url, portrait? (Commons File: title), replies?, likes?, at_word or at}: sourced post with a timed quote reveal.",

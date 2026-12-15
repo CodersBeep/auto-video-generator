@@ -17,6 +17,7 @@ import {PaperFinish, textureOptions} from "../style/texture";
 import {cloth, palette} from "../world/palette";
 import {resolveTheme, type Theme} from "../theme/themes";
 import {Stamp} from "../documentary/Stamp";
+import {VerdictStamp} from "../documentary/VerdictStamp";
 import {NumberGraphic, NumberReveal} from "../documentary/NumberReveal";
 import {MapGraphic} from "../documentary/RegionMap";
 import {MapBesideGraphic} from "../documentary/MapBeside";
@@ -498,10 +499,13 @@ export function Episode({episode}: {episode: EpisodeSpec}) {
             node: <NumberReveal number={scene.number} theme={theme} />},
           scene.person?.layout === "over" && {key: "person", start: scene.person.start, duration: scene.person.duration,
             node: <PersonCard person={scene.person} episode={episode} theme={theme} />},
-        ].filter(Boolean) as {key: string; start: number; duration: number; node: React.ReactNode}[];
+          // Verdicts belong to their picture (docs/plan-purulia-version-4.md part 1): they end with their shot.
+          ...(scene.verdicts ?? []).map((verdict, v) => ({key: `verdict-${v}`, start: verdict.start,
+            duration: verdict.duration, own: true, node: <VerdictStamp verdict={verdict} index={v} />})),
+        ].filter(Boolean) as {key: string; start: number; duration: number; own?: boolean; node: React.ReactNode}[];
         return overlays.map(overlay => {
           const from = slots[i].from + Math.round(overlay.start * fps);
-          const end = overlay.key === "stamp" && scene.stamp?.style === "chip"
+          const end = overlay.own || (overlay.key === "stamp" && scene.stamp?.style === "chip")
             ? slots[i].from + slots[i].frames : totalFrames(episode);
           const frames = Math.min(Math.round(overlay.duration * fps), end - from);
           return frames > 0 && <Sequence key={`${overlay.key}-${scene.id}`} from={from} durationInFrames={frames}

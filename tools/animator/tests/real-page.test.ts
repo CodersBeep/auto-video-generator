@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createElement, type ReactElement} from "react";
 import {test} from "node:test";
 import {createRequire} from "node:module";
-import {joinedWords, quoteBox, realCamera, RealPageGraphic, realPageMove, realWordTimes} from "../src/documentary/RealPage";
+import {joinedWords, mastheadBox, quoteBox, realCamera, realDrift, RealPageGraphic, realWordTimes} from "../src/documentary/RealPage";
 import {Page} from "../src/spec/schema";
 import {Beat} from "../src/spec/topic";
 
@@ -24,17 +24,34 @@ test("a real page is part of the episode page and keeps its typed stand-in", () 
   assert.ok(!Beat.safeParse({...beat, show: {...beat.show, image: "judge.jpg"}}).success);
 });
 
-test("the whole page holds, then the camera arrives on the quote as it is spoken", () => {
-  assert.deepEqual(realPageMove(2.6), {leave: 1.5, arrive: 2.6});
-  const early = realPageMove(1.2);
-  assert.ok(early.leave >= 0.3 && early.arrive === 1.2);
-  const whole = realCamera(real, 1920, 1080, 0);
+test("the page opens close on the sentence and only drifts 2% over the shot", () => {
+  // docs/plan-purulia-version-4.md part 2: no whole page, no zoom, no dissolve
   const close = realCamera(real, 1920, 1080, 1);
-  assert.ok(whole.scale * real.height <= 1080 * 0.88 + 1e-6);
-  assert.ok(close.scale > whole.scale);
   const box = quoteBox(real);
   const centre = close.y + (box.top + box.bottom) / 2 * close.scale;
   assert.ok(Math.abs(centre - 540) < 1);
+  assert.equal(realDrift(0, 6), 1);
+  assert.ok(Math.abs(realDrift(6, 6) - 1.02) < 1e-9);
+  const {renderToStaticMarkup} = require("react-dom/server") as {renderToStaticMarkup: (node: ReactElement) => string};
+  const draw = (t: number, spec = page) => renderToStaticMarkup(createElement(Player, {
+    component: () => createElement(RealPageGraphic, {page: Page.parse(spec), t, duration: 6, width: 1920, height: 1080}),
+    compositionWidth: 1920, compositionHeight: 1080, durationInFrames: 180, fps: 30, controls: false,
+  }));
+  const first = draw(0);
+  assert.ok(first.includes(`scale(${close.scale})`), "the first frame is already at reading size");
+  assert.ok(first.includes("data-masthead"), "the page's own top stands at the top of the frame");
+  assert.ok(!first.includes("data-page-top"));
+  const danish = {...page, translation: "Court: Niels Holck must not be handed over for prosecution in India"};
+  assert.ok(Page.safeParse(danish).success);
+  assert.ok(!draw(0.5, danish).includes("data-translation"));
+  assert.ok(draw(5, danish).includes("Niels Holck must not be handed over"));
+});
+
+test("the masthead strip shows the capture's box, or the page's top", () => {
+  assert.deepEqual(mastheadBox(real), [0, 0, 1, 0.1 * 1000 / 1400]);
+  const found = {...real, masthead: [0, 0.02, 1, 0.05] as [number, number, number, number]};
+  assert.ok(Page.safeParse({...page, real: found}).success);
+  assert.deepEqual(mastheadBox(found), [0, 0.02, 1, 0.05]);
 });
 
 test("marked words sweep in spoken order and join into one stroke on a line", () => {

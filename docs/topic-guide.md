@@ -319,7 +319,7 @@ and stopped on `until_word`. Allowed names: `propeller-plane`, `cabin-hum`, `jet
 `crickets`, `chapter-boom`, `propeller-hum`, `bell`, `chime`, `creak`, `wind`, `rain`, `swell`, `whoosh`. There are no
 gunshots, explosions or screams, and nothing plays under a soundbite.
 
-**Recorded sounds only (version 3, 2026-12-15).** A documentary plays only sounds and music that were really recorded. The synthesized sounds and the four synthesized music beds are placeholders: each mood borrows a recorded music folder instead (`tense-pulse` uses `tense`, `quiet-mystery` and `slow-build` use `mystery`, `sad-sparse` uses `sad`). Only eight sounds can play, and each only once a recording named after it is in the sounds folder: `propeller-plane`, `propeller-hum`, `cabin-hum`, `paper-slide`, `paper-hit`, `jet-flyover`, `rubber-stamp` and `camera-shutter`. A hand-picked sound with no recording is left out and `check` says so. `SOUND_PLACEHOLDERS=1` brings the placeholders back for testing.
+**Recorded sounds only (version 3, 2026-12-15).** A documentary plays only sounds and music that were really recorded. The synthesized sounds and the four synthesized music beds are placeholders: each mood borrows a recorded music folder instead (`tense-pulse` uses `tense`, `quiet-mystery` and `slow-build` use `mystery`, `sad-sparse` uses `sad`). Only twelve sounds can play, and each only once a recording named after it is in the sounds folder: `propeller-plane`, `propeller-hum`, `cabin-hum`, `paper-slide`, `paper-hit`, `jet-flyover`, `rubber-stamp`, `camera-shutter` and, since version 4, `crate-land`, `low-hit`, `cell-door` and `crickets` (assets/README.md lists what to find). Documentaries also get no automatic sound from a single word such as "army": `horn` and `war-drums` stay with myths. A hand-picked sound with no recording is left out and `check` says so. `SOUND_PLACEHOLDERS=1` brings the placeholders back for testing.
 
 **Limits.** At least 3 s between sounds, at most 25 in four minutes, never the same sound twice in a row. Hand-picked
 sounds win over automatic ones; `check` warns when one is left out, and when a documentary ends up with no sounds.
@@ -345,7 +345,7 @@ Every picture has a `type`. Real photos carry the cinematic look; cards explain 
 | Type | Use it for | Main fields |
 | --- | --- | --- |
 | `photo` | A real photo with a slow 3D move; use `clip` for real video (see below) | `file` or `search`, `caption`, `move`, `focus`, `keyword`, `style`, `grade` |
-| `split` | Two photos side by side with a glowing divider (then and now, two rivals) | `left`, `right` (each `file` or `search` plus `keyword`), `heading`, `colour` |
+| `split` | Two photos side by side with a glowing divider (then and now, two rivals) | `left`, `right` (each `file`, `search`, or `url` with `courtesy`, plus `keyword`), `heading`, `colour` |
 | `cutout` | A photo cut out on a coloured grid, with icons popping around it | `file` or `search`, `label`, `colour`, `icons`, `keyword` |
 | `map` | Where something is | `view`, `zoom_from`, `heading`, `pins`, `routes`, `base` (`paper`, `relief`, `flat`), `style: "glow"` (satellite look, glowing regions), `beside` (a photo or clip panel next to a glowing map) |
 | `title` | A big glowing word or counting number | `text`, `sub`, `style` (`count` counts up) |
@@ -742,6 +742,42 @@ axis, the labels go under it and the camera slides from year to year. All events
 
 **Number backdrops.** A full-screen `number` now shows the chapter's last photo (or freely licensed clip) before it,
 dimmed, behind the figure. A courtesy or YouTube clip is never played again this way. `behind: <picture>` chooses one; `behind: false` keeps the plain card.
+
+## Version 4 additions (December 2026)
+
+What docs/plan-purulia-version-4.md added. The Purulia topic uses all of it.
+
+**Clips that cross a cut.** `check` refuses a silent clip that runs past a cut in its video. When you have looked at every
+shot inside it and each one fits the line (crates, then the rifles in them), write `"cuts_ok": true` on the clip. Always
+look at the frames: a caption must name what is really on screen.
+
+**Verdict stamps.** `{"type": "stamp", "style": "verdict", "text": "Denied", "colour": "red", "at_word": "deny"}` in
+`over` slams the source's own verdict on the shot that speaks its word, with a rubber-stamp sound. 1 to 3 words, `red`
+for a no and `green` for a yes; at most 2 a shot, never over a real person's voice clip. It goes over a page, photo,
+clip, map, split screen, timeline, board or host shot and stays inside that shot. `check` notes a verdict whose words the line does not
+say, and refuses more than 8 in one video.
+
+**Overlays go by the shot they land on.** In a beat of several `shows`, an overlay with an `at_word` sits on the shot
+that speaks that word (one without timing sits on the first shot), and only that shot decides what may go over it. So a
+name tag can sit on the clip of the person even when the beat later cuts to a page or a number.
+
+**Real pages.** A captured page gets the publication's own masthead strip at the top of the frame (taken from the
+capture, or `masthead: [x, y, w, h]` as fractions of the page). A page in another language takes `translation`: the
+marked sentence in English under it. The page sits whole for 1.5 s before the camera moves, and holds 5 to 6 s.
+
+**YouTube clips never repeat.** The same seconds of one video may not play twice in a video (0.25 s of slack). Choose
+a later `start` for the second use. A clip that would run past a scene cut inside the video is refused: move `start`.
+
+**Re-enactment budget.** A video with any clip credited "re-enactment" (a film's trailer) is used for at most 25 s in
+all, in pieces of at most 3 s, real interview pieces of that video included. Credit actors "re-enactment" always.
+
+**The board is a graphic.** An evidence `board` counts as a graphic for the "graphic every 5 shots" rule and holds up
+to 7 s, like a map or a chart.
+
+**Pauses.** A `think` pause of music alone lasts at most 1.5 s, on the 6 strongest lines at most; `check` notes more.
+
+**Review notes.** `check` also notes when Rhubarb is missing (the host's mouth will not move with the words) and a
+graphic that fills less than a third of the frame or repeats more than 3 times (maps excepted).
 
 ## Pacing rules and common errors
 

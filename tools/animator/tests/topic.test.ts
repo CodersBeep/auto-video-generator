@@ -121,3 +121,12 @@ test("a beat can cut between existing show types on a spoken word", () => {
   beat.shows[1].at_word = "missing";
   assert.ok(checkTopic(minimal([beat])).problems.some(p => p.startsWith("chapters.0.beats.0.shows.1.at_word:")));
 });
+
+test("in a beat of several shots, a name tag is judged by the shot its word lands on", () => {
+  const say = "The dealer is Peter Bleach, and the figure is 46.";
+  const tagged = (word: string) => checkTopic(minimal([{id: "b1", say,
+    shows: [{type: "photo", search: "Peter Bleach"}, {type: "number", value: "46", label: "Names", at_word: "and"}],
+    over: [{type: "person", style: "tag", name: "Peter Bleach", role: "Dealer", at_word: word}]}]));
+  assert.ok(!tagged("Bleach").problems.some(p => p.includes("name card")), "on the photo it passes");
+  assert.ok(tagged("figure").problems.some(p => p.includes("name card")), "on the number it fails");
+});

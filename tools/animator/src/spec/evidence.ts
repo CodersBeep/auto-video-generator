@@ -27,6 +27,8 @@ export const pageFields = {
   highlight: evidenceText(160),
   mark: z.enum(["highlight", "underline", "redact"]).default("highlight"),
   style: z.enum(["book", "article", "scan"]).default("book"),
+  /** The marked sentence in English, under it, when the page is in another language (a captured page only). */
+  translation: evidenceText(120).optional(),
 };
 export const pageHighlightProblem = {path: ["highlight"], message: "Use an exact substring of the page text"};
 

@@ -148,6 +148,7 @@ DOC_SPACING = 3.0            # seconds between any two sounds in a documentary
 DOC_PER_FOUR_MINUTES = 25    # at most this many sounds in four minutes
 NUMBER_LAND = 1.6            # seconds from a number's start to its count landing (theme motion.count)
 CHAPTER_BOOM_AT = .25
+VERDICT_LAND = .16           # seconds from a verdict stamp's start to its landing (VerdictStamp.tsx LAND)
 HAND, CHAPTER, AUTO, OTHER = range(4)  # who chose a documentary sound, strongest first
 # Version 3 (docs/plan-purulia-version-3.md part 6): the synthesized documentary sounds and the four synthesized beds
 # are placeholders. A documentary plays only real recordings: one of the five kinds below (plane, paper, jet, rubber
@@ -155,7 +156,10 @@ HAND, CHAPTER, AUTO, OTHER = range(4)  # who chose a documentary sound, stronges
 # folders. SOUND_PLACEHOLDERS=1 brings the synthesized sounds and beds back.
 PLACEHOLDERS = os.environ.get("SOUND_PLACEHOLDERS", "0") == "1"
 RECORDED_DOC_SOUNDS = ("propeller-plane", "propeller-hum", "cabin-hum", "paper-slide", "paper-hit", "jet-flyover",
-                       "rubber-stamp", "camera-shutter")
+                       "rubber-stamp", "camera-shutter",
+                       # Version 4 (docs/plan-purulia-version-4.md part 6): the crate, the low hit, the cell door and
+                       # the night crickets play too, once their CC0 recordings are in SOUND_DIR (assets/README.md).
+                       "crate-land", "low-hit", "cell-door", "crickets")
 # The recorded folder each synthesized bed borrows while it has no recordings of its own.
 RECORDED_MOOD = {"tense-pulse": "tense", "quiet-mystery": "mystery", "slow-build": "mystery", "sad-sparse": "sad"}
 DOC_PAPERS = ("page", "document", "wiki")
@@ -269,6 +273,9 @@ def doc_candidates(scene):
     if is_soundbite(scene):
         return []  # nothing under a real person's voice (plan rule 4)
     hand = [(t, name, HAND) for t, name, _ in hand_sounds(scene)]
+    # docs/plan-purulia-version-4.md part 1: a verdict stamp lands with a rubber stamp, as surely as a written sound.
+    hand += [(round(float(verdict.get("start", 0)) + VERDICT_LAND, 3), "rubber-stamp", HAND)
+             for verdict in scene.get("verdicts") or []]
     if scene.get("sound_off"):
         return hand
     auto = [(t, name, CHAPTER if name == "chapter-boom" else AUTO) for t, name, _ in doc_cues(scene)]
@@ -313,7 +320,8 @@ def doc_sequence(scenes, lengths):
         repeated = False
         kept.sort()
         for a, b in zip(kept, kept[1:]):
-            if a[3] == b[3]:
+            # Every verdict lands with its own stamp, so a stamp may follow a stamp.
+            if a[3] == b[3] and not (a[3] == "rubber-stamp" and a[4] == b[4] == HAND):
                 loser = b if b[4] >= a[4] else a
                 kept.remove(loser)
                 drop(loser, "it is the same sound as the one before it")
@@ -773,10 +781,15 @@ ACCENT_TEXT = [
     (re.compile(r"\b(?:temple|prayers?|worship\w*|offerings?)\b", re.I), ("temple-bell", "bell")),
     (re.compile(r"\b(?:war|armies|army|battle)\b", re.I), ("war-drums", "horn")),
 ]
+# Sounds that belong to myths and legends only (docs/plan-purulia-version-4.md part 5.1): a documentary about the
+# real world never plays them, and never picks an accent from a single word of the script ("army" brought a war horn
+# into the Purulia video).
+MYTH_ACCENTS = {"horn", "war-drums", "conch"}
 
 
-def accent_options(scene, ambience_names=(), tradition=""):
-    """Distant sounds that belong to this place, best first. Names may need a recording (RECORDED_ACCENTS)."""
+def accent_options(scene, ambience_names=(), tradition="", documentary=False):
+    """Distant sounds that belong to this place, best first. Names may need a recording (RECORDED_ACCENTS). A
+    documentary takes no sound from the script's words and none of MYTH_ACCENTS."""
     if scene.get("card") or scene.get("graphic") or scene.get("replay"):
         return []
     place = scene.get("setting") or {}
@@ -785,7 +798,7 @@ def accent_options(scene, ambience_names=(), tradition=""):
     indian = str(tradition).lower() in ("indian", "hindu")
     found = []
     for pattern, names in ACCENT_TEXT:
-        if pattern.search(narration):
+        if pattern.search(narration) and not documentary:
             found += names
     if place.get("weather") in ("rain", "storm"):
         found += ["distant-thunder", "thunder"]
@@ -805,11 +818,14 @@ def accent_options(scene, ambience_names=(), tradition=""):
         found += ["eagle"]
     if place.get("time") == "night" and ("crickets" in ambience_names or "birds" in ambience_names):
         found += ["owl"]
+    if documentary:
+        found = [name for name in found if name not in MYTH_ACCENTS]
     return list(dict.fromkeys(found))
 
 
-def accents(scenes, starts, lengths, speech, cue_lists, ambiences, tradition, library):
-    """Accent cues per scene, as (scene-local seconds, "accent:<sound>"), in the pauses of `speech` (episode clock)."""
+def accents(scenes, starts, lengths, speech, cue_lists, ambiences, tradition, library, documentary=False):
+    """Accent cues per scene, as (scene-local seconds, "accent:<sound>"), in the pauses of `speech` (episode clock).
+    A documentary's accents follow accent_options(documentary=True)."""
     out = [[] for _ in scenes]
     if not ACCENTS_ON or not library:
         return out
@@ -819,7 +835,7 @@ def accents(scenes, starts, lengths, speech, cue_lists, ambiences, tradition, li
     last = -math.inf
     used = {}
     for i, scene in enumerate(scenes):
-        options = [name for name in accent_options(scene, ambiences[i], tradition) if name in library]
+        options = [name for name in accent_options(scene, ambiences[i], tradition, documentary) if name in library]
         if not options:
             continue
         start, length = starts[i], lengths[i]

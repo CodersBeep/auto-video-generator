@@ -5,7 +5,7 @@ import type {SplitSpec} from "../spec/schema";
 import type {Theme} from "../theme/themes";
 import {GlowStroke} from "./GlowStroke";
 import {GoldText, KeywordOverlay} from "./Keyword";
-import {ArchivalImage, ArchivalLabel} from "./Photo";
+import {ArchivalImage, ArchivalLabel, CourtesyCredits} from "./Photo";
 
 const JAG = [0, -0.5, 0.35, -0.3, 0.85, -0.6, 0.25, 0.9, -0.75, 0.3, -0.15, 0.55, 0];
 
@@ -42,5 +42,6 @@ export function SplitGraphic({split, t, duration, frame, theme, width, height}: 
         <GoldText text={split.heading} elapsed={t} theme={theme} height={height} sourceTag={split.source_tag} width={width * 0.22} size={height * 0.064} />
       </div>
     </AbsoluteFill>}
+    <CourtesyCredits photos={[split.left, split.right]} right={`${theme.spacing.safe_x * 100}%`} />
   </AbsoluteFill>;
 }

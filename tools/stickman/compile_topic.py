@@ -87,7 +87,8 @@ CHAPTER_END_HOLD = 0.75      # after a chapter's last line, before its card (pla
 CHAPTER_CARD = 1.2           # seconds a chapter card holds (wave 3 B2; the next line starts 0.3 s before it ends)
 NUMBER_LEAD = 0.3            # a full-frame number starts this far into its beat
 NUMBER_SCENE = 5.5           # the shortest beat a full-frame number gets
-OVERLAY_LENGTH = {"stamp": 4.5, "number": 5.0, "person": 5.0}
+OVERLAY_LENGTH = {"stamp": 4.5, "number": 5.0, "person": 5.0, "verdict": 2.5}
+VERDICT_MIN = 1.5  # seconds a verdict stamp stays on screen, inside its own shot
 SILHOUETTE_RISE = 0.7        # seconds a silhouette takes to rise (Silhouette.tsx)
 READ_HOLD = 1.2              # seconds a card's text stays fully on screen to be read (check.ts READ_HOLD)
 QUOTE_LEAD = 0.5             # a quote nobody reads appears this far into its scene
@@ -198,7 +199,7 @@ def headline_date_warnings(topic):
         dates.extend(event_dates((chapter.get("stamp") or {}).get("date", ""), latest=True))
         for beat in chapter["beats"]:
             for over in beat.get("over", []):
-                if over["type"] == "stamp":
+                if over["type"] == "stamp" and over.get("date"):
                     dates.extend(event_dates(over["date"], latest=True))
             for show in beat.get("shows") or [beat.get("show") or {}]:
                 if show.get("type") == "headline":
@@ -744,6 +745,10 @@ def real_page(beat, show, folder, notes=None):
         shutil.copyfile(image, target)
     real = {"src": f"images/pages/{name}", "width": record["width"], "height": record["height"], "words": words,
             "line": record["line"]}
+    # Version 4's masthead strip: the writer's box, else the capture's (captures taken before it have none, and the
+    # renderer shows the page's top).
+    if masthead := show.get("masthead") or record.get("masthead"):
+        real["masthead"] = masthead
     marks = []
     for mark in show.get("marks") or []:
         # docs/plan-effects-and-script.md's extra marks, drawn where the capture found their words
@@ -759,7 +764,8 @@ def real_page(beat, show, folder, notes=None):
 
 
 def page_scene(beat, show, resolved, folder, notes=None, finder=None, documentary=False):
-    page = {key: show[key] for key in ("source", "url", "highlight", "mark", "style", "at_word") if key in show}
+    page = {key: show[key] for key in ("source", "url", "highlight", "mark", "style", "at_word", "translation")
+            if key in show}
     if show.get("image") and (real := real_page(beat, show, folder, notes)):
         page["real"] = real
     elif documentary and notes is not None and not show.get("image"):
@@ -772,7 +778,7 @@ def page_scene(beat, show, resolved, folder, notes=None, finder=None, documentar
     spoken = [(at, at + 1 / WORDS_PER_SECOND, word)
               for at, word in shot_pacing.word_starts({"narration": beat["say"]})]
     if page.get("real"):
-        page["start"] = cards.REAL_PAGE_LEAD  # the whole page shows, then the camera reaches the quote
+        page["start"] = cards.REAL_PAGE_LEAD  # version 4: the page opens on the sentence, so no lead
     cards.time_page(page, spoken)
     for field in ("photo", "over_photo"):
         if picture := show.get(field):
@@ -816,10 +822,16 @@ def settle_height(clip, show, notes=None, where=""):
     return clip
 
 
+REPEAT_SLACK = 0.25  # seconds two excerpts of one video may share at their edges before it counts as a repeat
+
+
 def prepare_youtube_scenes(pending, notes=None):
     """Reserve explicit IDs first, then choose search results within their remaining budget. A written start too
     near the video's end moves back so the excerpt ends with the video (clips.fit_start), with a note."""
     used = defaultdict(float)
+    # A film's trailer credited "re-enactment" (docs/plan-purulia-version-4.md part 3) gives 25 s in pieces of at
+    # most 3 s, its real interview pieces included: the whole trailer is one budget.
+    trailers = {show["youtube"] for _, show, _ in pending if show.get("youtube") and clips.is_reenactment(show)}
     for scene, show, duration in pending:
         if soundbites.is_soundbite_show(show):
             if not clips.SOUNDBITE_MIN <= duration <= clips.SOUNDBITE_MAX:
@@ -829,8 +841,14 @@ def prepare_youtube_scenes(pending, notes=None):
             raise ValueError(f"beat {scene['id']}: YouTube clip duration must be positive and at most 6 seconds")
         if ident := show.get("youtube"):
             used[ident] += duration
-            if used[ident] > clips.YOUTUBE_TOTAL + 1e-9:
-                raise ValueError(f"beat {scene['id']}: YouTube video {ident} exceeds 20 seconds per episode")
+            total = clips.REENACTMENT_TOTAL if ident in trailers else clips.YOUTUBE_TOTAL
+            if ident in trailers and duration > clips.REENACTMENT_PIECE + 1e-9:
+                raise ValueError(f"beat {scene['id']}: a piece of a re-enactment trailer lasts at most "
+                                 f"{clips.REENACTMENT_PIECE} seconds; this shot is {duration:.1f} s, so cut it shorter "
+                                 "or add a second picture")
+            if used[ident] > total + 1e-9:
+                raise ValueError(f"beat {scene['id']}: YouTube video {ident} exceeds {total} seconds per episode")
+    played = defaultdict(list)  # video id -> [(start, end, beat)] already used: no excerpt plays twice
     metadata, searches = {}, {}
     for scene, show, duration in pending:
         key = "youtube" if "youtube" in show else "youtube_search"
@@ -858,9 +876,17 @@ def prepare_youtube_scenes(pending, notes=None):
                             notes.append(f"beat {scene['id']}: {moved}")
                     else:
                         start = clips.auto_start(candidate, duration)
+                    if again := next((beat for a, b, beat in played[ident]
+                                      if start < b - REPEAT_SLACK and a < start + duration - REPEAT_SLACK), None):
+                        problem = (f"it plays seconds of video {ident} that beat {again} already shows; no clip plays "
+                                   "twice, so choose another moment")
+                        if key == "youtube":
+                            raise ValueError(problem)
+                        raise clips.ClipError(problem)
                     bite = soundbites.is_soundbite_show(show)
                     prepared = clips.prepare_youtube(candidate, start=start, duration=duration,
-                                                     courtesy=show.get("courtesy"), audio=bite)
+                                                     courtesy=show.get("courtesy"), audio=bite,
+                                                     **({"cuts_ok": True} if show.get("cuts_ok") else {}))
                     height = prepared.pop("_height", None)
                     if bite:
                         soundbites.attach(scene, show, prepared, clips.FOOTAGE_CACHE)
@@ -876,6 +902,7 @@ def prepare_youtube_scenes(pending, notes=None):
                     continue
                 if key == "youtube_search":
                     used[ident] += duration
+                played[ident].append((start, start + duration, scene["id"]))
                 break
             else:
                 raise clips.ClipError(last_error)
@@ -900,8 +927,7 @@ def split_scene(beat, show, resolved, ledger):
     split = {key: show[key] for key in ("heading", "colour") if key in show}
     for side in ("left", "right"):
         entry = show[side]
-        split[side] = dict(entry["_photo"] if "_photo" in entry else
-                           resolve_photo(beat, entry["file"], f"{side}.file", resolved))
+        split[side] = dict(show_photo(beat, entry, resolved))
         if keyword := entry.get("keyword"):
             split[side]["keyword"] = keyword_card(beat, keyword, ledger)
     return plain_scene(beat, split=split)
@@ -1159,7 +1185,10 @@ def full_frame(scene):
 def overlay(spec, ledger=()):
     """An episode overlay from a topic `over` entry, with the timing left for place_overlays."""
     kind = spec["type"]
-    if kind == "stamp":
+    if kind == "stamp" and spec.get("style") == "verdict":
+        # docs/plan-purulia-version-4.md part 1: the source's verdict stamped over the picture
+        kind, out = "verdict", {"text": spec["text"], "colour": spec.get("colour", "red")}
+    elif kind == "stamp":
         out = {key: spec[key] for key in ("date", "place", "sub", "style") if key in spec}
     elif kind == "person":
         out = {**person_fields(spec), "layout": "over"}
@@ -1220,6 +1249,15 @@ def make_room(scenes, index, needed):
     scenes[last]["duration"] = round(scenes[last]["duration"] + short + 0.1, 2)
 
 
+def fit_verdict(spec, length):
+    """Keep a verdict stamp inside a shot `length` seconds long: shortened to the shot's end, but never below
+    VERDICT_MIN, so it starts earlier instead when the word comes late."""
+    spec["duration"] = round(min(spec["duration"], max(VERDICT_MIN, length - spec["start"] - 0.05)), 2)
+    if spec["start"] + spec["duration"] > length - 0.05:
+        spec["start"] = round(max(0.0, length - 0.05 - spec["duration"]), 2)
+    return spec
+
+
 def place_overlays(scenes, shots, overlays):
     """Put each beat's overlays on the shot that speaks their word, `at` seconds in, or on its first shot."""
     for beat_id, entries in overlays.items():
@@ -1242,6 +1280,17 @@ def place_overlays(scenes, shots, overlays):
                     elapsed += scenes[i]["duration"]
             spec["start"] = round(start, 2)
             scene = scenes[target]
+            if kind == "verdict":
+                # A verdict belongs to its picture (the crates, the page): it stays inside its own shot.
+                fit_verdict(spec, scene["duration"])
+                if (scene.get("photo") or {}).get("focus") == "right":
+                    spec["place"] = "top-left"  # never over the face: the photo's subject is on the right
+                verdicts = scene.setdefault("verdicts", [])
+                if len(verdicts) >= 2:
+                    raise ValueError(f"beat {beat_id}: a shot takes at most 2 verdict stamps")
+                verdicts.append(spec)
+                verdicts.sort(key=lambda entry: entry["start"])
+                continue
             if spec.get("style") == "chip":
                 if not scene.get("host"):
                     raise ValueError(f"beat {beat_id}: the date chip must start on a host shot")
@@ -1619,7 +1668,8 @@ def fill_photo(beat, show, text, duration, spoken, finder, title, *, documentary
     first_min = max(shot_pacing.MIN_SHOT, readable)
     targets = range(max(2, ceil(duration / (target or shot_pacing.TARGET_MAX))), 1, -1)
     plans = {count: cuts for count in targets
-             if (cuts := shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, target=target))
+             if (cuts := shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, target=target,
+                                                sentences=documentary))
              is not None}
     if not plans or first_min > limit:
         return [(show, text, duration, False)]
@@ -1653,7 +1703,8 @@ def fill_photo(beat, show, text, duration, spoken, finder, title, *, documentary
                          "_clip_queries": [*beat.get("pictures", []), show.get("search"), caption],
                          **({"style": show["style"]} if "style" in show else {}),
                          "move": PHOTO_MOVES[(phase + index) % len(PHOTO_MOVES)]})
-    cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=limit, target=target)
+    cuts = shot_pacing.boundaries(spoken, duration, count=count, first_min=first_min, max_span=limit, target=target,
+                                  sentences=documentary)
     if cuts is None:
         cuts = plans[count]
     marks = [0, *cuts, len(spoken)]

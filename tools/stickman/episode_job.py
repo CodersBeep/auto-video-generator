@@ -174,6 +174,11 @@ def topic_report(topic, draw=True, *, folder=None, quick=False, graphics=False):
     _, _, table = topic_timing.timing_report(parsed)  # its problems come from the compiled episode's gate below
     found, research_notes = facts.topic_problems(parsed)
     research_notes += compile_topic.headline_date_warnings(parsed)
+    import review_checks
+
+    review_found, review_notes = review_checks.topic_checks(parsed)
+    found += review_found
+    research_notes += review_notes
     if found:
         return {"problems": found, "notes": research_notes, "timing": table}
     try:
@@ -207,6 +212,7 @@ def quick_report(topic, found, *, graphics=False):
     import compile_topic
     import doc_effects
     import facts
+    import review_checks
     import topic_timing
 
     problems, notes, table = list(found), [], []
@@ -215,7 +221,9 @@ def quick_report(topic, found, *, graphics=False):
               ("graphics", lambda: topic_timing.graphics_problems(topic)),
               ("dates", lambda: ([], compile_topic.headline_date_warnings(topic))),
               # docs/plan-effects-and-script.md part 2: the script rules a program can see
-              ("script", lambda: ([], doc_effects.script_checks(topic, compile_topic.sentences))))
+              ("script", lambda: ([], doc_effects.script_checks(topic, compile_topic.sentences))),
+              # docs/plan-purulia-version-4.md: the version 3 review's rules
+              ("review", lambda: review_checks.topic_checks(topic)))
     for name, stage in stages:
         try:
             result = stage()
