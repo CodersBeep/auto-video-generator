@@ -1,5 +1,7 @@
 import React from "react";
-import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
+import {AbsoluteFill, Freeze, Img, OffthreadVideo, useCurrentFrame, useVideoConfig} from "remotion";
+import {imageUrl} from "../world/image-place";
+import {clipFrame, CourtesyCredit} from "./Photo";
 import {ringWhole, type NumberRevealSpec} from "../spec/schema";
 import {ease} from "../engine/ease";
 import {fontStack, px as scaled, type Theme} from "../theme/themes";
@@ -119,17 +121,43 @@ function RingGraphic({number, theme, t, height, width, full}: {number: NumberRev
   const block = <div style={{display: "flex", flexDirection: "column", alignItems: "center", opacity: full ? 1 : opacity,
     transform: `translateY(${px(motion.slide) * (1 - entered)}px) scale(${0.9 + 0.1 * entered})`}}>{dial}{caption}</div>;
   if (full) {
-    return <AbsoluteFill style={{background: cardGround(theme, "50% 45%", false), justifyContent: "center",
+    return <AbsoluteFill>
+      {number.behind && <NumberBehind behind={number.behind} t={t} duration={number.duration} theme={theme} />}
+      <AbsoluteFill style={{background: cardGround(theme, "50% 45%", !!number.behind), justifyContent: "center",
       alignItems: "center"}}>
       {block}
       <SourceTag text={number.source_tag} theme={theme} height={height} opacity={entered} />
-    </AbsoluteFill>;
+    </AbsoluteFill></AbsoluteFill>;
   }
   return <AbsoluteFill style={{pointerEvents: "none"}}>
     <AbsoluteFill style={{background: `radial-gradient(ellipse 40% 60% at 80% 46%, #000000b0 0%, transparent 100%)`, opacity}} />
     <div style={{position: "absolute", right: `${theme.spacing.safe_x * 100}%`, top: "17%", width: width * 0.34,
       display: "flex", justifyContent: "center"}}>{block}</div>
     <SourceTag text={number.source_tag} theme={theme} height={height} opacity={opacity} />
+  </AbsoluteFill>;
+}
+
+/** How the picture behind a full-frame number is dimmed (docs/plan-effects-and-script.md step 2): dark and soft
+ *  enough that the figure stays the subject, with a slow push so the card is never still. */
+export const NUMBER_BEHIND = {blur: 3, brightness: 0.34, push: 0.06};
+
+/** A dimmed photo or clip behind a full-frame number, in place of the plain card. */
+export function NumberBehind({behind, t, duration, theme}: {behind: NonNullable<NumberRevealSpec["behind"]>; t: number;
+  duration: number; theme: Theme}) {
+  const current = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const scale = 1.04 + NUMBER_BEHIND.push * ease("inOut", t / Math.max(1, duration));
+  const look = {position: "absolute" as const, inset: 0, width: "100%", height: "100%", objectFit: "cover" as const,
+    filter: `blur(${NUMBER_BEHIND.blur}px) grayscale(.35) brightness(${NUMBER_BEHIND.brightness})`, transform: `scale(${scale.toFixed(4)})`};
+  const clip = behind.clip;
+  const frame = clip ? clipFrame(Math.max(0, Math.round(t * fps)), fps, clip.media_seconds) : 0;
+  const credit = `${100 * theme.spacing.safe_x}%`;
+  return <AbsoluteFill data-number-behind={clip ? "clip" : "photo"} style={{overflow: "hidden", background: "#050608"}}>
+    {behind.photo && <Img src={imageUrl(behind.photo.src)} alt="" style={look} />}
+    {clip && <Freeze frame={frame} active={current !== frame}>
+      <OffthreadVideo src={imageUrl(clip.src)} muted style={look} />
+    </Freeze>}
+    <CourtesyCredit photo={behind.photo ?? clip} right={credit} bottom="4%" />
   </AbsoluteFill>;
 }
 
@@ -177,11 +205,13 @@ export function NumberGraphic({number, theme, t, height, width}: {number: Number
     </div>
   );
   if (full) {
-    return <AbsoluteFill style={{background: cardGround(theme, "50% 45%", over),
+    return <AbsoluteFill>
+      {number.behind && <NumberBehind behind={number.behind} t={t} duration={number.duration} theme={theme} />}
+      <AbsoluteFill style={{background: cardGround(theme, "50% 45%", over || !!number.behind),
       justifyContent: "center", alignItems: "center", padding: `${theme.spacing.safe_y * 100}% ${theme.spacing.safe_x * 100}%`}}>
       {block}
       <SourceTag text={number.source_tag} theme={theme} height={height} opacity={entered} />
-    </AbsoluteFill>;
+    </AbsoluteFill></AbsoluteFill>;
   }
   return (
     <AbsoluteFill style={{pointerEvents: "none"}}>

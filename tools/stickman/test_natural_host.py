@@ -128,17 +128,32 @@ class MovesTest(unittest.TestCase):
         self.assertEqual(scenes[0]["photo"]["move"], "push-in")
         self.assertNotIn("peak_word", scenes[0]["photo"])
 
-    def test_transitions_by_meaning_at_most_one_in_four(self):
+    def test_transitions_by_meaning_with_a_leak_on_every_jump_in_time(self):
         scenes = [photo("a", "In 1965, war came."), photo("b", "It lasted weeks."), photo("c", "Then Tashkent."),
                   photo("d", "Peace."), photo("e", "In 1971, a new war."), photo("f", "Then a surrender."),
                   photo("g", "Again."), photo("h", "And again."), photo("i", "By 1998, a bomb.")]
         ct.plan_moves(scenes, {})
         kinds = [s["transition_in"] for s in scenes[1:]]
         self.assertEqual(kinds[:3], ["cut", "whip", "cut"])
-        self.assertEqual(kinds[3], "cut")  # 1971 is a jump, but a whip was only two shots before
-        for window in range(len(kinds) - 3):
-            self.assertLessEqual(sum(k != "cut" for k in kinds[window:window + 4]), 1)
+        self.assertEqual(kinds[3], "leak")  # 1971 is a jump in time: it always gets the leak
+        self.assertEqual(kinds[4], "cut")  # a whip waits three shots after any other transition
         self.assertEqual(kinds[-1], "leak")
+
+    def test_at_most_six_leaks_and_none_at_a_host_shot(self):
+        scenes = [photo(f"p{year}", f"In {year}, it changed.") for year in range(1950, 1960)]
+        scenes.insert(3, host("h", "In 2024, I went there."))
+        ct.plan_moves(scenes, {})
+        kinds = [s["transition_in"] for s in scenes[1:]]
+        self.assertEqual(kinds.count("leak"), ct.MAX_LEAKS)
+        self.assertEqual(scenes[3]["transition_in"], "cut")
+        self.assertEqual(scenes[4]["transition_in"], "cut")
+        self.assertEqual(ct.plan_moves([photo("a", "In 1990."), photo("b", "Ten years later, a trial.")], {}), [])
+
+    def test_a_leak_is_not_only_for_two_photos_in_a_row(self):
+        scenes = [photo("a", "In 1947, the line was drawn."),
+                  {"id": "m", "narration": "By 1971 it had moved.", "duration": 4, "map": {"camera": {}}}]
+        ct.plan_moves(scenes, {})
+        self.assertEqual(scenes[1]["transition_in"], "leak")
 
     def test_the_last_chapter_dips_to_black(self):
         scenes = [{"id": "chapter-1", "card": {"chapter": True}, "transition_in": "dissolve", "narration": ""},

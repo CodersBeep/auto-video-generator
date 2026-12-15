@@ -61,7 +61,8 @@ def scene_media(scene):
 
     page = scene.get("page") or {}
     return (*commons.photos(scene), scene.get("clip"), page.get("photo"), page.get("over_photo"),
-            page.get("over_clip"), (scene.get("map_beside") or {}).get("clip"))
+            page.get("over_clip"), (scene.get("map_beside") or {}).get("clip"),
+            (((scene.get("number") or {}).get("behind")) or {}).get("clip"))
 
 
 def courtesy_record(episode, folder):

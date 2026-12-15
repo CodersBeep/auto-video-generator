@@ -170,7 +170,7 @@ export function sheetMoments(episode: EpisodeSpec): Moment[] {
         {...base, kind: `title, ${style} settled`, at: momentOf(scene)},
       ];
     }
-    const evidence = scene.board?.items ?? (scene.cutout?.layout === "wall" ? scene.cutout.items : scene.cutout?.icons);
+    const evidence = scene.board?.items ?? (scene.cutout && scene.cutout.layout !== "subject" ? scene.cutout.items : scene.cutout?.icons);
     if (evidence?.length) {
       return evidence.map(({start}, i) => ({...base, kind: `${base.kind}, reveal ${i + 1}`,
         at: Math.min(momentOf(scene), Math.round((start + EVIDENCE_IN) * 100) / 100)}));

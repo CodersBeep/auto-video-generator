@@ -402,10 +402,19 @@ export const Stamp = z.object({
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
 
+/** A staged photo record (src and credit), for the effects of docs/plan-effects-and-script.md; lazy because the
+ *  photo fields are declared further down. */
+const effectPhoto = z.lazy(() => z.object(photoFields).strict());
+const effectClip = z.lazy(() => Clip);
+/** The colours an effect may use for the past, the present and the one shock line of a video. */
+export const BACKDROP_TONES = ["past", "today", "shock"] as const;
+
 /** Largest grid a number reveal draws, one cell per unit. */
 export const MAX_GRID_CELLS = 200;
 export const NUMBER_STYLES = ["count", "grid", "ring"] as const;
-export const PERSON_STYLES = ["card", "strap"] as const;
+export const PERSON_STYLES = ["card", "strap", "tag"] as const;
+/** The person styles made to sit over footage (photo, clip, host): the red strap and the bold name tag. */
+export const FOOTAGE_PERSON_STYLES: readonly string[] = ["strap", "tag"];
 /** The whole a ring fills toward: its `of`, or 100 for a percentage. */
 export const ringWhole = (n: {of?: number; unit?: string}) => n.of ?? (n.unit === "%" ? 100 : undefined);
 
@@ -433,8 +442,12 @@ export const NumberReveal = z.object({
   duration: z.number().min(2.5).max(12).default(5),
   /** The narration word that brings it in, as for the stamp. */
   at_word: z.string().trim().min(1).max(32).optional(),
+  /** A full-frame figure over a dimmed photo or clip instead of plain navy (docs/plan-effects-and-script.md step 2). */
+  behind: z.object({photo: effectPhoto.optional(), clip: effectClip.optional()}).strict()
+    .refine(behind => !!behind.photo !== !!behind.clip, "a number has a photo or a clip behind it, not both").optional(),
 }).strict().superRefine((n, ctx) => {
   if (n.of !== undefined && n.value > n.of) ctx.addIssue({code: "custom", message: "value is larger than of"});
+  if (n.behind && n.layout !== "full") ctx.addIssue({code: "custom", path: ["behind"], message: "only a full-frame number has a picture behind it"});
   if (n.style === "grid") {
     const cells = n.of ?? n.value;
     if (!Number.isInteger(n.value) || !Number.isInteger(cells) || cells < 1 || cells > MAX_GRID_CELLS) {
@@ -463,6 +476,8 @@ export const MapBase = z.enum(["flat", "relief", "paper"]);
 export const MapStyle = z.enum(["plain", "glow"]);
 /** The two sides a map can show: gold (the map's accent) and red (its action colour). */
 export const MapSide = z.enum(["gold", "red"]);
+/** What may travel along a map route. */
+export const MAP_VEHICLES = ["plane", "ship"] as const;
 
 /**
  * A region map filling the frame (documentary/RegionMap.tsx), as built by tools/stickman/maps.py from a compact spec
@@ -485,11 +500,15 @@ export const RegionMap = z.object({
    *  turn's label (wave 3 D2). */
   regions: z.array(z.object({name: z.string(), label: mapLabel.optional(), at: lonLat, rings: z.array(mapRing).min(1),
     side: MapSide.default("gold"), turn: z.object({label: mapLabel.optional(), ...mapTiming}).strict().optional(),
+    /** The country's flag filling its shape as it shades (docs/plan-effects-and-script.md step 2). */
+    flag: effectPhoto.optional(),
     ...mapTiming})).max(6).default([]),
   labels: z.array(z.object({text: z.string().min(1).max(60), at: lonLat})).max(8).default([]),
   pins: z.array(z.object({label: mapLabel, at: lonLat, ...mapTiming})).max(8).default([]),
   routes: z.array(z.object({points: z.array(lonLat).min(2).max(400), label: mapLabel.optional(), label_at: lonLat.optional(),
-    style: z.enum(["solid", "dashed"]).default("solid"), duration: z.number().min(0.3).max(6).default(1.6), ...mapTiming}))
+    style: z.enum(["solid", "dashed"]).default("solid"), duration: z.number().min(0.3).max(6).default(1.6),
+    /** A plane or a ship that travels along the route as it draws, with a soft flow along the line after it. */
+    vehicle: z.enum(MAP_VEHICLES).optional(), ...mapTiming}))
     .max(4).default([]),
   lines: z.array(z.object({paths: z.array(z.array(lonLat).min(2)).min(1).max(60), label: mapLabel.optional(),
     label_at: lonLat.optional(), style: z.enum(["solid", "dashed"]).default("dashed"),
@@ -500,6 +519,11 @@ export const RegionMap = z.object({
     duration: z.number().min(0.3).max(6).default(1.6), ...mapTiming})).max(3).default([]),
   /** The place's name, typed onto it as the camera arrives (wave 3 D2). */
   typed: z.object({text: mapLabel, start: seconds}).strict().optional(),
+  /** Faces in circles pinned to places, each with its name (docs/plan-effects-and-script.md step 2). */
+  faces: z.array(z.object({name: mapLabel, at: lonLat, photo: effectPhoto, ...mapTiming}).strict()).max(3).default([]),
+  /** A short speech bubble at a place: what someone said there, eight words at most. */
+  bubble: z.object({text: overlayCopy(8, 48), at: lonLat, duration: z.number().min(1.5).max(8).default(3.5), ...mapTiming})
+    .strict().optional(),
   heading: overlayCopy(8, 48).optional(),
   style: MapStyle.optional(),
 }).strict();
@@ -546,7 +570,8 @@ export const Person = z.object({
   people: z.array(z.object({name: overlayCopy(4, 28), start: seconds.default(0),
     at_word: z.string().trim().min(1).max(32).optional()}).strict()).min(2).max(5).optional(),
   layout: z.enum(["over", "full"]).default("over"),
-  /** card: the name card lower left; strap: a news-style red name strap, which may sit over footage. */
+  /** card: the name card lower left; strap: a news-style red name strap, which may sit over footage; tag: a bold,
+   *  slightly tilted name tag for the first time a person appears in the video, also over footage. */
   style: z.enum(PERSON_STYLES).default("card"),
   start: seconds.default(0),
   duration: z.number().min(2.5).max(12).default(5),
@@ -558,6 +583,8 @@ export const CHAPTER_CARD_STYLES = ["dark", "footage", "map"] as const;
 
 /** Most events a timeline holds. */
 export const MAX_EVENTS = 8;
+/** Most events a photo timeline holds, each with its own photo. */
+export const MAX_PHOTO_EVENTS = 5;
 
 /**
  * Events on a long axis with a cursor that travels from one to the next (documentary/Timeline.tsx). Events sit by
@@ -572,6 +599,8 @@ export const Chronology = z.object({
     label: overlayCopy(7, 44),
     /** An icon name from the episode's `icons`, drawn over the year. */
     emblem: z.string().min(1).max(48).optional(),
+    /** A photo hanging from the year (docs/plan-effects-and-script.md step 2): the camera slides from one to the next. */
+    photo: effectPhoto.optional(),
     start: seconds,
     at_word: z.string().trim().min(1).max(32).optional(),
   }).strict()).min(2).max(MAX_EVENTS),
@@ -584,6 +613,11 @@ export const Chronology = z.object({
 }).strict().superRefine((chronology, ctx) => {
   if (chronology.focus !== undefined && chronology.focus >= chronology.events.length) {
     ctx.addIssue({code: "custom", message: "focus names an event the timeline does not have", path: ["focus"]});
+  }
+  const pictured = chronology.events.filter(event => event.photo).length;
+  if (pictured && (pictured !== chronology.events.length || pictured > MAX_PHOTO_EVENTS)) {
+    ctx.addIssue({code: "custom", path: ["events"],
+      message: `a photo timeline gives each of its 2-${MAX_PHOTO_EVENTS} events a photo`});
   }
   chronology.events.forEach((event, i) => {
     if (i > 0 && event.start < chronology.events[i - 1].start) {
@@ -805,6 +839,12 @@ export const Wiki = z.object({
 });
 
 const pagePhoto = z.object({...photoFields, licence: photoFields.licence.regex(freeLicence, freeLicenceMessage)}).strict();
+/** Most marks a page takes, its highlight included, in two colours; a circle rings a word by hand. */
+export const PAGE_MARKS_MAX = 3;
+export const PAGE_MARK_COLOURS = ["yellow", "red"] as const;
+export const PAGE_MARK_KINDS = ["highlight", "underline", "circle"] as const;
+/** Most pictures that swap in a page's inset. */
+export const PAGE_PHOTOS_MAX = 3;
 export const Page = z.object({
   ...pageFields,
   lines: z.array(z.string().min(1)).min(1).max(30),
@@ -812,10 +852,25 @@ export const Page = z.object({
   at_word: z.string().trim().min(1).max(32).optional(),
   word_times: z.array(z.tuple([z.number().nonnegative(), z.number().positive()])).min(1).optional(),
   photo: pagePhoto.optional(),
+  /** Pictures that swap in the inset as each thing is named, from their `start` (docs/plan-effects-and-script.md). */
+  photos: z.array(z.object({...photoFields, licence: photoFields.licence.regex(freeLicence, freeLicenceMessage),
+    start: z.number().nonnegative(), at_word: z.string().trim().min(1).max(32).optional()}).strict())
+    .min(2).max(PAGE_PHOTOS_MAX).optional(),
+  /** Up to two more marks after the highlight, each on an exact phrase of the excerpt, from their `start`. */
+  marks: z.array(z.object({text: z.string().min(1).max(120), colour: z.enum(PAGE_MARK_COLOURS).default("red"),
+    kind: z.enum(PAGE_MARK_KINDS).default("underline"), start: z.number().nonnegative(),
+    at_word: z.string().trim().min(1).max(32).optional()}).strict()).max(PAGE_MARKS_MAX - 1).optional(),
   over_photo: pagePhoto.optional(),
   over_clip: Clip.optional(),
 }).strict().superRefine((page, ctx) => {
   const text = page.lines.join("");
+  if (page.photo && page.photos) ctx.addIssue({code: "custom", path: ["photos"], message: "Give one inset photo or swapping photos, not both"});
+  page.marks?.forEach((mark, i) => {
+    if (!text.includes(mark.text)) ctx.addIssue({code: "custom", path: ["marks", i, "text"], message: "Use an exact substring of the page text"});
+  });
+  page.photos?.forEach((photo, i) => {
+    if (i && photo.start < page.photos![i - 1].start) ctx.addIssue({code: "custom", path: ["photos", i, "start"], message: "The swapping photos come in order"});
+  });
   if (!pageText.safeParse(text).success) ctx.addIssue({code: "custom", path: ["lines"], message: `Use a single paragraph of up to ${PAGE_TEXT_MAX} characters`});
   if (!text.includes(page.highlight)) ctx.addIssue({code: "custom", ...pageHighlightProblem});
   if (page.over_photo && page.over_clip) ctx.addIssue({code: "custom", path: ["over_clip"], message: "Give one page background"});
@@ -856,7 +911,13 @@ const Portrait = z.object({...cutoutFields, ...cutoutPortraitFields, eyes: cutou
 const Wall = z.object({...cutoutFields, layout: z.literal("wall"),
   items: z.array(z.object({...evidencePhotoFields, ...boardTiming, photo: z.object(photoFields).strict()}).strict()).min(3).max(6),
 }).strict();
-export const Cutout = z.discriminatedUnion("layout", [Portrait, Wall]).superRefine((cutout, ctx) => {
+/** The object row (docs/plan-effects-and-script.md step 2): 2 to 5 things side by side, each popping in as it is named
+ *  with its caption beneath. */
+export const ROW_ITEMS_MAX = 5;
+const Row = z.object({...cutoutFields, layout: z.literal("row"),
+  items: z.array(z.object({...evidencePhotoFields, ...boardTiming, photo: z.object(photoFields).strict()}).strict()).min(2).max(ROW_ITEMS_MAX),
+}).strict();
+export const Cutout = z.discriminatedUnion("layout", [Portrait, Wall, Row]).superRefine((cutout, ctx) => {
   if (cutout.layout === "subject") eyeBarProblems(cutout, (message, path) => ctx.addIssue({code: "custom", message, path}));
 });
 
@@ -1068,6 +1129,9 @@ export const HostShot = z.object({
   hand_over: z.boolean().optional(),
   /** What the wall screen plays in the "screen" framing: a clip or a photo (the shot she came from). */
   screen: z.object({clip: Clip.optional(), photo: Photo.optional()}).strict().optional(),
+  /** A blurred, darkened photo of the subject behind her in place of the studio (docs/plan-effects-and-script.md
+   *  step 1): grey for the past, colour for today, red for the one shock line of a video. */
+  backdrop: z.object({photo: z.object(photoFields).strict(), tone: z.enum(BACKDROP_TONES).default("past")}).strict().optional(),
 }).strict();
 
 export const HostLook = Look.refine(look => hasFrontView(look) && look.head === "human" && look.material === "flesh",

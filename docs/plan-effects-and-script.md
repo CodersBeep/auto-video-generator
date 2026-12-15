@@ -1,6 +1,6 @@
 # Plan: better effects and stronger scripts
 
-15 December 2026. Status: **plan only, nothing here is built.**
+15 December 2026. Status: **steps 1 and 2 and the script checks built** (branch feature/effects-and-script); step 3 (globe opening, themed concept cards) not built, as planned "only if still needed". The script rules and new fields are in `docs/topic-guide.md`.
 Reference from the owner: Dhruv Rathee, "How Japan Became a SUPERPOWER?" (https://www.youtube.com/watch?v=Clzax3wVBtg, 28 minutes).
 
 How it was studied: one frame a second for the first 5 minutes, cut times and loudness measured from the file, and the whole narration machine-translated from Hindi. The translation is rough, so it was used for structure only. No fact from it may be used without its own source. We copy methods, never his footage or wording.

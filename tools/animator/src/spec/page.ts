@@ -17,6 +17,36 @@ export function pageRows(page: Pick<PageSpec, "lines" | "highlight">) {
   });
 }
 
+/** Where an exact phrase of the page falls on each row: [row, start, end] for each row it touches. */
+export function phraseRows(lines: readonly string[], phrase: string): [number, number, number][] {
+  const first = lines.join("").indexOf(phrase);
+  if (first < 0) return [];
+  const last = first + phrase.length;
+  const found: [number, number, number][] = [];
+  let offset = 0;
+  lines.forEach((line, index) => {
+    const start = Math.max(0, first - offset);
+    const end = Math.min(line.trimEnd().length, last - offset);
+    if (end > start && line.slice(start, end).trim()) found.push([index, start, end]);
+    offset += line.length;
+  });
+  return found;
+}
+
+/** Seconds an extra mark takes to draw (doc_effects.MARK_IN) and a swapping inset to cross-fade. */
+export const PAGE_MARK_IN = 0.6;
+export const PAGE_SWAP = 0.4;
+/** The page opens blurred and sharpens over this long (docs/plan-effects-and-script.md, page 2.0). */
+export const PAGE_FOCUS_IN = 0.6;
+
+/** The swapping inset on screen at t, and how far the next one has faded in over it. */
+export function pageInset(page: Pick<PageSpec, "photo" | "photos">, t: number) {
+  if (!page.photos) return page.photo ? {current: page.photo, previous: undefined, fade: 1} : undefined;
+  const index = page.photos.reduce((found, photo, i) => (i === 0 || photo.start <= t ? i : found), 0);
+  const fade = index ? clamp((t - page.photos[index].start) / PAGE_SWAP) : 1;
+  return {current: page.photos[index], previous: index ? page.photos[index - 1] : undefined, fade};
+}
+
 /** Show the hyphen at a book's line break without changing the excerpt's character offsets. */
 export function pageDisplayText(page: Pick<PageSpec, "lines" | "style">, index: number) {
   const line = page.lines[index];

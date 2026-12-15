@@ -9,7 +9,8 @@ import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS,
   MAX_DOCUMENT_LINES, MAX_COMPARE_ROWS, MAX_STEPS, PROCESS_LAYOUTS, CUTAWAY_REVEALS, MAX_PARTS, MapBase, MapSide, MapStyle, NUMBER_STYLES, PERSON_STYLES,
   CommonsTitle, HostLook, hostShotFields, hostBesideFields, HOST_FIGURES, HOST_ROOMS, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
   Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle, CoverBox, clipTextOk,
-  courtesyText, splitFields, waveFields, CHAPTER_CARD_STYLES} from "./schema";
+  courtesyText, splitFields, waveFields, CHAPTER_CARD_STYLES, BACKDROP_TONES, MAP_VEHICLES, PAGE_MARK_COLOURS,
+  PAGE_MARK_KINDS, PAGE_MARKS_MAX, PAGE_PHOTOS_MAX, MAX_PHOTO_EVENTS, ROW_ITEMS_MAX} from "./schema";
 import {checkSoundbiteBeat, checkSoundbiteTopic, isSoundbiteBeat, SILENT_CLIP_MAX, SOUNDBITE_MAX, soundbiteInput} from "./soundbite";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
@@ -122,7 +123,8 @@ const personFields = {
 export const PersonOver = z.object({
   type: z.literal("person"),
   ...personFields,
-  /** strap: a red name strap for a speaker, which may also sit over a photo, clip or host shot. */
+  /** strap: a red name strap for a speaker; tag: a bold, slightly tilted name tag for a person's first appearance.
+   *  Both may sit over a photo, clip or host shot, where a person over with no style is a tag. */
   style: z.enum(PERSON_STYLES).optional(),
   duration: z.number().min(2.5).max(12).optional(),
   ...timing,
@@ -168,7 +170,12 @@ export const ABOUT_NEEDED = "someone is on screen, so name what the picture show
   "prop such as sundial or clock, an icon such as sun or watch, or place for the setting";
 
 /** A figure filling the frame (documentary/NumberReveal.tsx). */
-export const NumberShow = z.object({type: z.literal("number"), ...numberFields}).strict();
+export const NumberShow = z.object({type: z.literal("number"), ...numberFields,
+  /** A picture dimmed behind the figure (docs/plan-effects-and-script.md step 2): a Commons file, a wikipedia_file,
+   *  a url with courtesy, or a search. Left out, the compiler puts the chapter's last photo or clip before it behind
+   *  the figure; false keeps the plain card. */
+  behind: z.lazy(() => z.union([z.literal(false), onePicture])).optional(),
+}).strict();
 
 const label = (words: number, length: number) => overlayCopy(words, length);
 const keyword = z.object({...keywordFields, ...timing}).strict().optional();
@@ -205,6 +212,8 @@ export const MapShow = z.object({
       side: MapSide.optional(),
       /** Territory changing hands: on this word the shade turns to the other side's colour and takes the new label. */
       changes_hands: z.object({label: label(4, 32).optional(), ...timing}).strict().optional(),
+      /** The country's flag fills its shape: true for "File:Flag of <name>.svg", or a Commons flag file. */
+      flag: z.union([z.literal(true), CommonsTitle]).optional(),
       ...timing}).strict()]))
     .max(6).optional(),
   /** Front lines that draw themselves through places, with arrows pushing toward `push` (1947, 1965, 1971, Kargil). */
@@ -222,7 +231,9 @@ export const MapShow = z.object({
   /** A route that draws itself from one place to another, through `via`. */
   routes: z.array(z.object({from: mapPoint, to: mapPoint, via: z.array(mapPoint).max(3).optional(),
     label: label(4, 32).optional(), style: z.enum(["solid", "dashed"]).optional(),
-    curve: z.number().min(-0.5).max(0.5).optional(), ...timing}).strict()).max(4).optional(),
+    curve: z.number().min(-0.5).max(0.5).optional(),
+    /** A plane or ship that travels along the route as it draws. */
+    vehicle: z.enum(MAP_VEHICLES).optional(), ...timing}).strict()).max(4).optional(),
   /** A border or ceasefire line, dashed by default: a bundled `boundary` ("Line of control") `between` two
    * countries, or a line `through` places and points. */
   lines: z.array(z.object({boundary: z.string().trim().min(3).max(60).optional(),
@@ -236,6 +247,13 @@ export const MapShow = z.object({
   style: MapStyle.optional(),
   /** A photo (a Commons `file` or a `search`) or a `clip` on a panel beside the map, from `at_word` or `at`. */
   beside: z.lazy(() => mapBeside).optional(),
+  /** Up to three faces in circles pinned to places, each with a name: a place, or lat and lon, and one picture. */
+  faces: z.lazy(() => z.array(z.object({name: label(4, 32), place: mapPlace.optional(),
+    lat: z.number().min(-90).max(90).optional(), lon: z.number().min(-180).max(180).optional(), ...pictureInput,
+    ...timing}).strict()).max(3)).optional(),
+  /** A short speech bubble at a place: what someone said there, eight words at most. */
+  bubble: z.object({text: label(8, 48), place: mapPlace.optional(), lat: z.number().min(-90).max(90).optional(),
+    lon: z.number().min(-180).max(180).optional(), ...timing}).strict().optional(),
 }).strict();
 
 /**
@@ -246,7 +264,9 @@ export const MapShow = z.object({
 export const TimelineShow = z.object({
   type: z.literal("timeline"),
   events: z.array(z.object({year: z.union([z.string().trim().min(1).max(14).regex(/\d/, "a year needs digits"),
-    z.number().int()]), label: label(7, 44), emblem: icon, ...timing}).strict()).min(2).max(MAX_EVENTS),
+    z.number().int()]), label: label(7, 44), emblem: icon,
+    /** A photo hanging from the year (a photo timeline: 2-5 events, each with its own photo). */
+    photo: z.lazy(() => onePicture).optional(), ...timing}).strict()).min(2).max(MAX_EVENTS),
   span: z.tuple([z.number().int(), z.number().int()]).refine(([a, b]) => a < b, "span is [first year, last year]")
     .optional(),
   focus: z.number().int().min(0).max(MAX_EVENTS - 1).optional(),
@@ -347,6 +367,17 @@ const pictureQuery = z.string().trim().min(1).max(240);
 const photoFileInput = {file: CommonsTitle.optional(), wikipedia_file: CommonsTitle.optional(),
   url: clipSource.optional(), courtesy: courtesyText.optional()};
 const pictureInput = {...photoFileInput, search: pictureQuery.optional()};
+/** Exactly one picture: a Commons file, a wikipedia_file or a url with courtesy, or a search. */
+const onePicture = z.object({...pictureInput}).strict()
+  .refine(picture => [picture.file, picture.wikipedia_file, picture.url, picture.search].filter(Boolean).length === 1,
+    "give one of file, wikipedia_file, url or search")
+  .refine(picture => !picture.url || !!picture.courtesy, "a direct photo URL requires courtesy");
+/** A host backdrop (docs/plan-effects-and-script.md step 1): a blurred, darkened photo of the subject behind the host.
+ *  tone: past (grey, the default before the legacy chapter), today (colour) or shock (red, once a video). */
+const backdropInput = z.object({...pictureInput, tone: z.enum(BACKDROP_TONES).optional()}).strict()
+  .refine(picture => [picture.file, picture.wikipedia_file, picture.url, picture.search].filter(Boolean).length === 1,
+    "give one of file, wikipedia_file, url or search")
+  .refine(picture => !picture.url || !!picture.courtesy, "a direct photo URL requires courtesy");
 
 /** A face for a name card: a Commons `file`, a `search`, or a `url` with its `courtesy` line; false keeps the
  *  silhouette (someone whose photo should not be shown). Left out, the compiler searches for the person's name. */
@@ -399,9 +430,17 @@ export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, ...soun
   ...topicMarks, caption: label(8, 48).optional(), atmosphere: Atmosphere.optional(), keyword}).strict();
 
 const pagePicture = z.union([z.object({file: CommonsTitle}).strict(), z.object({search: pictureQuery}).strict()]);
+const swapPicture = z.union([z.object({file: CommonsTitle, at_word: timing.at_word}).strict(),
+  z.object({search: pictureQuery, at_word: timing.at_word}).strict()]);
 export const PageShow = z.object({
   type: z.literal("page"), ...pageFields, text: pageText, at_word: timing.at_word,
   photo: pagePicture.optional(),
+  /** 2-3 pictures that swap in the inset as each thing is named (on its at_word; the first from the start). */
+  photos: z.array(swapPicture).min(2).max(PAGE_PHOTOS_MAX).optional(),
+  /** Up to two more marks after the highlight: an exact phrase of text, in yellow or red (red by default), as a
+   *  highlight, an underline (the default) or a hand-drawn circle (for one or two words), on its at_word. */
+  marks: z.array(z.object({text: z.string().min(1).max(120), colour: z.enum(PAGE_MARK_COLOURS).optional(),
+    kind: z.enum(PAGE_MARK_KINDS).optional(), at_word: timing.at_word}).strict()).max(PAGE_MARKS_MAX - 1).optional(),
   over_photo: pagePicture.optional(),
   over_clip: z.object(clipInput).strict().optional(),
 }).strict();
@@ -446,10 +485,12 @@ export const BoardShow = z.object({type: z.literal("board"), ...boardFields,
 
 export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
   keyword,
-  layout: z.enum(["subject", "wall"]).default("subject"), ...pictureInput,
+  /** subject: one cut-out photo with icons; wall: 3-6 photos pinned up; row: 2-5 things side by side, each popping in
+   *  as it is named, with its caption (the object row). */
+  layout: z.enum(["subject", "wall", "row"]).default("subject"), ...pictureInput,
   ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
   icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
-  items: z.array(z.object({...photoFileInput, ...evidencePhotoFields, ...timing}).strict()).min(3).max(6).optional(),
+  items: z.array(z.object({...pictureInput, ...evidencePhotoFields, ...timing}).strict()).min(2).max(6).optional(),
 }).strict();
 
 export const TitleShow = z.object({type: z.literal("title"), ...titleFields, ...timing}).strict();
@@ -458,6 +499,9 @@ export const HostShow = z.object({
   ...hostShotFields,
   type: z.literal("host"),
   beside: z.object({...pictureInput, ...hostBesideFields}).strict().optional(),
+  /** A blurred, darkened photo of the subject behind the host in place of the studio, or "studio" to keep the studio
+   *  where the chapter has a backdrop. */
+  backdrop: z.union([z.literal("studio"), backdropInput]).optional(),
 });
 
 const WikiShow = z.object({
@@ -614,6 +658,35 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     const page = beat.show;
     if (!page.text.includes(page.highlight)) issue(pageHighlightProblem.message, ["show", ...pageHighlightProblem.path]);
     if (page.over_photo && page.over_clip) issue("give one page background", ["show", "over_clip"]);
+    if (page.photo && page.photos) issue("give one inset photo or swapping photos, not both", ["show", "photos"]);
+    page.marks?.forEach((mark, i) => {
+      if (!page.text.includes(mark.text)) issue("use an exact substring of text", ["show", "marks", i, "text"]);
+      if (mark.kind === "circle" && mark.text.trim().split(/\s+/).length > 2) {
+        issue("a circle rings one or two words; underline a longer phrase", ["show", "marks", i, "kind"]);
+      }
+      timed.push({over: mark, path: ["show", "marks", i]});
+    });
+    page.photos?.forEach((photo, i) => timed.push({over: photo, path: ["show", "photos", i]}));
+  }
+  if (beat.show?.type === "map") {
+    const map = beat.show;
+    map.faces?.forEach((face, i) => {
+      checkPhotoSource(face, issue, ["show", "faces", i], true);
+      if (!!face.place === (face.lat !== undefined)) issue("give a place, or lat and lon", ["show", "faces", i]);
+      if ((face.lat === undefined) !== (face.lon === undefined)) issue("give lat and lon together", ["show", "faces", i]);
+      timed.push({over: face, path: ["show", "faces", i]});
+    });
+    if (map.bubble) {
+      if (!!map.bubble.place === (map.bubble.lat !== undefined)) issue("give a place, or lat and lon", ["show", "bubble"]);
+      if ((map.bubble.lat === undefined) !== (map.bubble.lon === undefined)) issue("give lat and lon together", ["show", "bubble"]);
+      timed.push({over: map.bubble, path: ["show", "bubble"]});
+    }
+  }
+  if (beat.show?.type === "timeline") {
+    const pictured = beat.show.events.filter(event => event.photo).length;
+    if (pictured && (pictured !== beat.show.events.length || pictured > MAX_PHOTO_EVENTS)) {
+      issue(`a photo timeline gives each of its 2-${MAX_PHOTO_EVENTS} events a photo`, ["show", "events"]);
+    }
   }
   const clip = beat.show?.type === "clip" ? beat.show : beat.show?.type === "page" ? beat.show.over_clip
     : beat.show?.type === "map" ? beat.show.beside?.clip : undefined;
@@ -643,15 +716,18 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     if (cutout.label && cutout.keyword?.place === "top") {
       issue("a top keyword overlaps the cutout label; move the keyword or remove the label", ["show", "keyword", "place"]);
     }
-    if (cutout.layout === "wall") {
-      if (!cutout.items) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
+    if (cutout.layout === "wall" || cutout.layout === "row") {
+      if (cutout.layout === "wall" && (!cutout.items || cutout.items.length < 3)) issue("a photo wall needs 3 to 6 items", ["show", "items"]);
+      if (cutout.layout === "row" && (!cutout.items || cutout.items.length > ROW_ITEMS_MAX)) {
+        issue(`an object row needs 2 to ${ROW_ITEMS_MAX} items`, ["show", "items"]);
+      }
       if (cutout.file || cutout.search || cutout.wikipedia_file || cutout.url || cutout.courtesy ||
           cutout.icons.length || cutout.eye_bar || cutout.eyes) {
         issue("the subject photo, icons and the eye bar belong to the subject layout", ["show"]);
       }
-      cutout.items?.forEach((item, i) => checkPhotoSource(item, issue, ["show", "items", i]));
+      cutout.items?.forEach((item, i) => checkPhotoSource(item, issue, ["show", "items", i], cutout.layout === "row"));
     } else {
-      if (cutout.items) issue("items belong to the wall layout", ["show", "items"]);
+      if (cutout.items) issue("items belong to the wall and row layouts", ["show", "items"]);
       eyeBarProblems(cutout, (message, path) => issue(message, ["show", ...path]));
     }
     cutout.items?.forEach((over, i) => timed.push({over, path: ["show", "items", i]}));
@@ -729,20 +805,22 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
   const onFootage = !!beat.show && FOOTAGE_SHOWS.includes(beat.show.type)
     && !(beat.show.type === "clip" && "audio" in beat.show && beat.show.audio === "original");
   const ring = beat.over.some(over => over.type === "number" && over.style === "ring");
-  const strap = beat.over.some(over => over.type === "person" && over.style === "strap");
+  // On footage a name card is the red strap or, by default, the bold name tag for a person's first appearance.
+  const strap = beat.over.some(over => over.type === "person" && (over.style === undefined || over.style === "strap"
+    || over.style === "tag"));
   if (kinds.includes("number") && beat.show && beat.show.type !== "story" && !(ring && onFootage)) {
     issue("a number goes over a story picture only; a ring (style ring) may also go over a photo, clip or host shot", ["over"]);
   }
   if (kinds.filter(kind => kind === "person").length > 1) issue("a beat takes one name card", ["over"]);
   if (kinds.includes("person") && beat.show && beat.show.type !== "story" && !(strap && onFootage)) {
-    issue("a name card goes over a story shot of the person only; a red name strap (style strap) may also go over a " +
-      "photo, clip or host shot", ["over"]);
+    issue("a name card goes over a story shot of the person only; a name tag (style tag, the default there) or a red " +
+      "name strap (style strap) may also go over a photo, clip or host shot", ["over"]);
   }
   if (kinds.includes("person") && kinds.includes("stamp")) {
     issue("the stamp and the name card both sit lower left; give them separate beats", ["over"]);
   }
   const standardOver = beat.over.some(over => !(over.type === "stamp" && over.style === "chip")
-    && !(onFootage && ((over.type === "number" && over.style === "ring") || (over.type === "person" && over.style === "strap"))));
+    && !(onFootage && ((over.type === "number" && over.style === "ring") || (over.type === "person" && over.style !== "card"))));
   if (standardOver && !["story", "map"].includes(beat.show.type)) {
     issue(`text goes over story and map pictures only, not over a ${beat.show.type}`, ["over"]);
   }
@@ -772,6 +850,14 @@ export const Chapter = z.object({
   stamp: OpeningStamp.optional(),
   /** The chapter's music mood (docs/plan-background-sound.md); left out in a documentary, the mixer picks one by role. */
   score: z.enum(SCORES).optional(),
+  /** The photo behind every host shot of the chapter (docs/plan-effects-and-script.md step 1), blurred and darkened:
+   *  grey for the past (the default), colour for today (the default in the legacy chapter). A host beat's own
+   *  backdrop, or "studio", wins. */
+  backdrop: z.lazy(() => backdropInput).optional(),
+  /** The chapter in one line each, for the one-page outline shown to the owner before the footage search
+   *  (compile_topic.py outline): who we follow, what they want, what stands in the way, and the open question. */
+  outline: z.object({person: z.string().trim().min(1).max(80), want: z.string().trim().min(1).max(120),
+    obstacle: z.string().trim().min(1).max(120), question: z.string().trim().min(1).max(160)}).strict().optional(),
   beats: z.array(Beat).max(40).default([]),
 }).strict();
 
@@ -889,6 +975,17 @@ export const Topic = z.object({
       });
     }
   });
+  // docs/plan-effects-and-script.md: red behind the host is for the one shock line of a video.
+  const shocks = topic.chapters.flatMap((chapter, c) => [
+    ...(chapter.backdrop?.tone === "shock" ? [["chapters", c, "backdrop"]] : []),
+    ...chapter.beats.flatMap((beat, b) => [beat.show, ...(beat.shows ?? [])].flatMap((show, s) =>
+      show && show.type === "host" && typeof show.backdrop === "object" && show.backdrop.tone === "shock"
+        ? [["chapters", c, "beats", b, ...(s ? ["shows", s - 1] : ["show"]), "backdrop"]] : []))]);
+  if (shocks.length > 1) issue("red behind the host is for one shock line a video; give the others past or today", shocks[1] as (string | number)[]);
+  if (topic.chapters.some(chapter => chapter.backdrop?.tone === "shock")) {
+    issue("a chapter backdrop is past or today; give shock to the one host beat that needs it",
+      shocks[0] as (string | number)[]);
+  }
   const seen = new Set<string>();
   const ids = [...topic.chapters.map(chapter => `chapter-${chapter.id}`), ...topic.chapters.flatMap(c => c.beats.map(b => b.id))];
   for (const value of ids) {
@@ -972,7 +1069,8 @@ export function topicManifest() {
       "source}: a quote card; a speaker in the cast is drawn in a medallion; words the voice reads appear as spoken",
     person: "{name, role, years, cast}: a name card. As show it fills the frame beside the person's drawn portrait; as " +
       "over (with at_word or at, duration) it sits lower left over a story shot of them, never in a beat with a stamp; " +
-      "as over with style strap it is a red news name strap, which may also go over a photo, clip or host shot",
+      "as over with style strap it is a red news name strap, and as over a photo, clip or host shot with no style (or " +
+      "style tag) it is a bold, slightly tilted name tag; one tag a person, the first time they appear",
     timeline: "{events[] ({year, label (up to 44 characters), emblem, at_word or at}), span [first, last], focus, heading}: " +
       "2-8 events on a long axis with a travelling cursor; numeric years place events by date",
     document: "{kind (" + DOCUMENT_KINDS.join("|") + "), title, meta, lines[] (1-6, up to 120 characters each), " +

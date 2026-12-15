@@ -929,7 +929,8 @@ def prepare(candidate, *, start=None, local=None, preserve_frame=False):
 
 def scene_clip(scene):
     return (scene.get("clip") or (scene.get("page") or {}).get("over_clip")
-            or (scene.get("map_beside") or {}).get("clip") or ((scene.get("host") or {}).get("screen") or {}).get("clip"))
+            or (scene.get("map_beside") or {}).get("clip") or ((scene.get("host") or {}).get("screen") or {}).get("clip")
+            or (((scene.get("number") or {}).get("behind")) or {}).get("clip"))
 
 
 def stage(episode, folder, *, source=None):

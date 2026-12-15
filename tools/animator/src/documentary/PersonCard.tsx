@@ -65,6 +65,41 @@ function NameStrap({person, theme, t, height}: {person: PersonSpec; theme: Theme
   </AbsoluteFill>;
 }
 
+/** The name tag's colours: a bright yellow plate with black capitals over a black role plate. */
+export const TAG = {plate: "#ffd400", ink: "#111111", sub: "#111111", subInk: "#ffffff"};
+/** The name tag's tilt in degrees: slightly off level, like a label stuck on. */
+export const TAG_TILT = -3;
+
+/**
+ * docs/plan-effects-and-script.md step 1: the bold name tag for the first time a person appears. A bright, slightly
+ * tilted yellow tag lower left above the captions with the name in black capitals, then a black plate beneath it with
+ * the role and the years. It grows in once (no bounce or shake) and fades out at its end.
+ */
+function NameTag({person, theme, t, height}: {person: PersonSpec; theme: Theme; t: number; height: number}) {
+  const px = scaled(height);
+  const {motion} = theme;
+  const out = ease("inOut", (t - (person.duration - motion.exit)) / motion.exit);
+  const grow = ease("out", t / 0.35) * (1 - out);
+  const plate = ease("out", (t - personTimes(person, theme).role) / 0.35) * (1 - out);
+  if (grow <= 0.001) return null;
+  const detail = [person.role, person.years].filter(Boolean).join("  ·  ");
+  return <AbsoluteFill data-name-tag style={{pointerEvents: "none"}}>
+    <div style={{position: "absolute", left: `${theme.spacing.safe_x * 100}%`, bottom: `${(CAPTION_ZONE + 0.05) * 100}%`,
+      display: "flex", flexDirection: "column", alignItems: "flex-start", transformOrigin: "0% 100%",
+      transform: `rotate(${TAG_TILT}deg) scale(${0.85 + 0.15 * grow})`, opacity: grow,
+      filter: `drop-shadow(0 ${px(8)}px ${px(18)}px #000a)`}}>
+      <div style={{padding: `${px(12)}px ${px(28)}px ${px(8)}px`, background: TAG.plate, color: TAG.ink,
+        fontFamily: fontStack(theme, "display"), fontWeight: 900, fontSize: px(60), lineHeight: 1.0,
+        letterSpacing: "0.02em", textTransform: "uppercase", whiteSpace: "nowrap", maxWidth: px(1100),
+        borderRadius: px(4)}}>{person.name}</div>
+      {detail && <div style={{marginLeft: px(18), marginTop: px(-2), opacity: plate,
+        padding: `${px(8)}px ${px(20)}px`, background: TAG.sub, color: TAG.subInk, fontFamily: fontStack(theme, "text"),
+        fontWeight: 700, fontSize: px(32), lineHeight: 1.15, whiteSpace: "nowrap", maxWidth: px(1000),
+        borderRadius: px(3)}}>{detail}</div>}
+    </div>
+  </AbsoluteFill>;
+}
+
 /**
  * A real face in the name card's medallion (wave 3 D4): the photo cropped to a circle round its `focus`, a slow
  * push-in, a warm archival grade and the gold ring, rising in like the silhouette does.
@@ -89,6 +124,8 @@ export function FaceMedallion({photo, x, y, radius, ring, t}: {photo: NonNullabl
 export function PersonGraphic({person, episode, theme, t, fps, width, height}: {person: PersonSpec;
   episode: EpisodeSpec; theme: Theme; t: number; fps: number; width: number; height: number}) {
   if (person.layout === "over" && person.style === "strap") return <NameStrap person={person} theme={theme} t={t}
+    height={height} />;
+  if (person.layout === "over" && person.style === "tag") return <NameTag person={person} theme={theme} t={t}
     height={height} />;
   const px = scaled(height);
   const {palette: c, motion} = theme;

@@ -1,6 +1,7 @@
 import {SourceTag} from "./kit";
 import React from "react";
-import {AbsoluteFill, useCurrentFrame, useVideoConfig} from "remotion";
+import {AbsoluteFill, Img, useCurrentFrame, useVideoConfig} from "remotion";
+import {imageUrl} from "../world/image-place";
 import type {ChronologySpec, EpisodeSpec} from "../spec/schema";
 import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
@@ -63,11 +64,25 @@ export type TimelineLayout = {
   span?: [number, number];
 };
 
+/** A photo timeline's events stand this far apart: a whole label each, every label under the axis, so the camera
+ *  slides along from photo to photo (docs/plan-effects-and-script.md step 2). */
+export const PHOTO_GAP = LABEL_WIDTH + 40;
+/** A hanging photo's size in pixels at 1080p, and how far above the axis its bottom edge hangs. */
+export const HANGING_PHOTO = {width: 330, height: 236, drop: 74};
+
+/** True when every event carries its own photo: the photos hang above the axis and the labels go under it. */
+export const photoTimeline = (chronology: Pick<ChronologySpec, "events">) =>
+  chronology.events.every(event => !!event.photo);
+
 /** Where each event sits on the axis. `frameWidth` is the frame in 1080p pixels (1920 for 16:9). */
 export function timelineLayout(chronology: Pick<ChronologySpec, "events" | "span">, frameWidth = 1920,
   safeX = 0.07): TimelineLayout {
   const events = chronology.events;
   const window = frameWidth * (1 - 2 * safeX) - LABEL_WIDTH;
+  if (photoTimeline(chronology)) {
+    const x = events.map((_, i) => i * PHOTO_GAP);
+    return {x, length: x[x.length - 1], window, side: events.map(() => "below" as const), proportional: false, exact: false};
+  }
   const values = events.map(event => yearValue(event.year));
   const ordered = values.every((value, i) => value !== undefined && (i === 0 || value >= values[i - 1]!));
   const side = events.map((_, i) => (i % 2 === 0 ? "above" : "below") as "above" | "below");
@@ -177,7 +192,8 @@ export function TimelineGraphic({chronology, episode, theme, t, duration, width,
   const offset = layout.length <= visible ? (layout.length - visible) / 2
     : Math.min(layout.length - visible, Math.max(0, cursor - visible / 2));
   const x0 = width * theme.spacing.safe_x + px(LABEL_WIDTH / 2) - px(offset);
-  const axisY = height * 0.5;
+  const hanging = photoTimeline(chronology);
+  const axisY = height * (hanging ? 0.56 : 0.5);
   const toX = (x: number) => x0 + px(x);
   const drawn = ease("entrance", t / 0.8);
   const focus = focusOf(chronology);
@@ -254,6 +270,29 @@ export function TimelineGraphic({chronology, episode, theme, t, duration, width,
             <circle r={px(10)} fill="#fff" stroke={c.highlight} strokeWidth={px(4)} />
           </g>
         </svg>
+        {hanging && chronology.events.map((event, i) => {
+          // The photo drops on its string as the cursor arrives, swings a little and settles.
+          const local = t - event.start - TRAVEL * 0.6;
+          if (local <= 0 || !event.photo) return null;
+          const fall = ease("out", Math.min(1, local / 0.45));
+          const swing = 4 * Math.exp(-local * 2.2) * Math.sin(local * 7);
+          const w = px(HANGING_PHOTO.width), h = px(HANGING_PHOTO.height);
+          const bottom = axisY - px(HANGING_PHOTO.drop);
+          const x = toX(layout.x[i]);
+          return <div key={`photo-${i}`} data-timeline-photo={i} style={{position: "absolute", left: x - w / 2,
+            top: bottom - h - px(40) * (1 - fall), width: w, height: h, opacity: Math.min(1, local / 0.2) * (i === focus ? 1 : fadeOthers),
+            transform: `rotate(${swing.toFixed(2)}deg)`, transformOrigin: `50% ${h + px(HANGING_PHOTO.drop)}px`}}>
+            <div style={{position: "absolute", left: w / 2 - px(1.5), top: h, width: px(3), height: px(HANGING_PHOTO.drop) - px(14),
+              background: c.accent, opacity: 0.8}} />
+            <div style={{position: "absolute", inset: 0, padding: px(9), boxSizing: "border-box", background: "#f7f1e3",
+              boxShadow: `0 ${px(10)}px ${px(26)}px ${c.background_edge}`}}>
+              <Img src={imageUrl(event.photo.src)} alt="" style={{width: "100%", height: "100%", objectFit: "cover",
+                filter: "sepia(.25) contrast(1.05)"}} />
+            </div>
+            <div style={{position: "absolute", left: w / 2 - px(9), top: -px(7), width: px(18), height: px(18),
+              borderRadius: "50%", background: c.highlight, boxShadow: "0 1px 3px #0008"}} />
+          </div>;
+        })}
         {chronology.events.map((event, i) => {
           const text = ease("out", (t - event.start - TRAVEL * 0.8) / motion.enter);
           if (text <= 0) return null;

@@ -179,7 +179,9 @@ def seconds(scene):
 def card_seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
     if page := scene.get("page"):
-        return page["start"] + page_card.sweep_seconds(page) + READ_HOLD
+        import doc_effects
+
+        return max(page["start"] + page_card.sweep_seconds(page) + READ_HOLD, doc_effects.page_extras_seconds(page))
     for kind in EVIDENCE_KINDS:
         if picture := scene.get(kind):
             return picture["start"] + evidence_reveal(kind, picture) + READ_HOLD
@@ -220,6 +222,16 @@ def fit(scene):
         page_card.time(page, spans)
         if before != (page["start"], page.get("word_times")):
             moved.append(f"{scene['id']} page sweep at {page['start']:.2f}s")
+        # docs/plan-effects-and-script.md: the extra marks and swapping pictures move onto their spoken words too
+        for key in ("marks", "photos"):
+            last = None
+            for i, item in enumerate(page.get(key) or []):
+                if (at := hit(item)) is not None:
+                    item["start"] = round(max(0.0, at - 0.1), 2)
+                    moved.append(f"{scene['id']} page {key[:-1]} {i + 1} on \"{item['at_word']}\" at {item['start']:.2f}s")
+                if last is not None and item["start"] < last:
+                    item["start"] = last
+                last = item["start"]
     doc = scene.get("document")
     if isinstance(doc, dict) and doc.get("at_word") and doc.get("highlight") is not None:
         at = hit(doc)

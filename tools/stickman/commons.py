@@ -297,6 +297,22 @@ def courtesy_photo(*, wikipedia_file=None, url=None, courtesy=None):
 
 def photos(scene):
     """The photo records carried by a compiled scene, in display order."""
+    return _shot_photos(scene) + effect_photos(scene)
+
+
+def effect_photos(scene):
+    """The pictures the effects of docs/plan-effects-and-script.md add to a scene: a host backdrop, swapping page
+    insets, flags and faces on a map, photos hanging from a timeline and the photo dimmed behind a number."""
+    found = [((scene.get("host") or {}).get("backdrop") or {}).get("photo"),
+             *((scene.get("page") or {}).get("photos") or []),
+             *(region.get("flag") for region in (scene.get("map") or {}).get("regions") or [] if isinstance(region, dict)),
+             *(face.get("photo") for face in (scene.get("map") or {}).get("faces") or []),
+             *(event.get("photo") for event in (scene.get("chronology") or {}).get("events") or []),
+             (((scene.get("number") or {}).get("behind")) or {}).get("photo")]
+    return tuple(photo for photo in found if isinstance(photo, dict) and photo.get("src"))
+
+
+def _shot_photos(scene):
     host = scene.get("host") or {}
     if host.get("beside") or (host.get("screen") or {}).get("photo"):
         # Wave 3 A3: the wall screen behind the host shows the last shot's photo again; it is staged and credited too.
@@ -313,7 +329,7 @@ def photos(scene):
     if board := scene.get("board"):
         return tuple(item["photo"] for item in board["items"] if item["kind"] == "photo")
     if cutout := scene.get("cutout"):
-        if cutout["layout"] == "wall":
+        if cutout["layout"] != "subject":
             return tuple(item["photo"] for item in cutout["items"])
         return (cutout["photo"],)
     if page := scene.get("page"):
