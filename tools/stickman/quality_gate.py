@@ -60,7 +60,7 @@ from pathlib import Path
 
 from explainer_cards import (DATA_IN, EVIDENCE_KINDS, FULL_FRAME, PHOTO_MOVE_MAX, STAMP_LAND, SWEEP, WIPE_SECONDS,
                              document_times, evidence_reveal, title_settled)
-from shot_pacing import GRAPHIC_SHOT_MAX, NUMBER_SHOT_MAX, exempt, shot_limit
+from shot_pacing import GRAPHIC_SHOT_MAX, NUMBER_SHOT_MAX, READ_SHOT_MAX, READ_SHOWS, exempt, shot_limit
 from page_card import sweep_seconds
 from soundbites import is_soundbite, limit_problems as soundbite_problems
 
@@ -370,7 +370,7 @@ def timed_reveal(scene):
         times = [item["start"] + DATA_IN for item in chart.get("series", []) if 0 <= item["start"] < length]
     else:
         return False
-    return any(DOCUMENTARY_SHOT_MAX < at <= length for at in times)
+    return any(READ_SHOT_MAX < at <= length for at in times)
 
 
 def documentary_pace(episode):
@@ -383,7 +383,8 @@ def documentary_pace(episode):
     for scene in scenes:
         if not is_card(scene) and not scene.get("host"):
             cuts = shot_lengths(scene, include_reveals=False)
-            lengths.extend(cuts)  # a soundbite counts toward the average
+            if full_frame_kind(scene) not in READ_SHOWS:  # an article is read, not flashed past
+                lengths.extend(cuts)  # a soundbite counts toward the average
             limit = shot_limit(full_frame_kind(scene) or "")
             if max(cuts) > limit + 0.005:
                 if is_soundbite(scene):
@@ -393,7 +394,8 @@ def documentary_pace(episode):
                 else:
                     long_shots.append(scene["id"])
                     what = ("graphics hold" if limit == GRAPHIC_SHOT_MAX else "a full-frame number holds"
-                            if limit == NUMBER_SHOT_MAX else "documentary shots hold")
+                            if full_frame_kind(scene) == "number" else "articles and documents hold"
+                            if limit == READ_SHOT_MAX else "documentary shots hold")
                     problems.append(f"shot {scene['id']}: the {picture(scene)} holds {max(cuts):.1f} s; "
                                     f"{what} at most {limit:g} s")
         if bare_photo(scene):

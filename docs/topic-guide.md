@@ -6,10 +6,18 @@ Dec 14, 2026 · copy of the Claude Doc https://claude.ai/artifact/NPvpCM8tpr9F2u
 
 You are writing one documentary topic file for the History Stories channel. The job is done only when `python3 tools/stickman/compile_topic.py check <topic.json>` prints `"problems": []`. Notes may remain. The code enforces the rules; this doc tells you how to pass them on the first or second try.
 
+**What the owner has asked for (follow before anything else)**
+
+- **Evidence tells the story; clips only support it.** Explain each point with an article page or headline, a court or official document, a number, a map or a comparison. About 10–14 clips in a 4-minute video is plenty.
+- **Sentences must flow.** Join short facts with "and", "but" and "because". No strings of fragments such as "Not by phone. By registered post." Pauses after sentences sounded unnatural; the render now keeps at most 0.34 s after a sentence and 0.18 s at a comma (`NARRATION_SENTENCE_LIMIT`, `NARRATION_COMMA_LIMIT`).
+- **Talk to the viewer** like an adult: conversational, never a children's story.
+- **Give every document time.** Highlight a short phrase that fits on one line: the page then needs about 3 s. A two-line highlight needs about 4.2 s.
+- **Open every photo at full size** before using it, and attribute every contested claim with its denial.
+
 **Common first-run failures** (each cost a round on IC-814; avoid them before the first run)
 
 - **Cues by hand.** Leave `at_word` out of `shows`: `check` places every cut itself, each shot between 1.8 s and its limit, on a word that does not split a phrase, and it keeps a date chip's 7 words. Write `at_word` only to pin a cut to one word. If a beat has too many or too few shows, the problem says how many it needs ("9.8 s of speech needs 3 to 5 shots; it has 2").
-- **Limits per shot.** Footage and photos hold at most 4.5 s, graphics (map, timeline, compare, process, chart) 7 s, a full-frame `number` 5.5 s, the host 8 s. A beat over 6 s needs two shot types.
+- **Limits per shot.** Footage and photos hold at most 4.5 s, articles and documents (`page`, `headline`, `document`, `quote`, `wiki`) 5.5 s, graphics (map, timeline, compare, process, chart) 7 s, a full-frame `number` 5.5 s, the host 8 s. A beat over 6 s needs two shot types.
 - **Format.** At most 3 sentences and 60 words a beat. Captions at most 8 words and 48 characters. A one-picture beat may use `show` or a one-item `shows`.
 - **Facts wording.** Number words count as figures: "two days", "three wars". "One" as an article ("one plane", "one of them") and ordinals ("the first demand", "the fifth man") don't count, unless a unit follows ("one hour", "first 3 days"). Captions and labels are checked too.
 - **Licences.** GFDL-only photos are refused (the GFDL wants its whole text beside the picture); many aviation and news photos on Commons are GFDL. Use AP footage or a CC BY or CC BY-SA photo instead.
@@ -39,7 +47,7 @@ You are writing one documentary topic file for the History Stories channel. The 
 | End | `end` | 1 | One line echoing the hook, no picture (`say` only). |
 
 - Narration: 380–450 words in total, about 3.5 minutes. Beats: 25–30.
-- Shows across the episode, as a guide: host 25%, footage 30%, graphics 20% (maps, timelines, compares, charts, processes), photos and pages 15%, other (number, headline, wave) 10%. At least 3 graphics and one in every body chapter are required.
+- Shows across the episode, as a guide (changed 2026-12-15): host 25%, articles, documents and headlines 25%, graphics and numbers 25% (maps, timelines, compares, charts, processes), footage 20%, photos 5%. At least 3 graphics and one in every body chapter are required.
 - 1–2 soundbites per episode when a real speech exists; never more than 3.
 - `meta`: `id` (kebab case, same as the file name), `title`, `series: "History Stories"`, `publish_at` (`2099-01-01T00:00:00+05:30` until scheduled) and `youtube` (title, description, 5 tags). Top level: `version: 2`, `subject` (the Wikidata id of the topic).
 
@@ -459,7 +467,7 @@ Put the narrator's lead-in in one beat, then the speech as its own beat with `sa
 - `text` is about 300 characters, with … at cuts; `highlight` is an exact substring.
 - `mark` is `highlight`, `underline` or `redact`; `style` is `book`, `article` or `scan`.
 - `photo`, `over_photo` or `over_clip` adds an inset picture or puts the page over a dimmed one.
-- The highlight sweeps along with the spoken words. A page needs the highlight's last spoken word plus 1.2 s on screen, but a shot holds at most 4.5 s. So highlight words spoken early in the shot, or start the page later with `at_word`.
+- The highlight sweeps along with the spoken words. A page needs the highlight's last spoken word plus 1.2 s on screen, but a page holds at most 5.5 s. So highlight words spoken early in the shot, or start the page later with `at_word`.
 
 **Marks: circles, boxes and arrows on a photo or clip**
 
@@ -496,8 +504,8 @@ These are on top of the pacing rules below.
 
 | Rule | Limit | Fix |
 | --- | --- | --- |
-| One shot | footage and photos at most 4.5 s; graphics (map, timeline, compare, process, chart) 7 s; a full-frame number 5.5 s; the host 8 s | Add a show to the beat, often a host cutaway. |
-| Average non-host shot | aim for 2.6 s; fails over 3.5 s | Cut to fresh pictures about every 2 s. |
+| One shot | footage and photos at most 4.5 s; articles and documents 5.5 s; graphics (map, timeline, compare, process, chart) 7 s; a full-frame number 5.5 s; the host 8 s | Add a show to the beat, often a host cutaway. |
+| Average non-host shot | aim for 2.6 s; fails over 3.5 s (articles and documents are not counted) | Cut to fresh pictures about every 2 s. |
 | Beat over 6 s | needs 2 or more shot types | Mix the host with a clip, photo or page. |
 | Bare photos | never two in a row; at most 25% of shots | Add marks or a keyword, or use a clip. |
 | Full-bleed photos | at most 1 in 4 photo shots (clips are full screen and do not count) | Leave photos framed. |

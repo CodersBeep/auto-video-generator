@@ -263,10 +263,13 @@ export function OldFilmFinish({grade, frame}: {grade: ClipSpec["grade"]; frame: 
   </>;
 }
 
+/** Room kept for the channel mark in the top-right corner (Series.tsx CornerLogo), so it never covers a credit. */
+const CORNER_LOGO_ROOM = 0.03;
+
 /** Where the corner credit sits over full-screen footage, as percentages of the stage: inside the safe area, top right. */
 export function cornerCreditPlace(theme: Theme) {
   const pct = (share: number) => Math.round(share * 1e5) / 1e3;
-  return {top: pct(theme.spacing.safe_y), right: pct(theme.spacing.safe_x), maxWidth: 44};
+  return {top: pct(theme.spacing.safe_y), right: pct(theme.spacing.safe_x + CORNER_LOGO_ROOM), maxWidth: 44};
 }
 
 /**

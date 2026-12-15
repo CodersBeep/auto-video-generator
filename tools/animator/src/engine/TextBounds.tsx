@@ -19,7 +19,10 @@ function intersect(a: Rect, b: Rect): Rect {
   return {x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1)};
 }
 
-/** The visible boxes of the text inside `root`, in frame pixels. */
+/**
+ * The visible boxes of the text inside `root`, in frame pixels. The host's wall screen is a prop: it replays the shot
+ * just before it, whose own credit was already on screen at full size, so its miniature text isn't measured.
+ */
 export function measureText(root: HTMLElement): TextBox[] {
   const origin = root.getBoundingClientRect();
   const scale = origin.width ? FRAME.width / origin.width : 1;
@@ -30,7 +33,7 @@ export function measureText(root: HTMLElement): TextBox[] {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
     const parent = node.parentElement;
-    if (!text || !parent || parent.closest("[data-layer='world'], style, script, defs")) continue;
+    if (!text || !parent || parent.closest("[data-layer='world'], [data-host-screen], style, script, defs")) continue;
     let opacity = 1;
     let clip: Rect | undefined;
     let hidden = false;

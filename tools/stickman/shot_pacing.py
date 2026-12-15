@@ -44,6 +44,10 @@ SHOT_MAX = 4.5
 GRAPHIC_SHOT_MAX = 7.0
 NUMBER_SHOT_MAX = 5.5
 HOST_SHOT_MAX = 8.0
+# Evidence the viewer reads (owner, 2026-12-15: articles and facts explain the story, clips support it). It may hold
+# longer than footage, and the quality gate leaves it out of the fast-cut average.
+READ_SHOT_MAX = 5.5
+READ_SHOWS = ("page", "headline", "document", "quote", "wiki")
 SOFT_LIMIT = ("photo", "page", "quote", "document")  # may hold past SHOT_MAX when the cuts cannot help it (place_cues)
 GRAPHIC_SHOWS = ("map", "timeline", "compare", "process", "chart")
 # A date chip types its date on the host shot and is read there: this many spoken words before the next cut.
@@ -67,6 +71,8 @@ def shot_limit(kind, documentary=True):
         return GRAPHIC_SHOT_MAX
     if kind == "number":
         return NUMBER_SHOT_MAX
+    if kind in READ_SHOWS:
+        return READ_SHOT_MAX
     return SHOT_MAX
 
 

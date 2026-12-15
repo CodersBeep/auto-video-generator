@@ -191,6 +191,12 @@ class GoogleTTSTest(unittest.TestCase):
         self.assertEqual({.55, .45, .3}, lengths)  # 0.55 left alone, 0.8 cut to 0.45, the line start to its own limit
         self.assertEqual(3, len(keep))
 
+    def test_documentary_pauses_follow_the_punctuation(self):
+        words = [[0.0, 1.0, "end."], [1.8, 2.0, "next,"], [2.6, 3.0, "word"]]
+        _, moved = google_tts.squeeze(words, [(1.0, 1.8), (2.0, 2.6)], [], .3, .6, .45, None, (.34, .18))
+        self.assertAlmostEqual(.34, moved[1][0] - moved[0][1], places=2)
+        self.assertAlmostEqual(.18, moved[2][0] - moved[1][1], places=2)
+
     def test_a_pause_at_the_limit_is_left_alone(self):
         words = [[0.0, 1.0, "One,"], [1.6, 2.0, "two."]]
         keep, moved = google_tts.squeeze(words, [(1.0, 1.6)], [], .3, .6, .45)

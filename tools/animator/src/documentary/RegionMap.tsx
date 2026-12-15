@@ -480,9 +480,14 @@ export function MapGraphic({map, theme, t, duration, width, height, framing}: {m
         const half = textWidth(label.text, labelSize, 0.3) / 2;
         if (paper && (x - half < frameRect.x || x + half > frameRect.x + frameRect.w ||
             y - labelSize < frameRect.y || y + labelSize > frameRect.y + frameRect.h)) return null;
+        // On a glow map a country name near the frame's edge fades out instead of being cut by the safe area.
+        const gap = Math.min(x - half - width * theme.spacing.safe_x, width * (1 - theme.spacing.safe_x) - x - half,
+          y - labelSize - height * theme.spacing.safe_y, height * (1 - theme.spacing.safe_y) - y - labelSize);
+        const inside = paper ? 1 : clamp01(gap / px(24));
+        if (inside <= 0) return null;
         return <div key={`country-${i}`} style={{position: "absolute", left: x, top: y, transform: "translate(-50%, -50%)",
           fontFamily: fontStack(theme, "display"), fontWeight: 600, fontSize: labelSize, letterSpacing: "0.22em",
-          textTransform: "uppercase", whiteSpace: "nowrap", color: c.muted, opacity: 0.8 * near,
+          textTransform: "uppercase", whiteSpace: "nowrap", color: c.muted, opacity: 0.8 * near * inside,
           textShadow: paper ? "0 1px 4px #f3dfb9" : `0 2px 10px ${c.background_edge}`}}>{label.text}</div>;
       })}
       {overlays}
