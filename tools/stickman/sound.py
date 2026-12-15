@@ -91,6 +91,219 @@ SOUNDS.update({
     "growl": (tone("0.44*sin(2*PI*(71-10*t)*t+0.8*sin(2*PI*23*t))*sin(PI*t/1.2)", 1.2), .55),
 })
 
+# --- Documentary sounds (docs/plan-background-sound.md part 2) ---------------------------------------------------
+#
+# Investigative stories need a different library from the myths: paper, stamps, aircraft, press cameras, a cell door.
+# Each name below has a synthesized fallback; a CC0 recording named after it in SOUND_DIR (paper-slide.ogg, or
+# camera-shutter-1.ogg, camera-shutter-2.ogg ...) replaces it with no code change. Levels follow the plan's table:
+# low (about -9 dB against an ordinary effect), very low (about -18 dB) and medium.
+DOC_LOW, DOC_VERY_LOW, DOC_MEDIUM = .35, .12, .6
+SOUNDS.update({
+    # An article or court page slides in: a soft, bright brush of paper.
+    "paper-slide": (noise(.6, "pink", 3200, 3600, "pow(sin(PI*t/0.6),2)*(0.6+0.4*sin(2*PI*9*t))"), DOC_LOW),
+    # A headline lands: a short paper slap with a little body under it.
+    "paper-hit": (tone("0.55*(random(0)*2-1)*exp(-26*t)+0.4*sin(2*PI*115*t)*exp(-22*t)", .35)
+                  + ",lowpass=f=5000", DOC_LOW),
+    # A big number lands: one low, round hit.
+    "low-hit": (tone("0.9*sin(2*PI*(56-16*t)*t)*exp(-3.4*t)+0.15*(random(0)*2-1)*exp(-40*t)", 1.4)
+                + ",lowpass=f=900", DOC_LOW),
+    # A route draws on the map: a faint propeller hum, cut to the time the line takes (cue_limits).
+    "propeller-hum": (tone("(0.5*sin(2*PI*92*t)+0.3*sin(2*PI*184*t))*(0.7+0.3*sin(2*PI*22*t))"
+                           "*pow(sin(PI*t/3.2),0.5)", 3.2) + ",lowpass=f=1200", DOC_VERY_LOW),
+    # A date chip types itself: six keys.
+    "typewriter": (tone("0.6*(random(0)*2-1)*exp(-70*mod(t,0.11))*lt(t,0.66)", .75) + ",highpass=f=900",
+                   DOC_LOW * .85),
+    # A chapter card: a low boom with a long tail.
+    "chapter-boom": (tone("0.9*sin(2*PI*(48-14*t)*t)*exp(-1.6*t)+0.25*(random(0)*2-1)*exp(-12*t)", 3)
+                     + ",lowpass=f=600", DOC_MEDIUM),
+    # Chosen by hand for key moments (a topic beat's `sound`).
+    "propeller-plane": (tone("(0.5*sin(2*PI*(96-6*t)*t)+0.35*sin(2*PI*(192-12*t)*t))*(0.65+0.35*sin(2*PI*24*t))"
+                             "*pow(sin(PI*t/6),2)", 6) + ",lowpass=f=1500", .4),
+    "cabin-hum": (tone("(0.4*sin(2*PI*120*t)+0.25*sin(2*PI*240*t)+0.15*(random(0)*2-1))*(0.85+0.15*sin(2*PI*0.4*t))"
+                       "*(1-exp(-3*t))", 12) + ",lowpass=f=900", .22),
+    "jet-flyover": (noise(5, "pink", 900, 1700, "pow(sin(PI*t/5),3)"), .45),
+    "cloth-rustle": (noise(1.2, "white", 3500, 4000, "(0.5+0.5*sin(2*PI*7*t))*sin(PI*t/1.2)"), .25),
+    "crate-land": (tone("0.9*sin(2*PI*80*t)*exp(-14*t)+0.5*(random(0)*2-1)*exp(-22*t)"
+                        "+0.3*(random(1)*2-1)*exp(-9*(t-0.12))*gt(t,0.12)", .8) + ",lowpass=f=1800", .5),
+    "rubber-stamp": (tone("0.8*sin(2*PI*140*t)*exp(-30*t)+0.6*(random(0)*2-1)*exp(-45*t)", .4)
+                     + ",lowpass=f=2500", .45),
+    "camera-shutter": (tone("0.7*(random(0)*2-1)*(exp(-90*mod(t,0.23))+0.6*exp(-90*mod(t+0.18,0.23)))", 1.2)
+                       + ",highpass=f=1200", .3),
+    "cell-door": (tone("0.35*(sin(2*PI*180*t)+sin(2*PI*410*t)+0.6*sin(2*PI*960*t))*exp(-4*t)"
+                       "+0.4*(random(0)*2-1)*exp(-35*t)", 2) + ",lowpass=f=3000", .5),
+    # Night crickets as a spot sound (the bundled crickets.ogg bed replaces it, cut to SOUND_MAX).
+    "crickets": (tone("0.1*sin(2*PI*4200*t)*gt(sin(2*PI*28*t),0)*gt(sin(2*PI*1.25*t),0.2)*pow(sin(PI*t/5),0.5)",
+                      5), .5),
+})
+# The sounds a topic beat may choose (topic.ts DOC_SOUNDS). Nothing violent is offered: no gunshot, explosion, scream
+# or impact, so none can be put over real footage (plan rule 5).
+DOC_SOUNDS = ("propeller-plane", "cabin-hum", "jet-flyover", "cloth-rustle", "crate-land", "paper-slide", "paper-hit",
+              "typewriter", "rubber-stamp", "camera-shutter", "cell-door", "low-hit", "crickets", "chapter-boom",
+              "propeller-hum", "bell", "chime", "creak", "wind", "rain", "swell", "whoosh")
+# Long sounds are cut short with a gentle fade (LONG_FADE), and never run on longer than this.
+SOUND_MAX = {"crickets": 5.0, "cabin-hum": 12.0, "propeller-hum": 3.2, "propeller-plane": 6.0, "jet-flyover": 5.0,
+             "wind": 6.0, "rain": 6.0}
+LONG_FADE = .5
+DOC_SPACING = 3.0            # seconds between any two sounds in a documentary
+DOC_PER_FOUR_MINUTES = 25    # at most this many sounds in four minutes
+NUMBER_LAND = 1.6            # seconds from a number's start to its count landing (theme motion.count)
+CHAPTER_BOOM_AT = .25
+HAND, CHAPTER, AUTO, OTHER = range(4)  # who chose a documentary sound, strongest first
+DOC_PAPERS = ("page", "document", "wiki")
+VIOLENT_SOUNDS = {"boom", "impact", "thunder", "clang", "roar", "growl", "rumble", "thud", "gasp", "crowd-gasp"}
+
+
+def is_documentary(episode):
+    """A documentary episode: marked so by the compiler, or (older files) one with documentary pictures and no myth."""
+    if episode.get("documentary") is not None:
+        return bool(episode["documentary"])
+    return not episode.get("tradition") and any(
+        scene.get(key) for scene in episode.get("scenes", ())
+        for key in ("page", "document", "headline", "map", "host", "wiki", "chronology"))
+
+
+def hand_sounds(scene):
+    """The sounds a topic chose for this shot: [(t, name, until or None)]."""
+    out = []
+    for entry in scene.get("sounds") or ():
+        if entry.get("name") in SOUNDS:
+            until = entry.get("until")
+            out.append((round(float(entry.get("start", 0)), 3), entry["name"],
+                        None if until is None else float(until)))
+    return out
+
+
+def route_entries(scene):
+    """The map's routes with their start and draw time, building a compact map spec when it is not built yet."""
+    spec = scene.get("map") or {}
+    routes = spec.get("routes") or []
+    if not routes or all("points" in route for route in routes):
+        return routes
+    try:
+        import maps
+
+        return maps.build(spec).get("routes") or []
+    except Exception:  # an unbuildable map is the map checker's report, not the mixer's
+        return [route for route in routes if "start" in route]
+
+
+def doc_cues(scene):
+    """The automatic documentary sounds for what is on screen: [(t, name, seconds or None)]. A host shot makes none;
+    its date chip types."""
+    found = []
+    card = scene.get("card") or {}
+    if card.get("chapter"):
+        return [(CHAPTER_BOOM_AT, "chapter-boom", None)]
+    if card:
+        return []
+    for key in DOC_PAPERS:
+        if isinstance(scene.get(key), dict):
+            found.append((float(scene[key].get("start", 0)), "paper-slide", None))
+            break
+    if isinstance(scene.get("headline"), dict):
+        found.append((float(scene["headline"].get("start", 0)), "paper-hit", None))
+    number = scene.get("number")
+    if isinstance(number, dict):
+        found.append((float(number.get("start", 0)) + NUMBER_LAND, "low-hit", None))
+    for route in route_entries(scene):
+        if route.get("start") is not None:
+            found.append((float(route["start"]), "propeller-hum", float(route.get("duration", 1.6)) + .3))
+            break  # one hum per map is enough
+    stamp = scene.get("stamp")
+    if isinstance(stamp, dict) and stamp.get("style") == "chip":
+        found.append((float(stamp.get("start", 0)), "typewriter", None))
+    return [(round(max(0.0, t), 3), name, seconds) for t, name, seconds in found]
+
+
+def cue_limits(scene, documentary=False):
+    """{(t, name): longest seconds} for this scene's cues that must stop early: a hand-chosen sound's `until`, and a
+    map's hum held to the time its line draws."""
+    limits = {}
+    if documentary:
+        for t, name, seconds in doc_cues(scene):
+            if seconds is not None:
+                limits[(t, name)] = seconds
+    for t, name, until in hand_sounds(scene):
+        if until is not None and until > t:
+            limits[(t, name)] = until - t
+    return limits
+
+
+def cue_length(scene, t, name, documentary=False):
+    """The longest a cue at `t` plays (its limit, or the SOUND_MAX of a long sound), or None for the whole file."""
+    values = [cue_limits(scene, documentary).get((round(t, 3), name)), SOUND_MAX.get(name)]
+    return min([value for value in values if value is not None], default=None)
+
+
+def is_soundbite(scene):
+    return bool((scene.get("clip") or {}).get("soundbite"))
+
+
+def doc_candidates(scene):
+    """Every sound a documentary shot could play: [(t, name, priority)]. A beat's `sound: none` silences the automatic
+    ones; a soundbite plays nothing at all."""
+    if is_soundbite(scene):
+        return []  # nothing under a real person's voice (plan rule 4)
+    hand = [(t, name, HAND) for t, name, _ in hand_sounds(scene)]
+    if scene.get("sound_off"):
+        return hand
+    auto = [(t, name, CHAPTER if name == "chapter-boom" else AUTO) for t, name, _ in doc_cues(scene)]
+    real = bool(scene.get("clip") or scene.get("photo"))
+    other = [] if scene.get("card") or scene.get("host") else [
+        (t, name, OTHER) for t, name in cues(scene)
+        if (MINOR_EFFECTS or not (name.startswith("step-") or name in MINOR_SOUNDS))
+        and not (real and name in VIOLENT_SOUNDS)]  # nothing violent invented over real footage (plan rule 5)
+    return hand + auto + other
+
+
+def doc_limit(total):
+    """The most sounds a documentary of `total` seconds carries."""
+    return max(1, math.floor(DOC_PER_FOUR_MINUTES * total / 240 + 1e-9))
+
+
+def doc_sequence(scenes, lengths):
+    """Choose a documentary's sounds over the whole episode: hand-chosen sounds first, then chapter cards, then what is
+    on screen; at least DOC_SPACING seconds apart, never the same sound twice running, at most doc_limit.
+    Returns (per-scene [(t, name)], [(scene id, name, reason)] for hand-chosen sounds that were left out)."""
+    found, clock = [], 0.0
+    for i, (scene, length) in enumerate(zip(scenes, lengths)):
+        for t, name, priority in doc_candidates(scene):
+            if 0 <= t < length:
+                found.append((round(clock + t, 3), i, t, name, priority))
+        clock += length
+    kept, dropped = [], []
+
+    def drop(item, reason):
+        if item[4] == HAND:
+            dropped.append((scenes[item[1]]["id"], item[3], reason))
+
+    for item in sorted(found, key=lambda cue: (cue[4], cue[0])):
+        if any(abs(item[0] - other[0]) < DOC_SPACING - 1e-9 for other in kept):
+            drop(item, f"it is less than {DOC_SPACING:g} s from another sound")
+        else:
+            kept.append(item)
+    repeated = True
+    while repeated:
+        repeated = False
+        kept.sort()
+        for a, b in zip(kept, kept[1:]):
+            if a[3] == b[3]:
+                loser = b if b[4] >= a[4] else a
+                kept.remove(loser)
+                drop(loser, "it is the same sound as the one before it")
+                repeated = True
+                break
+    limit = doc_limit(clock)
+    while len(kept) > limit:
+        loser = max(kept, key=lambda cue: (cue[4], cue[0]))
+        kept.remove(loser)
+        drop(loser, f"the video already has the {limit} sounds its length allows")
+    out = [[] for _ in scenes]
+    for _, i, t, name, _ in sorted(kept):
+        out[i].append((t, name))
+    return out, dropped
+
+
 STORM = re.compile(r"\b(?:thor|zeus|indra|perun|raijin|mj[oö]lnir|vajra|thunderbolts?|lightning|storm-god)\b", re.I)
 WEAPON = re.compile(r"\b(?:swords?|blades?|spears?|axes?|daggers?|weapons?|shields?)\b", re.I)
 BIRD = re.compile(r"\b(?:falcons?|eagles?|birds?|swans?|peacocks?|mayura|fly|flies|flew|flying)\b", re.I)
@@ -403,8 +616,11 @@ def cues(scene):
     return sorted(out)
 
 
-def cue_sequence(scenes, lengths):
-    """Space onsets across cuts and rate-limit chimes on the episode clock."""
+def cue_sequence(scenes, lengths, documentary=False):
+    """Space onsets across cuts and rate-limit chimes on the episode clock. A documentary follows its own rules
+    (doc_sequence): sounds for what is on screen and the moments the topic chose, few and well spaced."""
+    if documentary:
+        return doc_sequence(scenes, lengths)[0]
     clock, last, chime = 0.0, -math.inf, -math.inf
     result = []
     for scene, length in zip(scenes, lengths):
@@ -607,7 +823,18 @@ MOODS = {
     "mystery": ((1, 1.189, 1.414), 2.0, 0.012, True),
     "epic": ((1, 1.2, 1.5, 2), 0.6, 0.018, True),
     "wonder": ((1, 1.25, 1.5, 2), 1.8, 0.014, False),
+    # The investigative beds (docs/plan-background-sound.md part 1). Recordings in MUSIC_DIR/<mood>/ replace these.
+    "tense-pulse": ((1, 1.2, 1.414), 0.5, 0.011, True),
+    "quiet-mystery": ((1, 1.189, 1.414), 2.6, 0.010, True),
+    "slow-build": ((1, 1.2, 1.5, 2), 1.4, 0.012, True),
+    "sad-sparse": ((1, 1.2, 1.5), 3.2, 0.010, False),
 }
+# A synthesized mood that rises: from 35% to its full level over this many seconds of the piece.
+MOOD_RISE = {"slow-build": 45.0}
+# What a documentary plays when its topic chooses no `score`: a tense pulse under the cold open, quiet mystery under
+# the question, the chapters taking quiet mystery and a slow build in turn, and the calm ending (slow_ending).
+DOC_ROLE_SCORE = {"cold_open": "tense-pulse", "question": "quiet-mystery", "legacy": "calm", "end": "calm"}
+DOC_CHAPTER_SCORES = ("quiet-mystery", "slow-build")
 VOICE_REFERENCE = -18
 MUSIC_BELOW_VOICE = 16
 # Recorded ambience sits this far under the narrator. Pauses still close it (PAUSE_DB), so the place is heard under
@@ -760,6 +987,45 @@ def slow_ending(scenes, moods_, roles):
     if any(roles.get(scenes[i].get("id")) == "legacy" for i in ending):
         for i in ending:
             out[i] = "calm"
+    return out
+
+
+def score_moods(scenes, roles=None, documentary=False):
+    """The score's mood for every scene. A documentary changes mood only at a chapter or a turn the topic marks: each
+    role and chapter has a default (DOC_ROLE_SCORE, DOC_CHAPTER_SCORES), and a beat's `score` (a chapter's `score`
+    lands on its first beat) holds until the next `score` or the next chapter. Other episodes keep the mood chosen
+    from what is on screen (moods, slow_ending), with any written `score` laid over it the same way. A chapter card
+    takes the mood of the chapter it opens."""
+    roles = roles or {}
+    written = any(scene.get("score") in MOODS for scene in scenes)
+    if not documentary:
+        base = slow_ending(scenes, moods(scenes), roles)
+        if not written:
+            return base
+    else:
+        base, chapter, current = [], 0, DOC_ROLE_SCORE["cold_open"]
+        for scene in scenes:
+            role = roles.get(scene.get("id"))
+            if (scene.get("card") or {}).get("chapter") and role == "chapter":
+                chapter += 1
+            if role == "chapter":
+                current = DOC_CHAPTER_SCORES[(max(chapter, 1) - 1) % len(DOC_CHAPTER_SCORES)]
+            elif role in DOC_ROLE_SCORE:
+                current = DOC_ROLE_SCORE[role]
+            base.append(current)
+    out, chosen, previous_role = [], None, None
+    for scene, mood_ in zip(scenes, base):
+        role = roles.get(scene.get("id"))
+        if (scene.get("card") or {}).get("chapter") or (role and previous_role and role != previous_role):
+            chosen = None
+        if role:
+            previous_role = role
+        if scene.get("score") in MOODS:
+            chosen = scene["score"]
+        out.append(chosen or mood_)
+    for i in range(len(scenes) - 2, -1, -1):
+        if (scenes[i].get("card") or {}).get("chapter"):
+            out[i] = out[i + 1]
     return out
 
 
@@ -1105,6 +1371,8 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
                          for ratio, phase in zip(chord, (0, .8 * period / 1.6, .4 * period / 1.6, 1.2 * period / 1.6)))
         if drone:
             notes += f"+0.8*sin(2*PI*{root / 2:.4f}*{clock})*(0.6+0.4*sin(2*PI*0.7*{clock}))"
+        if name in MOOD_RISE:
+            notes = f"({notes})*min(1,0.35+0.65*{clock}/{MOOD_RISE[name]:.3f})"
         inputs = ["-f", "lavfi", "-i", tone(notes, length + extra)]
         segment = f"atrim=duration={length + extra:.6f}"
         gain = level * 10 ** ((voice_level - VOICE_REFERENCE) / 20)

@@ -255,6 +255,8 @@ The first picture starts with the line; each later one starts on a word that `ch
 | `transition` | How this beat comes in: `cut`, `dissolve`, `leak` (warm film burn), `fade-black`, `fade-white`, `whip`, `wipe`, `slide`, `double-exposure`. Leave out for the automatic choice: in a documentary a cut, with a light leak on a jump in years and a whip on "then" or "next" (at most 1 in 4 shots); plain cuts around the host. |
 | `hold` | Seconds of silence after the line; 0.4 at most, 0.75 before a chapter card or a soundbite (longer written holds are cut to these, except on the ending). |
 | `music` | `bed`, `low`, `silent` or `swell`. |
+| `score` | The music mood from this beat on, for a turn inside a chapter: `tense-pulse`, `quiet-mystery`, `slow-build`, `sad-sparse` (the documentary beds), or `calm`, `tense`, `sad`, `mystery`, `epic`, `triumph`, `wonder`. A chapter can carry `score` too. See "Music and sounds". |
+| `sound` | Up to two hand-picked sounds for a key moment: a name, or `{"name", "at_word", "until_word"}`, or a list of two. `"none"` keeps the beat free of the automatic sounds too. See "Music and sounds". |
 
 **Timing rules**
 
@@ -262,6 +264,43 @@ The first picture starts with the line; each later one starts on a word that `ch
 - Every picture needs at least 1.8 seconds of speech, about 5 words.
 - Aim for a new picture every 2 to 4 seconds; that is roughly 6 to 10 spoken words.
 - A beat shorter than 3 seconds flashes by: join it to the next one.
+
+## Music and sounds
+
+Documentaries follow docs/plan-background-sound.md. Tara always comes first: the music sits under her and drops away
+while she speaks, and sounds are few.
+
+**Music.** The mood changes only at a chapter or a turn. With nothing written, the cold open gets `tense-pulse`, the
+question `quiet-mystery`, the chapters alternate `quiet-mystery` and `slow-build`, and the ending is `calm`. Give a
+chapter a `score` to choose its mood, and a beat a `score` for a turn inside it (it holds until the next `score` or the
+next chapter). `music: "silent"` drops the music out for a line and `music: "swell"` gives the ending its one swell.
+
+**Automatic sounds.** Nothing to write: an article, court page or Wikipedia page slides in with a paper sound, a headline
+lands with a soft paper hit, a big number lands with one low hit, the first route on a map draws with a faint
+propeller hum, a date chip types, and a chapter card has a low boom. Host shots stay quiet.
+
+**Hand-picked sounds.** A beat's `sound` adds a sound to a key moment, placed on `at_word` (or the start of the beat)
+and stopped on `until_word`. Allowed names: `propeller-plane`, `cabin-hum`, `jet-flyover`, `cloth-rustle`,
+`crate-land`, `paper-slide`, `paper-hit`, `typewriter`, `rubber-stamp`, `camera-shutter`, `cell-door`, `low-hit`,
+`crickets`, `chapter-boom`, `propeller-hum`, `bell`, `chime`, `creak`, `wind`, `rain`, `swell`, `whoosh`. There are no
+gunshots, explosions or screams, and nothing plays under a soundbite.
+
+**Limits.** At least 3 s between sounds, at most 25 in four minutes, never the same sound twice in a row. Hand-picked
+sounds win over automatic ones; `check` warns when one is left out, and when a documentary ends up with no sounds.
+
+The Purulia story as written in the plan:
+
+```json
+{"id": "drop", "role": "chapter", "title": "The drop", "score": "quiet-mystery", "beats": [
+  {"id": "night", "say": "Crickets sang over the quiet fields of Purulia, and then came a plane nobody expected.", "sound": [
+    {"name": "crickets", "at_word": "Crickets"}, {"name": "propeller-plane", "at_word": "plane"}]},
+  {"id": "runway", "say": "At Varanasi the plane refuelled, and nobody looks inside.",
+   "sound": {"name": "cabin-hum", "at_word": "Varanasi", "until_word": "inside"}},
+  {"id": "escape", "say": "They had got away with it.", "music": "silent", "sound": "none"},
+  {"id": "arrests", "say": "Then came the arrests.", "score": "sad-sparse",
+   "sound": {"name": "camera-shutter", "at_word": "arrests"}}
+]}
+```
 
 ## Picture types
 

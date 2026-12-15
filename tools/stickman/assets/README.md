@@ -67,7 +67,15 @@ For continuous ambience, use a loop of at least two seconds. Dedicated beds can 
 or `amb-rain`. The mixer can also use sufficiently long `crackle`, `water`, `wind`, `crowd`,
 and `rain` recordings as beds.
 
-## Music
+### Documentary sounds (docs/plan-background-sound.md)
+
+These are synthesized until a CC0 or public-domain recording is dropped in under the same name (with a row added
+above): `paper-slide`, `paper-hit`, `low-hit`, `propeller-hum`, `typewriter`, `chapter-boom` (the automatic ones), and
+`propeller-plane`, `cabin-hum`, `jet-flyover`, `cloth-rustle`, `crate-land`, `rubber-stamp`, `camera-shutter`,
+`cell-door` (hand-picked by a topic beat's `sound`). `crickets` uses the bundled `crickets.ogg`, cut to 5 s. Peak-
+normalise them to -3 dBFS like the rest; the mixer sets each one's level (low, very low for the map hum, medium for
+the chapter boom). Long ones (`cabin-hum`, `propeller-plane`, `jet-flyover`) are cut with a half-second fade.
+
 
 | Mood | Recording | Licence | Where |
 |---|---|---|---|
@@ -90,6 +98,10 @@ and `rain` recordings as beds.
 | epic/the-last-horn.ogg (whole, 227 s. Orchestral) | OGA, "The Last Horn", redFireMeat | CC0 | https://opengameart.org/content/the-last-horn |
 | wonder/indian-veena-viriboni.ogg (first 300 s of 813 s) | Commons, Viriboni varnam (Pachimiriyam Adiyappa, 19th c.) on Veena, Smt. Pushpa Srivatsan | CC0 | https://commons.wikimedia.org/wiki/File:Viriboni,_rendered_on_the_Veena.ogg |
 | wonder/rise-of-the-early-dawn.ogg (whole, 102 s) | OGA, "Rise of the early dawn", antonioraymond71 | CC0 | https://opengameart.org/content/rise-of-the-early-dawn |
+
+The four documentary beds, `tense-pulse/`, `quiet-mystery/`, `slow-build/` and `sad-sparse/`, have no recordings
+yet and use a synthesized pad (slow-build rises over its first 45 s). Drop CC0 or public-domain tracks into those
+folders, with a row in this table, and they replace the pad with no code change.
 
 Greek-style music is still missing. Greek episodes use the general score.
 

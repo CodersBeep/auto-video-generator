@@ -1,6 +1,6 @@
 # Plan: background music and sounds for documentaries
 
-15 December 2026. Status: **plan only, nothing here is built.**
+15 December 2026. Status: **built** (steps 2 to 4). The new sounds and the four beds are synthesized until CC0 recordings are dropped in (step 1, see tools/stickman/assets/README.md); steps 5 and 6 are the owner's sample and the full render.
 
 The narrator is not part of this plan. The owner approved Tara's smooth pacing on 15 December 2026 (sample A), and it stays as it is.
 
