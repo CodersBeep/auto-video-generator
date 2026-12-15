@@ -15,6 +15,7 @@ import {ease} from "../engine/ease";
 import type {PageSpec} from "../spec/schema";
 import {imageUrl} from "../world/image-place";
 import {CourtesyCredit} from "./Photo";
+import {ExtraMark} from "./Page";
 
 export const REAL_PAGE_WHOLE = 1.5;
 export const REAL_PAGE_MOVE = 1.0;
@@ -49,9 +50,10 @@ export function joinedWords(words: Real["words"]): Rect[][] {
   }));
 }
 
-/** The quote's box in picture pixels, with room around it. */
+/** The quote's box in picture pixels, with room around it; it takes in the page's extra marks too, so the camera keeps
+ * them in view. */
 export function quoteBox(real: Real) {
-  const rects = real.words.flat();
+  const rects = [...real.words.flat(), ...(real.marks ?? []).flatMap(mark => mark.words.flat())];
   const left = Math.min(...rects.map(r => r[0])) * real.width;
   const top = Math.min(...rects.map(r => r[1])) * real.height;
   const right = Math.max(...rects.map(r => r[0] + r[2])) * real.width;
@@ -123,6 +125,14 @@ export function RealPageGraphic({page, t, duration, width, height}: {
           const part = Math.max(0, Math.min(1, share * parts - j));
           return <Marker key={`${i}-${j}`} rect={rect} real={real} share={part} mark={page.mark} />;
         });
+      })}
+      {(page.marks ?? []).map((mark, i) => {
+        // The extra marks (docs/plan-effects-and-script.md): drawn over the real page where the capture found them.
+        const found = real.marks?.find(entry => entry.text === mark.text);
+        if (!found) return null;
+        const boxes = joinedWords(found.words).flat().map(([x, y, w, h]) =>
+          ({left: x * real.width, top: y * real.height, width: w * real.width, height: h * real.height}));
+        return <ExtraMark key={`mark-${i}`} mark={mark} boxes={boxes} t={t} unit={quote.lineHeight / 12} />;
       })}
       {dim > 0 && <svg width={real.width} height={real.height} style={{position: "absolute", inset: 0}}>
         <defs>

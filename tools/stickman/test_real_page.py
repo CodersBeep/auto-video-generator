@@ -93,3 +93,19 @@ def test_real_page_limits_and_gate():
     assert any("at least 6 s" in problem for problem in problems)
     assert any("before the whole page has shown" in warning for warning in warnings)
     assert quality_gate.real_page_problems({"id": "p", "duration": 7.0, "page": {**page, "start": 2.6}}) == ([], [])
+
+
+def test_an_extra_mark_is_captured_and_drawn_on_the_real_page(folder):
+    # docs/plan-effects-and-script.md's extra marks carry over to the real page (plan-purulia-version-3.md part 2)
+    data = topic()
+    show = data["chapters"][0]["beats"][0]["show"]
+    show["marks"] = [{"text": "all the members", "kind": "underline"}]
+    assert capture_page.page_quotes(show) == ["too much to hold", "all the members"]
+    (folder / "topic.json").write_text(json.dumps(data))
+    assert capture_page.capture_topic(folder / "topic.json", log=lambda _: None) == 0
+    episode, notes = compiled(folder, data)
+    page = next(scene for scene in episode["scenes"] if scene.get("page"))["page"]
+    assert page["marks"][0]["text"] == "all the members"
+    assert [mark["text"] for mark in page["real"]["marks"]] == ["all the members"]
+    assert len(page["real"]["marks"][0]["words"]) == 3
+    assert not [note for note in notes if "left off the real page" in note]

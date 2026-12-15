@@ -247,6 +247,11 @@ def topic_pages(topic):
                     yield beat["id"], show
 
 
+def page_quotes(show):
+    """The words to find on a page show's capture: its highlight, then the text of each extra mark."""
+    return [show["highlight"], *(mark["text"] for mark in show.get("marks") or [])]
+
+
 def capture_topic(path, *, force=False, log=print):
     path = Path(path)
     topic = json.loads(path.read_text())
@@ -254,15 +259,17 @@ def capture_topic(path, *, force=False, log=print):
     for beat, show in topic_pages(topic):
         out = path.parent / show["image"]
         spec = show["capture"]
+        quotes = page_quotes(show)
         if not force and out.is_file():
             try:
-                read(out, show["highlight"])
+                for quote in quotes:
+                    read(out, quote)
                 log(f"{beat}: {show['image']} is already captured")
                 continue
             except CaptureError:
                 pass
         try:
-            capture(spec["from"], [show["highlight"]], out, page=spec.get("page"), hide=spec.get("hide", ()))
+            capture(spec["from"], quotes, out, page=spec.get("page"), hide=spec.get("hide", ()))
             log(f"{beat}: captured {show['image']}")
         except CaptureError as error:
             failed += 1

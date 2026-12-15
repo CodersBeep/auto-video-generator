@@ -512,6 +512,7 @@ A court judgment, article or statement is shown as the real page: the whole page
 
 - `image` is the saved capture, beside the topic; `capture` says where it came from: `from` (a web page or PDF address), `page` (PDF page number) and `hide` (CSS selectors of overlays to remove, such as an advert box).
 - Make the captures with `python3 tools/stickman/capture_page.py --topic <topic.json>`. It saves each page as a picture and finds the highlighted words on it; it fails if the words are not on the page, so a quote can never be wrong. Adverts, cookie boxes and empty slots are cropped out; the article itself is never altered. PDFs need `poppler` (`brew install poppler`); picture-only scans also need `tesseract`.
+- The extra `marks` of "Page 2.0" work on a real page too: the capture also finds each mark's words, so capture the page again after adding a mark (`--force`). A mark it cannot find is left off with a note.
 - Captures live in `topics/captures/`, which git ignores, so run the capture on the machine that renders.
 - A page with `image` but no `capture` still renders as typed text, and `check` notes that its source is missing. Typed pages (no `image`) remain for documents with no page to capture.
 

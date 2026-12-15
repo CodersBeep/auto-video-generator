@@ -742,7 +742,18 @@ def real_page(beat, show, folder, notes=None):
     if not target.is_file():
         PAGE_CACHE.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(image, target)
-    return {"src": f"images/pages/{name}", "width": record["width"], "height": record["height"], "words": words}
+    real = {"src": f"images/pages/{name}", "width": record["width"], "height": record["height"], "words": words}
+    marks = []
+    for mark in show.get("marks") or []:
+        # docs/plan-effects-and-script.md's extra marks, drawn where the capture found their words
+        try:
+            marks.append({"text": mark["text"], "words": capture_page.read(image, mark["text"])[1]})
+        except capture_page.CaptureError as error:
+            if notes is not None:
+                notes.append(f"beat {beat['id']}: the mark on {mark['text']!r} is left off the real page: {error}")
+    if marks:
+        real["marks"] = marks
+    return real
 
 
 def page_scene(beat, show, resolved, folder, notes=None, finder=None, documentary=False):

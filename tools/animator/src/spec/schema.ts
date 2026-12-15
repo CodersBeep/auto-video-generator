@@ -857,6 +857,10 @@ export const RealPageCapture = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   words: z.array(z.array(z.tuple([fraction, fraction, fraction, fraction])).min(1)).min(1).max(40),
+  /** Where each of page.marks sits on the picture, by its text (docs/plan-effects-and-script.md's extra marks). */
+  marks: z.array(z.object({text: z.string().min(1).max(120),
+    words: z.array(z.array(z.tuple([fraction, fraction, fraction, fraction])).min(1)).min(1).max(40)}).strict())
+    .max(2).optional(),
 }).strict();
 export const Page = z.object({
   ...pageFields,
