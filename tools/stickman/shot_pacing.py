@@ -44,11 +44,17 @@ SHOT_MAX = 4.5
 GRAPHIC_SHOT_MAX = 7.0
 NUMBER_SHOT_MAX = 5.5
 HOST_SHOT_MAX = 8.0
+# An animated explanation plays out whole (docs/plan-purulia-version-3.md part 5: about 6 to 8 s, with room for the
+# last step to be read).
+EXPLAIN_SHOT_MAX = 10.0
 # Evidence the viewer reads (owner, 2026-12-15: articles and facts explain the story, clips support it). It may hold
 # longer than footage, and the quality gate leaves it out of the fast-cut average.
 READ_SHOT_MAX = 5.5
+# A captured real page (docs/plan-purulia-version-3.md part 2) shows whole, moves once to its line, sweeps the quote
+# and holds: 6 to 8 seconds.
+REAL_PAGE_MIN, REAL_PAGE_MAX = 6.0, 8.0
 READ_SHOWS = ("page", "headline", "document", "quote", "wiki")
-SOFT_LIMIT = ("photo", "page", "quote", "document")  # may hold past SHOT_MAX when the cuts cannot help it (place_cues)
+SOFT_LIMIT = ("photo", "page", "real_page", "quote", "document")  # may hold past SHOT_MAX when the cuts cannot help it (place_cues)
 GRAPHIC_SHOWS = ("map", "timeline", "compare", "process", "chart")
 # A date chip types its date on the host shot and is read there: this many spoken words before the next cut.
 CHIP_WORDS = 7
@@ -71,6 +77,10 @@ def shot_limit(kind, documentary=True):
         return GRAPHIC_SHOT_MAX
     if kind == "number":
         return NUMBER_SHOT_MAX
+    if kind == "real_page":
+        return REAL_PAGE_MAX
+    if kind == "explain":
+        return EXPLAIN_SHOT_MAX
     if kind in READ_SHOWS:
         return READ_SHOT_MAX
     return SHOT_MAX
@@ -141,6 +151,8 @@ def show_kind(show):
     """A topic show's type for the shot limits; a soundbite is heard whole."""
     if show.get("type") == "clip" and show.get("audio") == "original":
         return "soundbite"
+    if show.get("type") == "page" and show.get("image"):
+        return "real_page"
     return show.get("type", "")
 
 

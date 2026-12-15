@@ -14,7 +14,7 @@ def test_resolution_floor():
         "ok", "refuse", "refuse", "warn", "warn", "frame", "frame", "ok", "ok"]
     with pytest.raises(footage_check.FootageError, match="only 240p"):
         footage_check.check_resolution(240, "this clip")
-    assert "media frame" in footage_check.check_resolution(400, "this clip")
+    assert "fills the screen soft" in footage_check.check_resolution(400, "this clip")
     assert footage_check.check_resolution(1080, "this clip") is None
 
 
@@ -32,11 +32,12 @@ def test_foreign_words_skip_corners_cover_boxes_and_wanted_words():
     assert footage_check.foreign_words(words, clip) == ["SUBSCRIBE"]
 
 
-def test_settle_height_frames_soft_sources_unless_the_topic_chose():
+def test_settle_height_never_frames_and_marks_soft_sources():
+    """Version 3 part 3: every clip fills the screen; under 720p it is soft (old-film finish, slow push-in)."""
     notes = []
     clip = compile_topic.settle_height({"src": "a.mp4", "_height": 400}, {}, notes, "beat x: ")
-    assert clip == {"src": "a.mp4", "frame": "film"} and "only 400p" in notes[0]
-    assert compile_topic.settle_height({"src": "a.mp4", "_height": 600}, {"frame": "full-bleed"}) == {"src": "a.mp4"}
+    assert clip == {"src": "a.mp4", "soft": True} and "only 400p" in notes[0] and "photo" in notes[0]
+    assert compile_topic.settle_height({"src": "a.mp4", "_height": 600}, {}) == {"src": "a.mp4", "soft": True}
     assert compile_topic.settle_height({"src": "a.mp4", "_height": 1080}, {}) == {"src": "a.mp4"}
 
 

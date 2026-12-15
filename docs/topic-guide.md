@@ -13,11 +13,13 @@ You are writing one documentary topic file for the History Stories channel. The 
 - **Talk to the viewer** like an adult: conversational, never a children's story.
 - **Give every document time.** Highlight a short phrase that fits on one line: the page then needs about 3 s. A two-line highlight needs about 4.2 s.
 - **Open every photo at full size** before using it, and attribute every contested claim with its denial.
+- **Show the real document, never a typed copy** (version 3, 2026-12-15). Court judgments, articles and statements appear as the real page, captured with `capture_page.py`, and stay on screen 6 to 8 s (see "Real pages").
+- **Photos and animation, not only footage.** Use 12 to 14 real photos of 2.5 to 4 s each, at most half of them in the photo frame, and never more than two clips in a row. Where something needs explaining, use an `explain` animation, not only a map.
 
 **Common first-run failures** (each cost a round on IC-814; avoid them before the first run)
 
 - **Cues by hand.** Leave `at_word` out of `shows`: `check` places every cut itself, each shot between 1.8 s and its limit, on a word that does not split a phrase, and it keeps a date chip's 7 words. Write `at_word` only to pin a cut to one word. If a beat has too many or too few shows, the problem says how many it needs ("9.8 s of speech needs 3 to 5 shots; it has 2").
-- **Limits per shot.** Footage and photos hold at most 4.5 s, articles and documents (`page`, `headline`, `document`, `quote`, `wiki`) 5.5 s, graphics (map, timeline, compare, process, chart) 7 s, a full-frame `number` 5.5 s, the host 8 s. A beat over 6 s needs two shot types.
+- **Limits per shot.** Footage and photos hold at most 4.5 s, articles and documents (`page`, `headline`, `document`, `quote`, `wiki`) 5.5 s, a real page 6 to 8 s, an `explain` animation 10 s, graphics (map, timeline, compare, process, chart) 7 s, a full-frame `number` 5.5 s, the host 8 s. A beat over 6 s needs two shot types.
 - **Format.** At most 3 sentences and 60 words a beat. Captions at most 8 words and 48 characters. A one-picture beat may use `show` or a one-item `shows`.
 - **Facts wording.** Number words count as figures: "two days", "three wars". "One" as an article ("one plane", "one of them") and ordinals ("the first demand", "the fifth man") don't count, unless a unit follows ("one hour", "first 3 days"). Captions and labels are checked too.
 - **Licences.** GFDL-only photos are refused (the GFDL wants its whole text beside the picture); many aviation and news photos on Commons are GFDL. Use AP footage or a CC BY or CC BY-SA photo instead.
@@ -47,7 +49,7 @@ You are writing one documentary topic file for the History Stories channel. The 
 | End | `end` | 1 | One line echoing the hook, no picture (`say` only). |
 
 - Narration: 380–450 words in total, about 3.5 minutes. Beats: 25–30.
-- Shows across the episode, as a guide (changed 2026-12-15): host 25%, articles, documents and headlines 25%, graphics and numbers 25% (maps, timelines, compares, charts, processes), footage 20%, photos 5%. At least 3 graphics and one in every body chapter are required.
+- Shows across the episode, as a guide (version 3, 2026-12-15): host 20%, real pages and headlines 20%, graphics, numbers and animations 25% (maps, timelines, compares, charts, processes, `explain`), footage 20%, photos about 18% (12 to 14 photos). At least 3 graphics and one in every body chapter are required; 2 or 3 `explain` animations suit most stories.
 - 1–2 soundbites per episode when a real speech exists; never more than 3.
 - `meta`: `id` (kebab case, same as the file name), `title`, `series: "History Stories"`, `publish_at` (`2099-01-01T00:00:00+05:30` until scheduled) and `youtube` (title, description, 5 tags). Top level: `version: 2`, `subject` (the Wikidata id of the topic).
 
@@ -141,7 +143,7 @@ Graphics hold up to 7 s, so a timeline of 4 events fits: give each event its yea
 | `the page needs 5.7s to come in and be read` | Highlight words spoken earlier, shorten the highlight, or move the next cut later. |
 | `a documentary beat over 6 s needs at least two shot types` | Add a host shot or a different picture type to that beat. |
 | `bare photos in a row` | Add `marks` or a `keyword` to one, or swap it for a clip. |
-| `non-host shots average 3.6 s` | Shorten the longest clips and pages: move the next cue earlier, or hand the second half of a long clip to the host (a host shot does not count in the average). Adding a cut to a short beat barely helps. |
+| `non-host shots average 3.9 s` | Shorten the longest clips and pages: move the next cue earlier, or hand the second half of a long clip to the host (a host shot does not count in the average). Adding a cut to a short beat barely helps. |
 | `is not spoken in this shot` | The `at_word` is missing from `say`, or comes before the previous cue. |
 | `no face was found under the name tag` | Move the circle onto the face (use `compile_topic.py marks <topic> <beat>`), or drop the label. |
 | `the date chip must start on a host shot` | Put the chip on a beat whose first show is the host. |
@@ -316,6 +318,8 @@ and stopped on `until_word`. Allowed names: `propeller-plane`, `cabin-hum`, `jet
 `crickets`, `chapter-boom`, `propeller-hum`, `bell`, `chime`, `creak`, `wind`, `rain`, `swell`, `whoosh`. There are no
 gunshots, explosions or screams, and nothing plays under a soundbite.
 
+**Recorded sounds only (version 3, 2026-12-15).** A documentary plays only sounds and music that were really recorded. The synthesized sounds and the four synthesized music beds are placeholders: each mood borrows a recorded music folder instead (`tense-pulse` uses `tense`, `quiet-mystery` and `slow-build` use `mystery`, `sad-sparse` uses `sad`). Only eight sounds can play, and each only once a recording named after it is in the sounds folder: `propeller-plane`, `propeller-hum`, `cabin-hum`, `paper-slide`, `paper-hit`, `jet-flyover`, `rubber-stamp` and `camera-shutter`. A hand-picked sound with no recording is left out and `check` says so. `SOUND_PLACEHOLDERS=1` brings the placeholders back for testing.
+
 **Limits.** At least 3 s between sounds, at most 25 in four minutes, never the same sound twice in a row. Hand-picked
 sounds win over automatic ones; `check` warns when one is left out, and when a documentary ends up with no sounds.
 
@@ -356,6 +360,7 @@ Every picture has a `type`. Real photos carry the cinematic look; cards explain 
 | `document` | An old report or letter with a highlighted line | `kind`, `title`, `meta`, `lines`, `highlight`, `stamp` |
 | `wiki` / `search` / `headline` / `post` | Evidence screens: encyclopedia page, search box, news headline, social post | see the iron-pillar-evidence topic; a `headline` takes `style` `print`, `web`, `cover` (magazine on a wooden table) or `front` (front page on the table), and an optional `photo` |
 | `cutaway` | Labelled parts of a building | `subject`, `reveal`, `parts` |
+| `explain` | An animated explanation drawn at night, step by step (see "Animated explanations") | `subject` (`air-drop`, `letter-race`, `false-label`), `steps` (each a step name or `{step, label, at_word}`), `heading` |
 | `quote` | A real quote with its source | `text`, `name`, `source` |
 | `host` | The animated presenter at the desk | `framing` (`medium`, `close`, `angle`), `gesture` (`open`, `point`, `count`, `shrug`, `none`) |
 | `story` / `person` | Drawn scenes and name cards; a `person` with no `cast` is a silhouette (documentaries) | see "Silhouette name card" |
@@ -369,7 +374,7 @@ Every picture has a `type`. Real photos carry the cinematic look; cards explain 
 
 - `move`: `push-in` (default), `pull-out`, `pan-left`, `pan-right`. Alternate them so two photos in a row never move the same way.
 - `focus`: where the move ends: `center`, `left`, `right`, `top`, `bottom`.
-- `grade`: `warm` (default) or `bw` for genuinely old photos. `style`: `framed` (the documentary default) or `full-bleed`.
+- `grade`: `warm` (default) or `bw` for genuinely old photos. `style`: `framed` (the documentary default) or `full-bleed`; at most half the photo shots in a documentary may be framed.
 - Keyword `place`: `top`, `center`, `bottom`, `left`, `right`. Use a keyword every 2 or 3 beats, on names, places and numbers, not on every shot.
 
 **3D photo moves and atmosphere**
@@ -442,9 +447,12 @@ Since 2026-12-13 a documentary can use copyrighted footage and pictures for a fe
 
 **Photos framed, footage full screen**
 
-Photos sit in a rounded 16:9 frame over a blurred backdrop, with the keyword or heading above it and the caption and credit below. Set `"style": "full-bleed"` on a photo only for wide atmosphere shots such as crowds, a city or a parliament; at most 1 photo shot in 4 may be full-bleed. Portraits of one person stay as name-strip cards.
+Photos sit in a rounded 16:9 frame over a blurred backdrop, with the keyword or heading above it and the caption and credit below, or fill the screen with `"style": "full-bleed"`. Since version 3 (2026-12-15) at most half the photo shots may be framed: put places, buildings, landscapes and crowds full-bleed, and keep the frame for photos that need their caption. Each photo holds 2.5 to 4 s with one slow move. Portraits of one person stay as name-strip cards.
 
-Clips (footage and soundbites) play full screen by default, the way Dhruv shows archive footage: an old-film finish (oval vignette, flicker, grain, an occasional scratch), the keyword over the picture, and one small "COURTESY:" line in the top-right corner. No caption box is drawn over full-screen footage; a clip's `caption` still feeds the footage search. Set `"frame": "film"` to put a clip back in the media frame.
+- Aim for 12 to 14 real photos in a four-minute video, and never more than two clips in a row without a photo, page or animation between them (`check` fails on three).
+- A photo of something similar is captioned as that: "The same type of plane, an Antonov", "An Indian post box". Never AI-generated images, and never dead bodies.
+
+Clips (footage and soundbites) play full screen by default, including soft clips under 720p, which get a slow push-in of at most 5% instead of a frame (clips under 360p are still refused), the way Dhruv shows archive footage: an old-film finish (oval vignette, flicker, grain, an occasional scratch), the keyword over the picture, and one small "COURTESY:" line in the top-right corner. No caption box is drawn over full-screen footage; a clip's `caption` still feeds the footage search. Set `"frame": "film"` to put a clip back in the media frame.
 
 **YouTube courtesy clips**
 
@@ -492,6 +500,37 @@ Put the narrator's lead-in in one beat, then the speech as its own beat with `sa
 - `photo`, `over_photo` or `over_clip` adds an inset picture or puts the page over a dimmed one.
 - The highlight sweeps along with the spoken words. A page needs the highlight's last spoken word plus 1.2 s on screen, but a page holds at most 5.5 s. So highlight words spoken early in the shot, or start the page later with `at_word`.
 
+**Real pages: the document itself**
+
+A court judgment, article or statement is shown as the real page: the whole page with its masthead or court heading for 1.5 s, then a slow push to the quoted sentence, framed at its full width, where the words are highlighted as Tara says them. A long web page opens on its masthead and headline and dissolves to the quote. A real page holds 6 to 8 s.
+
+```json
+{"type": "page", "source": "Calcutta High Court judgment, 2000", "text": "…dropped by parachutes…",
+ "highlight": "parachutes", "image": "captures/court-parachutes.png",
+ "capture": {"from": "https://example.org/judgment.pdf", "page": 2}}
+```
+
+- `image` is the saved capture, beside the topic; `capture` says where it came from: `from` (a web page or PDF address), `page` (PDF page number) and `hide` (CSS selectors of overlays to remove, such as an advert box).
+- Make the captures with `python3 tools/stickman/capture_page.py --topic <topic.json>`. It saves each page as a picture and finds the highlighted words on it; it fails if the words are not on the page, so a quote can never be wrong. Adverts, cookie boxes and empty slots are cropped out; the article itself is never altered. PDFs need `poppler` (`brew install poppler`); picture-only scans also need `tesseract`.
+- The extra `marks` of "Page 2.0" work on a real page too: the capture also finds each mark's words, so capture the page again after adding a mark (`--force`). A mark it cannot find is left off with a note. The mark may sit anywhere on the page, not only in `text`.
+- Give a real page the last or only show of its beat: as the first show the next cue cuts it short. An old PDF on archive.org needs `id_` after the date in its address (`/web/20110121081225id_/http://…`), or the capture gets the archive's wrapper page.
+- Captures live in `topics/captures/`, which git ignores, so run the capture on the machine that renders.
+- A page with `image` but no `capture` still renders as typed text, and `check` notes that its source is missing. Typed pages (no `image`) remain for documents with no page to capture.
+
+**Animated explanations**
+
+Where a point needs explaining (how high the plane was, why a letter was too slow, what a false label hid), use an `explain` shot rather than a map alone. Each `subject` is a drawing in `tools/animator/src/documentary/explain-subjects.ts`; add a new one there for the next video.
+
+```json
+{"type": "explain", "subject": "letter-race",
+ "steps": [{"step": "plane", "at_word": "flew"}, {"step": "letter", "at_word": "still"},
+           {"step": "landed", "at_word": "beat"}, {"step": "arrived", "at_word": "Delhi."}]}
+```
+
+- Subjects and their steps, in order: `air-drop` (`plan`, `real`), `letter-race` (`plane`, `letter`, `landed`, `arrived`), `false-label` (`crate`, `label`, `count`).
+- A step's `label` (up to 5 words) replaces its default label; the first number in `false-label`'s `count` label is the number that counts up.
+- Each step takes 1.8 s, with at least 0.8 s between steps; the shot holds up to 10 s so the last step can be read.
+
 **Marks: circles, boxes and arrows on a photo or clip**
 
 ```json
@@ -527,11 +566,13 @@ These are on top of the pacing rules below.
 
 | Rule | Limit | Fix |
 | --- | --- | --- |
-| One shot | footage and photos at most 4.5 s; articles and documents 5.5 s; graphics (map, timeline, compare, process, chart) 7 s; a full-frame number 5.5 s; the host 8 s | Add a show to the beat, often a host cutaway. |
-| Average non-host shot | aim for 2.6 s; fails over 3.5 s (articles and documents are not counted) | Cut to fresh pictures about every 2 s. |
+| One shot | footage and photos at most 4.5 s; articles and documents 5.5 s; a real page 6 to 8 s; an `explain` animation 10 s; graphics (map, timeline, compare, process, chart) 7 s; a full-frame number 5.5 s; the host 8 s | Add a show to the beat, often a host cutaway. |
+| Average non-host shot | aim for 2.6 s; fails over 3.8 s (articles, documents and `explain` animations are not counted) | Cut to fresh pictures about every 2 s. |
 | Beat over 6 s | needs 2 or more shot types | Mix the host with a clip, photo or page. |
 | Bare photos | never two in a row; at most 25% of shots | Add marks or a keyword, or use a clip. |
-| Full-bleed photos | at most 1 in 4 photo shots (clips are full screen and do not count) | Leave photos framed. |
+| Framed photos | at most half the photo shots (clips are full screen and do not count) | Set `"style": "full-bleed"` on places and wide shots. |
+| Photo length | 2.5 to 4 s, one slow move | Move the cut, or add a show. |
+| Clips in a row | at most 2 without a photo, page or animation between them | Put a photo, real page or `explain` between the clips. |
 | Title cards | at most 1 per chapter or 5% of runtime | Use a keyword over footage instead. |
 | Show length | at least 1.8 s each | Drop a show, or move a written `at_word` to a later word. |
 | Graphics | at least 3 a video, one in every body chapter | Add a map, timeline, compare, chart, process or silhouette name card. |

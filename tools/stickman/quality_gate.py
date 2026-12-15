@@ -60,7 +60,9 @@ from pathlib import Path
 
 from explainer_cards import (DATA_IN, EVIDENCE_KINDS, FULL_FRAME, PHOTO_MOVE_MAX, STAMP_LAND, SWEEP, WIPE_SECONDS,
                              document_times, evidence_reveal, title_settled)
-from shot_pacing import GRAPHIC_SHOT_MAX, NUMBER_SHOT_MAX, READ_SHOT_MAX, READ_SHOWS, exempt, shot_limit
+from shot_pacing import (GRAPHIC_SHOT_MAX, NUMBER_SHOT_MAX, READ_SHOT_MAX, READ_SHOWS, REAL_PAGE_MIN, exempt,
+                         shot_limit)
+from explainer_cards import REAL_PAGE_LEAD
 from page_card import sweep_seconds
 from soundbites import is_soundbite, limit_problems as soundbite_problems
 
@@ -69,13 +71,20 @@ BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
 SHOT_MAX = 5.0      # maximum hold between picture cuts in an ordinary beat
 DOCUMENTARY_SHOT_MAX = 4.5  # footage and photos; graphics GRAPHIC_SHOT_MAX, a full-frame number NUMBER_SHOT_MAX
 DOCUMENTARY_AVERAGE_WARN = 2.6
-DOCUMENTARY_AVERAGE_MAX = 3.5
+# 3.8 since version 3 (15 December 2026): the owner found 3.5 s too fast to react and think.
+DOCUMENTARY_AVERAGE_MAX = 3.8
 DOCUMENTARY_BEAT_MIX = 6.0
 BARE_PHOTO_SHARE_MAX = 0.25
 TITLE_SHARE_MAX = 0.05
 # Documentary photos sit in the media frame; full-bleed photos are for wide atmosphere shots, at most 1 in 4.
 # Footage plays full screen by default (Dhruv Rathee style), so clips are not counted.
-FULL_BLEED_SHARE_MAX = 0.25
+# Version 3 (docs/plan-purulia-version-3.md part 4): at most half the photo shots sit in the media frame; the rest
+# fill the screen. Each photo holds 2.5 to 4 s with one slow move.
+FRAMED_SHARE_MAX = 0.5
+PHOTO_SECONDS = (2.5, 4.0)
+# Never more than this many clips in a row without a photo, page, document or animation between them (host shots and
+# cards do not count as a break).
+CLIP_RUN_MAX = 2
 PICTURE_MAX = 6.5   # a documentary picture holds one smooth move at most this long before a new picture or part
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
@@ -84,13 +93,13 @@ HEADING_MAX = 2.5    # seconds a step-by-step card may show only its heading bef
 FACE_RUN_MAX = 4.0   # seconds one face may fill the frame in a row
 ANIMATED_PROPS = {"sundial", "clock", "globe", "flask", "campfire", "candle", "torch", "lamp", "lantern", "brazier",
                   "sacred-flame", "floating-lamps", "coin-stream", "storm-cloud", "lightning"}
-STEPPED = ("process", "compare", "cutaway", "chart", "facts", "board", "cutout")
+STEPPED = ("process", "compare", "cutaway", "explain", "chart", "facts", "board", "cutout")
 BODY_ROLES = ("chapter", "legacy")
 DOCUMENTARY = ("map", "quote", "chronology", "host", "page", *FULL_FRAME)
-DOCUMENTARY_PICTURES = ("map", "quote", "chronology", "host", "page", "document", "photo", "clip", "before_after",
+DOCUMENTARY_PICTURES = ("map", "quote", "chronology", "host", "page", "document", "explain", "photo", "clip", "before_after",
                         "split", "board", "cutout", "chart", *EVIDENCE_KINDS)
 OVERLAYS = ("stamp", "number", "person")
-NAMES = {"chronology": "timeline", "person": "name card", "before_after": "before/after", "kinetic_title": "title"}
+NAMES = {"explain": "explanation", "chronology": "timeline", "person": "name card", "before_after": "before/after", "kinetic_title": "title"}
 # Fields of a scene that are staging, not a component's reveals.
 STAGING = {"timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line", "narration",
            "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "lead", "backdrop", "inset",
@@ -342,6 +351,24 @@ def full_bleed_share(episode):
     return sum(shots), len(shots)
 
 
+def clip_runs(scenes):
+    """[[scene ids]] for each run of more than CLIP_RUN_MAX clip shots with no other picture between them; host shots
+    and cards neither break a run nor count in it."""
+    runs, run = [], []
+    for scene in scenes:
+        if is_card(scene) or scene.get("host"):
+            continue
+        if scene.get("clip") is not None:
+            run.append(scene["id"])
+            continue
+        if len(run) > CLIP_RUN_MAX:
+            runs.append(run)
+        run = []
+    if len(run) > CLIP_RUN_MAX:
+        runs.append(run)
+    return runs
+
+
 def bare_photo(scene):
     photo = scene.get("photo")
     decorations = {"marks", "keyword", "chip", "split", "page"}
@@ -373,6 +400,27 @@ def timed_reveal(scene):
     return any(READ_SHOT_MAX < at <= length for at in times)
 
 
+def real_page(scene):
+    return (scene.get("page") or {}).get("real")
+
+
+def real_page_problems(scene):
+    """(problems, warnings) for a captured real page shot (docs/plan-purulia-version-3.md part 2): 6 to 8 s, with the
+    whole page on screen before the camera moves to the quote."""
+    if not real_page(scene):
+        return [], []
+    length, start = scene["duration"], scene["page"]["start"]
+    problems, warnings = [], []
+    if length < REAL_PAGE_MIN - 0.005:
+        problems.append(f"shot {scene['id']}: the real page holds {length:.1f} s; a document holds at least "
+                        f"{REAL_PAGE_MIN:g} s so it can be read")
+    if start < REAL_PAGE_LEAD - 0.005:
+        warnings.append(f"shot {scene['id']}: the quote is spoken {start:.1f} s into the real page, before the whole "
+                        f"page has shown and the camera has reached it ({REAL_PAGE_LEAD:g} s); open the line with "
+                        "other words or cut to the page earlier")
+    return problems, warnings
+
+
 def documentary_pace(episode):
     """Return the documentary shot metrics, warnings and failures for the gate."""
     scenes = episode["scenes"]
@@ -383,9 +431,10 @@ def documentary_pace(episode):
     for scene in scenes:
         if not is_card(scene) and not scene.get("host"):
             cuts = shot_lengths(scene, include_reveals=False)
-            if full_frame_kind(scene) not in READ_SHOWS:  # an article is read, not flashed past
+            # An article is read and an animated explanation plays out; neither is flashed past.
+            if full_frame_kind(scene) not in READ_SHOWS and not scene.get("explain"):
                 lengths.extend(cuts)  # a soundbite counts toward the average
-            limit = shot_limit(full_frame_kind(scene) or "")
+            limit = shot_limit("real_page" if real_page(scene) else full_frame_kind(scene) or "")
             if max(cuts) > limit + 0.005:
                 if is_soundbite(scene):
                     bites.append(scene["id"])  # a speech heard in its own voice runs as long as it is said
@@ -398,6 +447,9 @@ def documentary_pace(episode):
                             if limit == READ_SHOT_MAX else "documentary shots hold")
                     problems.append(f"shot {scene['id']}: the {picture(scene)} holds {max(cuts):.1f} s; "
                                     f"{what} at most {limit:g} s")
+        found, warned = real_page_problems(scene)
+        problems += found
+        warnings += warned
         if bare_photo(scene):
             bare_seconds += scene["duration"]
             if previous:
@@ -410,7 +462,10 @@ def documentary_pace(episode):
     for beat, members in beats(episode):
         length = sum(scene["duration"] for scene in members)
         kinds = {full_frame_kind(scene) or story_kind(scene)[0] for scene in members}
-        if length > DOCUMENTARY_BEAT_MIX + 0.005 and len(kinds) < 2 and not all(map(is_soundbite, members)):
+        # A real page is one 6 to 8 s shot by design (docs/plan-purulia-version-3.md part 2).
+        alone = len(members) == 1 and real_page(members[0])
+        if (length > DOCUMENTARY_BEAT_MIX + 0.005 and len(kinds) < 2 and not all(map(is_soundbite, members))
+                and not alone):
             unmixed.append(beat)
             problems.append(f"beat {beat} lasts {length:.1f} s; a documentary beat over {DOCUMENTARY_BEAT_MIX:g} s "
                             "needs at least two shot types")
@@ -429,9 +484,19 @@ def documentary_pace(episode):
         warnings.append(f"full-screen title cards fill {title_seconds / runtime:.1%} of runtime; aim for at most "
                         f"{TITLE_SHARE_MAX:.0%} and use keyword overlays on footage or marked photos")
     bleed, pictures = full_bleed_share(episode)
-    if pictures and bleed / pictures > FULL_BLEED_SHARE_MAX + 1e-9:
-        warnings.append(f"{bleed} of {pictures} photo shots fill the screen; keep full-bleed photos for wide "
-                        f"atmosphere shots, at most {FULL_BLEED_SHARE_MAX:.0%}, and frame the rest")
+    framed = pictures - bleed
+    if pictures > 1 and framed / pictures > FRAMED_SHARE_MAX + 1e-9:  # one photo alone is no pattern
+        warnings.append(f"{framed} of {pictures} photo shots sit in the photo frame; frame at most half and let the "
+                        "rest fill the screen (style: full-bleed)")
+    for scene in scenes:
+        if scene.get("photo") is not None and not is_card(scene) and not (
+                PHOTO_SECONDS[0] - 0.005 <= scene["duration"] <= PHOTO_SECONDS[1] + 0.005):
+            warnings.append(f"shot {scene['id']}: the photo holds {scene['duration']:.1f} s; a photo holds "
+                            f"{PHOTO_SECONDS[0]:g} to {PHOTO_SECONDS[1]:g} s with one slow move")
+    runs = clip_runs(scenes)
+    for run in runs:
+        problems.append(f"shots {', '.join(run)} are {len(run)} clips in a row; put a photo, page or animation "
+                        f"between them (at most {CLIP_RUN_MAX} clips in a row)")
     for title, _, members in chapters(episode):
         count = sum(bool(scene.get("kinetic_title")) for scene in members)
         if count > 1:
@@ -445,7 +510,7 @@ def documentary_pace(episode):
                "bare_photo_share": round(share, 4), "max_bare_photo_share": BARE_PHOTO_SHARE_MAX,
                "consecutive_bare_photos": pairs, "mix_required_over_seconds": DOCUMENTARY_BEAT_MIX,
                "unmixed_beats": unmixed, "full_bleed_shots": bleed, "picture_shots": pictures,
-               "max_full_bleed_share": FULL_BLEED_SHARE_MAX}
+               "max_framed_share": FRAMED_SHARE_MAX, "clip_runs": runs}
     return summary, warnings, problems
 
 
@@ -607,6 +672,7 @@ def sound_report(episode):
 CLICK_RATIO = 8.0     # a jump this many times the local median jump ...
 CLICK_MIN = 0.08      # ... and over this (full scale 1.0) is a click
 CLICK_NEAR = 0.001    # seconds either side of a cut where a click counts
+CLICK_OVER_VOICE = 1.5  # ... and this many times the biggest jump beside it: a voice's own pulses repeat, a click does not
 CLICK_WINDOW = 0.02   # seconds either side of a cut the local median is taken over
 SILENCE_MAX = 1.5     # seconds with no narration, soundbite or sound effect before it is dead air
 EFFECT_SECONDS = 0.5  # an effect cue counted from the episode JSON alone is heard for about this long
@@ -626,7 +692,8 @@ def read_audio(ffmpeg, path, rate=AUDIO_RATE):
 
 def clicks(audio, cuts, *, ratio=CLICK_RATIO, minimum=CLICK_MIN, near=CLICK_NEAR, window=CLICK_WINDOW):
     """Seconds of the clicks at cuts: for each cut, the biggest sample-to-sample jump within `near` of it that is more
-    than `ratio` times the median jump over `window` either side and over `minimum`. `audio` is (samples, rate)."""
+    than `ratio` times the median jump over `window` either side, over `minimum`, and clearly over the biggest jump
+    beside it (a cut inside a spoken word lands on the voice's own pulses). `audio` is (samples, rate)."""
     samples, rate = audio
     found = []
     for cut in cuts:
@@ -639,7 +706,9 @@ def clicks(audio, cuts, *, ratio=CLICK_RATIO, minimum=CLICK_MIN, near=CLICK_NEAR
         reach = max(1, round(near * rate))
         worst = max((jumps[k - low] for k in range(max(low, centre - reach), min(high, centre + reach + 1))),
                     default=0.0)
-        if worst > minimum and worst > ratio * local:
+        apart = 3 * reach  # a click rings a little in the compressed audio
+        beside = max((jump for k, jump in enumerate(jumps, low) if abs(k - centre) > apart), default=0.0)
+        if worst > minimum and worst > ratio * local and worst > CLICK_OVER_VOICE * beside:
             found.append(round(cut, 3))
     return found
 

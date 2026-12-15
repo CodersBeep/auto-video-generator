@@ -160,6 +160,14 @@ class ClickTests(unittest.TestCase):
         self.assertEqual([.5], quality_gate.clicks(self.audio(.5), [.25, .5, .75]))
         self.assertEqual([], quality_gate.clicks(self.audio(.6), [.25, .5, .75]), "only clicks at cuts count")
 
+    def test_a_voice_pulsing_across_a_cut_is_not_a_click(self):
+        samples, rate = self.audio()
+        for k in range(round(.4 * rate), round(.6 * rate), 400):  # 120 pulses a second, one of them on the cut
+            samples[k] += .2
+        self.assertEqual([], quality_gate.clicks((samples, rate), [.5]))
+        samples[round(.5 * rate)] += .6
+        self.assertEqual([.5], quality_gate.clicks((samples, rate), [.5]))
+
     def test_the_cli_reads_a_wav_and_fails_on_a_click(self):
         with tempfile.TemporaryDirectory() as folder:
             record = Path(folder) / "episode.json"

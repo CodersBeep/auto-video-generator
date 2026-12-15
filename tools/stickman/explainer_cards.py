@@ -9,6 +9,7 @@ import re
 
 import photo_marks
 import page_card
+from shot_pacing import REAL_PAGE_MIN
 
 READ_HOLD = 1.2              # seconds the card's last words stay whole on screen (check.ts READ_HOLD)
 # documentary/Document.tsx
@@ -36,9 +37,16 @@ EVIDENCE_AT = {"wiki": 0.9, "search": 1.05, "headline": 0.7, "post": 0.55}
 EVIDENCE_SWEEP, EVIDENCE_REVEAL, SEARCH_ROW_IN, SEARCH_STAGGER = 0.65, 0.4, 0.24, 0.095
 
 PHOTO_LIKE = ("photo", "clip", "before_after", "split", "cutout")
-FULL_FRAME = ("document", "page", "compare", "process", "cutaway", *PHOTO_LIKE, "wave", "board", "kinetic_title",
+FULL_FRAME = ("document", "page", "compare", "process", "cutaway", "explain", *PHOTO_LIKE, "wave", "board", "kinetic_title",
               *DATA_ITEMS, *EVIDENCE_KINDS)
 KEYWORD_IN = 0.6
+# A captured real page (RealPage.tsx): the whole page holds 1.5 s, the camera moves once to the quote (1 s), and the
+# page holds at least 2 s after the marker stops (docs/plan-purulia-version-3.md part 2).
+REAL_PAGE_WHOLE, REAL_PAGE_MOVE, REAL_PAGE_HOLD = 1.5, 1.0, 2.0
+REAL_PAGE_LEAD = REAL_PAGE_WHOLE + REAL_PAGE_MOVE
+# An animated explanation (documentary/Explain.tsx, explain-subjects.ts): each step's animation takes EXPLAIN_STEP s,
+# steps start at least EXPLAIN_GAP s apart, the first no sooner than EXPLAIN_FIRST s in.
+EXPLAIN_STEP, EXPLAIN_GAP, EXPLAIN_FIRST = 1.8, 0.8, 0.4
 # Keep in sync with tools/animator/src/spec/kinetic-title.ts.
 TITLE_ENTRANCE = {"glow": 0.7, "slam": 0.55, "type": 1.0, "count": 1.15}
 # documentary/Board.tsx and Cutout.tsx
@@ -127,6 +135,19 @@ def cutaway_open(cutaway):
     return max(0.0, min(OPEN_AT, cutaway["parts"][0]["start"] - OPEN))
 
 
+def time_page(page, spoken):
+    """page_card.time, but a captured real page never hurries: the whole page shows, then the camera moves to the quote.
+    When the voice says the quote sooner than that, the marker follows a moment later, at the spoken pace."""
+    page_card.time(page, spoken)
+    if page.get("real"):
+        page["start"] = max(page["start"], REAL_PAGE_LEAD)
+
+
+def explain_seconds(explain):
+    """The explanation has played its last step and been read."""
+    return explain["steps"][-1]["start"] + EXPLAIN_STEP + READ_HOLD
+
+
 def cutaway_seconds(cutaway):
     last = cutaway["parts"][-1]["start"]
     opened = cutaway_open(cutaway) + OPEN if cutaway.get("reveal", "one-by-one") == "one-by-one" else last + SWEEP_OUT
@@ -178,6 +199,8 @@ def seconds(scene):
 
 def card_seconds(scene):
     """When the scene's card has been read, or 0 when it has none of these cards."""
+    if (page := scene.get("page")) and page.get("real"):
+        return max(REAL_PAGE_MIN, page["start"] + page_card.sweep_seconds(page) + REAL_PAGE_HOLD)
     if page := scene.get("page"):
         import doc_effects
 
@@ -195,7 +218,7 @@ def card_seconds(scene):
     if title := scene.get("kinetic_title"):
         return title_settled(title) + READ_HOLD
     for key, done in (("document", document_seconds), ("compare", compare_seconds), ("process", process_seconds),
-                      ("cutaway", cutaway_seconds), ("photo", photo_seconds), ("clip", photo_seconds),
+                      ("cutaway", cutaway_seconds), ("explain", explain_seconds), ("photo", photo_seconds), ("clip", photo_seconds),
                       ("before_after", before_after_seconds)):
         if scene.get(key):
             return done(scene[key])
@@ -219,7 +242,7 @@ def fit(scene):
         before = page["start"], page.get("word_times")
         spans = [(start, raw[1] if not isinstance(raw, dict) else raw.get("end", start + 0.35), text)
                  for (start, text), raw in zip(words, scene["words"])]
-        page_card.time(page, spans)
+        time_page(page, spans)
         if before != (page["start"], page.get("word_times")):
             moved.append(f"{scene['id']} page sweep at {page['start']:.2f}s")
         # docs/plan-effects-and-script.md: the extra marks and swapping pictures move onto their spoken words too
@@ -241,12 +264,13 @@ def fit(scene):
                 doc["stamp_at"] = round(doc["highlight_at"] + SWEEP + 0.5, 2)
             moved.append(f"{scene['id']} document highlight on \"{doc['at_word']}\" at {doc['highlight_at']:.2f}s")
     stepped = [("compare", "rows", ROW_GAP), ("process", "steps", STEP_GAP), ("cutaway", "parts", PART_GAP),
-               *((key, items, DATA_GAP) for key, items in DATA_ITEMS.items())]
+               ("explain", "steps", EXPLAIN_GAP), *((key, items, DATA_GAP) for key, items in DATA_ITEMS.items())]
     for key, items, gap in stepped:
         card = scene.get(key)
         if not isinstance(card, dict):
             continue
-        floor = {"compare": card.get("start", 0.0) + TITLES_IN, "process": 0.3, "cutaway": first_part(card)}.get(
+        floor = {"compare": card.get("start", 0.0) + TITLES_IN, "process": 0.3, "cutaway": first_part(card),
+                 "explain": EXPLAIN_FIRST}.get(
             key, DATA_LEAD)
         last = None
         for i, item in enumerate(card[items]):

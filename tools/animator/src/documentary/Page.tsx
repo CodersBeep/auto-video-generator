@@ -18,7 +18,7 @@ const RED = "#D81E1E";
 const EDGE = "polygon(0 7%, 11% 2%, 28% 6%, 41% 0, 57% 6%, 72% 3%, 91% 7%, 100% 3%, 99% 94%, 84% 98%, 67% 94%, 52% 100%, 35% 95%, 22% 99%, 9% 94%, 0 98%)";
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const lerpNumber = (a: number, b: number, k: number) => a + (b - a) * k;
-type Box = {left: number; top: number; width: number; height: number};
+export type Box = {left: number; top: number; width: number; height: number};
 /** How far the camera leans in on the line being marked, and how long it takes to get there. */
 const MARK_ZOOM = 0.08;
 const MARK_TRAVEL = 0.8;
@@ -37,7 +37,7 @@ export function circlePath(box: Box) {
 }
 
 /** An extra mark (page.marks): a highlight, an underline or a ring, drawing itself from its start. */
-function ExtraMark({mark, boxes, t, unit}: {mark: NonNullable<PageSpec["marks"]>[number]; boxes: Box[]; t: number; unit: number}) {
+export function ExtraMark({mark, boxes, t, unit}: {mark: NonNullable<PageSpec["marks"]>[number]; boxes: Box[]; t: number; unit: number}) {
   const progress = ease("out", clamp((t - mark.start) / PAGE_MARK_IN));
   if (progress <= 0 || !boxes.length) return null;
   const colour = mark.colour === "yellow" ? YELLOW : RED;

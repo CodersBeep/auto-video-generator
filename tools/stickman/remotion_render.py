@@ -402,6 +402,17 @@ def fit_map(scene):
     return moved
 
 
+NUMBER_READ = 3.6  # s a full-frame number needs to arrive, count up and be read (check.ts, NumberReveal.tsx)
+
+
+def fit_number(scene):
+    """After the voice: hold a full-frame number until it has counted up and been read."""
+    number = scene.get("number") or {}
+    if number.get("layout") == "full":
+        scene["duration"] = max(scene["duration"], round(number["start"] + NUMBER_READ, 3))
+    return []
+
+
 def narration_max_gap():
     try:
         gap = float(os.environ.get("NARRATION_MAX_GAP", MAX_GAP))
@@ -411,7 +422,7 @@ def narration_max_gap():
 
 
 # What a picture slot needs after its words, measured by slot_timing.reading_need before cuts are moved.
-SLOT_FITS = (fit_map, fit_quote, fit_chronology, explainer_cards.fit, fit_host_beside)
+SLOT_FITS = (fit_map, fit_quote, fit_chronology, explainer_cards.fit, fit_host_beside, fit_number)
 
 
 def fit_duration(scene, spoken, *, audio_length=None, fps=24, max_gap=None, travel_shift=0.0, held_next=False,

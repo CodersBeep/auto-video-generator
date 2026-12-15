@@ -66,8 +66,9 @@ def time_page_extras(page, show, beat_say, word_time, sweep_seconds, notes, wher
         photo["start"] = round(at, 2)
     text = "".join(page["lines"])
     marks, after = [], page["start"] + sweep_seconds(page) + 0.3
+    captured = {mark["text"] for mark in (page.get("real") or {}).get("marks") or []}  # anywhere on the real page
     for mark in show.get("marks") or []:
-        if mark["text"] not in text:
+        if mark["text"] not in text and mark["text"] not in captured:
             notes.append(f"{where}: the mark on {mark['text']!r} falls outside the excerpt shown on the page, so it is "
                          "left out; mark a phrase near the highlight")
             continue

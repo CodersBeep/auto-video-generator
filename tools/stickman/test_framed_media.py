@@ -41,22 +41,41 @@ def test_full_bleed_counts_photos_but_not_clips_cards_or_other_pictures():
     assert quality_gate.full_bleed_share(episode) == (1, 1)
 
 
-def test_the_gate_warns_when_more_than_one_photo_shot_in_four_is_full_bleed():
-    framed = [shot(f"f{i}", photo={"src": "x", "style": "framed"}, keyword={}) for i in range(3)]
-    one_in_four = documentary(*framed, shot("wide", photo={"src": "y", "style": "full-bleed"}, keyword={}))
-    summary, warnings, problems = quality_gate.documentary_pace(one_in_four)
-    assert not any("fill the screen" in warning for warning in warnings)
-    assert (summary["full_bleed_shots"], summary["picture_shots"]) == (1, 4)
-    two_in_four = documentary(*framed[:2], shot("w1", photo={"src": "z", "style": "full-bleed"}, keyword={}),
-                              shot("w2", photo={"src": "y", "style": "full-bleed"}, keyword={}))
-    _, warnings, problems = quality_gate.documentary_pace(two_in_four)
-    assert any("2 of 4 photo shots fill the screen" in warning for warning in warnings)
-    assert not any("fill the screen" in problem for problem in problems)
+def test_the_gate_warns_when_more_than_half_the_photo_shots_are_framed():
+    """Version 3 (docs/plan-purulia-version-3.md part 4): at most half the photos sit in the frame."""
+    def photo(name, style):
+        return shot(name, photo={"src": name, "style": style}, keyword={}, duration=3.0)
+    half = documentary(photo("f1", "framed"), photo("f2", "framed"), photo("w1", "full-bleed"), photo("w2", "full-bleed"))
+    summary, warnings, problems = quality_gate.documentary_pace(half)
+    assert not any("photo frame" in warning for warning in warnings)
+    assert (summary["full_bleed_shots"], summary["picture_shots"]) == (2, 4)
+    three = documentary(photo("f1", "framed"), photo("f2", "framed"), photo("f3", "framed"), photo("w1", "full-bleed"))
+    _, warnings, problems = quality_gate.documentary_pace(three)
+    assert any("3 of 4 photo shots sit in the photo frame" in warning for warning in warnings)
+    assert not any("photo frame" in problem for problem in problems)
 
 
-def test_full_screen_footage_never_trips_the_full_bleed_warning():
+def test_full_screen_footage_never_counts_as_a_photo_shot():
     clips = [shot(f"c{i}", clip={"media_seconds": 3, "frame": "full-bleed"}, keyword={}) for i in range(6)]
-    episode = documentary(*clips, shot("p", photo={"src": "x", "style": "framed"}, keyword={}))
+    episode = documentary(*clips, shot("p", photo={"src": "x", "style": "full-bleed"}, keyword={}, duration=3.0))
     summary, warnings, _ = quality_gate.documentary_pace(episode)
-    assert (summary["full_bleed_shots"], summary["picture_shots"]) == (0, 1)
-    assert not any("fill the screen" in warning for warning in warnings)
+    assert (summary["full_bleed_shots"], summary["picture_shots"]) == (1, 1)
+    assert not any("photo frame" in warning for warning in warnings)
+
+
+def test_no_more_than_two_clips_in_a_row_without_another_picture():
+    clip = lambda name: shot(name, clip={"media_seconds": 3}, keyword={})
+    photo = shot("p", photo={"src": "x", "style": "full-bleed"}, keyword={}, duration=3.0)
+    host = shot("h", host={"framing": "medium"})
+    two = documentary(clip("a"), clip("b"), photo, clip("c"), host, clip("d"))
+    assert quality_gate.clip_runs(two["scenes"]) == []
+    three = documentary(clip("a"), clip("b"), host, clip("c"), photo)
+    assert quality_gate.clip_runs(three["scenes"]) == [["a", "b", "c"]]
+    _, _, problems = quality_gate.documentary_pace(three)
+    assert any("3 clips in a row" in problem for problem in problems)
+
+
+def test_a_photo_holds_two_and_a_half_to_four_seconds():
+    photo = lambda name, seconds: shot(name, photo={"src": name, "style": "full-bleed"}, keyword={}, duration=seconds)
+    _, warnings, _ = quality_gate.documentary_pace(documentary(photo("short", 1.5), photo("fine", 3.0), photo("long", 5.0)))
+    assert [w.split(":")[0] for w in warnings if "a photo holds" in w] == ["shot short", "shot long"]

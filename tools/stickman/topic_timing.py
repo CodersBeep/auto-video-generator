@@ -33,7 +33,7 @@ BEAT_MIX = 6.0            # quality_gate.DOCUMENTARY_BEAT_MIX
 REPEAT_MAX = 2            # quality_gate.REPEAT_MAX
 # Pictures whose long hold the gate allows while a highlight or quote is still being revealed (quality_gate.timed_reveal).
 REVEALS = ("page", "quote", "document")
-NAMES = {"timeline": "timeline", "before_after": "before/after", "title": "title"}
+NAMES = {"timeline": "timeline", "before_after": "before/after", "title": "title", "real_page": "real page"}
 YEAR = re.compile(r"\b(1[0-9]\d\d|20\d\d)\b")
 FIGURE = re.compile(r"(?<![\w.])(?:[$₹£€])?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?(?:%|percent|million|billion|crore|lakh)\b)?",
                     re.I)
@@ -92,6 +92,8 @@ def beat_shots(beat, length, documentary):
 def graphic_seconds(show, text, seconds):
     """A shot's seconds, raised to the time a timeline needs to bring in every event and let the last one read
     (compile_topic.chronology_seconds), which the compiler holds the shot for."""
+    if shot_pacing.show_kind(show) == "real_page":
+        return round(max(seconds, shot_pacing.REAL_PAGE_MIN), 2)  # the compiler holds a real page for its read
     if show.get("type") != "timeline" or not show.get("events"):
         return seconds
     from compile_topic import chronology_seconds, event_starts
@@ -140,7 +142,7 @@ def limit_problem(beat, kind, seconds, documentary, *, index=None):
         return (f"{where}: the {picture_name(kind)} holds {seconds:.1f} s; it holds at most {limit:g} s, so add a "
                 "show to the beat or move a cut"), None
     fewest, most = shot_pacing.shot_range(seconds, [limit], documentary)
-    return (f"beat {beat_id}: {seconds:.1f} s of speech needs {shot_pacing.shot_count(fewest, most)}; it has 1 (a {kind} holds at most "
+    return (f"beat {beat_id}: {seconds:.1f} s of speech needs {shot_pacing.shot_count(fewest, most)}; it has 1 (a {picture_name(kind)} holds at most "
             f"{limit:g} s), so give it shows"), None
 
 
@@ -189,7 +191,9 @@ def timing_report(topic):
             if length < BEAT_MIN - 0.005:
                 problems.append(f"beat {beat['id']} lasts {length:.1f} s; a beat lasts at least {BEAT_MIN:g} s, so give "
                                 "it more to say or join it to the beat beside it")
-            if documentary and length > BEAT_MIX + 0.005 and len(set(kinds)) < 2:
+            # A real page is one 6 to 8 s shot by design (docs/plan-purulia-version-3.md part 2).
+            alone = kinds == ["real_page"] and length <= shot_pacing.REAL_PAGE_MAX + 0.005
+            if documentary and length > BEAT_MIX + 0.005 and len(set(kinds)) < 2 and not alone:
                 problems.append(f"beat {beat['id']} lasts {length:.1f} s; a documentary beat over {BEAT_MIX:g} s needs "
                                 "at least two shot types, so add a show of another type")
             # The same picture three times running (quality_gate REPEAT_MAX); the host's framing varies by itself.

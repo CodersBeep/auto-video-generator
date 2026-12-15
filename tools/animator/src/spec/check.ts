@@ -35,6 +35,7 @@ import {processDone, processOverlaps} from "../documentary/Process";
 import {cutawayDone, cutawayLayout} from "../documentary/Cutaway";
 import {DATA_GAP, dataDone} from "../documentary/kit";
 import {CUTAWAY_SUBJECTS} from "../documentary/cutaway-subjects";
+import {EXPLAIN_GAP, EXPLAIN_STEP, EXPLAIN_SUBJECTS} from "../documentary/explain-subjects";
 import {topicManifest} from "./topic";
 
 /** Regular samples cover travel between actions. Extra samples cover short movements that take place between them. */
@@ -86,6 +87,7 @@ function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, co
 
 /** Seconds a reader needs after the last line of an overlay has arrived. */
 const READ_HOLD = 1.2;
+const REAL_PAGE_HOLD = 2.0; // explainer_cards.REAL_PAGE_HOLD
 
 /** Timing and placement rules for the themed overlays (stamp, number reveal) and chapter cards. */
 export function overlayRoom(episode: EpisodeSpec, index: number): number {
@@ -145,7 +147,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const evidence = EVIDENCE_KINDS.find(kind => scene[kind]);
   const pictures = [scene.map && "a map", scene.quote && "a quote card", scene.chronology && "a timeline",
     scene.document && "a document", scene.page && "a page", scene.compare && "a comparison", scene.process && "a process",
-    scene.cutaway && "a cutaway", scene.photo && "a photo", scene.clip && "a clip", scene.before_after && "a before/after",
+    scene.cutaway && "a cutaway", scene.explain && "an explanation", scene.photo && "a photo", scene.clip && "a clip", scene.before_after && "a before/after",
     scene.split && "a split screen", scene.wave && "a wave",
     scene.board && "an evidence board", scene.cutout && "a photo cutout",
     scene.chart && "a chart", scene.facts && "a facts card", scene.host && "a host shot", scene.kinetic_title && "a kinetic title",
@@ -155,7 +157,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (pictures.length > 1) problems.push(`${pictures.join(" and ")} cannot share a scene; give each its own beat`);
   const card = scene.quote ? "a quote card" : scene.chronology ? "a timeline" : scene.document ? "a document"
     : scene.page ? "a page" : scene.compare ? "a comparison" : scene.process ? "a process" : scene.cutaway ? "a cutaway"
-      : scene.photo ? "a photo" : scene.clip ? "a clip" : scene.before_after ? "a before/after"
+      : scene.explain ? "an explanation" : scene.photo ? "a photo" : scene.clip ? "a clip" : scene.before_after ? "a before/after"
       : scene.split ? "a split screen" : scene.wave ? "a wave"
       : scene.board ? "an evidence board" : scene.cutout ? "a photo cutout"
       : scene.chart ? "a chart" : scene.facts ? "a facts card" : scene.host ? "a host shot" : scene.kinetic_title ? "a kinetic title" : evidence && `a ${evidence} card`;
@@ -229,7 +231,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
       if (item.icon && !episode.icons[item.icon]) problems.push(`facts icon ${item.icon} is not in the episode's icons`);
     }
   }
-  if (scene.page) late("the page", scene.page.start + pageSweepSeconds(scene.page) + READ_HOLD);
+  if (scene.page) late("the page", scene.page.start + pageSweepSeconds(scene.page) + (scene.page.real ? REAL_PAGE_HOLD : READ_HOLD));
   scene.page?.marks?.forEach((mark, i) => late(`the page's mark ${i + 2}`, mark.start + PAGE_MARK_IN + READ_HOLD));
   if (scene.map?.bubble) late("the map's speech bubble", scene.map.bubble.start + Math.min(scene.map.bubble.duration, 1.5));
   if (scene.document) {
@@ -278,6 +280,15 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     for (const label of labels) {
       if (label.y < area.top || label.y > area.bottom) problems.push(`the cutaway label for ${label.part} runs off the card; label fewer parts`);
     }
+  }
+  if (scene.explain) {
+    const steps = scene.explain.steps;
+    steps.forEach((step, i) => {
+      if (i > 0 && step.start - steps[i - 1].start < EXPLAIN_GAP - 0.005) {
+        problems.push(`the explanation steps ${steps[i - 1].step} and ${step.step} start ${(step.start - steps[i - 1].start).toFixed(1)}s apart; give each at least ${EXPLAIN_GAP}s`);
+      }
+    });
+    late("the explanation", steps[steps.length - 1].start + EXPLAIN_STEP + READ_HOLD);
   }
   if (scene.quote) {
     const {quote} = scene;
@@ -560,7 +571,7 @@ export function manifest() {
       board: "scene.board {items (photo, note or sourced clipping), strings?, circles?, film?}: a procedural cork board with timed evidence, marks and a moving camera.",
       cutout: "scene.cutout {layout, colour, label?, photo and icons or wall items}: credited torn-paper photos. Items and icons reveal at start.",
       before_after: "scene.before_after {before, after (photo source and credit plus label), heading?, start}: full-frame Commons photographs with a wipe beginning at start.",
-      page: "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, photos[]?, marks[]?, over_photo?, over_clip?}: compiled excerpt rows with a narration-timed sweep and courtesy credit; photos swap in the inset from their start, marks ({text, colour, kind, start}) draw after the highlight.",
+      page: "scene.page {source, url?, lines[], highlight, style, mark, start, at_word?, word_times?, photo?, photos[]?, marks[]?, over_photo?, over_clip?, real?}: compiled excerpt rows with a narration-timed sweep and courtesy credit; photos swap in the inset from their start, marks ({text, colour, kind, start}) draw after the highlight; with real {src, width, height, words} it draws the captured page instead (RealPage.tsx).",
       wiki: "scene.wiki {title, intro, highlight, url, photo?, start}: encyclopedia extract and timed marker sweep.",
       search: "scene.search {query, suggestions?, start}: typing ends at start and suggestion rows enter.",
       headline: "scene.headline {outlet, date, headline, dek?, highlight?, url, style?, retrospective?, start}: sourced headline and timed highlight or reveal. retrospective: true displays a RETROSPECTIVE tag.",
@@ -571,6 +582,7 @@ export function manifest() {
       facts: "scene.facts {heading, items[] ({text, icon?, start, at_word?})}: 3 to 5 facts with starts at least 0.65 s apart.",
       process: "scene.process {steps[] ({id, text, icon?, start}), edges? ({from, to, label?}), layout: row|column|cycle, heading?}: steps with arrows filling the frame: a landing sequence, how a law is passed. Left out, edges join each step to the next (and a cycle back to the first); two edges out of a step branch, and the steps after it stack side by side. Each step's arrows draw in at its start (at least 0.55 s apart), then its card pops in with its number and icon. 2 to 6 steps, text up to 32 characters. Nothing goes over it.",
       cutaway: `scene.cutaway {subject, parts[] ({part, label?, start}), reveal: one-by-one|top-down, heading?}: a labelled cross-section filling the frame, drawn by code. one-by-one opens the shell at once and lights each part in turn as its label draws out; top-down sweeps a cut down the subject, labelling each part as the cut reaches it (parts must come top to bottom). Parts at least 0.6 s apart, 1 to 6 labelled. Subjects: ${Object.values(CUTAWAY_SUBJECTS).map(s => `${s.id} (${s.description}; parts ${s.parts.map(p => p.id).join(", ")})`).join("; ")}. Nothing goes over it.`,
+      explain: `scene.explain {subject, steps[] ({step, label?, start, at_word?}), heading?}: a simple drawn scene that moves in step with the voice, filling the frame. Every step of the subject plays once, in order, at least ${EXPLAIN_GAP} s apart. Subjects: ${Object.values(EXPLAIN_SUBJECTS).map(s => `${s.id} (steps ${s.steps.map(p => p.id).join(", ")})`).join("; ")}. Nothing goes over it.`,
       chronology: "scene.chronology {events[] ({year, label, emblem?, start}), span?, focus?, heading?, hand_off}: a timeline filling the frame, events on a long axis with a cursor that travels to each at its start (at least 0.9 s apart). Events sit by their year when every year reads as a number, evenly otherwise; labels alternate above and below the axis and never overlap. focus is the event the cursor rests on; hand_off pushes in on it as the scene ends. 2 to 8 events, labels up to 44 characters.",
     },
     topic: topicManifest(),

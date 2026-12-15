@@ -24,7 +24,7 @@ def documentary(*scenes):
 
 
 @pytest.mark.parametrize("duration, warn, fail", [(2.6, False, False), (2.8, True, False),
-                                                (3.5, True, False), (3.6, False, True)])
+                                                (3.8, True, False), (3.9, False, True)])
 def test_non_host_average_warns_then_fails(duration, warn, fail):
     episode = documentary(picture("host", 5, host={"framing": "medium"}),
                           picture("wave", duration, wave={"label": "Radio"}),
@@ -34,6 +34,13 @@ def test_non_host_average_warns_then_fails(duration, warn, fail):
     assert summary["non_host_average_seconds"] == duration
     assert bool(warnings) == warn
     assert bool(problems) == fail
+
+
+def test_an_animated_explanation_is_left_out_of_the_average():
+    episode = documentary(picture("wave", 2.5, wave={"label": "Radio"}),
+                          picture("explain", 9, explain={"subject": "air-drop", "steps": [{"step": "plan", "start": 1}]}))
+    summary, _, _ = quality_gate.documentary_pace(episode)
+    assert summary["non_host_average_seconds"] == 2.5
 
 
 def test_only_pages_and_quotes_with_late_reveals_exceed_the_single_shot_limit():

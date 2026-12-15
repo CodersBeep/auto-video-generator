@@ -13,6 +13,7 @@ import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS,
   PAGE_MARK_KINDS, PAGE_MARKS_MAX, PAGE_PHOTOS_MAX, MAX_PHOTO_EVENTS, ROW_ITEMS_MAX} from "./schema";
 import {checkSoundbiteBeat, checkSoundbiteTopic, isSoundbiteBeat, SILENT_CLIP_MAX, SOUNDBITE_MAX, soundbiteInput} from "./soundbite";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
+import {EXPLAIN_SUBJECT_NAMES, EXPLAIN_SUBJECTS, explainStepProblem} from "../documentary/explain-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
 import {DEFAULT_THEME} from "../theme/themes";
@@ -336,6 +337,20 @@ export const CutawayShow = z.object({
 }).strict();
 
 /**
+ * An animated explanation (documentary/Explain.tsx, docs/plan-purulia-version-3.md part 5): a drawn `subject` from
+ * explain-subjects.ts that plays its steps in order, each on its `at_word` or `at`, with the step's label (reworded
+ * with `label`).
+ */
+export const ExplainShow = z.object({
+  type: z.literal("explain"),
+  subject: z.enum(EXPLAIN_SUBJECT_NAMES),
+  steps: z.array(z.union([z.string().trim().min(1).max(32),
+    z.object({step: z.string().trim().min(1).max(32), label: label(5, 40).optional(), ...timing}).strict()]))
+    .min(1).max(6),
+  heading: label(8, 48).optional(),
+}).strict();
+
+/**
  * A named person's words on a quote card (documentary/QuoteCard.tsx). A speaker who is in the cast is drawn in a
  * medallion beside the words; `name` is the name shown (needed when `speaker` is a cast id). When `say` reads the
  * quote, its words appear as the voice speaks them.
@@ -432,6 +447,13 @@ export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, ...soun
 const pagePicture = z.union([z.object({file: CommonsTitle}).strict(), z.object({search: pictureQuery}).strict()]);
 const swapPicture = z.union([z.object({file: CommonsTitle, at_word: timing.at_word}).strict(),
   z.object({search: pictureQuery, at_word: timing.at_word}).strict()]);
+/** Where capture_page.py takes a real page from: a web address, a PDF (with its page number) or a picture, and any
+ * extra overlays to hide (CSS selectors). */
+const PageCapture = z.object({
+  from: z.string().trim().min(1).max(400),
+  page: z.number().int().positive().optional(),
+  hide: z.array(z.string().trim().min(1).max(120)).max(8).optional(),
+}).strict();
 export const PageShow = z.object({
   type: z.literal("page"), ...pageFields, text: pageText, at_word: timing.at_word,
   photo: pagePicture.optional(),
@@ -443,6 +465,10 @@ export const PageShow = z.object({
     kind: z.enum(PAGE_MARK_KINDS).optional(), at_word: timing.at_word}).strict()).max(PAGE_MARKS_MAX - 1).optional(),
   over_photo: pagePicture.optional(),
   over_clip: z.object(clipInput).strict().optional(),
+  // Version 3: the captured real page (topics/captures/, out of git). `text` stays as the typed stand-in until it is
+  // captured.
+  image: z.string().regex(/^captures\/[\w.-]+\.png$/u, "Save captures as captures/NAME.png beside the topic").optional(),
+  capture: PageCapture.optional(),
 }).strict();
 
 const splitSide = z.union([
@@ -514,7 +540,7 @@ const HeadlineShow = z.object({type: z.literal("headline"), ...headlineFields, p
 const PostShow = z.object({type: z.literal("post"), ...postFields, portrait: CommonsTitle.optional(), ...timing}).strict();
 
 export const Show = z.discriminatedUnion("type", [StoryShow, NumberShow, MapShow, TimelineShow, DocumentShow,
-  CompareShow, ProcessShow, CutawayShow, QuoteShow, PersonShow, PhotoShow, ClipShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
+  CompareShow, ProcessShow, CutawayShow, ExplainShow, QuoteShow, PersonShow, PhotoShow, ClipShow, BeforeAfterShow, BoardShow, CutoutShow, HostShow, ChartShow, FactsShow,
   WikiShow, SearchShow, HeadlineShow, PostShow, PageShow, TitleShow, SplitShow, WaveShow]);
 const CutShow = z.object({at_word: timing.at_word}).passthrough().transform((entry, ctx) => {
   const {at_word, ...picture} = entry;
@@ -623,7 +649,9 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
     ...(beat.show?.type === "facts" ? beat.show.items.map((item, index) =>
       ({over: typeof item === "string" ? {} : item, path: ["show", "items", index]})) : []),
     ...(beat.show?.type === "cutaway" ? beat.show.parts.map((part, index) =>
-      ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : [])];
+      ({over: (typeof part === "string" ? {} : part) as {at_word?: string; at?: number}, path: ["show", "parts", index]})) : []),
+    ...(beat.show?.type === "explain" ? beat.show.steps.map((step, index) =>
+      ({over: (typeof step === "string" ? {} : step) as {at_word?: string; at?: number}, path: ["show", "steps", index]})) : [])];
   if (beat.show.type === "photo" || beat.show.type === "clip") {
     beat.show.marks?.forEach((over, i) => timed.push({over, path: ["show", "marks", i]}));
     if (beat.show.group_label) timed.push({over: beat.show.group_label, path: ["show", "group_label"]});
@@ -667,6 +695,7 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
       timed.push({over: mark, path: ["show", "marks", i]});
     });
     page.photos?.forEach((photo, i) => timed.push({over: photo, path: ["show", "photos", i]}));
+    if (page.capture && !page.image) issue("say where the capture is saved (image: captures/NAME.png)", ["show", "image"]);
   }
   if (beat.show?.type === "map") {
     const map = beat.show;
@@ -769,6 +798,11 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
         issue("in a row or column every arrow points to a later step; use layout cycle for a loop", ["show", "edges", i]);
       }
     });
+  }
+  if (beat.show?.type === "explain") {
+    const problem = explainStepProblem(beat.show.subject,
+      beat.show.steps.map(step => typeof step === "string" ? step : step.step));
+    if (problem) issue(problem, ["show", "steps"]);
   }
   if (beat.show?.type === "cutaway") {
     const cutaway = beat.show;
@@ -1113,6 +1147,10 @@ export function topicManifest() {
       "1-6), reveal (one-by-one|top-down), heading}: a cross-section drawn by code, each part labelled as the voice " +
       "names it; parts per subject: " + Object.values(CUTAWAY_SUBJECTS).map(subject =>
         `${subject.id} (${subject.parts.map(part => part.id).join(", ")})`).join("; "),
+    explain: "{subject (" + EXPLAIN_SUBJECT_NAMES.join("|") + "), steps[] (every step of the subject in order: step " +
+      "names, or {step, label, at_word or at}), heading}: a simple drawn scene that moves in step with the voice, no " +
+      "faces; steps per subject: " + Object.values(EXPLAIN_SUBJECTS).map(subject =>
+        `${subject.id} (${subject.steps.map(step => `${step.id} "${step.label}"`).join(", ")}; ${subject.accuracy})`).join("; "),
     story: "{place, room, time, mood, subject, cast[], pose, gesture, shot, push, about}: a drawn shot. With someone " +
       "on screen, about names what the picture cuts to while they talk (a library prop, an icon in a word or two, or " +
       "place); the face holds for a short look, never a whole line",

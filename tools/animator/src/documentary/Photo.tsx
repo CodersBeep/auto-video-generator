@@ -40,15 +40,18 @@ export function Credit({photo, label, kind = "Photo"}: {
   return <div>{label && `${label} · `}{kind}: {photo.author}, {photo.licence}, {photo.source ?? DEFAULT_PHOTO_SOURCE}</div>;
 }
 
-export function CourtesyCredit({photo, source, right = "5%", bottom = "5%"}: {
+export function CourtesyCredit({photo, source, right = "5%", bottom = "5%", plate = false}: {
   photo?: Pick<PhotoSpec, "author" | "licence" | "courtesy">; source?: string; right?: string; bottom?: string;
+  /** A dark plate behind the words, for a credit that sits on a printed page. */
+  plate?: boolean;
 }) {
   const credit = source ?? (photo?.licence === "courtesy" ? photo.courtesy || photo.author : undefined);
   if (!credit) return null;
   const name = credit.replace(/^courtesy\s*:\s*/i, "");
   return <div data-courtesy style={{position: "absolute", right, bottom, maxWidth: "70%", color: "#fff",
     font: "800 1.9cqh/1.2 Arial, sans-serif", textTransform: "uppercase", textAlign: "right",
-    overflowWrap: "anywhere", textShadow: "0 1px 3px #000, 0 2px 8px #000c", pointerEvents: "none"}}>
+    overflowWrap: "anywhere", textShadow: "0 1px 3px #000, 0 2px 8px #000c", pointerEvents: "none",
+    ...(plate ? {background: "#111d", padding: "0.7cqh 1.4cqh", borderRadius: "0.5cqh"} : {})}}>
     COURTESY: {name}
   </div>;
 }
@@ -199,8 +202,9 @@ export function ClipGraphic({clip, t, fps, theme, duration, keyword}: {
   const videoFrame = clipFrame(clipShownFrame(frame, fps, clip.display_seconds), fps, clip.media_seconds);
   const framed = clip.frame === "film";
   const {zoom, blurs} = coverLayout(clip.cover);
+  const push = softPush(clip, t, duration ?? clip.display_seconds ?? clip.media_seconds);
   const footage = <>
-    <AbsoluteFill style={{transform: zoom.scale > 1 ? `scale(${zoom.scale.toFixed(4)})` : undefined,
+    <AbsoluteFill style={{transform: zoom.scale * push > 1 ? `scale(${(zoom.scale * push).toFixed(4)})` : undefined,
       transformOrigin: zoom.origin}}>
       <Freeze frame={videoFrame} active={current !== videoFrame}>
         <OffthreadVideo muted src={imageUrl(clip.src)}
@@ -233,6 +237,15 @@ export function ClipGraphic({clip, t, fps, theme, duration, keyword}: {
     <MarkGroupLabel media={clip} t={t} theme={theme} />
     <CornerCredit clip={clip} theme={theme} opacity={opacity} />
   </AbsoluteFill>;
+}
+
+/** The most a soft clip pushes in over its shot (docs/plan-purulia-version-3.md part 3: at most 5%). */
+export const SOFT_PUSH = 0.05;
+
+/** The scale of a soft (under 720p) clip at `t`: a slow, eased push-in from 1 to 1 + SOFT_PUSH over the shot. */
+export function softPush(clip: Pick<ClipSpec, "soft">, t: number, duration: number) {
+  if (!clip.soft) return 1;
+  return 1 + SOFT_PUSH * ease("inOut", Math.max(0, Math.min(1, t / Math.max(0.5, duration))));
 }
 
 /** A repeatable 0..1 value for a frame number, so the film flicker and scratches render the same every time. */

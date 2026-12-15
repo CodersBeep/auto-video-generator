@@ -341,6 +341,26 @@ def _shot_photos(scene):
     return extras
 
 
+PAGE_PATH = re.compile(r"images/pages/([a-f0-9]{64}\.png)")
+
+
+def stage_page(scene, src, folder, source=None):
+    """Copy a captured real page (compile_topic.real_page) beside the episode."""
+    match = PAGE_PATH.fullmatch(src)
+    if not match:
+        raise CommonsError(f"beat {scene}: invalid page capture path {src}")
+    target = Path(folder) / src
+    if target.is_file() and target.stat().st_size:
+        return
+    local = Path(source) / src if source else target
+    original = local if local.is_file() and local.stat().st_size else repo_paths.CACHE_ROOT / "pages" / match[1]
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write(target, original.read_bytes())
+    except OSError as error:
+        raise CommonsError(f"beat {scene}: cannot stage the captured page: {error}") from error
+
+
 def stage_images(episode, folder, *, source=None):
     """Stage documentary media beside an episode and prepare offline photo depth."""
     import depth
@@ -348,6 +368,8 @@ def stage_images(episode, folder, *, source=None):
 
     depths = {}
     for scene in episode["scenes"]:
+        if real := (scene.get("page") or {}).get("real"):
+            stage_page(scene["id"], real["src"], folder, source)
         # Clips are staged by clips.stage.
         for photo in photos(scene):
             src = photo["src"]

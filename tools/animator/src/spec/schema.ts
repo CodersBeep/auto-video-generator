@@ -11,6 +11,7 @@ import {LIGHTS, MOODS} from "../world/mood";
 import {PRESET_NAMES, expandPreset} from "../rigs/presets";
 import {DEFAULT_THEME} from "../theme/themes";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
+import {EXPLAIN_SUBJECT_NAMES, explainStepProblem} from "../documentary/explain-subjects";
 
 /**
  * episode.json: the contract between the Python planner and this renderer.
@@ -749,6 +750,9 @@ export const Clip = z.object({
   media_seconds: z.number().positive().max(SOUNDBITE_MAX + 1),
   display_seconds: z.number().positive().max(SOUNDBITE_MAX).optional(),
   frame: clipFrameStyle.optional(),
+  /** A source under 720 lines: it still fills the screen, under the old-film finish with a slow push-in of at most
+   * 5% (docs/plan-purulia-version-3.md part 3). */
+  soft: z.boolean().optional(),
   grade: clipGrade,
   lift: ClipLift.optional(),
   cover: z.array(CoverBox).max(3).optional(),
@@ -845,6 +849,22 @@ export const PAGE_MARK_COLOURS = ["yellow", "red"] as const;
 export const PAGE_MARK_KINDS = ["highlight", "underline", "circle"] as const;
 /** Most pictures that swap in a page's inset. */
 export const PAGE_PHOTOS_MAX = 3;
+const fraction = z.number().min(0).max(1);
+/** A captured real page (tools/stickman/capture_page.py, docs/plan-purulia-version-3.md part 2): the picture and, for
+ * each marked word, its boxes as [left, top, width, height] fractions of the picture. RealPage.tsx draws it. */
+export const RealPageCapture = z.object({
+  src: z.string().regex(/^images\/pages\/[a-f0-9]{64}\.png$/u, "Use a page staged by compile_topic"),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  words: z.array(z.array(z.tuple([fraction, fraction, fraction, fraction])).min(1)).min(1).max(40),
+  /** The whole printed line or lines the quote sits on, which the camera frames. */
+  line: z.tuple([fraction, fraction, fraction, fraction]).optional(),
+  /** Where each of page.marks sits on the picture, by its text (docs/plan-effects-and-script.md's extra marks). */
+  marks: z.array(z.object({text: z.string().min(1).max(120),
+    words: z.array(z.array(z.tuple([fraction, fraction, fraction, fraction])).min(1)).min(1).max(40),
+    line: z.tuple([fraction, fraction, fraction, fraction]).optional()}).strict())
+    .max(2).optional(),
+}).strict();
 export const Page = z.object({
   ...pageFields,
   lines: z.array(z.string().min(1)).min(1).max(30),
@@ -862,11 +882,12 @@ export const Page = z.object({
     at_word: z.string().trim().min(1).max(32).optional()}).strict()).max(PAGE_MARKS_MAX - 1).optional(),
   over_photo: pagePhoto.optional(),
   over_clip: Clip.optional(),
+  real: RealPageCapture.optional(),
 }).strict().superRefine((page, ctx) => {
   const text = page.lines.join("");
   if (page.photo && page.photos) ctx.addIssue({code: "custom", path: ["photos"], message: "Give one inset photo or swapping photos, not both"});
   page.marks?.forEach((mark, i) => {
-    if (!text.includes(mark.text)) ctx.addIssue({code: "custom", path: ["marks", i, "text"], message: "Use an exact substring of the page text"});
+    if (!text.includes(mark.text) && !page.real?.marks?.some(found => found.text === mark.text)) ctx.addIssue({code: "custom", path: ["marks", i, "text"], message: "Use an exact substring of the page text"});
   });
   page.photos?.forEach((photo, i) => {
     if (i && photo.start < page.photos![i - 1].start) ctx.addIssue({code: "custom", path: ["photos", i, "start"], message: "The swapping photos come in order"});
@@ -1031,6 +1052,30 @@ export const Process = z.object({
 });
 
 export const CUTAWAY_REVEALS = ["one-by-one", "top-down"] as const;
+/**
+ * An animated explanation (documentary/Explain.tsx) of a drawn `subject` (documentary/explain-subjects.ts): every
+ * step of the subject in order, each starting at `start` seconds, with its label (the subject's own when left out).
+ */
+export const Explain = z.object({
+  subject: z.enum(EXPLAIN_SUBJECT_NAMES),
+  steps: z.array(z.object({
+    step: z.string().min(1).max(32),
+    label: overlayCopy(5, 40).optional(),
+    start: seconds,
+    at_word: z.string().trim().min(1).max(32).optional(),
+  }).strict()).min(1).max(6),
+  heading: overlayCopy(8, 48).optional(),
+}).strict().superRefine((explain, ctx) => {
+  const problem = explainStepProblem(explain.subject, explain.steps.map(step => step.step));
+  if (problem) ctx.addIssue({code: "custom", message: problem, path: ["steps"]});
+  explain.steps.forEach((step, i) => {
+    if (i > 0 && step.start < explain.steps[i - 1].start) {
+      ctx.addIssue({code: "custom", message: "steps play in order", path: ["steps", i, "start"]});
+    }
+  });
+});
+export type ExplainSpec = z.infer<typeof Explain>;
+
 /** Most parts a cutaway labels. */
 export const MAX_PARTS = 6;
 
@@ -1324,6 +1369,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */
   cutaway: Cutaway.optional(),
+  explain: Explain.optional(),
   chart: Chart.optional(),
   facts: Facts.optional(),
   /** Seconds of picture held after the line's last word (a topic beat's `hold`); preview.py adds it after the voice. */

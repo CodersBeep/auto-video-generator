@@ -27,6 +27,8 @@ import {EraStrip} from "../documentary/EraStrip";
 import {EndScreenGraphic} from "../documentary/EndScreen";
 import {CornerLogo, SeriesCard} from "../documentary/Series";
 import {PageGraphic} from "../documentary/Page";
+import {RealPageGraphic} from "../documentary/RealPage";
+import {ExplainGraphic} from "../documentary/Explain";
 import {DocumentGraphic} from "../documentary/Document";
 import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
@@ -92,6 +94,8 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.chronology) return <TimelineGraphic chronology={scene.chronology} episode={episode} theme={theme} t={t}
     duration={scene.duration} width={width} height={height} />;
+  if (scene.page?.real) return <RealPageGraphic page={scene.page} t={t} duration={scene.duration} width={width}
+    height={height} />;
   if (scene.page) return <PageGraphic page={scene.page} theme={theme} t={t} duration={scene.duration}
     width={width} height={height} fps={fps} />;
   if (scene.document) return <DocumentGraphic document={scene.document} theme={theme} t={t} width={width} height={height} />;
@@ -99,6 +103,7 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.process) return <ProcessGraphic process={scene.process} episode={episode} theme={theme} t={t} width={width}
     height={height} />;
+  if (scene.explain) return <ExplainGraphic explain={scene.explain} t={t} width={width} height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
   if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} frame={Math.round(t * fps)}
     keyword={isFramedMedia(scene) ? scene.keyword : undefined} />;
