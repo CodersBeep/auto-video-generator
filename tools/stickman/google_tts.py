@@ -307,14 +307,15 @@ def chunk_items(items, max_words, joined=()):
     return chunks
 
 
-def squeeze(words, quiet, starts, line_limit, default, to=None, snap=None):
+def squeeze(words, quiet, starts, line_limit, default, to=None, snap=None, spoken=None):
     """Shorten the audio's own over-long silences: ([(from, to)] to keep, the words moved to match).
 
     `quiet` is [(start, end)] of detected silences; one that lies at a line start (the first word of a line, from
     `starts`, begins near it) may last `line_limit` seconds and is cut down to that. Any other silence (a pause inside
     a line) is left alone up to `default` seconds; a longer one is cut down to `to` (default: to `default`). A cut
     keeps the silence's first and last half and loses the middle. `snap` moves each cut edge (a time) to a zero
-    crossing of the audio. `to` is None for the last piece (to the end of the audio).
+    crossing of the audio. `to` is None for the last piece (to the end of the audio). `spoken` (sentence, comma) caps
+    a pause inside a line by the word before it: a sentence's end, or anything else; 0 leaves it to `default`.
     """
     cuts = []
     for low, high in quiet:
@@ -322,6 +323,10 @@ def squeeze(words, quiet, starts, line_limit, default, to=None, snap=None):
             limit = keep = line_limit
         else:
             limit, keep = default, default if to is None else min(to, default)
+            before = [w for a, _, w in words if a < (low + high) / 2]
+            cap = spoken[0 if before[-1].rstrip("\"'”’)").endswith((".", "?", "!", "…")) else 1] if spoken and before else 0
+            if cap:
+                limit = keep = cap
         if high - low > limit + 1e-6:
             a, b = low + keep / 2, high - keep / 2
             if snap:
@@ -349,10 +354,10 @@ def snapper(path):
     return lambda t: narration.zero_crossing(samples, round(t * rate), reach) / rate
 
 
-def squeeze_audio(ffmpeg, source, words, quiet, starts, line_limit, default, out, to=None):
+def squeeze_audio(ffmpeg, source, words, quiet, starts, line_limit, default, out, to=None, spoken=None):
     """Write `source` with its over-long silences shortened to `out`; returns the words moved to match. Each join
     lands on zero crossings inside the silence, so it leaves no step."""
-    keep, shifted = squeeze(words, quiet, starts, line_limit, default, to, snapper(source))
+    keep, shifted = squeeze(words, quiet, starts, line_limit, default, to, snapper(source), spoken)
     if len(keep) == 1:
         subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(source), "-c:a", "pcm_s16le", str(out)], check=True)
         return words
@@ -464,7 +469,8 @@ def narrate_items(items, work, ffmpeg, pace, finish=None, *, aligner=None, reque
         line_limit = max(.1, pace["NARRATION_LINE_GAP"] / 2)
         squeezed = work / f"google-take-{number}-tight.wav"
         words = squeeze_audio(ffmpeg, wav, words, align.silences(ffmpeg, wav), [f for (key, _), f in zip(chunk, firsts) if f and key not in joined], line_limit,
-                              pace["NARRATION_PAUSE_LIMIT"], squeezed, pace["NARRATION_PAUSE_TO"])
+                              pace["NARRATION_PAUSE_LIMIT"], squeezed, pace["NARRATION_PAUSE_TO"],
+                              None if myth else (pace["NARRATION_SENTENCE_LIMIT"], pace["NARRATION_COMMA_LIMIT"]))
         length = (probe or _probe)(ffmpeg, squeezed)
         quiet = align.silences(ffmpeg, squeezed)
         words = align.snap_words(words, quiet)

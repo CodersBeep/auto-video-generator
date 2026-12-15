@@ -92,7 +92,7 @@ test("full-screen footage carries its grade, the old-film finish and one corner 
   assert.match(markup, /data-old-film-flicker/);
   // No caption box over full-screen footage: the free clip's credit is the one small line in the top-right corner.
   assert.doesNotMatch(markup, /The river rising/);
-  assert.match(markup, /data-corner-credit="true"[^>]*top:8%;right:7%[^>]*white-space:nowrap[^>]*>.*Video: Jane Doe, CC BY 4\.0, Internet Archive/);
+  assert.match(markup, /data-corner-credit="true"[^>]*top:8%;right:10%[^>]*white-space:nowrap[^>]*>.*Video: Jane Doe, CC BY 4\.0, Internet Archive/);
   assert.equal(clipFrame(10, 24, 3.1), 10);
   assert.equal(clipFrame(100, 24, 3.1), 74);
   assert.equal(clipFrame(90, 30, 3), 89);

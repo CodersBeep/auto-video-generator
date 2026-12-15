@@ -22,6 +22,11 @@ DEFAULTS = {
     # NARRATION_PAUSE_TO; shorter ones are the voice's own breathing and are left alone.
     "NARRATION_PAUSE_LIMIT": 0.6,
     "NARRATION_PAUSE_TO": 0.45,
+    # Documentary pauses by punctuation (owner, 2026-12-15: "after every sentence there is unnatural pause"): the
+    # longest silence kept inside a line after a sentence, and after a comma or between words. 0 turns one off and
+    # leaves that pause to the two settings above. Myths keep the storyteller's pauses.
+    "NARRATION_SENTENCE_LIMIT": 0.34,
+    "NARRATION_COMMA_LIMIT": 0.18,
     # The planner's estimate of the voice (compile_topic.speech_seconds). The Google Orus voice, with its pauses
     # squeezed, ran faster than this in the 1975 Emergency render (docs/known-issues.md item 1 says about 20%), but
     # the authored topics are timed to 146, so it stays the default until the real takes are measured: run

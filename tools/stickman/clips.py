@@ -802,7 +802,8 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False):
                                 "--output", str(raw), "--", candidate.video_url, timeout=120)
                 offset = start - lo
             crop, region = content_crop(raw, offset, duration)
-            height = frame_height(raw, region)
+            # A hairline black edge (a 360p tape cropped to 358) is still a 360p source; only real bars cost lines.
+            height = frame_height(raw, None if region and region[3] >= 0.97 else region)
             footage_check.check_resolution(height, "this YouTube excerpt")
             if trim:
                 keep = 1 - 2 * trim

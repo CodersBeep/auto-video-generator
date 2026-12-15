@@ -38,19 +38,20 @@ def test_non_host_average_warns_then_fails(duration, warn, fail):
 
 def test_only_pages_and_quotes_with_late_reveals_exceed_the_single_shot_limit():
     # Graphics (charts, processes, maps, timelines, compares) hold up to 7 s on their own
-    # (docs/plan-topic-json-fewer-rounds.md fix 7), so only past that does a chart need a late reveal.
+    # (docs/plan-topic-json-fewer-rounds.md fix 7), so only past that does a chart need a late reveal. Pages and
+    # quotes hold up to 5.5 s on their own.
     series = [{"start": 0.5}, {"start": 4.2}]
     episode = documentary(picture("chart", 5.5, chart={"series": series}),
-                          picture("page", 5.5, page={"highlights": [{"start": 1}, {"start": 4.7}]}),
-                          picture("quote", 5.5, quote={"text": "Here is the reading at the end", "read": True,
-                                                      "start": 0.5, "reveal": 4.4}),
+                          picture("page", 6.5, page={"highlights": [{"start": 1}, {"start": 5.7}]}),
+                          picture("quote", 6.5, quote={"text": "Here is the reading at the end", "read": True,
+                                                      "start": 0.5, "reveal": 5.6}),
                           picture("settled-chart", 7.5, chart={"series": [{"start": 1}, {"start": 2}]}),
                           picture("process", 5.5, process={"steps": series}),
                           picture("long-process", 7.5, process={"steps": series}))
     summary, _, problems = quality_gate.documentary_pace(episode)
     assert summary["timed_reveal_exceptions"] == ["page", "quote"]
     assert summary["long_shots"] == ["settled-chart", "long-process"]
-    assert summary["non_host_count"] == 6
+    assert summary["non_host_count"] == 4  # articles, documents and quotes are read, so they are not averaged
     assert any("graphics hold at most 7 s" in problem for problem in problems)
 
 
