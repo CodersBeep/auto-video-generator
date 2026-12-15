@@ -20,8 +20,18 @@ export function NumberReveal({number, theme}: {number: NumberRevealSpec; theme: 
   return <NumberGraphic number={number} theme={theme} t={frame / fps} height={height} width={width} />;
 }
 
+/** Whether a figure counts up from zero. A year and a figure of 12 or less appear whole
+ * (docs/plan-purulia-version-4.md part 5.3): "4 hours" ticking 1, 2, 3, 4 reads as a clock, and 1995 counting from
+ * zero reads as nothing. A year is a whole number from 1000 to 2100 with no unit or prefix. */
+export function countsUp(number: Pick<NumberRevealSpec, "value" | "unit" | "prefix">): boolean {
+  const year = Number.isInteger(number.value) && number.value >= 1000 && number.value <= 2100 && !number.unit
+    && !number.prefix;
+  return number.value > 12 && !year;
+}
+
 /** The figure as written at `progress` of the count, grouped by the theme's locale. */
 export function formatFigure(number: NumberRevealSpec, theme: Theme, progress: number): string {
+  if (!countsUp(number)) progress = 1;
   const value = number.value * progress;
   // Round down while counting so the last figure shown is the value itself, never one past it.
   const factor = 10 ** number.decimals;

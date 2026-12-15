@@ -1,13 +1,15 @@
 /**
- * A captured real page (docs/plan-purulia-version-3.md part 2), drawn from tools/stickman/capture_page.py's picture:
+ * A captured real page, drawn from tools/stickman/capture_page.py's picture (docs/plan-purulia-version-3.md part 2,
+ * reworked by docs/plan-purulia-version-4.md part 2):
  *
- * 1. the whole page, with its masthead or court heading, holds for up to 1.5 s;
- * 2. the camera moves once, slowly, to the quoted line, arriving as the quote is spoken (page.start);
- * 3. the rest of the page dims a little and the marker sweeps each word as it is said (page.word_times);
- * 4. the page holds, at least 2 s after the marker stops (explainer_cards.REAL_PAGE_HOLD).
+ * 1. the first frame is already close on the marked sentence, at reading size: no whole page, no zoom, no dissolve,
+ *    only a 2% drift over the shot;
+ * 2. the rest of the page is dimmed a little and the marker sweeps each word as it is said (page.word_times);
+ * 3. a slim strip of the page's own top (its masthead or court heading) stands at the top of the frame, in place of a
+ *    credit plate, and a `translation` sits under a sentence in another language;
+ * 4. the page holds 5 to 6 s (shot_pacing.REAL_PAGE_MIN and REAL_PAGE_MAX).
  *
- * The picture is never retouched: the marker and the dimming are drawn over it, and the courtesy credit names the
- * source.
+ * The picture is never retouched: the marker and the dimming are drawn over it.
  */
 import React from "react";
 import {AbsoluteFill, Img} from "remotion";
@@ -15,11 +17,14 @@ import {CAPTION_ZONE} from "../engine/Captions";
 import {ease} from "../engine/ease";
 import type {PageSpec} from "../spec/schema";
 import {imageUrl} from "../world/image-place";
-import {CourtesyCredit} from "./Photo";
 import {ExtraMark} from "./Page";
 
-export const REAL_PAGE_WHOLE = 1.5;
-export const REAL_PAGE_MOVE = 1.0;
+/** Version 4: the page no longer shows whole or moves (explainer_cards.REAL_PAGE_WHOLE and REAL_PAGE_MOVE). */
+export const REAL_PAGE_WHOLE = 0;
+export const REAL_PAGE_MOVE = 0;
+const DRIFT = 0.02;
+/** The masthead strip's height, as a share of the frame. */
+export const MASTHEAD_STRIP = 0.1;
 const WORD_SWEEP = 0.3;
 const DIM = 0.22;
 const YELLOW = "#FFE500";
@@ -27,11 +32,16 @@ const RED = "#D81E1E";
 type Rect = [number, number, number, number];
 type Real = NonNullable<PageSpec["real"]>;
 
-/** When the camera leaves the whole page and when it arrives on the quote. */
-export function realPageMove(start: number) {
-  const arrive = Math.max(0.9, start);
-  const leave = Math.max(0.3, Math.min(REAL_PAGE_WHOLE, arrive - REAL_PAGE_MOVE));
-  return {leave, arrive};
+/** The page's scale at t of the shot: the reading size, growing by DRIFT over the whole shot. */
+export function realDrift(t: number, duration: number): number {
+  return 1 + DRIFT * ease("inOut", t / Math.max(0.5, duration));
+}
+
+/** The box of the page's own top shown in the strip, as fractions of the picture: what the capture found, or the top
+ * of the page, a tenth of its width tall. */
+export function mastheadBox(real: Real): Rect {
+  if (real.masthead) return real.masthead as Rect;
+  return [0, 0, 1, Math.min(0.25, 0.1 * real.width / real.height)];
 }
 
 /** Each marked word's [start, end] after page.start: the spoken times when the compiler matched them, otherwise an
@@ -110,26 +120,50 @@ function Marker({rect, real, share, mark}: {rect: Rect; real: Real; share: numbe
     borderRadius: height * 0.06}} />;
 }
 
+/** The slim strip of the page's own top at the top of the frame: it says whose page this is. */
+export function MastheadStrip({real, width, height, t}: {real: Real; width: number; height: number; t: number}) {
+  const [x, y, w, h] = mastheadBox(real);
+  const band = height * MASTHEAD_STRIP;
+  const crop = {width: w * real.width, height: h * real.height};
+  const scale = Math.min(band * 0.86 / crop.height, width * 0.72 / crop.width);
+  return <div data-masthead style={{position: "absolute", left: 0, right: 0, top: 0, height: band,
+    background: "linear-gradient(#0d0d0cf2, #0d0d0cd9)", borderBottom: "1px solid #ffffff22",
+    opacity: Math.min(1, t / 0.25)}}>
+    <div style={{position: "absolute", left: (width - crop.width * scale) / 2, top: (band - crop.height * scale) / 2,
+      width: crop.width * scale, height: crop.height * scale, overflow: "hidden", borderRadius: 3}}>
+      <Img src={imageUrl(real.src)} style={{position: "absolute", left: -x * real.width * scale,
+        top: -y * real.height * scale, width: real.width * scale, height: real.height * scale}} />
+    </div>
+  </div>;
+}
+
+/** The translation of a marked sentence in another language, under it once the marker has swept it. */
+function Translation({text, top, width, at, t}: {text: string; top: number; width: number; at: number; t: number}) {
+  const shown = Math.max(0, Math.min(1, (t - at) / 0.4));
+  if (shown <= 0) return null;
+  return <div data-translation style={{position: "absolute", left: width * 0.1, width: width * 0.8, top,
+    display: "flex", justifyContent: "center", opacity: shown, transform: `translateY(${(1 - shown) * 12}px)`}}>
+    <div style={{background: "#0d0d0ce6", color: "#fff", padding: "14px 28px", borderRadius: 6, fontSize: 40,
+      lineHeight: 1.25, fontStyle: "italic", fontFamily: "Georgia, 'Times New Roman', serif", textAlign: "center",
+      boxShadow: "0 12px 40px #0008"}}>{text}</div>
+  </div>;
+}
+
 export function RealPageGraphic({page, t, duration, width, height}: {
   page: PageSpec; t: number; duration: number; width: number; height: number;
 }) {
   const real = page.real!;
-  const {leave, arrive} = realPageMove(page.start);
-  const travel = ease("inOut", (t - leave) / (arrive - leave));
-  // A long page's quote can be screens below its headline. Racing down there would blur past, so it dissolves instead.
-  const tall = tallPage(real);
-  const p = tall ? 1 : travel;
-  const opening = realCamera(real, width, height, 0);
-  // A slow drift once the camera has arrived keeps the held page alive without a second move.
-  const drift = 1 + 0.02 * ease("inOut", (t - arrive) / Math.max(0.5, duration - arrive));
-  const camera = realCamera(real, width, height, p);
+  // Close on the sentence from the first frame, then a slow drift keeps the held page alive without a move.
+  const camera = realCamera(real, width, height, 1);
+  const drift = realDrift(t, duration);
   const scale = camera.scale * drift;
   const quote = lineBox(real);
   const cx = width / 2 - (width / 2 - camera.x) * drift;
   const cy = height / 2 - (height / 2 - camera.y) * drift;
   const times = realWordTimes(page, real.words.length);
   const pad = quote.lineHeight * 0.6;
-  const dim = DIM * travel;
+  const swept = page.start + (times.at(-1)?.[1] ?? 0);
+  const below = cy + (quote.bottom + pad) * scale + height * 0.02;
   return <AbsoluteFill style={{background: "radial-gradient(ellipse at center, #2b2a28 0%, #0d0d0c 85%)",
     opacity: Math.min(1, t / 0.25)}}>
     <div style={{position: "absolute", left: cx, top: cy, width: real.width, height: real.height,
@@ -153,7 +187,7 @@ export function RealPageGraphic({page, t, duration, width, height}: {
           ({left: x * real.width, top: y * real.height, width: w * real.width, height: h * real.height}));
         return <ExtraMark key={`mark-${i}`} mark={mark} boxes={boxes} t={t} unit={quote.lineHeight / 12} />;
       })}
-      {dim > 0 && <svg width={real.width} height={real.height} style={{position: "absolute", inset: 0}}>
+      <svg width={real.width} height={real.height} style={{position: "absolute", inset: 0}}>
         <defs>
           <mask id="real-page-quote">
             <rect width={real.width} height={real.height} fill="#fff" />
@@ -161,16 +195,11 @@ export function RealPageGraphic({page, t, duration, width, height}: {
               height={quote.bottom - quote.top + 2 * pad} rx={pad * 0.5} fill="#000" />
           </mask>
         </defs>
-        <rect width={real.width} height={real.height} fill="#000" opacity={dim} mask="url(#real-page-quote)" />
-      </svg>}
+        <rect width={real.width} height={real.height} fill="#000" opacity={DIM} mask="url(#real-page-quote)" />
+      </svg>
     </div>
-    {tall && travel < 1 && <AbsoluteFill data-page-top style={{opacity: 1 - travel,
-      background: "radial-gradient(ellipse at center, #2b2a28 0%, #0d0d0c 85%)"}}>
-      <div style={{position: "absolute", left: opening.x, top: opening.y - 12 * t, width: real.width, height: real.height,
-        transform: `scale(${opening.scale})`, transformOrigin: "0 0"}}>
-        <Img src={imageUrl(real.src)} style={{position: "absolute", inset: 0, width: real.width, height: real.height}} />
-      </div>
-    </AbsoluteFill>}
-    <CourtesyCredit source={page.source} right="7%" bottom={`${CAPTION_ZONE * 100 + 3}%`} plate />
+    {page.translation && <Translation text={page.translation} top={Math.min(below, height * (1 - CAPTION_ZONE) - 140)}
+      width={width} at={swept} t={t} />}
+    <MastheadStrip real={real} width={width} height={height} t={t} />
   </AbsoluteFill>;
 }

@@ -403,6 +403,24 @@ export const Stamp = z.object({
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
 
+/**
+ * A verdict stamped over the picture (documentary/VerdictStamp.tsx, docs/plan-purulia-version-4.md part 1): one to
+ * three words in a thick rounded ink border, red for no ("Denied") and green for yes ("Pardoned"), landing with the
+ * word that says it. It states what the source states. `place` puts it at the top left when the picture's subject
+ * is on the right; it sits top right by default, clear of the subtitles, the credit and a page's marked sentence.
+ */
+export const VERDICT_COLOURS = ["red", "green"] as const;
+export const VERDICT_MAX = 2;
+export const Verdict = z.object({
+  text: z.string().trim().min(2).max(28).refine(text => text.split(/\s+/).length <= 3, "a verdict is 1 to 3 words"),
+  colour: z.enum(VERDICT_COLOURS).default("red"),
+  place: z.enum(["top-right", "top-left"]).default("top-right"),
+  start: seconds,
+  duration: z.number().min(1.5).max(10).default(2.5),
+  at_word: z.string().trim().min(1).max(32).optional(),
+}).strict();
+export type VerdictSpec = z.infer<typeof Verdict>;
+
 /** A staged photo record (src and credit), for the effects of docs/plan-effects-and-script.md; lazy because the
  *  photo fields are declared further down. */
 const effectPhoto = z.lazy(() => z.object(photoFields).strict());
@@ -864,6 +882,9 @@ export const RealPageCapture = z.object({
     words: z.array(z.array(z.tuple([fraction, fraction, fraction, fraction])).min(1)).min(1).max(40),
     line: z.tuple([fraction, fraction, fraction, fraction]).optional()}).strict())
     .max(2).optional(),
+  /** The page's own top (masthead or court heading) shown in the strip at the top of the frame
+   * (docs/plan-purulia-version-4.md part 2); the top of the page when left out. */
+  masthead: z.tuple([fraction, fraction, fraction, fraction]).optional(),
 }).strict();
 export const Page = z.object({
   ...pageFields,
@@ -1334,6 +1355,8 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
     pointer: z.string().trim().min(8).max(160).optional()}).optional(),
   /** A date and place stamp laid over this scene. */
   stamp: Stamp.optional(),
+  /** Up to two verdicts stamped over this scene's picture, in order. */
+  verdicts: z.array(Verdict).min(1).max(VERDICT_MAX).optional(),
   /** A number reveal laid over this scene, or filling it (`layout: "full"`). */
   number: NumberReveal.optional(),
   /** A region map filling the frame: the scene's whole picture. */

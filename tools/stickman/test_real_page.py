@@ -50,7 +50,7 @@ def compiled(folder, data):
     return compile_topic.compile_topic(parsed, folder=folder)
 
 
-def test_a_captured_page_compiles_to_a_real_page_held_six_to_eight_seconds(folder):
+def test_a_captured_page_compiles_to_a_real_page_held_five_to_six_seconds(folder):
     data = topic()
     (folder / "topic.json").write_text(json.dumps(data))
     assert capture_page.capture_topic(folder / "topic.json", log=lambda _: None) == 0
@@ -85,14 +85,15 @@ def test_a_documentary_typed_page_gets_a_note(folder):
 def test_real_page_limits_and_gate():
     show = {"type": "page", "image": "captures/x.png"}
     assert shot_pacing.show_kind(show) == "real_page"
-    assert shot_pacing.shot_limit("real_page") == shot_pacing.REAL_PAGE_MAX == 8.0
-    assert topic_timing.graphic_seconds(show, "", 4.0) == shot_pacing.REAL_PAGE_MIN
-    page = {"start": 1.0, "real": {"src": "images/pages/" + "a" * 64 + ".png"}}
-    short = {"id": "p", "duration": 5.0, "page": page}
+    # docs/plan-purulia-version-4.md part 2: the page opens at reading size, so it holds 5 to 6 s with no lead
+    assert shot_pacing.shot_limit("real_page") == shot_pacing.REAL_PAGE_MAX == 6.0
+    assert topic_timing.graphic_seconds(show, "", 4.0) == shot_pacing.REAL_PAGE_MIN == 5.0
+    page = {"start": 0.4, "real": {"src": "images/pages/" + "a" * 64 + ".png"}}
+    short = {"id": "p", "duration": 4.0, "page": page}
     problems, warnings = quality_gate.real_page_problems(short)
-    assert any("at least 6 s" in problem for problem in problems)
-    assert any("before the whole page has shown" in warning for warning in warnings)
-    assert quality_gate.real_page_problems({"id": "p", "duration": 7.0, "page": {**page, "start": 2.6}}) == ([], [])
+    assert any("at least 5 s" in problem for problem in problems)
+    assert warnings == []
+    assert quality_gate.real_page_problems({"id": "p", "duration": 5.5, "page": page}) == ([], [])
 
 
 def test_an_extra_mark_is_captured_and_drawn_on_the_real_page(folder):

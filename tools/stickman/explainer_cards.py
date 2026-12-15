@@ -42,7 +42,9 @@ FULL_FRAME = ("document", "page", "compare", "process", "cutaway", "explain", *P
 KEYWORD_IN = 0.6
 # A captured real page (RealPage.tsx): the whole page holds 1.5 s, the camera moves once to the quote (1 s), and the
 # page holds at least 2 s after the marker stops (docs/plan-purulia-version-3.md part 2).
-REAL_PAGE_WHOLE, REAL_PAGE_MOVE, REAL_PAGE_HOLD = 1.5, 1.0, 2.0
+# docs/plan-purulia-version-4.md part 2: a real page opens close on the marked sentence, so nothing shows whole and
+# the camera does not move (RealPage.tsx keeps the same values); the page holds a moment after the marker stops.
+REAL_PAGE_WHOLE, REAL_PAGE_MOVE, REAL_PAGE_HOLD = 0.0, 0.0, 1.5
 REAL_PAGE_LEAD = REAL_PAGE_WHOLE + REAL_PAGE_MOVE
 # An animated explanation (documentary/Explain.tsx, explain-subjects.ts): each step's animation takes EXPLAIN_STEP s,
 # steps start at least EXPLAIN_GAP s apart, the first no sooner than EXPLAIN_FIRST s in.

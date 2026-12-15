@@ -102,15 +102,21 @@ def word_captions(words, narration):
     pages, start = [], 0
     while start < len(texts):
         left = len(texts) - start
-        if left <= PAGE_WORDS:
+        # A page never runs from the end of one sentence into the next ("to any army. He",
+        # docs/plan-purulia-version-4.md part 5.6): break at the first sentence end in reach, whatever it leaves.
+        ends = [n for n in range(1, min(PAGE_WORDS, left - 1) + 1) if strength(start + n - 1) >= 4]
+        if ends:
+            end = start + ends[0]
+        elif left <= PAGE_WORDS:
             end = len(texts)
         else:
-            # Best break among page lengths 2..PAGE_WORDS that leaves at least two words for the next page.
-            options = [n for n in range(2, PAGE_WORDS + 1) if left - n >= 2] or [PAGE_WORDS]
-            sentence = [n for n in options if strength(start + n - 1) >= 4]
-            target = left / -(-left // PAGE_WORDS)  # even pages: 8 words read as 4 + 4, not 6 + 2
+            # The words up to the sentence's end, which the pages of this sentence share out.
+            sentence_left = next((n for n in range(PAGE_WORDS + 1, left + 1) if strength(start + n - 1) >= 4), left)
+            # Best break among page lengths 2..PAGE_WORDS that leaves at least two words of the sentence.
+            options = [n for n in range(2, PAGE_WORDS + 1) if sentence_left - n >= 2] or [PAGE_WORDS]
+            target = sentence_left / -(-sentence_left // PAGE_WORDS)  # even pages: 8 words read as 4 + 4, not 6 + 2
             best = max(options, key=lambda n: (strength(start + n - 1), -abs(n - target)))
-            end = start + (sentence[0] if sentence else best)
+            end = start + best
         pages.append((start, end))
         start = end
     out = []
@@ -267,6 +273,17 @@ def fit_overlays(scenes, title=False):
                 spec["duration"] = round(max(0.5, room - spec.get("start", 0) - 0.05), 2)
             elif needed > room:
                 scenes[last]["duration"] = round(scenes[last]["duration"] + needed - room, 3)
+        for verdict in scene.get("verdicts") or []:
+            # docs/plan-purulia-version-4.md part 1: onto its spoken word, inside its own shot
+            wanted = spoken_token(verdict.get("at_word", ""))
+            hit = next((start for start, _, word in scene.get("words") or [] if spoken_token(word) == wanted),
+                       None) if wanted else None
+            if hit is not None:
+                verdict["start"] = round(max(0.0, hit - 0.1), 2)
+                moved.append(f"{scene['id']} verdict on \"{verdict['at_word']}\" at {verdict['start']:.2f}s")
+            import compile_topic
+
+            compile_topic.fit_verdict(verdict, scene["duration"])
         if beside := scene.get("host", {}).get("beside"):
             wanted = spoken_token(beside["at_word"])
             hit = next((start for start, _, word in scene.get("words") or [] if spoken_token(word) == wanted), None)
@@ -841,7 +858,7 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None, s
     speech = sound.merge_speech(speech)
     if library:
         placed = sound.accents(scenes, [s / fps for s in starts[:-1]], lengths, speech, cue_lists, ambiences,
-                               episode.get("tradition", ""), library)
+                               episode.get("tradition", ""), library, documentary)
         for i, extra in enumerate(placed):
             cue_lists[i] = sorted(cue_lists[i] + extra)
     count = len(scenes)

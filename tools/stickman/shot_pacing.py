@@ -52,10 +52,11 @@ EXPLAIN_SHOT_MAX = 10.0
 READ_SHOT_MAX = 5.5
 # A captured real page (docs/plan-purulia-version-3.md part 2) shows whole, moves once to its line, sweeps the quote
 # and holds: 6 to 8 seconds.
-REAL_PAGE_MIN, REAL_PAGE_MAX = 6.0, 8.0
+REAL_PAGE_MIN, REAL_PAGE_MAX = 5.0, 6.0  # version 4: the page opens at reading size, so 5 to 6 s reads it
 READ_SHOWS = ("page", "headline", "document", "quote", "wiki")
 SOFT_LIMIT = ("photo", "page", "real_page", "quote", "document")  # may hold past SHOT_MAX when the cuts cannot help it (place_cues)
-GRAPHIC_SHOWS = ("map", "timeline", "compare", "process", "chart")
+# Version 4 (docs/plan-purulia-version-4.md part 4): an evidence board explains like a compare, so it holds as long.
+GRAPHIC_SHOWS = ("map", "timeline", "compare", "process", "chart", "board")
 # A date chip types its date on the host shot and is read there: this many spoken words before the next cut.
 CHIP_WORDS = 7
 CHIP_WORDS_PER_SECOND = 2.75  # the fastest voice measured (about 165 words a minute)
@@ -86,14 +87,20 @@ def shot_limit(kind, documentary=True):
     return SHOT_MAX
 
 
+SENTENCE_CUT = 2.0  # what a documentary's cut inside a sentence costs boundaries(), against about 0.3 per second off
+
+
 def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
                first_min=MIN_SHOT, max_span=float("inf"), target=None, hosts=(), limits=None,
-               forbidden=(), contains=None, needs=None):
+               forbidden=(), contains=None, needs=None, sentences=False):
     """Return indices of words that start subsequent shots. Authored anchors must fit in order.
 
     `limits` gives each shot's longest hold (1-based by position), `forbidden` word indices no cut may land on,
     `contains` {word index: shots it must fall in} (a date chip's word stays on the host), and `needs` {shot (1-based):
-    function (first word, end word) -> the seconds that shot needs for what it says} (a timeline's events)."""
+    function (first word, end word) -> the seconds that shot needs for what it says} (a timeline's events).
+
+    With `sentences` (a documentary, docs/plan-purulia-version-4.md part 5.6) a cut inside a sentence costs
+    SENTENCE_CUT more, so the picture changes between sentences whenever the lengths allow it."""
     offsets = [0.0, *(time for time, _ in spoken[1:]), length]
     final = len(offsets) - 1
     fixed = anchors or {}
@@ -129,6 +136,8 @@ def boundaries(spoken, length, *, count=None, anchors=None, reveals=(), phase=0,
                         word = re.sub(r'^\W+|\W+$', '', spoken[end][1].lower())
                         clause = prior.endswith(('.', '!', '?', ',', ';', ':', '—'))
                         score -= 0.55 if prior.endswith(('.', '!', '?')) else 0.32 if prior.endswith((',', ';', ':', '—')) else 0
+                        if sentences and not prior.endswith(('.', '!', '?')):
+                            score += SENTENCE_CUT
                         if re.sub(r'^\W+|\W+$', '', prior.lower()) in DANGLING:
                             score += 0.8  # never "At Simla, the | Line of Control": a cut after "the" splits a phrase
                         if word in WEAK_STARTS and not clause:
@@ -239,7 +248,7 @@ def place_cues(beat, length, *, documentary=False):
     def solve(fixed, *, chips=True, caps=limits, timed=True):
         return boundaries(spoken, length, count=count, anchors=fixed, target=target, hosts=hosts, limits=caps,
                           forbidden=forbidden if chips else (), contains=contains if chips else None,
-                          needs=needs if timed else None)
+                          needs=needs if timed else None, sentences=bool(documentary))
 
     # A photo past its limit gets a second picture from the beat's searches (compile_topic.fill_photo), and a page or
     # quote may hold while its highlight is still coming in (quality_gate.timed_reveal): when the cuts cannot keep

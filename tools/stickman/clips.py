@@ -25,6 +25,17 @@ FOOTAGE_CACHE = CACHE.parent / "footage"
 YT_DLP = shutil.which("yt-dlp") or "/opt/homebrew/bin/yt-dlp"
 YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 YOUTUBE_MAX, YOUTUBE_TOTAL = 6, 20
+# A film's trailer used for its re-enactments, credited "re-enactment" on screen (docs/plan-purulia-version-4.md
+# part 3): pieces of at most 3 s each, and up to 25 s of that trailer in one episode.
+REENACTMENT_PIECE, REENACTMENT_TOTAL = 3, 25
+REENACTMENT = re.compile(r"\bre-?enact(?:ment|ed)\b", re.I)
+
+
+def is_reenactment(show):
+    """Whether a clip show is credited as a re-enactment (its courtesy line says so)."""
+    return bool(REENACTMENT.search(str(show.get("courtesy") or "")))
+
+
 SOUNDBITE_MIN, SOUNDBITE_MAX = 4, 15  # an excerpt that keeps its own sound (soundbites.py)
 MIN_LEFT = 1.8  # seconds of a video left after a written start for fit_start to move it back (shot_pacing.MIN_SHOT)
 YOUTUBE_EXCLUDE = re.compile(r"\b(?:reactions?|reacts? to|shorts|music video|lyric video|"
@@ -653,6 +664,24 @@ def scene_cuts(path):
     return sorted({round(float(t), 2) for t in re.findall(r"showinfo[^\n]*pts_time:([\d.]+)", analysis.stderr)})
 
 
+EDGE_CUT = 0.1  # seconds at each end of an excerpt where a detected cut is the shot's own first or last frame
+
+
+def inner_cuts(cuts, duration):
+    """The cuts (seconds into an excerpt) that fall inside it rather than on its first or last frames."""
+    return [t for t in cuts if EDGE_CUT < t < duration - EDGE_CUT]
+
+
+def check_one_shot(path, start):
+    """A silent excerpt is one shot (docs/plan-purulia-version-4.md part 5.2): a clip that runs past a cut shows a
+    flash of the next shot, on its own scene and on the screen behind the host, which replays the same excerpt.
+    Raises ClipError naming the second of the video where the cut is."""
+    duration, _ = probe(path)
+    if found := inner_cuts(scene_cuts(path), duration):
+        raise ClipError(f"YouTube excerpt runs past a cut at {start + found[0]:.1f}s of the video; end it before the "
+                        "cut or start after it")
+
+
 def clean_shot(cuts, dark, length, need, *, skip_first=True):
     """The start of the first single shot that holds `need` seconds clear of cuts and near-black stretches.
 
@@ -833,6 +862,8 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False):
     else:
         _, frames = probe(target)
         height = None
+    if not audio:
+        check_one_shot(target, start)
     origin = target.with_suffix(".source.json")
     if not origin.is_file():
         # Where the excerpt came from, kept beside it so a render can record exactly which seconds of whose video

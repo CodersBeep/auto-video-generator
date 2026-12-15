@@ -226,6 +226,29 @@
    "value": "31 years",
    "source": "https://dagbladet.sn.dk/article/6681759/hilleroed-kommune/112/niels-holck-kaemper-for-fjerde-gang-mod-udlevering-til-indien",
    "publisher": "Dagbladet"
+  },
+  {
+   "id": "found-date",
+   "claim": "Villagers found the parachutes and crates on the morning of 18 December 1995.",
+   "value": "18 December 1995",
+   "source": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
+   "publisher": "Calcutta court judgment"
+  },
+  {
+   "id": "height-plan-metres",
+   "claim": "The planned drop height of 300 feet is about 91 metres.",
+   "value": "91 m",
+   "source": "https://www.independent.co.uk/news/uk/crime/up-in-arms-the-bizarre-case-of-the-british-gunrunner-the-indian-rebels-and-the-missing-dane-2230475.html",
+   "publisher": "The Independent",
+   "estimate": true
+  },
+  {
+   "id": "height-times",
+   "claim": "300 metres is about 3 times 300 feet, so the drop was 3 times too high.",
+   "value": "3",
+   "source": "https://www.independent.co.uk/news/uk/crime/up-in-arms-the-bizarre-case-of-the-british-gunrunner-the-indian-rebels-and-the-missing-dane-2230475.html",
+   "publisher": "The Independent",
+   "estimate": true
   }
  ],
  "chapters": [
@@ -238,60 +261,118 @@
      "say": "On a December night in 1995, the sky over a village in Bengal rained Kalashnikovs.",
      "shows": [
       {
-       "type": "host"
+       "type": "clip",
+       "youtube": "CeYXmXemPDY",
+       "start": 97.0,
+       "caption": "The Antonov at night",
+       "grade": "warm",
+       "courtesy": "The Arms Drop (2014), re-enactment",
+       "keyword": {
+        "text": "17 December 1995",
+        "sub": "Purulia, West Bengal",
+        "place": "top"
+       }
       },
       {
        "type": "clip",
        "youtube": "CeYXmXemPDY",
-       "start": 95.6,
-       "caption": "The Antonov at night",
+       "start": 99.3,
+       "caption": "The cargo hold",
        "grade": "warm",
-       "courtesy": "The Arms Drop (2014), re-enactment"
-      }
-     ],
-     "over": [
+       "courtesy": "The Arms Drop (2014), re-enactment",
+       "at_word": "the"
+      },
       {
-       "type": "stamp",
-       "style": "chip",
-       "date": "17 DEC 1995",
-       "at_word": "On",
-       "duration": 2.5
+       "type": "map",
+       "style": "glow",
+       "view": [
+        80.0,
+        19.0,
+        92.0,
+        28.0
+       ],
+       "zoom_from": "country:India",
+       "regions": [
+        "West Bengal"
+       ],
+       "pins": [
+        {
+         "label": "Purulia",
+         "lat": 23.36,
+         "lon": 85.97,
+         "at_word": "Bengal"
+        }
+       ],
+       "at_word": "in"
       }
      ],
-     "think": 0.9
+     "sound": [
+      {
+       "name": "propeller-plane",
+       "at_word": "On",
+       "until_word": "rained"
+      }
+     ]
     },
     {
      "id": "haul",
      "say": "By morning, cowherds had found huge parachutes in the fields, and the villagers were breaking open crates of rifles and carrying them away.",
-     "show": {
-      "type": "page",
-      "style": "scan",
-      "source": "Calcutta trial court | Judgment",
-      "text": "On 18.12.95 in the morning some cow-boy of the locality to their utter surprise detected big size of parachutes with a number of wooden boxes and some other containers containing arms and ammunition. Initially the villagers after breaking open the wooden boxes started taking away as many arms as they could",
-      "highlight": "parachutes",
-      "image": "captures/court-parachutes.png",
-      "capture": {
-       "from": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
-       "page": 2
+     "shows": [
+      {
+       "type": "clip",
+       "youtube": "CeYXmXemPDY",
+       "start": 78.0,
+       "caption": "Rows of rifles",
+       "grade": "warm",
+       "courtesy": "The Arms Drop (2014), re-enactment"
       },
-      "marks": [
-       {
-        "text": "breaking open the wooden boxes",
-        "kind": "underline",
-        "at_word": "breaking"
-       }
-      ]
-     }
+      {
+       "type": "photo",
+       "search": "cargo parachute airdrop",
+       "caption": "Cargo parachutes like these",
+       "at_word": "huge"
+      },
+      {
+       "type": "page",
+       "style": "scan",
+       "source": "Calcutta trial court | Judgment",
+       "text": "On 18.12.95 in the morning some cow-boy of the locality to their utter surprise detected big size of parachutes with a number of wooden boxes and some other containers containing arms and ammunition. Initially the villagers after breaking open the wooden boxes started taking away as many arms as they could",
+       "highlight": "breaking open the wooden boxes",
+       "image": "captures/court-parachutes.png",
+       "capture": {
+        "from": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
+        "page": 2
+       },
+       "marks": [
+        {
+         "text": "taking away as many arms as they could",
+         "kind": "underline",
+         "at_word": "carrying"
+        }
+       ],
+       "at_word": "open"
+      }
+     ]
     },
     {
      "id": "question",
      "say": "India had been warned weeks before, so why did nobody stop the plane? And why has the man who admits it never faced an Indian court?",
      "shows": [
       {
-       "type": "photo",
-       "caption": "Countryside in Purulia district",
-       "style": "full-bleed",
-       "file": "File:Jhalda town in Purulia district 12.jpg"
+       "type": "clip",
+       "youtube": "CeYXmXemPDY",
+       "start": 73.0,
+       "caption": "Peter Bleach",
+       "grade": "warm",
+       "courtesy": "The Arms Drop (2014), re-enactment",
+       "keyword": {
+        "text": "Why did nobody stop the plane?",
+        "place": "top"
+       }
+      },
+      {
+       "type": "host",
+       "at_word": "so"
       },
       {
        "type": "page",
@@ -299,14 +380,14 @@
        "source": "The Independent | 6 March 2011",
        "text": "Up in arms: The bizarre case of the British gun-runner, the Indian rebels and the missing Dane",
        "highlight": "missing Dane",
-       "at_word": "And",
        "image": "captures/independent-headline.png",
        "capture": {
         "from": "https://www.independent.co.uk/news/uk/crime/up-in-arms-the-bizarre-case-of-the-british-gunrunner-the-indian-rebels-and-the-missing-dane-2230475.html"
-       }
+       },
+       "at_word": "has"
       }
      ],
-     "think": 0.9
+     "think": 0.6
     }
    ],
    "score": "calm"
@@ -321,15 +402,21 @@
      "say": "It starts in Copenhagen, where a Danish customer asks a British arms dealer for 2,500 assault rifles.",
      "shows": [
       {
-       "type": "photo",
-       "caption": "Copenhagen, Denmark",
-       "style": "full-bleed",
-       "file": "File:Nyhavn, Copenhagen, 20220618 1728 7354.jpg"
+       "type": "clip",
+       "youtube": "CeYXmXemPDY",
+       "start": 56.0,
+       "caption": "The dealer meets his customer",
+       "grade": "warm",
+       "courtesy": "The Arms Drop (2014), re-enactment"
       },
       {
        "type": "number",
+       "at_word": "Danish",
        "value": "2,500",
-       "label": "Assault rifles requested"
+       "label": "Assault rifles requested",
+       "behind": {
+        "file": "File:AK-47 type II Part DM-ST-89-01131.jpg"
+       }
       }
      ]
     },
@@ -342,32 +429,34 @@
        "youtube": "XHZ-fTvdLw8",
        "start": 144.6,
        "caption": "Peter Bleach in Calcutta",
-       "grade": "warm",
-       "keyword": {
-        "text": "Peter Bleach",
-        "place": "top"
-       }
+       "grade": "warm"
       },
       {
-       "type": "clip",
-       "youtube": "CeYXmXemPDY",
-       "start": 1.8,
+       "type": "photo",
+       "search": "Niels Holck",
        "caption": "Niels Holck, alias Kim Davy",
-       "grade": "warm",
-       "courtesy": "The Arms Drop (2014)",
-       "keyword": {
-        "text": "Kim Davy",
-        "place": "top"
-       }
+       "at_word": "himself"
       },
       {
        "type": "number",
-       "at_word": "Niels",
+       "at_word": "Holck",
        "value": "46",
-       "label": "False names, says Interpol"
+       "label": "False names, says Interpol",
+       "behind": {
+        "search": "Niels Holck"
+       }
       }
      ],
-     "think": 0.8
+     "over": [
+      {
+       "type": "person",
+       "style": "tag",
+       "name": "Kim Davy",
+       "role": "Real name Niels Holck",
+       "at_word": "Davy",
+       "duration": 2.5
+      }
+     ]
     },
     {
      "id": "finger",
@@ -377,8 +466,14 @@
        "type": "host"
       },
       {
+       "type": "photo",
+       "search": "Kalashnikov rifles",
+       "caption": "Kalashnikov rifles",
+       "at_word": "Davy"
+      },
+      {
        "type": "map",
-       "at_word": "points",
+       "at_word": "He",
        "style": "glow",
        "view": [
         80.0,
@@ -399,52 +494,84 @@
         }
        ]
       }
-     ],
-     "think": 0.7
+     ]
     },
     {
      "id": "phoned",
      "say": "So what would you do? Bleach says he phoned the Ministry of Defence the moment he got home, and that the police told him to let the guns be delivered.",
      "shows": [
       {
+       "type": "host"
+      },
+      {
+       "type": "clip",
+       "youtube": "CeYXmXemPDY",
+       "start": 52.0,
+       "caption": "A call to London, re-enacted",
+       "grade": "warm",
+       "courtesy": "The Arms Drop (2014), re-enactment",
+       "at_word": "Bleach"
+      },
+      {
        "type": "clip",
        "youtube": "XHZ-fTvdLw8",
-       "start": 144.6,
+       "start": 149.5,
        "caption": "Peter Bleach in Calcutta",
-       "grade": "warm"
+       "grade": "warm",
+       "at_word": "of"
       },
       {
-       "type": "photo",
-       "file": "File:Ministry of Defence, Whitehall, London - panoramio.jpg",
-       "caption": "The Ministry of Defence, London",
-       "style": "full-bleed"
-      },
+       "type": "host",
+       "at_word": "police"
+      }
+     ],
+     "over": [
       {
-       "type": "host"
+       "type": "person",
+       "style": "tag",
+       "name": "Peter Bleach",
+       "role": "British arms dealer",
+       "at_word": "Defence",
+       "duration": 2.5
       }
      ]
     },
     {
      "id": "warned",
      "say": "The police deny it. But a warning was passed to India, five weeks before the drop.",
-     "show": {
-      "type": "page",
-      "style": "article",
-      "source": "BBC News | 23 July 1998",
-      "text": "The BBC has now discovered that a warning was passed by the British to the Indian authorities in November 1995, five weeks before the arms drop took place. It was not acted upon …",
-      "highlight": "warning was passed",
-      "image": "captures/bbc-warning.png",
-      "capture": {
-       "from": "https://news.bbc.co.uk/1/hi/uk/138009.stm"
+     "shows": [
+      {
+       "type": "host"
+      },
+      {
+       "type": "page",
+       "style": "article",
+       "source": "BBC News | 23 July 1998",
+       "text": "The BBC has now discovered that a warning was passed by the British to the Indian authorities in November 1995, five weeks before the arms drop took place. It was not acted upon …",
+       "highlight": "warning was passed",
+       "image": "captures/bbc-warning.png",
+       "capture": {
+        "from": "https://news.bbc.co.uk/1/hi/uk/138009.stm"
+       },
+       "at_word": "warning"
       }
-     },
-     "think": 1.1
+     ],
+     "over": [
+      {
+       "type": "stamp",
+       "style": "verdict",
+       "text": "Denied",
+       "colour": "red",
+       "at_word": "deny"
+      }
+     ]
     },
     {
      "id": "cliff-one",
      "say": "So India knew, and the guns hadn't even been loaded yet.",
      "show": {
-      "type": "host"
+      "type": "host",
+      "framing": "close"
      },
      "think": 1.3
     }
@@ -461,23 +588,22 @@
      "say": "On 10 December 1995, in Bulgaria, 77 cases of weapons go into an old Antonov cargo plane. They're labelled technical equipment, and the boxes carry the seal of a Bangladesh army depot.",
      "shows": [
       {
-       "type": "explain",
-       "subject": "false-label",
-       "steps": [
-        {
-         "step": "crate",
-         "at_word": "Bulgaria,"
-        },
-        {
-         "step": "label",
-         "at_word": "weapons"
-        },
-        {
-         "step": "count",
-         "label": "77 cases",
-         "at_word": "go"
-        }
-       ]
+       "type": "host"
+      },
+      {
+       "type": "photo",
+       "file": "File:Russian Air Force Antonov An-26 Dvurekov-3.jpg",
+       "caption": "The same type of plane, an Antonov",
+       "at_word": "of"
+      },
+      {
+       "type": "clip",
+       "youtube": "CeYXmXemPDY",
+       "start": 76.5,
+       "caption": "The crates, re-enacted",
+       "grade": "warm",
+       "courtesy": "The Arms Drop (2014), re-enactment",
+       "at_word": "They're"
       },
       {
        "type": "page",
@@ -485,75 +611,106 @@
        "source": "Calcutta trial court | Judgment",
        "text": "The wooden boxes containing the articles bore the seal of “COMMANDANT CAD RAJENDRAPUR CANTT, BANGLADESH” and different other writings.",
        "highlight": "bore the seal",
-       "at_word": "and",
        "image": "captures/court-seal.png",
        "capture": {
         "from": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
         "page": 3
-       }
+       },
+       "at_word": "boxes"
       }
      ],
-     "think": 0.8
+     "over": [
+      {
+       "type": "stamp",
+       "style": "chip",
+       "date": "10 DEC 1995",
+       "at_word": "On",
+       "duration": 2.5
+      },
+      {
+       "type": "stamp",
+       "style": "verdict",
+       "text": "Technical equipment",
+       "colour": "red",
+       "at_word": "technical"
+      }
+     ],
+     "sound": [
+      {
+       "name": "crate-land",
+       "at_word": "go"
+      }
+     ]
     },
     {
      "id": "route",
      "say": "The plane flies to Karachi, then crosses into India and lands at Varanasi to refuel.",
-     "show": {
-      "type": "map",
-      "style": "glow",
-      "view": [
-       24.0,
-       12.0,
-       92.0,
-       48.0
-      ],
-      "pins": [
-       {
-        "label": "Burgas",
-        "lat": 42.57,
-        "lon": 27.52,
-        "at": 0.2
-       },
-       {
-        "label": "Karachi",
-        "lat": 24.91,
-        "lon": 67.16,
-        "at_word": "Karachi,"
-       },
-       {
-        "label": "Varanasi",
-        "lat": 25.45,
-        "lon": 82.86,
-        "at_word": "India"
-       }
-      ],
-      "routes": [
-       {
-        "from": {
+     "shows": [
+      {
+       "type": "map",
+       "style": "glow",
+       "view": [
+        24.0,
+        12.0,
+        92.0,
+        48.0
+       ],
+       "pins": [
+        {
+         "label": "Burgas",
          "lat": 42.57,
-         "lon": 27.52
+         "lon": 27.52,
+         "at": 0.2
         },
-        "to": {
+        {
+         "label": "Karachi",
          "lat": 24.91,
-         "lon": 67.16
+         "lon": 67.16,
+         "at_word": "Karachi,"
         },
-        "at": 0.4,
-        "curve": -0.12
-       },
-       {
-        "from": {
-         "lat": 24.91,
-         "lon": 67.16
-        },
-        "to": {
+        {
+         "label": "Varanasi",
          "lat": 25.45,
-         "lon": 82.86
+         "lon": 82.86,
+         "at_word": "India"
+        }
+       ],
+       "routes": [
+        {
+         "from": {
+          "lat": 42.57,
+          "lon": 27.52
+         },
+         "to": {
+          "lat": 24.91,
+          "lon": 67.16
+         },
+         "at": 0.4,
+         "curve": -0.12,
+         "vehicle": "plane"
         },
-        "at_word": "India",
-        "curve": -0.12
-       }
-      ]
-     }
+        {
+         "from": {
+          "lat": 24.91,
+          "lon": 67.16
+         },
+         "to": {
+          "lat": 25.45,
+          "lon": 82.86
+         },
+         "at_word": "India",
+         "curve": -0.12,
+         "vehicle": "plane"
+        }
+       ]
+      },
+      {
+       "type": "photo",
+       "search": "Antonov An-26 landing",
+       "caption": "An Antonov landing",
+       "at_word": "lands"
+      }
+     ]
     },
     {
      "id": "runway",
@@ -563,18 +720,24 @@
        "type": "host"
       },
       {
-       "type": "photo",
-       "file": "File:Russian Air Force Antonov An-26 Dvurekov-3.jpg",
-       "caption": "The same type of plane, an Antonov"
-      },
-      {
        "type": "number",
+       "at_word": "runway",
        "value": "4 hours",
        "label": "On the runway at Varanasi",
-       "at_word": "around"
+       "behind": {
+        "search": "Antonov An-26 parked on apron"
+       }
+      },
+      {
+       "type": "clip",
+       "youtube": "y7t1ToRx4NQ",
+       "start": 84.0,
+       "caption": "A man at the plane's door",
+       "grade": "warm",
+       "courtesy": "The Arms Drop (2014), re-enactment",
+       "at_word": "and"
       }
-     ],
-     "think": 1.4
+     ]
     },
     {
      "id": "takeoff",
@@ -589,11 +752,52 @@
        "courtesy": "The Arms Drop (2014), re-enactment"
       },
       {
-       "type": "host",
-       "at_word": "sure"
+       "type": "map",
+       "at_word": "at",
+       "style": "glow",
+       "view": [
+        78.0,
+        19.0,
+        92.0,
+        29.0
+       ],
+       "pins": [
+        {
+         "label": "Varanasi",
+         "lat": 25.45,
+         "lon": 82.86,
+         "at": 0.1
+        },
+        {
+         "label": "Purulia",
+         "lat": 23.36,
+         "lon": 85.97,
+         "at": 0.6
+        }
+       ],
+       "routes": [
+        {
+         "from": {
+          "lat": 25.45,
+          "lon": 82.86
+         },
+         "to": {
+          "lat": 23.36,
+          "lon": 85.97
+         },
+         "at": 0.3,
+         "curve": -0.1,
+         "vehicle": "plane"
+        }
+       ]
+      },
+      {
+       "type": "photo",
+       "search": "Indian Air Force MiG-21",
+       "caption": "An Indian Air Force fighter",
+       "at_word": "Air"
       }
-     ],
-     "think": 0.8
+     ]
     },
     {
      "id": "missed",
@@ -601,103 +805,135 @@
      "shows": [
       {
        "type": "photo",
-       "search": "Ayodhya Hills Purulia",
-       "caption": "The hills of Purulia district",
-       "style": "full-bleed"
+       "search": "cargo airdrop from aircraft",
+       "caption": "An air drop like this one"
       },
       {
-       "type": "explain",
-       "subject": "air-drop",
-       "at_word": "dark",
-       "steps": [
+       "type": "host",
+       "at_word": "But"
+      },
+      {
+       "type": "chart",
+       "kind": "bar",
+       "at_word": "and",
+       "heading": "3 times too high",
+       "unit": "m",
+       "source": "The Independent, 6 March 2011",
+       "series": [
         {
-         "step": "plan",
-         "at_word": "target"
+         "label": "Planned: 300 feet",
+         "value": 91,
+         "at_word": "pilot"
         },
         {
-         "step": "real",
+         "label": "Actual: 300 metres",
+         "value": 300,
+         "highlight": true,
          "at_word": "metres"
         }
        ]
+      },
+      {
+       "type": "photo",
+       "file": "File:AK-47 type II Part DM-ST-89-01131.jpg",
+       "caption": "The rifles that fell",
+       "at_word": "so"
       }
-     ],
-     "think": 1.2
+     ]
     },
     {
      "id": "phuket",
      "say": "The plane just keeps going, to Calcutta for fuel, and then to Phuket, a beach resort in Thailand.",
-     "show": {
-      "type": "map",
-      "style": "glow",
-      "view": [
-       78.0,
-       5.0,
-       104.0,
-       28.0
-      ],
-      "pins": [
-       {
-        "label": "Purulia",
-        "lat": 23.36,
-        "lon": 85.97,
-        "at": 0.1
-       },
-       {
-        "label": "Calcutta",
-        "lat": 22.65,
-        "lon": 88.45,
-        "at": 0.8
-       },
-       {
-        "label": "Phuket",
-        "lat": 8.11,
-        "lon": 98.31,
-        "at": 1.6
-       }
-      ],
-      "routes": [
-       {
-        "from": {
+     "shows": [
+      {
+       "type": "host"
+      },
+      {
+       "type": "map",
+       "style": "glow",
+       "view": [
+        78.0,
+        5.0,
+        104.0,
+        28.0
+       ],
+       "pins": [
+        {
+         "label": "Purulia",
          "lat": 23.36,
-         "lon": 85.97
+         "lon": 85.97,
+         "at": 0.1
         },
-        "to": {
+        {
+         "label": "Calcutta",
          "lat": 22.65,
-         "lon": 88.45
+         "lon": 88.45,
+         "at": 0.8
         },
-        "at": 0.3
-       },
-       {
-        "from": {
-         "lat": 22.65,
-         "lon": 88.45
-        },
-        "to": {
+        {
+         "label": "Phuket",
          "lat": 8.11,
-         "lon": 98.31
+         "lon": 98.31,
+         "at": 1.6
+        }
+       ],
+       "routes": [
+        {
+         "from": {
+          "lat": 23.36,
+          "lon": 85.97
+         },
+         "to": {
+          "lat": 22.65,
+          "lon": 88.45
+         },
+         "at": 0.3,
+         "vehicle": "plane"
         },
-        "at": 1.0,
-        "curve": 0.15
-       }
-      ]
-     }
+        {
+         "from": {
+          "lat": 22.65,
+          "lon": 88.45
+         },
+         "to": {
+          "lat": 8.11,
+          "lon": 98.31
+         },
+         "at": 1.0,
+         "curve": 0.15,
+         "vehicle": "plane"
+        }
+       ],
+       "at_word": "to"
+      }
+     ]
     },
     {
      "id": "hotel",
      "say": "The next morning, Bleach turns on the TV in his hotel room, and the lead story on BBC World News is his guns.",
      "shows": [
       {
-       "type": "photo",
-       "file": "File:Patong Beach (1).jpg",
-       "caption": "A hotel on the beach, Phuket",
-       "style": "full-bleed"
+       "type": "host"
       },
       {
-       "type": "host",
-       "at_word": "in"
+       "type": "photo",
+       "search": "CRT television set 1990s",
+       "caption": "A hotel TV",
+       "at_word": "on"
+      },
+      {
+       "type": "clip",
+       "youtube": "XHZ-fTvdLw8",
+       "start": 30.0,
+       "caption": "The guns on the news",
+       "grade": "warm",
+       "at_word": "lead",
+       "keyword": {
+        "text": "BBC World News",
+        "place": "top"
+       }
       }
-     ],
-     "think": 0.9
+     ]
     },
     {
      "id": "cliff-two",
@@ -776,7 +1012,8 @@
           "lat": 12.99,
           "lon": 80.17
          },
-         "at": 0.3
+         "at": 0.3,
+         "vehicle": "plane"
         },
         {
          "from": {
@@ -787,7 +1024,8 @@
           "lat": 19.09,
           "lon": 72.87
          },
-         "at": 1.6
+         "at": 1.6,
+         "vehicle": "plane"
         }
        ]
       }
@@ -799,17 +1037,16 @@
      "shows": [
       {
        "type": "clip",
-       "youtube": "3qQkssty4XQ",
-       "start": 15.4,
-       "caption": "The crew are led to court",
+       "youtube": "XHZ-fTvdLw8",
+       "start": 5.0,
+       "caption": "The crew are led out",
        "grade": "warm"
       },
       {
        "type": "host",
        "at_word": "but"
       }
-     ],
-     "think": 0.8
+     ]
     },
     {
      "id": "davy-voice",
@@ -926,7 +1163,15 @@
        "at_word": "denied"
       }
      ],
-     "think": 0.8
+     "over": [
+      {
+       "type": "stamp",
+       "style": "verdict",
+       "text": "Denied",
+       "colour": "red",
+       "at_word": "denied"
+      }
+     ]
     },
     {
      "id": "fates",
@@ -936,63 +1181,102 @@
        "type": "host"
       },
       {
-       "type": "compare",
-       "at_word": "who",
-       "heading": "After Bombay",
+       "type": "clip",
+       "youtube": "3qQkssty4XQ",
+       "start": 15.4,
+       "caption": "The crew are led to court",
+       "grade": "warm",
+       "at_word": "The"
+      },
+      {
+       "type": "split",
+       "at_word": "and",
+       "colour": "orange",
        "left": {
-        "title": "Peter Bleach"
+        "search": "Peter Bleach arms dealer",
+        "keyword": {
+         "text": "Life sentence",
+         "place": "bottom"
+        }
        },
        "right": {
-        "title": "Kim Davy"
-       },
-       "rows": [
-        {
-         "label": "Airport",
-         "left": "Arrested",
-         "right": "Slipped away"
-        },
-        {
-         "label": "After",
-         "left": "Life sentence",
-         "right": "Home in Denmark",
-         "at_word": "ran"
+        "search": "Niels Holck",
+        "keyword": {
+         "text": "Home in Denmark",
+         "place": "bottom",
+         "at_word": "home"
         }
-       ]
+       }
       }
-     ],
-     "think": 1.4
+     ]
     },
     {
      "id": "freed",
      "say": "The Latvians were pardoned in 2000, and Bleach in 2004, after eight years in an Indian jail.",
-     "show": {
-      "type": "page",
-      "style": "article",
-      "source": "Frontline | 27 February 2004",
-      "text": "On July 22, 2000, five Latvian pilots, sentenced to life imprisonment along with Bleach, were pardoned by President K.R. Narayanan.",
-      "highlight": "were pardoned",
-      "image": "captures/frontline-pardoned.png",
-      "capture": {
-       "from": "https://frontline.thehindu.com/other/article30221314.ece"
+     "shows": [
+      {
+       "type": "page",
+       "style": "article",
+       "source": "Frontline | 27 February 2004",
+       "text": "On July 22, 2000, five Latvian pilots, sentenced to life imprisonment along with Bleach, were pardoned by President K.R. Narayanan.",
+       "highlight": "were pardoned",
+       "image": "captures/frontline-pardoned.png",
+       "capture": {
+        "from": "https://frontline.thehindu.com/other/article30221314.ece"
+       }
+      },
+      {
+       "type": "clip",
+       "youtube": "XHZ-fTvdLw8",
+       "start": 15.0,
+       "caption": "The crew under guard",
+       "grade": "warm",
+       "at_word": "after"
       }
-     },
-     "think": 0.8
+     ],
+     "over": [
+      {
+       "type": "stamp",
+       "style": "verdict",
+       "text": "Pardoned",
+       "colour": "green",
+       "at_word": "pardoned"
+      }
+     ],
+     "sound": [
+      {
+       "name": "cell-door",
+       "at_word": "jail"
+      }
+     ]
     },
     {
      "id": "cliff-three",
      "say": "But you haven't forgotten that warning, have you? The one India had, weeks before the drop?",
      "shows": [
       {
-       "type": "host"
+       "type": "host",
+       "framing": "close"
       },
       {
-       "type": "photo",
-       "caption": "A post box in Calcutta",
+       "type": "map",
        "at_word": "one",
-       "file": "File:Red Postoffice box in Kolkata.jpg"
+       "style": "glow",
+       "view": "country:India",
+       "pins": [
+        {
+         "label": "Delhi",
+         "lat": 28.61,
+         "lon": 77.21
+        }
+       ],
+       "bubble": {
+        "text": "A warning, five weeks early",
+        "place": "Delhi"
+       }
       }
      ],
-     "think": 1.4
+     "think": 1.2
     }
    ],
    "score": "calm"
@@ -1007,33 +1291,9 @@
      "say": "Delhi did pass it on to West Bengal, but not by phone. It went by registered post.",
      "shows": [
       {
-       "type": "photo",
-       "file": "File:Red brick wall of the Writers' Building, Kolkata 02.jpg",
-       "caption": "West Bengal's government offices, Calcutta"
-      },
-      {
-       "type": "page",
-       "style": "scan",
-       "source": "CPI(M) Polit Bureau statement | 2011",
-       "text": "The RAW had alerted the Home Ministry and other authorities. Yet, the West Bengal Government was sent this information by registered post which reached after the arms drop.",
-       "highlight": "registered post",
-       "image": "captures/cpim-registered-post.png",
-       "capture": {
-        "from": "https://cpim.org/investigate-new-revelations-purulia-arms-drop/"
-       },
-       "at_word": "but"
-      }
-     ],
-     "think": 1.6
-    },
-    {
-     "id": "too-late",
-     "say": "That registered post reached them after the arms drop. The guns flew in all the way from Bulgaria, and they still beat a letter from Delhi.",
-     "shows": [
-      {
        "type": "clip",
        "youtube": "D2cINfeyHZQ",
-       "start": 170.5,
+       "start": 164.5,
        "caption": "Letters being sorted",
        "grade": "warm",
        "cover": [
@@ -1049,30 +1309,85 @@
        ]
       },
       {
-       "type": "explain",
-       "subject": "letter-race",
-       "at_word": "flew",
-       "steps": [
-        {
-         "step": "plane",
-         "at_word": "Bulgaria,"
-        },
-        {
-         "step": "letter",
-         "at_word": "still"
-        },
-        {
-         "step": "landed",
-         "at_word": "beat"
-        },
-        {
-         "step": "arrived",
-         "at_word": "Delhi."
-        }
-       ]
+       "type": "page",
+       "style": "scan",
+       "source": "CPI(M) Polit Bureau statement | 2011",
+       "text": "The RAW had alerted the Home Ministry and other authorities. Yet, the West Bengal Government was sent this information by registered post which reached after the arms drop.",
+       "highlight": "registered post",
+       "image": "captures/cpim-registered-post.png",
+       "capture": {
+        "from": "https://cpim.org/investigate-new-revelations-purulia-arms-drop/"
+       },
+       "at_word": "but"
       }
      ],
-     "think": 1.0
+     "sound": [
+      {
+       "name": "paper-slide",
+       "at_word": "registered"
+      }
+     ]
+    },
+    {
+     "id": "too-late",
+     "say": "That registered post reached them after the arms drop. The guns flew in all the way from Bulgaria, and they still beat a letter from Delhi.",
+     "shows": [
+      {
+       "type": "clip",
+       "youtube": "D2cINfeyHZQ",
+       "start": 170.5,
+       "caption": "The registered post",
+       "grade": "warm",
+       "cover": [
+        {
+         "box": [
+          0.25,
+          0.76,
+          0.5,
+          0.1
+         ],
+         "kind": "crop"
+        }
+       ]
+      },
+      {
+       "type": "timeline",
+       "at_word": "The",
+       "heading": "The letter lost the race",
+       "focus": 1,
+       "events": [
+        {
+         "year": "17 Dec 1995",
+         "label": "The guns land",
+         "photo": {
+          "file": "File:AK-47 type II Part DM-ST-89-01131.jpg"
+         },
+         "at_word": "The"
+        },
+        {
+         "year": "After 17 Dec",
+         "label": "The letter arrives",
+         "photo": {
+          "search": "registered post envelope India"
+         },
+         "at_word": "still"
+        }
+       ]
+      },
+      {
+       "type": "host"
+      }
+     ],
+     "over": [
+      {
+       "type": "stamp",
+       "style": "verdict",
+       "text": "Too late",
+       "colour": "red",
+       "at_word": "after"
+      }
+     ],
+     "think": 0.6
     },
     {
      "id": "theory",
@@ -1082,32 +1397,54 @@
        "type": "host"
       },
       {
-       "type": "photo",
-       "file": "File:Secretariat Building South Block.jpg",
-       "caption": "Government offices, New Delhi",
-       "at_word": "did"
+       "type": "board",
+       "items": [
+        {
+         "id": "question",
+         "kind": "note",
+         "text": "A blunder, or a plan?"
+        },
+        {
+         "id": "claim",
+         "kind": "note",
+         "text": "Davy: Delhi approved the drop",
+         "at_word": "approved"
+        },
+        {
+         "id": "aim",
+         "kind": "note",
+         "text": "To bring down Bengal's Communist government",
+         "at_word": "bring"
+        }
+       ],
+       "strings": [
+        [
+         "question",
+         "claim"
+        ],
+        [
+         "claim",
+         "aim"
+        ]
+       ],
+       "circles": [
+        "claim"
+       ]
       },
       {
-       "type": "compare",
-       "at_word": "Delhi",
-       "heading": "Did Delhi know?",
-       "left": {
-        "title": "Kim Davy"
-       },
-       "right": {
-        "title": "The CBI"
-       },
-       "rows": [
-        {
-         "label": "The drop",
-         "left": "Delhi approved it",
-         "right": "Denies it",
-         "at_word": "CBI"
-        }
-       ]
+       "type": "host",
+       "at_word": "and"
       }
      ],
-     "think": 1.5
+     "over": [
+      {
+       "type": "stamp",
+       "style": "verdict",
+       "text": "Denied",
+       "colour": "red",
+       "at_word": "denies"
+      }
+     ]
     },
     {
      "id": "judge",
@@ -1117,77 +1454,141 @@
        "type": "host"
       },
       {
+       "type": "photo",
+       "search": "Ananda Marga",
+       "caption": "Ananda Marga, a religious group",
+       "at_word": "used"
+      },
+      {
        "type": "page",
        "style": "scan",
        "source": "Calcutta trial court | Judgment",
        "text": "… on such evidence so adduced before this Court it will be too much to hold that all the members of Anandamarg were involved in the commission of the offence.",
        "highlight": "too much to hold",
-       "at_word": "religious",
        "image": "captures/court-too-much.png",
        "capture": {
         "from": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
         "page": 34
-       }
+       },
+       "at_word": "religious"
       }
-     ],
-     "think": 0.8
+     ]
     },
     {
      "id": "refused",
      "say": "As for Davy, Danish courts refused to hand him over in 2011, and again in 2024, fearing how he'd be treated in India.",
-     "show": {
-      "type": "page",
-      "style": "article",
-      "source": "DR | 29 August 2024",
-      "text": "Domstol: Niels Holck skal ikke udleveres til retsforfølgelse i Indien",
-      "highlight": "skal ikke udleveres",
-      "image": "captures/dr-refused.png",
-      "capture": {
-       "from": "https://www.dr.dk/nyheder/indland/domstol-niels-holck-skal-ikke-udleveres-til-retsforfoelgelse-i-indien"
+     "shows": [
+      {
+       "type": "map",
+       "style": "glow",
+       "view": "country:Denmark",
+       "pins": [
+        {
+         "label": "Hillerød",
+         "lat": 55.93,
+         "lon": 12.31
+        }
+       ]
+      },
+      {
+       "type": "page",
+       "style": "article",
+       "source": "DR | 29 August 2024",
+       "text": "Domstol: Niels Holck skal ikke udleveres til retsforfølgelse i Indien",
+       "highlight": "skal ikke udleveres",
+       "image": "captures/dr-refused.png",
+       "capture": {
+        "from": "https://www.dr.dk/nyheder/indland/domstol-niels-holck-skal-ikke-udleveres-til-retsforfoelgelse-i-indien"
+       },
+       "translation": "Court: Niels Holck must not be handed over for prosecution in India",
+       "at_word": "and"
       }
-     },
-     "think": 0.7
+     ],
+     "over": [
+      {
+       "type": "stamp",
+       "style": "verdict",
+       "text": "Refused 2011",
+       "colour": "red",
+       "at_word": "2011"
+      },
+      {
+       "type": "stamp",
+       "style": "verdict",
+       "text": "Refused 2024",
+       "colour": "red",
+       "at_word": "2024"
+      }
+     ]
     },
     {
      "id": "ruling",
      "say": "Now the high court in Copenhagen decides once more, on 18 December 2026.",
      "shows": [
       {
-       "type": "photo",
-       "file": "File:Østrelandsretny.jpg",
-       "caption": "The high court in Copenhagen",
-       "move": "pull-out",
+       "type": "clip",
+       "youtube": "CeYXmXemPDY",
+       "start": 93.0,
+       "caption": "Kim Davy in Denmark",
+       "grade": "warm",
+       "courtesy": "The Arms Drop (2014)",
        "keyword": {
-        "text": "The high court",
+        "text": "Ruling: 18 December 2026",
         "place": "top"
-       },
-       "style": "full-bleed"
+       }
       },
       {
-       "type": "number",
-       "value": "18 December",
-       "label": "2026: the high court rules",
-       "at_word": "once"
+       "type": "host",
+       "at_word": "decides"
       }
-     ],
-     "think": 1.0
+     ]
     },
     {
      "id": "thirty-one",
      "say": "31 years on, one ruling could finally put him in front of an Indian judge.",
      "shows": [
       {
-       "type": "host"
+       "type": "host",
+       "framing": "close"
       },
       {
-       "type": "photo",
-       "caption": "The Calcutta High Court",
-       "style": "full-bleed",
-       "at_word": "front",
-       "file": "File:Building of Calcutta High Court 05.jpg"
+       "type": "map",
+       "at_word": "put",
+       "style": "glow",
+       "view": [
+        5.0,
+        15.0,
+        95.0,
+        60.0
+       ],
+       "pins": [
+        {
+         "label": "Copenhagen",
+         "lat": 55.68,
+         "lon": 12.57
+        },
+        {
+         "label": "Calcutta",
+         "lat": 22.57,
+         "lon": 88.36
+        }
+       ],
+       "routes": [
+        {
+         "from": {
+          "lat": 55.68,
+          "lon": 12.57
+         },
+         "to": {
+          "lat": 22.57,
+          "lon": 88.36
+         },
+         "style": "dashed",
+         "vehicle": "plane"
+        }
+       ]
       }
-     ],
-     "think": 1.4
+     ]
     }
    ],
    "score": "calm"

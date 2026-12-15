@@ -53,8 +53,10 @@ def test_an_explanation_is_a_documentary_picture_held_up_to_its_own_limit():
     assert shot_pacing.shot_limit("explain") >= 8.0 > shot_pacing.shot_limit("photo")
 
 
-def test_a_real_page_is_seen_whole_before_the_camera_moves():
+def test_a_real_page_opens_on_the_sentence_with_no_lead():
+    # docs/plan-purulia-version-4.md part 2: no whole page and no camera move, so the marker follows the voice
     page = {"lines": ["it fell by parachutes at dawn"], "highlight": "parachutes", "start": 0, "at_word": "It",
             "real": {"src": "images/x.png"}}
     explainer_cards.time_page(page, [(0.2, 0.5, "it"), (0.5, 0.9, "fell"), (0.9, 1.1, "by"), (1.1, 1.8, "parachutes")])
-    assert page["start"] >= explainer_cards.REAL_PAGE_LEAD
+    assert explainer_cards.REAL_PAGE_LEAD == 0
+    assert page["start"] < 1.5

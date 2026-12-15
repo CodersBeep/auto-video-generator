@@ -76,6 +76,22 @@ above): `paper-slide`, `paper-hit`, `low-hit`, `propeller-hum`, `typewriter`, `c
 normalise them to -3 dBFS like the rest; the mixer sets each one's level (low, very low for the map hum, medium for
 the chapter boom). Long ones (`cabin-hum`, `propeller-plane`, `jet-flyover`) are cut with a half-second fade.
 
+Version 4 (docs/plan-purulia-version-4.md part 6): a documentary plays a hand-picked sound only once its real
+recording is here (`sound.RECORDED_DOC_SOUNDS`), so a missing one is left out rather than synthesized. The Purulia
+video asks for these, each a short CC0 or public-domain recording under the name given (one file, or `-1`, `-2` ...):
+
+| Name | What to find | Where to look |
+|---|---|---|
+| `rubber-stamp` | one firm rubber stamp on paper, under 1 s | Freesound (licence filter: Creative Commons 0), OpenGameArt |
+| `paper-slide` | a sheet sliding over a desk, about 1 s | Freesound CC0, Kenney "UI Audio" |
+| `propeller-plane` | a propeller plane passing at night, 6 to 10 s | Freesound CC0, Wikimedia Commons |
+| `crate-land` | a wooden crate dropped on earth, a dull thump | Freesound CC0, Kenney "Impact Sounds" |
+| `camera-shutter` | one film camera shutter | Freesound CC0 |
+| `low-hit` | a deep cinematic hit, under 2 s | OpenGameArt CC0 packs |
+| `cell-door` | a heavy metal door closing with a clank | Freesound CC0 |
+
+`crickets` already plays the bundled `crickets.ogg`. Add a row to the effects table above for each new file.
+
 
 | Mood | Recording | Licence | Where |
 |---|---|---|---|

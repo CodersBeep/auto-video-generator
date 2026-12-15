@@ -158,8 +158,10 @@ def test_search_and_explicit_uses_share_budget(monkeypatch):
     monkeypatch.setattr(clips, "prepare_youtube", lambda item, **kwargs: {"id": item.id, **kwargs})
     search = {"id": "search", "clip": {}}
     named = [{"id": str(i), "clip": {}} for i in range(4)]
+    # Four different moments: no excerpt plays twice (docs/plan-purulia-version-4.md part 5.7).
     compile_topic.prepare_youtube_scenes([(search, {"youtube_search": "Indira Gandhi"}, 3),
-                                         *((scene, {"youtube": VIDEO, "start": 0}, 5) for scene in named)])
+                                         *((scene, {"youtube": VIDEO, "start": 30 + 10 * index}, 5)
+                                           for index, scene in enumerate(named))])
     assert search["clip"]["id"] == alternate.id
     assert search["clip"]["start"] == 15
     assert all(scene["clip"]["id"] == VIDEO for scene in named)

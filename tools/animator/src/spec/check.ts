@@ -107,7 +107,7 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   const room = overlayRoom(episode, index);
   const fits = (start: number, duration: number) => start + duration <= room + 0.05;
   if (scene.card) {
-    if (scene.stamp || scene.number || scene.person) problems.push("a card scene cannot carry a stamp, a number reveal or a name card");
+    if (scene.stamp || scene.number || scene.person || scene.verdicts) problems.push("a card scene cannot carry a stamp, a number reveal or a name card");
     if (scene.card.number !== undefined && !scene.card.chapter) problems.push("only chapter cards take a number");
     if (scene.card.style && (!scene.card.chapter || scene.card.series)) problems.push("only chapter cards take a dark style");
     if (scene.card.style && !scene.card.title.trim()) problems.push("a dark chapter card needs a title");
@@ -134,6 +134,19 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
     if (!chip && reveal && reveal.start < stamp.start + stamp.duration && stamp.start < reveal.start + reveal.duration) {
       problems.push("the stamp and the name reveal both sit lower left; let one finish before the other starts");
     }
+  }
+  if (scene.verdicts) {
+    // docs/plan-purulia-version-4.md part 1: over a page, photo, clip, map, split or host shot, on screen long
+    // enough to read, and never two at once in the same corner.
+    if (!(scene.page || scene.photo || scene.clip || scene.map || scene.split || scene.host)) {
+      problems.push("a verdict stamp goes over a page, photo, clip, map, split screen or host shot only");
+    }
+    if (scene.clip?.soundbite) problems.push("no verdict stamp over a real person's voice clip");
+    scene.verdicts.forEach((verdict, i) => {
+      if (!fits(verdict.start, verdict.duration)) problems.push(`verdict ${verdict.text} runs past the end of the scene; start it earlier or shorten it`);
+      const before = scene.verdicts![i - 1];
+      if (before && verdict.start < before.start) problems.push("a scene's verdicts come in order");
+    });
   }
   if (scene.number) {
     const {number} = scene;
@@ -553,6 +566,7 @@ export function manifest() {
     themes: Object.fromEntries(Object.values(THEMES).map(theme => [theme.name, theme.description])),
     overlays: {
       stamp: "scene.stamp {date, place?, sub?, style: typewriter|stencil|chip, start, duration 2.5-10}: a date and place typed on lower left, clear of the captions. Use chip for a date alone at the top left of a host shot.",
+      verdicts: "scene.verdicts [{text (1-3 words), colour: red|green, place: top-right|top-left, start, duration 1.5-10 (default 2.5)}] (at most 2): the source's verdict stamped over a page, photo, clip, map, split or host shot, ending with its shot.",
       number: "scene.number {value, decimals?, prefix?, unit?, label, of?, style: count|grid|ring, layout: over|full, start, duration 2.5-12 (default 5)}: one figure counted up with what it means (\"93,000 soldiers surrendered\"). over sits on the right of the picture; full fills the frame. grid draws one cell per unit (at most 200), lit up to value out of `of`. ring fills a glowing dial to value out of `of` (or 100 for unit %) with the figure counting inside; a ring may sit over a photo, clip or host shot. label up to 60 characters, unit 16, prefix 3.",
       map: "scene.map: a region map filling the frame, written {base?, view, zoom_from?, regions[], pins[], routes[], lines[], heading?, style?} (see topic.map) and built by tools/stickman/maps.py from Natural Earth outlines. Use base paper for parchment, style glow for a dark satellite map with the regions lit up.",
       map_beside: "scene.map_beside {photo? | clip?, caption?, start}: a photo or clip on a lit panel to the right of the map, which then keeps the left 60% of the frame.",

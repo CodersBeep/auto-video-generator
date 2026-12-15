@@ -138,6 +138,23 @@ def crop_box(words, quotes, width, height, *, whole):
     return tuple(round(value) for value in (left, top, right, bottom))
 
 
+MASTHEAD_SHARE = 0.1  # the masthead strip takes a band of the page this share of its width tall
+
+
+def masthead_box(words, box, *, web):
+    """The page's own top for the masthead strip (docs/plan-purulia-version-4.md part 2), as fractions of the
+    cropped picture: a web page's top, where the site's name and logo sit, or a document's first printed lines (the
+    court or the paper), a band a tenth of the page's width tall."""
+    left, top, right, bottom = box
+    width, height = right - left, bottom - top
+    start = 0.0
+    if not web:
+        boxes = [rect for _, rects in words for rect in rects]
+        start = max(0.0, min((y for _, y, _, _ in boxes), default=top) - top - MARGIN * width / 2)
+    band = min(MASTHEAD_SHARE * width, height - start)
+    return [0.0, round(start / height, 5), 1.0, round(band / height, 5)]
+
+
 def fractions(quotes, box):
     left, top, right, bottom = box
     width, height = right - left, bottom - top
@@ -254,6 +271,7 @@ def capture(source, quotes, out, *, page=None, hide=(), now=None):
     record = {"capture": CAPTURE_VERSION, "source": source, **({"page": page} if page else {}),
               "captured": (now or datetime.date.today()).isoformat(), "width": cropped.width, "height": cropped.height,
               "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
+              "masthead": masthead_box(words, box, web=web),
               "quotes": [{"text": quote, "words": boxes, "line": line[0][0]} for quote, boxes, line in
                          zip(quotes, fractions(found, box), fractions([[[line_box(words, quote)]] for quote in found], box))]}
     sidecar(out).write_text(json.dumps(record, ensure_ascii=False) + "\n")
