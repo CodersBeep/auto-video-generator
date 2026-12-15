@@ -138,7 +138,56 @@ Background music and sounds are separate: `docs/plan-background-sound.md`, built
 - `check` notes when a script opens on a date, has no question in the hook, goes three beats with no "but", "so" or "because", or puts more than two figures in one line.
 - A one-page outline (person, want, obstacle, question for each chapter) is written and shown to the owner **before** any footage is searched.
 
-The shape checks planned in `docs/plan-india-vs-pakistan-and-script-checks.md`, part 2, should be merged with these.
+Build these as one new module, `tools/stickman/script_shape.py`, called from `episode_job.topic_problems` after the schema check, so it needs no network. These are **notes, not failures**, so older topics still render. Also note: no question in the last hook beat, a body chapter that does not end on a host shot, and more than 3 beats in a row that open on a date. Tests go in `tools/stickman/test_script_shape.py`; `emergency-1975.json` is the good example.
+
+# Part 3: build details for the agent
+
+Field names below are proposals. Keep them unless the code gives a good reason to change one, and record the change here.
+
+## Before starting
+
+- Branch from the latest `main`. Read `docs/topic-guide.md`, starting with "What the owner has asked for".
+- **Start with Page 2.0, light leaks and name tags.** They need no decision from the owner.
+- **Wait for the owner's yes** on host backdrops (on 12 December 2026 the decision was to keep the host as it is) and on any flag-filled map.
+- The narrator's voice and pause settings are settled. Do not touch them.
+- Make no paid calls. Do not render narration: the owner's Mac has the saved recording, and the sample is rendered there. Use contact sheets and silent renders.
+
+## Every effect needs
+
+1. An optional field, so every existing topic compiles and looks the same without it.
+2. The topic field in `tools/animator/src/spec/topic.ts`, the render field in `spec/schema.ts`, and `npm run manifest` run in `tools/animator`.
+3. The compile step in `tools/stickman/compile_topic.py`, with a plain-language problem when the input is wrong.
+4. Text inside the safe area, and reading time checked in `quality_gate.py`.
+5. Tests, a paragraph and example in `docs/topic-guide.md`, and a contact sheet showing start, middle and end.
+
+## Step 1
+
+| Effect | Topic field | Where | Limits | Done when |
+|---|---|---|---|---|
+| Page 2.0 | `page.marks`: up to 3 of `{text, kind: highlight, underline, redact or circle, color: yellow or red, at_word}`. `highlight` keeps working as one yellow mark | `documentary/Page.tsx`, the page timing in `compile_topic.py`, `reveal_times` in `quality_gate.py` | Blur clears in 0.4 s. The camera moves once. A page holds at most 5.5 s | Two colours and a circle land on the spoken words, and the last one stays 1.2 s |
+| Light leaks | none; `transition: "leak"` still forces one | `plan_moves` in `compile_topic.py`, `LightLeak` in `engine/Episode.tsx` | At most 6 a video, 0.5 s each, never at a host shot's edge, never hiding text being read | A jump in years between clips, photos, pages or maps gets one. Today only photo-like pairs do, and Purulia gets none |
+| Name tags | `name_tag: {text, color, at_word}` on a photo or clip | A new component beside `documentary/Keyword.tsx` | First appearance only, at least 2 s, clear of the face, the captions and the logo | The tag replaces the small keyword title, and `check` notes a person shown twice with no tag |
+| Host backdrops | `host.backdrop: {file or search, tone: colour, grey or red}`; a chapter can set one for all its host shots | `host/HostDesk.tsx`, `host/rooms.tsx` | Blurred and darkened; one red shot a video; needs a photo credit | Host, desk and microphone stay sharp and unchanged. **Owner's yes first** |
+
+## Step 2
+
+| Effect | Topic field | Limits |
+|---|---|---|
+| Living map | On `map`: `regions[].fill: "flag"`, `pins[].portrait` (a photo), `routes[].flow: true`, `bubble: {text, at, at_word}` | At most 3 portraits, 1 bubble of 6 words |
+| Photo timeline | `timeline.events[].photo` | 2 to 5 events, each readable for 1.2 s |
+| Swapping insets | `page.insets`: up to 3 of `{file, at_word}` | One at a time, 0.8 s or longer |
+| Object row | `type: "objects"`, 2 to 4 of `{file, label, at_word}` | Real photos only |
+| Number backdrop | `number.over_photo` or `over_clip` | Dimmed until the number is clearly readable |
+
+## Flags and borders
+
+- Flags come from Wikimedia Commons files marked public domain or CC0. Record each one in `tools/stickman/assets/README.md`. Use the flag of the period: the Soviet flag for 1947, for example.
+- A flag fill uses only the shapes already in `tools/stickman/assets/maps`. Never trace a border from a picture.
+- Those shapes are Natural Earth's **de facto** borders, which differ from India's official map in Kashmir, Aksai Chin and Arunachal Pradesh. A flag fill makes that difference far more visible. Until the owner decides how India is drawn, do not flag-fill India, Pakistan or China. Use the gold glow instead.
+
+## The sample
+
+One minute of `tools/stickman/topics/purulia-arms-drop.json`: the opening, the BBC warning page and the flight map. It also uses the new music and sounds. Most of those are synthesized placeholders, so real CC0 recordings should replace them first.
 
 # Order of work
 
