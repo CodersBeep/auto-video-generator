@@ -10,7 +10,7 @@ import {Look, MythTradition, SHOTS, ThemeOverrides, TRANSITIONS, MAX_GRID_CELLS,
   CommonsTitle, HostLook, hostShotFields, hostBesideFields, HOST_FIGURES, HOST_ROOMS, stampStyle, COMMONS_FOCUS, PHOTO_MOVES, chartFields, chartPointFields, factFields,
   Atmosphere, PhotoMotion, keywordFields, photoLook, clipGrade, clipLicence, clipSource, clipFrameStyle, CoverBox, clipTextOk,
   courtesyText, splitFields, waveFields, CHAPTER_CARD_STYLES} from "./schema";
-import {checkSoundbiteBeat, checkSoundbiteTopic, SILENT_CLIP_MAX, SOUNDBITE_MAX, soundbiteInput} from "./soundbite";
+import {checkSoundbiteBeat, checkSoundbiteTopic, isSoundbiteBeat, SILENT_CLIP_MAX, SOUNDBITE_MAX, soundbiteInput} from "./soundbite";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
 import {MOODS} from "../world/mood";
 import {PALETTES} from "../world/palette";
@@ -31,6 +31,20 @@ const id = z.string().regex(/^[a-z][a-z0-9-]*$/, "use lowercase ids such as b1 o
 export const ROLES = ["cold_open", "question", "chapter", "legacy", "end"] as const;
 /** The music bed from this beat on (preview.py reads it; mixing it is the sound stage's work). */
 export const MUSIC = ["bed", "low", "silent", "swell"] as const;
+/**
+ * The music mood from this beat or chapter on (docs/plan-background-sound.md): a folder of recordings in
+ * tools/stickman/assets/music/<mood>/, or its synthesized fallback (sound.MOODS). It changes only at a chapter or a turn.
+ */
+export const SCORES = ["calm", "tense", "triumph", "sad", "mystery", "epic", "wonder",
+  "tense-pulse", "quiet-mystery", "slow-build", "sad-sparse"] as const;
+/** The sounds a documentary beat may choose (sound.DOC_SOUNDS): no booms, gunshots, explosions or screams. */
+export const DOC_SOUNDS = ["propeller-plane", "cabin-hum", "jet-flyover", "cloth-rustle", "crate-land", "paper-slide",
+  "paper-hit", "typewriter", "rubber-stamp", "camera-shutter", "cell-door", "low-hit", "crickets", "chapter-boom",
+  "propeller-hum", "bell", "chime", "creak", "wind", "rain", "swell", "whoosh"] as const;
+const soundWord = z.string().trim().min(1).max(32);
+/** A hand-picked sound: its name, or {name, at_word? (starts on this word), until_word? (stops on this word), at?}. */
+const BeatSound = z.union([z.enum(DOC_SOUNDS), z.object({name: z.enum(DOC_SOUNDS), at_word: soundWord.optional(),
+  until_word: soundWord.optional(), at: z.number().min(0).max(30).optional()}).strict()]);
 /** `continue` is for staged sequences; a beat starts a new picture. */
 export const BEAT_TRANSITIONS = TRANSITIONS.filter(kind => kind !== "continue") as
   Exclude<(typeof TRANSITIONS)[number], "continue">[];
@@ -482,6 +496,10 @@ export const Beat = z.object({
   /** Seconds of silence after the line (default 0.4; 1.0 at a chapter's end). */
   hold: z.number().min(0).max(3).optional(),
   music: z.enum(MUSIC).optional(),
+  /** The music mood from this beat on (a turn inside a chapter). */
+  score: z.enum(SCORES).optional(),
+  /** Up to two hand-picked sounds, or "none" to keep this beat free of the automatic ones too. */
+  sound: z.union([z.literal("none"), BeatSound, z.array(BeatSound).min(1).max(2)]).optional(),
 }).strict().superRefine((beat, ctx) => {
   const issue = (message: string, path: (string | number)[] = []) => ctx.addIssue({code: "custom", message, path});
   const count = sentences(beat.say).length;
@@ -491,6 +509,18 @@ export const Beat = z.object({
   if (beat.show && beat.shows) issue("give show or shows", ["shows"]);
   checkSoundbiteBeat(beat, issue);
   const spoken = new Set(tokens(beat.say));
+  if (beat.sound && beat.sound !== "none") {
+    if (isSoundbiteBeat(beat)) issue("no sound under a real person's voice clip", ["sound"]);
+    (Array.isArray(beat.sound) ? beat.sound : [beat.sound]).forEach((entry, index) => {
+      if (typeof entry === "string") return;
+      for (const key of ["at_word", "until_word"] as const) {
+        const word = entry[key];
+        if (word && (tokens(word).length !== 1 || !spoken.has(tokens(word)[0]))) {
+          issue(`${key} "${word}" must be one word of say`, Array.isArray(beat.sound) ? ["sound", index, key] : ["sound", key]);
+        }
+      }
+    });
+  }
   const pictures = beat.shows?.map((show, index) => ({show, path: ["shows", index]}))
     ?? (beat.show ? [{show: beat.show, path: ["show"]}] : []);
   if (beat.atmosphere && !pictures.some(({show}) => show.type === "photo" || show.type === "clip")) {
@@ -740,6 +770,8 @@ export const Chapter = z.object({
   year: z.string().trim().min(1).max(12).optional(),
   /** cold_open only: the date and place stamped on its first beat, as the voice first says the date. */
   stamp: OpeningStamp.optional(),
+  /** The chapter's music mood (docs/plan-background-sound.md); left out in a documentary, the mixer picks one by role. */
+  score: z.enum(SCORES).optional(),
   beats: z.array(Beat).max(40).default([]),
 }).strict();
 
@@ -916,7 +948,8 @@ export function topicManifest() {
       "a 2 s pause before the end card; the end card carries the channel mark, which also sits in the corner from " +
       "the series card on",
     beat: "{id, say (1-3 sentences, at most 60 words), show or shows[], pictures[] (extra image search queries), atmosphere? (dust|haze|heat|clouds|rain for photos and clips), over[] (stamp, number, person), transition, hold (seconds of " +
-      "silence after the line), music (bed|low|silent|swell)}",
+      "silence after the line), music (bed|low|silent|swell), score? (the music mood from here: " + SCORES.join("|") +
+      "), sound? (a documentary sound, {name, at_word?, until_word?}, up to two of them, or none)}",
     show: SHOW_TYPES,
     shows: "Give consecutive pictures from show (one item is fine). Leave at_word out and check places each cut on a " +
       "word for you (shots of about 2 s, each within its limit); give at_word after the first only to pin a cut to a " +

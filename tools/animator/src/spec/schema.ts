@@ -1266,6 +1266,13 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   hold: z.number().min(0).max(3).optional(),
   /** The music bed from this scene on, from a topic beat: bed (as mixed), low (6 dB down), silent, swell (4 dB up). */
   music: z.enum(["bed", "low", "silent", "swell"]).optional(),
+  /** The music mood from this scene on (docs/plan-background-sound.md); the mixer reads it, the picture does not. */
+  score: z.string().regex(/^[a-z][a-z-]*$/).optional(),
+  /** Hand-picked sounds from the topic, placed on their words; the mixer reads them, the picture does not. */
+  sounds: z.array(z.object({name: z.string(), start: z.number().min(0), until: z.number().min(0).optional(),
+    at_word: z.string().optional(), until_word: z.string().optional()}).strict()).max(2).optional(),
+  /** A beat whose topic said `sound: none`: no effects under it. */
+  sound_off: z.boolean().optional(),
   /** Voice loudness per frame (0..1), filled in by preview.py from the narration audio. */
   voice_levels: z.array(z.number().min(0).max(1)).default([]),
   transition_in: z.enum(TRANSITIONS).default("cut"),

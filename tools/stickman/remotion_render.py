@@ -281,6 +281,36 @@ def fit_overlays(scenes, title=False):
     return moved
 
 
+def fit_sounds(scenes):
+    """After the voice: a sound the topic chose on a word (`at_word`) starts as the word is spoken, and one that stops
+    on a word (`until_word`, here or in a later shot of the same line) stops there. Returns what moved, for the log."""
+    moved = []
+
+    def word_at(scene, wanted):
+        return next((start for start, _, word in scene.get("words") or [] if spoken_token(word) == wanted), None)
+
+    for index, scene in enumerate(scenes):
+        for entry in scene.get("sounds") or ():
+            wanted = spoken_token(entry.get("at_word", ""))
+            hit = word_at(scene, wanted) if wanted else None
+            if hit is not None:
+                entry["start"] = round(max(0.0, hit - 0.05), 2)
+                moved.append(f"{scene['id']} {entry['name']} on \"{entry['at_word']}\" at {entry['start']:.2f}s")
+            until = spoken_token(entry.get("until_word", ""))
+            if not until:
+                continue
+            group, elapsed = (scene.get("sequence") or {}).get("group"), 0.0
+            for later in scenes[index:]:
+                if later is not scene and (not group or (later.get("sequence") or {}).get("group") != group):
+                    break
+                found = word_at(later, until)
+                if found is not None and elapsed + found > entry.get("start", 0):
+                    entry["until"] = round(elapsed + found, 2)
+                    break
+                elapsed += later["duration"]
+    return moved
+
+
 def fit_host_beside(scene):
     """A portrait beside the host comes in on its spoken name and stays a moment (as fit_overlays places it)."""
     beside = scene.get("host", {}).get("beside")
@@ -618,6 +648,18 @@ def loudness_levels(ffmpeg, audio, target):
 
 
 PEAK_MARGIN = 1.0  # dB the fallback limiter sits under the true-peak ceiling (AAC overshoots a little)
+LOUDNESS = float(re.search(r"I=(-?[\d.]+)", sound.LOUDNESS_TARGET).group(1))  # LUFS the finished video is mixed to
+LOUDNESS_SLACK = 1.0   # LU either side of it before the check warns
+
+
+def check_loudness(measured):
+    """The finished video's loudness stays at -14 LUFS with music and sounds in it (docs/plan-background-sound.md):
+    a warning when it lands more than LOUDNESS_SLACK away."""
+    if not math.isfinite(measured) or abs(measured - LOUDNESS) > LOUDNESS_SLACK:
+        quality.warn(f"Final loudness is {measured:.1f} LUFS; it should be {LOUDNESS:g} LUFS (within "
+                     f"{LOUDNESS_SLACK:g} LU)")
+    else:
+        print(f"Final loudness {measured:.1f} LUFS", flush=True)
 
 
 def normalize_and_mux(ffmpeg, picture, mixed, rendered):
@@ -636,8 +678,11 @@ def normalize_and_mux(ffmpeg, picture, mixed, rendered):
             # puts a lookahead limiter after it, PEAK_MARGIN dB under the ceiling, for the encoder's overshoot.
             normalization += f",alimiter=limit={10 ** ((ceiling - PEAK_MARGIN) / 20):.4f}:level=0:latency=1"
         subprocess.run(mux_args(ffmpeg, picture, mixed, normalization, rendered), check=True)
-        peak = float(loudness_levels(ffmpeg, rendered, target)["input_tp"])
+        final = loudness_levels(ffmpeg, rendered, target)
+        peak = float(final["input_tp"])
         if peak <= -1:
+            if "input_i" in final:
+                check_loudness(float(final["input_i"]))
             return
         ceiling = max(-9, ceiling - (peak + 1) - .15)
     raise ValueError(f"Final AAC true peak is {peak:.2f} dBTP after normalization")
@@ -730,7 +775,8 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None, s
     fps = episode.get("fps", 24)
     library = sound.render(ffmpeg, work) if sound.enabled() else None
     elapsed = 0.0
-    music_moods = sound.slow_ending(scenes, sound.moods(scenes), (episode.get("topic") or {}).get("roles") or {})
+    documentary = sound.is_documentary(episode)
+    music_moods = sound.score_moods(scenes, (episode.get("topic") or {}).get("roles") or {}, documentary)
     music_levels = sound.music_levels(scenes)
     music_rng = random.Random(episode.get("title") or title or "")
     track, piece_start, piece_end = None, 0.0, 0
@@ -742,7 +788,12 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None, s
         starts.append(round(elapsed * fps))
     lengths = [(b - a) / fps for a, b in zip(starts, starts[1:])]
     total = starts[-1] / fps
-    cue_lists = sound.cue_sequence(scenes, lengths) if library else [[] for _ in scenes]
+    if library and documentary:
+        cue_lists, left_out = sound.doc_sequence(scenes, lengths)
+        for scene_id, name, reason in left_out:
+            quality.warn(f"Sound {name} on {scene_id} was left out: {reason}")
+    else:
+        cue_lists = sound.cue_sequence(scenes, lengths) if library else [[] for _ in scenes]
     cue_lists = [[] if i in bites else cues for i, cues in enumerate(cue_lists)]
     if library:
         import name_reveals
@@ -812,9 +863,14 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None, s
             effect_turns[name] = effect_turns.get(name, -1) + 1
             path = paths[effect_turns[name] % len(paths)]
             at = start + t
-            # An effect may ring on past its cut, but never into a soundbite or past the end.
+            # An effect may ring on past its cut, but never into a soundbite or past the end. A long sound (a hum, a
+            # bed of crickets) stops where its limit says, with a gentle fade.
             stop = min([b for b in bite_starts if b > at + 1e-6] + [total])
-            effects.append(sound.Placed(path, at, 0.0, min(sound.audio_length(ffmpeg, path), stop - at), gain))
+            limit = sound.cue_length(scene, t, name, documentary)
+            whole = sound.audio_length(ffmpeg, path)
+            played = min(whole, stop - at, limit if limit is not None else whole)
+            fade = sound.LONG_FADE if limit is not None and played >= 4 * sound.LONG_FADE else sound.EDGE_FADE
+            effects.append(sound.Placed(path, at, 0.0, played, gain, fade))
         print(f"Mixed audio for scene {scene['id']}: {length:.2f}s, {music_mood} music, "
               + f"ambience {', '.join(ambiences[index]) or 'none'}"
               + (f", sounds {', '.join(name for _, name in cues)}" if cues else ""), flush=True)
@@ -1107,6 +1163,9 @@ def render_episode(source, work, output, args):
         scenes[i]["duration"] = length
     if timed:
         print("Overlays on their words: " + "; ".join(timed), flush=True)
+    voiced = fit_sounds(scenes)
+    if voiced:
+        print("Sounds on their words: " + "; ".join(voiced), flush=True)
     # A photo's move peaks on its stressed word (compile_topic.plan_moves), a frame or two before the word starts.
     for scene in scenes:
         photo = scene.get("photo") or {}

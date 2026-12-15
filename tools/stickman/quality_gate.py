@@ -94,7 +94,7 @@ NAMES = {"chronology": "timeline", "person": "name card", "before_after": "befor
 # Fields of a scene that are staging, not a component's reveals.
 STAGING = {"timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line", "narration",
            "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "lead", "backdrop", "inset",
-           "cutaway_at", "words", "picture_slot", "picture_cuts"}
+           "cutaway_at", "words", "picture_slot", "picture_cuts", "score", "sounds", "sound_off"}
 
 
 def name(kind):
@@ -539,11 +539,65 @@ def general_problems(episode):
 
 
 def gate(episode):
-    """Problems with the episode's pacing and variety, including documentary cuts."""
+    """Problems with the episode's pacing and variety, including documentary cuts and sounds."""
     problems = general_problems(episode) + soundbite_problems(episode)
     if is_documentary(episode):
         problems += documentary_pace(episode)[2]
-    return problems
+    return problems + sound_report(episode)[0]
+
+
+# --- Documentary sounds (docs/plan-background-sound.md part 4) -----------------------------------------------------
+
+def frame_clocks(scenes, fps):
+    """Each scene's start on the frame clock and its length in seconds, as the mix lays them out."""
+    starts, elapsed = [0], 0.0
+    for scene in scenes:
+        elapsed += float(scene.get("duration", 0))
+        starts.append(round(elapsed * fps))
+    clocks = [s / fps for s in starts]
+    return clocks, [b - a for a, b in zip(clocks, clocks[1:])]
+
+
+def sound_report(episode):
+    """(problems, warnings) for a documentary's sound effects as the mix would place them: nothing under a real
+    person's voice clip, at least sound.DOC_SPACING seconds apart, never the same sound twice running, at most
+    sound.doc_limit for the length; warnings for hand-picked sounds the limits left out and for no sounds at all."""
+    import sound
+
+    scenes = episode.get("scenes", [])
+    if not scenes or not sound.enabled() or not sound.is_documentary(episode):
+        return [], []
+    problems, warnings = [], []
+    for scene in scenes:
+        for entry in scene.get("sounds") or ():
+            if entry.get("name") not in sound.SOUNDS:
+                problems.append(f"{scene['id']}: there is no sound called {entry.get('name')!r}")
+            elif is_soundbite(scene):
+                problems.append(f"{scene['id']}: the {entry['name']} sound is set under a real person's voice clip; "
+                                "nothing plays under a soundbite, so take it off")
+    clocks, lengths = frame_clocks(scenes, episode.get("fps", 24))
+    cues, dropped = sound.doc_sequence(scenes, lengths)
+    placed = sorted((clocks[i] + t, name, scenes[i]["id"]) for i, found in enumerate(cues) for t, name in found)
+    limit = sound.doc_limit(clocks[-1])
+    if len(placed) > limit:
+        problems.append(f"{len(placed)} sound effects; a video this long carries at most {limit}")
+    for (t1, name1, _), (t2, name2, scene_id) in zip(placed, placed[1:]):
+        if t2 - t1 < sound.DOC_SPACING - 1e-6:
+            problems.append(f"{scene_id} at {clock(t2)}: the {name2} sound is {t2 - t1:.1f} s after the {name1} "
+                            f"sound; keep sounds at least {sound.DOC_SPACING:g} s apart")
+        if name1 == name2:
+            problems.append(f"{scene_id} at {clock(t2)}: the {name2} sound plays twice in a row")
+    for i, scene in enumerate(scenes):
+        if is_soundbite(scene) and cues[i]:
+            problems.append(f"{scene['id']}: a sound plays under a real person's voice clip")
+        for entry in scene.get("sounds") or ():
+            if entry.get("name") in sound.SOUNDS and not 0 <= float(entry.get("start", 0)) < lengths[i]:
+                warnings.append(f"{scene['id']}: the {entry['name']} sound starts after the shot ends, so it is left out")
+    warnings += [f"{scene_id}: the {name} sound was left out because {reason}" for scene_id, name, reason in dropped]
+    if not placed:
+        warnings.append("this documentary has no sound effects; give a few beats a `sound` or check that its pages, "
+                        "maps and chapter cards came through")
+    return problems, warnings
 
 
 # --- Audio: clicks at cuts and dead air ----------------------------------------------------------------------------
@@ -625,7 +679,7 @@ def timing(episode):
     if sound.enabled() and scenes:
         import name_reveals
 
-        for i, cues in enumerate(sound.cue_sequence(scenes, lengths)):
+        for i, cues in enumerate(sound.cue_sequence(scenes, lengths, sound.is_documentary(episode))):
             if is_soundbite(scenes[i]):
                 continue
             hits = [t for t, _ in name_reveals.hits(scenes[i]) if t < lengths[i]]
@@ -842,7 +896,7 @@ def main(argv=None):
         report["shots"] = shot_summary(episode)
         if is_documentary(episode):
             report["documentary_pace"], report["warnings"], _ = documentary_pace(episode)
-        quiet = silence_warnings(timing(episode))
+        quiet = silence_warnings(timing(episode)) + sound_report(episode)[1]
         if quiet:
             report["warnings"] = report.get("warnings", []) + quiet
     print(json.dumps(report, indent=2, ensure_ascii=False))

@@ -69,6 +69,7 @@ import page_card
 import explainer_cards as cards
 import activities
 import shot_pacing
+import sound
 import soundbites
 import narration
 import episode_packaging
@@ -1102,6 +1103,67 @@ def place_overlays(scenes, shots, overlays):
                 widen_under(scenes, target, start + spec["duration"])
 
 
+def sound_spec(beat):
+    """A beat's hand-picked sounds (docs/plan-background-sound.md) as a list of {name, at_word?, until_word?, at?},
+    or "none" for a beat that must stay free of effects."""
+    written = beat["sound"]
+    if written == "none":
+        return "none"
+    out = []
+    for entry in written if isinstance(written, list) else [written]:
+        entry = {"name": entry} if isinstance(entry, str) else dict(entry)
+        if entry.get("name") not in sound.DOC_SOUNDS:
+            raise ValueError(f"beat {beat['id']}: {entry.get('name')!r} is not a documentary sound "
+                             f"({', '.join(sound.DOC_SOUNDS)})")
+        for key in ("at_word", "until_word"):
+            if entry.get(key) and word_time(beat["say"], entry[key]) is None:
+                raise ValueError(f"beat {beat['id']}: the line does not say {entry[key]!r} for the {entry['name']} sound")
+        out.append(entry)
+    return out
+
+
+def place_sounds(scenes, shots, specs):
+    """Put each beat's hand-picked sounds on the shot that speaks their word (or `at` seconds in, or its first shot),
+    with an estimated stop for `until_word`; the mixer re-times both from the voice. A beat marked "none" keeps its
+    shots free of every effect but its own."""
+    for beat_id, spec in specs.items():
+        members = [i for i, scene in enumerate(scenes) if scene["id"] in shots[beat_id]]
+        if not members:
+            continue
+        if spec == "none":
+            for i in members:
+                scenes[i]["sound_off"] = True
+            continue
+        for entry in spec:
+            target, start = members[0], float(entry.get("at", 0.3))
+            if entry.get("at_word"):
+                for i in members:
+                    found = word_time(scenes[i]["narration"], entry["at_word"])
+                    if found is not None:
+                        target, start = i, found
+                        break
+            elif "at" in entry:
+                elapsed = 0.0
+                for i in members:
+                    if start < elapsed + scenes[i]["duration"] or i == members[-1]:
+                        target, start = i, start - elapsed
+                        break
+                    elapsed += scenes[i]["duration"]
+            placed = {"name": entry["name"], "start": round(max(0.0, start), 2)}
+            if entry.get("at_word"):
+                placed["at_word"] = entry["at_word"]
+            if entry.get("until_word"):
+                placed["until_word"] = entry["until_word"]
+                elapsed = 0.0
+                for i in members[members.index(target):]:
+                    found = word_time(scenes[i]["narration"], entry["until_word"])
+                    if found is not None and elapsed + found > placed["start"]:
+                        placed["until"] = round(elapsed + found, 2)
+                        break
+                    elapsed += scenes[i]["duration"]
+            scenes[target].setdefault("sounds", []).append(placed)
+
+
 CLOSE_SHOTS = ("detail", "close", "insert")
 CARD_TO_CARD = "fade-black"
 
@@ -1485,6 +1547,7 @@ def expand_shows(beats, used, finder, title, *, documentary=False, notes=None):
                    "show": picture,
                    "over": [], "hold": beat["hold"] if last else 0.0,
                    "music": beat.get("music") if index == 0 else None,
+                   "score": beat.get("score") if index == 0 else None,
                    "atmosphere": beat.get("atmosphere"),
                    "transition": beat.get("transition") if index == 0 else None,
                    "slice_seconds": None if last and not filled else duration, "picture_slot": True}
@@ -1550,6 +1613,7 @@ def compile_topic(topic, *, stage=True, folder=None):
     dark_chapters = (meta.get("chapter_style") == "dark" or not tradition
                      or meta.get("series", "").casefold() == "history stories")
     notes, scenes, overlays, beats_of, shows, written_transitions = [], [], {}, {}, {}, set()
+    sound_specs = {}
     youtube = []
     finder, resolved_articles = PhotoFinder(topic), {}
     resolved_photos = finder.files
@@ -1593,6 +1657,8 @@ def compile_topic(topic, *, stage=True, folder=None):
         beats = [dict(beat) for beat in chapter["beats"]]
         if role == "cold_open" and chapter.get("stamp"):
             beats[0]["over"] = [opening_stamp(chapter), *beats[0].get("over", [])]
+        if chapter.get("score") and beats:
+            beats[0].setdefault("score", chapter["score"])  # docs/plan-background-sound.md: the chapter's music mood
         if role == "legacy" and beats:
             beats[0].setdefault("music", "low")  # the ending slows down: a quieter bed under the present day
             beats[-1].setdefault("hold", LEGACY_END_HOLD)
@@ -1600,6 +1666,8 @@ def compile_topic(topic, *, stage=True, folder=None):
             beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
+            if beat.get("sound"):
+                sound_specs[beat["id"]] = sound_spec(beat)
         for beat in expand_shows(beats, used, finder, meta["title"], documentary=documentary, notes=notes):
             show = beat["show"]
             kind = show["type"]
@@ -1675,6 +1743,8 @@ def compile_topic(topic, *, stage=True, folder=None):
             scene["hold"] = beat["hold"]
             if beat.get("music"):
                 scene["music"] = beat["music"]
+            if beat.get("score"):
+                scene["score"] = beat["score"]
             scene["chapter_role"] = role
             scene["duration"] = estimate(scene)
             if soundbites.is_soundbite_show(show):
@@ -1715,8 +1785,8 @@ def compile_topic(topic, *, stage=True, folder=None):
     episode["series"] = {**identity, "corner_logo": True}
     roles = {scene["id"]: scene.pop("chapter_role") for scene in scenes if "chapter_role" in scene}
     roles["end"] = "end"
-    timing = {scene["id"]: (scene.pop("hold", DEFAULT_HOLD), scene.pop("music", None)) for scene in scenes
-              if scene["id"] in beats_of}
+    timing = {scene["id"]: (scene.pop("hold", DEFAULT_HOLD), scene.pop("music", None), scene.pop("score", None))
+              for scene in scenes if scene["id"] in beats_of}
     shots = {beat_id: [beat_id] for beat_id in beats_of}
     originals = {scene["id"]: copy.deepcopy(scene) for scene in scenes if scene["id"] in beats_of and is_story(scene)}
     if stage:
@@ -1731,16 +1801,19 @@ def compile_topic(topic, *, stage=True, folder=None):
             scene["sequence"]["group"] = groups.get(beat_id, beat_id)
             roles[scene["id"]] = beats_of[beat_id]
         # The beat's hold follows its last shot and its music starts on its first.
-        hold, music = timing[beat_id]
+        hold, music, score = timing[beat_id]
         if members:
             members[-1]["hold"] = hold
             if music:
                 members[0]["music"] = music
+            if score:
+                members[0]["score"] = score
     roles = {scene["id"]: roles[scene["id"]] for scene in episode["scenes"] if scene["id"] in roles}
     for sid, group in groups.items():
         if sid != group:
             shots[group].extend(shots[sid])
     place_overlays(episode["scenes"], shots, overlays)
+    place_sounds(episode["scenes"], shots, sound_specs)
     if stage:
         # The editor's pass, last: faces held only for a short look, cutaways to what each line is about, varied
         # framing, camera moves, cuts inside a place and L-cuts, cards over their place (coverage.py).
@@ -1769,6 +1842,8 @@ def compile_topic(topic, *, stage=True, folder=None):
                                              if candidate not in (before, after))
         previous = scene
     episode["topic"] = {"id": meta["id"], "roles": roles}
+    if documentary:
+        episode["documentary"] = True  # the mixer's sound rules for documentaries (sound.py)
     soundbites.settle(episode)
     shot_pacing.pace(episode)
     # docs/plan-host-natural-narration.md: the host shots (1e), no dead air (3) and moves and cuts by meaning (4).
