@@ -285,6 +285,7 @@ The first picture starts with the line; each later one starts on a word that `ch
 | `show` / `shows` | One picture, or pictures cut on words (a one-item `shows` is fine). Use one of them, not both. |
 | `pictures` | Extra image search queries; long photo beats are split and filled from these. |
 | `over` | Up to 3 overlays (`stamp`, `number`, `person`) laid over story and map pictures. A `number` with `style: "ring"` and a `person` (a bold name tag by default, or `style: "strap"` for the red name strap) may also go over a photo, clip or host shot. |
+| `think` | Seconds (0.6 to 2) to stay on the last picture after a big line, so it can land. The music plays through and rises a little. Unlike `hold` it is never cut. Use it on the strongest lines only. |
 | `transition` | How this beat comes in: `cut`, `dissolve`, `leak` (warm film burn), `fade-black`, `fade-white`, `whip`, `wipe`, `slide`, `double-exposure`. Leave out for the automatic choice: in a documentary a cut, with a light leak on a jump in years and a whip on "then" or "next" (at most 1 in 4 shots); plain cuts around the host. |
 | `hold` | Seconds of silence after the line; 0.4 at most, 0.75 before a chapter card or a soundbite (longer written holds are cut to these, except on the ending). |
 | `music` | `bed`, `low`, `silent` or `swell`. |

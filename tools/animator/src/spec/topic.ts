@@ -565,6 +565,8 @@ export const Beat = z.object({
   transition: z.enum(BEAT_TRANSITIONS as [string, ...string[]]).optional(),
   /** Seconds of silence after the line (default 0.4; 1.0 at a chapter's end). */
   hold: z.number().min(0).max(3).optional(),
+  /** A pause to let a big moment land: seconds on the last picture after the line, with the music up. Unlike `hold` it is not cut. */
+  think: z.number().min(0.6).max(2).optional(),
   music: z.enum(MUSIC).optional(),
   /** The music mood from this beat on (a turn inside a chapter). */
   score: z.enum(SCORES).optional(),

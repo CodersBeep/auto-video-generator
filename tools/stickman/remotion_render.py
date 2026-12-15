@@ -865,7 +865,8 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None, s
             surroundings=(previous, ambiences[index], following), fade_in=fade, fade_out=fade, track=track,
             voice_level=voice_level, music_end=index + 1 == piece_end,
             piece_duration=starts[piece_end] / fps - piece_start,
-            bed_levels=(music_levels[index - 1] if index else music_levels[0], music_levels[index]), extra=extra)
+            bed_levels=(music_levels[index - 1] if index else music_levels[0], music_levels[index]), extra=extra,
+            through=documentary)
         # The beds of two scenes overlap by JOIN and crossfade there: complementary fades over the same span.
         beds.append(sound.Placed(bed, start, 0.0, length + extra, fade=sound.JOIN))
         cues = cue_lists[index]

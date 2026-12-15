@@ -1781,6 +1781,7 @@ def compile_topic(topic, *, stage=True, folder=None):
     tagged = {}  # name -> the beat that gave the person their name tag
     chapter_backdrops = {}  # chapter id -> the photo behind its host shots
     sound_specs = {}
+    thinking = set()  # beats with a `think` pause
     youtube = []
     finder, resolved_articles = PhotoFinder(topic), {}
     resolved_photos = finder.files
@@ -1831,6 +1832,9 @@ def compile_topic(topic, *, stage=True, folder=None):
             beats[-1].setdefault("hold", LEGACY_END_HOLD)
         for index, beat in enumerate(beats):
             beat.setdefault("hold", CHAPTER_END_HOLD if index == len(beats) - 1 else DEFAULT_HOLD)
+            if beat.get("think"):
+                beat["hold"] = beat["think"]
+                thinking.add(beat["id"])
             if beat.get("over"):
                 overlays[beat["id"]] = [overlay(spec, ledger) for spec in beat["over"]]
             if beat.get("sound"):
@@ -2025,7 +2029,7 @@ def compile_topic(topic, *, stage=True, folder=None):
         notes.extend(script_notes(topic))
         notes.extend(doc_effects.script_checks(topic, sentences))
         notes.extend(plan_host_shots(scenes, roles))
-        notes.extend(apply_pause_rules(scenes))
+        notes.extend(apply_pause_rules(scenes, thinking))
         notes.extend(plan_moves(scenes, shows, written_transitions))
     if meta.get("host_figure"):
         episode["host_figure"] = meta["host_figure"]
@@ -2179,9 +2183,10 @@ CHAPTER_LEAD = 0.3           # the first line after a chapter card starts this f
 LONG_SHOT = 5.0              # a narrated shot on one picture longer than this should be two pictures
 
 
-def apply_pause_rules(scenes):
+def apply_pause_rules(scenes, thinking=()):
     """No dead air (plan 3, wave 3 B2): cap each line's end hold at 0.25 s, 0.75 s before a chapter card or a soundbite
-    (a cliffhanger) and 0.8 s before the ending (the final blow); start
+    (a cliffhanger) and 0.8 s before the ending (the final blow), except after a beat with a `think` pause
+    (`thinking`, its beat ids), which keeps what was written; start
     the voice of the first line after a chapter card 0.3 s early (not on a host shot, whose mouth must match); and
     note narrated shots longer than 5 s on one picture. Returns notes."""
     notes = []
@@ -2191,7 +2196,9 @@ def apply_pause_rules(scenes):
             ending = following.get("id") == "end" or (following.get("card") or {}).get("calm")
             big = (following.get("card") or {}).get("chapter") or soundbites.is_soundbite(following)
             cap = FINAL_HOLD if ending else BIG_HOLD if big else LINE_HOLD
-            scene["hold"] = min(scene["hold"], cap)  # the render fits each shot to its voice plus this hold
+            beat = (scene.get("sequence") or {}).get("group", scene["id"])
+            if beat not in thinking and scene["id"] not in thinking:
+                scene["hold"] = min(scene["hold"], cap)  # the render fits each shot to its voice plus this hold
         if (scene.get("card") or {}).get("chapter") and following.get("narration") and not following.get("host"):
             following["voice_lead"] = CHAPTER_LEAD
         if (scene.get("narration") and not scene.get("card") and not scene.get("host")

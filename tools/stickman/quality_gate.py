@@ -70,6 +70,7 @@ ANIMATOR = Path(__file__).resolve().parents[1] / "animator"
 BEAT_MIN = 3.0       # seconds: a shorter beat flashes by
 SHOT_MAX = 5.0      # maximum hold between picture cuts in an ordinary beat
 DOCUMENTARY_SHOT_MAX = 4.5  # footage and photos; graphics GRAPHIC_SHOT_MAX, a full-frame number NUMBER_SHOT_MAX
+LINE_HOLD = 0.25  # the ordinary silence after a line (compile_topic.LINE_HOLD)
 DOCUMENTARY_AVERAGE_WARN = 2.6
 # 3.8 since version 3 (15 December 2026): the owner found 3.5 s too fast to react and think.
 DOCUMENTARY_AVERAGE_MAX = 3.8
@@ -421,6 +422,12 @@ def real_page_problems(scene):
     return problems, warnings
 
 
+def thinking_time(scene):
+    """Seconds a shot stays on after its line beyond the ordinary hold: a `think` pause or a cliffhanger, meant to be
+    held, so it counts toward neither the shot limits nor the average."""
+    return max(0.0, float(scene.get("hold") or 0) - LINE_HOLD)
+
+
 def documentary_pace(episode):
     """Return the documentary shot metrics, warnings and failures for the gate."""
     scenes = episode["scenes"]
@@ -431,6 +438,7 @@ def documentary_pace(episode):
     for scene in scenes:
         if not is_card(scene) and not scene.get("host"):
             cuts = shot_lengths(scene, include_reveals=False)
+            cuts = [*cuts[:-1], max(0.1, cuts[-1] - thinking_time(scene))]
             # An article is read and an animated explanation plays out; neither is flashed past.
             if full_frame_kind(scene) not in READ_SHOWS and not scene.get("explain"):
                 lengths.extend(cuts)  # a soundbite counts toward the average
@@ -460,7 +468,7 @@ def documentary_pace(episode):
             previous = None
 
     for beat, members in beats(episode):
-        length = sum(scene["duration"] for scene in members)
+        length = sum(scene["duration"] - thinking_time(scene) for scene in members)
         kinds = {full_frame_kind(scene) or story_kind(scene)[0] for scene in members}
         # A real page is one 6 to 8 s shot by design (docs/plan-purulia-version-3.md part 2).
         alone = len(members) == 1 and real_page(members[0])

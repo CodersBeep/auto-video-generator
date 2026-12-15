@@ -1259,15 +1259,25 @@ def gate_of(gaps):
     return gate
 
 
-def bed_level(speech, span=None):
+PAUSE_LIFT = 10 ** (setting("PAUSE_LIFT_DB", 8) / 20)  # how far the music rises in a documentary's long pause
+LONG_PAUSE = .9  # seconds between words that count as one
+
+
+def bed_level(speech, span=None, through=False):
     """Bed gain against its full level: full where nobody speaks (opening and outro), under the voice while the
-    narrator speaks, and silent in the pauses between lines. `span` is when narration starts and ends overall."""
+    narrator speaks, and silent in the pauses between lines. `span` is when narration starts and ends overall. `through` (documentaries)
+    keeps the music playing through the pauses, and lifts it in a long one: cut to silence, every gap between two
+    sentences sounds like a drop-out (owner, 2026-12-15: "after every sentence there was a break")."""
     if not speech:
         return "1"
     first, last = span or (speech[0][0], speech[-1][1])
     narrating = f"min({ramp(first - OPEN_RAMP, OPEN_RAMP)},1-{ramp(last + .3, CLOSE_RAMP)})"
     level = f"(1-{1 - DUCK_GAIN:.6f}*{narrating})"
-    if pause_gaps(speech):
+    if through:
+        lifts = [f"min({ramp(a, .3)},1-{ramp(b - .3, .3)})" for a, b in pause_gaps(speech) if b - a >= LONG_PAUSE]
+        if lifts:
+            level += f"*(1+{PAUSE_LIFT - 1:.6f}*({'+'.join(lifts)}))"
+    elif pause_gaps(speech):
         level += f"*(1-{1 - PAUSE_FLOOR:.6f}*{pause_gate(speech)})"
     return level
 
@@ -1366,7 +1376,7 @@ def wave_length(path):
 def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=None, *,
         speech=(), beats=(), surroundings=None, fade_in=AMBIENCE_FADE, fade_out=AMBIENCE_FADE, track=None,
         voice_level=VOICE_REFERENCE, music_end=False, piece_duration=None, span=None, bed_levels=(1.0, 1.0),
-        extra=0.0):
+        extra=0.0, through=False):
     """Render a scene's score and ambience against the episode clock. `bed_levels` is the bed's gain (music_levels) at the
     end of the scene before and in this one; a change ramps in over LEVEL_RAMP seconds. `extra` seconds run on past
     the scene's end, so the mix can crossfade this scene's bed into the next one's (JOIN) instead of butting them."""
@@ -1404,7 +1414,7 @@ def bed(ffmpeg, folder, index, count, start, length, scene, name=None, offset=No
         gain = level * 10 ** ((voice_level - VOICE_REFERENCE) / 20)
     before, now = bed_levels
     shift = f"({before:.6f}+{now - before:.6f}*{ramp(0, LEVEL_RAMP)})" if abs(now - before) > 1e-6 else f"{now:.6f}"
-    envelope = f"{gain:.6f}*{shift}*({bed_level(speech, span)})*({score_dynamics(beats)})"
+    envelope = f"{gain:.6f}*{shift}*({bed_level(speech, span, through)})*({score_dynamics(beats)})"
     graph = [f"[0:a]{segment},aresample=48000,volume='{envelope}':eval=frame"
              + (",afade=t=in:d=0.35" if new_piece else "")
              + (f",afade=t=out:st={max(0, length - .4):.6f}:d=0.4" if music_end or index == count - 1 else "")
