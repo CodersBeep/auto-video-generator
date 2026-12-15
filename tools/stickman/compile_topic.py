@@ -528,6 +528,24 @@ def process_scene(beat, show):
     return plain_scene(beat, process=process)
 
 
+def explain_scene(beat, show):
+    """An animated explanation (documentary/Explain.tsx): a drawn subject plays its steps in order, each on its word."""
+    steps = [step if isinstance(step, dict) else {"step": step} for step in show["steps"]]
+    starts = cards.spread(steps, speech_seconds(beat["say"]), cards.EXPLAIN_FIRST, cards.EXPLAIN_GAP,
+                          lambda word: word_time(beat["say"], word))
+    out = []
+    for step, start in zip(steps, starts):
+        item = {"step": step["step"], "start": start}
+        for key in ("label", "at_word"):
+            if step.get(key):
+                item[key] = step[key]
+        out.append(item)
+    explain = {"subject": show["subject"], "steps": out}
+    if show.get("heading"):
+        explain["heading"] = show["heading"]
+    return plain_scene(beat, explain=explain)
+
+
 def cutaway_scene(beat, show):
     """A labelled cross-section drawn by code (documentary/Cutaway.tsx), each part labelled as the voice names it."""
     parts = [part if isinstance(part, dict) else {"part": part} for part in show["parts"]]
@@ -1855,6 +1873,8 @@ def compile_topic(topic, *, stage=True, folder=None):
                 scene = board_scene(beat, show, resolved_photos, finder)
             elif kind in cards.DATA_ITEMS:
                 scene = data_scene(beat, show)
+            elif kind == "explain":
+                scene = explain_scene(beat, show)
             else:
                 scene = cutaway_scene(beat, show)
             if kind in ("photo", "clip") and (atmosphere := show.get("atmosphere") or beat.get("atmosphere")):

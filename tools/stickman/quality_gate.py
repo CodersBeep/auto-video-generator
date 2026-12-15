@@ -86,13 +86,13 @@ HEADING_MAX = 2.5    # seconds a step-by-step card may show only its heading bef
 FACE_RUN_MAX = 4.0   # seconds one face may fill the frame in a row
 ANIMATED_PROPS = {"sundial", "clock", "globe", "flask", "campfire", "candle", "torch", "lamp", "lantern", "brazier",
                   "sacred-flame", "floating-lamps", "coin-stream", "storm-cloud", "lightning"}
-STEPPED = ("process", "compare", "cutaway", "chart", "facts", "board", "cutout")
+STEPPED = ("process", "compare", "cutaway", "explain", "chart", "facts", "board", "cutout")
 BODY_ROLES = ("chapter", "legacy")
 DOCUMENTARY = ("map", "quote", "chronology", "host", "page", *FULL_FRAME)
-DOCUMENTARY_PICTURES = ("map", "quote", "chronology", "host", "page", "document", "photo", "clip", "before_after",
+DOCUMENTARY_PICTURES = ("map", "quote", "chronology", "host", "page", "document", "explain", "photo", "clip", "before_after",
                         "split", "board", "cutout", "chart", *EVIDENCE_KINDS)
 OVERLAYS = ("stamp", "number", "person")
-NAMES = {"chronology": "timeline", "person": "name card", "before_after": "before/after", "kinetic_title": "title"}
+NAMES = {"explain": "explanation", "chronology": "timeline", "person": "name card", "before_after": "before/after", "kinetic_title": "title"}
 # Fields of a scene that are staging, not a component's reveals.
 STAGING = {"timeline", "camera", "actors", "props", "sequence", "setting", "looks", "presence", "line", "narration",
            "music", "shot_kind", "transition_in", "id", "duration", "hold", "card", "lead", "backdrop", "inset",

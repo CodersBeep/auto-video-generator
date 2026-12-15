@@ -28,6 +28,7 @@ import {EndScreenGraphic} from "../documentary/EndScreen";
 import {CornerLogo, SeriesCard} from "../documentary/Series";
 import {PageGraphic} from "../documentary/Page";
 import {RealPageGraphic} from "../documentary/RealPage";
+import {ExplainGraphic} from "../documentary/Explain";
 import {DocumentGraphic} from "../documentary/Document";
 import {CompareGraphic} from "../documentary/Compare";
 import {ProcessGraphic} from "../documentary/Process";
@@ -102,6 +103,7 @@ export function documentaryPicture(episode: EpisodeSpec, scene: EpisodeSpec["sce
     height={height} />;
   if (scene.process) return <ProcessGraphic process={scene.process} episode={episode} theme={theme} t={t} width={width}
     height={height} />;
+  if (scene.explain) return <ExplainGraphic explain={scene.explain} t={t} width={width} height={height} />;
   if (scene.cutaway) return <CutawayGraphic cutaway={scene.cutaway} theme={theme} t={t} width={width} height={height} />;
   if (scene.photo) return <PhotoGraphic photo={scene.photo} theme={theme} t={t} duration={scene.duration} frame={Math.round(t * fps)}
     keyword={isFramedMedia(scene) ? scene.keyword : undefined} />;

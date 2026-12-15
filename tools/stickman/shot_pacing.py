@@ -44,6 +44,8 @@ SHOT_MAX = 4.5
 GRAPHIC_SHOT_MAX = 7.0
 NUMBER_SHOT_MAX = 5.5
 HOST_SHOT_MAX = 8.0
+# An animated explanation plays out whole (docs/plan-purulia-version-3.md part 5: about 8 s).
+EXPLAIN_SHOT_MAX = 9.0
 # Evidence the viewer reads (owner, 2026-12-15: articles and facts explain the story, clips support it). It may hold
 # longer than footage, and the quality gate leaves it out of the fast-cut average.
 READ_SHOT_MAX = 5.5
@@ -76,6 +78,8 @@ def shot_limit(kind, documentary=True):
         return NUMBER_SHOT_MAX
     if kind == "real_page":
         return REAL_PAGE_MAX
+    if kind == "explain":
+        return EXPLAIN_SHOT_MAX
     if kind in READ_SHOWS:
         return READ_SHOT_MAX
     return SHOT_MAX

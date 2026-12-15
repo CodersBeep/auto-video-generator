@@ -11,6 +11,7 @@ import {LIGHTS, MOODS} from "../world/mood";
 import {PRESET_NAMES, expandPreset} from "../rigs/presets";
 import {DEFAULT_THEME} from "../theme/themes";
 import {CUTAWAY_SUBJECT_NAMES, CUTAWAY_SUBJECTS, topDown} from "../documentary/cutaway-subjects";
+import {EXPLAIN_SUBJECT_NAMES, explainStepProblem} from "../documentary/explain-subjects";
 
 /**
  * episode.json: the contract between the Python planner and this renderer.
@@ -1044,6 +1045,30 @@ export const Process = z.object({
 });
 
 export const CUTAWAY_REVEALS = ["one-by-one", "top-down"] as const;
+/**
+ * An animated explanation (documentary/Explain.tsx) of a drawn `subject` (documentary/explain-subjects.ts): every
+ * step of the subject in order, each starting at `start` seconds, with its label (the subject's own when left out).
+ */
+export const Explain = z.object({
+  subject: z.enum(EXPLAIN_SUBJECT_NAMES),
+  steps: z.array(z.object({
+    step: z.string().min(1).max(32),
+    label: overlayCopy(5, 40).optional(),
+    start: seconds,
+    at_word: z.string().trim().min(1).max(32).optional(),
+  }).strict()).min(1).max(6),
+  heading: overlayCopy(8, 48).optional(),
+}).strict().superRefine((explain, ctx) => {
+  const problem = explainStepProblem(explain.subject, explain.steps.map(step => step.step));
+  if (problem) ctx.addIssue({code: "custom", message: problem, path: ["steps"]});
+  explain.steps.forEach((step, i) => {
+    if (i > 0 && step.start < explain.steps[i - 1].start) {
+      ctx.addIssue({code: "custom", message: "steps play in order", path: ["steps", i, "start"]});
+    }
+  });
+});
+export type ExplainSpec = z.infer<typeof Explain>;
+
 /** Most parts a cutaway labels. */
 export const MAX_PARTS = 6;
 
@@ -1337,6 +1362,7 @@ export const Scene = z.preprocess(arrowsForShots, z.object({
   process: Process.optional(),
   /** A labelled cross-section filling the frame. */
   cutaway: Cutaway.optional(),
+  explain: Explain.optional(),
   chart: Chart.optional(),
   facts: Facts.optional(),
   /** Seconds of picture held after the line's last word (a topic beat's `hold`); preview.py adds it after the voice. */
