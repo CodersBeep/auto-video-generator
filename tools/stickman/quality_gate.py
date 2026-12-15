@@ -77,7 +77,13 @@ BARE_PHOTO_SHARE_MAX = 0.25
 TITLE_SHARE_MAX = 0.05
 # Documentary photos sit in the media frame; full-bleed photos are for wide atmosphere shots, at most 1 in 4.
 # Footage plays full screen by default (Dhruv Rathee style), so clips are not counted.
-FULL_BLEED_SHARE_MAX = 0.25
+# Version 3 (docs/plan-purulia-version-3.md part 4): at most half the photo shots sit in the media frame; the rest
+# fill the screen. Each photo holds 2.5 to 4 s with one slow move.
+FRAMED_SHARE_MAX = 0.5
+PHOTO_SECONDS = (2.5, 4.0)
+# Never more than this many clips in a row without a photo, page, document or animation between them (host shots and
+# cards do not count as a break).
+CLIP_RUN_MAX = 2
 PICTURE_MAX = 6.5   # a documentary picture holds one smooth move at most this long before a new picture or part
 STILL_MAX = 8.0      # seconds a picture may sit with nothing new appearing
 REPEAT_MAX = 2       # the same kind of picture at most this many times in a row
@@ -344,6 +350,24 @@ def full_bleed_share(episode):
     return sum(shots), len(shots)
 
 
+def clip_runs(scenes):
+    """[[scene ids]] for each run of more than CLIP_RUN_MAX clip shots with no other picture between them; host shots
+    and cards neither break a run nor count in it."""
+    runs, run = [], []
+    for scene in scenes:
+        if is_card(scene) or scene.get("host"):
+            continue
+        if scene.get("clip") is not None:
+            run.append(scene["id"])
+            continue
+        if len(run) > CLIP_RUN_MAX:
+            runs.append(run)
+        run = []
+    if len(run) > CLIP_RUN_MAX:
+        runs.append(run)
+    return runs
+
+
 def bare_photo(scene):
     photo = scene.get("photo")
     decorations = {"marks", "keyword", "chip", "split", "page"}
@@ -458,9 +482,19 @@ def documentary_pace(episode):
         warnings.append(f"full-screen title cards fill {title_seconds / runtime:.1%} of runtime; aim for at most "
                         f"{TITLE_SHARE_MAX:.0%} and use keyword overlays on footage or marked photos")
     bleed, pictures = full_bleed_share(episode)
-    if pictures and bleed / pictures > FULL_BLEED_SHARE_MAX + 1e-9:
-        warnings.append(f"{bleed} of {pictures} photo shots fill the screen; keep full-bleed photos for wide "
-                        f"atmosphere shots, at most {FULL_BLEED_SHARE_MAX:.0%}, and frame the rest")
+    framed = pictures - bleed
+    if pictures and framed / pictures > FRAMED_SHARE_MAX + 1e-9:
+        warnings.append(f"{framed} of {pictures} photo shots sit in the photo frame; frame at most half and let the "
+                        "rest fill the screen (style: full-bleed)")
+    for scene in scenes:
+        if scene.get("photo") is not None and not is_card(scene) and not (
+                PHOTO_SECONDS[0] - 0.005 <= scene["duration"] <= PHOTO_SECONDS[1] + 0.005):
+            warnings.append(f"shot {scene['id']}: the photo holds {scene['duration']:.1f} s; a photo holds "
+                            f"{PHOTO_SECONDS[0]:g} to {PHOTO_SECONDS[1]:g} s with one slow move")
+    runs = clip_runs(scenes)
+    for run in runs:
+        problems.append(f"shots {', '.join(run)} are {len(run)} clips in a row; put a photo, page or animation "
+                        f"between them (at most {CLIP_RUN_MAX} clips in a row)")
     for title, _, members in chapters(episode):
         count = sum(bool(scene.get("kinetic_title")) for scene in members)
         if count > 1:
@@ -474,7 +508,7 @@ def documentary_pace(episode):
                "bare_photo_share": round(share, 4), "max_bare_photo_share": BARE_PHOTO_SHARE_MAX,
                "consecutive_bare_photos": pairs, "mix_required_over_seconds": DOCUMENTARY_BEAT_MIX,
                "unmixed_beats": unmixed, "full_bleed_shots": bleed, "picture_shots": pictures,
-               "max_full_bleed_share": FULL_BLEED_SHARE_MAX}
+               "max_framed_share": FRAMED_SHARE_MAX, "clip_runs": runs}
     return summary, warnings, problems
 
 

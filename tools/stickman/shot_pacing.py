@@ -44,8 +44,9 @@ SHOT_MAX = 4.5
 GRAPHIC_SHOT_MAX = 7.0
 NUMBER_SHOT_MAX = 5.5
 HOST_SHOT_MAX = 8.0
-# An animated explanation plays out whole (docs/plan-purulia-version-3.md part 5: about 8 s).
-EXPLAIN_SHOT_MAX = 9.0
+# An animated explanation plays out whole (docs/plan-purulia-version-3.md part 5: about 6 to 8 s, with room for the
+# last step to be read).
+EXPLAIN_SHOT_MAX = 10.0
 # Evidence the viewer reads (owner, 2026-12-15: articles and facts explain the story, clips support it). It may hold
 # longer than footage, and the quality gate leaves it out of the fast-cut average.
 READ_SHOT_MAX = 5.5
