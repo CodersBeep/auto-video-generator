@@ -87,7 +87,7 @@ function framingIssue(scene: SceneSpec, ground: number, episode: EpisodeSpec, co
 
 /** Seconds a reader needs after the last line of an overlay has arrived. */
 const READ_HOLD = 1.2;
-const REAL_PAGE_HOLD = 2.0; // explainer_cards.REAL_PAGE_HOLD
+const REAL_PAGE_HOLD = 1.5; // explainer_cards.REAL_PAGE_HOLD
 
 /** Timing and placement rules for the themed overlays (stamp, number reveal) and chapter cards. */
 export function overlayRoom(episode: EpisodeSpec, index: number): number {
@@ -138,8 +138,8 @@ function documentaryProblems(episode: EpisodeSpec, scene: SceneSpec, theme: Them
   if (scene.verdicts) {
     // docs/plan-purulia-version-4.md part 1: over a page, photo, clip, map, split or host shot, on screen long
     // enough to read, and never two at once in the same corner.
-    if (!(scene.page || scene.photo || scene.clip || scene.map || scene.split || scene.host)) {
-      problems.push("a verdict stamp goes over a page, photo, clip, map, split screen or host shot only");
+    if (!(scene.page || scene.photo || scene.clip || scene.map || scene.split || scene.chronology || scene.board || scene.host)) {
+      problems.push("a verdict stamp goes over a page, photo, clip, map, split screen, timeline, board or host shot only");
     }
     if (scene.clip?.soundbite) problems.push("no verdict stamp over a real person's voice clip");
     scene.verdicts.forEach((verdict, i) => {

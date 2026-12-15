@@ -320,7 +320,8 @@ def doc_sequence(scenes, lengths):
         repeated = False
         kept.sort()
         for a, b in zip(kept, kept[1:]):
-            if a[3] == b[3]:
+            # Every verdict lands with its own stamp, so a stamp may follow a stamp.
+            if a[3] == b[3] and not (a[3] == "rubber-stamp" and a[4] == b[4] == HAND):
                 loser = b if b[4] >= a[4] else a
                 kept.remove(loser)
                 drop(loser, "it is the same sound as the one before it")

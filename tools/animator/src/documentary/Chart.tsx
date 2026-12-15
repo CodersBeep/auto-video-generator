@@ -29,7 +29,7 @@ export function ChartGraphic({chart, theme, t, width, height}: {chart: ChartSpec
   const bars = chart.kind === "bar";
   const top = area.top + (chart.unit ? 86 : 58);
   const bottom = area.bottom - (rank ? 45 : 158);
-  const left = area.left + (rank ? area.width * 0.27 : 0);
+  const left = area.left + (rank ? area.width * 0.27 : 84);  // room for the gridline labels inside the safe area
   const right = area.right - (rank ? area.width * 0.13 : 0);
   const span = right - left;
   const column = span / chart.series.length;
@@ -143,7 +143,10 @@ export function ChartGraphic({chart, theme, t, width, height}: {chart: ChartSpec
     {chart.series.map((point, index) => {
       const shown = arrive(t, point.start, DATA_IN);
       if (shown <= 0) return null;
-      const digits = valueText(point.value * shown);
+      // Counting keeps the value's own decimals: 91 climbs 67, 68, 69, never 68.783.
+      const decimals = Math.min(3, String(point.value).split(".")[1]?.length ?? 0);
+      const digits = valueText(Math.abs(point.value) < 0.001 || Math.abs(point.value) >= 1e9 ? point.value * shown
+        : Number((point.value * shown).toFixed(decimals)));
       const valueStyle: React.CSSProperties = {...type, position: "absolute", fontWeight: 700,
         fontFamily: fontStack(theme, "figures"), fontVariantNumeric: "tabular-nums",
         color: point.highlight ? c.highlight : c.ink, opacity: shown};

@@ -827,7 +827,9 @@ export const Photo = z.object({
   at_word: z.string().trim().min(1).max(32).optional(),
 }).strict();
 
-const SplitSide = z.object({...photoFields, licence: photoFields.licence.regex(freeLicence, freeLicenceMessage),
+// A free licence, or a press photo under its on-screen courtesy credit (Split.tsx draws it).
+const SplitSide = z.object({...photoFields,
+  licence: photoFields.licence.regex(new RegExp(`${freeLicence.source}|^courtesy$`, "i"), freeLicenceMessage),
   keyword: Keyword.optional()}).strict();
 export const Split = z.object({...splitFields, source_tag: sourceTag, left: SplitSide, right: SplitSide}).strict();
 export type SplitSpec = z.infer<typeof Split>;

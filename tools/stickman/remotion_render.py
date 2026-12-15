@@ -1034,6 +1034,10 @@ def render_episode(source, work, output, args):
                 break_invalid_holds()
                 found = validate()
             if found:
+                if episode.get("topic"):
+                    # A topic's shot is a page, a photo or a map: its minimal composition is an empty background, which
+                    # once left a document's line on six blank seconds. Stop, so the shot gets fixed.
+                    raise ValueError("The animator cannot draw this episode:\n  " + "\n  ".join(found))
                 quality.warn("Using a minimal composition for scenes the animator still rejects")
                 failing = failures(found)
                 for scene in scenes:

@@ -52,7 +52,10 @@ export function VerdictGraphic({verdict, index = 0, t, width, height}: {verdict:
   const size = height * (words.length > 14 ? 0.062 : 0.078);
   const left = verdict.place === "top-left";
   const x = width * (left ? 0.07 + index * 0.04 : 0.93 - index * 0.04);
-  const y = height * (0.16 + index * 0.17);
+  // The stamp turns about its outer corner: leaning down to the right lifts its far end, so it starts lower to stay in
+  // the safe area; leaning the other way it can sit higher, clear of a page's headline.
+  const tilt = verdictTilt(verdict.text, index);
+  const y = height * ((tilt > 0) === left ? 0.15 : 0.21) + height * index * 0.17;
   const filter = `verdict-rough-${index}`;
   return <div data-verdict={verdict.colour} style={{position: "absolute", inset: 0, pointerEvents: "none"}}>
     <svg width="0" height="0" style={{position: "absolute"}}>
@@ -68,10 +71,10 @@ export function VerdictGraphic({verdict, index = 0, t, width, height}: {verdict:
     <div style={{position: "absolute", left: x, top: y, transformOrigin: left ? "0 0" : "100% 0",
       transform: `translate(${left ? 0 : "-100%"}, 0) translate(${shake}px, ${shake * 0.4}px) ` +
         `rotate(${verdictTilt(verdict.text, index)}deg) scale(${scale})`,
-      opacity: opacity * fade * 0.93, filter: `url(#${filter}) drop-shadow(0 4px 14px #0009)`}}>
+      opacity: opacity * fade * 0.97, filter: `url(#${filter}) drop-shadow(0 4px 14px #0009)`}}>
       <div style={{border: `${size * 0.13}px solid ${ink}`, borderRadius: size * 0.34, padding: `${size * 0.12}px ${size * 0.42}px`,
         color: ink, fontFamily: "'Arial Black', 'Helvetica Neue', Arial, sans-serif", fontWeight: 900, fontSize: size,
-        letterSpacing: "0.06em", lineHeight: 1.05, whiteSpace: "nowrap", background: "#ffffff14",
+        letterSpacing: "0.06em", lineHeight: 1.05, whiteSpace: "nowrap", background: "#fbf5e6e8",
         boxShadow: `inset 0 0 0 ${size * 0.05}px ${ink}55`}}>
         {words}
       </div>

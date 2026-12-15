@@ -25,6 +25,8 @@ export const REAL_PAGE_MOVE = 0;
 const DRIFT = 0.02;
 /** The masthead strip's height, as a share of the frame. */
 export const MASTHEAD_STRIP = 0.1;
+/** Taller than the masthead strip, so its words sit below the safe area's top edge. */
+export const SOURCE_STRIP = 0.145;
 const WORD_SWEEP = 0.3;
 const DIM = 0.22;
 const YELLOW = "#FFE500";
@@ -137,6 +139,16 @@ export function MastheadStrip({real, width, height, t}: {real: Real; width: numb
   </div>;
 }
 
+/** A court scan or a statement has no masthead to show, only more small print: the strip names the document instead. */
+function SourceStrip({source, height, t}: {source: string; height: number; t: number}) {
+  return <div data-masthead style={{position: "absolute", left: 0, right: 0, top: 0, height: height * SOURCE_STRIP,
+    display: "flex", justifyContent: "center", alignItems: "flex-end", paddingBottom: height * 0.012, boxSizing: "border-box",
+    background: "#0d0d0cf2", borderBottom: "1px solid #ffffff22", opacity: Math.min(1, t / 0.25), color: "#f4ecd8",
+    fontFamily: "Georgia, 'Times New Roman', serif", fontSize: height * 0.032, lineHeight: 1.2, whiteSpace: "nowrap"}}>
+    {source.replace(/\s*\|\s*/g, "  ·  ")}
+  </div>;
+}
+
 /** The translation of a marked sentence in another language, under it once the marker has swept it. */
 function Translation({text, top, width, at, t}: {text: string; top: number; width: number; at: number; t: number}) {
   const shown = Math.max(0, Math.min(1, (t - at) / 0.4));
@@ -159,11 +171,14 @@ export function RealPageGraphic({page, t, duration, width, height}: {
   const scale = camera.scale * drift;
   const quote = lineBox(real);
   const cx = width / 2 - (width / 2 - camera.x) * drift;
-  const cy = height / 2 - (height / 2 - camera.y) * drift;
+  // A quote near the top of its page must not leave a black band between the strip and the paper.
+  const strip = height * (page.style === "scan" ? SOURCE_STRIP : MASTHEAD_STRIP);
+  const cy = Math.min(strip, height / 2 - (height / 2 - camera.y) * drift);
   const times = realWordTimes(page, real.words.length);
   const pad = quote.lineHeight * 0.6;
   const swept = page.start + (times.at(-1)?.[1] ?? 0);
-  const below = cy + (quote.bottom + pad) * scale + height * 0.02;
+  // One line lower than the marked lines: the sentence often runs on to the next line, which must stay readable.
+  const below = cy + (quote.bottom + pad + quote.lineHeight * 1.3) * scale + height * 0.02;
   return <AbsoluteFill style={{background: "radial-gradient(ellipse at center, #2b2a28 0%, #0d0d0c 85%)",
     opacity: Math.min(1, t / 0.25)}}>
     <div style={{position: "absolute", left: cx, top: cy, width: real.width, height: real.height,
@@ -200,6 +215,7 @@ export function RealPageGraphic({page, t, duration, width, height}: {
     </div>
     {page.translation && <Translation text={page.translation} top={Math.min(below, height * (1 - CAPTION_ZONE) - 140)}
       width={width} at={swept} t={t} />}
-    <MastheadStrip real={real} width={width} height={height} t={t} />
+    {page.style === "scan" ? <SourceStrip source={page.source} height={height} t={t} />
+      : <MastheadStrip real={real} width={width} height={height} t={t} />}
   </AbsoluteFill>;
 }

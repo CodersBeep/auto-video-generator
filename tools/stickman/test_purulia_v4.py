@@ -1,10 +1,13 @@
 """docs/plan-purulia-version-4.md: verdict stamps, documents that open on the sentence, and the version 3 review's
 fixes (no horn from one word, no clip past a cut or played twice, subtitles and cuts between sentences, pauses)."""
+from pathlib import Path
+
 import pytest
 
 import capture_page
 import clips
 import compile_topic
+import explainer_cards
 import remotion_render
 import review_checks
 import shot_pacing
@@ -193,3 +196,16 @@ def test_the_masthead_is_a_web_pages_top_or_a_documents_first_lines():
     assert capture_page.masthead_box(words, box, web=True) == [0.0, 0.0, 1.0, round(100 / 1400, 5)]
     document = capture_page.masthead_box(words, box, web=False)
     assert 0.18 < document[1] < 300 / 1400 and document[3] == round(100 / 1400, 5)
+
+
+def test_every_verdict_keeps_its_stamp_sound(monkeypatch):
+    monkeypatch.setattr(sound, "doc_playable", lambda name: True)
+    scenes = [{"id": f"s{i}", "sound_off": True, "verdicts": [{"text": "Denied", "start": 1.0}]} for i in range(3)]
+    cues, dropped = sound.doc_sequence(scenes, [30.0] * 3)
+    assert [len(cue) for cue in cues] == [1, 1, 1] and dropped == []
+
+
+def test_the_page_hold_matches_the_animator():
+    """The two were once 1.5 and 2.0 s: the animator refused the page and the render put six blank seconds in."""
+    check = (Path(__file__).parents[1] / "animator/src/spec/check.ts").read_text()
+    assert f"const REAL_PAGE_HOLD = {explainer_cards.REAL_PAGE_HOLD};" in check

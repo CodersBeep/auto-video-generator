@@ -111,7 +111,7 @@ export const StampOver = z.object({
 }).strict();
 const isVerdict = (over: {type: string; style?: string}) => over.type === "stamp" && over.style === "verdict";
 /** Where a verdict may be stamped: over a document, a picture of the story, a map, a split screen or the host. */
-const VERDICT_SHOWS = ["page", "photo", "clip", "map", "split", "host"];
+const VERDICT_SHOWS = ["timeline", "board", "page", "photo", "clip", "map", "split", "host"];
 
 export const NumberOver = z.object({
   type: z.literal("number"),
@@ -450,6 +450,8 @@ const mapBeside = z.object({
   "beside a map goes one photo (file or search) or one clip");
 export const ClipShow = z.object({type: z.literal("clip"), ...clipInput, ...soundbiteInput, frame: clipFrameStyle.optional(), grade: clipGrade,
   cover: z.array(CoverBox).max(3).optional(), text_ok: clipTextOk.optional(),
+  /** The excerpt runs past a cut on purpose: someone looked at every shot in it and each one fits the line. */
+  cuts_ok: z.literal(true).optional(),
   ...topicMarks, caption: label(8, 48).optional(), atmosphere: Atmosphere.optional(), keyword}).strict();
 
 const pagePicture = z.union([z.object({file: CommonsTitle}).strict(), z.object({search: pictureQuery}).strict()]);
@@ -486,6 +488,8 @@ export const PageShow = z.object({
 const splitSide = z.union([
   z.object({file: CommonsTitle, keyword}).strict(),
   z.object({search: pictureQuery, keyword}).strict(),
+  // A named person rarely has a free photo: a press photo with its credit, as a photo show takes.
+  z.object({url: clipSource, courtesy: courtesyText, keyword}).strict(),
 ]);
 export const SplitShow = z.object({type: z.literal("split"), ...splitFields, left: splitSide, right: splitSide}).strict();
 export const WaveShow = z.object({type: z.literal("wave"), ...waveFields}).strict();
@@ -621,7 +625,7 @@ export const Beat = z.object({
       else if (over.text.split(/\s+/).length > 3) issue("a verdict stamp is 1 to 3 words", ["over", index, "text"]);
       if (over.date || over.place || over.sub) issue("a verdict stamp takes text and colour, not a date, place or sub", ["over", index]);
       if (!pictures.some(({show}) => VERDICT_SHOWS.includes(show.type))) {
-        issue("a verdict stamp goes over a page, photo, clip, map, split screen or host shot", ["over", index]);
+        issue("a verdict stamp goes over a page, photo, clip, map, split screen, timeline, board or host shot", ["over", index]);
       }
       if (isSoundbiteBeat(beat)) issue("no verdict stamp over a real person's voice clip", ["over", index]);
     } else {

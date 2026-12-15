@@ -791,7 +791,7 @@ def with_quality(record, target, height=None):
     return record
 
 
-def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False):
+def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False, cuts_ok=False):
     """Download a padded section and cache the exact silent excerpt. With `audio` (a soundbite) the excerpt's own sound
     is cached beside it as a mono WAV of the same seconds, and the record names it as `_audio_src`."""
     if audio and not SOUNDBITE_MIN <= duration <= SOUNDBITE_MAX:
@@ -862,7 +862,7 @@ def prepare_youtube(candidate, *, start, duration, courtesy=None, audio=False):
     else:
         _, frames = probe(target)
         height = None
-    if not audio:
+    if not audio and not cuts_ok:  # cuts_ok: the writer looked at every shot of the excerpt (topic `cuts_ok`)
         check_one_shot(target, start)
     origin = target.with_suffix(".source.json")
     if not origin.is_file():

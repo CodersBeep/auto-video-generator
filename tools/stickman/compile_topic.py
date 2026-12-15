@@ -885,7 +885,8 @@ def prepare_youtube_scenes(pending, notes=None):
                         raise clips.ClipError(problem)
                     bite = soundbites.is_soundbite_show(show)
                     prepared = clips.prepare_youtube(candidate, start=start, duration=duration,
-                                                     courtesy=show.get("courtesy"), audio=bite)
+                                                     courtesy=show.get("courtesy"), audio=bite,
+                                                     **({"cuts_ok": True} if show.get("cuts_ok") else {}))
                     height = prepared.pop("_height", None)
                     if bite:
                         soundbites.attach(scene, show, prepared, clips.FOOTAGE_CACHE)
@@ -926,8 +927,7 @@ def split_scene(beat, show, resolved, ledger):
     split = {key: show[key] for key in ("heading", "colour") if key in show}
     for side in ("left", "right"):
         entry = show[side]
-        split[side] = dict(entry["_photo"] if "_photo" in entry else
-                           resolve_photo(beat, entry["file"], f"{side}.file", resolved))
+        split[side] = dict(show_photo(beat, entry, resolved))
         if keyword := entry.get("keyword"):
             split[side]["keyword"] = keyword_card(beat, keyword, ledger)
     return plain_scene(beat, split=split)

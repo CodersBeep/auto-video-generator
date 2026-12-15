@@ -1,3 +1,4 @@
+import {CAPTION_ZONE} from "../engine/Captions";
 import React from "react";
 import {AbsoluteFill, Freeze, Img, OffthreadVideo, useCurrentFrame, useVideoConfig} from "remotion";
 import {imageUrl} from "../world/image-place";
@@ -167,7 +168,7 @@ export function NumberBehind({behind, t, duration, theme}: {behind: NonNullable<
     {clip && <Freeze frame={frame} active={current !== frame}>
       <OffthreadVideo src={imageUrl(clip.src)} muted style={look} />
     </Freeze>}
-    <CourtesyCredit photo={behind.photo ?? clip} right={credit} bottom="4%" />
+    <CourtesyCredit photo={behind.photo ?? clip} right={credit} bottom={`${CAPTION_ZONE * 100 + 8}%`} />
   </AbsoluteFill>;
 }
 

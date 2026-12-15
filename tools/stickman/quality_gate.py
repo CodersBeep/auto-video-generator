@@ -660,7 +660,7 @@ def sound_report(episode):
         if t2 - t1 < sound.DOC_SPACING - 1e-6:
             problems.append(f"{scene_id} at {clock(t2)}: the {name2} sound is {t2 - t1:.1f} s after the {name1} "
                             f"sound; keep sounds at least {sound.DOC_SPACING:g} s apart")
-        if name1 == name2:
+        if name1 == name2 != "rubber-stamp":  # each verdict stamp lands with its own (sound.doc_sequence)
             problems.append(f"{scene_id} at {clock(t2)}: the {name2} sound plays twice in a row")
     for i, scene in enumerate(scenes):
         if is_soundbite(scene) and cues[i]:

@@ -263,7 +263,7 @@
       {
        "type": "clip",
        "youtube": "CeYXmXemPDY",
-       "start": 97.0,
+       "start": 95.5,
        "caption": "The Antonov at night",
        "grade": "warm",
        "courtesy": "The Arms Drop (2014), re-enactment",
@@ -274,36 +274,14 @@
        }
       },
       {
-       "type": "clip",
-       "youtube": "CeYXmXemPDY",
-       "start": 99.3,
-       "caption": "The cargo hold",
-       "grade": "warm",
-       "courtesy": "The Arms Drop (2014), re-enactment",
-       "at_word": "the"
-      },
-      {
-       "type": "map",
-       "style": "glow",
-       "view": [
-        80.0,
-        19.0,
-        92.0,
-        28.0
-       ],
-       "zoom_from": "country:India",
-       "regions": [
-        "West Bengal"
-       ],
-       "pins": [
-        {
-         "label": "Purulia",
-         "lat": 23.36,
-         "lon": 85.97,
-         "at_word": "Bengal"
-        }
-       ],
-       "at_word": "in"
+       "type": "photo",
+       "file": "File:A cache of weapons is assembled on the deck of the USS Gravely. (26208559076).jpg",
+       "caption": "Kalashnikov rifles like these",
+       "keyword": {
+        "text": "Kalashnikovs",
+        "place": "bottom"
+       },
+       "style": "full-bleed"
       }
      ],
      "sound": [
@@ -319,18 +297,10 @@
      "say": "By morning, cowherds had found huge parachutes in the fields, and the villagers were breaking open crates of rifles and carrying them away.",
      "shows": [
       {
-       "type": "clip",
-       "youtube": "CeYXmXemPDY",
-       "start": 78.0,
-       "caption": "Rows of rifles",
-       "grade": "warm",
-       "courtesy": "The Arms Drop (2014), re-enactment"
-      },
-      {
        "type": "photo",
-       "search": "cargo parachute airdrop",
-       "caption": "Cargo parachutes like these",
-       "at_word": "huge"
+       "file": "File:AMC supports international airdrop at Kunsan AB (9224730).jpg",
+       "caption": "Cargo parachutes like this one",
+       "style": "full-bleed"
       },
       {
        "type": "page",
@@ -350,7 +320,7 @@
          "at_word": "carrying"
         }
        ],
-       "at_word": "open"
+       "at_word": "villagers"
       }
      ]
     },
@@ -359,20 +329,17 @@
      "say": "India had been warned weeks before, so why did nobody stop the plane? And why has the man who admits it never faced an Indian court?",
      "shows": [
       {
-       "type": "clip",
-       "youtube": "CeYXmXemPDY",
-       "start": 73.0,
-       "caption": "Peter Bleach",
-       "grade": "warm",
-       "courtesy": "The Arms Drop (2014), re-enactment",
+       "type": "photo",
+       "file": "File:Antonov An-26B (4893456232).jpg",
+       "caption": "An Antonov, the same type of plane",
        "keyword": {
         "text": "Why did nobody stop the plane?",
         "place": "top"
-       }
+       },
+       "style": "full-bleed"
       },
       {
-       "type": "host",
-       "at_word": "so"
+       "type": "host"
       },
       {
        "type": "page",
@@ -383,8 +350,7 @@
        "image": "captures/independent-headline.png",
        "capture": {
         "from": "https://www.independent.co.uk/news/uk/crime/up-in-arms-the-bizarre-case-of-the-british-gunrunner-the-indian-rebels-and-the-missing-dane-2230475.html"
-       },
-       "at_word": "has"
+       }
       }
      ],
      "think": 0.6
@@ -407,11 +373,12 @@
        "start": 56.0,
        "caption": "The dealer meets his customer",
        "grade": "warm",
-       "courtesy": "The Arms Drop (2014), re-enactment"
+       "courtesy": "The Arms Drop (2014), re-enactment",
+       "cuts_ok": true
       },
       {
        "type": "number",
-       "at_word": "Danish",
+       "at_word": "asks",
        "value": "2,500",
        "label": "Assault rifles requested",
        "behind": {
@@ -429,21 +396,29 @@
        "youtube": "XHZ-fTvdLw8",
        "start": 144.6,
        "caption": "Peter Bleach in Calcutta",
-       "grade": "warm"
+       "grade": "warm",
+       "keyword": {
+        "text": "Peter Bleach",
+        "sub": "British arms dealer",
+        "place": "top"
+       }
       },
       {
        "type": "photo",
-       "search": "Niels Holck",
        "caption": "Niels Holck, alias Kim Davy",
-       "at_word": "himself"
+       "at_word": "calls",
+       "url": "https://asset.dr.dk/drdk/drupal-images/crop/2023/06/23/1687531584_scanpix-20101101-161310-6.jpg?im=SmartCrop%2Csize%3D%281200%2C675%29",
+       "courtesy": "Scanpix / DR",
+       "style": "full-bleed"
       },
       {
        "type": "number",
-       "at_word": "Holck",
+       "at_word": "Interpol",
        "value": "46",
        "label": "False names, says Interpol",
        "behind": {
-        "search": "Niels Holck"
+        "url": "https://asset.dr.dk/drdk/drupal-images/crop/2024/08/29/1724928477_scanpix-20240501-110350-l_0.jpg?im=SmartCrop%2Csize%3D%281200%2C675%29",
+        "courtesy": "Scanpix / DR"
        }
       }
      ],
@@ -453,8 +428,8 @@
        "style": "tag",
        "name": "Kim Davy",
        "role": "Real name Niels Holck",
-       "at_word": "Davy",
-       "duration": 2.5
+       "at_word": "calls",
+       "duration": 3.0
       }
      ]
     },
@@ -464,12 +439,6 @@
      "shows": [
       {
        "type": "host"
-      },
-      {
-       "type": "photo",
-       "search": "Kalashnikov rifles",
-       "caption": "Kalashnikov rifles",
-       "at_word": "Davy"
       },
       {
        "type": "map",
@@ -506,33 +475,16 @@
       {
        "type": "clip",
        "youtube": "CeYXmXemPDY",
-       "start": 52.0,
+       "start": 50.4,
        "caption": "A call to London, re-enacted",
        "grade": "warm",
        "courtesy": "The Arms Drop (2014), re-enactment",
-       "at_word": "Bleach"
-      },
-      {
-       "type": "clip",
-       "youtube": "XHZ-fTvdLw8",
-       "start": 149.5,
-       "caption": "Peter Bleach in Calcutta",
-       "grade": "warm",
-       "at_word": "of"
+       "at_word": "phoned",
+       "cuts_ok": true
       },
       {
        "type": "host",
-       "at_word": "police"
-      }
-     ],
-     "over": [
-      {
-       "type": "person",
-       "style": "tag",
-       "name": "Peter Bleach",
-       "role": "British arms dealer",
-       "at_word": "Defence",
-       "duration": 2.5
+       "at_word": "he"
       }
      ]
     },
@@ -592,18 +544,20 @@
       },
       {
        "type": "photo",
-       "file": "File:Russian Air Force Antonov An-26 Dvurekov-3.jpg",
+       "file": "File:Antonov An-26B (4893456232).jpg",
        "caption": "The same type of plane, an Antonov",
-       "at_word": "of"
+       "at_word": "into",
+       "style": "full-bleed"
       },
       {
        "type": "clip",
        "youtube": "CeYXmXemPDY",
-       "start": 76.5,
+       "start": 75.9,
        "caption": "The crates, re-enacted",
        "grade": "warm",
        "courtesy": "The Arms Drop (2014), re-enactment",
-       "at_word": "They're"
+       "at_word": "They're",
+       "cuts_ok": true
       },
       {
        "type": "page",
@@ -616,7 +570,7 @@
         "from": "https://web.archive.org/web/20110121081225id_/http://cbi.gov.in/dop/judgements/padc.pdf",
         "page": 3
        },
-       "at_word": "boxes"
+       "at_word": "carry"
       }
      ],
      "over": [
@@ -645,97 +599,85 @@
     {
      "id": "route",
      "say": "The plane flies to Karachi, then crosses into India and lands at Varanasi to refuel.",
-     "shows": [
-      {
-       "type": "map",
-       "style": "glow",
-       "view": [
-        24.0,
-        12.0,
-        92.0,
-        48.0
-       ],
-       "pins": [
-        {
-         "label": "Burgas",
+     "show": {
+      "type": "map",
+      "style": "glow",
+      "view": [
+       24.0,
+       12.0,
+       92.0,
+       48.0
+      ],
+      "pins": [
+       {
+        "label": "Burgas",
+        "lat": 42.57,
+        "lon": 27.52,
+        "at": 0.2
+       },
+       {
+        "label": "Karachi",
+        "lat": 24.91,
+        "lon": 67.16,
+        "at_word": "Karachi,"
+       },
+       {
+        "label": "Varanasi",
+        "lat": 25.45,
+        "lon": 82.86,
+        "at_word": "India"
+       }
+      ],
+      "routes": [
+       {
+        "from": {
          "lat": 42.57,
-         "lon": 27.52,
-         "at": 0.2
+         "lon": 27.52
         },
-        {
-         "label": "Karachi",
+        "to": {
          "lat": 24.91,
-         "lon": 67.16,
-         "at_word": "Karachi,"
+         "lon": 67.16
         },
-        {
-         "label": "Varanasi",
+        "at": 0.4,
+        "curve": -0.12,
+        "vehicle": "plane"
+       },
+       {
+        "from": {
+         "lat": 24.91,
+         "lon": 67.16
+        },
+        "to": {
          "lat": 25.45,
-         "lon": 82.86,
-         "at_word": "India"
-        }
-       ],
-       "routes": [
-        {
-         "from": {
-          "lat": 42.57,
-          "lon": 27.52
-         },
-         "to": {
-          "lat": 24.91,
-          "lon": 67.16
-         },
-         "at": 0.4,
-         "curve": -0.12,
-         "vehicle": "plane"
+         "lon": 82.86
         },
-        {
-         "from": {
-          "lat": 24.91,
-          "lon": 67.16
-         },
-         "to": {
-          "lat": 25.45,
-          "lon": 82.86
-         },
-         "at_word": "India",
-         "curve": -0.12,
-         "vehicle": "plane"
-        }
-       ]
-      },
-      {
-       "type": "photo",
-       "search": "Antonov An-26 landing",
-       "caption": "An Antonov landing",
-       "at_word": "lands"
-      }
-     ]
+        "at_word": "India",
+        "curve": -0.12,
+        "vehicle": "plane"
+       }
+      ]
+     }
     },
     {
      "id": "runway",
      "say": "Now imagine it. A plane packed with guns sits on an Indian runway for around 4 hours, and nobody looks inside.",
      "shows": [
       {
-       "type": "host"
+       "type": "clip",
+       "youtube": "y7t1ToRx4NQ",
+       "start": 79.0,
+       "caption": "Waiting at the plane's door",
+       "grade": "warm",
+       "courtesy": "The Arms Drop (2014), re-enactment"
       },
       {
        "type": "number",
-       "at_word": "runway",
+       "at_word": "sits",
        "value": "4 hours",
        "label": "On the runway at Varanasi",
        "behind": {
-        "search": "Antonov An-26 parked on apron"
+        "file": "File:Antonov An-26 Curl 02 blue (8608153774).jpg"
        }
-      },
-      {
-       "type": "clip",
-       "youtube": "y7t1ToRx4NQ",
-       "start": 84.0,
-       "caption": "A man at the plane's door",
-       "grade": "warm",
-       "courtesy": "The Arms Drop (2014), re-enactment",
-       "at_word": "and"
       }
      ]
     },
@@ -752,50 +694,8 @@
        "courtesy": "The Arms Drop (2014), re-enactment"
       },
       {
-       "type": "map",
-       "at_word": "at",
-       "style": "glow",
-       "view": [
-        78.0,
-        19.0,
-        92.0,
-        29.0
-       ],
-       "pins": [
-        {
-         "label": "Varanasi",
-         "lat": 25.45,
-         "lon": 82.86,
-         "at": 0.1
-        },
-        {
-         "label": "Purulia",
-         "lat": 23.36,
-         "lon": 85.97,
-         "at": 0.6
-        }
-       ],
-       "routes": [
-        {
-         "from": {
-          "lat": 25.45,
-          "lon": 82.86
-         },
-         "to": {
-          "lat": 23.36,
-          "lon": 85.97
-         },
-         "at": 0.3,
-         "curve": -0.1,
-         "vehicle": "plane"
-        }
-       ]
-      },
-      {
-       "type": "photo",
-       "search": "Indian Air Force MiG-21",
-       "caption": "An Indian Air Force fighter",
-       "at_word": "Air"
+       "type": "host",
+       "at_word": "Bleach"
       }
      ]
     },
@@ -805,8 +705,9 @@
      "shows": [
       {
        "type": "photo",
-       "search": "cargo airdrop from aircraft",
-       "caption": "An air drop like this one"
+       "file": "File:Night airdrop (10214936333).jpg",
+       "caption": "A night air drop like this one",
+       "style": "full-bleed"
       },
       {
        "type": "host",
@@ -832,106 +733,86 @@
          "at_word": "metres"
         }
        ]
-      },
-      {
-       "type": "photo",
-       "file": "File:AK-47 type II Part DM-ST-89-01131.jpg",
-       "caption": "The rifles that fell",
-       "at_word": "so"
       }
      ]
     },
     {
      "id": "phuket",
      "say": "The plane just keeps going, to Calcutta for fuel, and then to Phuket, a beach resort in Thailand.",
-     "shows": [
-      {
-       "type": "host"
-      },
-      {
-       "type": "map",
-       "style": "glow",
-       "view": [
-        78.0,
-        5.0,
-        104.0,
-        28.0
-       ],
-       "pins": [
-        {
-         "label": "Purulia",
+     "show": {
+      "type": "map",
+      "style": "glow",
+      "view": [
+       78.0,
+       5.0,
+       104.0,
+       28.0
+      ],
+      "pins": [
+       {
+        "label": "Purulia",
+        "lat": 23.36,
+        "lon": 85.97,
+        "at": 0.1
+       },
+       {
+        "label": "Calcutta",
+        "lat": 22.65,
+        "lon": 88.45,
+        "at": 0.8
+       },
+       {
+        "label": "Phuket",
+        "lat": 8.11,
+        "lon": 98.31,
+        "at": 1.6
+       }
+      ],
+      "routes": [
+       {
+        "from": {
          "lat": 23.36,
-         "lon": 85.97,
-         "at": 0.1
+         "lon": 85.97
         },
-        {
-         "label": "Calcutta",
+        "to": {
          "lat": 22.65,
-         "lon": 88.45,
-         "at": 0.8
+         "lon": 88.45
         },
-        {
-         "label": "Phuket",
+        "at": 0.3,
+        "vehicle": "plane"
+       },
+       {
+        "from": {
+         "lat": 22.65,
+         "lon": 88.45
+        },
+        "to": {
          "lat": 8.11,
-         "lon": 98.31,
-         "at": 1.6
-        }
-       ],
-       "routes": [
-        {
-         "from": {
-          "lat": 23.36,
-          "lon": 85.97
-         },
-         "to": {
-          "lat": 22.65,
-          "lon": 88.45
-         },
-         "at": 0.3,
-         "vehicle": "plane"
+         "lon": 98.31
         },
-        {
-         "from": {
-          "lat": 22.65,
-          "lon": 88.45
-         },
-         "to": {
-          "lat": 8.11,
-          "lon": 98.31
-         },
-         "at": 1.0,
-         "curve": 0.15,
-         "vehicle": "plane"
-        }
-       ],
-       "at_word": "to"
-      }
-     ]
+        "at": 1.0,
+        "curve": 0.15,
+        "vehicle": "plane"
+       }
+      ]
+     }
     },
     {
      "id": "hotel",
      "say": "The next morning, Bleach turns on the TV in his hotel room, and the lead story on BBC World News is his guns.",
      "shows": [
       {
-       "type": "host"
-      },
-      {
        "type": "photo",
-       "search": "CRT television set 1990s",
-       "caption": "A hotel TV",
-       "at_word": "on"
-      },
-      {
-       "type": "clip",
-       "youtube": "XHZ-fTvdLw8",
-       "start": 30.0,
-       "caption": "The guns on the news",
-       "grade": "warm",
-       "at_word": "lead",
+       "file": "File:Vintage television (Unsplash).jpg",
+       "caption": "He sees it on TV",
        "keyword": {
         "text": "BBC World News",
         "place": "top"
-       }
+       },
+       "style": "full-bleed"
+      },
+      {
+       "type": "host"
       }
      ]
     },
@@ -1189,23 +1070,15 @@
        "at_word": "The"
       },
       {
-       "type": "split",
+       "type": "photo",
+       "url": "https://asset.dr.dk/drdk/drupal-images/crop/2024/08/29/1724912914_scanpix-20240501-111342-3.jpg?im=SmartCrop%2Csize%3D%281200%2C675%29",
+       "courtesy": "Scanpix / DR",
+       "caption": "Niels Holck in Denmark",
+       "style": "full-bleed",
        "at_word": "and",
-       "colour": "orange",
-       "left": {
-        "search": "Peter Bleach arms dealer",
-        "keyword": {
-         "text": "Life sentence",
-         "place": "bottom"
-        }
-       },
-       "right": {
-        "search": "Niels Holck",
-        "keyword": {
-         "text": "Home in Denmark",
-         "place": "bottom",
-         "at_word": "home"
-        }
+       "keyword": {
+        "text": "Home in Denmark",
+        "place": "bottom"
        }
       }
      ]
@@ -1213,27 +1086,6 @@
     {
      "id": "freed",
      "say": "The Latvians were pardoned in 2000, and Bleach in 2004, after eight years in an Indian jail.",
-     "shows": [
-      {
-       "type": "page",
-       "style": "article",
-       "source": "Frontline | 27 February 2004",
-       "text": "On July 22, 2000, five Latvian pilots, sentenced to life imprisonment along with Bleach, were pardoned by President K.R. Narayanan.",
-       "highlight": "were pardoned",
-       "image": "captures/frontline-pardoned.png",
-       "capture": {
-        "from": "https://frontline.thehindu.com/other/article30221314.ece"
-       }
-      },
-      {
-       "type": "clip",
-       "youtube": "XHZ-fTvdLw8",
-       "start": 15.0,
-       "caption": "The crew under guard",
-       "grade": "warm",
-       "at_word": "after"
-      }
-     ],
      "over": [
       {
        "type": "stamp",
@@ -1248,7 +1100,18 @@
        "name": "cell-door",
        "at_word": "jail"
       }
-     ]
+     ],
+     "show": {
+      "type": "page",
+      "style": "article",
+      "source": "Frontline | 27 February 2004",
+      "text": "On July 22, 2000, five Latvian pilots, sentenced to life imprisonment along with Bleach, were pardoned by President K.R. Narayanan.",
+      "highlight": "were pardoned",
+      "image": "captures/frontline-pardoned.png",
+      "capture": {
+       "from": "https://frontline.thehindu.com/other/article30221314.ece"
+      }
+     }
     },
     {
      "id": "cliff-three",
@@ -1331,6 +1194,16 @@
     {
      "id": "too-late",
      "say": "That registered post reached them after the arms drop. The guns flew in all the way from Bulgaria, and they still beat a letter from Delhi.",
+     "over": [
+      {
+       "type": "stamp",
+       "style": "verdict",
+       "text": "Too late",
+       "colour": "red",
+       "at_word": "after"
+      }
+     ],
+     "think": 0.6,
      "shows": [
       {
        "type": "clip",
@@ -1351,43 +1224,29 @@
        ]
       },
       {
-       "type": "timeline",
-       "at_word": "The",
-       "heading": "The letter lost the race",
-       "focus": 1,
-       "events": [
-        {
-         "year": "17 Dec 1995",
-         "label": "The guns land",
-         "photo": {
-          "file": "File:AK-47 type II Part DM-ST-89-01131.jpg"
-         },
-         "at_word": "The"
-        },
-        {
-         "year": "After 17 Dec",
-         "label": "The letter arrives",
-         "photo": {
-          "search": "registered post envelope India"
-         },
-         "at_word": "still"
+       "type": "split",
+       "at_word": "guns",
+       "colour": "orange",
+       "left": {
+        "file": "File:Antonov An-26B (4893456232).jpg",
+        "keyword": {
+         "text": "Guns: from Bulgaria",
+         "place": "bottom"
         }
-       ]
+       },
+       "right": {
+        "file": "File:Red Postoffice box in Kolkata.jpg",
+        "keyword": {
+         "text": "Letter: from Delhi",
+         "place": "bottom"
+        }
+       }
       },
       {
-       "type": "host"
+       "type": "host",
+       "at_word": "they"
       }
-     ],
-     "over": [
-      {
-       "type": "stamp",
-       "style": "verdict",
-       "text": "Too late",
-       "colour": "red",
-       "at_word": "after"
-      }
-     ],
-     "think": 0.6
+     ]
     },
     {
      "id": "theory",
@@ -1400,9 +1259,11 @@
        "type": "board",
        "items": [
         {
-         "id": "question",
-         "kind": "note",
-         "text": "A blunder, or a plan?"
+         "id": "davy",
+         "kind": "photo",
+         "url": "https://asset.dr.dk/drdk/drupal-images/crop/2023/06/23/1687531584_scanpix-20101101-161310-6.jpg?im=SmartCrop%2Csize%3D%281200%2C675%29",
+         "courtesy": "Scanpix / DR",
+         "caption": "Kim Davy"
         },
         {
          "id": "claim",
@@ -1419,7 +1280,7 @@
        ],
        "strings": [
         [
-         "question",
+         "davy",
          "claim"
         ],
         [
@@ -1429,11 +1290,8 @@
        ],
        "circles": [
         "claim"
-       ]
-      },
-      {
-       "type": "host",
-       "at_word": "and"
+       ],
+       "at_word": "Davy"
       }
      ],
      "over": [
@@ -1455,9 +1313,10 @@
       },
       {
        "type": "photo",
-       "search": "Ananda Marga",
-       "caption": "Ananda Marga, a religious group",
-       "at_word": "used"
+       "file": "File:Ananda Marga tilhengere.jpg",
+       "caption": "Followers of Ananda Marga",
+       "at_word": "used",
+       "style": "full-bleed"
       },
       {
        "type": "page",
@@ -1484,9 +1343,9 @@
        "view": "country:Denmark",
        "pins": [
         {
-         "label": "Hillerød",
-         "lat": 55.93,
-         "lon": 12.31
+         "label": "Copenhagen",
+         "lat": 55.68,
+         "lon": 12.57
         }
        ]
       },
@@ -1528,7 +1387,7 @@
       {
        "type": "clip",
        "youtube": "CeYXmXemPDY",
-       "start": 93.0,
+       "start": 90.2,
        "caption": "Kim Davy in Denmark",
        "grade": "warm",
        "courtesy": "The Arms Drop (2014)",
@@ -1539,7 +1398,7 @@
       },
       {
        "type": "host",
-       "at_word": "decides"
+       "at_word": "once"
       }
      ]
     },

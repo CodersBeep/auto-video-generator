@@ -345,7 +345,7 @@ Every picture has a `type`. Real photos carry the cinematic look; cards explain 
 | Type | Use it for | Main fields |
 | --- | --- | --- |
 | `photo` | A real photo with a slow 3D move; use `clip` for real video (see below) | `file` or `search`, `caption`, `move`, `focus`, `keyword`, `style`, `grade` |
-| `split` | Two photos side by side with a glowing divider (then and now, two rivals) | `left`, `right` (each `file` or `search` plus `keyword`), `heading`, `colour` |
+| `split` | Two photos side by side with a glowing divider (then and now, two rivals) | `left`, `right` (each `file`, `search`, or `url` with `courtesy`, plus `keyword`), `heading`, `colour` |
 | `cutout` | A photo cut out on a coloured grid, with icons popping around it | `file` or `search`, `label`, `colour`, `icons`, `keyword` |
 | `map` | Where something is | `view`, `zoom_from`, `heading`, `pins`, `routes`, `base` (`paper`, `relief`, `flat`), `style: "glow"` (satellite look, glowing regions), `beside` (a photo or clip panel next to a glowing map) |
 | `title` | A big glowing word or counting number | `text`, `sub`, `style` (`count` counts up) |
@@ -747,10 +747,14 @@ dimmed, behind the figure. A courtesy or YouTube clip is never played again this
 
 What docs/plan-purulia-version-4.md added. The Purulia topic uses all of it.
 
+**Clips that cross a cut.** `check` refuses a silent clip that runs past a cut in its video. When you have looked at every
+shot inside it and each one fits the line (crates, then the rifles in them), write `"cuts_ok": true` on the clip. Always
+look at the frames: a caption must name what is really on screen.
+
 **Verdict stamps.** `{"type": "stamp", "style": "verdict", "text": "Denied", "colour": "red", "at_word": "deny"}` in
 `over` slams the source's own verdict on the shot that speaks its word, with a rubber-stamp sound. 1 to 3 words, `red`
 for a no and `green` for a yes; at most 2 a shot, never over a real person's voice clip. It goes over a page, photo,
-clip, map, split screen or host shot and stays inside that shot. `check` notes a verdict whose words the line does not
+clip, map, split screen, timeline, board or host shot and stays inside that shot. `check` notes a verdict whose words the line does not
 say, and refuses more than 8 in one video.
 
 **Overlays go by the shot they land on.** In a beat of several `shows`, an overlay with an `at_word` sits on the shot
