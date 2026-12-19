@@ -159,7 +159,9 @@ RECORDED_DOC_SOUNDS = ("propeller-plane", "propeller-hum", "cabin-hum", "paper-s
                        "rubber-stamp", "camera-shutter",
                        # Version 4 (docs/plan-purulia-version-4.md part 6): the crate, the low hit, the cell door and
                        # the night crickets play too, once their CC0 recordings are in SOUND_DIR (assets/README.md).
-                       "crate-land", "low-hit", "cell-door", "crickets")
+                       "crate-land", "low-hit", "cell-door", "crickets",
+                       # Roopkund: a cold wind under the hook and the hailstorm; CC0 recordings wind-1/wind-2
+                       "wind")
 # The recorded folder each synthesized bed borrows while it has no recordings of its own.
 RECORDED_MOOD = {"tense-pulse": "tense", "quiet-mystery": "mystery", "slow-build": "mystery", "sad-sparse": "sad"}
 DOC_PAPERS = ("page", "document", "wiki")

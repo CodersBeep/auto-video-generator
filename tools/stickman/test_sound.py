@@ -6,6 +6,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+import compile_topic
+import quality_gate
+import remotion_render
 import sound
 
 
@@ -231,6 +234,29 @@ class CueTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
 class RenderTests(unittest.TestCase):
+    def test_documentary_mixes_only_the_hand_picked_wind_recording(self):
+        beat = {"id": "hook", "say": "A cold wind sweeps the mountain.", "sound": {"name": "wind"}}
+        scene = {"id": "hook", "narration": beat["say"], "duration": 8.0, "setting": {"id": "mountains"}}
+        episode = {"documentary": True, "scenes": [scene]}
+        compile_topic.place_sounds([scene], {"hook": ["hook"]}, {"hook": compile_topic.sound_spec(beat)})
+
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(sound, "PLACEHOLDERS", False), \
+                unittest.mock.patch.object(sound, "_convert", wraps=sound._convert) as convert, \
+                unittest.mock.patch.object(sound, "ambience_loop", wraps=sound.ambience_loop) as ambience_loop, \
+                unittest.mock.patch.object(sound, "place", wraps=sound.place) as place:
+            self.assertEqual(([], []), quality_gate.sound_report(episode))
+            work = Path(folder)
+            remotion_render.mix_episode_audio(episode, [None], work, "ffmpeg")
+            ambience_loop.assert_not_called()
+
+            effects = [clip for clip in place.call_args.args[1] if clip.path.name.startswith("sfx-")]
+            self.assertEqual(1, len(effects))
+            effect = effects[0]
+            self.assertEqual((0.3, 6.0, sound.LONG_FADE), (effect.at, effect.end - effect.start, effect.fade))
+            sources = [call.args[1][:2] for call in convert.call_args_list if call.args[2] == effect.path]
+            self.assertEqual([["-i", str(sound.SOUND_DIR / "wind-1.ogg")]], sources)
+
     def test_ambience_uses_recordings_and_fallback_is_quieter(self):
         with tempfile.TemporaryDirectory() as folder:
             work = Path(folder)
@@ -240,7 +266,8 @@ class RenderTests(unittest.TestCase):
                     self.assertIsNotNone(real)
                     path, gain = sound.ambience_loop("ffmpeg", work, name)
                     self.assertGreater(sound.wave_length(path), 8, real)
-                    self.assertAlmostEqual(-50, sound.integrated_level("ffmpeg", path, f"volume={gain}"), delta=.3)
+                    target = sound.VOICE_REFERENCE - sound.AMBIENCE_BELOW_VOICE
+                    self.assertAlmostEqual(target, sound.integrated_level("ffmpeg", path, f"volume={gain}"), delta=.3)
             with tempfile.TemporaryDirectory() as missing, unittest.mock.patch.object(sound, "SOUND_DIR", Path(missing)):
                 path, gain = sound.ambience_loop("ffmpeg", Path(missing), "wind")
                 self.assertAlmostEqual(-62, sound.integrated_level("ffmpeg", path, f"volume={gain}"), delta=1)
@@ -276,8 +303,9 @@ class RenderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with unittest.mock.patch.object(sound, "SOUND_DIR", Path(folder)):
                 library = sound.render("ffmpeg", Path(folder))
-            self.assertEqual(set(sound.SOUNDS), set(library))
-            for name, (paths, _) in library.items():
+            self.assertEqual(set(sound.SOUNDS) | {f"accent:{name}" for name in sound.SOUNDS}, set(library))
+            for name in sound.SOUNDS:
+                paths, _ = library[name]
                 path = paths[0]
                 stats = subprocess.run(["ffmpeg", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
                                        capture_output=True, text=True).stderr
