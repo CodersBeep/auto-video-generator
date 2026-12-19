@@ -810,6 +810,8 @@ def mix_episode_audio(episode, voices, work, ffmpeg, headlines=(), title=None, s
     track, piece_start, piece_end = None, 0.0, 0
     effect_turns = {}
     ambiences = [() if i in bites else loops for i, loops in enumerate(sound.ambience_sequence(scenes))]
+    if documentary:
+        ambiences = [tuple(loop for loop in loops if loop != "wind") for loops in ambiences]
     starts = [0]
     for scene in scenes:
         elapsed += scene["duration"]
