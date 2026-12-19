@@ -159,16 +159,191 @@
       "source": "https://www.nature.com/articles/s41467-019-11357-9",
       "publisher": "Nature Communications",
       "quote": "Radiocarbon dating reveals at least two key phases of deposition of human remains separated by around one thousand years"
+    },
+    {
+      "id": "trek-days",
+      "claim": "The usual trek from Lohajung often takes five days.",
+      "value": "5 days",
+      "source": "https://en.wikipedia.org/wiki/Roopkund",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "trek-km",
+      "claim": "The Lohajung–Wan–Bedni Bugyal route to Roopkund is 53 km.",
+      "value": "53 km",
+      "source": "https://en.wikipedia.org/wiki/Roopkund",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "settlement",
+      "claim": "Roopkund is almost 35 km from the nearest human settlement.",
+      "value": "35 km",
+      "source": "https://www.downtoearth.org.in/environment/skeleton--lake-10032",
+      "publisher": "Down To Earth"
+    },
+    {
+      "id": "melt-month",
+      "claim": "The skeletons are visible for about one month when the ice melts.",
+      "value": "1 month",
+      "source": "https://en.wikipedia.org/wiki/Roopkund",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "asi-1950s",
+      "claim": "The Anthropological Survey of India studied the skeletons in the 1950s.",
+      "value": "1950s",
+      "source": "https://en.wikipedia.org/wiki/Roopkund",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "tests-1960s",
+      "claim": "1960s tests dated the remains to between the 12th and 15th centuries AD.",
+      "value": "1960s",
+      "source": "https://www.downtoearth.org.in/environment/skeleton--lake-10032",
+      "publisher": "Down To Earth"
+    },
+    {
+      "id": "docu-2003",
+      "claim": "A National Geographic team retrieved about 30 skeletons in 2003, some with flesh attached.",
+      "value": "2003",
+      "source": "https://en.wikipedia.org/wiki/Roopkund",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "retrieved-30",
+      "claim": "About 30 skeletons were retrieved in 2003.",
+      "value": "30 skeletons",
+      "source": "https://en.wikipedia.org/wiki/Roopkund",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "older-300",
+      "claim": "Higham's dating put the deaths at least 300 years older than any earlier analysis.",
+      "value": "300 years",
+      "source": "https://www.outlookindia.com/society/bones-of-a-riddle-news-225620",
+      "publisher": "Outlook, 30 Oct 2004"
+    },
+    {
+      "id": "samples-76",
+      "claim": "76 skeletal samples were taken at the Anthropological Survey of India, Kolkata.",
+      "value": "76",
+      "source": "https://www.nature.com/articles/s41467-019-11357-9",
+      "publisher": "Nature Communications"
+    },
+    {
+      "id": "men-23",
+      "claim": "Of the 38 individuals, 23 were genetic males.",
+      "value": "23 men",
+      "source": "https://www.nature.com/articles/s41467-019-11357-9",
+      "publisher": "Nature Communications"
+    },
+    {
+      "id": "women-15",
+      "claim": "Of the 38 individuals, 15 were genetic females.",
+      "value": "15 women",
+      "source": "https://www.nature.com/articles/s41467-019-11357-9",
+      "publisher": "Nature Communications"
+    },
+    {
+      "id": "malay-82",
+      "claim": "The Southeast Asian individual's ancestry modelled as about 82% Malay-related.",
+      "value": "82%",
+      "source": "https://www.nature.com/articles/s41467-019-11357-9",
+      "publisher": "Nature Communications"
+    },
+    {
+      "id": "gap-200",
+      "claim": "Two South Asian individuals date to 675–769 CE and 894–985 CE, about 200 years apart.",
+      "value": "200 years",
+      "source": "https://www.nature.com/articles/s41467-019-11357-9",
+      "publisher": "Nature Communications"
+    },
+    {
+      "id": "fractures-3",
+      "claim": "Three individuals had unhealed compression fractures.",
+      "value": "3",
+      "source": "https://www.nature.com/articles/s41467-019-11357-9",
+      "publisher": "Nature Communications"
+    },
+    {
+      "id": "buried-600",
+      "claim": "Scientists estimated as many as 600 bodies may still be buried in snow and ice by the lake.",
+      "value": "600 bodies",
+      "source": "https://www.downtoearth.org.in/environment/skeleton--lake-10032",
+      "publisher": "Down To Earth"
+    },
+    {
+      "id": "hc-2018",
+      "claim": "On 21 August 2018 the Uttarakhand High Court banned overnight camping in the high meadows.",
+      "value": "21 August 2018",
+      "source": "https://ibtimes.co.in/uttarakhand-trekkers-left-disappointed-after-hc-bans-night-stay-high-meadows-779627",
+      "publisher": "IBTimes India"
+    },
+    {
+      "id": "trishul",
+      "claim": "Trishul peak is 7,120 m high.",
+      "value": "7,120 m",
+      "source": "https://en.wikipedia.org/wiki/Roopkund",
+      "publisher": "Wikipedia"
+    },
+    {
+      "id": "maharashtra-3",
+      "claim": "Lalji Singh's team found three samples with mutations found only in a group from Maharashtra.",
+      "value": "3",
+      "source": "https://www.downtoearth.org.in/environment/skeleton--lake-10032",
+      "publisher": "Down To Earth"
+    },
+    {
+      "id": "garhwal-2",
+      "claim": "Two other samples matched people living in Garhwal.",
+      "value": "2",
+      "source": "https://www.downtoearth.org.in/environment/skeleton--lake-10032",
+      "publisher": "Down To Earth"
+    },
+    {
+      "id": "raj-jat-2026",
+      "claim": "The Nanda Devi Raj Jat was held in 2026, reaching Bedni Bugyal.",
+      "value": "2026",
+      "source": "https://commons.wikimedia.org/wiki/File:Nanda_Badi_Jat-Raj_Jat_2026_at_Bedni_Bugyal..jpg",
+      "publisher": "Wikimedia Commons"
+    },
+    {
+      "id": "inscriptions",
+      "claim": "Temple inscriptions from the 8th to 10th centuries suggest the pilgrimage is old.",
+      "value": "10th centuries",
+      "source": "https://www.nature.com/articles/s41467-019-11357-9",
+      "publisher": "Nature Communications"
+    },
+    {
+      "id": "raj-jat-2014",
+      "claim": "Himalayan Films documented the 2014 Nanda Devi Raj Jat.",
+      "value": "2014",
+      "source": "https://www.youtube.com/watch?v=s3JiYJmdh4k",
+      "publisher": "Himalayan Films"
+    },
+    {
+      "id": "i6943",
+      "claim": "Individual I6943 dates to 675-769 CE.",
+      "value": "675-769 CE",
+      "source": "https://www.nature.com/articles/s41467-019-11357-9",
+      "publisher": "Nature Communications"
+    },
+    {
+      "id": "i6941",
+      "claim": "Individual I6941 dates to 894-985 CE.",
+      "value": "894-985 CE",
+      "source": "https://www.nature.com/articles/s41467-019-11357-9",
+      "publisher": "Nature Communications"
     }
   ],
   "chapters": [
     {
       "id": "open",
       "role": "cold_open",
+      "score": "tense-pulse",
       "beats": [
         {
           "id": "melt",
-          "say": "Every summer, when the ice melts on one small lake high in the Himalayas, the dead come back up.",
           "shows": [
             {
               "type": "clip",
@@ -194,11 +369,11 @@
             "name": "wind",
             "at_word": "Every",
             "until_word": "dead"
-          }
+          },
+          "say": "Every summer, when the ice melts on one small lake high in the Himalayas, the dead come back up."
         },
         {
           "id": "proof",
-          "say": "Skulls, bones, leather slippers, even bodies with flesh still on them: more than three hundred people.",
           "shows": [
             {
               "type": "photo",
@@ -222,11 +397,11 @@
               "value": "300",
               "label": "People whose remains were found"
             }
-          ]
+          ],
+          "say": "Skulls, bones, leather slippers, even bodies with flesh still on them: more than three hundred people."
         },
         {
           "id": "question",
-          "say": "So since 1942, people have asked the same thing: who were they? And the answer is stranger than any ghost story.",
           "shows": [
             {
               "type": "host"
@@ -251,25 +426,28 @@
               "at_word": "Since",
               "duration": 2.5
             }
-          ]
+          ],
+          "say": "So since 1942, people have asked the same thing: who were they? And the answer is stranger than any ghost story."
         }
-      ],
-      "score": "tense-pulse"
+      ]
     },
     {
       "id": "lake",
       "role": "chapter",
       "title": "The Lake",
+      "score": "quiet-mystery",
+      "backdrop": {
+        "file": "File:Roopkund Lake.jpg"
+      },
       "outline": {
-        "person": "Hari Kishan Madhwal, forest ranger",
-        "want": "to explain the bones he found ringing the lake in 1942",
-        "obstacle": "it is wartime, and the British fear a hidden Japanese invasion",
-        "question": "If not soldiers, who were these dead?"
+        "person": "The lake itself",
+        "want": "to stay hidden under ice",
+        "obstacle": "one month of melt every summer",
+        "question": "Who left all this here?"
       },
       "beats": [
         {
           "id": "place",
-          "say": "This is Roopkund, only about forty metres across, at five thousand and twenty-nine metres in Uttarakhand.",
           "shows": [
             {
               "type": "map",
@@ -294,11 +472,251 @@
               ],
               "heading": "Roopkund, 5,029 m above sea level"
             }
+          ],
+          "say": "This is Roopkund, only about forty metres across, at five thousand and twenty-nine metres in Uttarakhand."
+        },
+        {
+          "id": "bowl",
+          "say": "It sits in a bowl of rock and scree at the foot of Trishul, and the nearest village is almost thirty-five kilometres away.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Roopkund Lake.jpg",
+              "caption": "The lake in its bowl of scree",
+              "move": "pan-left",
+              "marks": [
+                {
+                  "kind": "circle",
+                  "x": 0.5,
+                  "y": 0.62,
+                  "r": 0.09,
+                  "color": "yellow",
+                  "at": 0.35
+                }
+              ]
+            },
+            {
+              "type": "number",
+              "value": "35 km",
+              "label": "To the nearest village",
+              "at_word": "nearest"
+            }
           ]
         },
         {
+          "id": "trishul",
+          "say": "Above it towers Trishul, the trident, at seven thousand one hundred and twenty metres, the mountain named after Shiva's weapon.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Trishul.jpg",
+              "caption": "Trishul, above Roopkund",
+              "move": "push-in",
+              "keyword": {
+                "text": "Trishul",
+                "sub": "the trident",
+                "place": "top"
+              },
+              "style": "full-bleed"
+            },
+            {
+              "type": "number",
+              "value": "7,120 m",
+              "label": "Height of Trishul"
+            }
+          ]
+        },
+        {
+          "id": "trek",
+          "say": "Even today, you'd walk for about five days to reach it, through forests, then high meadows, then snow.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "ReJM3C2j-ZU",
+              "start": 378,
+              "caption": "Forest on the way up",
+              "grade": "warm",
+              "cover": [
+                {
+                  "box": [
+                    0.1,
+                    0.09,
+                    0.24,
+                    0.12
+                  ],
+                  "kind": "blur"
+                }
+              ]
+            },
+            {
+              "type": "clip",
+              "youtube": "GjxKh7fnmKE",
+              "start": 140,
+              "caption": "Camp in the high meadows",
+              "grade": "warm"
+            }
+          ]
+        },
+        {
+          "id": "frozen",
+          "say": "For most of the year the lake is frozen solid. But for about one month, when the ice pulls back, its shore starts to show what it's been hiding.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:22 A mysterious lake.jpg",
+              "caption": "Roopkund, frozen over",
+              "style": "full-bleed",
+              "move": "pull-out",
+              "keyword": {
+                "text": "Visible one month a year",
+                "place": "bottom"
+              }
+            },
+            {
+              "type": "clip",
+              "youtube": "ReJM3C2j-ZU",
+              "start": 1180,
+              "caption": "The ice wall above the lake",
+              "grade": "warm",
+              "cover": [
+                {
+                  "box": [
+                    0.1,
+                    0.09,
+                    0.24,
+                    0.12
+                  ],
+                  "kind": "blur"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "objects",
+          "say": "Bones, scattered and piled. Wooden tools, iron spearheads, rings, glass bangles and leather slippers, as if a whole crowd had stopped walking at once.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "ReJM3C2j-ZU",
+              "start": 1216.5,
+              "caption": "Bones piled at the shore",
+              "grade": "warm",
+              "cover": [
+                {
+                  "box": [
+                    0.1,
+                    0.09,
+                    0.24,
+                    0.12
+                  ],
+                  "kind": "blur"
+                }
+              ]
+            },
+            {
+              "type": "page",
+              "style": "article",
+              "source": "Wikipedia | Roopkund",
+              "text": "Along with the skeletons, wooden artefacts, iron spearheads, leather slippers, and rings were also found.",
+              "highlight": "iron spearheads",
+              "image": "captures/roopkund-wiki-artefacts.png",
+              "capture": {
+                "from": "https://en.wikipedia.org/wiki/Roopkund"
+              },
+              "at_word": "iron"
+            }
+          ]
+        },
+        {
+          "id": "preserved",
+          "say": "And the cold has done something eerie here. Some of the dead weren't just bones; their bodies were preserved, flesh and all.",
+          "shows": [
+            {
+              "type": "host"
+            },
+            {
+              "type": "clip",
+              "youtube": "ReJM3C2j-ZU",
+              "start": 1200,
+              "caption": "Remains under the ice",
+              "grade": "warm",
+              "keyword": {
+                "text": "Preserved by the cold",
+                "place": "bottom"
+              },
+              "cover": [
+                {
+                  "box": [
+                    0.1,
+                    0.09,
+                    0.24,
+                    0.12
+                  ],
+                  "kind": "blur"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "mystery",
+          "say": "Locals call it the Mystery Lake. Most of the world would come to know it as Skeleton Lake.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "GjxKh7fnmKE",
+              "start": 113.5,
+              "caption": "Animals grazing below the lake",
+              "grade": "warm"
+            },
+            {
+              "type": "photo",
+              "file": "File:Roopkund - The Mystery Lake.jpg",
+              "caption": "The Mystery Lake",
+              "move": "push-in",
+              "style": "full-bleed",
+              "keyword": {
+                "text": "Skeleton Lake",
+                "place": "top"
+              }
+            }
+          ]
+        },
+        {
+          "id": "report",
+          "say": "But nobody outside the mountains paid attention, until a forest ranger reported it in the middle of a world war.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Ali Bugyal.jpg",
+              "caption": "The meadows below Roopkund",
+              "move": "pan-left",
+              "style": "full-bleed"
+            },
+            {
+              "type": "number",
+              "value": "1942",
+              "label": "The year it was finally reported"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "war",
+      "role": "chapter",
+      "title": "The War Scare",
+      "score": "slow-build",
+      "outline": {
+        "person": "Hari Kishan Madhwal, forest ranger",
+        "want": "to explain the bones he found in 1942",
+        "obstacle": "wartime fear of a Japanese invasion",
+        "question": "If not soldiers, who were these dead?"
+      },
+      "beats": [
+        {
           "id": "ranger",
-          "say": "In 1942, a forest ranger named Hari Kishan Madhwal climbed up to its shore and found it ringed with human bones.",
           "shows": [
             {
               "type": "person",
@@ -324,11 +742,11 @@
                 }
               ]
             }
-          ]
+          ],
+          "say": "In 1942, a forest ranger named Hari Kishan Madhwal climbed up to its shore and found it ringed with human bones."
         },
         {
           "id": "war",
-          "say": "It was wartime, so the British feared what you'd fear too: a Japanese force, frozen to death sneaking into India.",
           "shows": [
             {
               "type": "host"
@@ -345,11 +763,31 @@
                 "place": "top"
               }
             }
+          ],
+          "say": "It was wartime, so the British feared what you'd fear too: a Japanese force, frozen to death sneaking into India."
+        },
+        {
+          "id": "checked",
+          "say": "So the British had it investigated, because a hidden army in the Himalayas was the last thing they needed.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "GjxKh7fnmKE",
+              "start": 288.5,
+              "caption": "The climb up to the lake",
+              "grade": "warm"
+            },
+            {
+              "type": "photo",
+              "file": "File:Mysterious Skeleton Roopkund Lake Trek route4.jpg",
+              "caption": "The route the officials climbed",
+              "move": "pan-right",
+              "style": "full-bleed"
+            }
           ]
         },
         {
           "id": "too-old",
-          "say": "But the bones were far too old, and women lay among them, so these weren't soldiers.",
           "shows": [
             {
               "type": "page",
@@ -372,11 +810,71 @@
               "at_word": "old,"
             }
           ],
-          "think": 1.0
+          "think": 1.0,
+          "say": "But the bones were far too old, and women lay among them, so these weren't soldiers."
+        },
+        {
+          "id": "theories",
+          "say": "Other theories followed. Maybe it was an army lost in the snow, or a band of merchants caught in a storm, or even the victims of an epidemic.",
+          "shows": [
+            {
+              "type": "process",
+              "heading": "Other theories",
+              "steps": [
+                {
+                  "text": "A lost army or caravan",
+                  "at_word": "army"
+                },
+                {
+                  "text": "Victims of an epidemic",
+                  "at_word": "or"
+                }
+              ]
+            },
+            {
+              "type": "host",
+              "framing": "close",
+              "at_word": "even"
+            }
+          ]
+        },
+        {
+          "id": "asi",
+          "say": "In the 1950s, the Anthropological Survey of India studied the remains, and later tests in the 1960s guessed they died somewhere between the twelfth and fifteenth centuries.",
+          "shows": [
+            {
+              "type": "timeline",
+              "heading": "Early answers",
+              "events": [
+                {
+                  "year": "1950s",
+                  "label": "Anthropological Survey study",
+                  "at_word": "In"
+                },
+                {
+                  "year": "1960s",
+                  "label": "Dated, very roughly",
+                  "at_word": "later"
+                }
+              ]
+            },
+            {
+              "type": "host"
+            }
+          ]
+        },
+        {
+          "id": "vague",
+          "say": "That's a window of centuries, which tells you almost nothing about who these people were.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close"
+            }
+          ]
         },
         {
           "id": "villages",
-          "say": "So who were they? The villages below the mountain already had an answer.",
           "shows": [
             {
               "type": "host"
@@ -387,28 +885,76 @@
               "caption": "Devotees at Latu Devta temple, Chamoli",
               "style": "full-bleed"
             }
-          ]
+          ],
+          "say": "So who were they? The villages below the mountain already had an answer."
         }
-      ],
-      "score": "quiet-mystery",
-      "backdrop": {
-        "file": "File:Roopkund Lake.jpg"
-      }
+      ]
     },
     {
       "id": "curse",
       "role": "chapter",
       "title": "The Curse",
+      "score": "tense-pulse",
       "outline": {
-        "person": "Subhash Walimbe, anthropologist at Deccan College",
-        "want": "to test the village song against the skulls",
-        "obstacle": "the site is disturbed, the bones are scattered and centuries old",
-        "question": "Did one storm really kill them all?"
+        "person": "Raja Jasdhaval of Kanauj, in the legend",
+        "want": "a royal pilgrimage to Nanda Devi",
+        "obstacle": "the goddess's anger",
+        "question": "Could a song be the true record?"
       },
       "beats": [
         {
+          "id": "king",
+          "say": "The story goes that a king of Kanauj, Raja Jasdhaval, set out on pilgrimage to the goddess Nanda Devi, with his pregnant queen, Rani Balampa.",
+          "shows": [
+            {
+              "type": "person",
+              "name": "Raja Jasdhaval",
+              "role": "King of Kanauj, in the legend",
+              "face": false
+            },
+            {
+              "type": "photo",
+              "file": "File:Nanda Badi Jat-Raj Jat 2026 at Bedni Bugyal..jpg",
+              "caption": "Raj Jat pilgrims at Bedni Bugyal, 2026",
+              "style": "full-bleed",
+              "move": "push-in"
+            }
+          ]
+        },
+        {
+          "id": "party",
+          "say": "He brought servants, and a troupe of dancers, and as they climbed, the pilgrimage turned into a party.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "s3JiYJmdh4k",
+              "start": 2520,
+              "caption": "Dancers on the 2014 Raj Jat",
+              "grade": "warm",
+              "courtesy": "Himalayan Films",
+              "cover": [
+                {
+                  "box": [
+                    0.86,
+                    0.0,
+                    0.12,
+                    0.14
+                  ],
+                  "kind": "blur"
+                }
+              ],
+              "keyword": {
+                "text": "Servants and dancers",
+                "place": "bottom"
+              }
+            },
+            {
+              "type": "host"
+            }
+          ]
+        },
+        {
           "id": "song",
-          "say": "Women there sing of the goddess Nanda Devi, and of a king whose rowdy party defiled her sanctuary.",
           "shows": [
             {
               "type": "clip",
@@ -439,13 +985,13 @@
                 "sub": "the mountain goddess",
                 "place": "top"
               },
-              "at_word": "king"
+              "at_word": "goddess"
             }
-          ]
+          ],
+          "say": "Women there still sing of what happened next, of a goddess enraged that outsiders had defiled her sanctuary."
         },
         {
           "id": "iron",
-          "say": "So she rained death on them, the song says, with hailstones as hard as iron.",
           "shows": [
             {
               "type": "page",
@@ -463,11 +1009,119 @@
             "name": "wind",
             "at_word": "rained"
           },
-          "think": 1.0
+          "think": 1.0,
+          "say": "So she rained death on them, the song says, with hailstones as hard as iron."
         },
         {
+          "id": "latu",
+          "say": "In another telling, it's the local deity, Latu, who punishes them, and the storm hurls the whole party into the lake.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "J4YCiVjrZ6M",
+              "start": 128,
+              "caption": "Storm clouds over the trail",
+              "grade": "warm",
+              "keyword": {
+                "text": "Latu",
+                "sub": "the local deity",
+                "place": "top"
+              }
+            },
+            {
+              "type": "host",
+              "at_word": "and"
+            }
+          ]
+        },
+        {
+          "id": "rajjat",
+          "say": "And this isn't a forgotten tale. Pilgrims on the Nanda Devi Raj Jat still pass this lake, every twelve years.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "s3JiYJmdh4k",
+              "start": 3360,
+              "caption": "Raj Jat pilgrims at Roopkund, 2014",
+              "grade": "warm",
+              "courtesy": "Himalayan Films",
+              "cover": [
+                {
+                  "box": [
+                    0.86,
+                    0.0,
+                    0.12,
+                    0.14
+                  ],
+                  "kind": "blur"
+                }
+              ]
+            },
+            {
+              "type": "number",
+              "value": "12 years",
+              "label": "Between each Raj Jat"
+            }
+          ]
+        },
+        {
+          "id": "inscriptions",
+          "say": "Temple inscriptions nearby, from the eighth to the tenth centuries, hint that the pilgrimage itself may date back to that era.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Temple Of Maa Nanda at Homkund..jpg",
+              "caption": "A Nanda Devi shrine on the route",
+              "move": "pull-out",
+              "focus": "center",
+              "style": "full-bleed"
+            },
+            {
+              "type": "page",
+              "style": "scan",
+              "source": "Nature Communications | 20 August 2019",
+              "text": "…inscriptions in nearby temples dating to between the 8th and 10th centuries suggest potential earlier origins.",
+              "highlight": "between the 8th and 10th centuries",
+              "image": "captures/nature-inscriptions.png",
+              "capture": {
+                "from": "https://upload.wikimedia.org/wikipedia/commons/5/53/S41467-019-11357-9.pdf",
+                "page": 7
+              }
+            }
+          ]
+        },
+        {
+          "id": "test",
+          "say": "You'd think that's just a ghost story. But in 2003, a team of scientists went up to test it.",
+          "shows": [
+            {
+              "type": "host"
+            },
+            {
+              "type": "clip",
+              "youtube": "J4YCiVjrZ6M",
+              "start": 52,
+              "caption": "Cloud over the mountains",
+              "grade": "warm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storm",
+      "role": "chapter",
+      "title": "The Hailstorm",
+      "score": "slow-build",
+      "outline": {
+        "person": "Subhash Walimbe, anthropologist at Deccan College",
+        "want": "to test the song against the skulls",
+        "obstacle": "scattered, disturbed, centuries-old bones",
+        "question": "Did one storm really kill them all?"
+      },
+      "beats": [
+        {
           "id": "team",
-          "say": "But in 2004, scientists working with a National Geographic documentary examined the skulls.",
           "shows": [
             {
               "type": "host"
@@ -479,11 +1133,171 @@
               "caption": "Remains in the snow at Roopkund",
               "grade": "warm"
             }
+          ],
+          "say": "Working with a National Geographic documentary, they brought down about thirty skeletons, and some still had flesh attached."
+        },
+        {
+          "id": "amazed",
+          "say": "\"We were amazed by what we found,\" said Pramod Joglekar of Deccan College. Besides skeletons, they found bodies with the flesh intact.",
+          "shows": [
+            {
+              "type": "person",
+              "name": "Pramod Joglekar",
+              "role": "Bio-archaeologist, Deccan College, Pune",
+              "face": false
+            },
+            {
+              "type": "page",
+              "style": "article",
+              "source": "Down To Earth | 31 August 2005",
+              "text": "\"In addition to skeletons, we discovered bodies with the flesh intact, perfectly preserved in the icy ground.\"",
+              "highlight": "bodies with the flesh intact",
+              "image": "captures/dte-flesh-intact.png",
+              "capture": {
+                "from": "https://indiaenvironmentportal.org.in/news-clippings/skeleton-lake"
+              },
+              "at_word": "Besides"
+            }
+          ]
+        },
+        {
+          "id": "bangles",
+          "say": "They also found glass bangles, a ring, a spear, bamboo staves and leather shoes. Bangles meant there were women in the group.",
+          "shows": [
+            {
+              "type": "process",
+              "heading": "Found beside the bones",
+              "steps": [
+                {
+                  "text": "Glass bangles",
+                  "at_word": "bangles,"
+                },
+                {
+                  "text": "A ring, a spear, shoes",
+                  "at_word": "spear,"
+                }
+              ]
+            },
+            {
+              "type": "host",
+              "at_word": "meant"
+            }
+          ]
+        },
+        {
+          "id": "two-types",
+          "say": "When they studied the bones, the dead split into two kinds: a larger group, and smaller people with a dent in the skull.",
+          "shows": [
+            {
+              "type": "photo",
+              "url": "https://media.springernature.com/full/springer-static/image/art%3A10.1038%2Fs41467-019-11357-9/MediaObjects/41467_2019_11357_Fig1_HTML.png",
+              "courtesy": "Harney et al. 2019, Nature Communications (CC BY 4.0)",
+              "crop": [
+                0.51,
+                0.0,
+                0.49,
+                0.489
+              ],
+              "caption": "Remains studied at the lake",
+              "move": "pan-right"
+            },
+            {
+              "type": "compare",
+              "heading": "Two kinds of dead",
+              "left": {
+                "title": "Larger group"
+              },
+              "right": {
+                "title": "Smaller group"
+              },
+              "rows": [
+                {
+                  "label": "Build",
+                  "left": "Larger",
+                  "right": "Smaller",
+                  "at_word": "larger"
+                },
+                {
+                  "label": "Skull",
+                  "left": "No dent",
+                  "right": "Dent on top",
+                  "at_word": "dent"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "porters",
+          "say": "That dent is what a head strap leaves after years of carrying loads, so the shorter people looked like local porters.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "s3JiYJmdh4k",
+              "start": 3290,
+              "caption": "Loads carried up toward Roopkund, 2014",
+              "grade": "warm",
+              "courtesy": "Himalayan Films",
+              "cover": [
+                {
+                  "box": [
+                    0.86,
+                    0.0,
+                    0.12,
+                    0.14
+                  ],
+                  "kind": "blur"
+                }
+              ]
+            },
+            {
+              "type": "host"
+            }
+          ]
+        },
+        {
+          "id": "dna-hint",
+          "say": "Early DNA tests in Hyderabad tied three samples to Maharashtra, and two to Garhwal.",
+          "shows": [
+            {
+              "type": "map",
+              "style": "glow",
+              "view": [
+                68.0,
+                8.0,
+                90.0,
+                33.0
+              ],
+              "regions": [
+                "Maharashtra",
+                "Uttarakhand"
+              ],
+              "pins": [
+                {
+                  "label": "Hyderabad lab",
+                  "lat": 17.39,
+                  "lon": 78.49,
+                  "at_word": "Hyderabad"
+                },
+                {
+                  "label": "Maharashtra",
+                  "lat": 18.52,
+                  "lon": 73.86,
+                  "at_word": "Maharashtra,"
+                },
+                {
+                  "label": "Garhwal",
+                  "lat": 30.26,
+                  "lon": 79.73,
+                  "at_word": "Garhwal"
+                }
+              ],
+              "heading": "Early DNA clues"
+            }
           ]
         },
         {
           "id": "cracks",
-          "say": "Subhash Walimbe of Deccan College found short, deep cracks on top of the skulls, made by round objects the size of cricket balls.",
           "shows": [
             {
               "type": "person",
@@ -502,11 +1316,11 @@
                 "from": "https://indiaenvironmentportal.org.in/news-clippings/skeleton-lake"
               }
             }
-          ]
+          ],
+          "say": "Then Subhash Walimbe of Deccan College found short, deep cracks on top of the skulls, made by round objects the size of cricket balls."
         },
         {
           "id": "from-above",
-          "say": "Something had fallen from the sky, and Oxford dated the deaths to about 850 AD.",
           "shows": [
             {
               "type": "process",
@@ -526,11 +1340,54 @@
                 }
               ]
             }
+          ],
+          "say": "Something had fallen from the sky, and Oxford dated the deaths to about 850 AD."
+        },
+        {
+          "id": "older",
+          "say": "That was at least three hundred years older than any earlier test, and the lab said everybody had died at the same time.",
+          "shows": [
+            {
+              "type": "number",
+              "value": "300 years",
+              "label": "Older than any earlier date"
+            },
+            {
+              "type": "host",
+              "at_word": "lab"
+            }
+          ]
+        },
+        {
+          "id": "neat",
+          "say": "So the picture looked neat: pilgrims from the plains, local porters carrying their loads, and one deadly storm that caught them all.",
+          "shows": [
+            {
+              "type": "host",
+              "framing": "close"
+            },
+            {
+              "type": "clip",
+              "youtube": "ReJM3C2j-ZU",
+              "start": 1126,
+              "caption": "Trekkers climbing by night",
+              "grade": "warm",
+              "cover": [
+                {
+                  "box": [
+                    0.1,
+                    0.09,
+                    0.24,
+                    0.12
+                  ],
+                  "kind": "blur"
+                }
+              ]
+            }
           ]
         },
         {
           "id": "song-true",
-          "say": "So the song was right, you'd think: one hailstorm, one night. Case closed, until somebody read their DNA.",
           "shows": [
             {
               "type": "host",
@@ -550,25 +1407,25 @@
               "style": "full-bleed",
               "at_word": "Case"
             }
-          ]
+          ],
+          "say": "So the song was right, you'd think: one hailstorm, one night. Case closed, until somebody read their DNA."
         }
-      ],
-      "score": "tense-pulse"
+      ]
     },
     {
       "id": "dna",
       "role": "chapter",
       "title": "The DNA",
+      "score": "quiet-mystery",
       "outline": {
-        "person": "The 2019 Nature Communications team (Hyderabad and Harvard)",
+        "person": "The 2019 Nature Communications team",
         "want": "to learn who the dead were from their genes",
-        "obstacle": "the story everyone already believes: one storm, one group",
-        "question": "Why are people from the Mediterranean in a Himalayan lake?"
+        "obstacle": "the story everyone believes: one storm, one group",
+        "question": "Why are Mediterranean people in a Himalayan lake?"
       },
       "beats": [
         {
           "id": "paper",
-          "say": "In 2019, a team from Hyderabad and Harvard read the DNA of thirty-eight skeletons.",
           "shows": [
             {
               "type": "clip",
@@ -594,33 +1451,101 @@
               },
               "at_word": "read"
             }
+          ],
+          "say": "In 2019, a team from Hyderabad and Harvard read the DNA of thirty-eight skeletons."
+        },
+        {
+          "id": "samples",
+          "say": "They drilled bone powder from seventy-six samples kept by the Anthropological Survey in Kolkata, and checked their results in two separate labs.",
+          "shows": [
+            {
+              "type": "number",
+              "value": "76",
+              "label": "Bone samples, Anthropological Survey of India"
+            },
+            {
+              "type": "host",
+              "at_word": "checked"
+            }
+          ]
+        },
+        {
+          "id": "sexes",
+          "say": "First surprise: twenty-three were men and fifteen were women. That's not an army.",
+          "shows": [
+            {
+              "type": "chart",
+              "kind": "bar",
+              "heading": "The 38 dead, by sex",
+              "source": "Harney et al. 2019",
+              "series": [
+                {
+                  "label": "Men",
+                  "value": 23,
+                  "at_word": "twenty-three"
+                },
+                {
+                  "label": "Women",
+                  "value": 15,
+                  "highlight": true,
+                  "at_word": "fifteen"
+                }
+              ]
+            }
           ]
         },
         {
           "id": "indians",
-          "say": "So far, no surprise: twenty-three were South Asian, like most people in India today.",
           "shows": [
             {
               "type": "number",
               "value": "23",
               "label": "South Asian ancestry"
             }
+          ],
+          "say": "So far, no surprise: twenty-three were South Asian, like most people in India today."
+        },
+        {
+          "id": "diverse",
+          "say": "But even they weren't one group. Their DNA came from a mix of communities across South Asia.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "s3JiYJmdh4k",
+              "start": 1406,
+              "caption": "Pilgrims from many villages, Raj Jat 2014",
+              "grade": "warm",
+              "courtesy": "Himalayan Films",
+              "cover": [
+                {
+                  "box": [
+                    0.86,
+                    0.0,
+                    0.12,
+                    0.14
+                  ],
+                  "kind": "blur"
+                }
+              ]
+            },
+            {
+              "type": "host"
+            }
           ]
         },
         {
           "id": "guess",
-          "say": "And the other fifteen? Where would you guess they came from? Tibet, maybe, or Nepal?",
           "shows": [
             {
               "type": "host",
               "framing": "close"
             }
           ],
-          "think": 1.2
+          "think": 1.2,
+          "say": "And the other fifteen? Where would you guess they came from? Tibet, maybe, or Nepal?"
         },
         {
           "id": "reveal",
-          "say": "Fourteen came from the eastern Mediterranean, closest to Greeks and Cretans, and one from Southeast Asia.",
           "shows": [
             {
               "type": "map",
@@ -656,11 +1581,11 @@
           "sound": {
             "name": "low-hit",
             "at_word": "Fourteen"
-          }
+          },
+          "say": "Fourteen came from the eastern Mediterranean, closest to Greeks and Cretans, and one from Southeast Asia."
         },
         {
           "id": "dates",
-          "say": "And here's the strange part. The Indians died around 800 CE, but the Mediterranean group died around 1800 CE.",
           "shows": [
             {
               "type": "clip",
@@ -696,11 +1621,11 @@
               ],
               "at_word": "Indians"
             }
-          ]
+          ],
+          "say": "And here's the strange part. The Indians died around 800 CE, but the Mediterranean group died around 1800 CE."
         },
         {
           "id": "gap",
-          "say": "That's two disasters, roughly a thousand years apart, at the same tiny lake.",
           "shows": [
             {
               "type": "timeline",
@@ -718,36 +1643,110 @@
                 }
               ]
             }
+          ],
+          "say": "That's two disasters, roughly a thousand years apart, at the same tiny lake."
+        },
+        {
+          "id": "refute",
+          "say": "The paper says it plainly: these findings refute the idea that everyone here died in a single catastrophe.",
+          "shows": [
+            {
+              "type": "page",
+              "style": "scan",
+              "source": "Nature Communications | 20 August 2019",
+              "text": "These findings refute previous suggestions that the skeletons of Roopkund Lake were deposited in a single catastrophic event.",
+              "highlight": "refute previous suggestions",
+              "image": "captures/nature-refute.png",
+              "capture": {
+                "from": "https://upload.wikimedia.org/wikipedia/commons/5/53/S41467-019-11357-9.pdf",
+                "page": 2
+              }
+            }
           ]
         },
         {
           "id": "not-hail",
-          "say": "So the hailstorm can't explain everyone. Who were these strangers, and what brought them here?",
           "shows": [
             {
               "type": "host",
               "framing": "close"
             }
           ],
-          "think": 0.8
+          "think": 0.8,
+          "say": "So the hailstorm can't explain everyone. Who were these strangers, and what brought them here?"
         }
-      ],
-      "score": "slow-build"
+      ]
     },
     {
-      "id": "unknown",
+      "id": "strangers",
       "role": "chapter",
-      "title": "Still Unknown",
+      "title": "The Strangers",
+      "score": "tense-pulse",
       "outline": {
-        "person": "The 2019 team, and the historians they hand the case to",
-        "want": "to name the Mediterranean dead",
-        "obstacle": "no record found, and the bones are disappearing",
-        "question": "Will anyone identify them before the evidence is gone?"
+        "person": "The Mediterranean dead",
+        "want": "to be identified",
+        "obstacle": "no record, no relatives, no artefacts left",
+        "question": "Will anyone find their names?"
       },
       "beats": [
         {
+          "id": "generations",
+          "say": "Even the Indian dead didn't die together. Two of them died roughly two hundred years apart.",
+          "shows": [
+            {
+              "type": "timeline",
+              "heading": "Two South Asian dead",
+              "events": [
+                {
+                  "year": "675-769 CE",
+                  "label": "One died",
+                  "at_word": "Indian"
+                },
+                {
+                  "year": "894-985 CE",
+                  "label": "Another died",
+                  "at_word": "Two"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "diet",
+          "say": "Their bones even record their diets: the Mediterranean group ate wheat, barley or rice, while some of the Indians ate millet.",
+          "shows": [
+            {
+              "type": "host"
+            },
+            {
+              "type": "compare",
+              "heading": "What their bones say they ate",
+              "left": {
+                "title": "Mediterranean group"
+              },
+              "right": {
+                "title": "South Asian group"
+              },
+              "rows": [
+                {
+                  "label": "Main plants",
+                  "left": "Wheat, barley, rice",
+                  "right": "Varied",
+                  "at_word": "wheat,"
+                },
+                {
+                  "label": "Millet",
+                  "left": "No",
+                  "right": "Some",
+                  "at_word": "millet."
+                }
+              ],
+              "at_word": "Mediterranean"
+            }
+          ]
+        },
+        {
           "id": "alexander",
-          "say": "You might think they were Indo-Greeks, left behind by Alexander the Great.",
           "shows": [
             {
               "type": "photo",
@@ -758,11 +1757,11 @@
                 "place": "top"
               }
             }
-          ]
+          ],
+          "say": "You might think the strangers were Indo-Greeks, left behind by Alexander the Great."
         },
         {
           "id": "ruled-out",
-          "say": "The scientists tested exactly that and ruled it out, because their DNA shows no mixing with South Asians.",
           "shows": [
             {
               "type": "host"
@@ -801,11 +1800,11 @@
               "colour": "red",
               "at_word": "ruled"
             }
-          ]
+          ],
+          "say": "The scientists tested exactly that and ruled it out, because their DNA shows no mixing with South Asians."
         },
         {
           "id": "ottoman",
-          "say": "So their best guess is unrelated men and women from the eastern Mediterranean, born under Ottoman rule.",
           "shows": [
             {
               "type": "page",
@@ -819,11 +1818,93 @@
                 "page": 7
               }
             }
+          ],
+          "say": "So their best guess is unrelated men and women from the eastern Mediterranean, born under Ottoman rule."
+        },
+        {
+          "id": "inland",
+          "say": "Their diet suggests they lived inland, not by the sea. Somehow, they travelled all the way to the Himalayas, and died here.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Way to Ali bugyal from Bedni bugyal - panoramio.jpg",
+              "caption": "The long walk in",
+              "move": "pan-left"
+            },
+            {
+              "type": "map",
+              "style": "glow",
+              "view": [
+                15.0,
+                10.0,
+                95.0,
+                45.0
+              ],
+              "pins": [
+                {
+                  "label": "Eastern Mediterranean",
+                  "lat": 38.0,
+                  "lon": 32.0,
+                  "at": 0.1
+                },
+                {
+                  "label": "Roopkund",
+                  "lat": 30.262,
+                  "lon": 79.732,
+                  "at_word": "Himalayas,"
+                }
+              ],
+              "routes": [
+                {
+                  "from": {
+                    "lat": 38.0,
+                    "lon": 32.0
+                  },
+                  "to": {
+                    "lat": 30.262,
+                    "lon": 79.732
+                  },
+                  "at_word": "travelled"
+                }
+              ],
+              "at_word": "Somehow,"
+            }
+          ]
+        },
+        {
+          "id": "pilgrim-odd",
+          "say": "A Hindu pilgrimage would be a strange reason for them, the authors admit, though it fits the lone Southeast Asian better.",
+          "shows": [
+            {
+              "type": "host"
+            },
+            {
+              "type": "photo",
+              "file": "File:Chausinghya Khadu at Nanda Badi Jat or Nanda Raj Jat 2026.jpg",
+              "caption": "The sacred ram of the Raj Jat, 2026",
+              "move": "pan-left",
+              "focus": "top"
+            }
+          ]
+        },
+        {
+          "id": "malay",
+          "say": "That lone stranger was about eighty-two percent Malay in ancestry, and for someone like that, the authors say, a Hindu pilgrimage is more plausible.",
+          "shows": [
+            {
+              "type": "number",
+              "value": "82%",
+              "label": "Malay-related ancestry",
+              "style": "ring"
+            },
+            {
+              "type": "host",
+              "at_word": "authors"
+            }
           ]
         },
         {
           "id": "recent",
-          "say": "And here's what chills me. They died only about two hundred years ago, recent enough to be written down somewhere.",
           "shows": [
             {
               "type": "host",
@@ -839,11 +1920,46 @@
               "at_word": "two"
             }
           ],
-          "think": 1.0
+          "think": 1.0,
+          "say": "And here's what chills me. They died only about two hundred years ago, recent enough to be written down somewhere."
         },
         {
+          "id": "archives",
+          "say": "So the scientists asked historians to search the archives for reports of a large foreign party dying in these mountains. That's where their trail ends, for now.",
+          "shows": [
+            {
+              "type": "host"
+            },
+            {
+              "type": "page",
+              "style": "scan",
+              "source": "Nature Communications | 20 August 2019",
+              "text": "…carry out archival research to determine if there were reports of large foreign traveling parties dying in the region over the last few hundred years.",
+              "highlight": "archival research",
+              "image": "captures/nature-archives.png",
+              "capture": {
+                "from": "https://upload.wikimedia.org/wikipedia/commons/5/53/S41467-019-11357-9.pdf",
+                "page": 7
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unknown",
+      "role": "chapter",
+      "title": "Still Unknown",
+      "score": "sad-sparse",
+      "outline": {
+        "person": "The lake, and everyone who wants its answer",
+        "want": "to name the dead before the evidence is gone",
+        "obstacle": "looting, rockslides and ice",
+        "question": "Will anyone identify them in time?"
+      },
+      "beats": [
+        {
           "id": "pilgrims",
-          "say": "Some of the older Indian dead may have been pilgrims on the Nanda Devi Raj Jat, which still passes every twelve years.",
           "shows": [
             {
               "type": "clip",
@@ -879,14 +1995,79 @@
                 0.505,
                 1.0
               ],
-              "caption": "The Raj Jat route passes Roopkund",
-              "at_word": "which"
+              "caption": "The Raj Jat route passes Roopkund"
+            }
+          ],
+          "say": "For the older Indian dead, there's a likely answer, and you've already met it: pilgrims on the Nanda Devi Raj Jat, caught out high in the mountains."
+        },
+        {
+          "id": "hail-some",
+          "say": "And three of them have unhealed fractures that a violent hailstorm could explain. So the song may be true, just not for everyone.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "J4YCiVjrZ6M",
+              "start": 160,
+              "caption": "Storm cloud on the Roopkund trail",
+              "grade": "warm"
+            },
+            {
+              "type": "host"
+            }
+          ]
+        },
+        {
+          "id": "disturbed",
+          "say": "But the evidence keeps disappearing. Pilgrims and hikers have moved the skeletons around for decades, and taken many of the artefacts.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Human Skeletons in Roopkund Lake.jpg",
+              "caption": "Bones moved into piles by visitors",
+              "move": "push-in",
+              "marks": [
+                {
+                  "kind": "circle",
+                  "x": 0.5,
+                  "y": 0.35,
+                  "r": 0.1,
+                  "color": "red",
+                  "at": 0.35
+                }
+              ]
+            },
+            {
+              "type": "page",
+              "style": "scan",
+              "source": "Nature Communications | 20 August 2019",
+              "text": "…often visited by local pilgrims and hikers who have manipulated the skeletons and removed many of the artifacts.",
+              "highlight": "manipulated the skeletons",
+              "image": "captures/nature-manipulated.png",
+              "capture": {
+                "from": "https://upload.wikimedia.org/wikipedia/commons/5/53/S41467-019-11357-9.pdf",
+                "page": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "rockslides",
+          "say": "The site is also hit by rockslides, which scatter the bones even further and make every study harder.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Roopkund Lake.jpg",
+              "caption": "Loose scree above the lake",
+              "move": "pan-right",
+              "focus": "top"
+            },
+            {
+              "type": "host"
             }
           ]
         },
         {
           "id": "vanishing",
-          "say": "But the evidence is vanishing, because trekkers carry the bones away, and officials want the site protected.",
           "shows": [
             {
               "type": "clip",
@@ -906,10 +2087,94 @@
                 "from": "https://en.wikipedia.org/wiki/Roopkund"
               }
             }
+          ],
+          "say": "The district magistrate even reported that tourists, trekkers and curious researchers were carrying skeletons off on mules, and asked for the area to be protected."
+        },
+        {
+          "id": "buried",
+          "say": "Scientists once estimated that as many as six hundred more bodies may still lie in the snow and ice.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Roopkund - The Mystery Lake.jpg",
+              "caption": "Snow and ice over the lake",
+              "move": "push-in",
+              "style": "full-bleed"
+            },
+            {
+              "type": "number",
+              "value": "600",
+              "label": "Bodies that may still lie in the ice",
+              "at_word": "six"
+            }
+          ]
+        },
+        {
+          "id": "think",
+          "say": "It took a world war, a goddess's curse and a genome lab just to ask the right questions.",
+          "shows": [
+            {
+              "type": "process",
+              "heading": "What it took to ask",
+              "steps": [
+                {
+                  "text": "A world war scare",
+                  "at_word": "war,"
+                },
+                {
+                  "text": "A goddess's curse",
+                  "at_word": "curse"
+                },
+                {
+                  "text": "A genome lab",
+                  "at_word": "genome"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ban",
+          "say": "In 2018, a court banned overnight camping in the high meadows, which effectively closed the long trek up to the lake.",
+          "shows": [
+            {
+              "type": "photo",
+              "file": "File:Meadows of Ali Bugyal.jpg",
+              "caption": "The high meadows on the way to Roopkund",
+              "move": "pan-right",
+              "style": "full-bleed"
+            },
+            {
+              "type": "page",
+              "style": "article",
+              "source": "IBTimes India | 5 September 2018",
+              "text": "The court has now banned overnight camping in 'bugyals' or high meadows.",
+              "highlight": "banned overnight camping",
+              "image": "captures/ibt-camping-ban.png",
+              "capture": {
+                "from": "https://ibtimes.co.in/uttarakhand-trekkers-left-disappointed-after-hc-bans-night-stay-high-meadows-779627"
+              }
+            }
+          ]
+        },
+        {
+          "id": "open-end",
+          "say": "So the strangers are still nameless. And every summer, the lake gives up a little more.",
+          "shows": [
+            {
+              "type": "clip",
+              "youtube": "J4YCiVjrZ6M",
+              "start": 177.5,
+              "caption": "Snow on the peaks above Roopkund",
+              "grade": "warm"
+            },
+            {
+              "type": "host",
+              "at_word": "every"
+            }
           ]
         }
-      ],
-      "score": "sad-sparse"
+      ]
     },
     {
       "id": "close",
