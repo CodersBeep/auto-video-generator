@@ -65,3 +65,7 @@ skills-lock.json
 tools/rhubarb/
 .remotion/
 tools/stickman/topics/captures/
+
+### Local only ###
+/.claude/
+storage/episodes/

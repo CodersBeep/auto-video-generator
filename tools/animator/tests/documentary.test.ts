@@ -48,6 +48,9 @@ test("figures count up, never past the value, and group by the theme's locale", 
   assert.equal(formatFigure(distance, indian, 1), "3,84,400");
   const share = NumberReveal.parse({start: 0, value: 2.5, decimals: 1, unit: "%", label: "of the budget went to fuel"});
   assert.equal(formatFigure(share, theme, 1), "2.5");
+  const year = NumberReveal.parse({start: 0, value: 1942, label: "The year it was finally reported"});
+  assert.equal(formatFigure(year, theme, 1), "1942");
+  assert.equal(formatFigure(year, indian, 0.5), "1942");
 });
 
 test("a grid is laid out close to its box's shape", () => {
