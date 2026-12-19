@@ -390,6 +390,10 @@ const pictureQuery = z.string().trim().min(1).max(240);
 const photoFileInput = {file: CommonsTitle.optional(), wikipedia_file: CommonsTitle.optional(),
   url: clipSource.optional(), courtesy: courtesyText.optional()};
 const pictureInput = {...photoFileInput, search: pictureQuery.optional()};
+const unit01 = z.number().min(0).max(1);
+const photoCrop = z.tuple([unit01, unit01, unit01, unit01])
+  .refine(([x, y, w, h]) => w > 0 && h > 0 && x + w <= 1 && y + h <= 1,
+    "crop [x, y, w, h] must fit within the photo and have positive width and height").optional();
 /** Exactly one picture: a Commons file, a wikipedia_file or a url with courtesy, or a search. */
 const onePicture = z.object({...pictureInput}).strict()
   .refine(picture => [picture.file, picture.wikipedia_file, picture.url, picture.search].filter(Boolean).length === 1,
@@ -410,7 +414,7 @@ const personFace = z.union([z.literal(false), z.object({...pictureInput}).strict
 
 export const PhotoShow = z.object({
   type: z.literal("photo"),
-  ...pictureInput,
+  ...pictureInput, crop: photoCrop,
   ...photoLook,
   // No default here: the compiler frames documentary photos unless the topic asks for full-bleed.
   style: photoLook.style.removeDefault().optional(),
@@ -459,7 +463,6 @@ const swapPicture = z.union([z.object({file: CommonsTitle, at_word: timing.at_wo
   z.object({search: pictureQuery, at_word: timing.at_word}).strict()]);
 /** Where capture_page.py takes a real page from: a web address, a PDF (with its page number) or a picture, and any
  * extra overlays to hide (CSS selectors). */
-const unit01 = z.number().min(0).max(1);
 const PageCapture = z.object({
   from: z.string().trim().min(1).max(400),
   page: z.number().int().positive().optional(),
@@ -485,12 +488,9 @@ export const PageShow = z.object({
   masthead: z.tuple([unit01, unit01, unit01, unit01]).optional(),
 }).strict();
 
-const splitSide = z.union([
-  z.object({file: CommonsTitle, keyword}).strict(),
-  z.object({search: pictureQuery, keyword}).strict(),
-  // A named person rarely has a free photo: a press photo with its credit, as a photo show takes.
-  z.object({url: clipSource, courtesy: courtesyText, keyword}).strict(),
-]);
+const splitSide = z.object({...pictureInput, crop: photoCrop, keyword}).strict().superRefine((entry, ctx) => {
+  checkPhotoSource(entry, (message, path) => ctx.addIssue({code: z.ZodIssueCode.custom, message, path}), [], true);
+});
 export const SplitShow = z.object({type: z.literal("split"), ...splitFields, left: splitSide, right: splitSide}).strict();
 export const WaveShow = z.object({type: z.literal("wave"), ...waveFields}).strict();
 
@@ -529,10 +529,10 @@ export const CutoutShow = z.object({type: z.literal("cutout"), ...cutoutFields,
   keyword,
   /** subject: one cut-out photo with icons; wall: 3-6 photos pinned up; row: 2-5 things side by side, each popping in
    *  as it is named, with its caption (the object row). */
-  layout: z.enum(["subject", "wall", "row"]).default("subject"), ...pictureInput,
+  layout: z.enum(["subject", "wall", "row"]).default("subject"), ...pictureInput, crop: photoCrop,
   ...cutoutPortraitFields, eyes: cutoutPortraitFields.eyes.optional(),
   icons: z.array(z.object({icon: z.string().trim().min(1).max(40), ...timing}).strict()).max(6).default([]),
-  items: z.array(z.object({...pictureInput, ...evidencePhotoFields, ...timing}).strict()).min(2).max(6).optional(),
+  items: z.array(z.object({...pictureInput, crop: photoCrop, ...evidencePhotoFields, ...timing}).strict()).min(2).max(6).optional(),
 }).strict();
 
 export const TitleShow = z.object({type: z.literal("title"), ...titleFields, ...timing}).strict();
@@ -665,12 +665,14 @@ export const Beat = z.object({
   }
 });
 
-function checkPhotoSource(input: {file?: string; search?: string; wikipedia_file?: string; url?: string; courtesy?: string},
+function checkPhotoSource(input: {file?: string; search?: string; wikipedia_file?: string;
+  url?: string; courtesy?: string; crop?: z.infer<typeof photoCrop>},
   issue: (message: string, path: (string | number)[]) => void, path: (string | number)[], searchAllowed = false) {
-  const {file, search, wikipedia_file, url, courtesy} = input;
+  const {file, search, wikipedia_file, url, courtesy, crop} = input;
   if ([file, search, wikipedia_file, url].filter(Boolean).length !== 1) {
     issue(`give one of file, wikipedia_file, url${searchAllowed ? " or search" : ""} for a photo`, [...path, "file"]);
   }
+  if (crop && search) issue("crop requires a file, wikipedia_file or direct photo URL", [...path, "crop"]);
   if (url && !courtesy) issue("a direct photo URL requires courtesy", [...path, "courtesy"]);
   if (courtesy && !url && !wikipedia_file) {
     issue("courtesy belongs to a wikipedia_file or a direct photo URL", [...path, "courtesy"]);
@@ -802,7 +804,7 @@ function checkBeatPicture(beat: {say: string; show: z.infer<typeof Show>; over: 
       if (cutout.layout === "row" && (!cutout.items || cutout.items.length > ROW_ITEMS_MAX)) {
         issue(`an object row needs 2 to ${ROW_ITEMS_MAX} items`, ["show", "items"]);
       }
-      if (cutout.file || cutout.search || cutout.wikipedia_file || cutout.url || cutout.courtesy ||
+      if (cutout.file || cutout.search || cutout.wikipedia_file || cutout.url || cutout.courtesy || cutout.crop ||
           cutout.icons.length || cutout.eye_bar || cutout.eyes) {
         issue("the subject photo, icons and the eye bar belong to the subject layout", ["show"]);
       }
@@ -1170,12 +1172,12 @@ export function topicManifest() {
     host: "{framing?: wide|medium|close|angle|screen (left out, the line's role picks one: close for the hook and cliffhangers, wide after a chapter card, screen coming back from a clip or photo), gesture?: open|both|together|point|count|chop|calm|shrug|none (left out, the line picks one), at_word?, beside?: {file or search, " +
       "name, at_word}}: the desk presenter. beside slides in a credited portrait with a name tag on the spoken cue. " +
       "Set meta.host once using a cast look, or use the default presenter.",
-    photo: "{file (exact Commons File: title), search (image query), wikipedia_file (exact English Wikipedia File: title), or url (direct image URL with required courtesy); courtesy?, style? (framed|full-bleed; documentaries frame photos by default, keep full-bleed for wide atmosphere shots, at most 1 picture shot in 4), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, marks?, group_label?, dim_previous?, at_word or at}: credited photo. Wikipedia defaults to its author or Wikipedia. Use real images only. Full-bleed photos use parallax when depth is available.",
+    photo: "{file (exact Commons File: title), search (image query), wikipedia_file (exact English Wikipedia File: title), or url (direct image URL with required courtesy); courtesy?, crop? ([x,y,w,h] fractions of the source, at least 640 px wide after cropping), style? (framed|full-bleed; documentaries frame photos by default, keep full-bleed for wide atmosphere shots, at most 1 picture shot in 4), grade? (warm|bw), caption?, heading?, focus?, move?, motion? (flat|parallax), atmosphere?, keyword?, marks?, group_label?, dim_previous?, at_word or at}: credited photo. Wikipedia defaults to its author or Wikipedia. Use real images only. Full-bleed photos use parallax when depth is available.",
     clip: "{file (Commons File: title), ia (Internet Archive id), nasa (NASA id), search (free archive video query), local (clips/name.mp4 with author, licence and source URL), youtube (11-character ID), or youtube_search (footage query); start? (seconds into the source, required with youtube), duration? (YouTube only, defaults to shot length, max 6 s), courtesy? (YouTube only, defaults to channel), frame? (full-bleed|film; footage plays full screen with an old-film vignette and one corner courtesy line by default, film puts it in the media frame), caption?, keyword?, grade? (warm|bw), atmosphere?, marks?, group_label?, dim_previous?}: silent archival footage. Limit YouTube to 20 s per video per episode; a film's trailer credited \"re-enactment\" in courtesy gives up to 25 s, in pieces of at most 3 s. No excerpt plays twice, and none may run past a cut. Courtesy credits appear on screen and in the YouTube description.",
     soundbite: "A famous speech heard in its own voice: its own beat with say left empty, after a beat whose say is the narrator's lead-in. show: {type: clip, audio: original, youtube, start (when the speech begins), duration (4-15 s), speaker (for the lower-third), moment? (\"radio broadcast · 26 June 1975\"), language? (en|hi; Hindi gets English subtitles with the spoken line above), subtitles? ([{at, text, original?}], replaces the speech recogniser), courtesy?, frame?, grade?}. The narration pauses and the music ducks out. At most 3 per episode.",
-    marks: "On photo or clip, up to six {kind: circle|box|arrow, x, y, r (circle) or w,h (box) or to_x,to_y (arrow), label?, color?: red|white|yellow, at_word or at}. All coordinates use the uncropped source, 0–1 from upper left. Circle radii use the fraction on both source axes; boxes are centered at x,y. Cues are relative to the shot. Optional group_label {text, at_word} and dim_previous (turn older marks white). Keep the whole mark in the safe area throughout the move.",
+    marks: "On photo or clip, up to six {kind: circle|box|arrow, x, y, r (circle) or w,h (box) or to_x,to_y (arrow), label?, color?: red|white|yellow, at_word or at}. Coordinates use the photo after any crop, or the original clip, 0–1 from upper left. Circle radii use the fraction on both source axes; boxes are centered at x,y. Cues are relative to the shot. Optional group_label {text, at_word} and dim_previous (turn older marks white). Keep the whole mark in the safe area throughout the move.",
     keyword: "{text, sub?, place? (top|center|bottom|left|right), at_word or at}: timed gold type on photo, clip, cutout, map, or either side of a split.",
-    split: "{left, right ({file or search, keyword?}), heading?, colour? (orange|blue)}: two credited photos with a glowing divider.",
+    split: "{left, right (same sources and crop as photo, keyword?), heading?, colour? (orange|blue)}: two credited photos with a glowing divider.",
     wave: "{label, colour? (#RRGGBB), frequency? (0.5–8 cycles across the frame)}: a glowing sine wave.",
     board: "{items[] ({id, kind: photo|note|clipping, at_word or at}; 1-6), strings?: [[id,id]], circles?: [id or {id,word}], film?}. Photo: file, wikipedia_file, or url with courtesy (see photo), caption?, tone?, fastener?. Note: text, source?. Clipping: text, highlight, source URL.",
     cutout: "{colour, label?, keyword?, layout: subject|wall}. Subject: same sources as photo, icons?: [{icon, at_word or at}], eye_bar?, eyes?: {x,y,w}. Wall: items[] ({file, wikipedia_file, or url with courtesy (see photo), caption?, tone?, at_word or at}; 3-6).",

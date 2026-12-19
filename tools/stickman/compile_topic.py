@@ -595,33 +595,39 @@ def plain_scene(beat, **picture):
             "timeline": [], "camera": [{"t": 0, "shot": "wide"}], **picture}
 
 
-def resolve_photo(beat, file, field, resolved):
+def resolve_photo(beat, file, field, resolved, crop=None):
+    key = (file, crop) if crop is not None else file
     try:
-        if file not in resolved:
+        if key not in resolved:
             image, credit = commons.get(file)
-            resolved[file] = {"src": f"images/commons/{image.name}", **asdict(credit), "source": images.WIKIMEDIA}
-        return resolved[file]
-    except commons.CommonsError as error:
+            if crop is not None:
+                image = commons.crop_photo(image, crop)
+            resolved[key] = {"src": f"images/commons/{image.name}", **asdict(credit), "source": images.WIKIMEDIA}
+        return resolved[key]
+    except (OSError, ValueError) as error:
         raise ValueError(f"beat {beat['id']} show.{field} ({file}): {error}") from error
 
 
-def show_photo(beat, show, resolved):
+def show_photo(beat, show, resolved, prefix=""):
     if "_photo" in show:
         return show["_photo"]
     field = next(field for field in ("file", "wikipedia_file", "url") if field in show)
     value = show[field]
+    crop = tuple(map(float, show["crop"])) if "crop" in show else None
     if field == "file":
-        return resolve_photo(beat, value, field, resolved)
-    key = field, value, show.get("courtesy")
+        return resolve_photo(beat, value, prefix + field, resolved, crop)
+    key = field, value, show.get("courtesy"), crop
     try:
         if key not in resolved:
             image, credit = commons.courtesy_photo(**{field: value}, courtesy=show.get("courtesy"))
+            if crop is not None:
+                image = commons.crop_photo(image, crop)
             resolved[key] = {"src": f"images/commons/{image.name}", **asdict(credit),
                              "source": "Wikipedia" if field == "wikipedia_file" else "Direct image",
                              "courtesy": show.get("courtesy") or credit.author}
         return resolved[key]
     except (OSError, ValueError) as error:
-        raise ValueError(f"beat {beat['id']} show.{field} ({value}): {error}") from error
+        raise ValueError(f"beat {beat['id']} show.{prefix}{field} ({value}): {error}") from error
 
 
 def resolve_picture(beat, entry, field, finder):
@@ -927,7 +933,7 @@ def split_scene(beat, show, resolved, ledger):
     split = {key: show[key] for key in ("heading", "colour") if key in show}
     for side in ("left", "right"):
         entry = show[side]
-        split[side] = dict(show_photo(beat, entry, resolved))
+        split[side] = dict(show_photo(beat, entry, resolved, f"{side}."))
         if keyword := entry.get("keyword"):
             split[side]["keyword"] = keyword_card(beat, keyword, ledger)
     return plain_scene(beat, split=split)
@@ -970,13 +976,11 @@ def board_scene(beat, show, resolved, finder=None):
     card[key] = []
     for i, (entry, start) in enumerate(zip(entries, starts)):
         item = {field: value for field, value in entry.items()
-                if field not in ("at", "file", "wikipedia_file", "url", "courtesy", "search")}
+                if field not in ("at", "file", "wikipedia_file", "url", "courtesy", "search", "crop")}
         if "search" in entry:
             item["photo"] = resolve_picture(beat, entry, f"{key}[{i}]", finder)
-        elif "file" in entry:
-            item["photo"] = resolve_photo(beat, entry["file"], f"{key}[{i}].file", resolved)
-        elif "wikipedia_file" in entry or "url" in entry:
-            item["photo"] = show_photo(beat, entry, resolved)
+        elif any(field in entry for field in ("file", "wikipedia_file", "url")):
+            item["photo"] = show_photo(beat, entry, resolved, f"{key}[{i}].")
         card[key].append({**item, "start": start})
     return plain_scene(beat, **{kind: card})
 
@@ -1557,30 +1561,33 @@ def named_picture_fields(show):
     if show["type"] == "page":
         for field in ("photo", "over_photo"):
             if file := show.get(field, {}).get("file"):
-                yield f"{field}.file", file
+                yield f"{field}.", {"file": file}
         for index, entry in enumerate(show.get("photos") or []):
             if entry.get("file"):
-                yield f"photos[{index}].file", entry["file"]
+                yield f"photos[{index}].", entry
         return
     # docs/plan-effects-and-script.md: the pictures the new effects name, so a search never repeats one of them
     for field in ("backdrop", "behind"):
         if isinstance(show.get(field), dict) and show[field].get("file"):
-            yield f"{field}.file", show[field]["file"]
+            yield f"{field}.", show[field]
     for index, entry in enumerate(show.get("faces") or []):
         if entry.get("file"):
-            yield f"faces[{index}].file", entry["file"]
+            yield f"faces[{index}].", entry
     for index, entry in enumerate(show.get("events") or []):
         if isinstance(entry, dict) and (entry.get("photo") or {}).get("file"):
-            yield f"events[{index}].photo.file", entry["photo"]["file"]
-    for field in ("file", "photo", "portrait"):
+            yield f"events[{index}].photo.", entry["photo"]
+    if show.get("file") or "crop" in show:
+        yield "", show
+    for field in ("photo", "portrait"):
         if show.get(field):
-            yield field, show[field]
+            yield f"{field}.", {"file": show[field]}
     for field in ("before", "after", "left", "right", "beside"):
-        if show.get(field, {}).get("file"):
-            yield f"{field}.file", show[field]["file"]
+        entry = show.get(field, {})
+        if entry.get("file") or "crop" in entry:
+            yield f"{field}.", entry
     for index, entry in enumerate(show.get("items") or []):
-        if isinstance(entry, dict) and entry.get("file"):
-            yield f"items[{index}].file", entry["file"]
+        if isinstance(entry, dict) and (entry.get("file") or "crop" in entry):
+            yield f"items[{index}].", entry
 
 
 class PhotoFinder:
@@ -1590,9 +1597,9 @@ class PhotoFinder:
         self.seen, self.hashes = set(), []
         shows = [(beat, index, show) for chapter in topic["chapters"] if chapter["role"] != "end"
                  for beat in chapter["beats"] for index, show in enumerate(beat.get("shows") or [beat["show"]])]
-        self.named = [(beat, field, file) for beat, _, show in shows
-                      if show["type"] != "clip" for field, file in named_picture_fields(show)]
-        self.named += [({"id": f"chapter-{chapter['id']}"}, "backdrop.file", chapter["backdrop"]["file"])
+        self.named = [(beat, prefix, entry) for beat, _, show in shows
+                      if show["type"] != "clip" for prefix, entry in named_picture_fields(show)]
+        self.named += [({"id": f"chapter-{chapter['id']}"}, "backdrop.", chapter["backdrop"])
                        for chapter in topic["chapters"] if (chapter.get("backdrop") or {}).get("file")]
         self.authored = {}
         for beat, index, show in shows:
@@ -1614,10 +1621,10 @@ class PhotoFinder:
         self.hashes.append(fingerprint)
 
     def pick(self, query, pending=()):
-        for beat, field, file in self.named:
-            photo = resolve_photo(beat, file, field, self.files)
-            self.use((photo, images.photo_keys(photo["title"], photo["file_url"]),
-                      images.fingerprints(commons.CACHE / Path(photo["src"]).name)))
+        for beat, prefix, entry in self.named:
+            photo = show_photo(beat, entry, self.files, prefix)
+            keys = set() if "crop" in entry else images.photo_keys(photo["title"], photo["file_url"])
+            self.use((photo, keys, images.fingerprints(commons.CACHE / Path(photo["src"]).name)))
         self.named = []
         if query not in self.results:
             self.results[query] = images.search(query)
@@ -2497,7 +2504,7 @@ def marks_image(topic, beat_slot, folder):
             text, _ = shot_pacing.authored_parts(beat, duration)[index]
             beat = {**beat, "say": text}
         media = clip_scene(beat, show, folder, placement=True)["clip"]
-    elif "file" in show:
+    elif "search" not in show:
         media = show_photo(beat, show, {})
     else:
         media = PhotoFinder(topic).authored[beat_id, index, None]

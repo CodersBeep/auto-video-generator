@@ -375,6 +375,7 @@ Every picture has a `type`. Real photos carry the cinematic look; cards explain 
 
 - `move`: `push-in` (default), `pull-out`, `pan-left`, `pan-right`. Alternate them so two photos in a row never move the same way.
 - `focus`: where the move ends: `center`, `left`, `right`, `top`, `bottom`.
+- Use `"crop": [0.5, 0, 0.5, 1]` to keep the right half of a named photo in a photo, split or cutout. Coordinates are `[x, y, w, h]` as fractions of the source, the result must be at least 640 px wide, and marks and focus use the cropped image.
 - `grade`: `warm` (default) or `bw` for genuinely old photos. `style`: `framed` (the documentary default) or `full-bleed`; at most half the photo shots in a documentary may be framed.
 - Keyword `place`: `top`, `center`, `bottom`, `left`, `right`. Use a keyword every 2 or 3 beats, on names, places and numbers, not on every shot.
 
@@ -539,7 +540,7 @@ Where a point needs explaining (how high the plane was, why a letter was too slo
 ```
 
 - Up to six marks. `kind` is `circle` (`r`), `box` (`w`, `h`, centred on x,y) or `arrow` (`to_x`, `to_y`). `color` is `red`, `white` or `yellow`.
-- Coordinates are 0–1 from the top left of the uncropped source. `compile_topic.py marks <topic> <beat>` writes a 10×10 grid of the picture to read them off.
+- Coordinates are 0–1 from the top left of the cropped photo (or the original image or clip if no photo crop is set). `compile_topic.py marks <topic> <beat>` writes a 10×10 grid of the picture to read them off.
 - `group_label` (`{text, at_word}`) names a group; `dim_previous` turns older marks white.
 - Don't put a name tag on a portrait of one person; it already has a name strip.
 

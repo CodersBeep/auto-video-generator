@@ -1,10 +1,12 @@
 """Offline tests for courtesy media and its queue handoff."""
 from copy import deepcopy
+from io import BytesIO
 import json
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
+from PIL import Image
 import pytest
 
 import clips
@@ -182,6 +184,54 @@ def test_direct_photos_on_board_and_cutout(media):
     photos = [photo for scene in episode["scenes"] for photo in commons.photos(scene)]
     assert [photo["courtesy"] for photo in photos] == ["Local archive", "Local archive"]
     assert media.count(picture["url"]) == 1
+
+
+def test_direct_photo_crops_stage_separate_panels_with_source_credit(tmp_path, monkeypatch):
+    cache = tmp_path / "cache" / "commons"
+    monkeypatch.setattr(commons, "CACHE", cache)
+    source = Image.new("RGB", (1600, 1000), "red")
+    source.paste("blue", (800, 0, 1600, 1000))
+    data = BytesIO()
+    source.save(data, "JPEG")
+    downloads = []
+
+    def read(url):
+        downloads.append(url)
+        return data.getvalue()
+
+    monkeypatch.setattr(commons, "_read", read)
+    beat = {"id": "figure", "say": "The figure shows both panels."}
+    picture = {"url": PHOTO, "courtesy": "Local archive"}
+    left = {**picture, "crop": [0, 0, 0.5, 1]}
+    right = {**picture, "crop": [0.5, 0, 0.5, 1]}
+    resolved = {}
+    split = compile_topic.split_scene(beat, {"left": left, "right": right}, resolved, {})["split"]
+    photo = {**right, "type": "photo", "style": "framed", "focus": "right"}
+    scene = compile_topic.photo_scene(beat, photo, resolved)
+    full = compile_topic.show_photo(beat, picture, resolved)
+    assert scene["photo"]["src"] == split["right"]["src"]
+    assert scene["photo"]["focus"] == "right"
+    cutout = {"type": "cutout", "layout": "row", "items": [left, right]}
+    items = compile_topic.board_scene(beat, cutout, resolved)["cutout"]["items"]
+    assert [item["photo"] for item in items] == [split["left"], split["right"]]
+    assert all("crop" not in item for item in items)
+    assert len({split["left"]["src"], split["right"]["src"], full["src"]}) == 3
+    assert downloads == [PHOTO]
+
+    out = tmp_path / "out"
+    commons.stage_images({"scenes": [scene]}, out)
+    with Image.open(out / scene["photo"]["src"]) as cropped:
+        assert cropped.size == (800, 1000)
+        assert cropped.getpixel((10, 10))[2] > 240
+    for panel in split.values():
+        assert {key: value for key, value in panel.items() if key != "src"} == {
+            key: value for key, value in full.items() if key != "src"}
+
+    topic = {"meta": {"id": "test"}, "chapters": [{"beats": [{**beat, "show": photo}]}]}
+    with Image.open(compile_topic.marks_image(topic, "figure", tmp_path)) as grid:
+        assert grid.size == (864, 1064)
+    with pytest.raises(ValueError, match=r"beat figure .*photo crop is 400 px wide \(minimum 640 px\)"):
+        compile_topic.show_photo(beat, {**picture, "crop": [0, 0, 0.25, 1]}, resolved)
 
 
 def test_make_and_render_handoff_copies_all_prepared_clip_sources(media, tmp_path):
