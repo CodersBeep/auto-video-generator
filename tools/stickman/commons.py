@@ -3,6 +3,7 @@ import argparse
 from dataclasses import asdict, dataclass
 from html.parser import HTMLParser
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import re
@@ -293,6 +294,33 @@ def courtesy_photo(*, wikipedia_file=None, url=None, courtesy=None):
     _atomic_write(image, data)
     _atomic_write(metadata, json.dumps(asdict(credit), ensure_ascii=False).encode())
     return image, credit
+
+
+def crop_photo(image, crop):
+    """Cache a panel as a separate JPEG, keeping the original available for other shots."""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError as error:
+        raise CommonsError("photo crops require Pillow") from error
+
+    digest = hashlib.sha256(f"{image.name}\ncrop\n{crop}".encode()).hexdigest()
+    target = image.with_name(f"{digest}.jpg")
+    if target.is_file() and target.stat().st_size:
+        return target
+
+    x, y, w, h = crop
+    with Image.open(image) as original:
+        photo = ImageOps.exif_transpose(original)
+        left, top = round(x * photo.width), round(y * photo.height)
+        right, bottom = round((x + w) * photo.width), round((y + h) * photo.height)
+        if right - left < 640:
+            raise CommonsError(f"photo crop is {right - left} px wide (minimum 640 px)")
+        if bottom == top:
+            raise CommonsError("photo crop must be at least 1 px high")
+        output = BytesIO()
+        photo.crop((left, top, right, bottom)).convert("RGB").save(output, format="JPEG", quality=95)
+    _atomic_write(target, output.getvalue())
+    return target
 
 
 def photos(scene):

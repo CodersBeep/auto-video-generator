@@ -60,6 +60,31 @@ test("photo shows validate copy limits, timing, files, and per-beat overlays", (
   }
 });
 
+test("a crop needs a named photo and fits inside its source", () => {
+  const crop = [0, 0.5, 1, 0.5];
+  const local = {file, crop};
+  const wiki = {wikipedia_file: file, crop};
+  const direct = {url: "https://example.org/figure.png", courtesy: "Local archive", crop};
+  for (const show of [
+    {type: "photo", ...local},
+    {type: "photo", ...wiki},
+    {type: "photo", ...direct},
+    {type: "split", left: wiki, right: direct},
+    {type: "cutout", ...local},
+    {type: "cutout", layout: "row", items: [wiki, direct]},
+  ]) assert.ok(Beat.safeParse({...beat, show}).success, JSON.stringify(show));
+
+  for (const crop of [[0, 0, 0, 1], [0, 0.5, 1, 0.6], [0.5, 0, 0.6, 1]]) {
+    const result = Beat.safeParse({...beat, show: {...photoShow, crop}});
+    assert.ok(!result.success);
+    assert.ok(result.error.issues.some(issue =>
+      issue.path.join(".") === "show.crop" && /must fit within the photo/.test(issue.message)));
+  }
+  const search = Beat.safeParse({...beat, show: {type: "photo", search: "Temple", crop}});
+  assert.ok(!search.success);
+  assert.ok(search.error.issues.some(issue => issue.path.join(".") === "show.crop"));
+});
+
 const pictures = ["a", "b"].map((id, i) => ({
   src: `images/commons/${id.repeat(64)}.jpg`, title: file, author: `Archive ${i + 1}`,
   licence: "CC BY 4.0", licence_url: "https://creativecommons.org/licenses/by/4.0/",
